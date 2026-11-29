@@ -10,7 +10,7 @@ import UIKit
 /// glyphs that carry meaning, which is `ContrastMinimum.glyph`. Platform-neutral on purpose: the
 /// maths is shared with the cover-tint clamp and the colour tests, and only the `UIColor` bridge
 /// needs UIKit.
-struct SRGBColor: Equatable, Sendable {
+nonisolated struct SRGBColor: Equatable, Sendable {
     let red: Double
     let green: Double
     let blue: Double
@@ -78,7 +78,7 @@ struct SRGBColor: Equatable, Sendable {
 }
 
 /// The WCAG AA floors the HIG Accessibility page adopts.
-enum ContrastMinimum {
+nonisolated enum ContrastMinimum {
     /// Body text up to 17pt.
     static let text = 4.5
     /// Text at 18pt and above, or bold at any size.
@@ -88,7 +88,7 @@ enum ContrastMinimum {
 }
 
 #if canImport(UIKit)
-extension SRGBColor {
+nonisolated extension SRGBColor {
     /// The sRGB value of an already-resolved `UIColor`. Extended-range components (a P3 system
     /// colour can step just outside 0…1) are clamped into sRGB; alpha is ignored — composite
     /// translucent colours with `composited(opacity:over:)` first.
