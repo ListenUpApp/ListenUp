@@ -39,7 +39,7 @@ enum AvatarPalette {
 
     /// The fill as a dynamic `UIColor`: one solved shade per appearance.
     static func uiColor(hueDegrees: Double) -> UIColor {
-        UIColor { traits in
+        .dynamic { traits in
             shade(
                 hueDegrees: hueDegrees,
                 isDark: traits.userInterfaceStyle == .dark,
@@ -49,7 +49,7 @@ enum AvatarPalette {
     }
 
     /// The solved shade of a hue for one appearance — the pure core the tests sweep.
-    static func shade(hueDegrees: Double, isDark: Bool, isHighContrast: Bool) -> SRGBColor {
+    nonisolated static func shade(hueDegrees: Double, isDark: Bool, isHighContrast: Bool) -> SRGBColor {
         let white = SRGBColor(red: 1, green: 1, blue: 1)
         let target = isHighContrast ? 7.0 : ContrastMinimum.text
         let saturation = isDark ? 0.45 : 0.55

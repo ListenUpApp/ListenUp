@@ -2,7 +2,7 @@ import UIKit
 
 /// Kotlin's ARGB `Int` crosses Swift Export as `Int32`. Opaque colours have the top bit set, so they are negative:
 /// packing and unpacking go through the bit pattern, never a numeric conversion.
-enum ArgbColor {
+nonisolated enum ArgbColor {
     /// `color` resolved for `traits`, packed as ARGB.
     static func pack(_ color: UIColor, for traits: UITraitCollection) -> Int32 {
         var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0

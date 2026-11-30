@@ -7,7 +7,7 @@ import UIKit
 /// design language, never grey mud). Brightness is then solved *separately for each appearance*
 /// until the tint meets WCAG contrast against every system surface of that appearance: the
 /// brightest legible shade for light, the deepest legible shade for dark. The result is one
-/// dynamic colour (`UIColor { traits in }`) that reads as text in every appearance, so the same
+/// dynamic colour (`UIColor.dynamic`) that reads as text in every appearance, so the same
 /// tint can colour a glyph, a slider or a label — and `Color.luOnTint` stays legible on a tint fill
 /// (the tests pin that too).
 ///
@@ -36,12 +36,12 @@ struct CoverTint: Equatable, Sendable {
     static let highContrastTarget = 7.0
 
     /// The colour of one resolution.
-    func srgb(_ resolution: Resolution) -> SRGBColor {
+    nonisolated func srgb(_ resolution: Resolution) -> SRGBColor {
         SRGBColor(hue: hue, saturation: resolution.saturation, brightness: resolution.brightness)
     }
 
     /// The resolution `traits` selects.
-    func resolution(for traits: UITraitCollection) -> Resolution {
+    nonisolated func resolution(for traits: UITraitCollection) -> Resolution {
         switch (traits.userInterfaceStyle == .dark, traits.accessibilityContrast == .high) {
         case (false, false): light
         case (true, false): dark
@@ -53,7 +53,7 @@ struct CoverTint: Equatable, Sendable {
     /// The tint as a dynamic colour: each appearance resolves to its own solved shade.
     var uiColor: UIColor {
         let tint = self
-        return UIColor { traits in tint.srgb(tint.resolution(for: traits)).uiColor }
+        return .dynamic { traits in tint.srgb(tint.resolution(for: traits)).uiColor }
     }
 
     var color: Color { Color(uiColor: uiColor) }

@@ -130,6 +130,27 @@ custom_rules:
       AvatarPalette, Color+Palette) or a system colour, or add a tested token there.
     severity: error
 
+  # SwiftUI resolves colours on its async render thread (iOS 27.3). Under the target's default
+  # `MainActor` isolation a plain `UIColor { traits in }` provider is main-actor-isolated and traps
+  # there, which crashed Book Detail on every book (#1806). `UIColor.dynamic` takes a `@Sendable`,
+  # nonisolated provider, so the compiler checks everything it calls. The lookbehinds skip
+  # `extension UIColor {` and `-> UIColor {` / `: UIColor {` declarations.
+  dynamic_color_outside_factory:
+    name: "Dynamic colour outside UIColor.dynamic"
+    regex: '(?<![:>]\s)(?<![:>])(?<!extension\s)\bUIColor\s*\{|\bUIColor\(\s*dynamicProvider\s*:'
+    excluded: 'UIColor\+Dynamic\.swift$'
+    excluded_match_kinds:
+      - comment
+      - comment.mark
+      - comment.url
+      - doccomment
+      - doccomment.field
+      - string
+    message: >-
+      Build a trait-dependent colour with UIColor.dynamic { traits in … }. A raw UIColor provider
+      inherits MainActor isolation and crashes when SwiftUI resolves it off the main thread.
+    severity: error
+
   # Library's sections were a swipe pager (`.tabViewStyle(.page)`) under a hand-drawn chip row: the
   # sections hid behind a gesture, the chips drew their own selection, and VoiceOver heard neither
   # as a set of choices (2026-09-29 iOS audit, conformance). A set of closely related views is a

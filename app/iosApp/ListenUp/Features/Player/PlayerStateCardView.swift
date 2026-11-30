@@ -18,7 +18,7 @@ struct PlayerStateCardView: View {
 
     /// The card's fill: the system background on the light wash, the secondary background on the dark one, so the card
     /// always reads as a layer above the wash, with the separator as its edge (HIG, Color).
-    static let fill = Color(uiColor: UIColor { traits in
+    static let fill = Color(uiColor: .dynamic { traits in
         traits.userInterfaceStyle == .dark ? .secondarySystemBackground : .systemBackground
     })
 

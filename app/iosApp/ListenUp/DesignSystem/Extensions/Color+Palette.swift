@@ -24,12 +24,12 @@ extension Color {
 
     /// The streak chip's gold (spec §2.6, board #FFE08A on #241A00); a deep gold with pale ink in dark mode. The pair
     /// is a fill and its ink, so it is set by hand rather than clamped as text on a system surface.
-    static let luStreakFill = Color(UIColor { traits in
+    static let luStreakFill = Color(UIColor.dynamic { traits in
         traits.userInterfaceStyle == .dark
             ? UIColor(red: 0.36, green: 0.29, blue: 0.0, alpha: 1)
             : UIColor(red: 1.0, green: 0.878, blue: 0.541, alpha: 1)
     })
-    static let luStreakInk = Color(UIColor { traits in
+    static let luStreakInk = Color(UIColor.dynamic { traits in
         traits.userInterfaceStyle == .dark
             ? UIColor(red: 1.0, green: 0.878, blue: 0.541, alpha: 1)
             : UIColor(red: 0.141, green: 0.102, blue: 0.0, alpha: 1)

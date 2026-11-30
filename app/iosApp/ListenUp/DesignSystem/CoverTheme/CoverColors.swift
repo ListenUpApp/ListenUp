@@ -17,11 +17,13 @@ struct CoverColors: Equatable {
         let light = themes.light, dark = themes.dark
         wash = Self.dynamic(light: light.washArgb, dark: dark.washArgb)
         track = Self.dynamic(light: light.trackArgb, dark: dark.trackArgb)
-        action = Color(uiColor: UIColor { traits in
+        let lightAction = light.actionArgb, darkAction = dark.actionArgb
+        let brandCoral = UIColor(resource: .brandCoral)
+        action = Color(uiColor: .dynamic { traits in
             if traits.accessibilityContrast == .high {
-                return UIColor(resource: .brandCoral).resolvedColor(with: traits)
+                return brandCoral.resolvedColor(with: traits)
             }
-            return ArgbColor.uiColor(traits.userInterfaceStyle == .dark ? dark.actionArgb : light.actionArgb)
+            return ArgbColor.uiColor(traits.userInterfaceStyle == .dark ? darkAction : lightAction)
         })
         source = [light.washArgb, light.trackArgb, light.actionArgb, dark.washArgb, dark.trackArgb, dark.actionArgb]
     }
@@ -29,6 +31,6 @@ struct CoverColors: Equatable {
     static func == (lhs: CoverColors, rhs: CoverColors) -> Bool { lhs.source == rhs.source }
 
     private static func dynamic(light: Int32, dark: Int32) -> Color {
-        Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? ArgbColor.uiColor(dark) : ArgbColor.uiColor(light) })
+        Color(uiColor: .dynamic { $0.userInterfaceStyle == .dark ? ArgbColor.uiColor(dark) : ArgbColor.uiColor(light) })
     }
 }
