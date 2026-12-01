@@ -2,7 +2,7 @@
 android-compileSdk = "37"
 android-minSdk = "30"
 android-targetSdk = "37"
-agp = "9.5.2"
+agp = "9.5.3"
 # The NDK AGP 9.5 defaults to, pinned so CI installs exactly this one (release.yml reads it from here).
 # Only :app:androidApp uses it: to strip the AndroidX .so files and extract the symbol tables Play reads.
 android-ndk = "28.2.13676358"
@@ -43,7 +43,7 @@ kotlin = "2.4.21"
 # NoSuchMethodError inside KSP (kctfork 0.14.0 embeds KSP 2.3.12). Bump the two together.
 ksp = "2.3.12"
 mokkery = "3.6.0" # compiler plugin: part of the Kotlin upgrade UNIT
-ktor = "3.6.1"
+ktor = "3.6.2"
 # Test-only (server jvmTest), ahead of ktor-server-auth-jwt 3.6.1's java-jwt 4.6.0: 4.6.2 brings
 # jackson 2.22.3, which closes the jackson-core/jackson-databind advisories through 2.22.2.
 auth0-java-jwt = "4.6.2"
@@ -58,7 +58,7 @@ kotlinx-coroutines = "1.11.0"
 kotlinx-serialization = "1.13.0"
 kotlinx-datetime = "0.8.0"
 kotlinx-io = "0.9.3"
-materialkolor = "6.0.0"
+materialkolor = "6.1.0"
 koin = "4.2.2"
 turbine = "1.2.1"
 kotlin-logging = "8.0.7"
