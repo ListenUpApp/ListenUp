@@ -17,12 +17,12 @@
     "@js-joda/core": "^6.3.2",
     "@sqlite.org/sqlite-wasm": "3.54.1-build1",
     "hls.js": "1.7.4",
-    "ws": "^8.23.0"
+    "ws": "^8.23.1"
   },
   "devDependencies": {
     "playwright": "^1.65.1",
     "typescript": "^7.0.2",
-    "vite": "^8.3.8"
+    "vite": "^8.4.0"
   },
   "packageManager": "pnpm@12.15.0",
   "engines": {
