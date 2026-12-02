@@ -64,7 +64,7 @@ actual class ProcessRunner {
             // ended by this kill.
             processes.forEach { stage ->
                 stage.descendants().forEach { descendant -> descendant.destroyForcibly() }
-                stage.destroyForcibly()
+                stage.signalKill()
             }
         }
     }
@@ -166,7 +166,19 @@ actual class ProcessRunner {
                 processes = spawned
                 killRequested
             }
-        if (alreadyKilled) spawned.forEach { it.destroyForcibly() }
+        if (alreadyKilled) spawned.forEach { it.signalKill() }
+    }
+
+    /**
+     * Sends SIGKILL and nothing else.
+     *
+     * ⛔ Not `Process.destroyForcibly()`: after signalling, that also closes the parent's end of the
+     * child's stderr, under a reader thread that may be between two reads. Its next read then throws
+     * "Stream closed" instead of seeing EOF, so a kill mid-progress-line made [run] throw rather than
+     * return the kill's exit code. The handle only signals; the reader sees EOF once the child is gone.
+     */
+    private fun Process.signalKill() {
+        toHandle().destroyForcibly()
     }
 
     /**
