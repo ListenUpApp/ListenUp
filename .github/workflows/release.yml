@@ -303,7 +303,7 @@ jobs:
       - name: Raise Gradle daemon heap for Swift Export
         run: |
           mkdir -p ~/.gradle
-          printf '\norg.gradle.jvmargs=-Xmx6144M -Dfile.encoding=UTF-8\n' >> ~/.gradle/gradle.properties
+          printf '\norg.gradle.jvmargs=-Xmx8192M -Dfile.encoding=UTF-8\n' >> ~/.gradle/gradle.properties
 
       - name: Read Kotlin version for Konan cache key
         id: kotlin-version
