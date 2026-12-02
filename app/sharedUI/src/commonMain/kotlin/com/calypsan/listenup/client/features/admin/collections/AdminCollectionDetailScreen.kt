@@ -878,7 +878,6 @@ private fun AddMemberUserList(
 ) {
     users.forEach { user ->
         ListItem(
-            headlineContent = { Text(user.displayName ?: user.email) },
             supportingContent = {
                 if (user.displayName != null) {
                     Text(user.email)
@@ -894,7 +893,7 @@ private fun AddMemberUserList(
             },
             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
             modifier = Modifier.clickable(enabled = !isSharing) { onUserSelected(user.id) },
-        )
+        ) { Text(user.displayName ?: user.email) }
     }
 }
 
@@ -938,7 +937,6 @@ private fun AddBooksToCollectionSheet(
                 contentType = { "search-hit" },
             ) { hit ->
                 ListItem(
-                    headlineContent = { Text(hit.name) },
                     supportingContent = hit.author?.let { author -> { Text(author) } },
                     trailingContent = {
                         Icon(
@@ -948,7 +946,7 @@ private fun AddBooksToCollectionSheet(
                     },
                     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
                     modifier = Modifier.clickable { onBookSelected(hit.id) },
-                )
+                ) { Text(hit.name) }
             }
         }
     }

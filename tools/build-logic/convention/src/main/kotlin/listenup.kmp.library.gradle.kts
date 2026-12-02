@@ -22,12 +22,23 @@ kotlin {
     jvmToolchain(pinnedJdk)
 
     android {
-        compileSdk =
-            libs
-                .findVersion("android-compileSdk")
-                .get()
-                .requiredVersion
-                .toInt()
+        compileSdk {
+            version =
+                release(
+                    libs
+                        .findVersion("android-compileSdk")
+                        .get()
+                        .requiredVersion
+                        .toInt(),
+                ) {
+                    minorApiLevel =
+                        libs
+                            .findVersion("android-compileSdk-minor")
+                            .get()
+                            .requiredVersion
+                            .toInt()
+                }
+        }
         minSdk =
             libs
                 .findVersion("android-minSdk")

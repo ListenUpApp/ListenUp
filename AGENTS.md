@@ -158,7 +158,7 @@ Concrete example: `data/remote/` API methods route through exactly one of the tw
 
 ### Modern Everything
 
-This codebase targets the latest stable versions. Kotlin 2.4, Compose Multiplatform 1.12, Room 3.0, Ktor 3.6, Koin 4.2, Navigation 3, Media3. When canonical guidance exists, follow it — do not rely on training-cutoff knowledge. Fetch current docs.
+This codebase targets the latest stable versions. Kotlin 2.4, Compose Multiplatform 1.13, Room 3.0, Ktor 3.6, Koin 4.2, Navigation 3, Media3. When canonical guidance exists, follow it — do not rely on training-cutoff knowledge. Fetch current docs.
 
 `gradle/libs.versions.toml` is the source of truth for every version; the numbers here are major.minor and are pinned to it by `ClaudeMdVersionsTest`.
 

@@ -112,7 +112,6 @@ private fun ScoreItem(
         }
     val showSources = stringResource(Res.string.book_detail_rating_show_sources)
     ListItem(
-        headlineContent = { Text(stringResource(Res.string.book_detail_rating_score)) },
         supportingContent = {
             Text(stringResource(Res.string.book_detail_rating_score_detail, ratingCountLabel(score.count), sources))
         },
@@ -130,13 +129,12 @@ private fun ScoreItem(
                     haptics.press()
                     onOpenSources()
                 }.clearAndSetSemantics { contentDescription = spoken },
-    )
+    ) { Text(stringResource(Res.string.book_detail_rating_score)) }
 }
 
 @Composable
 private fun CheckingItem() {
     ListItem(
-        headlineContent = { Text(stringResource(Res.string.book_detail_rating_score)) },
         supportingContent = { Text(stringResource(Res.string.book_detail_rating_checking)) },
         leadingContent = {
             Box(modifier = Modifier.width(FigureWidth), contentAlignment = Alignment.Center) {
@@ -148,7 +146,7 @@ private fun CheckingItem() {
             Modifier
                 .testTag("checkingHardcoverRow")
                 .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-    )
+    ) { Text(stringResource(Res.string.book_detail_rating_score)) }
 }
 
 @Composable
@@ -185,12 +183,11 @@ private fun ListenersItem(listeners: ListenerAverage) {
             stringResource(Res.string.book_detail_rating_listeners_a11y, label, listeners.count)
         }
     ListItem(
-        headlineContent = { Text(stringResource(Res.string.rating_source_listeners)) },
         supportingContent = { Text(ratingCountLabel(listeners.count)) },
         leadingContent = { Figure(label) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clearAndSetSemantics { contentDescription = spoken },
-    )
+    ) { Text(stringResource(Res.string.rating_source_listeners)) }
 }
 
 /** The quiet "Refresh ratings" an admin sees where there is no score row to open the sources from. */

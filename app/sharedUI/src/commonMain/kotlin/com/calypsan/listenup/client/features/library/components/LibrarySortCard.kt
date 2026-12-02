@@ -334,7 +334,7 @@ private fun SortMenu(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun MenuGroupHeading(text: String) {
-    MenuDefaults.Label {
+    MenuDefaults.DropdownMenuGroupLabel {
         Text(
             text = text,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

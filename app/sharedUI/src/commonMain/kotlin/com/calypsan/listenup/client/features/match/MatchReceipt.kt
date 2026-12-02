@@ -133,7 +133,7 @@ fun MatchReceiptBanner(
     val busy = state is MatchReceiptUiState.Shown && state.undoing
 
     LaunchedEffect(state::class) { runCatching { focusRequester.requestFocus() } }
-    LaunchedEffect(state::class, screenReader, seeingChanges, busy) {
+    LaunchedEffect(key1 = state::class, key2 = screenReader, key3 = seeingChanges, key4 = busy) {
         if (!screenReader && !seeingChanges && !busy) {
             delay(RECEIPT_VISIBLE_MS)
             currentOnDismiss()
