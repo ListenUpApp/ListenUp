@@ -17,12 +17,14 @@ fun catalogInt(alias: String): Int =
         .toInt()
 
 val compileSdkVersion = catalogInt("android-compileSdk")
+val compileSdkMinorVersion = catalogInt("android-compileSdk-minor")
 val minSdkVersion = catalogInt("android-minSdk")
 val targetSdkVersion = catalogInt("android-targetSdk")
 
 pluginManager.withPlugin("com.android.application") {
     extensions.configure<ApplicationExtension> {
         compileSdk = compileSdkVersion
+        compileSdkMinor = compileSdkMinorVersion
         defaultConfig {
             minSdk = minSdkVersion
             targetSdk = targetSdkVersion
@@ -37,6 +39,7 @@ pluginManager.withPlugin("com.android.application") {
 pluginManager.withPlugin("com.android.test") {
     extensions.configure<TestExtension> {
         compileSdk = compileSdkVersion
+        compileSdkMinor = compileSdkMinorVersion
         defaultConfig {
             minSdk = minSdkVersion
             targetSdk = targetSdkVersion

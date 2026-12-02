@@ -5,6 +5,8 @@ import androidx.compose.material3.MaterialTheme
 import com.calypsan.listenup.client.features.bookdetail.components.MarkNotStartedDialog
 import com.calypsan.listenup.client.features.bookdetail.components.RestartBookDialog
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -18,8 +20,10 @@ import org.robolectric.RobolectricTestRunner
 /** Book Detail's two confirms say what goes (spec §2.8): Delete from the server, and Remove download. */
 @RunWith(RobolectricTestRunner::class)
 class BookDetailConfirmsTest {
+    // Compose 1.13 starts a blank rule in touch mode, where controls are not keyboard-focusable; these specs drive a
+    // keyboard, as a real key press would switch the device into.
     @get:Rule
-    val composeRule = createComposeRule()
+    val composeRule = createComposeRule(ComposeUiTestConfig(inputMode = InputMode.Keyboard))
 
     @Test
     fun `Delete from the server says how many files, how big, the folder, every member and no undo`() {

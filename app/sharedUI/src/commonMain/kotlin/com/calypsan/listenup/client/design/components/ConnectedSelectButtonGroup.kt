@@ -75,7 +75,7 @@ fun <T> ConnectedSelectButtonGroup(
     groupLabel: String,
     modifier: Modifier = Modifier,
     maxWidth: Dp = DEFAULT_MAX_WIDTH,
-    colors: ToggleButtonColors = ToggleButtonDefaults.toggleButtonColors(),
+    colors: ToggleButtonColors = ToggleButtonDefaults.colors(),
     rowLength: Int = Int.MAX_VALUE,
 ) {
     val measurer = rememberTextMeasurer()

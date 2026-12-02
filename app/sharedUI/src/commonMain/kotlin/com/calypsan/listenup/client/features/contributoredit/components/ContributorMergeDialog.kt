@@ -157,7 +157,6 @@ private fun CandidateRow(
             Color.Transparent
         }
     ListItem(
-        headlineContent = { Text(name) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier =
             Modifier
@@ -167,5 +166,5 @@ private fun CandidateRow(
                     haptics.press()
                     onClick()
                 },
-    )
+    ) { Text(name) }
 }
