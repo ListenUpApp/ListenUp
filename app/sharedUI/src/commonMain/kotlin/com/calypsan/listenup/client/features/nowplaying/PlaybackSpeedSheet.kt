@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.nowplaying
 
+import com.calypsan.listenup.client.design.components.rememberSyncedSliderState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -189,11 +190,14 @@ private fun FineSpeedControl(
             Icon(ListenUpIcons.RemoveFilled, contentDescription = stringResource(Res.string.player_sheet_slower))
         }
         Slider(
-            value = speed,
+            state =
+                rememberSyncedSliderState(
+                    value = speed,
+                    steps = SLIDER_STEPS,
+                    valueRange = PLAYBACK_SPEED_MIN..PLAYBACK_SPEED_MAX,
+                ),
             onValueChange = onSlide,
             onValueChangeFinished = onSlideFinished,
-            valueRange = PLAYBACK_SPEED_MIN..PLAYBACK_SPEED_MAX,
-            steps = SLIDER_STEPS,
             modifier =
                 Modifier.weight(1f).semantics {
                     contentDescription = sliderName

@@ -1,5 +1,7 @@
 [versions]
 android-compileSdk = "37"
+# compileSdk's minor API level (37.1): Compose Multiplatform 1.13 requires it.
+android-compileSdk-minor = "1"
 android-minSdk = "30"
 android-targetSdk = "37"
 agp = "9.5.3"
@@ -20,17 +22,17 @@ androidx-window = "1.5.1"
 androidx-lifecycle-android = "2.11.1"
 androidx-navigation3 = "1.2.2"
 androidx-graphics-shapes = "1.1.0"
-androidx-compose-ui-test = "1.12.1"
+androidx-compose-ui-test = "1.13.0"
 androidx-core-splashscreen = "1.2.0"
 robolectric = "4.18.1"
 # Compose Multiplatform upgrade UNIT — bump together, never piecemeal:
-#   composeMultiplatform  +  compose-material3 (versioned on its own alpha line, but built
+#   composeMultiplatform  +  compose-material3 (versioned on its own line, but built
 #   against a SPECIFIC CMP foundation). Skewing them compiles cleanly and then throws
 #   AbstractMethodError the first time a text field renders — material3 1.11.0-alpha07 against
 #   CMP 1.12.0 does not implement foundation's new CustomStyle.applyStyle(CustomStyleScope).
-#   The major lines track: material3 1.11.x ↔ CMP 1.11.x, material3 1.12.x ↔ CMP 1.12.x.
-composeMultiplatform = "1.12.2"
-compose-material3 = "1.12.0-alpha03"
+#   The major lines track: material3 1.11.x ↔ CMP 1.11.x, material3 1.12.x ↔ CMP 1.12.x, 1.13.x ↔ 1.13.x.
+composeMultiplatform = "1.13.0"
+compose-material3 = "1.13.0"
 # Kotlin upgrade UNIT — bump together, never piecemeal:
 #   kotlin  +  ksp  +  the Swift Export patcher (build-logic `SwiftExportSourcePatcher`, validated
 #   against THIS Kotlin)  +  mokkery and kctfork (compiler plugins)  +  kotlinx-rpc.

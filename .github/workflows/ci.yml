@@ -637,8 +637,10 @@ jobs:
     # and Xcode's CompilationCache.noindex so Swift-only PRs restore both read-only and skip the
     # ~20m Kotlin/Native + Swift Export build. Tests reuse the booted simulator serially
     # (-parallel-testing-enabled NO) to skip clone boot and avoid parallel clone CPU contention.
-    # 60m still bounds cold cache-miss runs (Kotlin bumps or first build after key change).
-    timeout-minutes: 60
+    # A cold cache-miss run (a Kotlin or dependency bump, or the first build after a release changes VERSION, whose
+    # release commit runs no CI to save a cache) spends ~26m in Swift Export and ~20m in the Xcode build, and reached
+    # 58m on #1810 and #1811 before 60m cancelled them with every test passed. 90m bounds that with headroom.
+    timeout-minutes: 90
 
     steps:
       - name: Checkout code
@@ -660,11 +662,12 @@ jobs:
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
-      # SwiftExportAction can OOM at the repo-wide 4G Gradle daemon heap on 16G macOS runners.
+      # Kotlin/Native compilation and SwiftExportAction share one Gradle daemon; a cold run OOMs at 4G and sometimes
+      # at 6G (#1812), so it gets 8G of the 16G runner and leaves the rest to Xcode.
       - name: Raise Gradle daemon heap for Swift Export
         run: |
           mkdir -p ~/.gradle
-          printf '\norg.gradle.jvmargs=-Xmx6144M -Dfile.encoding=UTF-8\n' >> ~/.gradle/gradle.properties
+          printf '\norg.gradle.jvmargs=-Xmx8192M -Dfile.encoding=UTF-8\n' >> ~/.gradle/gradle.properties
 
       - name: Read Kotlin version for Konan cache key
         id: kotlin-version

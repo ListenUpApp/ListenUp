@@ -103,9 +103,11 @@ fun PlaybackSlider(
     // A clock is digits and a minus, with no letter to read a direction from: the theme reads such text left to right
     // (readingFromContent), so "-1:52" keeps its minus before the digits in an Arabic layout too.
     val timeStyle = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
+    // Stable M3 draws a custom thumb and track only from a SliderState: it shows the drag, else the playhead.
+    val sliderState = rememberSyncedSliderState(shownFraction)
     val track: @Composable (Modifier) -> Unit = { sliderModifier ->
         Slider(
-            value = shownFraction,
+            state = sliderState,
             onValueChange = { drag = it },
             onValueChangeFinished = {
                 drag?.let(onSeek)
