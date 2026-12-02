@@ -81,7 +81,7 @@ internal fun DiscoverLeaderboardSection(
                     // The card is surfaceContainer, the group's default unselected colour: lift the
                     // unselected segments a tone so each one shows (board AndroidPhone).
                     colors =
-                        ToggleButtonDefaults.toggleButtonColors(
+                        ToggleButtonDefaults.colors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                         ),
                 )

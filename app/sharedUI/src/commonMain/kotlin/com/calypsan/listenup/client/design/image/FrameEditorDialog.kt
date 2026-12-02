@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.design.image
 
+import com.calypsan.listenup.client.design.components.rememberSyncedSliderState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -473,9 +474,8 @@ private fun ZoomRow(
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Icon(ListenUpIcons.ZoomOutFilled, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Slider(
-            value = sliderPositionForZoom(frame.zoom).toFloat(),
+            state = rememberSyncedSliderState(sliderPositionForZoom(frame.zoom).toFloat()),
             onValueChange = { editor.zoomTo(zoomForSliderPosition(it.toDouble())) },
-            valueRange = 0f..1f,
             modifier =
                 Modifier.weight(1f).semantics {
                     contentDescription = zoomName

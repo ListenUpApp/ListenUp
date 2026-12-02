@@ -14,6 +14,8 @@ import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -44,8 +46,10 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [34], qualifiers = "w412dp-h3000dp")
 class ActivityFeedSectionTest {
+    // Compose 1.13 starts a blank rule in touch mode, where controls are not keyboard-focusable; these specs drive a
+    // keyboard, as a real key press would switch the device into.
     @get:Rule
-    val composeRule = createComposeRule()
+    val composeRule = createComposeRule(ComposeUiTestConfig(inputMode = InputMode.Keyboard))
 
     @After
     fun stopGlobalKoin() {

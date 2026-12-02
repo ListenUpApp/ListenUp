@@ -133,12 +133,6 @@ internal fun AddSubSeriesSheetContent(
         LazyColumn(modifier = Modifier.weight(1f, fill = false), contentPadding = PaddingValues(bottom = 24.dp)) {
             item(key = "new", contentType = "new-action") {
                 ListItem(
-                    headlineContent = {
-                        Text(
-                            stringResource(Res.string.series_new_series),
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    },
                     leadingContent = { Icon(ListenUpIcons.AddFilled, contentDescription = null) },
                     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                     modifier =
@@ -146,7 +140,12 @@ internal fun AddSubSeriesSheetContent(
                             haptics.press()
                             onEvent(AddSubSeriesEvent.NewSeriesStarted)
                         },
-                )
+                ) {
+                    Text(
+                        stringResource(Res.string.series_new_series),
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
             }
             if (state.candidates.isEmpty()) {
                 item(key = "empty", contentType = "empty") {
@@ -193,7 +192,6 @@ private fun CandidateRow(
             }
         }
     ListItem(
-        headlineContent = { Text(candidate.name, fontWeight = FontWeight.SemiBold) },
         supportingContent = { Text(meta) },
         leadingContent = {
             SeriesCoverThumb(
@@ -209,7 +207,7 @@ private fun CandidateRow(
             } else {
                 Modifier.alpha(DISABLED_ALPHA).semantics { disabled() }
             },
-    )
+    ) { Text(candidate.name, fontWeight = FontWeight.SemiBold) }
 }
 
 private const val DISABLED_ALPHA = 0.5f

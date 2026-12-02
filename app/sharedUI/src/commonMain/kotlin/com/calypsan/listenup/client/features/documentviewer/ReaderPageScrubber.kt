@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.documentviewer
 
+import com.calypsan.listenup.client.design.components.rememberSyncedSliderState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -67,7 +68,7 @@ internal fun ReaderPageScrubber(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Slider(
-            value = sliderFraction,
+            state = rememberSyncedSliderState(sliderFraction),
             onValueChange = { fraction ->
                 isDragging = true
                 sliderFraction = fraction
