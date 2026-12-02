@@ -662,11 +662,12 @@ jobs:
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
-      # SwiftExportAction can OOM at the repo-wide 4G Gradle daemon heap on 16G macOS runners.
+      # Kotlin/Native compilation and SwiftExportAction share one Gradle daemon; a cold run OOMs at 4G and sometimes
+      # at 6G (#1812), so it gets 8G of the 16G runner and leaves the rest to Xcode.
       - name: Raise Gradle daemon heap for Swift Export
         run: |
           mkdir -p ~/.gradle
-          printf '\norg.gradle.jvmargs=-Xmx6144M -Dfile.encoding=UTF-8\n' >> ~/.gradle/gradle.properties
+          printf '\norg.gradle.jvmargs=-Xmx8192M -Dfile.encoding=UTF-8\n' >> ~/.gradle/gradle.properties
 
       - name: Read Kotlin version for Konan cache key
         id: kotlin-version
