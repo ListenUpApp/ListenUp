@@ -68,7 +68,7 @@ enum CoverImageRequest {
 
     /// Whether a load was answered from Nuke's memory cache — the one case where the cover was never
     /// missing, so it shouldn't fade in.
-    static func isMemoryCacheHit(_ result: Result<ImageResponse, Error>?) -> Bool {
+    static func isMemoryCacheHit(_ result: Result<ImageResponse, ImagePipeline.Error>?) -> Bool {
         guard case .success(let response) = result else { return false }
         return response.cacheType == .memory
     }
@@ -78,10 +78,12 @@ enum CoverImageRequest {
     /// `LazyImage` also reports "no request yet" as a failure while the view has no size; that one
     /// must not count, or the cover would never try the server. A cancelled load (a cell scrolled away)
     /// says nothing about the server, so it doesn't count either.
-    static func shouldFallBackToLocalFile(after result: Result<ImageResponse, Error>, coverPath: String?) -> Bool {
+    static func shouldFallBackToLocalFile(
+        after result: Result<ImageResponse, ImagePipeline.Error>, coverPath: String?
+    ) -> Bool {
         guard case .failure(let error) = result, coverPath?.isEmpty == false else { return false }
-        if case ImagePipeline.Error.imageRequestMissing = error { return false }
-        if case ImagePipeline.Error.cancelled = error { return false }
+        if case .imageRequestMissing = error { return false }
+        if case .cancelled = error { return false }
         return true
     }
 
