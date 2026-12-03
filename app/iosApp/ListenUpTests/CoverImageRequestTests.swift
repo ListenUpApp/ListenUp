@@ -130,17 +130,19 @@ struct CoverImageRequestTests {
     // MARK: - Fallback and fade decisions
 
     @Test func requestMissingIsNotALoadFailure() {
-        let result: Result<ImageResponse, Error> = .failure(ImagePipeline.Error.imageRequestMissing)
+        let result: Result<ImageResponse, ImagePipeline.Error> = .failure(.imageRequestMissing)
         #expect(!CoverImageRequest.shouldFallBackToLocalFile(after: result, coverPath: "/covers/a.jpg"))
     }
 
     @Test func cancelledLoadIsNotALoadFailure() {
-        let result: Result<ImageResponse, Error> = .failure(ImagePipeline.Error.cancelled)
+        let result: Result<ImageResponse, ImagePipeline.Error> = .failure(.cancelled)
         #expect(!CoverImageRequest.shouldFallBackToLocalFile(after: result, coverPath: "/covers/a.jpg"))
     }
 
     @Test func realFailureFallsBackOnlyWithAFile() {
-        let result: Result<ImageResponse, Error> = .failure(URLError(.notConnectedToInternet))
+        let result: Result<ImageResponse, ImagePipeline.Error> = .failure(
+            .dataLoadingFailed(error: URLError(.notConnectedToInternet))
+        )
         #expect(CoverImageRequest.shouldFallBackToLocalFile(after: result, coverPath: "/covers/a.jpg"))
         #expect(!CoverImageRequest.shouldFallBackToLocalFile(after: result, coverPath: nil))
         #expect(!CoverImageRequest.shouldFallBackToLocalFile(after: result, coverPath: ""))
