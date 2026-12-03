@@ -29,6 +29,14 @@ private val RESTART_TIMEOUT = 60.seconds
 
 private const val REQUEST_TIMEOUT_MS = 5_000L
 
+/**
+ * How long a stop may take to close the listening socket. ⛔ Not 0: `stop(0, 0)` cancels the server and
+ * returns without joining it, so the old listener can still be open when the next server binds, and
+ * `SO_REUSEADDR` never admits a bind over a live listener — that raced into the EADDRINUSE this test
+ * exists to rule out. The grace period stays 0, so the server still closes the lingering connection.
+ */
+private const val STOP_TIMEOUT_MS = 10_000L
+
 /** HTTP/1.1 line ending. */
 private const val CRLF = "\r\n"
 
@@ -66,7 +74,7 @@ class NativeServerRestartTest :
                     // long-lived sockets do. (Ktor's client closes its own connections, so it can't.)
                     val selector = SelectorManager()
                     val lingering = holdOpenConnection(selector, port)
-                    first.stop(0, 0)
+                    first.stop(gracePeriodMillis = 0, timeoutMillis = STOP_TIMEOUT_MS)
                     lingering.close()
                     selector.close()
 
@@ -75,7 +83,7 @@ class NativeServerRestartTest :
                     try {
                         awaitPong(client, port).bodyAsText() shouldBe "pong"
                     } finally {
-                        second.stop(0, 0)
+                        second.stop(gracePeriodMillis = 0, timeoutMillis = STOP_TIMEOUT_MS)
                     }
                 }
             } finally {

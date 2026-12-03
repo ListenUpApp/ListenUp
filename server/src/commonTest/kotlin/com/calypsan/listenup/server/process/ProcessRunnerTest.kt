@@ -22,6 +22,11 @@ import kotlin.time.Duration.Companion.seconds
 
 private const val FLOOD_LINES = 2000
 
+/** What a child killed by SIGKILL exits with: 128 + 9. */
+private const val SIGKILL_EXIT_CODE = 137
+
+private const val KILL_WHILE_WRITING_ROUNDS = 20
+
 /**
  * Budget for the pipeline lifecycle tests.
  *
@@ -99,6 +104,32 @@ class ProcessRunnerTest :
                     }
                 }
             result.shouldNotBeNull()
+        }
+
+        // A kill lands while FFmpeg is mid-progress-line far more often than while it is quiet. On the
+        // JVM, `Process.destroyForcibly()` also closes the parent's end of stderr, so a kill between two
+        // reads made the reader's next read throw "Stream closed" and run() threw instead of returning.
+        // One kill rarely hits that window; twenty against a child that never stops writing do.
+        test("killing a child mid-stderr returns the kill exit code rather than throwing") {
+            repeat(KILL_WHILE_WRITING_ROUNDS) {
+                val runner = ProcessRunner()
+                val writing = CompletableDeferred<Unit>()
+                val code =
+                    withTimeoutOrNull(PIPELINE_LIFECYCLE_BUDGET) {
+                        coroutineScope {
+                            val running =
+                                async {
+                                    runner.run(listOf("/bin/sh", "-c", "while :; do echo progress 1>&2; done")) {
+                                        writing.complete(Unit)
+                                    }
+                                }
+                            writing.await()
+                            runner.kill()
+                            running.await()
+                        }
+                    }
+                code shouldBe SIGKILL_EXIT_CODE
+            }
         }
 
         // The regression test for the finding that `invokeOnCompletion { kill() }` never fired:
