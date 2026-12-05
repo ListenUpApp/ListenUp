@@ -85,7 +85,8 @@ extension AudioEngine {
             segments: segments,
             segmentElapsedMs: elapsedMs
         )
-        decodeRecovery.observe(positionMs: positionMs)
+        // A start iOS 26's decoder skipped past is not the listener's place either: start again earlier instead.
+        guard isListenerPosition(positionMs) else { return }
         continuation.yield(.position(ms: positionMs, rate: Double(player.rate)))
     }
 

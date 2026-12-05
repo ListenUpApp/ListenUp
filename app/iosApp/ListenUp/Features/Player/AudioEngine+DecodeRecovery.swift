@@ -15,6 +15,9 @@ nonisolated enum StartVerdict: Sendable {
 /// the UI says the book is playing (#1815). iOS 27's xHE-AAC decoder refuses to begin at certain exact positions;
 /// starting slightly earlier gets past it, which `DecodeRecovery` decides. Anything it cannot recover is reported.
 ///
+/// iOS 26's decoder does not refuse those positions: it begins 2.5 to 5 s past them, so a resume or seek silently
+/// skips part of the book. `isListenerPosition` catches that from the position samples and nudges the same way.
+///
 /// Split out of `AudioEngine.swift`; the stored state stays there because Swift extensions cannot declare it.
 extension AudioEngine {
     /// How long `load` gives the decoder, after the resume seek lands, to refuse the position. A refusal arrives
@@ -72,6 +75,32 @@ extension AudioEngine {
         resumeReadyIfWaiting(false)
     }
 
+    /// Whether `positionMs`, a fresh position sample, is the listener's place. When it shows the decoder skipped past
+    /// the start instead of beginning there, start again earlier; samples from that skip are held until the new start
+    /// lands, so a place the listener never reached is never shown or saved.
+    func isListenerPosition(_ positionMs: Int64) -> Bool {
+        let intendedIndex = SegmentMath.segmentIndex(forPositionMs: decodeRecovery.intendedMs, in: segments)
+        let floorMs = intendedIndex.map { segments[$0].offsetMs } ?? 0
+        let restartMs: Int64
+        switch decodeRecovery.observe(positionMs: positionMs, floorMs: floorMs) {
+        case .report: return true
+        case .hold: return false
+        case .restart(let atMs): restartMs = atMs
+        }
+        Log.warning(
+            "Decoder skipped from \(decodeRecovery.intendedMs) ms to \(positionMs) ms; restarting at \(restartMs) ms")
+        guard let index = SegmentMath.segmentIndex(forPositionMs: restartMs, in: segments) else { return false }
+        if index == currentSegmentIndex {
+            // The item is still playing, unlike a refused one: an exact seek within it is all it takes.
+            let withinSegmentMs = max(0, restartMs - segments[index].offsetMs)
+            let target = CMTime(value: withinSegmentMs, timescale: 1000)
+            player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
+        } else {
+            restart(atMs: restartMs)
+        }
+        return false
+    }
+
     /// Rebuild the queue to start at `positionMs`, playing again if it was playing. The seek is deferred to the fresh
     /// item's `.readyToPlay`, as for any cross-segment seek.
     private func restart(atMs positionMs: Int64) {
@@ -122,8 +151,9 @@ extension AudioEngine {
     /// Seek `item` precisely, pause, then give the decoder `startRefusalWindow` to refuse the position. `nil` when the
     /// seek never lands (bounded: AVFoundation can leave it pending forever).
     ///
-    /// Paused, not left prerolling while it waits: on iOS 26.5 a muted preroll after the seek consumes audio while the
-    /// clock stands still, and the book then starts seconds past the place. The refusal arrives paused all the same.
+    /// Paused, not left prerolling while it waits, so no audio plays before the caller's `play()`; the refusal arrives
+    /// paused all the same. Where iOS 26 begins past the place instead, that shows once playing, and
+    /// `isListenerPosition` answers it.
     private func seekAndConfirmDecoding(
         _ item: AVPlayerItem, toWithinSegmentMs withinMs: Int64
     ) async -> StartVerdict? {
