@@ -14,7 +14,31 @@ struct BookDetailReadingModelsTests {
             CurrentChapter(index: 5, number: 6, title: "Bridge Four", startMs: 9_000, elapsedInChapterMs: 720_000,
                            isInPlayer: false, partTitle: nil))
         #expect(projected == BookCurrentChapter(
-            index: 5, number: 6, title: "Bridge Four", startMs: 9_000, elapsedInChapterMs: 720_000))
+            index: 5, number: 6, title: "Bridge Four", startMs: 9_000, elapsedInChapterMs: 720_000,
+            whereYouAre: BookWhereYouAre(kind: .youreHere, elapsedMs: 720_000)))
+    }
+
+    // MARK: - Where you are: the shared rule decides, the app only words it
+
+    @Test func thePlayersOwnBookUnderAMinuteInIsNowPlayingWithNothingToCount() {
+        let projected = BookCurrentChapter(
+            CurrentChapter(index: 0, number: 1, title: "Prologue", startMs: 0, elapsedInChapterMs: 30_000,
+                           isInPlayer: true, partTitle: nil))
+        #expect(projected.whereYouAre == BookWhereYouAre(kind: .nowPlaying, elapsedMs: nil))
+    }
+
+    @Test func nowPlayingSaysHowFarIn() {
+        #expect(BookWhereYouAre(kind: .nowPlaying, elapsedMs: 720_000).label == "Now playing · 12m in")
+        #expect(BookWhereYouAre(kind: .nowPlaying, elapsedMs: 3_900_000).label == "Now playing · 1h 5m in")
+    }
+
+    @Test func youreHereSaysHowFarIn() {
+        #expect(BookWhereYouAre(kind: .youreHere, elapsedMs: 720_000).label == "You're here · 12m in")
+    }
+
+    @Test func underAMinuteInItIsJustTheWords() {
+        #expect(BookWhereYouAre(kind: .nowPlaying, elapsedMs: nil).label == "Now playing")
+        #expect(BookWhereYouAre(kind: .youreHere, elapsedMs: nil).label == "You're here")
     }
 
     @Test func finishedSpanKeepsAMissingStart() {

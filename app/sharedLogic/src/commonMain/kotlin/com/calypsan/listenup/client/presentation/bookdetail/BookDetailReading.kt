@@ -80,4 +80,36 @@ data class CurrentChapter(
     val elapsedInChapterMs: Long,
     val isInPlayer: Boolean = false,
     val partTitle: String? = null,
+) {
+    /** What this chapter's row says about the listener: decided here once, worded by each platform. */
+    val whereYouAre: WhereYouAre
+        get() =
+            WhereYouAre(
+                kind = if (isInPlayer) WhereYouAreKind.NowPlaying else WhereYouAreKind.YoureHere,
+                elapsedMs = elapsedInChapterMs.takeIf { it >= MILLIS_PER_MINUTE },
+            )
+}
+
+/**
+ * The label on the listener's own chapter row: "Now playing · 12m in", "You're here · 12m in", or the bare words
+ * under a minute in. The decision lives here; each platform maps it to its own strings and duration format.
+ *
+ * @property kind Which words: never "Now playing" for a book that isn't in the player.
+ * @property elapsedMs How far into the chapter, in milliseconds, for the "· 12m in" suffix; null under a minute in,
+ *   where there is nothing to count yet.
+ */
+data class WhereYouAre(
+    val kind: WhereYouAreKind,
+    val elapsedMs: Long?,
 )
+
+/** Which words a [WhereYouAre] uses. */
+sealed interface WhereYouAreKind {
+    /** This book is the player's loaded book: "Now playing". */
+    data object NowPlaying : WhereYouAreKind
+
+    /** Another book is in the player: "You're here". */
+    data object YoureHere : WhereYouAreKind
+}
+
+private const val MILLIS_PER_MINUTE = 60_000L

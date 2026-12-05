@@ -47,6 +47,7 @@ import com.calypsan.listenup.client.presentation.bookdetail.ChapterReaders
 import com.calypsan.listenup.client.presentation.bookdetail.ChapterUiModel
 import com.calypsan.listenup.client.presentation.bookdetail.CurrentChapter
 import com.calypsan.listenup.client.presentation.bookdetail.GroupedChapters
+import com.calypsan.listenup.client.presentation.bookdetail.WhereYouAreKind
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.book_detail_all_chapters
 import listenup.composeapp.generated.resources.book_detail_fewer_chapters
@@ -274,17 +275,21 @@ internal fun ChapterRow(
 /**
  * "Now playing · 12m in" for the player's book; "You're here · 12m in" while another book is in the player, so the
  * row never claims a book is playing that isn't. Under a minute in there is nothing to count yet: just the words.
+ * The shared [CurrentChapter.whereYouAre] decides which; this only words it.
  */
 @Composable
 internal fun currentChapterLabel(current: CurrentChapter): String {
-    val elapsed = current.elapsedInChapterMs
-    val inLabel = DurationFormatter.hoursMinutes(elapsed.milliseconds)
-    return when {
-        current.isInPlayer && elapsed < MILLIS_PER_MINUTE -> stringResource(Res.string.book_detail_now_playing)
-        current.isInPlayer -> stringResource(Res.string.book_detail_now_playing_in, inLabel)
-        elapsed < MILLIS_PER_MINUTE -> stringResource(Res.string.book_detail_youre_here)
-        else -> stringResource(Res.string.book_detail_youre_here_in, inLabel)
+    val here = current.whereYouAre
+    val elapsed = here.elapsedMs?.let { DurationFormatter.hoursMinutes(it.milliseconds) }
+    return when (here.kind) {
+        WhereYouAreKind.NowPlaying -> {
+            elapsed?.let { stringResource(Res.string.book_detail_now_playing_in, it) }
+                ?: stringResource(Res.string.book_detail_now_playing)
+        }
+
+        WhereYouAreKind.YoureHere -> {
+            elapsed?.let { stringResource(Res.string.book_detail_youre_here_in, it) }
+                ?: stringResource(Res.string.book_detail_youre_here)
+        }
     }
 }
-
-private const val MILLIS_PER_MINUTE = 60_000L
