@@ -55,9 +55,8 @@ actor AudioEngine: PlaybackEngine {
     var decodeRecovery = DecodeRecovery()
     /// True while `load` runs: an item failure then answers `load`'s start verdict instead of being recovered live.
     var isLoading = false
-    /// `load`'s pending start verdict, answered by a failure of that item or by its boundary observer.
+    /// `load`'s pending start verdict, answered by a failure of that item or by its refusal window closing.
     var startVerdict: (itemId: ObjectIdentifier, done: @Sendable (StartVerdict) -> Void)?
-    var startVerdictObserver: Any?
     /// A failure that reached `load` before its start verdict was armed.
     var pendingStartFailure: (itemId: ObjectIdentifier, failure: PlaybackItemFailure)?
     /// The previous queue's items, kept alive until the next rebuild. Item callbacks carry only an

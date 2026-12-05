@@ -2,7 +2,7 @@ import AVFoundation
 
 /// How a start position fared once the seek to it landed.
 nonisolated enum StartVerdict: Sendable {
-    /// Playback ran past the position: the decoder began there.
+    /// The decoder did not refuse the position within `startRefusalWindow`.
     case decoded
     /// The item failed to play from there; AVFoundation has dropped it from the queue.
     case failed(PlaybackItemFailure)
@@ -17,13 +17,10 @@ nonisolated enum StartVerdict: Sendable {
 ///
 /// Split out of `AudioEngine.swift`; the stored state stays there because Swift extensions cannot declare it.
 extension AudioEngine {
-    /// How long `load` waits, after the resume seek lands, for playback to run past the position. A decoder that
-    /// refuses the position fails within milliseconds; a start still unconfirmed by then is treated as started, and a
-    /// later failure is recovered by `handleItemFailedToPlay` like any other.
-    static let startVerdictTimeout: Duration = .seconds(2)
-    /// How far past the start position playback must run before the start counts as decoded. Tiny, because the
-    /// player runs muted until then and the listener would miss whatever it plays.
-    static let decodedPastMs: Int64 = 20
+    /// How long `load` gives the decoder, after the resume seek lands, to refuse the position. A refusal arrives
+    /// within milliseconds (about 10 ms on iOS 27); a start not refused by then is treated as started, and a later
+    /// failure is recovered by `handleItemFailedToPlay` like any other.
+    static let startRefusalWindow: Duration = .milliseconds(250)
 
     /// Observe `failedToPlayToEndTimeNotification`, the only signal that AVFoundation dropped an item mid-play.
     func observeFailedToPlay() {
@@ -88,7 +85,7 @@ extension AudioEngine {
 
     /// Bring the freshly built queue to `positionMs` for `load`, confirming the decoder begins there and nudging
     /// earlier while it refuses. Returns `false` when the item never readies, the seek never lands, or every nudge is
-    /// refused; the coordinator reports each as could-not-start. The player is prerolling muted throughout.
+    /// refused; the coordinator reports each as could-not-start. The player stays muted throughout.
     func startDecoding(at positionMs: Int64) async -> Bool {
         decodeRecovery.begin(atMs: positionMs)
         var target = positionMs
@@ -122,9 +119,11 @@ extension AudioEngine {
         }
     }
 
-    /// Seek `item` precisely, then wait for playback to run past the position or for the item to fail there.
-    /// `nil` when the seek never lands (bounded: AVFoundation can leave it pending forever). A verdict that does not
-    /// arrive in `startVerdictTimeout` counts as decoded.
+    /// Seek `item` precisely, pause, then give the decoder `startRefusalWindow` to refuse the position. `nil` when the
+    /// seek never lands (bounded: AVFoundation can leave it pending forever).
+    ///
+    /// Paused, not left prerolling while it waits: on iOS 26.5 a muted preroll after the seek consumes audio while the
+    /// clock stands still, and the book then starts seconds past the place. The refusal arrives paused all the same.
     private func seekAndConfirmDecoding(
         _ item: AVPlayerItem, toWithinSegmentMs withinMs: Int64
     ) async -> StartVerdict? {
@@ -139,26 +138,21 @@ extension AudioEngine {
             Log.error("load: resume seek did not complete; aborting")
             return nil
         }
-        // The failure can beat the verdict's arming: it was kept for this check.
+        player.pause()
+        // The refusal can beat the verdict's arming: it was kept for this check.
         if let early = pendingStartFailure, early.itemId == itemId {
             pendingStartFailure = nil
             return .failed(early.failure)
         }
-        let past = NSValue(time: CMTime(value: withinMs + Self.decodedPastMs, timescale: 1000))
-        let verdict: StartVerdict? = await awaitCompletion(within: Self.startVerdictTimeout) { done in
+        let verdict: StartVerdict? = await awaitCompletion(within: Self.startRefusalWindow) { done in
             startVerdict = (itemId, done)
-            startVerdictObserver = player.addBoundaryTimeObserver(forTimes: [past], queue: .main) { done(.decoded) }
         }
         endStartVerdict()
         return verdict ?? .decoded
     }
 
-    /// Tear down the pending start verdict, if any. `abandon` answers a still-waiting `load` (on `unload`).
+    /// Drop the pending start verdict, if any. `abandon` answers a still-waiting `load` (on `unload`).
     func endStartVerdict(abandon: Bool = false) {
-        if let startVerdictObserver {
-            player.removeTimeObserver(startVerdictObserver)
-            self.startVerdictObserver = nil
-        }
         if abandon { startVerdict?.done(.abandoned) }
         startVerdict = nil
         pendingStartFailure = nil
