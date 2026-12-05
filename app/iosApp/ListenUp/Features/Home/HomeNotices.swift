@@ -15,6 +15,26 @@ struct OfflinePill: View {
     }
 }
 
+/// Home's notice under the greeting while something is out of reach. When the only thing in the way is Local
+/// Network privacy, the connect screen's `LocalNetworkNotice` takes the pill's place: someone already signed in never
+/// sees that screen again, and the pill alone would leave a LAN-only listener with no idea what to fix.
+struct HomeOfflineNotice: View {
+    let connectivity: HomeConnectivityState
+
+    private var localNetworkMessage: String {
+        String(localized: "error.server_connect_local_network_permission_denied")
+    }
+
+    var body: some View {
+        if connectivity == .localNetworkBlocked {
+            LocalNetworkNotice()
+                .onAppear { VoiceOverAnnouncement.post(localNetworkMessage) }
+        } else {
+            OfflinePill()
+        }
+    }
+}
+
 /// Continue Listening could not load: one line with **Try again**, in the slot's position. Replaces the
 /// banner; the wrapper's inline error still posts the VoiceOver announcement.
 struct ContinueListeningFailedLine: View {

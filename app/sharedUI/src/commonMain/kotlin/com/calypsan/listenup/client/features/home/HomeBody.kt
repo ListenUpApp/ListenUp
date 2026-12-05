@@ -19,6 +19,7 @@ import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.features.home.components.HomeHeader
 import com.calypsan.listenup.client.features.shell.components.AppHeaderSlot
 import com.calypsan.listenup.client.presentation.home.HomeBlock
+import com.calypsan.listenup.client.presentation.home.HomeConnectivity
 import com.calypsan.listenup.client.presentation.home.HomeSlot
 import com.calypsan.listenup.client.presentation.home.HomeStatsUiState
 import com.calypsan.listenup.client.presentation.home.HomeUiState
@@ -112,7 +113,11 @@ private fun HomeBlockContent(
         }
 
         HomeBlock.Offline -> {
-            OfflinePill(margin)
+            if (state.connectivity == HomeConnectivity.LocalNetworkBlocked) {
+                LocalNetworkOffNotice(onAccessRestored = actions.onLocalNetworkGranted, modifier = margin)
+            } else {
+                OfflinePill(margin)
+            }
         }
 
         HomeBlock.ContinueListeningFailed -> {

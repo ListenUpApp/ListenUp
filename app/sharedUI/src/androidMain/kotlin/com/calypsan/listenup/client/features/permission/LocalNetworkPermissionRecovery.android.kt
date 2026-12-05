@@ -29,7 +29,7 @@ import com.calypsan.listenup.client.data.repository.LocalNetworkPermissionApi
  * fires on return from both the permission dialog (its own activity) and the Settings app.
  */
 @Composable
-actual fun rememberLocalNetworkPermissionRecovery(): LocalNetworkPermissionRecovery {
+actual fun rememberLocalNetworkPermissionRecovery(askedBefore: Boolean): LocalNetworkPermissionRecovery {
     // Below ENFORCED nothing is blocked, so there the permission is never "denied".
     if (Build.VERSION.SDK_INT < LocalNetworkPermissionApi.ENFORCED) {
         return remember {
@@ -51,11 +51,13 @@ actual fun rememberLocalNetworkPermissionRecovery(): LocalNetworkPermissionRecov
 
     var granted by remember { mutableStateOf(readGranted()) }
     var canAsk by remember { mutableStateOf(readCanAsk()) }
+    var askedHere by remember { mutableStateOf(false) }
 
     val launcher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
             granted = isGranted
             canAsk = readCanAsk()
+            askedHere = true
         }
 
     LifecycleResumeEffect(Unit) {
@@ -64,7 +66,9 @@ actual fun rememberLocalNetworkPermissionRecovery(): LocalNetworkPermissionRecov
         onPauseOrDispose { }
     }
 
-    val action = if (canAsk) LocalNetworkRecoveryAction.RequestPermission else LocalNetworkRecoveryAction.OpenSettings
+    // No rationale means "denied for good" only once the system is known to have asked.
+    val mayStillAsk = canAsk || (!askedBefore && !askedHere)
+    val action = if (mayStillAsk) LocalNetworkRecoveryAction.RequestPermission else LocalNetworkRecoveryAction.OpenSettings
     return LocalNetworkPermissionRecovery(
         isGranted = granted,
         action = action,

@@ -4,6 +4,7 @@ import com.calypsan.listenup.client.domain.repository.ContributorEditRepository
 import com.calypsan.listenup.client.domain.repository.ContributorRepository
 import com.calypsan.listenup.client.domain.repository.SeriesEditRepository
 import com.calypsan.listenup.client.domain.repository.SeriesRepository
+import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.domain.repository.SyncRepository
 import com.calypsan.listenup.client.domain.usecase.series.ObserveNextInSeriesUseCase
 import com.calypsan.listenup.client.presentation.browsefacet.BrowseFacetViewModel
@@ -121,6 +122,8 @@ internal val discoverPresentationModule =
                 slotPresenter = get(),
                 serverReachability = get(),
                 networkMonitor = get(),
+                activeServerUrl = get<ServerConfig>().activeUrl,
+                localNetworkAccess = get(),
                 errorBus = get(),
             )
         }

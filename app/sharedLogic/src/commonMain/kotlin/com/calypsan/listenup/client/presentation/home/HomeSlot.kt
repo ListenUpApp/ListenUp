@@ -92,4 +92,21 @@ enum class TimeOfDay { Morning, Afternoon, Evening, Night }
  * Whether Home can reach anything: the device's network first, then the server. An
  * unknown reachability reads as [Online] — absence of evidence never blocks.
  */
-enum class HomeConnectivity { Online, Offline, ServerUnreachable }
+enum class HomeConnectivity {
+    /** The server answers, or nothing says it doesn't. */
+    Online,
+
+    /** The device has no network. */
+    Offline,
+
+    /** The device has a network, but the server is not answering. */
+    ServerUnreachable,
+
+    /**
+     * The server is not answering because the operating system is blocking local network
+     * access for the app (Android 17's Nearby devices permission, iOS's Local Network privacy).
+     * The user can fix this one, so it is told apart from [ServerUnreachable]. Never produced
+     * on platforms without that gate.
+     */
+    LocalNetworkBlocked,
+}

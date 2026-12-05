@@ -257,6 +257,9 @@ private val EXCUSED =
         // its fresh start, and that re-runs the check from scratch.
         "AppStartupViewModel.onAppBackgrounded",
         "AppStartupViewModel.onAppForegrounded",
+        // Browsers have no local-network privacy gate (web binds UngatedLocalNetworkAccess), so web
+        // Home never reads LocalNetworkBlocked and there is no grant to come back from.
+        "HomeViewModel.retryAfterLocalNetworkGrant",
         // `refreshNow` is the awaitable twin of refresh()/load(), for native pull-to-refresh; web has no
         // pull-to-refresh and its stores call the fire-and-forget refresh().
         "HomeViewModel.refreshNow",

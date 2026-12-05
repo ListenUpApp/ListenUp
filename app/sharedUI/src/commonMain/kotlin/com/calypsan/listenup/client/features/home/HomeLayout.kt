@@ -38,6 +38,8 @@ internal data class HomeActions(
     val onOpenReaders: (String) -> Unit = {},
     /** Tries Home again: the page error and the Continue Listening line. */
     val onRetry: () -> Unit = {},
+    /** Local network access may have just been granted: check again and reconnect. */
+    val onLocalNetworkGranted: () -> Unit = {},
     /** Opens the My shelves list; null where the host has no list, so See all is not offered. */
     val onSeeAllShelves: (() -> Unit)? = null,
 ) {

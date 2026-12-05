@@ -7,8 +7,6 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -22,8 +20,8 @@ import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.features.auth.components.AuthHelperCard
 import com.calypsan.listenup.client.features.auth.components.AuthScaffold
 import com.calypsan.listenup.api.error.ServerConnectError
+import com.calypsan.listenup.client.features.permission.LocalNetworkAccessCard
 import com.calypsan.listenup.client.features.permission.LocalNetworkPermissionRecovery
-import com.calypsan.listenup.client.features.permission.LocalNetworkRecoveryAction
 import com.calypsan.listenup.client.features.permission.rememberLocalNetworkPermissionRecovery
 import com.calypsan.listenup.client.presentation.error.localized
 import com.calypsan.listenup.client.presentation.connect.ServerConnectUiState
@@ -35,9 +33,6 @@ import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.connect_connect
 import listenup.composeapp.generated.resources.connect_connect_to_server
 import listenup.composeapp.generated.resources.connect_connect_to_server_subtitle
-import listenup.composeapp.generated.resources.connect_local_network_allow
-import listenup.composeapp.generated.resources.connect_local_network_hint_android
-import listenup.composeapp.generated.resources.connect_local_network_open_settings
 import listenup.composeapp.generated.resources.connect_server_url
 import listenup.composeapp.generated.resources.connect_server_url_hint
 import listenup.composeapp.generated.resources.connect_server_url_placeholder
@@ -148,37 +143,4 @@ internal fun ServerSetupContent(
             )
         }
     }
-}
-
-/**
- * Explains that local network access is off and carries the action that turns it back on: the
- * permission dialog while the system will still show it, the app's Settings page once it won't.
- */
-@Composable
-private fun LocalNetworkAccessCard(localNetwork: LocalNetworkPermissionRecovery) {
-    val explanation = ServerConnectError.LocalNetworkPermissionDenied().localized()
-    val opensSettings = localNetwork.action == LocalNetworkRecoveryAction.OpenSettings
-    AuthHelperCard(
-        icon = ListenUpIcons.WifiOff,
-        text = explanation,
-        action = {
-            if (opensSettings) {
-                // Settings opens on the app's page, not the permission — say where to go from there.
-                Text(
-                    text = stringResource(Res.string.connect_local_network_hint_android),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            ListenUpButton(
-                text =
-                    stringResource(
-                        if (opensSettings) Res.string.connect_local_network_open_settings else Res.string.connect_local_network_allow,
-                    ),
-                onClick = localNetwork.recover,
-                filled = false,
-                fillMaxWidth = false,
-            )
-        },
-    )
 }

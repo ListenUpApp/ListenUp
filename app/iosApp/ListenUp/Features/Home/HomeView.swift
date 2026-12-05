@@ -24,6 +24,7 @@ struct HomeView: View {
     @Environment(CurrentUserObserver.self) private var userObserver
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dependencies) private var deps
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var home: HomeViewModelWrapper?
     @State private var stats: HomeStatsObserver?
@@ -68,6 +69,10 @@ struct HomeView: View {
             }
         }
         .bookSelectionChrome(selection)
+        // Returning from Settings re-checks a Local Network block and reconnects at once.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { home?.retryAfterLocalNetworkGrant() }
+        }
         .onAppear {
             if home == nil { home = HomeViewModelWrapper() }
             if stats == nil { stats = HomeStatsObserver() }
@@ -147,7 +152,7 @@ struct HomeView: View {
         ) { block in
             switch block {
             case .offline:
-                OfflinePill()
+                HomeOfflineNotice(connectivity: ready.connectivity)
                     .padding(.horizontal, layout.margin)
             case .firstSyncStrip:
                 FirstSyncStrip(count: ready.arrivalCount)

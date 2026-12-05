@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -29,6 +30,8 @@ import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.features.home.components.HomeHeader
+import com.calypsan.listenup.client.features.permission.LocalNetworkAccessCard
+import com.calypsan.listenup.client.features.permission.rememberLocalNetworkPermissionRecovery
 import com.calypsan.listenup.client.features.shell.components.AppHeaderSlot
 import com.calypsan.listenup.client.presentation.home.HomeUiState
 import listenup.composeapp.generated.resources.Res
@@ -69,6 +72,27 @@ internal fun OfflinePill(modifier: Modifier = Modifier) {
             )
         }
     }
+}
+
+/**
+ * Takes the offline pill's place when the server is out of reach only because local network access is off: the
+ * connect screen's card, with its words and its fix. Someone who is already signed in never sees that screen again,
+ * so without this a LAN-only listener is left at "can't reach your server" with nothing to do about it.
+ *
+ * Home may be the first time the system is asked at all (a sign-in from before the permission existed), so the
+ * dialog is offered before Settings. Once access reads granted — the dialog answered, or back from Settings —
+ * [onAccessRestored] reconnects at once instead of waiting out the reconnect backoff.
+ */
+@Composable
+internal fun LocalNetworkOffNotice(
+    onAccessRestored: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val localNetwork = rememberLocalNetworkPermissionRecovery(askedBefore = false)
+    LaunchedEffect(localNetwork.isGranted) {
+        if (localNetwork.isGranted) onAccessRestored()
+    }
+    LocalNetworkAccessCard(localNetwork, modifier.semantics { liveRegion = LiveRegionMode.Polite })
 }
 
 /**

@@ -263,15 +263,21 @@ internal fun timeOfDayAt(hour: Int): TimeOfDay =
         else -> TimeOfDay.Night
     }
 
-/** The device's network first, then the server; unknown reads as online. Pure. */
-internal fun connectivityOf(
+/**
+ * The device's network first, then the server; unknown reads as online. [isLocalNetworkDenied] is
+ * asked only once the server is known to be out of reach, because on iOS answering it means a
+ * network probe.
+ */
+internal suspend fun connectivityOf(
     isDeviceOnline: Boolean,
     reachability: Reachability,
+    isLocalNetworkDenied: suspend () -> Boolean,
 ): HomeConnectivity =
     when {
         !isDeviceOnline -> HomeConnectivity.Offline
-        reachability == Reachability.Unreachable -> HomeConnectivity.ServerUnreachable
-        else -> HomeConnectivity.Online
+        reachability != Reachability.Unreachable -> HomeConnectivity.Online
+        isLocalNetworkDenied() -> HomeConnectivity.LocalNetworkBlocked
+        else -> HomeConnectivity.ServerUnreachable
     }
 
 /** The first word of [displayName], or null when there is none. Pure. */
