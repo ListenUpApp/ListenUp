@@ -48,6 +48,12 @@ final class HomeViewModelWrapper {
         viewModel.dismissFinished(bookId: bookId)
     }
 
+    /// Back in the foreground: if Home was blocked by Local Network privacy, check again and reconnect, since the
+    /// person may have just turned access on in Settings. Does nothing otherwise, so it can run on every return.
+    func retryAfterLocalNetworkGrant() {
+        viewModel.retryAfterLocalNetworkGrant()
+    }
+
     /// Rate a book from its just-finished card, in half stars (2...10).
     func rateFinished(bookId: String, halfStars: Int) {
         viewModel.rateFinished(bookId: bookId, halfStars: Int32(halfStars))
@@ -426,13 +432,16 @@ enum HomeTimeOfDay: Equatable {
 
 /// Whether Home can reach anything.
 enum HomeConnectivityState: Equatable {
-    case online, offline, serverUnreachable
+    /// `localNetworkBlocked`: the server is out of reach because Local Network access is off for the app.
+    case online, offline, serverUnreachable, localNetworkBlocked
 
     init(kmp: HomeConnectivity) {
         if kmp == HomeConnectivity.Offline {
             self = .offline
         } else if kmp == HomeConnectivity.ServerUnreachable {
             self = .serverUnreachable
+        } else if kmp == HomeConnectivity.LocalNetworkBlocked {
+            self = .localNetworkBlocked
         } else {
             self = .online
         }

@@ -44,6 +44,11 @@ data class LocalNetworkPermissionRecovery(
  *   selection, which always asks first — so "not granted and no rationale" means "denied for good",
  *   never "not asked yet". Below API 37 nothing is enforced and this always reads granted.
  * - **Desktop:** no permission model; always granted.
+ *
+ * @param askedBefore Whether the caller knows the system has already asked. Home cannot: someone
+ *   who signed in before the permission existed was never asked. Pass false there, and a missing
+ *   rationale reads as "not asked yet" — the dialog is offered first, and Settings only once the
+ *   system answers without showing it.
  */
 @Composable
-expect fun rememberLocalNetworkPermissionRecovery(): LocalNetworkPermissionRecovery
+expect fun rememberLocalNetworkPermissionRecovery(askedBefore: Boolean = true): LocalNetworkPermissionRecovery

@@ -271,6 +271,16 @@ struct HomeWrapperTests {
         #expect(mapped.connectivity == .serverUnreachable)
     }
 
+    @Test func connectivityMapsEveryCaseIncludingALocalNetworkBlock() {
+        #expect(HomeConnectivityState(kmp: HomeConnectivity.Online) == .online)
+        #expect(HomeConnectivityState(kmp: HomeConnectivity.Offline) == .offline)
+        #expect(HomeConnectivityState(kmp: HomeConnectivity.ServerUnreachable) == .serverUnreachable)
+        #expect(HomeConnectivityState(kmp: HomeConnectivity.LocalNetworkBlocked) == .localNetworkBlocked)
+        let blocked = HomeReady(from: ready(connectivity: HomeConnectivity.LocalNetworkBlocked))
+        #expect(blocked.connectivity == .localNetworkBlocked)
+        #expect(blocked.isOffline)
+    }
+
     @Test func statsCarryTheOneStreakRule() {
         let data = HomeStatsUiStateData(
             totalSecondsThisWeek: 0, currentStreakDays: 0, longestStreakDays: 9, dailyBuckets: [], topGenres: []
@@ -324,6 +334,7 @@ struct HomeWrapperTests {
         let item = ContinueListeningItemReady(bookId: "babel", book: clBook("babel"))
         #expect(ContinueItem(from: item, connectivity: HomeConnectivity.Offline).needsConnection)
         #expect(ContinueItem(from: item, connectivity: HomeConnectivity.ServerUnreachable).needsConnection)
+        #expect(ContinueItem(from: item, connectivity: HomeConnectivity.LocalNetworkBlocked).needsConnection)
         #expect(!ContinueItem(from: item, connectivity: HomeConnectivity.Online).needsConnection)
         let mapped = HomeReady(from: ready(everythingInProgress: [item], connectivity: HomeConnectivity.Offline))
         #expect(mapped.everythingInProgress.first?.needsConnection == true)

@@ -118,6 +118,45 @@ class HomeNoticesTest {
     }
 
     @Test
+    fun `Home blocked by local network access shows the connect screen's fix in the pill's place`() {
+        composeRule.setContent {
+            MaterialTheme {
+                HomeBody(
+                    state =
+                        homeReady(
+                            slot = HomeSlot.Absent,
+                            everythingInProgress = listOf(babel(downloaded = false)),
+                            connectivity = HomeConnectivity.LocalNetworkBlocked,
+                        ),
+                    stats = HomeStatsUiState.Loading,
+                    width = HomeWidth.Compact,
+                    actions = HomeActions.None,
+                    selection = HomeSelection.None,
+                    appHeader = testAppHeader,
+                    contentPadding = PaddingValues(),
+                )
+            }
+        }
+        composeRule
+            .onNodeWithText("ListenUp needs local network access to find and connect to servers on your network.")
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("Allow access").assertHasClickAction()
+        composeRule.onAllNodesWithText("Offline · downloaded books play as usual").assertCountEquals(0)
+        composeRule
+            .onNodeWithContentDescription("Babel, by R. F. Kuang, 11 percent listened, not downloaded, needs a connection")
+            .assertExists()
+    }
+
+    @Test
+    fun `once local network access reads granted, the notice reconnects`() {
+        // The shadow SDK predates the permission, so access reads granted from the first frame.
+        var restored = 0
+        composeRule.setContent { MaterialTheme { LocalNetworkOffNotice(onAccessRestored = { restored++ }) } }
+        composeRule.waitForIdle()
+        restored shouldBe 1
+    }
+
+    @Test
     fun `a failed Continue Listening is one line with Try again in the slot position, and no snackbar`() {
         var retried = false
         composeRule.setContent {

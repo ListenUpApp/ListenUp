@@ -92,6 +92,7 @@ fun HomeScreen(
             onRateFinished = viewModel::rateFinished,
             onOpenReaders = onOpenReaders,
             onRetry = viewModel::refresh,
+            onLocalNetworkGranted = viewModel::retryAfterLocalNetworkGrant,
             onSeeAllShelves = onSeeAllShelves,
         )
 

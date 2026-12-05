@@ -280,11 +280,41 @@ class HomeSlotRulesTest :
                     )
             }
 
-            test("connectivity: device offline first, then an unreachable server; unknown is online") {
-                connectivityOf(isDeviceOnline = false, reachability = Reachability.Reachable) shouldBe HomeConnectivity.Offline
-                connectivityOf(isDeviceOnline = true, reachability = Reachability.Unreachable) shouldBe
-                    HomeConnectivity.ServerUnreachable
-                connectivityOf(isDeviceOnline = true, reachability = Reachability.Unknown) shouldBe HomeConnectivity.Online
+            context("connectivity") {
+                var gateAsked = 0
+
+                fun gate(denied: Boolean): suspend () -> Boolean =
+                    {
+                        gateAsked++
+                        denied
+                    }
+
+                beforeEach { gateAsked = 0 }
+
+                test("an unreachable server whose host the local-network gate denies is LocalNetworkBlocked") {
+                    connectivityOf(true, Reachability.Unreachable, gate(denied = true)) shouldBe
+                        HomeConnectivity.LocalNetworkBlocked
+                }
+
+                test("an unreachable server the gate does not deny is ServerUnreachable") {
+                    connectivityOf(true, Reachability.Unreachable, gate(denied = false)) shouldBe
+                        HomeConnectivity.ServerUnreachable
+                }
+
+                test("the device being offline wins, and the gate is not asked") {
+                    connectivityOf(false, Reachability.Unreachable, gate(denied = true)) shouldBe HomeConnectivity.Offline
+                    gateAsked shouldBe 0
+                }
+
+                test("a reachable server is Online, and the gate is not asked") {
+                    connectivityOf(true, Reachability.Reachable, gate(denied = true)) shouldBe HomeConnectivity.Online
+                    gateAsked shouldBe 0
+                }
+
+                test("an unknown reachability reads as Online, and the gate is not asked") {
+                    connectivityOf(true, Reachability.Unknown, gate(denied = true)) shouldBe HomeConnectivity.Online
+                    gateAsked shouldBe 0
+                }
             }
 
             test("first name is the first word of the display name, or null") {

@@ -19,9 +19,11 @@ import com.calypsan.listenup.client.domain.repository.SyncRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.test.SimulatedFailure
 import com.calypsan.listenup.client.test.fake.FakeBookRatingRepository
+import com.calypsan.listenup.client.test.fake.FakeLocalNetworkAccess
 import com.calypsan.listenup.client.test.fake.FakeNetworkMonitor
 import com.calypsan.listenup.client.test.fake.FakeServerReachability
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.ServerUrl
 import com.calypsan.listenup.core.error.ErrorBus
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
@@ -88,6 +90,8 @@ class HomeViewModelTest :
             val rig = HomeSlotRig(failWrites = failWrites)
             val reachability = FakeServerReachability()
             val network = FakeNetworkMonitor()
+            val localNetworkAccess = FakeLocalNetworkAccess()
+            val activeServerUrl = MutableStateFlow<ServerUrl?>(ServerUrl("http://192.168.1.5:8080"))
             val errorBus = ErrorBus()
 
             fun build(): HomeViewModel {
@@ -103,6 +107,8 @@ class HomeViewModelTest :
                     slotPresenter = rig.presenter(),
                     serverReachability = reachability,
                     networkMonitor = network,
+                    activeServerUrl = activeServerUrl,
+                    localNetworkAccess = localNetworkAccess,
                     errorBus = errorBus,
                     currentHour = { currentHour },
                 )
@@ -850,6 +856,86 @@ class HomeViewModelTest :
                 viewModel.state.value
                     .shouldBeInstanceOf<HomeUiState.Ready>()
                     .connectivity shouldBe HomeConnectivity.Offline
+            }
+        }
+
+        context("local network access") {
+            fun TestScope.connectivityOf(viewModel: HomeViewModel): HomeConnectivity {
+                advanceUntilIdle()
+                return viewModel.state.value
+                    .shouldBeInstanceOf<HomeUiState.Ready>()
+                    .connectivity
+            }
+
+            test("an unreachable server the local-network gate blocks is LocalNetworkBlocked, asked of the active URL") {
+                runTest {
+                    val fixture = createFixture()
+                    fixture.localNetworkAccess.denied = true
+                    val viewModel = fixture.build().also { keepStateHot(it) }
+
+                    fixture.reachability.state.value = Reachability.Unreachable
+
+                    connectivityOf(viewModel) shouldBe HomeConnectivity.LocalNetworkBlocked
+                    fixture.localNetworkAccess.queries shouldBe listOf("192.168.1.5" to 8080)
+                }
+            }
+
+            test("while the server is reachable the gate is never asked") {
+                runTest {
+                    val fixture = createFixture()
+                    fixture.localNetworkAccess.denied = true
+                    val viewModel = fixture.build().also { keepStateHot(it) }
+
+                    fixture.reachability.state.value = Reachability.Reachable
+                    fixture.activeServerUrl.value = ServerUrl("http://192.168.1.6:8080")
+
+                    connectivityOf(viewModel) shouldBe HomeConnectivity.Online
+                    fixture.localNetworkAccess.queries shouldBe emptyList()
+                }
+            }
+
+            test("a gate that cannot answer reads as a plain unreachable server") {
+                runTest {
+                    val fixture = createFixture()
+                    fixture.localNetworkAccess.failure = IllegalStateException("probe exploded")
+                    val viewModel = fixture.build().also { keepStateHot(it) }
+
+                    fixture.reachability.state.value = Reachability.Unreachable
+
+                    connectivityOf(viewModel) shouldBe HomeConnectivity.ServerUnreachable
+                }
+            }
+
+            test("after access is granted, Home asks the gate again and reconnects at once") {
+                runTest {
+                    val fixture = createFixture()
+                    fixture.localNetworkAccess.denied = true
+                    val viewModel = fixture.build().also { keepStateHot(it) }
+                    fixture.reachability.state.value = Reachability.Unreachable
+                    connectivityOf(viewModel) shouldBe HomeConnectivity.LocalNetworkBlocked
+
+                    fixture.localNetworkAccess.denied = false
+                    viewModel.retryAfterLocalNetworkGrant()
+
+                    connectivityOf(viewModel) shouldBe HomeConnectivity.ServerUnreachable
+                    fixture.reachability.retryCalls shouldBe 1
+                }
+            }
+
+            test("a re-check while nothing is blocked neither asks the gate nor reconnects") {
+                runTest {
+                    val fixture = createFixture()
+                    val viewModel = fixture.build().also { keepStateHot(it) }
+                    fixture.reachability.state.value = Reachability.Unreachable
+                    connectivityOf(viewModel) shouldBe HomeConnectivity.ServerUnreachable
+                    val asked = fixture.localNetworkAccess.queries.size
+
+                    viewModel.retryAfterLocalNetworkGrant()
+
+                    connectivityOf(viewModel) shouldBe HomeConnectivity.ServerUnreachable
+                    fixture.localNetworkAccess.queries.size shouldBe asked
+                    fixture.reachability.retryCalls shouldBe 0
+                }
             }
         }
 

@@ -11,12 +11,16 @@ import com.calypsan.listenup.client.domain.model.ScanProgressState
 import com.calypsan.listenup.client.domain.model.Shelf
 import com.calypsan.listenup.client.domain.model.SyncState
 import com.calypsan.listenup.client.domain.repository.HomeRepository
+import com.calypsan.listenup.client.domain.repository.LocalNetworkAccess
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
+import com.calypsan.listenup.client.domain.repository.Reachability
 import com.calypsan.listenup.client.domain.repository.ServerReachability
 import com.calypsan.listenup.client.domain.repository.ShelfRepository
 import com.calypsan.listenup.client.domain.repository.SyncRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.presentation.WhileSubscribedForUi
+import com.calypsan.listenup.client.presentation.connect.connectTarget
+import com.calypsan.listenup.core.ServerUrl
 import com.calypsan.listenup.core.currentHourOfDay
 import com.calypsan.listenup.core.error.ErrorBus
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -30,10 +34,12 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.concurrent.Volatile
+import kotlin.coroutines.cancellation.CancellationException
 
 private val logger = KotlinLogging.logger {}
 private const val CONTINUE_LISTENING_LIMIT = 10
@@ -125,6 +131,9 @@ sealed interface HomeUiState {
  * The slot comes from [HomeSlotPresenter]. This ViewModel adds the decision points only it can see — an explicit
  * [refresh] and a [dismissFinished] — and the two finish-card actions. Play actions are not here: platforms call the
  * player's play entry.
+ *
+ * @param activeServerUrl the URL every request goes to; its host is what the local-network gate is asked about.
+ * @param localNetworkAccess tells a server that is down apart from one the operating system is blocking.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModel internal constructor(
@@ -135,6 +144,8 @@ class HomeViewModel internal constructor(
     private val slotPresenter: HomeSlotPresenter,
     private val serverReachability: ServerReachability,
     networkMonitor: NetworkMonitor,
+    activeServerUrl: Flow<ServerUrl?>,
+    private val localNetworkAccess: LocalNetworkAccess,
     private val errorBus: ErrorBus,
     private val currentHour: () -> Int = { currentHourOfDay() },
 ) : ViewModel() {
@@ -166,23 +177,54 @@ class HomeViewModel internal constructor(
     private val arrivalFlow: Flow<LibraryArrival> =
         combine(syncRepository.buildingInitialLibrary, syncRepository.firstCatchUpRunning, ::LibraryArrival)
 
+    /** Bumped by [retryAfterLocalNetworkGrant] so the gate is asked again: granting access moves nothing else. */
+    private val localNetworkRechecks = MutableStateFlow(0)
+
+    private val connectivityFlow: Flow<HomeConnectivity> =
+        combine(
+            flow = networkMonitor.onlineFlow,
+            flow2 = serverReachability.state,
+            flow3 = activeServerUrl,
+            flow4 = localNetworkRechecks,
+        ) { online, reachability, url, _ -> ConnectivityFacts(online, reachability, url) }
+            .mapLatest { facts ->
+                connectivityOf(facts.isDeviceOnline, facts.reachability) {
+                    facts.activeUrl != null && isBlockedByLocalNetworkGate(facts.activeUrl)
+                }
+            }.distinctUntilChanged()
+
     // Folded into one upstream because `combine` is typed to five flows.
     private val shellFlow: Flow<HomeShell> =
         combine(
             flow = syncRepository.syncState,
             flow2 = arrivalFlow,
             flow3 = syncRepository.scanProgress,
-            flow4 = serverReachability.state,
-            flow5 = networkMonitor.onlineFlow,
-        ) { sync, arrival, scan, reachability, online ->
+            flow4 = connectivityFlow,
+        ) { sync, arrival, scan, connectivity ->
             HomeShell(
                 isSyncing = sync is SyncState.Syncing || sync is SyncState.Progress,
                 isBuildingInitialLibrary = arrival.isBuilding,
                 isLibraryArriving = arrival.isArriving,
                 scanProgress = scan,
-                connectivity = connectivityOf(online, reachability),
+                connectivity = connectivity,
             )
         }
+
+    /**
+     * Whether the local-network gate is what keeps [url] out of reach. It only refines a failure that already
+     * happened, so a gate that cannot answer leaves the plain "server unreachable" verdict standing.
+     */
+    private suspend fun isBlockedByLocalNetworkGate(url: ServerUrl): Boolean {
+        val target = connectTarget(url.value) ?: return false
+        return try {
+            localNetworkAccess.isDeniedFor(target.host, target.port)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.warn(e) { "Local network gate could not answer for ${url.value}; reporting the server unreachable" }
+            false
+        }
+    }
 
     /**
      * Bumped by [refresh] to re-run a failed pipeline.
@@ -300,6 +342,19 @@ class HomeViewModel internal constructor(
         viewModelScope.launch { serverReachability.retry() }
     }
 
+    /**
+     * Local network access may have just been granted — the permission dialog answered, or the user came back
+     * from Settings. While Home reads [HomeConnectivity.LocalNetworkBlocked], ask the gate again and reconnect at
+     * once rather than leaving the user to wait out the reconnect backoff. Otherwise does nothing, so a platform can
+     * call it on every return to the foreground.
+     */
+    fun retryAfterLocalNetworkGrant() {
+        val ready = state.value as? HomeUiState.Ready ?: return
+        if (ready.connectivity != HomeConnectivity.LocalNetworkBlocked) return
+        localNetworkRechecks.update { it + 1 }
+        viewModelScope.launch { serverReachability.retry() }
+    }
+
     /** Rate [bookId] from its just-finished card, on Now Playing's scale: [halfStars] 2..10. */
     fun rateFinished(
         bookId: String,
@@ -315,6 +370,13 @@ class HomeViewModel internal constructor(
 private data class ContinueListeningRead(
     val items: List<ContinueListeningItem>,
     val error: AppError?,
+)
+
+/** What Home's connectivity is decided from, folded for `combine`. */
+private data class ConnectivityFacts(
+    val isDeviceOnline: Boolean,
+    val reachability: Reachability,
+    val activeUrl: ServerUrl?,
 )
 
 /** The shell's sync and connectivity state, folded for `combine`. */
