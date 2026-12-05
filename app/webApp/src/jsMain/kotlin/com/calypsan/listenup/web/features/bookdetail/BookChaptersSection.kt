@@ -12,6 +12,7 @@ import com.calypsan.listenup.client.presentation.bookdetail.ChapterReaders
 import com.calypsan.listenup.client.presentation.bookdetail.ChapterUiModel
 import com.calypsan.listenup.client.presentation.bookdetail.CurrentChapter
 import com.calypsan.listenup.client.presentation.bookdetail.GroupedChapters
+import com.calypsan.listenup.client.presentation.bookdetail.WhereYouAreKind
 import com.calypsan.listenup.web.design.Icon
 import com.calypsan.listenup.web.design.WebIcon
 import kotlin.time.Duration.Companion.milliseconds
@@ -278,14 +279,17 @@ private fun ChapterTitle(
 /**
  * "Now playing · 12m in" for the player's book; "You're here · 12m in" while another book is in the player, so the
  * row never claims a book is playing that isn't. Under a minute in there is nothing to count yet: just the words.
- * The same wording as the Compose row's `currentChapterLabel`, in
+ * The shared [CurrentChapter.whereYouAre] decides which; this only words it, as the Compose row's `currentChapterLabel` does in
  * app/sharedUI/src/commonMain/kotlin/com/calypsan/listenup/client/features/bookdetail/components/BookChaptersSection.kt.
  */
 internal fun currentChapterLabel(current: CurrentChapter): String {
-    val elapsed = current.elapsedInChapterMs
-    val words = if (current.isInPlayer) "Now playing" else "You're here"
-    if (elapsed < MILLIS_PER_MINUTE) return words
-    return "$words · ${DurationFormatter.hoursMinutes(elapsed.milliseconds)} in"
+    val here = current.whereYouAre
+    val words =
+        when (here.kind) {
+            WhereYouAreKind.NowPlaying -> "Now playing"
+            WhereYouAreKind.YoureHere -> "You're here"
+        }
+    return here.elapsedMs?.let { "$words · ${DurationFormatter.hoursMinutes(it.milliseconds)} in" } ?: words
 }
 
 /** The id of the label saying where the listener is in [chapterId]. */
@@ -304,7 +308,5 @@ internal const val CHAPTERS_SECTION_ID = "bd-chapters"
 private val CHAPTER_TABLE_HEADINGS = listOf("#", "Title", "Starts", "Length")
 
 private const val MILLIS_PER_SECOND = 1000
-
-private const val MILLIS_PER_MINUTE = 60_000L
 
 internal const val PLAY_MARK_SIZE = 14
