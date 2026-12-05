@@ -125,7 +125,9 @@ extension AudioEngine {
     /// Seek `item` precisely, then wait for playback to run past the position or for the item to fail there.
     /// `nil` when the seek never lands (bounded: AVFoundation can leave it pending forever). A verdict that does not
     /// arrive in `startVerdictTimeout` counts as decoded.
-    private func seekAndConfirmDecoding(_ item: AVPlayerItem, toWithinSegmentMs withinMs: Int64) async -> StartVerdict? {
+    private func seekAndConfirmDecoding(
+        _ item: AVPlayerItem, toWithinSegmentMs withinMs: Int64
+    ) async -> StartVerdict? {
         let itemId = ObjectIdentifier(item)
         pendingStartFailure = nil
         let target = CMTime(value: withinMs, timescale: 1000)
@@ -143,8 +145,7 @@ extension AudioEngine {
             return .failed(early.failure)
         }
         let past = NSValue(time: CMTime(value: withinMs + Self.decodedPastMs, timescale: 1000))
-        let verdict = await awaitCompletion(within: Self.startVerdictTimeout) {
-            (done: @escaping @Sendable (StartVerdict) -> Void) in
+        let verdict: StartVerdict? = await awaitCompletion(within: Self.startVerdictTimeout) { done in
             startVerdict = (itemId, done)
             startVerdictObserver = player.addBoundaryTimeObserver(forTimes: [past], queue: .main) { done(.decoded) }
         }

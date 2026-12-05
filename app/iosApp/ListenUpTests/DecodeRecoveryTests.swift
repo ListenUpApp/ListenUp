@@ -5,7 +5,8 @@ import Testing
 
 @Suite("Decode recovery policy")
 struct DecodeRecoveryTests {
-    private let cannotDecode = PlaybackItemFailure(domain: AVFoundationErrorDomain, code: AVError.Code.decodeFailed.rawValue)
+    private let cannotDecode = PlaybackItemFailure(
+        domain: AVFoundationErrorDomain, code: AVError.Code.decodeFailed.rawValue)
 
     private func recovery(startingAt positionMs: Int64) -> DecodeRecovery {
         var recovery = DecodeRecovery()
@@ -107,7 +108,8 @@ struct DecodeRecoveryTests {
 
     @Test func onlyAVFoundationCannotDecodeIsADecodeFailure() {
         #expect(cannotDecode.isDecodeFailure)
-        #expect(!PlaybackItemFailure(domain: NSOSStatusErrorDomain, code: AVError.Code.decodeFailed.rawValue).isDecodeFailure)
+        #expect(!PlaybackItemFailure(
+            domain: NSOSStatusErrorDomain, code: AVError.Code.decodeFailed.rawValue).isDecodeFailure)
         #expect(!PlaybackItemFailure(
             domain: AVFoundationErrorDomain, code: AVError.Code.fileFormatNotRecognized.rawValue).isDecodeFailure)
     }
