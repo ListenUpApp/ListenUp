@@ -85,6 +85,7 @@ class OnBookFinishedPreservesDownloadsTest :
                     val downloadRepository =
                         DownloadRepositoryImpl(
                             downloadDao = dao,
+                            audioFileDao = db.audioFileDao(),
                             bookRepository = NoopBookRepository(),
                             enqueuer = NoopEnqueuer(),
                         )

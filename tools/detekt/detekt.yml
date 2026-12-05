@@ -71,7 +71,7 @@ complexity:
     active: true
     allowedFunctionsPerFile: 20
     allowedFunctionsPerClass: 25  # Repositories and ViewModels can be large
-    allowedFunctionsPerInterface: 38  # DAOs have many query methods (+ per-domain digestRows for sync reconciliation, + SearchDao's revision-watermark incremental-reindex queries and its missing-from-index checks)
+    allowedFunctionsPerInterface: 39  # DAOs have many query methods (+ per-domain digestRows for sync reconciliation, + SearchDao's revision-watermark incremental-reindex queries and its missing-from-index checks, + DownloadDao's relink of downloads the server re-keyed)
     allowedFunctionsPerObject: 15
     allowedFunctionsPerEnum: 15
     ignoreDeprecated: true

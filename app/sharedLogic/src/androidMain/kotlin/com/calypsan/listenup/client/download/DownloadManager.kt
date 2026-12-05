@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.download
 import androidx.work.WorkManager
 import androidx.work.await
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.api.result.onFailure
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.api.error.DownloadError
 import com.calypsan.listenup.client.data.local.db.AudioFileDao
@@ -12,6 +13,7 @@ import com.calypsan.listenup.client.data.local.db.DownloadDao
 import com.calypsan.listenup.client.data.local.db.DownloadState
 import com.calypsan.listenup.client.data.local.db.TransactionRunner
 import com.calypsan.listenup.client.data.local.db.heldRefusal
+import com.calypsan.listenup.client.data.repository.isBookAlreadyDownloaded
 import com.calypsan.listenup.client.domain.model.BookDownloadStatus
 import com.calypsan.listenup.client.domain.model.DownloadOutcome
 import com.calypsan.listenup.client.domain.model.DownloadPauseReason
@@ -79,9 +81,15 @@ class DownloadManager internal constructor(
             logger.info { "Refusing to download ${bookId.value}: held for review" }
             return AppResult.Failure(refusal)
         }
+        // A download the server re-keyed is moved onto the current ids first, so it counts below instead of being
+        // fetched again.
+        downloadRepository.relinkOrphanedDownloads(bookId).onFailure { error ->
+            logger.warn { "Could not relink downloads of ${bookId.value}: ${error.debugInfo ?: error.message}" }
+        }
+        val audioFiles: List<AudioFileEntity> = audioFileDao.getForBook(bookId.value)
         // Check if already downloading or downloaded
         val existing = downloadDao.getForBook(bookId.value)
-        if (existing.isNotEmpty() && existing.all { it.state == DownloadState.COMPLETED }) {
+        if (isBookAlreadyDownloaded(existing, audioFiles.map { it.id })) {
             logger.info { "Book ${bookId.value} already downloaded" }
             return AppResult.Success(DownloadOutcome.AlreadyDownloaded)
         }
@@ -92,7 +100,6 @@ class DownloadManager internal constructor(
             return AppResult.Failure(DownloadError.DownloadFailed(debugInfo = "Book not found"))
         }
 
-        val audioFiles: List<AudioFileEntity> = audioFileDao.getForBook(bookId.value)
         if (audioFiles.isEmpty()) {
             logger.warn { "No audio files for book ${bookId.value}" }
             return AppResult.Failure(DownloadError.DownloadFailed(debugInfo = "No audio files available"))

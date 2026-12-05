@@ -90,7 +90,7 @@ class BookTransferRunTest :
             val db: ListenUpDatabase,
         ) {
             val dao = db.downloadDao()
-            val repository = DownloadRepositoryImpl(dao, FakeBookRepository(), enqueuer = NoEnqueuer)
+            val repository = DownloadRepositoryImpl(dao, db.audioFileDao(), FakeBookRepository(), enqueuer = NoEnqueuer)
             val store = BookTransferStore(dao, db.downloadStopEventDao(), RoomTransactionRunner(db))
             val registry = BookTransferRegistry()
             val errorBus = ErrorBus()

@@ -3,6 +3,8 @@ package com.calypsan.listenup.client.data.repository
 import com.calypsan.listenup.client.domain.model.DownloadPauseReason
 import com.calypsan.listenup.client.domain.model.BookMatchRecord
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.data.local.db.AudioFileDao
+import com.calypsan.listenup.client.data.local.db.AudioFileEntity
 import com.calypsan.listenup.client.data.local.db.AudioFileLocalPath
 import com.calypsan.listenup.client.data.local.db.DownloadDao
 import com.calypsan.listenup.client.data.local.db.DownloadEntity
@@ -55,6 +57,7 @@ class DownloadRepositoryImplCancelForBookTest :
                 val sut =
                     DownloadRepositoryImpl(
                         downloadDao = dao,
+                        audioFileDao = NoAudioFiles,
                         bookRepository = NoopBookRepository(),
                         enqueuer = NoopEnqueuer(),
                     )
@@ -88,6 +91,7 @@ class DownloadRepositoryImplCancelForBookTest :
                 val sut =
                     DownloadRepositoryImpl(
                         downloadDao = dao,
+                        audioFileDao = NoAudioFiles,
                         bookRepository = NoopBookRepository(),
                         enqueuer = NoopEnqueuer(),
                     )
@@ -234,6 +238,25 @@ private class FailingUpdateStateDownloadDao(
         message: String,
         code: String,
     ) = error("not needed by cancelForBook")
+
+    override suspend fun relinkCompleted(
+        fromAudioFileId: String,
+        toAudioFileId: String,
+        fileIndex: Int,
+    ): Int = error("not needed by cancelForBook")
+}
+
+/** [cancelForBook] reads no audio files; every member is a stub. */
+private object NoAudioFiles : AudioFileDao {
+    override suspend fun getForBook(bookId: String): List<AudioFileEntity> = emptyList()
+
+    override suspend fun getBookIdsOwning(audioFileIds: List<String>): List<String> = emptyList()
+
+    override suspend fun upsertAll(entities: List<AudioFileEntity>) = error("not needed by cancelForBook")
+
+    override suspend fun deleteForBook(bookId: String) = error("not needed by cancelForBook")
+
+    override suspend fun deleteAll() = error("not needed by cancelForBook")
 }
 
 private class NoopEnqueuer : DownloadEnqueuer {

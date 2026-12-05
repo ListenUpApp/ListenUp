@@ -7,10 +7,14 @@ import com.calypsan.listenup.api.error.DownloadError
 import com.calypsan.listenup.client.core.TypedAppErrorException
 import com.calypsan.listenup.client.core.pullCatching
 import com.calypsan.listenup.client.core.suspendRunCatching
+import com.calypsan.listenup.client.data.local.db.AudioFileDao
+import com.calypsan.listenup.client.data.local.db.AudioFileEntity
 import com.calypsan.listenup.client.data.local.db.DownloadDao
 import com.calypsan.listenup.client.data.local.db.DownloadEntity
 import com.calypsan.listenup.client.data.local.db.DownloadState
 import com.calypsan.listenup.client.data.local.db.MAX_DOWNLOAD_RETRIES
+import com.calypsan.listenup.client.data.local.db.PassThroughTransactionRunner
+import com.calypsan.listenup.client.data.local.db.TransactionRunner
 import com.calypsan.listenup.client.domain.model.BookDownloadStatus
 import com.calypsan.listenup.client.domain.model.DownloadFailureReason
 import com.calypsan.listenup.client.domain.model.Download
@@ -23,6 +27,7 @@ import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.DownloadRepository
 import com.calypsan.listenup.client.download.DownloadEnqueuer
 import com.calypsan.listenup.client.domain.model.BookListItem
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -33,14 +38,18 @@ import kotlinx.coroutines.flow.map
 /** SQLite binds one host parameter per `IN (:list)` element; chunk below the ~999 ceiling. */
 private const val SQLITE_IN_CLAUSE_CHUNK_SIZE = 900
 
+private val logger = KotlinLogging.logger {}
+
 /**
  * Single seam for download state + aggregation. All download writes go through this class
  * (Sync Engine Rule 5). Aggregation reducer lives here so platforms share the same state-machine.
  */
 internal class DownloadRepositoryImpl(
     private val downloadDao: DownloadDao,
+    private val audioFileDao: AudioFileDao,
     private val bookRepository: BookRepository,
     private val enqueuer: DownloadEnqueuer,
+    private val transactionRunner: TransactionRunner = PassThroughTransactionRunner,
 ) : DownloadRepository {
     // --- Reads ---
 
@@ -151,13 +160,47 @@ internal class DownloadRepositoryImpl(
 
     override suspend fun getLocalPaths(audioFileIds: List<String>): Map<String, String> {
         if (audioFileIds.isEmpty()) return emptyMap()
+        val distinctIds = audioFileIds.distinct()
+        val found = completedLocalPaths(distinctIds)
+        val missing = distinctIds.filterNot { it in found }
+        if (missing.isEmpty()) return found
+        // Healing here, on the one read every platform's playback resolves files through, means a download stranded
+        // under an id the server has since replaced plays from disk on the very next play, not after a re-download.
+        val owningBooks = missing.chunked(SQLITE_IN_CLAUSE_CHUNK_SIZE).flatMap { audioFileDao.getBookIdsOwning(it) }
+        val relinked = owningBooks.distinct().sumOf { relinkBook(it) }
+        return if (relinked == 0) found else completedLocalPaths(distinctIds)
+    }
+
+    private suspend fun completedLocalPaths(distinctIds: List<String>): Map<String, String> {
         // Split so the suspending DAO call stays in an inline List op (a Sequence lambda cannot suspend)
         // while no single chain stacks more than two intermediate collections.
-        val distinctIds = audioFileIds.distinct()
         val rows = distinctIds.chunked(SQLITE_IN_CLAUSE_CHUNK_SIZE).flatMap { downloadDao.getLocalPaths(it) }
         return rows
             .mapNotNull { row -> row.localPath?.let { row.audioFileId to it } }
             .toMap()
+    }
+
+    override suspend fun relinkOrphanedDownloads(bookId: BookId): AppResult<Int> =
+        suspendRunCatching { relinkBook(bookId.value) }
+
+    private suspend fun relinkBook(bookId: String): Int {
+        // Every streaming play of a book that simply isn't downloaded lands here, so the common case (nothing stranded)
+        // is settled by reads alone and never takes the write lock.
+        if (planRelinks(audioFileDao.getForBook(bookId), downloadDao.getForBook(bookId)).isEmpty()) return 0
+        val moved =
+            transactionRunner.atomically {
+                // Planned again inside the transaction: the rows may have moved since the read above.
+                planRelinks(audioFileDao.getForBook(bookId), downloadDao.getForBook(bookId)).filter { (orphan, target) ->
+                    downloadDao.relinkCompleted(orphan.audioFileId, target.id, target.index) > 0
+                }
+            }
+        // Logged once committed, so a rolled-back move never reads as done.
+        moved.forEach { (orphan, target) ->
+            logger.info {
+                "Relinked download of ${orphan.filename} in book $bookId from audio file ${orphan.audioFileId} to ${target.id}"
+            }
+        }
+        return moved.size
     }
 
     override suspend fun getStateForAudioFile(audioFileId: String): DownloadStatus? =
@@ -390,6 +433,44 @@ private fun pausedReason(rows: List<DownloadEntity>): DownloadPauseReason? {
     } else {
         reasons.firstOrNull()
     }
+}
+
+/**
+ * Pairs each finished download that no current audio file of its book claims with the current file it is, by filename
+ * and size. A file that already has a download row is never a target, and each target is taken at most once, so two
+ * stranded copies of one file cannot both land on it.
+ */
+private fun planRelinks(
+    currentFiles: List<AudioFileEntity>,
+    downloads: List<DownloadEntity>,
+): List<Pair<DownloadEntity, AudioFileEntity>> {
+    val currentIds = currentFiles.mapTo(mutableSetOf()) { it.id }
+    val taken = downloads.mapTo(mutableSetOf()) { it.audioFileId }
+    val orphans = downloads.filter { it.state == DownloadState.COMPLETED && it.audioFileId !in currentIds }
+    return orphans.mapNotNull { orphan ->
+        currentFiles
+            .firstOrNull { file ->
+                file.id !in taken && file.filename == orphan.filename && file.size == orphan.totalBytes
+            }?.let { target ->
+                taken += target.id
+                orphan to target
+            }
+    }
+}
+
+/**
+ * Whether a book's [downloads] already cover it: every row finished, and every one of the book's
+ * [currentAudioFileIds] among them. A finished row for an id the book no longer has does not count, so a book whose
+ * file changed on the server reads as needing that file rather than as downloaded. With no current ids known, every
+ * row finished is enough. Shared by Android's and iOS's `downloadBook`.
+ */
+internal fun isBookAlreadyDownloaded(
+    downloads: List<DownloadEntity>,
+    currentAudioFileIds: Collection<String>,
+): Boolean {
+    if (downloads.isEmpty() || downloads.any { it.state != DownloadState.COMPLETED }) return false
+    val finishedIds = downloads.mapTo(mutableSetOf()) { it.audioFileId }
+    return currentAudioFileIds.all { it in finishedIds }
 }
 
 // --- Entity → domain mapping (internal so commonTest can use the canonical definitions) ---

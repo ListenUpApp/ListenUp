@@ -11,6 +11,7 @@ import com.calypsan.listenup.client.data.local.db.DownloadDao
 import com.calypsan.listenup.client.data.local.db.DownloadEntity
 import com.calypsan.listenup.client.data.local.db.DownloadState
 import com.calypsan.listenup.client.data.local.db.heldRefusal
+import com.calypsan.listenup.client.data.repository.isBookAlreadyDownloaded
 import com.calypsan.listenup.client.domain.model.BookDownloadStatus
 import com.calypsan.listenup.client.domain.model.DownloadOutcome
 import com.calypsan.listenup.client.domain.model.DownloadPauseReason
@@ -197,15 +198,20 @@ class AppleDownloadService internal constructor(
             logger.info { "Refusing to download ${bookId.value}: held for review" }
             return AppResult.Failure(refusal)
         }
+        // A download the server re-keyed is moved onto the current ids first, so it counts below instead of being
+        // fetched again.
+        downloadRepository.relinkOrphanedDownloads(bookId).onFailure { error ->
+            logger.warn { "Could not relink downloads of ${bookId.value}: ${error.debugInfo ?: error.message}" }
+        }
+        val audioFiles = audioFileDao.getForBook(bookId.value)
         val existing = downloadDao.getForBook(bookId.value)
-        if (existing.isNotEmpty() && existing.all { it.state == DownloadState.COMPLETED }) {
+        if (isBookAlreadyDownloaded(existing, audioFiles.map { it.id })) {
             return AppResult.Success(DownloadOutcome.AlreadyDownloaded)
         }
         if (bookDao.getById(bookId) == null) {
             logger.error { "Book not found: ${bookId.value}" }
             return AppResult.Failure(DownloadError.DownloadFailed(debugInfo = "Book not found"))
         }
-        val audioFiles = audioFileDao.getForBook(bookId.value)
         if (audioFiles.isEmpty()) {
             return AppResult.Failure(DownloadError.DownloadFailed(debugInfo = "No audio files available"))
         }
