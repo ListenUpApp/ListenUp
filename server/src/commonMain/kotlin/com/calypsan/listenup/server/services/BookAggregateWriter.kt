@@ -317,16 +317,28 @@ internal class BookAggregateWriter(
         }
     }
 
+    /**
+     * Replaces this book's audio file rows. A file that arrives without an id (a scan builds them blank)
+     * keeps the id its filename already had: every device keys its downloads by that id, so a fresh one
+     * strands each downloaded copy and the book streams while the app says it is downloaded. Only a file
+     * new to the book gets a new id, and each stored id goes to one file at most.
+     */
     fun replaceAudioFiles(
         bookId: String,
         files: List<BookAudioFilePayload>,
     ) {
+        val storedIds =
+            db.bookAudioFilesQueries
+                .selectIdsByFilenameForBook(bookId)
+                .executeAsList()
+                .groupBy({ it.filename }, { it.id })
+                .mapValuesTo(mutableMapOf()) { (_, ids) -> ArrayDeque(ids) }
         db.bookAudioFilesQueries.deleteByBookId(bookId)
         files.forEachIndexed { idx, f ->
             db.bookAudioFilesQueries.insert(
                 book_id = bookId,
                 ordinal = idx.toLong(),
-                id = f.id.ifBlank { Uuid.random().toString() },
+                id = f.id.ifBlank { storedIds[f.filename]?.removeFirstOrNull() ?: Uuid.random().toString() },
                 filename = f.filename,
                 format = f.format,
                 codec = f.codec,
