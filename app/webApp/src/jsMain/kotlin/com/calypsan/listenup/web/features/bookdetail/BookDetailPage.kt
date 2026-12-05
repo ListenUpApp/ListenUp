@@ -642,6 +642,7 @@ private fun BookSection(
                 wide = wide,
                 onPlayFromChapter = panes.onPlayFromChapter,
                 onOpenChapterMap = panes.onOpenChapterMap,
+                currentChapter = state.currentChapter,
                 grouped = state.groupedChapters,
                 readers =
                     (panes.readers as? BookReadersUiState.Data)?.chapterReaders?.asLookup() ?: ChapterReadersLookup.None,

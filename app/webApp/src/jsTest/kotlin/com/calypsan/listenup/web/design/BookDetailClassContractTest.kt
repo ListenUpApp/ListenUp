@@ -22,6 +22,7 @@ import com.calypsan.listenup.client.presentation.bookdetail.BookDetailUiState
 import com.calypsan.listenup.client.presentation.bookdetail.BookRatingsUiState
 import com.calypsan.listenup.client.presentation.bookdetail.BookReadersUiState
 import com.calypsan.listenup.client.presentation.bookdetail.ChapterUiModel
+import com.calypsan.listenup.client.presentation.bookdetail.CurrentChapter
 import com.calypsan.listenup.client.presentation.bookdetail.ReadingStage
 import com.calypsan.listenup.client.presentation.bookedit.BookEditUiState
 import com.calypsan.listenup.client.presentation.bulkedit.BulkEditPreviewRow
@@ -589,7 +590,8 @@ private fun readerShapes(): Map<String, @Composable () -> Unit> {
         // Another reader listening now: the panel's live ring.
         "reader #7: panel(live other reader)" to
             panel(BookReadersUiState.Data(BookReaders(listOf(reading)), liveUserIds = setOf(reading.userId))),
-        // The chapter list with readers on it: a live face and its glow, a +N disc, and "Show all"'s stack.
+        // The chapter list with readers on it: a live face and its glow, a +N disc, and "Show all"'s stack;
+        // the listener's own chapter says where they are.
         "reader #8: chapters with readers" to { chaptersWithReaders() },
     )
 }
@@ -609,6 +611,7 @@ private fun chaptersWithReaders() {
         wide = false,
         onPlayFromChapter = {},
         onOpenChapterMap = {},
+        currentChapter = CurrentChapter(0, 1, "Chapter 1", 0L, 30_000L, isInPlayer = true),
         readers = PlacedReaders(mapOf("c1" to crowd, "c7" to listOf(face("Lee")))),
     )
 }
