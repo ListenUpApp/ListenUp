@@ -28,6 +28,11 @@ CREATE TABLE book_audio_files (
 selectByBookIds:
 SELECT * FROM book_audio_files WHERE book_id IN :ids ORDER BY ordinal;
 
+-- A book's stored file ids by filename, so a wholesale replace can carry each file's id over: clients
+-- key their downloads by it, and a fresh id strands every downloaded copy of the book.
+selectIdsByFilenameForBook:
+SELECT filename, id FROM book_audio_files WHERE book_id = :book_id ORDER BY ordinal;
+
 -- Audio file sizes per book, for corroborating a move-detection inode match.
 selectSizesForBooks:
 SELECT book_id, size FROM book_audio_files WHERE book_id IN :book_ids;

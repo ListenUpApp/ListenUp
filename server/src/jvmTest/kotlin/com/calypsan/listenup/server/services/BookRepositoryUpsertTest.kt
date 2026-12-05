@@ -387,7 +387,80 @@ class BookRepositoryUpsertTest :
                 }
             }
         }
+
+        // Every device keys its downloads by audio-file id: a fresh id on rescan strands each
+        // downloaded copy, and the book streams while the app says it is downloaded.
+        test("a changed book keeps its audio files' ids on re-scan") {
+            withSqlDatabase {
+                sql.seedTestLibraryAndFolder()
+                val repo = makeRepo()
+                runTest {
+                    val original = analyzedFixture(rootRelPath = "books/b-ids", hasScanWarning = false)
+                    val first =
+                        repo.upsertFromAnalyzed(BookId("b-ids"), LibraryId("test-library"), FolderId("test-folder"), original)
+                    first.shouldBeInstanceOf<AppResult.Success<BookSyncPayload>>()
+
+                    val second =
+                        repo.upsertFromAnalyzed(
+                            BookId("b-ids"),
+                            LibraryId("test-library"),
+                            FolderId("test-folder"),
+                            original.copy(title = "A Different Title"),
+                        )
+                    second.shouldBeInstanceOf<AppResult.Success<BookSyncPayload>>()
+
+                    second.data.audioFiles.map { it.id } shouldBe first.data.audioFiles.map { it.id }
+                }
+            }
+        }
+
+        test("a file added on re-scan gets a new id while the book's existing file keeps its own") {
+            withSqlDatabase {
+                sql.seedTestLibraryAndFolder()
+                val repo = makeRepo()
+                runTest {
+                    val original = analyzedFixture(rootRelPath = "books/b-added", hasScanWarning = false)
+                    val first =
+                        repo.upsertFromAnalyzed(BookId("b-added"), LibraryId("test-library"), FolderId("test-folder"), original)
+                    first.shouldBeInstanceOf<AppResult.Success<BookSyncPayload>>()
+                    val keptId =
+                        first.data.audioFiles
+                            .single()
+                            .id
+
+                    val second =
+                        repo.upsertFromAnalyzed(
+                            BookId("b-added"),
+                            LibraryId("test-library"),
+                            FolderId("test-folder"),
+                            original.withAudioFile("02.m4b"),
+                        )
+                    second.shouldBeInstanceOf<AppResult.Success<BookSyncPayload>>()
+
+                    val (kept, added) = second.data.audioFiles
+                    kept.filename shouldBe "01.m4b"
+                    kept.id shouldBe keptId
+                    added.filename shouldBe "02.m4b"
+                    added.id shouldNotBe keptId
+                }
+            }
+        }
     })
+
+/** [this] with one more audio file, [name], after the existing ones. */
+private fun AnalyzedBook.withAudioFile(name: String): AnalyzedBook {
+    val file =
+        FileEntry(
+            relPath = "${candidate.rootRelPath}/$name",
+            name = name,
+            ext = "m4b",
+            size = 2048L,
+            mtimeMs = 0L,
+            inode = null,
+            fileType = FileType.AUDIO,
+        )
+    return copy(candidate = candidate.copy(files = candidate.files + file), tracks = tracks + TrackEntry(file = file))
+}
 
 // --- Fixtures ---------------------------------------------------------------
 
