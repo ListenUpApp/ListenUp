@@ -78,6 +78,9 @@ internal open class FakeDownloadRepository(
                     ?.let { id to it }
             }.toMap()
 
+    // The fake knows no audio files, so nothing is ever stranded under a replaced id.
+    override suspend fun relinkOrphanedDownloads(bookId: BookId): AppResult<Int> = AppResult.Success(0)
+
     override suspend fun getStateForAudioFile(audioFileId: String): DownloadStatus? =
         state.value[audioFileId]?.run { state.toDomain() }
 

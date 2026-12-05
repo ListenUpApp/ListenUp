@@ -94,8 +94,10 @@ internal val mediaModule: Module =
         single<DownloadRepository> {
             DownloadRepositoryImpl(
                 downloadDao = get(),
+                audioFileDao = get(),
                 bookRepository = get(),
                 enqueuer = get(),
+                transactionRunner = get(),
             )
         }
 

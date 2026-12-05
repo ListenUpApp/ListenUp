@@ -44,6 +44,7 @@ class DownloadRepositoryImplTest :
                     val sut =
                         DownloadRepositoryImpl(
                             downloadDao = downloadDao,
+                            audioFileDao = db.audioFileDao(),
                             bookRepository = bookRepository,
                             enqueuer = enqueuer,
                         )
@@ -68,6 +69,7 @@ class DownloadRepositoryImplTest :
                     val sut =
                         DownloadRepositoryImpl(
                             downloadDao = downloadDao,
+                            audioFileDao = db.audioFileDao(),
                             bookRepository = bookRepository,
                             enqueuer = enqueuer,
                         )
@@ -104,6 +106,7 @@ class DownloadRepositoryImplTest :
                     val sut =
                         DownloadRepositoryImpl(
                             downloadDao = downloadDao,
+                            audioFileDao = db.audioFileDao(),
                             bookRepository = bookRepository,
                             enqueuer = FakeDownloadEnqueuer(),
                         )
@@ -139,6 +142,7 @@ class DownloadRepositoryImplTest :
                     val sut =
                         DownloadRepositoryImpl(
                             downloadDao = downloadDao,
+                            audioFileDao = db.audioFileDao(),
                             bookRepository = bookRepository,
                             enqueuer = enqueuer,
                         )
@@ -177,6 +181,7 @@ class DownloadRepositoryImplTest :
                     val sut =
                         DownloadRepositoryImpl(
                             downloadDao = downloadDao,
+                            audioFileDao = db.audioFileDao(),
                             bookRepository = bookRepository,
                             enqueuer = enqueuer,
                         )
@@ -208,7 +213,7 @@ class DownloadRepositoryImplTest :
             try {
                 runTest {
                     val bookRepository = FakeBookRepository()
-                    val sut = DownloadRepositoryImpl(downloadDao, bookRepository, FakeDownloadEnqueuer())
+                    val sut = DownloadRepositoryImpl(downloadDao, db.audioFileDao(), bookRepository, FakeDownloadEnqueuer())
                     bookRepository.books =
                         listOf(
                             fakeBook(id = "b1", title = "Dune", authors = listOf("Frank Herbert")),
@@ -245,6 +250,7 @@ class DownloadRepositoryImplTest :
                     val sut =
                         DownloadRepositoryImpl(
                             downloadDao = downloadDao,
+                            audioFileDao = db.audioFileDao(),
                             bookRepository = bookRepository,
                             enqueuer = enqueuer,
                         )
@@ -284,6 +290,7 @@ class DownloadRepositoryImplTest :
                     val sut =
                         DownloadRepositoryImpl(
                             downloadDao = downloadDao,
+                            audioFileDao = db.audioFileDao(),
                             bookRepository = bookRepository,
                             enqueuer = enqueuer,
                         )
@@ -326,6 +333,7 @@ class DownloadRepositoryImplTest :
                     val sut =
                         DownloadRepositoryImpl(
                             downloadDao = downloadDao,
+                            audioFileDao = db.audioFileDao(),
                             bookRepository = FakeBookRepository(),
                             enqueuer = FakeDownloadEnqueuer(),
                         )
@@ -364,6 +372,7 @@ class DownloadRepositoryImplTest :
                     val sut =
                         DownloadRepositoryImpl(
                             downloadDao = downloadDao,
+                            audioFileDao = db.audioFileDao(),
                             bookRepository = FakeBookRepository(),
                             enqueuer = FakeDownloadEnqueuer(),
                         )
@@ -392,6 +401,7 @@ class DownloadRepositoryImplTest :
                     val sut =
                         DownloadRepositoryImpl(
                             downloadDao = downloadDao,
+                            audioFileDao = db.audioFileDao(),
                             bookRepository = FakeBookRepository(),
                             enqueuer = FakeDownloadEnqueuer(),
                         )
@@ -420,6 +430,7 @@ class DownloadRepositoryImplTest :
                     val sut =
                         DownloadRepositoryImpl(
                             downloadDao = downloadDao,
+                            audioFileDao = db.audioFileDao(),
                             bookRepository = FakeBookRepository(),
                             enqueuer = FakeDownloadEnqueuer(),
                         )
@@ -450,6 +461,7 @@ class DownloadRepositoryImplTest :
                     val sut =
                         DownloadRepositoryImpl(
                             downloadDao = downloadDao,
+                            audioFileDao = db.audioFileDao(),
                             bookRepository = FakeBookRepository(),
                             enqueuer = FakeDownloadEnqueuer(),
                         )
@@ -483,6 +495,7 @@ class DownloadRepositoryImplTest :
                     val sut =
                         DownloadRepositoryImpl(
                             downloadDao = downloadDao,
+                            audioFileDao = db.audioFileDao(),
                             bookRepository = bookRepository,
                             enqueuer = FakeDownloadEnqueuer(),
                         )
@@ -514,7 +527,7 @@ class DownloadRepositoryImplTest :
             try {
                 runTest {
                     val bookRepository = FakeBookRepository()
-                    val sut = DownloadRepositoryImpl(downloadDao, bookRepository, FakeDownloadEnqueuer())
+                    val sut = DownloadRepositoryImpl(downloadDao, db.audioFileDao(), bookRepository, FakeDownloadEnqueuer())
                     bookRepository.books =
                         listOf(
                             fakeBook(id = "b1", title = "Dune", authors = listOf("Frank Herbert")),
@@ -557,6 +570,7 @@ class DownloadRepositoryImplTest :
                     val sut =
                         DownloadRepositoryImpl(
                             downloadDao = downloadDao,
+                            audioFileDao = db.audioFileDao(),
                             bookRepository = bookRepository,
                             enqueuer = FakeDownloadEnqueuer(),
                         )
@@ -588,6 +602,7 @@ class DownloadRepositoryImplTest :
                     val sut =
                         DownloadRepositoryImpl(
                             downloadDao = downloadDao,
+                            audioFileDao = db.audioFileDao(),
                             bookRepository = bookRepository,
                             enqueuer = enqueuer,
                         )
@@ -632,6 +647,7 @@ class DownloadRepositoryImplTest :
                     val sut =
                         DownloadRepositoryImpl(
                             downloadDao = downloadDao,
+                            audioFileDao = db.audioFileDao(),
                             bookRepository = FakeBookRepository(),
                             enqueuer = FakeDownloadEnqueuer(),
                         )

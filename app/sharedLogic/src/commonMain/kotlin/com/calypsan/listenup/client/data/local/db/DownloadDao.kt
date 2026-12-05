@@ -72,6 +72,21 @@ internal interface DownloadDao {
     @Query("SELECT audioFileId, localPath FROM downloads WHERE audioFileId IN (:audioFileIds) AND state = 'COMPLETED'")
     suspend fun getLocalPaths(audioFileIds: List<String>): List<AudioFileLocalPath>
 
+    /**
+     * Move a finished download from [fromAudioFileId] onto [toAudioFileId], at [fileIndex]. Returns the number of rows
+     * changed: 0 when the row is gone or no longer COMPLETED. The file on disk stays where [DownloadEntity.localPath]
+     * already points.
+     */
+    @Query(
+        "UPDATE downloads SET audioFileId = :toAudioFileId, fileIndex = :fileIndex " +
+            "WHERE audioFileId = :fromAudioFileId AND state = 'COMPLETED'",
+    )
+    suspend fun relinkCompleted(
+        fromAudioFileId: String,
+        toAudioFileId: String,
+        fileIndex: Int,
+    ): Int
+
     // Insert
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(download: DownloadEntity)

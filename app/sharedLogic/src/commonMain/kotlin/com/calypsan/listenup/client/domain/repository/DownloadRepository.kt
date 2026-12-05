@@ -50,8 +50,23 @@ interface DownloadRepository {
      * Batched [getLocalPath]: local paths for every id in [audioFileIds] with a COMPLETED
      * download, in one round trip instead of N. An id absent from the result has no COMPLETED
      * download — the same completeness predicate [getLocalPath]'s null return signals.
+     *
+     * When any id has no finished download, the books owning the missing ids are healed first
+     * ([relinkOrphanedDownloads]), so a download the server re-keyed still plays from disk.
      */
     suspend fun getLocalPaths(audioFileIds: List<String>): Map<String, String>
+
+    /**
+     * Move this book's finished downloads onto the ids its audio files carry now. A server rescan
+     * can give unchanged files new ids, which strands a download under the old one: the book then
+     * streams while it reads as downloaded.
+     *
+     * A COMPLETED row whose id is no longer one of the book's audio files is re-keyed to the current
+     * file with the same filename and size, unless that file already has a download row of its own.
+     * A file whose size changed is a different file and is left for the re-download path. All of a
+     * book's moves commit together. Returns how many downloads were moved.
+     */
+    suspend fun relinkOrphanedDownloads(bookId: BookId): AppResult<Int>
 
     /** Get the current [DownloadStatus] for an audio file, or null if no row exists. */
     suspend fun getStateForAudioFile(audioFileId: String): DownloadStatus?

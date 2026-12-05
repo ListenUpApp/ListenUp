@@ -21,6 +21,10 @@ internal interface AudioFileDao {
     @Query("SELECT * FROM audio_files WHERE bookId = :bookId ORDER BY `index` ASC")
     suspend fun getForBook(bookId: String): List<AudioFileEntity>
 
+    /** The ids of the books that own any of [audioFileIds]. */
+    @Query("SELECT DISTINCT bookId FROM audio_files WHERE id IN (:audioFileIds)")
+    suspend fun getBookIdsOwning(audioFileIds: List<String>): List<String>
+
     @Upsert
     suspend fun upsertAll(entities: List<AudioFileEntity>)
 

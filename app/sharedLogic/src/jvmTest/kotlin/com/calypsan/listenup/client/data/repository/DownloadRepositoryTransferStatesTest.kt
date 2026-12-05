@@ -27,7 +27,7 @@ class DownloadRepositoryTransferStatesTest :
             val db = createInMemoryTestDatabase()
             try {
                 val dao = db.downloadDao()
-                block(dao, DownloadRepositoryImpl(dao, NoBooks, NoEnqueuer))
+                block(dao, DownloadRepositoryImpl(dao, db.audioFileDao(), NoBooks, NoEnqueuer))
             } finally {
                 db.close()
             }
