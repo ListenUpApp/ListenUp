@@ -42,13 +42,27 @@ actor AudioEngine: PlaybackEngine {
     /// seek: an `AVPlayerItem` cannot be re-enqueued once removed, so seeking
     /// backward requires fresh items rather than a destructive `advanceToNextItem`.
     var queue: [(item: AVPlayerItem, segmentIndex: Int)] = []
-    private var rate: Float = 1.0
+    var rate: Float = 1.0
     /// A within-segment seek deferred until the current item reaches `.readyToPlay`
     /// — seeking an unprepared item is imprecise.
     var pendingSeekWithinSegmentMs: Int64?
 
     var timeObserver: Any?
     var endObserver: NSObjectProtocol?
+    /// Observes `failedToPlayToEndTimeNotification`: AVFoundation dropping an item without failing its status.
+    var failedToPlayObserver: NSObjectProtocol?
+    /// Where playback is trying to start, and how many earlier starts a refusing decoder has cost it so far.
+    var decodeRecovery = DecodeRecovery()
+    /// True while `load` runs: an item failure then answers `load`'s start verdict instead of being recovered live.
+    var isLoading = false
+    /// `load`'s pending start verdict, answered by a failure of that item or by its refusal window closing.
+    var startVerdict: (itemId: ObjectIdentifier, done: @Sendable (StartVerdict) -> Void)?
+    /// A failure that reached `load` before its start verdict was armed.
+    var pendingStartFailure: (itemId: ObjectIdentifier, failure: PlaybackItemFailure)?
+    /// The previous queue's items, kept alive until the next rebuild. Item callbacks carry only an
+    /// `ObjectIdentifier`; while the old item lives, a late callback about it (AVFoundation posts an item failure
+    /// twice) cannot match a fresh item that happened to reuse its address.
+    private var retiredItems: [AVPlayerItem] = []
     /// Observes `AVPlayerItem` error-log entries — the only place AVFoundation
     /// surfaces transient HTTP/streaming failures (403/500/timeout on a range
     /// request) that don't flip the item to `.failed`. Logged for diagnosis.
@@ -109,8 +123,9 @@ actor AudioEngine: PlaybackEngine {
     /// *before returning*. Does not start playback — the caller follows with `play()`.
     ///
     /// Returns `true` once the queue's first item is ready and positioned; `false` on a
-    /// configuration/queue failure, a readiness timeout or a resume seek that never lands
-    /// (`resumeSeekTimeout`). A `.failed` event is emitted on the configuration/queue paths, and
+    /// configuration/queue failure, a readiness timeout, a resume seek that never lands
+    /// (`resumeSeekTimeout`) or a start the decoder refuses even after `DecodeRecovery`'s
+    /// earlier nudges (`startDecoding`). A `.failed` event is emitted on the configuration/queue paths, and
     /// the coordinator reports every `false` as could-not-start.
     ///
     /// The resume seek happens here — after awaiting readiness, before any rate is set —
@@ -131,7 +146,6 @@ actor AudioEngine: PlaybackEngine {
         await startGainStage()
         guard configureAudioSession() else { return false }
         let startIndex = SegmentMath.segmentIndex(forPositionMs: startPositionMs, in: segments) ?? 0
-        let withinSegmentMs = max(0, startPositionMs - segments[startIndex].offsetMs)
         // The initial position is applied by the explicit seek below, not the deferred
         // `.readyToPlay` path — clear any stale pending seek so it can't double-fire.
         pendingSeekWithinSegmentMs = nil
@@ -141,6 +155,7 @@ actor AudioEngine: PlaybackEngine {
         guard rebuildQueue(fromSegment: startIndex) else { return false }
         installTimeObserver()
         observeEnd()
+        observeFailedToPlay()
         observeErrorLog()
         observeTimeControlStatus()
         observeCurrentItemTransitions()
@@ -148,39 +163,20 @@ actor AudioEngine: PlaybackEngine {
         // Preroll: a paused `AVQueuePlayer` will NOT advance a fresh item — especially a
         // streaming one — to `.readyToPlay` on its own; it only loads once told to play. So
         // pump it (rate > 0) to drive readiness, but MUTED, so the user never hears the
-        // position-0 (chapter 1) audio before the resume seek lands. Without this the wait
-        // below never resolves and `load` times out at 20 s (the "stuck preparing → quits"
+        // position-0 (chapter 1) audio before the resume seek lands. Without this the readiness
+        // wait never resolves and `load` times out at 20 s (the "stuck preparing → quits"
         // regression). We restore mute and re-pause before returning; the caller starts
         // audible playback from the correct position.
+        isLoading = true
+        defer { isLoading = false }
         player.isMuted = true
         player.rate = rate
-        let ready = await awaitCurrentItemReady()
-        guard ready else {
-            player.pause()
-            player.isMuted = false
-            Log.error("load: item never reached ready (timeout/failed); aborting")
-            return false
-        }
-        // Ready and playable — seek precisely, then hand back a silent, paused, correctly
-        // positioned player for the caller's `play()` to resume audibly. Bounded: AVFoundation can
-        // leave this seek pending forever, and an unbounded `load` never returns, so the book spins
-        // until the app is killed and a Play only queues behind it.
-        if withinSegmentMs > 0 {
-            let target = CMTime(value: withinSegmentMs, timescale: 1000)
-            let landed = await awaitCompletion(within: Self.resumeSeekTimeout) { done in
-                player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero, completionHandler: done)
-            }
-            guard landed != nil else {
-                player.currentItem?.cancelPendingSeeks()
-                player.pause()
-                player.isMuted = false
-                Log.error("load: resume seek did not complete; aborting")
-                return false
-            }
-        }
+        // Ready, then seek precisely and confirm the decoder actually begins there (#1815), so the
+        // caller's `play()` resumes a silent, paused, correctly positioned player audibly.
+        let started = await startDecoding(at: startPositionMs)
         player.pause()
         player.isMuted = false
-        return true
+        return started
     }
 
     /// How long the resume seek in `load` may take. The item is already ready to play when it is
@@ -192,7 +188,7 @@ actor AudioEngine: PlaybackEngine {
     /// (`false`). The status KVO installed by `observeCurrentItemTransitions` drives the
     /// resume via `resumeReadyIfWaiting`; the timeout guards against a stream that never
     /// becomes ready and never fails (the classic ATS/TLS "just never starts" hang).
-    private func awaitCurrentItemReady(timeout: Duration = .seconds(20)) async -> Bool {
+    func awaitCurrentItemReady(timeout: Duration = .seconds(20)) async -> Bool {
         guard let item = player.currentItem else { return false }
         switch item.status {
         case .readyToPlay: return true
@@ -249,6 +245,7 @@ actor AudioEngine: PlaybackEngine {
         guard let targetIndex = SegmentMath.segmentIndex(forPositionMs: positionMs, in: segments) else {
             return
         }
+        decodeRecovery.begin(atMs: positionMs)
         let withinSegmentMs = max(0, positionMs - segments[targetIndex].offsetMs)
         if currentSegmentIndex == targetIndex {
             player.seek(
@@ -316,6 +313,11 @@ actor AudioEngine: PlaybackEngine {
             NotificationCenter.default.removeObserver(errorLogObserver)
             self.errorLogObserver = nil
         }
+        if let failedToPlayObserver {
+            NotificationCenter.default.removeObserver(failedToPlayObserver)
+            self.failedToPlayObserver = nil
+        }
+        endStartVerdict(abandon: true)
         currentItemObservation = nil
         statusObservation = nil
         timeControlObservation = nil
@@ -324,6 +326,7 @@ actor AudioEngine: PlaybackEngine {
         player.pause()
         player.removeAllItems()
         queue = []
+        retiredItems = []
     }
 
     /// Everything `load` binds to the player goes with `unload`; the sleep-timer volume, set outside `load`, is
@@ -374,8 +377,9 @@ actor AudioEngine: PlaybackEngine {
     /// Replace the queue with fresh `AVPlayerItem`s for segments `[startIndex...]`.
     /// Returns `false` (and emits `.failed`) if a segment is rejected.
     @discardableResult
-    private func rebuildQueue(fromSegment startIndex: Int) -> Bool {
+    func rebuildQueue(fromSegment startIndex: Int) -> Bool {
         player.removeAllItems()
+        retiredItems = queue.map(\.item)
         queue = (startIndex..<segments.count).map { index in
             let item = AVPlayerItem(url: segments[index].url)
             // Attached HERE because this is the only place items are created — every

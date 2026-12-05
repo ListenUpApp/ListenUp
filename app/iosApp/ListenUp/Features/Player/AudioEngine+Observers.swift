@@ -7,6 +7,7 @@ nonisolated enum EngineSignal: Sendable {
     case timeControl(AVPlayer.TimeControlStatus)
     case periodicTick
     case itemEnded(ObjectIdentifier)
+    case itemFailedToPlay(ObjectIdentifier, PlaybackItemFailure)
     case currentItemChanged
     case itemStatus(status: AVPlayerItem.Status, errorMessage: String?, failure: EngineFailure)
 }
@@ -23,6 +24,7 @@ extension AudioEngine {
         case .timeControl(let status): handleTimeControlStatus(status)
         case .periodicTick: emitPosition()
         case .itemEnded(let itemId): handleItemEnded(itemId)
+        case .itemFailedToPlay(let itemId, let failure): handleItemFailedToPlay(itemId, failure)
         case .currentItemChanged: handleCurrentItemChanged()
         case .itemStatus(let status, let msg, let failure):
             handleItemStatus(status, errorMessage: msg, failure: failure)
@@ -71,12 +73,19 @@ extension AudioEngine {
     }
 
     private func emitPosition() {
-        let elapsedMs = Int64(CMTimeGetSeconds(player.currentTime()) * 1000)
+        // A dropped item leaves the player's time NaN, and `Int64(_:)` traps on it. No item, no position.
+        let elapsed = player.currentTime()
+        guard elapsed.isNumeric else { return }
+        // A fresh item waiting on its deferred seek (a cross-segment seek, a decode restart) plays from its
+        // start until it is ready: that time is not the listener's place, and saving it would lose the book.
+        guard pendingSeekWithinSegmentMs == nil else { return }
+        let elapsedMs = Int64(CMTimeGetSeconds(elapsed) * 1000)
         let positionMs = EngineClock.wholeBookPositionMs(
             currentSegmentIndex: currentSegmentIndex ?? 0,
             segments: segments,
             segmentElapsedMs: elapsedMs
         )
+        decodeRecovery.observe(positionMs: positionMs)
         continuation.yield(.position(ms: positionMs, rate: Double(player.rate)))
     }
 
