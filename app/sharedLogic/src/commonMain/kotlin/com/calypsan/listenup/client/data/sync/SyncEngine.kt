@@ -92,7 +92,7 @@ internal class SyncEngine(
     private var queueDepthJob: Job? = null
     private var deadLetterCountJob: Job? = null
     private var reconnectRefreshJob: Job? = null
-    private var authGateJob: Job? = null
+    private val authGate = SyncAuthGate(authState, syncStreamClient, scope) { lifecycleReconcile(force = true) }
     private var healDrainJob: Job? = null
 
     // The ONE shared choke point for cursor-advancing catch-up + digest reconcile — the same
@@ -309,7 +309,7 @@ internal class SyncEngine(
         // Step 6b: the auth gate — park the firehose on SessionLapsed, resume + force-reconcile
         // on the SessionLapsed→Authenticated edge (re-login). Subscribed before connect so a
         // lapse that races startup is never missed.
-        ensureAuthGate()
+        authGate.ensureRunning()
         // Step 7: connect the firehose. It resumes from the highest revision of any domain, so a row written to a
         // digest-less domain during the pass sits below that and above its own cursor: hold its cursor so a live
         // frame cannot bury the row, then pull it.
@@ -377,8 +377,7 @@ internal class SyncEngine(
         deadLetterCountJob = null
         reconnectRefreshJob?.cancel()
         reconnectRefreshJob = null
-        authGateJob?.cancel()
-        authGateJob = null
+        authGate.detach()?.cancel()
         healDrainJob?.cancel()
         healDrainJob = null
         syncStreamClient.disconnect()
@@ -393,6 +392,7 @@ internal class SyncEngine(
      * [SyncEngineState] and drives the reachability indicator.
      */
     suspend fun reconnect() {
+        if (authGate.isParked("reconnect")) return
         // Join, don't just cancel: connect()'s guard reads Job.isActive, which is already false for a
         // cancelled-but-unfinished loop — so a fire-and-forget disconnect lets two subscription loops
         // run at once, sharing one resume cursor and one frame bus.
@@ -459,6 +459,7 @@ internal class SyncEngine(
      * Unlike [handleCursorStale] this never tears down the firehose connection — the live tail is healthy.
      */
     suspend fun lifecycleReconcile(force: Boolean = false) {
+        if (authGate.isParked("lifecycleReconcile")) return
         val shouldLead =
             lifecycleReconcileMutex.withLock {
                 when {
@@ -842,7 +843,7 @@ internal class SyncEngine(
             val depth = queueDepthJob
             val deadLetters = deadLetterCountJob
             val reconnectRefresh = reconnectRefreshJob
-            val authGate = authGateJob
+            val authGateJob = authGate.detach()
             val healDrain = healDrainJob
             engineJob = null
             currentUser = null
@@ -853,7 +854,6 @@ internal class SyncEngine(
             queueDepthJob = null
             deadLetterCountJob = null
             reconnectRefreshJob = null
-            authGateJob = null
             healDrainJob = null
             engine?.cancelAndJoin()
             collector?.cancelAndJoin()
@@ -862,7 +862,7 @@ internal class SyncEngine(
             depth?.cancelAndJoin()
             deadLetters?.cancelAndJoin()
             reconnectRefresh?.cancelAndJoin()
-            authGate?.cancelAndJoin()
+            authGateJob?.cancelAndJoin()
             healDrain?.cancelAndJoin()
             syncStreamClient.disconnectAndJoin()
         }
@@ -1026,45 +1026,6 @@ internal class SyncEngine(
         // presence ping re-fetches currently-listening. force = true bypasses the debounce so a
         // reconnect edge always heals.
         lifecycleReconcile(force = true)
-    }
-
-    /**
-     * Auth-state gate (spec §6.5). On [AuthState.SessionLapsed]: disconnect the stream client —
-     * parking the reconnect loop entirely, which is the PRIMARY spam stop (the stream client's own
-     * 5-minute heartbeat is only the backstop if this chain is wedged). On the
-     * SessionLapsed→Authenticated edge (successful re-login): reconnect and force a lifecycle
-     * reconcile so everything missed while parked heals immediately.
-     */
-    private fun ensureAuthGate() {
-        if (authGateJob?.isActive == true) return
-        authGateJob =
-            scope.launch {
-                var previous: AuthState? = null
-                authState.collect { current ->
-                    // Guard per item so a transient failure logs and the gate KEEPS COLLECTING —
-                    // an uncaught throw in an appScope collector kills the process on Kotlin/Native.
-                    try {
-                        val before = previous
-                        previous = current
-                        when {
-                            current is AuthState.SessionLapsed -> {
-                                logger.info { "Session lapsed — parking the sync firehose" }
-                                syncStreamClient.disconnectAndJoin()
-                            }
-
-                            current is AuthState.Authenticated && before is AuthState.SessionLapsed -> {
-                                logger.info { "Session restored — resuming the firehose + forced reconcile" }
-                                syncStreamClient.connect()
-                                lifecycleReconcile(force = true)
-                            }
-                        }
-                    } catch (e: kotlin.coroutines.cancellation.CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        logger.warn(e) { "Auth-gate handling failed; gate continues" }
-                    }
-                }
-            }
     }
 
     /**

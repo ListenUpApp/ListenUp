@@ -72,6 +72,35 @@ private class GateFakeSse : SyncStreamClient {
     override fun reconnectNow() = Unit
 }
 
+private fun gatedEngine(
+    registry: ClientSyncDomainRegistry,
+    queue: PendingOperationQueue,
+    state: SyncEngineState,
+    store: SyncCursorStore,
+    catchUp: CatchUp,
+    stream: SyncStreamClient,
+    scope: CoroutineScope,
+    authState: MutableStateFlow<AuthState>,
+): SyncEngine =
+    SyncEngine(
+        registry = registry,
+        queue = queue,
+        state = state,
+        store = store,
+        catchUp = catchUp,
+        syncStreamClient = stream,
+        reconciler = noopSyncReconciler(registry, store, catchUp),
+        dispatcher =
+            SyncEventDispatcher(
+                registry = registry,
+                state = state,
+                cursorAdvance = liveFrameCursorAdvance(store),
+            ),
+        presenceRefreshSignal = PresenceRefreshSignal(),
+        scope = scope,
+        authState = authState,
+    )
+
 class SyncEngineAuthGateTest :
     FunSpec({
         // The engine's auth gate reacts to authState via a long-lived background collector. Virtual
@@ -100,25 +129,7 @@ class SyncEngineAuthGateTest :
                     val catchUp = GateCountingCatchUp()
                     val authState =
                         MutableStateFlow<AuthState>(AuthState.Authenticated(UserId("u1"), SessionId("s1")))
-                    val engine =
-                        SyncEngine(
-                            registry = registry,
-                            queue = queue,
-                            state = state,
-                            store = store,
-                            catchUp = catchUp,
-                            syncStreamClient = fakeSse,
-                            reconciler = noopSyncReconciler(registry, store, catchUp),
-                            dispatcher =
-                                SyncEventDispatcher(
-                                    registry = registry,
-                                    state = state,
-                                    cursorAdvance = liveFrameCursorAdvance(store),
-                                ),
-                            presenceRefreshSignal = PresenceRefreshSignal(),
-                            scope = scope,
-                            authState = authState,
-                        )
+                    val engine = gatedEngine(registry, queue, state, store, catchUp, fakeSse, scope, authState)
 
                     engine.start(currentUserId = "u1")
                     fakeSse.connected shouldBe true
@@ -143,6 +154,54 @@ class SyncEngineAuthGateTest :
                     }
                     fakeSse.connected shouldBe true
                     catchUp.catchUpAllCalls.get() shouldBeGreaterThanOrEqual callsAfterStart + 1
+
+                    engine.stopAndJoin()
+                } finally {
+                    db.closeAfterCancelling(scope)
+                }
+            }
+        }
+
+        // Every wake (foreground, pull-to-refresh, a reconnect edge) funnels into recoverRealtime and
+        // lifecycleReconcile. While lapsed each one reopened the firehose and caught up every domain: about
+        // 60 authenticated handshakes per wake, every one refused, until the listener signed in again.
+        test("while the session is lapsed, a wake neither reopens the firehose nor catches up") {
+            runBlocking {
+                val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+                val db = createInMemoryTestDatabase()
+                try {
+                    val registry = ClientSyncDomainRegistry()
+                    val store = SyncCursorStore(db.syncCursorDao())
+                    val queue =
+                        PendingOperationQueue(
+                            dao = db.pendingOperationV2Dao(),
+                            sender = PendingOperationSender { AppResult.Success(Unit) },
+                        )
+                    val state = SyncEngineState()
+                    val fakeSse = GateFakeSse()
+                    val catchUp = GateCountingCatchUp()
+                    val authState =
+                        MutableStateFlow<AuthState>(AuthState.Authenticated(UserId("u1"), SessionId("s1")))
+                    val engine = gatedEngine(registry, queue, state, store, catchUp, fakeSse, scope, authState)
+                    engine.start(currentUserId = "u1")
+                    delay(150)
+                    authState.value = AuthState.SessionLapsed(UserId("u1"))
+                    withTimeout(5_000L) { while (fakeSse.connected) delay(10) }
+                    val callsWhileLapsed = catchUp.catchUpAllCalls.get()
+
+                    engine.recoverRealtime(forceReconcile = true)
+                    engine.lifecycleReconcile(force = true)
+                    engine.reconnect()
+                    delay(150)
+
+                    fakeSse.connected shouldBe false
+                    catchUp.catchUpAllCalls.get() shouldBe callsWhileLapsed
+
+                    // Signing in again still resumes everything the wakes skipped.
+                    authState.value = AuthState.Authenticated(UserId("u1"), SessionId("s2"))
+                    withTimeout(5_000L) {
+                        while (!fakeSse.connected || catchUp.catchUpAllCalls.get() <= callsWhileLapsed) delay(10)
+                    }
 
                     engine.stopAndJoin()
                 } finally {

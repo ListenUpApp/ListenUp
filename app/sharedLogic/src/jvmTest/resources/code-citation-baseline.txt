@@ -61,7 +61,7 @@ app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/data/reposito
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/data/repository/PlaybackPositionRepositoryImpl.kt 5
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/data/repository/ShelfRepositoryImpl.kt 1
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/data/sync/SyncCatchUpClient.kt 1
-app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/data/sync/SyncEngine.kt 5
+app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/data/sync/SyncEngine.kt 4
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/data/sync/SyncReconciler.kt 1
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/data/sync/domains/ContributorsDomain.kt 1
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/di/ClientSyncModule.kt 2
