@@ -24,6 +24,10 @@ services:
       # Optional: the port the server listens on (default 8080). With host networking this is the
       # host's port directly, so change it only if 8080 is already taken on the host.
       # PORT: 8080
+      # Optional: reverse proxies or tunnels whose X-Forwarded-For header to believe, so sign-in limits
+      # see each visitor's own address. A proxy on this host (cloudflared, Caddy, nginx) is trusted
+      # already; list a proxy running in another container by its address or network range.
+      # LISTENUP_TRUSTED_PROXIES: 127.0.0.1/32,::1/128,172.18.0.0/16
     volumes:
       - listenup-data:/data
       # Your audiobooks, mounted read-write: uploading books from the app, organizing files when a book
