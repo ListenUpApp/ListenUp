@@ -61,11 +61,11 @@ import com.calypsan.listenup.server.api.TagServiceImpl
 import com.calypsan.listenup.server.api.UserPreferencesServiceImpl
 import com.calypsan.listenup.server.api.WorldEventServiceImpl
 import com.calypsan.listenup.server.plugins.JWT_PROVIDER
+import com.calypsan.listenup.server.plugins.clientAddress
 import com.calypsan.listenup.server.rpcguard.guard
 import com.calypsan.listenup.server.scanner.ScannerServiceImpl
 import com.calypsan.listenup.server.sync.SyncStreamServiceImpl
 import io.ktor.server.auth.authenticate
-import io.ktor.server.plugins.origin
 import io.ktor.server.routing.Route
 import kotlinx.rpc.krpc.ktor.server.rpc
 import kotlinx.rpc.krpc.serialization.json.json
@@ -88,14 +88,14 @@ private fun Route.publicRpc(services: RpcServices) {
         // messages ride one WebSocket, so throttling the upgrade is useless).
         registerService<AuthServicePublic> {
             guardedConstruction {
-                guard(services.authService.withRemoteHost(call.request.origin.remoteHost) as AuthServicePublic)
+                guard(services.authService.withRemoteHost(call.clientAddress()) as AuthServicePublic)
             }
         }
         // SEC-02: bind the caller's remote host so the per-IP claim/lookup throttle inside
         // InviteServiceImpl keys on it — mirrors the AuthServicePublic binding above.
         registerService<InviteServicePublic> {
             guardedConstruction {
-                guard(services.inviteService.withRemoteHost(call.request.origin.remoteHost) as InviteServicePublic)
+                guard(services.inviteService.withRemoteHost(call.clientAddress()) as InviteServicePublic)
             }
         }
     }

@@ -50,6 +50,8 @@ internal val SERVER_CONFIG_DEFAULTS: List<ServerConfigDefault> =
         ServerConfigDefault("scanner.embeddedCoverCacheSize", "1000", "LISTENUP_EMBEDDED_COVER_CACHE_SIZE"),
         ServerConfigDefault("seed.profile", "", "LISTENUP_SEED_PROFILE"),
         ServerConfigDefault("server.dataDirLock", "true", "LISTENUP_DATA_DIR_LOCK"),
+        ServerConfigDefault("server.trustedProxies", "127.0.0.1/32,::1/128", "LISTENUP_TRUSTED_PROXIES"),
+        // Retired: still read only so a server that sets it can warn that it is ignored.
         ServerConfigDefault("server.trustProxy", "false", "LISTENUP_TRUST_PROXY"),
         ServerConfigDefault("scan.rescanOnStartup", "true", "LISTENUP_SCAN_RESCAN_ON_STARTUP"),
         ServerConfigDefault("transcode.probeOnStartup", "true", "LISTENUP_TRANSCODE_PROBE_ON_STARTUP"),

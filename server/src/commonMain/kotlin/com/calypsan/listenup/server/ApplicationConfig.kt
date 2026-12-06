@@ -7,15 +7,16 @@ import com.calypsan.listenup.server.hardcover.HARDCOVER_API_BASE_URL
 import com.calypsan.listenup.server.io.readEnv
 import com.calypsan.listenup.server.io.userHomeDir
 import com.calypsan.listenup.server.logging.CONSOLE_ONLY_LOGGER
+import com.calypsan.listenup.server.plugins.TrustedProxies
+import com.calypsan.listenup.server.plugins.TrustedProxiesKey
+import com.calypsan.listenup.server.plugins.clientAddress
 import com.calypsan.listenup.server.push.PushConfig
 import com.calypsan.listenup.server.scanner.metadata.MetadataPrecedence
 import com.calypsan.listenup.server.transcode.TranscodeSettings
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationStopped
-import io.ktor.server.application.install
 import io.ktor.server.config.ApplicationConfig
-import io.ktor.server.plugins.forwardedheaders.XForwardedHeaders
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlinx.io.files.Path
@@ -92,31 +93,28 @@ internal fun Application.acquireDataDirLockIfEnabled(homeDir: Path) {
 }
 
 /**
- * Installs `XForwardedHeaders` when `server.trustProxy` is enabled, so the per-IP rate-limit
- * buckets key on the real client address rather than the proxy's.
+ * Reads `server.trustedProxies` and keeps the parsed list on the application, so [clientAddress] can attribute each
+ * request to the person behind a reverse proxy or tunnel rather than to the proxy.
  *
- * Behind a reverse proxy every request arrives from one address, so a per-IP bucket degenerates
- * into a single shared bucket: the throttle fires for everybody at once, or for nobody. This is the
- * opt-in that fixes that.
+ * Absent means loopback, the shipped default: a proxy on the same host is trusted, and a directly exposed server
+ * never sees a loopback peer, so the default cannot be spoofed. An unreadable entry throws, stopping startup with
+ * the entry named.
  *
- * **Default off, and it must stay off.** With this on, any client can set the forwarded header
- * itself, which turns the per-IP throttle into a per-claimed-IP throttle — i.e. no throttle at
- * all. Turn it on ONLY when a trusted reverse proxy sets the header and the server is not
- * otherwise reachable. Absent-means-off (rather than defaulting to the config file's value) is
- * deliberate: the isolated test configs omit the key, and the safe reading of "unspecified" is the
- * one that cannot be spoofed.
+ * The retired `server.trustProxy` switch trusted the header from anyone. When it is still set, it is ignored with a
+ * warning naming its replacement; refusing to boot would put an upgraded container into a restart loop.
  */
-internal fun Application.installForwardedHeadersIfTrusted() {
-    val trusted =
+internal fun Application.installTrustedProxies() {
+    val spec = environment.config.propertyOrNull("server.trustedProxies")?.getString() ?: TrustedProxies.LOOPBACK
+    attributes.put(TrustedProxiesKey, TrustedProxies.parse(spec))
+    val retiredSwitchOn =
         environment.config
             .propertyOrNull("server.trustProxy")
             ?.run { getString().toBooleanStrictOrNull() } == true
-    if (!trusted) return
-    install(XForwardedHeaders)
-    logger.warn {
-        "server.trustProxy is ON — X-Forwarded-* headers are trusted. This is only safe when a " +
-            "reverse proxy sets them and the server is not directly reachable; otherwise any " +
-            "client can spoof its address and defeat the per-IP rate limits."
+    if (retiredSwitchOn) {
+        logger.warn {
+            "LISTENUP_TRUST_PROXY is no longer read and has been ignored. Set LISTENUP_TRUSTED_PROXIES to the " +
+                "addresses of your reverse proxies instead; a proxy on this host (127.0.0.1 or ::1) is already trusted."
+        }
     }
 }
 
