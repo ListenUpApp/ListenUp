@@ -38,7 +38,21 @@ nonisolated enum DecodeRecoveryDecision: Sendable, Equatable {
     case giveUp(EngineFailure)
 }
 
-/// Where to start again when the decoder refuses to begin at a position: a little earlier each time, never later.
+/// What the engine does with a position sample.
+nonisolated enum PositionSampleVerdict: Sendable, Equatable {
+    /// The listener's place: report it.
+    case report
+    /// From before a start the engine began on its own: neither the listener's place nor news to anyone.
+    case hold
+    /// The start skipped ahead instead of playing on: start again at this whole-book position.
+    case restart(atMs: Int64)
+}
+
+/// Where to start again when the decoder cannot begin at a position: a little earlier each time, never later.
+///
+/// The xHE-AAC decoder cannot begin at certain exact positions in a file it plays straight through. iOS 27 refuses
+/// such a start (`decide`); iOS 26 silently begins 2.5 to 5 s later instead (`observe`). Either way, starting a
+/// second or two earlier gets past it, and both draw on the same bounded nudges.
 ///
 /// The position the engine is trying to reach is the last seek or load target while playback has not yet run on
 /// from it, and the last position it played through once it has (a failure there is mid-play, not a refused start).
@@ -51,6 +65,12 @@ nonisolated struct DecodeRecovery: Equatable {
     static let settledAfterMs: Int64 = 500
     /// A position sample this close to the start shows the start has landed; one further away is from before it.
     static let landedWithinMs: Int64 = 1_000
+    /// A landed start whose next sample is this far past it skipped ahead rather than playing on. Samples arrive
+    /// every 250 ms, so playback at 3x moves at most 750 ms between them; iOS 26's skips measure 2.5 to 5 s.
+    static let skippedAheadMs: Int64 = 1_500
+    /// The most samples held while waiting for the engine's own restart to land: one second of ticks. A skip leaves
+    /// a stray sample or two in flight; a restart that never shows its landing must not freeze the reported place.
+    static let maxHeldSamples = 4
 
     /// The position the engine is trying to start at.
     private(set) var intendedMs: Int64 = 0
@@ -60,6 +80,9 @@ nonisolated struct DecodeRecovery: Equatable {
     private var hasLanded = false
     private var isSettled = false
     private var lastGoodMs: Int64 = 0
+    /// The engine started again on its own after a skip, and that start has not landed yet.
+    private var awaitingOwnRestart = false
+    private var heldSamples = 0
 
     /// A load or seek is starting playback at `positionMs`: the nudge budget starts afresh from there.
     mutating func begin(atMs positionMs: Int64) {
@@ -68,35 +91,63 @@ nonisolated struct DecodeRecovery: Equatable {
         nudgesUsed = 0
         hasLanded = false
         isSettled = false
+        awaitingOwnRestart = false
     }
 
-    /// A position sample from the player. Ignored until one shows the start has landed, so a tick from before a
-    /// seek cannot pass for the new start having played on.
-    mutating func observe(positionMs: Int64) {
+    /// A position sample from the player, for a start in a file whose first sample is whole-book `floorMs`. Ignored
+    /// until one shows the start has landed, so a tick from before a seek cannot pass for the new start having
+    /// played on. A start that skipped ahead instead of playing on gets a nudge earlier; once the nudges are spent it
+    /// plays on from where it landed, since the book does play from there, only later than asked. Until a start the
+    /// engine began on its own lands, the samples still arriving are from the skip it is undoing, so they are held.
+    @discardableResult
+    mutating func observe(positionMs: Int64, floorMs: Int64) -> PositionSampleVerdict {
         if !hasLanded, (startMs - Self.landedWithinMs)..<(startMs + Self.settledAfterMs) ~= positionMs {
             hasLanded = true
+            awaitingOwnRestart = false
+        }
+        if awaitingOwnRestart {
+            heldSamples += 1
+            if heldSamples <= Self.maxHeldSamples { return .hold }
+            awaitingOwnRestart = false
+        }
+        if hasLanded, !isSettled, positionMs >= startMs + Self.skippedAheadMs {
+            if let nudgedMs = nextNudge(floorMs: floorMs) {
+                awaitingOwnRestart = true
+                heldSamples = 0
+                return .restart(atMs: nudgedMs)
+            }
+            isSettled = true
         }
         if hasLanded, positionMs >= startMs + Self.settledAfterMs { isSettled = true }
         if isSettled { lastGoodMs = positionMs }
+        return .report
     }
 
     /// Decide what to do about `failure`, for an item whose file starts at whole-book `floorMs`.
     mutating func decide(_ failure: PlaybackItemFailure, floorMs: Int64) -> DecodeRecoveryDecision {
         guard failure.isDecodeFailure else { return .giveUp(failure.engineFailure) }
         if isSettled { begin(atMs: lastGoodMs) }
-        let refusedMs = startMs
+        if let nudgedMs = nextNudge(floorMs: floorMs) { return .restart(atMs: nudgedMs) }
         let intended = max(intendedMs, floorMs)
-        while nudgesUsed < Self.nudgesMs.count {
-            let candidate = max(floorMs, intended - Self.nudgesMs[nudgesUsed])
-            nudgesUsed += 1
-            guard candidate < refusedMs else { continue }
-            startMs = candidate
-            hasLanded = false
-            return .restart(atMs: candidate)
-        }
         let tried = Set(Self.nudgesMs.map { max(floorMs, intended - $0) }.filter { $0 < intended }).count
         let starts = tried == 1 ? "start" : "starts"
         return .giveUp(.couldNotStart(
             detail: "\(failure.detail) starting at \(intendedMs) ms; \(tried) earlier \(starts) also refused"))
+    }
+
+    /// The next position to start at, earlier than every one tried so far and no earlier than `floorMs`; `nil` once
+    /// the nudges are spent. Taking one makes it the start to watch land.
+    private mutating func nextNudge(floorMs: Int64) -> Int64? {
+        let triedMs = startMs
+        let intended = max(intendedMs, floorMs)
+        while nudgesUsed < Self.nudgesMs.count {
+            let candidate = max(floorMs, intended - Self.nudgesMs[nudgesUsed])
+            nudgesUsed += 1
+            guard candidate < triedMs else { continue }
+            startMs = candidate
+            hasLanded = false
+            return candidate
+        }
+        return nil
     }
 }

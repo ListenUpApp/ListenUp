@@ -79,9 +79,10 @@ struct DecodeRecoveryTests {
     /// good place, never from a seek target left far behind.
     @Test func aFailureAfterPlaybackAdvancedNudgesFromTheLastGoodPosition() {
         var recovery = recovery(startingAt: 10_000)
-        recovery.observe(positionMs: 10_000)
-        recovery.observe(positionMs: 600_000)
-        recovery.observe(positionMs: 600_250)
+        recovery.observe(positionMs: 10_000, floorMs: 0)
+        recovery.observe(positionMs: 10_500, floorMs: 0)
+        recovery.observe(positionMs: 600_000, floorMs: 0)
+        recovery.observe(positionMs: 600_250, floorMs: 0)
 
         #expect(recovery.decide(cannotDecode, floorMs: 0) == .restart(atMs: 599_250))
     }
@@ -90,7 +91,7 @@ struct DecodeRecoveryTests {
     /// restart the refused start from where the listener came from, skipping ahead.
     @Test func aStaleTickFromBeforeTheSeekDoesNotSettleIt() {
         var recovery = recovery(startingAt: 10_000)
-        recovery.observe(positionMs: 40_000)
+        recovery.observe(positionMs: 40_000, floorMs: 0)
 
         #expect(recovery.decide(cannotDecode, floorMs: 0) == .restart(atMs: 9_000))
     }
@@ -100,10 +101,107 @@ struct DecodeRecoveryTests {
         var recovery = recovery(startingAt: 10_000)
         _ = recovery.decide(cannotDecode, floorMs: 0)
         _ = recovery.decide(cannotDecode, floorMs: 0)
-        recovery.observe(positionMs: 8_000)
-        recovery.observe(positionMs: 20_000)
+        recovery.observe(positionMs: 8_000, floorMs: 0)
+        recovery.observe(positionMs: 8_500, floorMs: 0)
+        recovery.observe(positionMs: 20_000, floorMs: 0)
 
         #expect(recovery.decide(cannotDecode, floorMs: 0) == .restart(atMs: 19_000))
+    }
+
+    /// iOS 26's xHE-AAC decoder does not refuse a position it cannot begin at: it starts seconds later instead. The
+    /// start lands on target, then the first sample once playing is 2.5 to 5 s past it, so it starts again earlier.
+    @Test func aStartThatJumpsAheadOnceLandedNudgesBack() {
+        var recovery = recovery(startingAt: 1_169_000)
+
+        #expect(recovery.observe(positionMs: 1_169_000, floorMs: 0) == .report)
+        #expect(recovery.observe(positionMs: 1_174_076, floorMs: 0) == .restart(atMs: 1_168_000))
+    }
+
+    /// A nudged start that also jumps ahead tries further back, from the same budget as a refusal.
+    @Test func aNudgeThatAlsoJumpsAheadTriesFurtherBack() {
+        var recovery = recovery(startingAt: 8_516_000)
+        recovery.observe(positionMs: 8_516_000, floorMs: 0)
+
+        #expect(recovery.observe(positionMs: 8_518_532, floorMs: 0) == .restart(atMs: 8_515_000))
+        recovery.observe(positionMs: 8_515_000, floorMs: 0)
+        #expect(recovery.observe(positionMs: 8_520_385, floorMs: 0) == .restart(atMs: 8_514_000))
+        recovery.observe(positionMs: 8_514_000, floorMs: 0)
+        #expect(recovery.observe(positionMs: 8_519_463, floorMs: 0) == .restart(atMs: 8_513_000))
+    }
+
+    /// The book does play from a late start, so once the nudges are spent it plays on from there: never a failure,
+    /// and the late place is the last good one for a later mid-play refusal.
+    @Test func aSkipPastEveryNudgePlaysOnFromWhereItLanded() {
+        var recovery = recovery(startingAt: 30_000)
+        recovery.observe(positionMs: 30_000, floorMs: 0)
+        for nudge in DecodeRecovery.nudgesMs {
+            #expect(recovery.observe(positionMs: 35_000, floorMs: 0) == .restart(atMs: 30_000 - nudge))
+            recovery.observe(positionMs: 30_000 - nudge, floorMs: 0)
+        }
+
+        #expect(recovery.observe(positionMs: 32_000, floorMs: 0) == .report)
+        recovery.observe(positionMs: 32_250, floorMs: 0)
+        #expect(recovery.decide(cannotDecode, floorMs: 0) == .restart(atMs: 31_250))
+    }
+
+    /// The fastest legitimate first sample, 250 ms of playback at 3x, is ordinary progress, not a skip.
+    @Test func aFirstSampleAtTripleSpeedIsNotASkip() {
+        var recovery = recovery(startingAt: 1_000_000)
+        recovery.observe(positionMs: 1_000_000, floorMs: 0)
+
+        #expect(recovery.observe(positionMs: 1_000_750, floorMs: 0) == .report)
+    }
+
+    /// Once the start has played on, a later jump is a seek the engine was not told about, not a skip.
+    @Test func aJumpAfterTheStartSettledIsNotASkip() {
+        var recovery = recovery(startingAt: 1_000_000)
+        recovery.observe(positionMs: 1_000_000, floorMs: 0)
+        recovery.observe(positionMs: 1_000_500, floorMs: 0)
+
+        #expect(recovery.observe(positionMs: 1_060_000, floorMs: 0) == .report)
+    }
+
+    /// A skip near the start of a file nudges no earlier than the file's first sample.
+    @Test func aSkipNudgeClampsAtTheSegmentStart() {
+        var recovery = recovery(startingAt: 60_500)
+        recovery.observe(positionMs: 60_500, floorMs: 60_000)
+
+        #expect(recovery.observe(positionMs: 65_000, floorMs: 60_000) == .restart(atMs: 60_000))
+    }
+
+    /// AVFoundation repeats a tick, so a sample from the skip can arrive after the engine has started again: held
+    /// until the new start lands, never reported, so the listener never sees or saves a place they did not reach.
+    @Test func samplesFromAnUndoneSkipAreHeldUntilTheNudgeLands() {
+        var recovery = recovery(startingAt: 1_169_000)
+        recovery.observe(positionMs: 1_169_000, floorMs: 0)
+        #expect(recovery.observe(positionMs: 1_174_053, floorMs: 0) == .restart(atMs: 1_168_000))
+
+        #expect(recovery.observe(positionMs: 1_174_053, floorMs: 0) == .hold)
+        #expect(recovery.observe(positionMs: 1_168_000, floorMs: 0) == .report)
+        #expect(recovery.observe(positionMs: 1_168_250, floorMs: 0) == .report)
+    }
+
+    /// A restart whose landing never shows is not allowed to freeze the reported place: the hold is bounded.
+    @Test func theHoldEndsAfterASecondOfSamples() {
+        var recovery = recovery(startingAt: 1_169_000)
+        recovery.observe(positionMs: 1_169_000, floorMs: 0)
+        recovery.observe(positionMs: 1_174_053, floorMs: 0)
+        for tick in 1...DecodeRecovery.maxHeldSamples {
+            #expect(recovery.observe(positionMs: 1_174_053 + Int64(tick) * 250, floorMs: 0) == .hold)
+        }
+
+        #expect(recovery.observe(positionMs: 1_175_303, floorMs: 0) == .report)
+    }
+
+    /// A new seek while a nudge is pending is the listener's own start: its samples are reported as usual.
+    @Test func aNewSeekEndsTheHold() {
+        var recovery = recovery(startingAt: 1_169_000)
+        recovery.observe(positionMs: 1_169_000, floorMs: 0)
+        recovery.observe(positionMs: 1_174_053, floorMs: 0)
+
+        recovery.begin(atMs: 2_000_000)
+
+        #expect(recovery.observe(positionMs: 1_174_250, floorMs: 0) == .report)
     }
 
     @Test func onlyAVFoundationCannotDecodeIsADecodeFailure() {
