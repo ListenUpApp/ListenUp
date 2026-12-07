@@ -1114,9 +1114,6 @@ WeakPasswordReason
 WeekChartColumn
 WeeklyStats
 WhatWillChange
-WhereYouAre
-WhereYouAreKind
-WhereYouAreKind_SealedType
 WorldEntity
 WorldEntityChange
 WorldEntityChangeOp
