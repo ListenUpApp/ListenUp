@@ -131,7 +131,15 @@ internal val iosPlaybackModule: Module =
         single(named(OFFLINE_COPIES)) { true }
         // On the player's scope (the main thread), like the session that drives it: its load generation and a dropped
         // book's fresh prepare are touched only there, and Swift reports facts from the main actor.
-        single { NativePlayerEngine(prepare = get<PlaybackPreparer>()::prepare, scope = get(named(PLAYER_SCOPE))) }
+        // A book whose original the decoder refuses falls back to the server's transcode (prepareTranscoded).
+        single {
+            val preparer = get<PlaybackPreparer>()
+            NativePlayerEngine(
+                prepare = { bookId, start -> preparer.prepare(bookId, start) },
+                scope = get(named(PLAYER_SCOPE)),
+                prepareTranscoded = { bookId, start -> preparer.prepare(bookId, start, forceTranscode = true) },
+            )
+        }
         single<PlayerEngine> { get<NativePlayerEngine>() }
         // What is playing, for sign-out and Downloads' delete guard: the book the engine holds (no PlaybackManager here).
         single<PlaybackStateProvider> { EnginePlaybackStateProvider(get<NativePlayerEngine>()) }

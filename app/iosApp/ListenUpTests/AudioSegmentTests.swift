@@ -29,4 +29,27 @@ struct AudioSegmentTests {
     @Test func segmentIndexIsNilForEmpty() {
         #expect(SegmentMath.segmentIndex(forPositionMs: 0, in: []) == nil)
     }
+
+    // MARK: - Which URL plays
+
+    private func file(local: String? = nil, hls: String? = nil) -> PreparedFile {
+        PreparedFile(localPath: local, streamingUrl: "https://s.test/audio/a.m4b", durationMs: 1000, startOffsetMs: 0,
+                     hlsUrl: hls)
+    }
+
+    @Test func aStreamedOriginalPlaysTheOriginal() {
+        #expect(AudioSegment.resolve([file()]).map(\.url.absoluteString) == ["https://s.test/audio/a.m4b"])
+    }
+
+    /// The server offers a transcode only when it decided this device can't decode the original: play that.
+    @Test func aTranscodeOfferedPlaysTheTranscode() {
+        let resolved = AudioSegment.resolve([file(hls: "https://s.test/hls/a/master.m3u8")])
+        #expect(resolved.map(\.url.absoluteString) == ["https://s.test/hls/a/master.m3u8"])
+    }
+
+    /// A file on the device never streams, transcode or not.
+    @Test func aDownloadedFilePlaysFromDiskEvenWithATranscodeOffered() {
+        let resolved = AudioSegment.resolve([file(local: "/books/a.m4b", hls: "https://s.test/hls/a/master.m3u8")])
+        #expect(resolved.map(\.url) == [URL(fileURLWithPath: "/books/a.m4b")])
+    }
 }
