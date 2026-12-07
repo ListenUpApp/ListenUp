@@ -59,7 +59,7 @@ struct BookChapterRowsAccessibilityTests {
     private let partOne = BookPartHeader(title: "Part I", chapterId: "c1", chapterCount: 4, durationMs: 2_400_000)
     private let partTwo = BookPartHeader(title: "Part II", chapterId: "c5", chapterCount: 7, durationMs: 4_200_000)
 
-    private func hostGrouped(expanded: Bool = true) async -> HostedView {
+    private func hostGrouped(expanded: Bool = true, current: BookCurrentChapter? = nil) async -> HostedView {
         let rows: [BookOutlineRow] = [.chapter(index: 0, number: 1), .part(partOne)]
             + (1...4).map { .chapter(index: $0, number: $0 + 1) }
             + [.part(partTwo)]
@@ -71,7 +71,8 @@ struct BookChapterRowsAccessibilityTests {
         return await HostedView(NavigationStack {
             ScrollView {
                 BookChapterRowsSection(chapters: all, preview: Array(all[3..<8]), grouped: grouped, canPlay: true,
-                                       initiallyExpanded: expanded, onPlayFromChapter: { _ in })
+                                       currentChapter: current, initiallyExpanded: expanded,
+                                       onPlayFromChapter: { _ in })
                     .padding()
             }
         })
@@ -98,11 +99,19 @@ struct BookChapterRowsAccessibilityTests {
         #expect(hosted.stops(labelContaining: "Play Part").isEmpty, "\(hosted.tree)")
     }
 
-    /// The current highlight sits on the row only, never on its part.
-    @Test func onlyTheCurrentRowIsSelected() async {
-        let hosted = await hostGrouped()
+    /// Your chapter is marked by your avatar on its row, never on its part, and nothing is marked selected.
+    @Test func youAreOnYourChaptersRowNeverItsPart() async throws {
+        let current = BookCurrentChapter(index: 5, number: 6, title: "Chapter 6", startMs: 3_000_000,
+                                         elapsedInChapterMs: 0, chapterId: "c5",
+                                         you: ChapterReaderFaceRow(id: "me", displayName: "Simon Hull", isLive: false,
+                                                                   isYou: true))
+        let hosted = await hostGrouped(current: current)
         defer { hosted.close() }
-        #expect(hosted.stops.filter(\.isSelected).map(\.label) == ["Play from chapter 6: Chapter 6"], "\(hosted.tree)")
+        #expect(hosted.stops.filter(\.isSelected).isEmpty, "\(hosted.tree)")
+        let row = try #require(hosted.stop(labelled: "Play from chapter 6: Chapter 6"), "\(hosted.tree)")
+        #expect(row.value == "You're here.", "\(row)")
+        let part = try #require(hosted.stop(labelled: partTwo.spokenName), "\(hosted.tree)")
+        #expect(part.value.isEmpty, "\(part)")
     }
 
     /// The window is headed by the part it starts in, and shows the next part's heading where it crosses into it.
