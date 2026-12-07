@@ -10,35 +10,21 @@ import Shared
 struct BookDetailReadingModelsTests {
 
     @Test func currentChapterProjectsEveryField() {
+        let you = ChapterReaderFace(userId: "me", displayName: "Simon Hull", isLive: true, isYou: true)
         let projected = BookCurrentChapter(
             CurrentChapter(index: 5, number: 6, title: "Bridge Four", startMs: 9_000, elapsedInChapterMs: 720_000,
-                           isInPlayer: false, partTitle: nil))
+                           partTitle: nil, chapterId: "c5", you: you))
         #expect(projected == BookCurrentChapter(
             index: 5, number: 6, title: "Bridge Four", startMs: 9_000, elapsedInChapterMs: 720_000,
-            whereYouAre: BookWhereYouAre(kind: .youreHere, elapsedMs: 720_000)))
+            chapterId: "c5", you: ChapterReaderFaceRow(id: "me", displayName: "Simon Hull", isLive: true, isYou: true)))
     }
 
-    // MARK: - Where you are: the shared rule decides, the app only words it
-
-    @Test func thePlayersOwnBookUnderAMinuteInIsNowPlayingWithNothingToCount() {
-        let projected = BookCurrentChapter(
-            CurrentChapter(index: 0, number: 1, title: "Prologue", startMs: 0, elapsedInChapterMs: 30_000,
-                           isInPlayer: true, partTitle: nil))
-        #expect(projected.whereYouAre == BookWhereYouAre(kind: .nowPlaying, elapsedMs: nil))
-    }
-
-    @Test func nowPlayingSaysHowFarIn() {
-        #expect(BookWhereYouAre(kind: .nowPlaying, elapsedMs: 720_000).label == "Now playing · 12m in")
-        #expect(BookWhereYouAre(kind: .nowPlaying, elapsedMs: 3_900_000).label == "Now playing · 1h 5m in")
-    }
-
-    @Test func youreHereSaysHowFarIn() {
-        #expect(BookWhereYouAre(kind: .youreHere, elapsedMs: 720_000).label == "You're here · 12m in")
-    }
-
-    @Test func underAMinuteInItIsJustTheWords() {
-        #expect(BookWhereYouAre(kind: .nowPlaying, elapsedMs: nil).label == "Now playing")
-        #expect(BookWhereYouAre(kind: .youreHere, elapsedMs: nil).label == "You're here")
+    /// The projection goes back to the same shared value, so the shared rule places you on your chapter.
+    @Test func currentChapterRoundTripsToTheSharedValue() {
+        let you = ChapterReaderFace(userId: "me", displayName: "Simon Hull", isLive: false, isYou: true)
+        let shared = CurrentChapter(index: 2, number: 3, title: "Three", startMs: 2_000, elapsedInChapterMs: 10,
+                                    partTitle: "Part I", chapterId: "c3", you: you)
+        #expect(BookCurrentChapter(shared).shared == shared)
     }
 
     @Test func finishedSpanKeepsAMissingStart() {

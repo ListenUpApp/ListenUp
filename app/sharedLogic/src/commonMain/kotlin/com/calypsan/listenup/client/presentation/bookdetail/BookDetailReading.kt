@@ -66,11 +66,12 @@ sealed interface BookDetailSection {
  * @property number One-based, as a person counts ("Ch. 6").
  * @property title The chapter's own title.
  * @property startMs Where the chapter starts in the book, in milliseconds.
- * @property elapsedInChapterMs How far into the chapter the position is ("Now playing · 12 min in").
- * @property isInPlayer Whether this book is the player's loaded book: its row says "Now playing" only then, and
- *   "You're here" while another book is in the player.
+ * @property elapsedInChapterMs How far into the chapter the position is.
  * @property partTitle The part this chapter sits in, for "Part I · Ch. 7 · 5". Null outside any part, and for a
  *   chapter named for its part: there the title already is the part's name, and it would read twice.
+ * @property chapterId The chapter's [com.calypsan.listenup.client.domain.model.Chapter.id], the id its row carries.
+ * @property you Your avatar, drawn on this chapter's row as everyone else's is on theirs, and live while this book is
+ *   playing. Null when the signed-in user is not known yet.
  */
 data class CurrentChapter(
     val index: Int,
@@ -78,38 +79,7 @@ data class CurrentChapter(
     val title: String,
     val startMs: Long,
     val elapsedInChapterMs: Long,
-    val isInPlayer: Boolean = false,
     val partTitle: String? = null,
-) {
-    /** What this chapter's row says about the listener: decided here once, worded by each platform. */
-    val whereYouAre: WhereYouAre
-        get() =
-            WhereYouAre(
-                kind = if (isInPlayer) WhereYouAreKind.NowPlaying else WhereYouAreKind.YoureHere,
-                elapsedMs = elapsedInChapterMs.takeIf { it >= MILLIS_PER_MINUTE },
-            )
-}
-
-/**
- * The label on the listener's own chapter row: "Now playing · 12m in", "You're here · 12m in", or the bare words
- * under a minute in. The decision lives here; each platform maps it to its own strings and duration format.
- *
- * @property kind Which words: never "Now playing" for a book that isn't in the player.
- * @property elapsedMs How far into the chapter, in milliseconds, for the "· 12m in" suffix; null under a minute in,
- *   where there is nothing to count yet.
- */
-data class WhereYouAre(
-    val kind: WhereYouAreKind,
-    val elapsedMs: Long?,
+    val chapterId: String,
+    val you: ChapterReaderFace? = null,
 )
-
-/** Which words a [WhereYouAre] uses. */
-sealed interface WhereYouAreKind {
-    /** This book is the player's loaded book: "Now playing". */
-    data object NowPlaying : WhereYouAreKind
-
-    /** Another book is in the player: "You're here". */
-    data object YoureHere : WhereYouAreKind
-}
-
-private const val MILLIS_PER_MINUTE = 60_000L

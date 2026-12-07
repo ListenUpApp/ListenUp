@@ -139,14 +139,18 @@ class BookDetailViewModel(
             flow2 = permissionsRepository.observeCan(Permission.EDIT_METADATA),
             flow3 = seriesRepository.observeHierarchy(),
             flow4 = tagRepository.observeAll(),
-            flow5 = loadedBookRepository.observeLoadedBookId(),
-        ) { isAdmin, canEditMetadata, hierarchy, allTags, loadedBookId ->
+            flow5 =
+                combine(loadedBookRepository.observe(), userRepository.observeCurrentUser()) { loaded, user ->
+                    loaded to user?.let { ReaderRef(it.idString, it.displayName) }
+                },
+        ) { isAdmin, canEditMetadata, hierarchy, allTags, (loaded, you) ->
             BookDetailAmbient(
                 isAdmin = isAdmin,
                 canEditMetadata = canEditMetadata,
                 hierarchy = hierarchy,
                 allTags = allTags,
-                loadedBookId = loadedBookId?.value,
+                loaded = loaded,
+                you = you,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), BookDetailAmbient())
 

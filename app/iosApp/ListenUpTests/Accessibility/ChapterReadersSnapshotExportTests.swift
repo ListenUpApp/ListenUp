@@ -54,4 +54,28 @@ struct ChapterReadersSnapshotExportTests {
         let name = "chapter-readers-\(dynamicTypeSize == .large ? "default" : "ax3").png"
         try #require(image.pngData()).write(to: dir.appendingPathComponent(name))
     }
+
+    /// The collapsed chapter list with your avatar on your chapter: no highlight, no label, a face like anyone's.
+    @Test func exportYourChapter() async throws {
+        let dir = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["LU_SNAPSHOT_DIR"]))
+        let rows = (0..<12).map {
+            BookChapterRow(id: "c\($0)", title: "Chapter \($0 + 1)", duration: "10:00", isCurrent: $0 == 5,
+                           startMs: Int64($0) * 600_000)
+        }
+        let current = BookCurrentChapter(index: 5, number: 6, title: "Chapter 6", startMs: 3_000_000,
+                                         elapsedInChapterMs: 1_200_000, chapterId: "c5",
+                                         you: ChapterReaderFaceRow(id: "snap-simon", displayName: "Simon Hull",
+                                                                   isLive: false, isYou: true))
+        let section = BookChapterRowsSection(chapters: rows, preview: Array(rows[3..<8]), canPlay: true,
+                                             currentChapter: current, readers: .none, onPlayFromChapter: { _ in })
+            .padding()
+            .frame(maxHeight: .infinity, alignment: .top)
+            .background(Color(.systemGroupedBackground))
+        let hosted = await HostedView(section, size: CGSize(width: 393, height: 520), dynamicTypeSize: .large)
+        defer { hosted.close() }
+        let image = UIGraphicsImageRenderer(bounds: hosted.window.bounds).image { _ in
+            hosted.window.drawHierarchy(in: hosted.window.bounds, afterScreenUpdates: true)
+        }
+        try #require(image.pngData()).write(to: dir.appendingPathComponent("ios-chapter-list-you.png"))
+    }
 }

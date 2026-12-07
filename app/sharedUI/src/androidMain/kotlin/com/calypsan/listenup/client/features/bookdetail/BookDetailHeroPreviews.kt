@@ -125,6 +125,7 @@ private fun WideHeroBandPreviewBody() {
                         title = "The Well of Ascension",
                         startMs = 0,
                         elapsedInChapterMs = 0,
+                        chapterId = "chapter-6",
                     ),
                 timeRemainingMs = PREVIEW_DURATION_MS * 6 / 10,
                 progress = PREVIEW_PROGRESS,

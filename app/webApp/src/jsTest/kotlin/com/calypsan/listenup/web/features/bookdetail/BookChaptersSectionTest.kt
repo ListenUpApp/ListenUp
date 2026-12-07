@@ -1,5 +1,7 @@
 package com.calypsan.listenup.web.features.bookdetail
 
+import com.calypsan.listenup.client.presentation.bookdetail.ChapterReaderFace
+import com.calypsan.listenup.client.presentation.bookdetail.ChapterReadership
 import com.calypsan.listenup.client.presentation.bookdetail.ChapterUiModel
 import com.calypsan.listenup.client.presentation.bookdetail.CurrentChapter
 import com.calypsan.listenup.web.MountRegistry
@@ -58,26 +60,26 @@ class BookChaptersSectionTest :
                     bookId = "42",
                     chapters = chapters,
                     preview = chapters.subList(3, 8),
-                    currentChapter = current,
                     canPlay = canPlay,
                     wide = wide,
                     onPlayFromChapter = onPlay,
                     onOpenChapterMap = onOpenMap,
+                    // You join the readers as the page joins you: from this device's own position.
+                    readers = ChapterReadership.None.withYou(current).asLookup(),
                 )
             }
 
-        // The listener is in chapter 6, which starts fifty minutes in.
-        fun here(
-            elapsedMs: Long,
-            isInPlayer: Boolean = false,
-        ) = CurrentChapter(
-            index = 5,
-            number = 6,
-            title = "Chapter 6",
-            startMs = 3_000_000L,
-            elapsedInChapterMs = elapsedMs,
-            isInPlayer = isInPlayer,
-        )
+        // You are in chapter 6, which starts fifty minutes in.
+        fun here(isLive: Boolean = false) =
+            CurrentChapter(
+                index = 5,
+                number = 6,
+                title = "Chapter 6",
+                startMs = 3_000_000L,
+                elapsedInChapterMs = 12 * 60_000L,
+                chapterId = "c5",
+                you = ChapterReaderFace("me", "Simon Hull", isLive = isLive, isYou = true),
+            )
 
         fun currentRow(root: HTMLElement) = root.querySelector("button[aria-label='Play from chapter 6: Chapter 6']") as HTMLElement
 
@@ -97,12 +99,6 @@ class BookChaptersSectionTest :
             (root.querySelector("button[aria-label='Play from chapter 8: Chapter 8']") != null) shouldBe true
         }
 
-        test("the current row carries aria-current, and only it") {
-            val root = mount(wide = false)
-            root.querySelector("button[aria-label='Play from chapter 6: Chapter 6']")!!.getAttribute("aria-current") shouldBe "true"
-            root.querySelectorAll("[aria-current]").length shouldBe 1
-        }
-
         test("desktop is a table with a Starts column, the title cell a play button") {
             val root = mount(wide = true)
             val heads = root.querySelectorAll("table th")
@@ -112,42 +108,30 @@ class BookChaptersSectionTest :
             row.textContent.orEmpty().contains("1:00:00") shouldBe true
         }
 
-        test("the current row says where the listener is, and how far in, while another book is in the player") {
-            val root = mount(wide = false, current = here(elapsedMs = 12 * 60_000L))
-            currentRow(root).querySelector(".bd-ch-here")!!.textContent shouldBe "You're here · 12m in"
-            root.querySelectorAll(".bd-ch-here").length shouldBe 1
+        // Your chapter is marked the way anyone else's is: by your avatar, and nothing else.
+        test("your avatar sits on your chapter, and only there; no row is marked current or labelled") {
+            val root = mount(wide = false, current = here())
+            currentRow(root).querySelectorAll(".bd-chr").length shouldBe 1
+            root.querySelectorAll(".bd-chr").length shouldBe 1
+            root.querySelectorAll("[aria-current]").length shouldBe 0
+            root.textContent.orEmpty().contains("Now playing") shouldBe false
         }
 
-        test("the player's own book says Now playing instead") {
-            val root = mount(wide = false, current = here(elapsedMs = 65 * 60_000L, isInPlayer = true))
-            currentRow(root).querySelector(".bd-ch-here")!!.textContent shouldBe "Now playing · 1h 5m in"
+        test("on a desktop the title cell carries your avatar too") {
+            val root = mount(wide = true, current = here(isLive = true))
+            currentRow(root).querySelectorAll(".bd-chr").length shouldBe 1
         }
 
-        test("under a minute in there is nothing to count yet: just the words") {
-            mount(wide = false, current = here(elapsedMs = 59_000L)).querySelector(".bd-ch-here")!!.textContent shouldBe
-                "You're here"
-            mount(wide = false, current = here(elapsedMs = 0L, isInPlayer = true))
-                .querySelector(".bd-ch-here")!!
-                .textContent shouldBe "Now playing"
-        }
-
-        test("the desktop title cell carries the label too, on the current row only") {
-            val root = mount(wide = true, current = here(elapsedMs = 12 * 60_000L, isInPlayer = true))
-            currentRow(root).querySelector(".bd-ch-here")!!.textContent shouldBe "Now playing · 12m in"
-            root.querySelectorAll(".bd-ch-here").length shouldBe 1
-        }
-
-        test("the label describes the row; its name stays what it does") {
-            val root = mount(wide = false, current = here(elapsedMs = 12 * 60_000L))
+        test("your chapter says You're here; its name stays what it does") {
+            val root = mount(wide = false, current = here())
             val row = currentRow(root)
             row.getAttribute("aria-label") shouldBe "Play from chapter 6: Chapter 6"
-            row.getAttribute("aria-current") shouldBe "true"
             val described = row.getAttribute("aria-describedby")!!
-            root.querySelector("[id='$described']")!!.textContent shouldBe "You're here · 12m in"
+            root.querySelector("[id='$described']")!!.textContent shouldBe "You're here."
         }
 
-        test("with no saved position there is no label") {
-            (mount(wide = false).querySelector(".bd-ch-here") == null) shouldBe true
+        test("with no saved position there is no avatar") {
+            (mount(wide = false).querySelector(".bd-chr") == null) shouldBe true
         }
 
         test("Show all expands in place, says so, and Show fewer collapses it again") {

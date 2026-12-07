@@ -221,4 +221,73 @@ class ChapterReadershipTest :
             readership shouldBe ChapterReadership.None
             readership.beyond(emptyList()).shouldBeNull()
         }
+
+        context("you, from this device's own position") {
+            val me = ChapterReaderFace("me", "Me Surname", isLive = false, isYou = true)
+
+            fun current(
+                index: Int,
+                you: ChapterReaderFace? = me,
+            ) = CurrentChapter(
+                index = index,
+                number = index + 1,
+                title = chapters[index].title,
+                startMs = chapters[index].startTime,
+                elapsedInChapterMs = 0L,
+                chapterId = chapters[index].id,
+                you = you,
+            )
+
+            test("sit first on your chapter's row, ahead of someone listening now") {
+                val readership =
+                    chapterReadership(listOf(reader("maya", positionMs = 2_500L)), chapters, liveUserIds = setOf("maya"))
+                        .withYou(current(2))
+                readership
+                    .onChapter("c3")
+                    .shouldNotBeNull()
+                    .readers
+                    .map { it.userId } shouldBe listOf("me", "maya")
+            }
+
+            test("place you even when nobody else is reading") {
+                ChapterReadership.None
+                    .withYou(current(0))
+                    .onChapter("c1")
+                    ?.readers shouldBe listOf(me)
+            }
+
+            test("replace the server's copy of you, so your avatar follows playback") {
+                val readership =
+                    chapterReadership(
+                        listOf(reader("me", positionMs = 500L, isYou = true)),
+                        chapters,
+                        liveUserIds = emptySet(),
+                    ).withYou(current(3))
+                readership.onChapter("c1") shouldBe null
+                readership.onChapter("c4")?.readers shouldBe listOf(me)
+            }
+
+            test("are never counted beyond the rows shown") {
+                ChapterReadership.None.withYou(current(3)).beyond(listOf("c1", "c2")) shouldBe null
+            }
+
+            test("are said as You, not named among the others") {
+                val here =
+                    chapterReadership(listOf(reader("maya", positionMs = 2_500L)), chapters, liveUserIds = emptySet())
+                        .withYou(current(2, you = me.copy(isLive = true)))
+                        .onChapter("c3")!!
+                here.includesYou shouldBe true
+                here.listeningNow shouldBe null
+                here.notListening
+                    .shouldNotBeNull()
+                    .named
+                    .map { it.userId } shouldBe listOf("maya")
+            }
+
+            test("change nothing when the book is not in progress, or you are not known yet") {
+                val readership = chapterReadership(listOf(reader("maya", positionMs = 2_500L)), chapters, emptySet())
+                readership.withYou(null) shouldBe readership
+                readership.withYou(current(1, you = null)) shouldBe readership
+            }
+        }
     })

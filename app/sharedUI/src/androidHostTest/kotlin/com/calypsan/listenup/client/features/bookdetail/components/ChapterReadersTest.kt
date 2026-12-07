@@ -90,7 +90,6 @@ class ChapterReadersTest {
                     ChapterRow(
                         chapter = rows[6],
                         number = 7,
-                        current = null,
                         canPlay = true,
                         onPlayFromChapter = {},
                         readers = readers,
@@ -98,6 +97,16 @@ class ChapterReadersTest {
                 }
             }
         }
+
+    @Test
+    fun `with you on the chapter, the row says You're here before naming anyone else`() {
+        val you = ChapterReaderFace("me", "Simon Hull", isLive = true, isYou = true)
+        row(ChapterReaders(ReadersPlace.ThisChapter, listOf(you, face("Maya", isLive = true), face("Tom"))))
+        composeRule
+            .onNodeWithContentDescription(
+                "Play from chapter 7: Chapter title 7. You're here. Maya is listening now. Tom is on this chapter.",
+            ).assertExists()
+    }
 
     @Test
     fun `the row says who is listening now, then who else is on the chapter, after what it does`() {

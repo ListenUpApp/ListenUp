@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.design
 
+import com.calypsan.listenup.client.presentation.bookdetail.ChapterReaderFace
 import com.calypsan.listenup.client.presentation.bookedit.BookEditForm
 import com.calypsan.listenup.web.editingBook
 import androidx.compose.runtime.Composable
@@ -22,7 +23,6 @@ import com.calypsan.listenup.client.presentation.bookdetail.BookDetailUiState
 import com.calypsan.listenup.client.presentation.bookdetail.BookRatingsUiState
 import com.calypsan.listenup.client.presentation.bookdetail.BookReadersUiState
 import com.calypsan.listenup.client.presentation.bookdetail.ChapterUiModel
-import com.calypsan.listenup.client.presentation.bookdetail.CurrentChapter
 import com.calypsan.listenup.client.presentation.bookdetail.ReadingStage
 import com.calypsan.listenup.client.presentation.bookedit.BookEditUiState
 import com.calypsan.listenup.client.presentation.bulkedit.BulkEditPreviewRow
@@ -611,8 +611,14 @@ private fun chaptersWithReaders() {
         wide = false,
         onPlayFromChapter = {},
         onOpenChapterMap = {},
-        currentChapter = CurrentChapter(0, 1, "Chapter 1", 0L, 30_000L, isInPlayer = true),
-        readers = PlacedReaders(mapOf("c1" to crowd, "c7" to listOf(face("Lee")))),
+        readers =
+            PlacedReaders(
+                mapOf(
+                    "c0" to listOf(ChapterReaderFace("me", "Simon Hull", isLive = true, isYou = true)),
+                    "c1" to crowd,
+                    "c7" to listOf(face("Lee")),
+                ),
+            ),
     )
 }
 

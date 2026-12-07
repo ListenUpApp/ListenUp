@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.presentation.bookdetail
 
+import com.calypsan.listenup.client.domain.model.LoadedBook
 import com.calypsan.listenup.api.error.BookError
 import com.calypsan.listenup.client.TestData
 import com.calypsan.listenup.client.domain.chapter.ChapterOutlineRow
@@ -158,11 +159,21 @@ class BookDetailStateTest :
                 snapshot().toReady(BookDetailAmbient()).chapters.none { it.isCurrent } shouldBe true
             }
 
-            test("the current chapter says whether this book is the one loaded in the player") {
+            test("your avatar on the current chapter is live only while the player is playing this book") {
                 val reading = snapshot(position = position(1_000_000L))
-                reading.toReady(BookDetailAmbient(loadedBookId = "book-1")).currentChapter?.isInPlayer shouldBe true
-                reading.toReady(BookDetailAmbient(loadedBookId = "book-2")).currentChapter?.isInPlayer shouldBe false
-                reading.toReady(BookDetailAmbient(loadedBookId = null)).currentChapter?.isInPlayer shouldBe false
+                val me = ReaderRef("user-me", "Simon Hull")
+
+                fun liveWith(loaded: LoadedBook) =
+                    reading
+                        .toReady(BookDetailAmbient(loaded = loaded, you = me))
+                        .currentChapter
+                        ?.you
+                        ?.isLive
+                liveWith(LoadedBook.Loaded("book-1", isPlaying = true, isFinished = false)) shouldBe true
+                liveWith(LoadedBook.Loaded("book-1", isPlaying = false, isFinished = false)) shouldBe false
+                liveWith(LoadedBook.Loaded("book-2", isPlaying = true, isFinished = false)) shouldBe false
+                liveWith(LoadedBook.NothingLoaded) shouldBe false
+                reading.toReady(BookDetailAmbient()).currentChapter?.you shouldBe null
             }
 
             test("a finished book marks no chapter as current, wherever its position was left") {

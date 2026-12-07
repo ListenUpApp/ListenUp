@@ -577,8 +577,6 @@ One beautiful library.</string>
     <string name="book_detail_new_collection">New collection</string>
     <string name="book_detail_new_shelf">New shelf</string>
     <string name="book_detail_no_collections">No collections yet</string>
-    <string name="book_detail_now_playing">Now playing</string>
-    <string name="book_detail_now_playing_in">Now playing · %1$s in</string>
     <string name="book_detail_offline_reason">Can’t reach your server. This book isn’t downloaded, so it can’t play right now.</string>
     <string name="book_detail_other_authors">%1$s, %2$d other authors</string>
     <string name="book_detail_other_narrators">%1$s, %2$d other narrators</string>
@@ -693,7 +691,6 @@ One beautiful library.</string>
     <string name="book_detail_waiting_for_wifi">Waiting for WiFi</string>
     <string name="book_detail_you_can_redownload_anytime_by">You can re-download anytime by playing the book.</string>
     <string name="book_detail_youre_here">You're here</string>
-    <string name="book_detail_youre_here_in">You're here · %1$s in</string>
     <string name="book_download_amount">%1$s of %2$s</string>
     <string name="book_download_cancel_a11y">Cancel Download</string>
     <string name="book_download_cancel_confirm_discard">Cancel Download</string>

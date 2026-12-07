@@ -2,9 +2,7 @@ import SwiftUI
 
 /// Chapters that play from the chapter they name. Collapsed to the 5-row window around the current
 /// chapter (`preview`); "All N Chapters" expands in place and "Fewer Chapters" collapses it. Each row is a button named
-/// "Play from chapter N: title"; the current row is selected and tinted, and says under its title where the listener is
-/// ("Now playing · 12m in", or "You're here" while another book is in the player). Rows are disabled whenever the book
-/// can't play.
+/// "Play from chapter N: title". Rows are disabled whenever the book can't play.
 ///
 /// A marked book draws every chapter as a row, as the audiobook has them, in one inset card per part: the gap between
 /// cards is the break, and the part's heading above its card names it ("Part IV: Reaper", "13 chapters · 5 hr, 16 min").
@@ -12,8 +10,9 @@ import SwiftUI
 /// parts. Headings are headings, never controls and never current; the collapsed window shows one wherever it starts
 /// inside a part or crosses into another.
 ///
-/// Everyone else reading the book shows as a stack of avatars on the row of the chapter they are on, and the collapsed
-/// list's "All N Chapters" carries everyone on a row it hides. VoiceOver hears them as the row's value, so each row
+/// Everyone reading the book shows as a stack of avatars on the row of the chapter they are on, you included: your
+/// chapter is marked by your avatar alone, exactly as anyone else's is. The collapsed list's "All N Chapters" carries
+/// everyone else on a row it hides. VoiceOver hears them as the row's value, so each row
 /// stays one element whose label is still its action.
 ///
 /// Pure/presentational: it takes the projected rows and reports a tap with the chapter's start.
@@ -23,9 +22,7 @@ struct BookChapterRowsSection: View {
     /// A marked book's outline. Nil for a flat book, which draws exactly what it always has.
     let grouped: BookGroupedChapters?
     let canPlay: Bool
-    /// The listener's own chapter, whose row says where they are; nil with no saved position.
-    let currentChapter: BookCurrentChapter?
-    /// Where everyone else is in the book.
+    /// Where everyone is in the book, you included on your own chapter.
     let readers: ChapterReadersLookup
     let onPlayFromChapter: (Int64) -> Void
 
@@ -38,8 +35,7 @@ struct BookChapterRowsSection: View {
         self.preview = preview
         self.grouped = grouped
         self.canPlay = canPlay
-        self.currentChapter = currentChapter
-        self.readers = readers
+        self.readers = readers.withYou(currentChapter)
         self.onPlayFromChapter = onPlayFromChapter
         _expanded = State(initialValue: initiallyExpanded)
     }
@@ -186,7 +182,6 @@ struct BookChapterRowsSection: View {
 
     private func row(_ chapter: BookChapterRow, number: Int) -> some View {
         let onChapter = readers.onChapter(chapter.id)
-        let here = chapter.isCurrent ? currentChapter?.whereYouAre.label : nil
         return Button {
             onPlayFromChapter(chapter.startMs)
         } label: {
@@ -195,19 +190,11 @@ struct BookChapterRowsSection: View {
                     .font(.subheadline.monospacedDigit())
                     .foregroundStyle(.secondary)
                     .frame(minWidth: 24, alignment: .leading)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(chapter.title)
-                        .font(.body.weight(chapter.isCurrent ? .semibold : .regular))
-                        .foregroundStyle(chapter.isCurrent ? Color.listenUpOrange : .primary)
-                        .lineLimit(1)
-                    if let here {
-                        Text(here)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                Text(chapter.title)
+                    .font(.body)
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 if let stack = onChapter {
                     ChapterReadersStackView(stack: stack)
                 }
@@ -229,10 +216,9 @@ struct BookChapterRowsSection: View {
         .accessibilityLabel(
             String(format: String(localized: "book.detail_play_from_chapter_a11y"), number, chapter.title)
         )
-        // Where you are and who else is here are the row's state; its label stays the action (HIG, Accessibility).
-        .accessibilityValue([here, onChapter?.sentence].compactMap { $0 }.joined(separator: ", "))
-        // The current chapter is marked by colour and weight; VoiceOver gets it as state (HIG, Accessibility).
-        .accessibilityAddTraits(chapter.isCurrent ? [.isButton, .isSelected] : .isButton)
+        // Who is here, you included, is the row's state; its label stays the action (HIG, Accessibility).
+        .accessibilityValue(onChapter?.sentence ?? "")
+        .accessibilityAddTraits(.isButton)
     }
 }
 

@@ -44,47 +44,6 @@ enum BookDetailSectionKind: Equatable, Hashable {
     }
 }
 
-/// What the listener's own chapter row says about them. Native projection of the shared `WhereYouAre`: the shared
-/// rule decides the words and whether there is anything to count yet; this only localizes it.
-struct BookWhereYouAre: Equatable {
-    enum Kind: Equatable {
-        /// This book is the player's loaded book.
-        case nowPlaying
-        /// Another book is in the player.
-        case youreHere
-    }
-
-    let kind: Kind
-    /// How far into the chapter, for "· 12m in"; nil under a minute in, where there is nothing to count yet.
-    let elapsedMs: Int64?
-
-    init(kind: Kind, elapsedMs: Int64?) {
-        self.kind = kind
-        self.elapsedMs = elapsedMs
-    }
-
-    init(_ here: WhereYouAre) {
-        switch here.kind.sealedType() {
-        case .nowPlaying: kind = .nowPlaying
-        case .youreHere: kind = .youreHere
-        }
-        elapsedMs = here.elapsedMs
-    }
-
-    /// "Now playing · 12m in", "You're here · 12m in", or the bare words under a minute in.
-    var label: String {
-        let elapsed = elapsedMs.map { DurationFormatting.hoursMinutes(ms: $0) }
-        switch kind {
-        case .nowPlaying:
-            return elapsed.map { String(localized: .bookDetailNowPlayingIn($0)) }
-                ?? String(localized: "book.detail_now_playing")
-        case .youreHere:
-            return elapsed.map { String(localized: .bookDetailYoureHereIn($0)) }
-                ?? String(localized: "book.detail_youre_here")
-        }
-    }
-}
-
 /// The chapter the saved position is in.
 struct BookCurrentChapter: Equatable {
     let index: Int
@@ -94,8 +53,10 @@ struct BookCurrentChapter: Equatable {
     let elapsedInChapterMs: Int64
     /// The part it sits in, for "Part I · Ch. 7 · 5"; nil outside any part.
     let partTitle: String?
-    /// What its row says about the listener ("Now playing · 12m in").
-    let whereYouAre: BookWhereYouAre
+    /// The chapter's id, the one its row carries.
+    let chapterId: String
+    /// Your avatar, drawn on this chapter's row as anyone else's is on theirs; nil until you are known.
+    let you: ChapterReaderFaceRow?
 
     init(
         index: Int,
@@ -104,7 +65,8 @@ struct BookCurrentChapter: Equatable {
         startMs: Int64,
         elapsedInChapterMs: Int64,
         partTitle: String? = nil,
-        whereYouAre: BookWhereYouAre = BookWhereYouAre(kind: .youreHere, elapsedMs: nil)
+        chapterId: String = "",
+        you: ChapterReaderFaceRow? = nil
     ) {
         self.index = index
         self.number = number
@@ -112,13 +74,23 @@ struct BookCurrentChapter: Equatable {
         self.startMs = startMs
         self.elapsedInChapterMs = elapsedInChapterMs
         self.partTitle = partTitle
-        self.whereYouAre = whereYouAre
+        self.chapterId = chapterId
+        self.you = you
     }
 
     init(_ chapter: CurrentChapter) {
         self.init(index: Int(chapter.index), number: Int(chapter.number), title: chapter.title,
                   startMs: chapter.startMs, elapsedInChapterMs: chapter.elapsedInChapterMs,
-                  partTitle: chapter.partTitle, whereYouAre: BookWhereYouAre(chapter.whereYouAre))
+                  partTitle: chapter.partTitle, chapterId: chapter.chapterId,
+                  you: chapter.you.map(ChapterReaderFaceRow.init))
+    }
+
+    /// Back to the shared value, so the shared `ChapterReadership.withYou` places you: the rule is decided once.
+    var shared: CurrentChapter {
+        CurrentChapter(index: Int32(index), number: Int32(number), title: title, startMs: startMs,
+                       elapsedInChapterMs: elapsedInChapterMs, partTitle: partTitle, chapterId: chapterId,
+                       you: you.map { ChapterReaderFace(userId: $0.id, displayName: $0.displayName,
+                                                        isLive: $0.isLive, isYou: $0.isYou) })
     }
 }
 

@@ -7,6 +7,7 @@ import com.calypsan.listenup.client.core.formatSeriesSequence
 import com.calypsan.listenup.client.domain.model.BookDetail
 import com.calypsan.listenup.client.domain.model.BookVisibility
 import com.calypsan.listenup.client.domain.model.Chapter
+import com.calypsan.listenup.client.domain.model.LoadedBook
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.model.SeriesHierarchy
 import com.calypsan.listenup.client.domain.model.Tag
@@ -34,8 +35,10 @@ internal data class BookDetailAmbient(
     val canEditMetadata: Boolean = false,
     val hierarchy: SeriesHierarchy = SeriesHierarchy.Empty,
     val allTags: List<Tag> = emptyList(),
-    /** The player's loaded book on this device, if any: the current chapter says "Now playing" only for it. */
-    val loadedBookId: String? = null,
+    /** The player's loaded book on this device, and whether it is playing: your avatar is live only for it. */
+    val loaded: LoadedBook = LoadedBook.NothingLoaded,
+    /** Who is signed in, for your avatar on your chapter; null until known. */
+    val you: ReaderRef? = null,
 )
 
 /**
@@ -66,7 +69,7 @@ internal fun BookSnapshot.toReady(ambient: BookDetailAmbient): BookDetailUiState
 
     val located =
         inProgress?.let {
-            currentChapterOf(chapters, it.positionMs)?.copy(isInPlayer = ambient.loadedBookId == detail.id.value)
+            currentChapterOf(chapters, it.positionMs)?.copy(you = ambient.yourFaceOn(detail.id.value))
         }
     val grouped = chapters.groupedChapters(located?.index)
     val partTitle = located?.let { chapter -> grouped?.partTitleOf(chapters[chapter.index].id) }
@@ -359,3 +362,14 @@ internal fun bookDetailUiState(
         }
     }
 }
+
+/** Your face on [bookId]'s chapter list: live while the player is playing that book. Null until you are known. */
+private fun BookDetailAmbient.yourFaceOn(bookId: String): ChapterReaderFace? =
+    you?.let { me ->
+        ChapterReaderFace(
+            userId = me.userId,
+            displayName = me.displayName,
+            isLive = loaded is LoadedBook.Loaded && loaded.bookId == bookId && loaded.isPlaying,
+            isYou = true,
+        )
+    }

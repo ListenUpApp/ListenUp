@@ -33,6 +33,7 @@ class ResumeUnitTest {
                             title = "5",
                             startMs = 0,
                             elapsedInChapterMs = 0,
+                            chapterId = "cx",
                             partTitle = "Part I",
                         ),
                     timeRemainingMs = 60_000L,
@@ -53,7 +54,14 @@ class ResumeUnitTest {
                 ResumeUnit(
                     readingStage = ReadingStage.InProgress,
                     currentChapter =
-                        CurrentChapter(index = 5, number = 6, title = "Bridge Four", startMs = 0, elapsedInChapterMs = 720_000),
+                        CurrentChapter(
+                            index = 5,
+                            number = 6,
+                            title = "Bridge Four",
+                            startMs = 0,
+                            elapsedInChapterMs = 720_000,
+                            chapterId = "cx",
+                        ),
                     timeRemainingMs = (40 * 60 + 31) * 60_000L,
                     progress = 0.11f,
                     percent = 11,

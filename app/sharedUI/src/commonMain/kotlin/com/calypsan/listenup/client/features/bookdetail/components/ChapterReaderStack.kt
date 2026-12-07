@@ -62,6 +62,7 @@ import listenup.composeapp.generated.resources.book_detail_chapter_readers_other
 import listenup.composeapp.generated.resources.book_detail_chapter_readers_other_chapters_many_one
 import listenup.composeapp.generated.resources.book_detail_chapter_readers_other_chapters_one
 import listenup.composeapp.generated.resources.book_detail_chapter_readers_other_chapters_two
+import listenup.composeapp.generated.resources.book_detail_youre_here
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -368,12 +369,13 @@ private fun ReaderClause.text(keys: ClauseKeys): String {
 }
 
 /**
- * What a screen reader says about a stack: who is listening now, then who else is here ("Maya is listening now. Priya,
- * Tom and 2 others are on this chapter."). Built from the catalog, never from ViewModel copy.
+ * What a screen reader says about a stack: you, then who is listening now, then who else is here ("You're here. Maya
+ * is listening now. Priya, Tom and 2 others are on this chapter."). Built from the catalog, never from ViewModel copy.
  */
 @Composable
 internal fun chapterReadersSentence(readers: ChapterReaders): String =
     listOfNotNull(
+        if (readers.includesYou) "${stringResource(Res.string.book_detail_youre_here)}." else null,
         readers.listeningNow?.text(ListeningNowKeys),
         readers.notListening?.text(readers.place.keys),
     ).joinToString(" ")

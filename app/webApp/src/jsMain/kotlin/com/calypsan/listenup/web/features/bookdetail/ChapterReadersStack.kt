@@ -127,8 +127,10 @@ private fun LiveGlow() {
 /** Every name in the stack, the people listening now marked: "Maya (listening now), Priya and Tom". */
 internal fun chapterReadersTitle(readers: ChapterReaders): String =
     readers.readers
-        .map { if (it.isLive) "${it.displayName} (listening now)" else it.displayName }
-        .let { names ->
+        .map { face ->
+            val name = if (face.isYou) "You" else face.displayName
+            if (face.isLive) "$name (listening now)" else name
+        }.let { names ->
             if (names.size < 2) names.joinToString() else "${names.dropLast(1).joinToString(", ")} and ${names.last()}"
         }
 
@@ -138,6 +140,7 @@ internal fun chapterReadersTitle(readers: ChapterReaders): String =
  */
 internal fun chapterReadersSentence(readers: ChapterReaders): String =
     listOfNotNull(
+        "You're here.".takeIf { readers.includesYou },
         readers.listeningNow?.let { clause(it, are = "listening now.", isPhrase = "is listening now.") },
         readers.notListening?.let { clause(it, are = readers.place.arePhrase, isPhrase = readers.place.isPhrase) },
     ).joinToString(" ")
