@@ -107,7 +107,7 @@ struct BookChapterRowsAccessibilityTests {
                                                                    isYou: true))
         let hosted = await hostGrouped(current: current)
         defer { hosted.close() }
-        #expect(hosted.stops.filter(\.isSelected).isEmpty, "\(hosted.tree)")
+        #expect(!hosted.stops.contains(where: \.isSelected), "\(hosted.tree)")
         let row = try #require(hosted.stop(labelled: "Play from chapter 6: Chapter 6"), "\(hosted.tree)")
         #expect(row.value == "You're here.", "\(row)")
         let part = try #require(hosted.stop(labelled: partTwo.spokenName), "\(hosted.tree)")
