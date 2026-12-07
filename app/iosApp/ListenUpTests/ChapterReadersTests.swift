@@ -8,7 +8,11 @@ import Shared
 @Suite("Book Detail chapter readers")
 struct ChapterReadersTests {
     private func face(_ name: String, live: Bool = false) -> ChapterReaderFace {
-        ChapterReaderFace(userId: name.lowercased(), displayName: "\(name) Vance", isLive: live)
+        ChapterReaderFace(userId: name.lowercased(), displayName: "\(name) Vance", isLive: live, isYou: false)
+    }
+
+    private var you: ChapterReaderFace {
+        ChapterReaderFace(userId: "me", displayName: "Simon Hull", isLive: false, isYou: true)
     }
 
     private func stack(_ faces: [ChapterReaderFace], place: ReadersPlace = .ThisChapter) -> ChapterReaderStack {
@@ -35,6 +39,13 @@ struct ChapterReadersTests {
     }
 
     // MARK: - The sentence
+
+    /// You lead the sentence and never join a clause: the clauses are about everyone else.
+    @Test func youAreSaidFirstAndNeverByName() {
+        let here = stack([you, face("Maya", live: true), face("Tom")])
+        #expect(here.faces.map(\.id) == ["me", "maya", "tom"])
+        #expect(here.sentence == "You're here. Maya is listening now. Tom is on this chapter.")
+    }
 
     @Test func oneReaderIsOnThisChapterByFirstName() {
         #expect(stack([face("Jonah")]).sentence == "Jonah is on this chapter.")
