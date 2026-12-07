@@ -37,12 +37,18 @@ private val DROP_RECOVERY_BACKOFF = listOf(1.seconds, 2.seconds, 4.seconds, 8.se
  * Bound only by the iOS Koin module. It lives in commonMain because nothing in it is Apple-specific, which
  * lets its spec run on the JVM lane as well as the Apple lane.
  *
+ * A device can declare a codec it then cannot decode (iOS 27 betas refuse xHE-AAC outright). When Swift cannot start
+ * a book it streams as the original file, the engine prepares it once more with [prepareTranscoded], which asks the
+ * server to transcode, and plays the converted stream; the book stays converted until another one loads.
+ *
  * The constructor is `internal`: Koin builds it, and Swift Export cannot bridge its suspend `prepare`
  * function type (an `AppResult<PreparedPlayback>` return), so exposing it would break the iOS framework.
  */
 class NativePlayerEngine internal constructor(
     private val prepare: suspend (BookId, PlaybackStart) -> AppResult<PreparedPlayback>,
     private val scope: CoroutineScope,
+    /** Prepare asking the server to transcode whatever the device declared; null never falls back. */
+    private val prepareTranscoded: (suspend (BookId, PlaybackStart) -> AppResult<PreparedPlayback>)? = null,
 ) : PlayerEngine {
     private val commandChannel = Channel<EngineCommand>(Channel.UNLIMITED)
 
@@ -108,6 +114,9 @@ class NativePlayerEngine internal constructor(
     /** The load a drop's recovery handed Swift, while it is the current one: its failures are the same drop. */
     private var dropRecoveryGeneration: Int? = null
 
+    /** The loaded book could not play its original, so every fresh prepare of it asks the server for a transcode. */
+    private var isTranscoding = false
+
     private fun send(command: EngineCommand) {
         commandChannel.trySend(command)
     }
@@ -128,6 +137,7 @@ class NativePlayerEngine internal constructor(
         cancelReprepare()
         cancelDropRecovery()
         restartFrom = null
+        isTranscoding = false
         return when (val result = prepare(bookId, start)) {
             is AppResult.Failure -> {
                 result
@@ -164,21 +174,25 @@ class NativePlayerEngine internal constructor(
     /**
      * Prepare the dropped book again from [restartFrom] and hand it to Swift: a play after an engine failure, or
      * a step of a drop's recovery ([isDropRecovery]), which backs off and tries again when the network is still out.
+     * A [transcodeFallbackFrom] prepare is the first transcode of a book whose original failed: a server that offers no
+     * converted stream leaves that failure showing, rather than handing Swift the original it cannot play.
      */
     private fun prepareAgain(
         bookId: BookId,
         start: PlaybackStart,
         isDropRecovery: Boolean = false,
+        transcodeFallbackFrom: AppError? = null,
     ) {
         if (reprepare?.isActive == true) return
         error.value = null
         phase.value = EnginePhase.BUFFERING
+        val prepareNow = prepareTranscoded?.takeIf { isTranscoding } ?: prepare
         // Lazy, so the job is recorded before it runs: a prepare that returns at once still finds itself current.
         val job =
             scope.launch(start = CoroutineStart.LAZY) {
                 val result =
                     try {
-                        prepare(bookId, start)
+                        prepareNow(bookId, start)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -188,6 +202,13 @@ class NativePlayerEngine internal constructor(
                 if (reprepare !== coroutineContext[Job]) return@launch
                 reprepare = null
                 when (result) {
+                    is AppResult.Success if transcodeFallbackFrom != null && !result.data.timeline.streamsConverted -> {
+                        logger.warn { "The server offered no transcode of ${bookId.value}; its original cannot play" }
+                        isTranscoding = false
+                        error.value = transcodeFallbackFrom
+                        phase.value = EnginePhase.PAUSED
+                    }
+
                     is AppResult.Success -> {
                         handOver(bookId, result.data)
                         if (isDropRecovery) dropRecoveryGeneration = generation
@@ -413,6 +434,7 @@ class NativePlayerEngine internal constructor(
     ) {
         if (!isCurrent(generation)) return
         val isRecoveryReload = generation == dropRecoveryGeneration
+        if (!isRecoveryReload && fallBackToTranscode(failure)) return
         val dropped =
             if (isRecoveryReload && failure is PlaybackError.CouldNotStart) {
                 PlaybackError.ConnectionLost(debugInfo = failure.debugInfo)
@@ -426,6 +448,25 @@ class NativePlayerEngine internal constructor(
         } else {
             cancelDropRecovery()
         }
+    }
+
+    /**
+     * The loaded book's original could not be decoded or started: prepare it again as the server's transcode, once.
+     * Only a book streaming an original qualifies; a downloaded file never reaches the server, and a lost connection
+     * is the network, not the codec. Returns whether it fell back.
+     */
+    private fun fallBackToTranscode(failure: AppError): Boolean {
+        val bookId = loadedBookId.value
+        val isCodecRefusal = failure is PlaybackError.UnsupportedFormat || failure is PlaybackError.CouldNotStart
+        if (prepareTranscoded == null || isTranscoding || bookId == null || !isCodecRefusal) return false
+        if (timeline.value?.streamsOriginal != true) return false
+        logger.warn {
+            "Direct play of ${bookId.value} failed (${failure.debugInfo ?: failure.code}); preparing a server transcode"
+        }
+        isTranscoding = true
+        restartFrom = PlaybackStart.Resume
+        prepareAgain(bookId, PlaybackStart.Resume, transcodeFallbackFrom = failure)
+        return true
     }
 
     /**
@@ -448,6 +489,7 @@ class NativePlayerEngine internal constructor(
         cancelDropRecovery()
         isListening = false
         restartFrom = null
+        isTranscoding = false
         loadedBookId.value = null
         phase.value = EnginePhase.IDLE
         positionMs.value = 0L
@@ -457,3 +499,11 @@ class NativePlayerEngine internal constructor(
         error.value = null
     }
 }
+
+/** Some file streams as the original, with no transcode offered. */
+private val PlaybackTimeline.streamsOriginal: Boolean
+    get() = files.any { it.localPath == null && it.hlsUrl == null && it.streamingUrl.isNotEmpty() }
+
+/** Some file streams as the server's transcode. */
+private val PlaybackTimeline.streamsConverted: Boolean
+    get() = files.any { it.localPath == null && it.hlsUrl != null }

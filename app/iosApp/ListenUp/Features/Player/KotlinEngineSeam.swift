@@ -95,7 +95,8 @@ extension PreparedPlayback {
                         localPath: file.localPath,
                         streamingUrl: file.streamingUrl,
                         durationMs: file.durationMs,
-                        startOffsetMs: file.startOffsetMs
+                        startOffsetMs: file.startOffsetMs,
+                        hlsUrl: file.hlsUrl
                     )
                 }
             ),

@@ -106,10 +106,14 @@ class PlaybackPreparer internal constructor(
      * picked ([PlaybackStart.At], e.g. a chapter's start), or moves they made before Play
      * ([PlaybackStart.Moved]), replayed from the reconciled position. A picked place or a move skips
      * auto-rewind and the finished→0 reset; a finished book still begins a new listen-through.
+     *
+     * [forceTranscode] asks the server to transcode every streamed file, whatever this device declares it can decode:
+     * the fallback for a device whose decoder refuses a codec it claims (iOS 27 betas and xHE-AAC).
      */
     suspend fun prepare(
         bookId: BookId,
         start: PlaybackStart,
+        forceTranscode: Boolean = false,
     ): AppResult<PreparedPlayback> =
         try {
             val refusal = bookDao.heldRefusal(bookId)
@@ -117,7 +121,7 @@ class PlaybackPreparer internal constructor(
                 logger.info { "Refusing to play ${bookId.value}: held for review" }
                 AppResult.Failure(refusal)
             } else {
-                prepareInternal(bookId, start)
+                prepareInternal(bookId, start, forceTranscode)
             }
         } catch (e: CancellationException) {
             throw e
@@ -144,6 +148,7 @@ class PlaybackPreparer internal constructor(
     private suspend fun prepareInternal(
         bookId: BookId,
         start: PlaybackStart,
+        forceTranscode: Boolean,
     ): AppResult<PreparedPlayback> {
         logger.info { "Preparing playback for book: ${bookId.value}" }
 
@@ -203,7 +208,15 @@ class PlaybackPreparer internal constructor(
         // 4. Build PlaybackTimeline — offline-first via signed RPC URLs
         val domainAudioFiles = audioFileEntities.map { it.toAudioFile() }
         val buildResult =
-            when (val built = timelineBuilder.build(bookId, domainAudioFiles, serverUrl)) {
+            when (
+                val built =
+                    timelineBuilder.build(
+                        bookId = bookId,
+                        domainAudioFiles = domainAudioFiles,
+                        serverUrl = serverUrl,
+                        forceTranscode = forceTranscode,
+                    )
+            ) {
                 is AppResult.Success -> built.data
                 is AppResult.Failure -> return built
             }

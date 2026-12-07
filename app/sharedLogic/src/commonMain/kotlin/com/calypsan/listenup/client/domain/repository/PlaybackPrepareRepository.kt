@@ -31,9 +31,8 @@ interface PlaybackPrepareRepository {
      * phone's codec set is the wrong set to have declared at all. See
      * [com.calypsan.listenup.client.playback.platformCodecCapabilities].
      *
-     * @param forceTranscode reserved for a later task's manual escape hatch in the Never-Stranded
-     *   ledger — ask the server for a transcoded stream even when this device could decode the
-     *   original. No production call site sets it yet.
+     * @param forceTranscode ask the server for a transcoded stream even when this device declared it
+     *   could decode the original: the iOS player's fallback when its decoder refuses a codec it claims.
      * @param purpose what the URLs are for. The download-URL resolver asks for
      *   [PreparePurpose.Download], whose URLs outlive a long download; everything else streams.
      */

@@ -2,7 +2,8 @@ import Foundation
 
 /// One playable audio segment, resolved for the engine. The coordinator builds
 /// these from the KMP timeline — picking the local file when downloaded, the
-/// remote URL otherwise — so `AudioEngine` never sees a KMP type.
+/// server's transcode when it made one, the original otherwise — so `AudioEngine`
+/// never sees a KMP type.
 nonisolated struct AudioSegment: Equatable, Sendable {
     /// The resolved playable URL (a `file://` URL when downloaded, else remote).
     let url: URL
@@ -15,12 +16,15 @@ nonisolated struct AudioSegment: Equatable, Sendable {
     var endOffsetMs: Int64 { offsetMs + durationMs }
 
     /// Resolve a prepared timeline's files into playable segments — the local file when
-    /// downloaded, else the streaming URL; files with neither are dropped.
+    /// downloaded, else the server's HLS transcode when it offered one (it decided this
+    /// device can't decode the original), else the original; files with none are dropped.
     static func resolve(_ files: [PreparedFile]) -> [AudioSegment] {
         files.compactMap { file -> AudioSegment? in
             let url: URL
             if let localPath = file.localPath {
                 url = URL(fileURLWithPath: localPath)
+            } else if let hls = file.hlsUrl.flatMap(URL.init(string:)) {
+                url = hls
             } else if let remote = URL(string: file.streamingUrl) {
                 url = remote
             } else {

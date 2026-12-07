@@ -60,11 +60,14 @@ internal class PlaybackTimelineBuilder(
      * The result also carries [TimelineBuildResult.serverResumePosition] — the
      * server-authoritative resume point from the same prepare() call — so the caller
      * can reconcile it against the local Room row instead of discarding it.
+     *
+     * [forceTranscode] asks the server for a transcode of every streamed file, whatever this device declared.
      */
     suspend fun build(
         bookId: BookId,
         domainAudioFiles: List<AudioFile>,
         serverUrl: String,
+        forceTranscode: Boolean = false,
     ): AppResult<TimelineBuildResult> {
         // Batched instead of one Room query per file — a chaptered book can have 100-300 audio
         // files, and preparing playback is a <500ms budget. Sparse: only downloaded-and-verified
@@ -89,7 +92,7 @@ internal class PlaybackTimelineBuilder(
                 // Routed through the bounded, self-healing engine so a dead-socket transport throw
                 // becomes a typed, time-bounded AppResult.Failure instead of an unguarded exception
                 // crossing the Swift Export seam as an opaque KotlinError.
-                when (val result = prepareRepository.prepare(bookId)) {
+                when (val result = prepareRepository.prepare(bookId, forceTranscode = forceTranscode)) {
                     is AppResult.Success -> {
                         serverResumePosition = result.data.resumePosition
                         PreparedUrls(

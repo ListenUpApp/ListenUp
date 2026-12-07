@@ -95,9 +95,13 @@ nonisolated struct PreparedTimeline: Sendable {
 
 nonisolated struct PreparedFile: Sendable {
     let localPath: String?
+    /// The original file, signed.
     let streamingUrl: String
     let durationMs: Int64
     let startOffsetMs: Int64
+    /// The server's transcode of this file as an HLS playlist, when it decided this device can't play the original;
+    /// nil otherwise. Defaulted so fakes that stream originals stay unchanged.
+    var hlsUrl: String?
 }
 
 /// Position + listening-event persistence. `bookId` is the value-class-erased id.
