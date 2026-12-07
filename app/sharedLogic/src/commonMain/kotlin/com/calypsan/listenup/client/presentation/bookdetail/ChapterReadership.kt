@@ -16,9 +16,11 @@ private const val NAMED_PER_CLAUSE = 2
 private const val PERCENT = 100
 
 /**
- * Where everyone else is in a book, for Book Detail's chapter list: which chapter row and "All N chapters" button
- * carries whose avatar. A part's divider carries none: a reader on a part's first chapter is on that chapter's row. Never includes you, anyone who has finished (they are in no chapter), or anyone who has
- * not started. Carries no copy: each platform builds its sentences from its own string catalog.
+ * Where everyone is in a book, for Book Detail's chapter list: which chapter row and "All N chapters" button
+ * carries whose avatar. A part's divider carries none: a reader on a part's first chapter is on that chapter's row.
+ * Never includes anyone who has finished (they are in no chapter) or anyone who has not started. You join through
+ * [withYou], from this device's own position, so your avatar keeps up with playback rather than the server's copy.
+ * Carries no copy: each platform builds its sentences from its own string catalog.
  *
  * Chapters are named by [Chapter.id], the id every chapter row ([ChapterUiModel.id],
  * [com.calypsan.listenup.client.domain.chapter.ChapterOutlineRow.ChapterRow]) already carries.
@@ -36,13 +38,25 @@ data class ChapterReadership internal constructor(
             ?.let { here -> ChapterReaders(ReadersPlace.ThisChapter, here.map(PlacedReader::face)) }
 
     /**
+     * The same readership with you on [current]'s row, first in its stack; unchanged when [current] is null (the book
+     * is not in progress) or your face is not known yet.
+     */
+    fun withYou(current: CurrentChapter?): ChapterReadership {
+        val you = current?.you ?: return this
+        val placedYou =
+            PlacedReader(face = you, chapterId = current.chapterId, chapterIndex = current.index, lastPlayedAtMs = null)
+        return copy(placed = listOf(placedYou) + placed.filterNot { it.face.isYou })
+    }
+
+    /**
      * The readers on chapters whose rows are not among [shownChapterIds], for the collapsed list's "All N chapters"
      * button; null when every reader's row is shown, as it is once the list is expanded. Its [ChapterReaders.place]
      * says whether they are all further on, all earlier, or on both sides.
      */
     fun beyond(shownChapterIds: List<String>): ChapterReaders? {
         val shown = shownChapterIds.mapNotNullTo(mutableSetOf()) { chapterIndexById[it] }
-        val outside = placed.filter { it.chapterIndex !in shown }
+        // You are never beyond: the collapsed list is the window around your chapter.
+        val outside = placed.filter { it.chapterIndex !in shown && !it.face.isYou }
         if (outside.isEmpty()) return null
         val lastShown = shown.maxOrNull()
         val firstShown = shown.minOrNull()
@@ -74,8 +88,8 @@ internal data class PlacedReader(
  * The avatars one place carries, and what a screen reader says about them.
  *
  * @property place Where the stack sits, which picks the wording of [notListening]'s sentence.
- * @property readers Everyone here, listening now first, then the most recently active. The web shows their names on
- *   hover.
+ * @property readers Everyone here: you first, then those listening now, then the most recently active. The web shows
+ *   their names on hover.
  */
 data class ChapterReaders(
     val place: ReadersPlace,
@@ -89,13 +103,17 @@ data class ChapterReaders(
     val overflowCount: Int
         get() = readers.size - faces.size
 
-    /** Who here is listening right now ("Maya is listening now."); null when nobody is. */
-    val listeningNow: ReaderClause?
-        get() = clauseOf(readers.filter { it.isLive })
+    /** Whether you are here: the stack's description says "You're here." before naming anyone else. */
+    val includesYou: Boolean
+        get() = readers.any { it.isYou }
 
-    /** Who here is not listening right now ("Priya, Tom and 2 others are on this chapter."); null when nobody. */
+    /** Who else here is listening right now ("Maya is listening now."); null when nobody is. */
+    val listeningNow: ReaderClause?
+        get() = clauseOf(readers.filter { it.isLive && !it.isYou })
+
+    /** Who else here is not listening right now ("Priya, Tom and 2 others are on this chapter."); null when nobody. */
     val notListening: ReaderClause?
-        get() = clauseOf(readers.filterNot { it.isLive })
+        get() = clauseOf(readers.filterNot { it.isLive || it.isYou })
 }
 
 /**
@@ -104,11 +122,13 @@ data class ChapterReaders(
  * @property userId Their user id: the avatar's seed.
  * @property displayName Their full name: the avatar's initials.
  * @property isLive Listening to this book right now: the coral ring and the breathing glow.
+ * @property isYou The signed-in user: named "You" rather than by name.
  */
 data class ChapterReaderFace(
     val userId: String,
     val displayName: String,
     val isLive: Boolean,
+    val isYou: Boolean = false,
 )
 
 /** Where a stack of readers sits. Each place has its own sentence for the people in it who are not listening now. */

@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.bookdetail
 
+import com.calypsan.listenup.client.domain.model.LoadedBook
 import kotlinx.coroutines.flow.emptyFlow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
@@ -254,7 +255,7 @@ class BookDetailReleaseConfirmationTest {
             undoMatch = mock(),
             userProfileRepository = mock(),
             loadedBookRepository =
-                mock<LoadedBookRepository> { every { observeLoadedBookId() } returns flowOf(null) },
+                mock<LoadedBookRepository> { every { observe() } returns flowOf(LoadedBook.NothingLoaded) },
             playhead =
                 object : LoadedBookPlayhead {
                     override val playhead = MutableStateFlow<BookPlayhead?>(null)

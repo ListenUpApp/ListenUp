@@ -12,6 +12,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.calypsan.listenup.client.domain.model.Chapter
+import com.calypsan.listenup.client.features.discover.WithAvatarDependencies
+import com.calypsan.listenup.client.presentation.bookdetail.ChapterReaderFace
 import com.calypsan.listenup.client.presentation.bookdetail.ChapterUiModel
 import com.calypsan.listenup.client.presentation.bookdetail.CurrentChapter
 import com.calypsan.listenup.client.presentation.bookdetail.groupedChapters
@@ -70,7 +72,8 @@ class BookChaptersGroupedTest {
         title = chapters[index].title,
         startMs = chapters[index].startTime,
         elapsedInChapterMs = 0L,
-        isInPlayer = true,
+        chapterId = chapters[index].id,
+        you = ChapterReaderFace("me", "Simon Hull", isLive = false, isYou = true),
     )
 
     private val plays = mutableListOf<Long>()
@@ -83,15 +86,17 @@ class BookChaptersGroupedTest {
             val rows = rowsOf(chapters, currentIndex)
             val window =
                 currentIndex?.let { rows.subList((it - 2).coerceAtLeast(0), (it + 3).coerceAtMost(rows.size)) }
-            MaterialTheme {
-                BookChaptersSection(
-                    chapters = rows,
-                    preview = window ?: rows.take(5),
-                    currentChapter = currentIndex?.let { current(chapters, it) },
-                    canPlay = true,
-                    onPlayFromChapter = { plays += it },
-                    grouped = chapters.groupedChapters(currentIndex),
-                )
+            WithAvatarDependencies {
+                MaterialTheme {
+                    BookChaptersSection(
+                        chapters = rows,
+                        preview = window ?: rows.take(5),
+                        currentChapter = currentIndex?.let { current(chapters, it) },
+                        canPlay = true,
+                        onPlayFromChapter = { plays += it },
+                        grouped = chapters.groupedChapters(currentIndex),
+                    )
+                }
             }
         }
         composeRule.waitForIdle()
@@ -159,11 +164,11 @@ class BookChaptersGroupedTest {
     }
 
     @Test
-    fun `only the row is current, never its part's divider`() {
+    fun `your avatar sits on the part's own chapter row, never on its divider`() {
         render(currentIndex = 8)
         openAll()
 
-        chapterRow("Play from chapter 9: Part II").assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
+        chapterRow("Play from chapter 9: Part II. You're here.").assertExists()
         divider("Part II, 4 chapters, 40 minutes").assert(neverCurrent)
     }
 
@@ -194,8 +199,8 @@ class BookChaptersGroupedTest {
         composeRule.onNodeWithText("Book Two").assert(isHeading()).assert(notAButton)
         chapterRow("Play from chapter 8: 6").assertIsDisplayed()
         chapterRow("Play from chapter 1: Part II").assertIsDisplayed()
-        // Indexed by its place in the whole list, not by its number: the row plays its own chapter.
-        chapterRow("Play from chapter 2: 7").performClick()
+        // Indexed by its place in the whole list, not by its number: the row plays its own chapter (yours, here).
+        chapterRow("Play from chapter 2: 7. You're here.").performClick()
         plays shouldBe listOf(9 * SPAN_MS)
     }
 }

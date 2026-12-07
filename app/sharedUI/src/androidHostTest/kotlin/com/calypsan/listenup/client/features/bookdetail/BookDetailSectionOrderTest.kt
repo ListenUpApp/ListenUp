@@ -311,7 +311,14 @@ class BookDetailSectionOrderTest {
             chapterPreview = if (stage == ReadingStage.InProgress) chapters.subList(3, 8) else chapters.take(5),
             currentChapter =
                 if (stage == ReadingStage.InProgress) {
-                    CurrentChapter(index = 5, number = 6, title = "Chapter title 6", startMs = 3_000_000L, elapsedInChapterMs = 60_000L)
+                    CurrentChapter(
+                        index = 5,
+                        number = 6,
+                        title = "Chapter title 6",
+                        startMs = 3_000_000L,
+                        elapsedInChapterMs = 60_000L,
+                        chapterId = "cx",
+                    )
                 } else {
                     null
                 },

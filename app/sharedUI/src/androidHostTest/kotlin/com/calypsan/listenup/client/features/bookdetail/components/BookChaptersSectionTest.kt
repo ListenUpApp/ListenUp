@@ -13,6 +13,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import com.calypsan.listenup.client.presentation.bookdetail.ChapterUiModel
+import com.calypsan.listenup.client.features.discover.WithAvatarDependencies
+import com.calypsan.listenup.client.presentation.bookdetail.ChapterReaderFace
 import com.calypsan.listenup.client.presentation.bookdetail.CurrentChapter
 import io.kotest.matchers.shouldBe
 import org.junit.Rule
@@ -45,7 +47,7 @@ class BookChaptersSectionTest {
             title = "Chapter title 6",
             startMs = 3_000_000L,
             elapsedInChapterMs = 720_000L,
-            isInPlayer = true,
+            chapterId = "c5",
         )
 
     private fun set(
@@ -53,14 +55,16 @@ class BookChaptersSectionTest {
         onPlay: (Long) -> Unit = {},
         current: CurrentChapter = this.current,
     ) = composeRule.setContent {
-        MaterialTheme {
-            BookChaptersSection(
-                chapters = all,
-                preview = window,
-                currentChapter = current,
-                canPlay = canPlay,
-                onPlayFromChapter = onPlay,
-            )
+        WithAvatarDependencies {
+            MaterialTheme {
+                BookChaptersSection(
+                    chapters = all,
+                    preview = window,
+                    currentChapter = current,
+                    canPlay = canPlay,
+                    onPlayFromChapter = onPlay,
+                )
+            }
         }
     }
 
@@ -83,18 +87,22 @@ class BookChaptersSectionTest {
         started shouldBe 3_600_000L
     }
 
+    // Your chapter is marked the way anyone else's is: by your avatar, and nothing else.
     @Test
-    fun `the current row of the player's book says Now playing and how far in it is`() {
-        set()
-        composeRule.onNodeWithText("Now playing · 12m in", useUnmergedTree = true).assertExists()
+    fun `your chapter says You're here after what it does, and carries no words or highlight of its own`() {
+        set(current = current.copy(you = ChapterReaderFace("me", "Simon Hull", isLive = true, isYou = true)))
+        composeRule
+            .onNodeWithContentDescription("Play from chapter 6: Chapter title 6. You're here.")
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Selected))
+        composeRule.onNodeWithText("Now playing", substring = true, useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithText("You're here", substring = true, useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
-    fun `the current row is selected`() {
+    fun `until you are known, your chapter is a row like any other`() {
         set()
-        composeRule
-            .onNodeWithContentDescription("Play from chapter 6: Chapter title 6")
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
+        composeRule.onNodeWithContentDescription("Play from chapter 6: Chapter title 6").assertExists()
+        composeRule.onNodeWithText("Now playing", substring = true, useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -108,27 +116,6 @@ class BookChaptersSectionTest {
         composeRule.onNodeWithText("Fewer chapters").performSemanticsAction(SemanticsActions.OnClick)
         composeRule.onNodeWithContentDescription("Play from chapter 1: Chapter title 1").assertDoesNotExist()
         composeRule.onNodeWithText("All 12 chapters").assertExists()
-    }
-
-    // Another book is in the player: this row is where you are in this book, not what is playing.
-    @Test
-    fun `when another book is in the player, the current row says You're here and how far in`() {
-        set(current = current.copy(isInPlayer = false))
-        composeRule.onNodeWithText("You're here · 12m in", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithText("Now playing", substring = true, useUnmergedTree = true).assertDoesNotExist()
-    }
-
-    @Test
-    fun `under a minute in, with another book in the player, the current row just says You're here`() {
-        set(current = current.copy(isInPlayer = false, elapsedInChapterMs = 6_000L))
-        composeRule.onNodeWithText("You're here", useUnmergedTree = true).assertExists()
-    }
-
-    @Test
-    fun `under a minute in, the current row of the player's book just says Now playing`() {
-        set(current = current.copy(elapsedInChapterMs = 6_000L))
-        composeRule.onNodeWithText("Now playing", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithText("Now playing · 0m in", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test

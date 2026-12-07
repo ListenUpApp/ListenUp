@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.features.bookdetail
 
+import com.calypsan.listenup.client.presentation.bookdetail.ChapterReadership
 import com.calypsan.listenup.web.design.AppLink
 import com.calypsan.listenup.client.presentation.bookdetail.byteSizeLabel
 import com.calypsan.listenup.web.design.ButtonSize
@@ -642,10 +643,12 @@ private fun BookSection(
                 wide = wide,
                 onPlayFromChapter = panes.onPlayFromChapter,
                 onOpenChapterMap = panes.onOpenChapterMap,
-                currentChapter = state.currentChapter,
                 grouped = state.groupedChapters,
+                // Everyone else from the readers pane, and you from this device's own position.
                 readers =
-                    (panes.readers as? BookReadersUiState.Data)?.chapterReaders?.asLookup() ?: ChapterReadersLookup.None,
+                    ((panes.readers as? BookReadersUiState.Data)?.chapterReaders ?: ChapterReadership.None)
+                        .withYou(state.currentChapter)
+                        .asLookup(),
             )
         }
 

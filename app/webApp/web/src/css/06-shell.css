@@ -527,8 +527,6 @@ dialog.dlg.bd-credits { width:520px; }
 .bd-ch-row:not([disabled]):active { background:var(--surface-3); --chr-ring:var(--surface-3); }
 .bd-ch-row:focus { outline:none; }
 .bd-ch-row:focus-visible { outline:2px solid var(--coral); outline-offset:-2px; }
-.bd-ch-row.is-current, .bd-ch-table tr.is-current { background:var(--surface-2); font-weight:700; }
-.bd-ch-row.is-current { --chr-ring:var(--surface-2); }
 .bd-ch-row[disabled] { opacity:0.5; cursor:not-allowed; }
 .bd-ch-n { width:1.5rem; flex:none; color:var(--ink-2); }
 .bd-ch-t { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -537,10 +535,6 @@ dialog.dlg.bd-credits { width:520px; }
 .bd-ch-table .bd-ch-row { gap:var(--sp-8); }
 .bd-ch-table .bd-ch-t { flex:0 1 auto; }
 /* The listener's own chapter: where they are, small and secondary under the title (the row's weight stays on the title). */
-.bd-ch-tc { flex:1; min-width:0; display:flex; flex-direction:column; padding:var(--sp-4) 0; }
-.bd-ch-tc > .bd-ch-t { flex:none; }
-.bd-ch-table .bd-ch-tc { flex:0 1 auto; }
-.bd-ch-here { font-size:0.75rem; font-weight:500; color:var(--ink-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 /* A marked book (canvas "Final: part dividers", the stronger divider): every chapter stays a row, and a part
    is a heading above its rows, never a control and never current. 28px of space, a 2px ink rule across the
    whole card (out through the body's padding), the title heavy with its count beside it. A book heads its parts

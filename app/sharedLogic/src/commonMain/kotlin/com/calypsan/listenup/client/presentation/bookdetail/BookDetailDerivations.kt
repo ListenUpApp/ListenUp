@@ -109,6 +109,7 @@ internal fun currentChapterOf(
         title = chapter.title,
         startMs = chapter.startTime,
         elapsedInChapterMs = (positionMs - chapter.startTime).coerceAtLeast(0L),
+        chapterId = chapter.id,
     )
 }
 

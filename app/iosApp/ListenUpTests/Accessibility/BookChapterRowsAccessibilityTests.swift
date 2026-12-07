@@ -2,8 +2,8 @@ import SwiftUI
 import Testing
 @testable import ListenUp
 
-/// Chapter rows are buttons that say what they do — "Play from chapter 7: Chapter 7" — the current one selected, and
-/// collapsed to the five-row window around it (spec §2.5).
+/// Chapter rows are buttons that say what they do — "Play from chapter 7: Chapter 7" — collapsed to the five-row window
+/// around your chapter, which your avatar marks as anyone else's marks theirs (spec §2.5).
 @Suite("Book Detail chapter rows", .serialized)
 struct BookChapterRowsAccessibilityTests {
     private let all = (0..<12).map { index in
@@ -29,13 +29,11 @@ struct BookChapterRowsAccessibilityTests {
         #expect(row.isButton, "\(row)")
     }
 
-    @Test func theCurrentRowIsSelected() async throws {
+    @Test func noRowIsMarkedSelected() async throws {
         let hosted = await host()
         defer { hosted.close() }
         let row = try #require(hosted.stop(labelled: "Play from chapter 6: Chapter 6"), "\(hosted.tree)")
-        #expect(row.isSelected, "\(row)")
-        let other = try #require(hosted.stop(labelled: "Play from chapter 7: Chapter 7"), "\(hosted.tree)")
-        #expect(!other.isSelected, "\(other)")
+        #expect(!row.isSelected, "\(row)")
     }
 
     @Test func theCollapsedListIsTheWindow() async {
@@ -140,11 +138,12 @@ struct BookChapterRowsAccessibilityTests {
         #expect(hosted.stop(labelled: "Play from chapter 1: Chapter 1") != nil, "\(hosted.tree)")
     }
 
-    /// The current row says where the listener is, as its value: its name stays the action, and no other row says it.
-    @Test func theCurrentRowSaysWhereYouAreAsItsValue() async throws {
+    /// Your chapter says You're here as its value: its name stays the action, and no other row says it.
+    @Test func yourChapterSaysYoureHereAsItsValue() async throws {
         let current = BookCurrentChapter(index: 5, number: 6, title: "Chapter 6", startMs: 3_000_000,
-                                         elapsedInChapterMs: 720_000,
-                                         whereYouAre: BookWhereYouAre(kind: .nowPlaying, elapsedMs: 720_000))
+                                         elapsedInChapterMs: 720_000, chapterId: "c5",
+                                         you: ChapterReaderFaceRow(id: "me", displayName: "Simon Hull", isLive: true,
+                                                                   isYou: true))
         let hosted = await HostedView(NavigationStack {
             ScrollView {
                 BookChapterRowsSection(chapters: all, preview: Array(all[3..<8]), canPlay: true,
@@ -154,7 +153,7 @@ struct BookChapterRowsAccessibilityTests {
         })
         defer { hosted.close() }
         let row = try #require(hosted.stop(labelled: "Play from chapter 6: Chapter 6"), "\(hosted.tree)")
-        #expect(row.value == "Now playing · 12m in", "\(row)")
+        #expect(row.value == "You're here.", "\(row)")
         let other = try #require(hosted.stop(labelled: "Play from chapter 7: Chapter 7"), "\(hosted.tree)")
         #expect(other.value.isEmpty, "\(other)")
     }

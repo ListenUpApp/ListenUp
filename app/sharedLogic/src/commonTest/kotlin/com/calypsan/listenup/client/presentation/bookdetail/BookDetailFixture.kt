@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.presentation.bookdetail
 
+import com.calypsan.listenup.client.domain.model.User
+import com.calypsan.listenup.client.domain.model.LoadedBook
 import kotlinx.coroutines.flow.emptyFlow
 import com.calypsan.listenup.client.test.fake.FakeLoadedBookRepository
 import com.calypsan.listenup.client.test.fake.FakeLoadedBookPlayhead
@@ -85,6 +87,12 @@ internal class BookDetailFixture {
     /** The player's loaded book; nothing by default. */
     val loadedBookId = MutableStateFlow<BookId?>(null)
 
+    /** The player's loaded book and whether it is playing, which makes your avatar live; nothing by default. */
+    val loaded = MutableStateFlow<LoadedBook>(LoadedBook.NothingLoaded)
+
+    /** Who is signed in; unknown by default. */
+    val currentUser = MutableStateFlow<User?>(null)
+
     /** The player's live playhead and the book it belongs to; read only when that book is this one. */
     val playhead = MutableStateFlow<BookPlayhead?>(null)
 
@@ -149,7 +157,7 @@ internal class BookDetailFixture {
     private val userRepository: UserRepository =
         mock<UserRepository> {
             every { observeIsAdmin() } returns adminStatus
-            every { observeCurrentUser() } returns flowOf(null)
+            every { observeCurrentUser() } returns currentUser
         }
     private val tagRepository: TagRepository = mock<TagRepository> { every { observeAll() } returns allTags }
     private val shelfRepository: ShelfRepository =
@@ -199,7 +207,7 @@ internal class BookDetailFixture {
             seriesRepository = seriesRepository,
             undoMatch = mock(),
             userProfileRepository = mock(),
-            loadedBookRepository = FakeLoadedBookRepository(loadedBookId),
+            loadedBookRepository = FakeLoadedBookRepository(loadedBookId, loaded),
             playhead = FakeLoadedBookPlayhead(playhead),
         )
 }

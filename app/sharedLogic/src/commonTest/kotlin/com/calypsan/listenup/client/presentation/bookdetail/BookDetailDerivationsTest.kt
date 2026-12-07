@@ -107,7 +107,14 @@ class BookDetailDerivationsTest :
             val chapters = TestData.chapters(count = 4, chapterDuration = 900_000L) // starts 0, 900k, 1.8M, 2.7M
             test("names the chapter the position is in, one-based, with time into it") {
                 currentChapterOf(chapters, positionMs = 1_000_000L) shouldBe
-                    CurrentChapter(index = 1, number = 2, title = "Chapter 2", startMs = 900_000L, elapsedInChapterMs = 100_000L)
+                    CurrentChapter(
+                        index = 1,
+                        number = 2,
+                        title = "Chapter 2",
+                        startMs = 900_000L,
+                        elapsedInChapterMs = 100_000L,
+                        chapterId = chapters[1].id,
+                    )
             }
             test("a position exactly on a boundary is in the chapter that starts there") {
                 currentChapterOf(chapters, 1_800_000L)?.index shouldBe 2

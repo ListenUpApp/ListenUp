@@ -6337,28 +6337,6 @@
         }
       }
     },
-    "book.detail_now_playing": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Now playing"
-          }
-        }
-      }
-    },
-    "book.detail_now_playing_in": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Now playing · %1$@ in"
-          }
-        }
-      }
-    },
     "book.detail_offline_reason": {
       "extractionState": "manual",
       "localizations": {
@@ -7609,17 +7587,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "You're here"
-          }
-        }
-      }
-    },
-    "book.detail_youre_here_in": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You're here · %1$@ in"
           }
         }
       }

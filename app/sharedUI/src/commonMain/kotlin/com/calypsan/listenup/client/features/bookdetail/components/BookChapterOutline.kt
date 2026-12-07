@@ -24,7 +24,6 @@ import com.calypsan.listenup.client.domain.chapter.ChapterOutlineRow
 import com.calypsan.listenup.client.features.nowplaying.spokenDuration
 import com.calypsan.listenup.client.presentation.bookdetail.ChapterReadership
 import com.calypsan.listenup.client.presentation.bookdetail.ChapterUiModel
-import com.calypsan.listenup.client.presentation.bookdetail.CurrentChapter
 import com.calypsan.listenup.client.presentation.bookdetail.GroupedChapters
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.book_detail_chapter_count
@@ -47,7 +46,6 @@ private val BookSpaceAbove = 36.dp
 
 /** What a chapter row needs to play. */
 internal data class ChapterPlayback(
-    val current: CurrentChapter?,
     val canPlay: Boolean,
     val onPlayFromChapter: (Long) -> Unit,
 )
@@ -89,7 +87,6 @@ internal fun BookChapterOutline(
                         ChapterRow(
                             chapter = chapter,
                             number = row.number,
-                            current = playback.current.takeIf { chapter.isCurrent },
                             canPlay = playback.canPlay,
                             onPlayFromChapter = playback.onPlayFromChapter,
                             readers = readership.onChapter(chapter.id),

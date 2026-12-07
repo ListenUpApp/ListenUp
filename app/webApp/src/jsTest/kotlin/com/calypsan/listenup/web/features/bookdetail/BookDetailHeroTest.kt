@@ -27,7 +27,15 @@ class BookDetailHeroTest :
                 primaryAction = PrimaryAction.Resume,
                 progress = 0.11f,
                 progressPercent = 11,
-                currentChapter = CurrentChapter(index = 5, number = 6, title = "Bridge Four", startMs = 0, elapsedInChapterMs = 0),
+                currentChapter =
+                    CurrentChapter(
+                        index = 5,
+                        number = 6,
+                        title = "Bridge Four",
+                        startMs = 0,
+                        elapsedInChapterMs = 0,
+                        chapterId = "c5",
+                    ),
                 timeRemainingMs = (40 * 60 + 31) * 60_000L,
             )
 

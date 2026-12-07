@@ -426,6 +426,7 @@ private fun PreviewResumeUnit() {
                 title = "Bridge Four",
                 startMs = 0,
                 elapsedInChapterMs = 0,
+                chapterId = "chapter-6",
             ),
         timeRemainingMs = MOCK_DURATION_MS * 8 / 10,
         progress = MOCK_PROGRESS,

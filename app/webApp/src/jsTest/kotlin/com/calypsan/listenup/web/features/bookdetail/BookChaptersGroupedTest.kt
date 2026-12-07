@@ -2,7 +2,10 @@ package com.calypsan.listenup.web.features.bookdetail
 
 import com.calypsan.listenup.client.domain.chapter.ChapterOutlineRow
 import com.calypsan.listenup.client.domain.model.Chapter
+import com.calypsan.listenup.client.presentation.bookdetail.ChapterReaderFace
+import com.calypsan.listenup.client.presentation.bookdetail.ChapterReadership
 import com.calypsan.listenup.client.presentation.bookdetail.ChapterUiModel
+import com.calypsan.listenup.client.presentation.bookdetail.CurrentChapter
 import com.calypsan.listenup.client.presentation.bookdetail.groupedChapters
 import com.calypsan.listenup.web.MountRegistry
 import com.calypsan.listenup.web.awaitFrame
@@ -64,6 +67,7 @@ class BookChaptersGroupedTest :
             wide: Boolean = false,
             chapters: List<Chapter> = book,
             onPlay: (Long) -> Unit = {},
+            you: ChapterReaderFace? = null,
         ): HTMLElement =
             mounts.mount {
                 val rows = rowsOf(chapters, currentIndex)
@@ -84,6 +88,21 @@ class BookChaptersGroupedTest :
                     onPlayFromChapter = onPlay,
                     onOpenChapterMap = {},
                     grouped = grouped,
+                    readers =
+                        ChapterReadership.None
+                            .withYou(
+                                currentIndex?.let { i ->
+                                    CurrentChapter(
+                                        index = i,
+                                        number = i + 1,
+                                        title = chapters[i].title,
+                                        startMs = chapters[i].startTime,
+                                        elapsedInChapterMs = 0L,
+                                        chapterId = chapters[i].id,
+                                        you = you,
+                                    )
+                                },
+                            ).asLookup(),
                 )
             }
 
@@ -159,13 +178,13 @@ class BookChaptersGroupedTest :
                 "Part II, 4 chapters, 40 minutes"
         }
 
-        test("only the row is current: the divider above it never is") {
-            val root = mount(currentIndex = 8)
+        test("your avatar sits on the part's own chapter row: the divider above it never carries it") {
+            val root = mount(currentIndex = 8, you = ChapterReaderFace("me", "Simon Hull", isLive = false, isYou = true))
             showAll(root)
 
-            chapterRow(root, "9: Part II").shouldNotBeNull().getAttribute("aria-current") shouldBe "true"
-            root.querySelectorAll("[aria-current]").length shouldBe 1
-            divider(root, "Part II").shouldNotBeNull().classList.contains("is-current") shouldBe false
+            chapterRow(root, "9: Part II").shouldNotBeNull().querySelectorAll(".bd-chr").length shouldBe 1
+            root.querySelectorAll(".bd-chr").length shouldBe 1
+            divider(root, "Part II").shouldNotBeNull().querySelector(".bd-chr") shouldBe null
         }
 
         test("the collapsed window shows five rows, with a divider wherever it crosses into a part") {

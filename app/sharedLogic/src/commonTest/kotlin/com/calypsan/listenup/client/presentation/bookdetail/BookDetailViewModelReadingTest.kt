@@ -1,5 +1,8 @@
 package com.calypsan.listenup.client.presentation.bookdetail
 
+import com.calypsan.listenup.api.dto.auth.UserId
+import com.calypsan.listenup.client.domain.model.User
+import com.calypsan.listenup.client.domain.model.LoadedBook
 import com.calypsan.listenup.client.TestData
 import com.calypsan.listenup.client.playback.BookPlayhead
 import com.calypsan.listenup.core.BookId
@@ -48,22 +51,45 @@ class BookDetailViewModelReadingTest :
             }
         }
 
-        test("the current chapter follows whether this book is the player's loaded book, live") {
+        test("your avatar sits on your chapter, live only while the player is playing this book") {
             runTest {
                 val f = BookDetailFixture().withChapters()
                 f.position.value = positionOf(1_000_000L)
-                f.loadedBookId.value = BookId("other-book")
-                // Once loaded, the player starts from the saved place.
-                f.playhead.value = BookPlayhead(BookId("book-1"), 1_000_000L)
+                f.currentUser.value = you
+                f.loaded.value = LoadedBook.Loaded("other-book", isPlaying = true, isFinished = false)
                 val vm = watch(f.build())
                 vm.loadBook("book-1")
                 advanceUntilIdle()
-                vm.ready().currentChapter?.isInPlayer shouldBe false
+                vm.ready().currentChapter?.you shouldBe
+                    ChapterReaderFace("user-me", "Simon Hull", isLive = false, isYou = true)
 
-                f.loadedBookId.value = BookId("book-1") // a chapter tap loads this book
+                f.loaded.value = LoadedBook.Loaded("book-1", isPlaying = false, isFinished = false)
                 advanceUntilIdle()
+                vm
+                    .ready()
+                    .currentChapter
+                    ?.you
+                    ?.isLive shouldBe false
 
-                vm.ready().currentChapter?.isInPlayer shouldBe true
+                f.loaded.value = LoadedBook.Loaded("book-1", isPlaying = true, isFinished = false)
+                advanceUntilIdle()
+                vm
+                    .ready()
+                    .currentChapter
+                    ?.you
+                    ?.isLive shouldBe true
+            }
+        }
+
+        test("until the signed-in user is known, your chapter carries no avatar") {
+            runTest {
+                val f = BookDetailFixture().withChapters()
+                f.position.value = positionOf(1_000_000L)
+                val vm = watch(f.build())
+                vm.loadBook("book-1")
+                advanceUntilIdle()
+                vm.ready().currentChapter?.you shouldBe null
+                vm.ready().currentChapter?.chapterId shouldBe vm.ready().chapters[1].id
             }
         }
 
@@ -297,3 +323,13 @@ class BookDetailViewModelReadingTest :
             }
         }
     })
+
+private val you =
+    User(
+        id = UserId("user-me"),
+        email = "me@example.com",
+        displayName = "Simon Hull",
+        isAdmin = false,
+        createdAtMs = 0L,
+        updatedAtMs = 0L,
+    )
