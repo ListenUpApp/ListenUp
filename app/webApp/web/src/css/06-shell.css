@@ -78,8 +78,11 @@
    children, and it grows to fill the region so the pinned player still sits at the bottom. */
 .page-body { display:flex; flex-direction:column; flex:1 0 auto; min-width:0; }
 
-/* The bar sits at the foot: its auto top margin absorbs the free space on a short page. */
-.shell-main > .tport { margin-top:auto; }
+/* The bar sits at the foot: its auto top margin absorbs the free space on a short page. It never shrinks:
+   its own `min-height` replaces the floor a flex item keeps at its content's height, so on a page tall
+   enough to scroll the column squeezed it to 80px and the scrubber row hung out of the window
+   (TransportBarDockTest). */
+.shell-main > .tport { margin-top:auto; flex-shrink:0; }
 
 /* The bar's own `margin-bottom:-24px` cannot cancel the container's bottom padding here: in a flex
    column an `auto` top margin absorbs the free space AFTER the other margins are counted, so a
