@@ -2,10 +2,11 @@ package com.calypsan.listenup.gradle
 
 /**
  * Project-wide Kotlin compiler args — THE single source. Consumed by:
- *  - listenup.kmp.library (contract, sharedLogic, sharedUI): FREE args on every
- *    compilation; MAIN_ONLY args on production compilations.
+ *  - listenup.kmp.compiler (contract, sharedLogic, sharedUI through listenup.kmp.library, server
+ *    through listenup.kmp.server, and webApp directly): FREE args on every compilation; MAIN_ONLY
+ *    args on production compilations.
  *  - listenup.jvm (rpc-guard-ksp): FREE args on every compilation.
- *  - listenup.kmp.server (server): FREE args on every compilation.
+ * The return-value checker's mode is not a flag: the conventions set it through the Gradle DSL.
  * Never inline copies of these flags in a module build script.
  *
  * Flags (all experimental -X flags — an unrecognized -X flag is a WARNING, so a
@@ -29,6 +30,13 @@ package com.calypsan.listenup.gradle
 val LISTENUP_FREE_COMPILER_ARGS: List<String> =
     listOf(
         "-Xexpect-actual-classes",
+        "-Xname-based-destructuring=name-mismatch",
+        "-Xcollection-literals",
+        "-Xcompanion-blocks-and-extensions",
+        "-Xfull-value-classes",
+        "-Xstrict-equality-for-structural-classes",
+        "-Xexplicit-context-arguments",
+        "-Xskip-prerelease-check",
     )
 
 /**

@@ -560,7 +560,7 @@ internal class HtmlAudioPlayer(
      */
     private fun startPlayback() {
         val started = element.play().unsafeCast<Promise<Unit>?>() ?: return
-        started.catch { reason -> onPlayRejected(reason) }
+        val _ = started.catch { reason -> onPlayRejected(reason) }
     }
 
     private fun onPlayRejected(reason: Throwable) {
