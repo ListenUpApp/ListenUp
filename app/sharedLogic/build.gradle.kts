@@ -42,30 +42,24 @@ kotlin {
         }
     }
 
-    // iOS targets
-    listOf(
-        iosArm64(),
-        iosSimulatorArm64(),
-    ).forEach { iosTarget ->
-        iosTarget.binaries.framework {
-            baseName = "Shared"
-            isStatic = true
-            binaryOption("bundleId", "com.calypsan.listenup.shared")
-
-            export(projects.contract)
-        }
-    }
+    // iOS targets. Swift Export builds its own static library, so no Objective-C framework is declared.
+    iosArm64()
+    iosSimulatorArm64()
 
     applyDefaultHierarchyTemplate()
 
-    // Native Swift Export — the shipping iOS interop surface (SKIE is gone). The Xcode build
-    // phase drives `embedSwiftExportForXcode`; a post-generation patcher (further down) makes the
-    // output idiomatic. `flattenPackage` requests the short package prefix; where Kotlin 2.4.20
-    // doesn't actually collapse it, the patcher's typealias layer does.
-    @OptIn(org.jetbrains.kotlin.gradle.swiftexport.ExperimentalSwiftExportDsl::class)
-    swiftExport {
-        moduleName = "Shared"
-        flattenPackage = "com.calypsan.listenup"
+    // Native Swift Export — the shipping iOS interop surface. The Xcode build phase drives
+    // `embedSwiftExportForXcode`, which `xcodeIntegration` registers; a post-generation patcher (further
+    // down) makes the output idiomatic. `:contract` is exported in full because it is an `api` dependency
+    // of commonMain. `rootPackage` requests the short package prefix; where Swift Export doesn't actually
+    // collapse it, the patcher's typealias layer does.
+    export {
+        @OptIn(org.jetbrains.kotlin.gradle.swiftexport.ExperimentalSwiftExportDsl::class)
+        swift {
+            moduleName = "Shared"
+            rootPackage = "com.calypsan.listenup"
+            xcodeIntegration { }
+        }
     }
 
     // Opt-ins required for the Swift Export bridge to compile the generated Kotlin glue.

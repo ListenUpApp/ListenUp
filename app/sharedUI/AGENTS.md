@@ -25,7 +25,7 @@ These **complement** the root `AGENTS.md` — they do **not** restate architectu
 ## Platform & language
 4. **Android 14/15 platform modernity.** Adopt predictive back, per-app language, the Photo Picker,
    and granular media permissions where they serve the app.
-5. **Modern Kotlin** — Kotlin 2.4 (catalog-pinned). Idiomatic coroutines/Flow per the root rubric.
+5. **Modern Kotlin** — Kotlin 2.5 (catalog-pinned). Idiomatic coroutines/Flow per the root rubric.
 
 ## Multiplatform
 6. **`commonMain` stays multiplatform-clean.** Keep UI primitives in `commonMain` using
