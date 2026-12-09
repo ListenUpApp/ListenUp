@@ -4,8 +4,10 @@
 from __future__ import annotations
 
 import os
+import io
 import sys
 import unittest
+import urllib.error
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import submit_testflight_beta as subject  # noqa: E402
@@ -16,7 +18,7 @@ BUNDLE = "com.calypsan.listenup.client.ios"
 class FakeAppStoreConnect:
     """In-memory App Store Connect: answers the four GETs and records the two POSTs."""
 
-    def __init__(self, build_states, external_state="READY_FOR_BETA_SUBMISSION", groups=None):
+    def __init__(self, build_states, external_state="READY_FOR_BETA_SUBMISSION", groups=None, unknown_posts=0, post_error=None):
         # Each poll pops the next processing state; None means the build is not listed yet.
         self.build_states = list(build_states)
         self.external_state = external_state
@@ -24,10 +26,18 @@ class FakeAppStoreConnect:
             ("g-int", "App Store Connect Users", True),
             ("g-ext", "Public", False),
         ]
+        # The first unknown_posts POSTs get the 404 Apple sends while a listed build is not yet addressable.
+        self.unknown_posts = unknown_posts
+        self.post_error = post_error
         self.posts: list[tuple[str, dict]] = []
 
     def __call__(self, method, path, body):
         if method == "POST":
+            if self.post_error is not None:
+                raise self.post_error
+            if self.unknown_posts > 0:
+                self.unknown_posts -= 1
+                raise http_error(404, "There is no resource of type 'builds' with id 'build1'")
             self.posts.append((path, body))
             return {}
         if path.startswith("/v1/apps?"):
@@ -54,6 +64,10 @@ class FakeAppStoreConnect:
 
     def posted(self, suffix):
         return [body for path, body in self.posts if path.endswith(suffix)]
+
+
+def http_error(code, detail):
+    return urllib.error.HTTPError("https://api.appstoreconnect.apple.com", code, detail, {}, io.BytesIO(b"{}"))
 
 
 class FakeClock:
@@ -131,6 +145,29 @@ class SubmitTestFlightBetaTest(unittest.TestCase):
         with self.assertRaisesRegex(subject.ReleaseError, "MISSING_EXPORT_COMPLIANCE"):
             run(api)
         self.assertEqual(api.posted("/v1/betaAppReviewSubmissions"), [])
+
+    def test_a_listed_build_apple_does_not_know_yet_is_retried_until_it_does(self):
+        clock = FakeClock()
+        api = FakeAppStoreConnect(["VALID"], unknown_posts=3)
+        summary = run(api, clock=clock)
+        self.assertEqual(len(api.posted("/relationships/betaGroups")), 1)
+        self.assertEqual(len(api.posted("/v1/betaAppReviewSubmissions")), 1)
+        self.assertEqual(clock.now, 3 * subject.NOT_FOUND_RETRY_SECONDS)
+        self.assertIn("Beta App Review: submitted.", summary)
+
+    def test_a_build_apple_never_knows_gives_up_with_the_404(self):
+        api = FakeAppStoreConnect(["VALID"], unknown_posts=10_000)
+        with self.assertRaises(urllib.error.HTTPError) as raised:
+            run(api)
+        self.assertEqual(raised.exception.code, 404)
+        self.assertEqual(api.posts, [])
+
+    def test_any_other_refusal_fails_at_once(self):
+        clock = FakeClock()
+        api = FakeAppStoreConnect(["VALID"], post_error=http_error(409, "conflict"))
+        with self.assertRaises(urllib.error.HTTPError):
+            run(api, clock=clock)
+        self.assertEqual(clock.now, 0)
 
 
 if __name__ == "__main__":
