@@ -28,15 +28,21 @@ import json
 import os
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Callable
+from typing import Callable, TypeVar
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from revoke_ci_dev_certs import API_ROOT, _http_error_detail, build_token  # noqa: E402
 
 PROCESSING_TIMEOUT_SECONDS = 90 * 60
 POLL_INTERVAL_SECONDS = 60
+
+# A build can be listed as processed and still be unknown to every other endpoint for a few minutes:
+# adding it to a group then answers 404 "There is no resource of type 'builds'" (v0.9.19's release).
+NOT_FOUND_TIMEOUT_SECONDS = 10 * 60
+NOT_FOUND_RETRY_SECONDS = 30
 
 # externalBuildState values (ExternalBetaState) for which submitting again would be refused or pointless.
 ALREADY_SUBMITTED = {
@@ -136,6 +142,27 @@ def wait_until_processed(
         sleep(interval)
 
 
+T = TypeVar("T")
+
+
+def retry_while_not_found(
+    action: Callable[[], T],
+    *,
+    clock: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], None] = time.sleep,
+) -> T:
+    """Runs [action], trying again while Apple answers 404. Any other failure is raised at once."""
+    deadline = clock() + NOT_FOUND_TIMEOUT_SECONDS
+    while True:
+        try:
+            return action()
+        except urllib.error.HTTPError as error:
+            if error.code != 404 or clock() >= deadline:
+                raise
+        print("App Store Connect does not know the build yet; trying again shortly.")
+        sleep(NOT_FOUND_RETRY_SECONDS)
+
+
 def external_groups(api: Api, app_id: str, wanted_names: list[str]) -> list[dict]:
     groups = [
         group
@@ -179,8 +206,9 @@ def run(api: Api, bundle_id: str, marketing_version: str, build_number: str, wan
     label = f"{marketing_version} ({build_number})"
     app_id = find_app_id(api, bundle_id)
     build = wait_until_processed(api, app_id, marketing_version, build_number, **wait)
+    timing = {key: wait[key] for key in ("clock", "sleep") if key in wait}
     groups = external_groups(api, app_id, wanted_groups)
-    add_to_groups(api, build["id"], groups)
+    retry_while_not_found(lambda: add_to_groups(api, build["id"], groups), **timing)
     names = ", ".join((group.get("attributes") or {}).get("name", group["id"]) for group in groups)
     summary = [f"### TestFlight: build {label}", "", f"Added to external groups: {names}."]
 
@@ -188,7 +216,7 @@ def run(api: Api, bundle_id: str, marketing_version: str, build_number: str, wan
     if state in ALREADY_SUBMITTED:
         summary.append(f"Beta App Review: already {state}, nothing to submit.")
     elif state == SUBMITTABLE:
-        submit_for_review(api, build["id"])
+        retry_while_not_found(lambda: submit_for_review(api, build["id"]), **timing)
         summary.append("Beta App Review: submitted.")
     else:
         raise ReleaseError(f"Build {label} is {state or 'in an unknown state'}, which cannot be submitted for review.")

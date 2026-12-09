@@ -46,14 +46,34 @@ private const val TENS = "twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety"
  */
 private const val ROMAN = "(?=[ivx])x{0,3}(?:ix|iv|v?i{0,3})"
 
-/** `Part <n>`, where n is digits, a Roman numeral to XXXIX or an English number word, and nothing more. */
-private val PART_TITLE =
-    Regex("""part\s+(?:\d+|$ROMAN|(?:$TENS)(?:[- ](?:$UNITS))?|$TEENS|$UNITS)""", RegexOption.IGNORE_CASE)
+/** `Part <n>`, where n is digits, a Roman numeral to XXXIX or an English number word. */
+private const val PART_NUMBER = """part\s+(?:\d+|$ROMAN|(?:$TENS)(?:[- ](?:$UNITS))?|$TEENS|$UNITS)"""
+
+/** `Part <n>` and nothing more. */
+private val PART_TITLE = Regex(PART_NUMBER, RegexOption.IGNORE_CASE)
+
+/** `Part <n>`, a separator, then a name: "Part I: Wind", "Part 2 – The Fall", "Part Three. Ash". */
+private val NAMED_PART = Regex("""$PART_NUMBER\s*[:.\-–—]\s*\S.*""", RegexOption.IGNORE_CASE)
+
+/**
+ * A named part's title card is a few seconds of narration. A minute is far longer than any card
+ * and far shorter than any chapter, so a full-length "Part Two: The Reckoning" stays a chapter.
+ */
+private const val PART_CARD_MAX_MS = 60_000L
 
 private const val MIN_SUGGESTED_PARTS = 2
 
-/** True when this title is `Part <n>` and nothing else: "Part Two: The Reckoning" names a chapter. */
+/** True when this title is `Part <n>` and nothing else. */
 internal fun String.looksLikePartTitle(): Boolean = PART_TITLE.matches(trim())
+
+/**
+ * True when this chapter opens a part: a bare `Part <n>` at any length, or a named part ("Part I:
+ * Wind") short enough to be its title card.
+ */
+internal fun Chapter.looksLikePartCard(): Boolean {
+    val title = title.trim()
+    return title.looksLikePartTitle() || (duration < PART_CARD_MAX_MS && NAMED_PART.matches(title))
+}
 
 /**
  * The offer this set earns, or null.
@@ -63,7 +83,7 @@ internal fun String.looksLikePartTitle(): Boolean = PART_TITLE.matches(trim())
  */
 fun List<Chapter>.partSuggestion(): PartSuggestion? {
     if (any { it.partTitle != null || it.bookTitle != null }) return null
-    val titles = map { it.title.trim() }.filter { it.looksLikePartTitle() }
+    val titles = filter { it.looksLikePartCard() }.map { it.title.trim() }
     return if (titles.size < MIN_SUGGESTED_PARTS) null else PartSuggestion(titles)
 }
 
@@ -71,15 +91,14 @@ fun List<Chapter>.partSuggestion(): PartSuggestion? {
 internal fun List<Chapter>.withSuggestedParts(): List<Chapter> {
     if (partSuggestion() == null) return this
     return map { chapter ->
-        val title = chapter.title.trim()
-        if (title.looksLikePartTitle()) chapter.copy(partTitle = title) else chapter
+        if (chapter.looksLikePartCard()) chapter.copy(partTitle = chapter.title.trim()) else chapter
     }
 }
 
 /**
  * What a new marker on [chapterId] is called until the reader says otherwise.
  *
- * A new part takes the chapter's own title when that already reads as one. Otherwise it is
+ * A new part takes the chapter's own title when the chapter is a part card. Otherwise it is
  * [tierWord] and the next number after the tier's existing markers, skipping any already in use.
  * A book never borrows the title: a chapter called "Part III" is no name for a book.
  *
@@ -90,8 +109,8 @@ internal fun List<Chapter>.defaultMarkerTitle(
     tier: ChapterMarkerTier,
     tierWord: String,
 ): String {
-    val chapterTitle = firstOrNull { it.id == chapterId }?.run { title.trim() }
-    if (tier == ChapterMarkerTier.Part && chapterTitle?.looksLikePartTitle() == true) return chapterTitle
+    val chapter = firstOrNull { it.id == chapterId }
+    if (tier == ChapterMarkerTier.Part && chapter?.looksLikePartCard() == true) return chapter.title.trim()
 
     val taken = mapNotNullTo(mutableSetOf()) { tier.titleOn(it)?.lowercase() }
     val number = generateSequence(taken.size + 1) { it + 1 }.first { "$tierWord $it".lowercase() !in taken }
