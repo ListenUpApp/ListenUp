@@ -9,6 +9,17 @@ import io.kotest.matchers.shouldBe
 private fun titled(vararg titles: String): List<Chapter> =
     titles.mapIndexed { i, title -> Chapter(id = "c$i", title = title, duration = 1L, startTime = i.toLong()) }
 
+private const val TITLE_CARD_MS = 6_000L
+private const val FULL_CHAPTER_MS = 25 * 60_000L
+
+/** [titles] paired with each chapter's length in milliseconds, in book order. */
+private fun timed(vararg titles: Pair<String, Long>): List<Chapter> =
+    titles.mapIndexed { i, (title, ms) -> Chapter(id = "c$i", title = title, duration = ms, startTime = i.toLong()) }
+
+private fun card(title: String) = Chapter(id = "c", title = title, duration = TITLE_CARD_MS, startTime = 0L)
+
+private fun fullChapter(title: String) = Chapter(id = "c", title = title, duration = FULL_CHAPTER_MS, startTime = 0L)
+
 /**
  * What the editor works out for itself about markers: which chapters look like parts, and what a
  * new marker should be called.
@@ -61,6 +72,62 @@ class ChapterMarkersTest :
             "Book 1",
         ).forEach { title ->
             test("'$title' does not look like a part") { title.looksLikePartTitle() shouldBe false }
+        }
+
+        // ── named part cards ─────────────────────────────────────────────────────
+        // Commercial audiobooks name the part on its title card: "Part I: Wind", a few seconds long.
+        // A chapter that long is a card whatever follows the number; a full-length "Part Two: The
+        // Reckoning" is still a chapter.
+
+        listOf(
+            "Part I: Wind",
+            "Part 2 - The Fall",
+            "Part 2 – The Fall",
+            "Part IV — Brothers",
+            "Part Three. Ash",
+            "PART ONE: RISE",
+            "Part Twenty-One: The Long Night",
+        ).forEach { title ->
+            test("a short chapter called '$title' is a part card") { card(title).looksLikePartCard() shouldBe true }
+            test("a full-length chapter called '$title' is not") { fullChapter(title).looksLikePartCard() shouldBe false }
+        }
+
+        listOf("Part I:", "Part I: ", "Part I Wind", "Part of the Plan: A Story", "Chapter 1: Part I").forEach { title ->
+            test("even a short chapter called '$title' is not a part card") {
+                card(title).looksLikePartCard() shouldBe false
+            }
+        }
+
+        test("a bare 'Part III' is a part card at any length, as before") {
+            fullChapter("Part III").looksLikePartCard() shouldBe true
+        }
+
+        test("named part cards earn the suggestion, and accepting names each part after its whole card") {
+            val ironGold =
+                timed(
+                    "The Fall of Mercury" to FULL_CHAPTER_MS,
+                    "Part I: Wind" to TITLE_CARD_MS,
+                    "Chapter 1: Darrow, Hero of the Republic" to FULL_CHAPTER_MS,
+                    "Part II: Shadow" to TITLE_CARD_MS,
+                    "Chapter 20: Lyria, Gamma" to FULL_CHAPTER_MS,
+                )
+
+            ironGold.partSuggestion().shouldNotBeNull().titles shouldBe listOf("Part I: Wind", "Part II: Shadow")
+            ironGold.withSuggestedParts().map { it.partTitle } shouldBe
+                listOf(null, "Part I: Wind", null, "Part II: Shadow", null)
+        }
+
+        test("a book whose full-length chapters are named 'Part One: …' earns no suggestion") {
+            timed(
+                "Part One: The Beginning" to FULL_CHAPTER_MS,
+                "Part Two: The Middle" to FULL_CHAPTER_MS,
+                "Part Three: The End" to FULL_CHAPTER_MS,
+            ).partSuggestion() shouldBe null
+        }
+
+        test("a new part on a named card takes the card's whole title") {
+            timed("Part I: Wind" to TITLE_CARD_MS).defaultMarkerTitle("c0", ChapterMarkerTier.Part, "Part") shouldBe
+                "Part I: Wind"
         }
 
         test("two or more Part chapters earn the suggestion, in book order") {
