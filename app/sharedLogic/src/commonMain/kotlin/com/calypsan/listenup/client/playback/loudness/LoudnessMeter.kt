@@ -14,7 +14,7 @@ import kotlin.math.log10
  * stages feed the same instance.
  */
 class LoudnessMeter(
-    private val sampleRate: Int,
+    sampleRate: Int,
     private val channelCount: Int,
 ) {
     private val stage1 = Array(channelCount) { Biquad.kWeightingStage1(sampleRate) }

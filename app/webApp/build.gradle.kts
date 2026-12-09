@@ -119,6 +119,7 @@ kotlin {
             implementation(libs.compose.runtime)
             implementation(libs.compose.html.core)
             implementation(projects.app.sharedLogic)
+            implementation(projects.contract)
             // The web application starts Koin and holds the Book Detail ViewModel's lifetime
             // itself (a browser has no ViewModelStore), so it names both directly — :app:
             // sharedLogic keeps them `implementation` and they don't arrive transitively.

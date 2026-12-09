@@ -32,7 +32,7 @@ private val RESOLVE_TIMEOUT = 2.seconds
  * The facts are injected so the decision runs on the host JVM; production uses the
  * [Context] constructor.
  */
-internal class AndroidLocalNetworkAccess internal constructor(
+internal class AndroidLocalNetworkAccess(
     private val sdkInt: Int,
     private val isGranted: () -> Boolean,
     private val resolveHost: suspend (String) -> List<String>,

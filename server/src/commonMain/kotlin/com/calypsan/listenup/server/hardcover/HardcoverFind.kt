@@ -50,7 +50,13 @@ internal class HardcoverFind(
         val searched =
             when (val answer = read { token -> graphQl.searchBooks(token, lookup.text) }) {
                 is HardcoverCall.Ok -> answer.value.map { it.bookId }.take(MAX_FIND_SEARCH_BOOKS)
-                else -> return failure(answer)
+
+                null,
+                HardcoverCall.Unauthorized,
+                is HardcoverCall.MissingScope,
+                is HardcoverCall.Throttled,
+                is HardcoverCall.Failed,
+                -> return failure(answer)
             }
         val ids = (linked + searched).distinct()
         if (ids.isEmpty() && asin == null && isbn == null) return AppResult.Success(FindAnswer(emptyList(), steps))
@@ -60,7 +66,13 @@ internal class HardcoverFind(
                     read { token -> graphQl.findBooks(accessToken = token, ids = ids, asin = asin, isbn = isbn) }
             ) {
                 is HardcoverCall.Ok -> answer.value
-                else -> return failure(answer)
+
+                null,
+                HardcoverCall.Unauthorized,
+                is HardcoverCall.MissingScope,
+                is HardcoverCall.Throttled,
+                is HardcoverCall.Failed,
+                -> return failure(answer)
             }
         return AppResult.Success(FindAnswer(found.toFoundBooks(order = ids, linked = linked.toSet()), steps))
     }

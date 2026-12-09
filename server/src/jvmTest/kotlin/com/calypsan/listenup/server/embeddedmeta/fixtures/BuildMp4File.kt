@@ -28,7 +28,7 @@ import kotlinx.io.readByteArray
  */
 internal fun buildMp4File(block: Mp4Builder.() -> Unit): ByteArray = Mp4Builder().apply(block).build()
 
-internal class Mp4Builder internal constructor() {
+internal class Mp4Builder {
     private var ftypAtom: ByteArray? = null
     private var moovAtom: ByteArray? = null
 
@@ -73,7 +73,7 @@ internal class Mp4Builder internal constructor() {
     }
 }
 
-internal class MoovBuilder internal constructor() {
+internal class MoovBuilder {
     private val children = mutableListOf<ByteArray>()
     private val pendingTextTrackPatches = mutableListOf<TextTrackPatch>()
 
@@ -421,7 +421,7 @@ internal class MoovBuilder internal constructor() {
     )
 }
 
-internal class UdtaBuilder internal constructor() {
+internal class UdtaBuilder {
     private val children = mutableListOf<ByteArray>()
 
     /**
@@ -465,7 +465,7 @@ internal class UdtaBuilder internal constructor() {
     fun build(): ByteArray = atom("udta", children.flatten())
 }
 
-internal class IlstBuilder internal constructor() {
+internal class IlstBuilder {
     private val tags = mutableListOf<ByteArray>()
 
     /**

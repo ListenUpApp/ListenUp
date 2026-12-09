@@ -112,7 +112,7 @@ fun ServerSelectScreen(
                 when (val current = state) {
                     is ServerSelectUiState.Connecting -> current.selectedServerId
                     is ServerSelectUiState.Error -> current.selectedServerId
-                    else -> null
+                    is ServerSelectUiState.Discovering, is ServerSelectUiState.Ready -> null
                 }
 
             NetworkHeader(

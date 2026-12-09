@@ -343,7 +343,7 @@ class HardcoverSettingsViewModel(
             when (val history = connected.history) {
                 is HardcoverHistory.Offer -> history.bookCount
                 is HardcoverHistory.Available -> history.bookCount
-                else -> return
+                HardcoverHistory.None, is HardcoverHistory.Sending, is HardcoverHistory.Done -> return
             }
         answerHistory(
             showing = HardcoverHistory.Sending(sentBooks = 0, totalBooks = books),
@@ -362,7 +362,7 @@ class HardcoverSettingsViewModel(
             when (val history = connected.history) {
                 is HardcoverHistory.Offer -> HardcoverHistory.Available(history.bookCount)
                 is HardcoverHistory.Done -> HardcoverHistory.None
-                else -> return
+                HardcoverHistory.None, is HardcoverHistory.Available, is HardcoverHistory.Sending -> return
             }
         val leavingKind = connected.history::class
         answerHistory(showing = showing, leaving = { it::class == leavingKind }) { repository.dismissHistory() }

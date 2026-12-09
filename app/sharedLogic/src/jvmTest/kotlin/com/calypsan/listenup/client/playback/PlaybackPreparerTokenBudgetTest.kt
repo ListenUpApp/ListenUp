@@ -136,7 +136,7 @@ class PlaybackPreparerTokenBudgetTest :
                 tokenProvider = tokenProvider,
                 deviceContext = DeviceContext(type = DeviceType.Phone),
                 downloadService = downloadService,
-                prepareRepository = testPlaybackPrepareRepository(audioFile1, audioFile2, bookId = bookId.value),
+                prepareRepository = testPlaybackPrepareRepository(audioFile1, audioFile2),
                 channel = RpcChannel.forTest(mock<BookService>()),
                 scope = CoroutineScope(Job()),
                 bookSyncDomainHandler = mock<SyncDomainHandler<BookSyncPayload>>(),

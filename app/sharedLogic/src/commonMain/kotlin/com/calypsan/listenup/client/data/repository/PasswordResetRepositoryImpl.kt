@@ -115,7 +115,7 @@ internal class PasswordResetRepositoryImpl(
     override suspend fun fetchStatus(ticketId: String): PasswordResetStatusEvent? =
         when (val first = channel.stream { it.observePasswordResetStatus(ticketId) }.firstOrNull()) {
             is RpcEvent.Data -> first.value
-            else -> null
+            null, is RpcEvent.Error, RpcEvent.Complete -> null
         }
 
     override suspend fun resumableTicketId(): String? = secureStorage.read(TICKET_KEY)

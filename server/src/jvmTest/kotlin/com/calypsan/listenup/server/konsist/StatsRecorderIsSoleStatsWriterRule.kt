@@ -127,14 +127,15 @@ class StatsRecorderIsSoleStatsWriterRule :
         private val LABEL = Regex("""^(\w+):\s*$""", RegexOption.MULTILINE)
 
         /** Every label in the stats tables' `.sq` files whose statement does not start with `SELECT`. */
-        fun statsWriteLabels(): Set<String> =
-            File(Konsist.projectRootPath, "server/src/commonMain/sqldelight")
-                .walkTopDown()
-                .filter { it.name in SQ_FILES }
-                .toList()
-                .also { check(it.size == SQ_FILES.size) { "expected $SQ_FILES, found ${it.map(File::getName)}" } }
-                .flatMap { writeLabelsIn(it.readText()) }
-                .toSet()
+        fun statsWriteLabels(): Set<String> {
+            val sqFiles =
+                File(Konsist.projectRootPath, "server/src/commonMain/sqldelight")
+                    .walkTopDown()
+                    .filter { it.name in SQ_FILES }
+                    .toList()
+            check(sqFiles.size == SQ_FILES.size) { "expected $SQ_FILES, found ${sqFiles.map(File::getName)}" }
+            return sqFiles.flatMap { writeLabelsIn(it.readText()) }.toSet()
+        }
 
         /** The labels in one `.sq` [source] whose statement — the text up to the next label — is not a `SELECT`. */
         fun writeLabelsIn(source: String): List<String> {
