@@ -45,7 +45,7 @@ class PushClientModuleVerifyTest :
                         InstanceRepository::class,
                         PushPlatform::class,
                         PushTokenProvider::class,
-                    ),
+                    ) + RPC_CHANNEL_INLINE_ARGUMENTS,
             )
         }
     })

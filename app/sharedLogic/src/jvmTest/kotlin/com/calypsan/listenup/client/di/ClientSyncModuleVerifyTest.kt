@@ -104,7 +104,7 @@ class ClientSyncModuleVerifyTest :
                         MirroredDomain::class,
                         com.calypsan.listenup.client.data.remote.RpcAuthRecovery::class,
                         PushRegistrar::class,
-                    ),
+                    ) + RPC_CHANNEL_INLINE_ARGUMENTS,
             )
         }
     })

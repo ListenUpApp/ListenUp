@@ -35,7 +35,7 @@ class WorldEventModuleVerifyTest :
                         ServerConfig::class,
                         RpcAuthRecovery::class,
                         AuthSession::class,
-                    ),
+                    ) + RPC_CHANNEL_INLINE_ARGUMENTS,
             )
         }
     })

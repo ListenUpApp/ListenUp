@@ -132,7 +132,7 @@
     },
     {
       "uniqueId": "org.jetbrains.kotlin:kotlin-dom-api-compat",
-      "artifactVersion": "2.4.21",
+      "artifactVersion": "2.5.0",
       "name": "Kotlin Dom Api Compat",
       "description": "Kotlin DOM API compatibility library",
       "website": "https://kotlinlang.org/",
@@ -162,7 +162,7 @@
     },
     {
       "uniqueId": "org.jetbrains.kotlin:kotlin-stdlib",
-      "artifactVersion": "2.4.21",
+      "artifactVersion": "2.5.0",
       "name": "Kotlin Stdlib",
       "description": "Kotlin Standard Library",
       "website": "https://kotlinlang.org/",
@@ -172,7 +172,7 @@
     },
     {
       "uniqueId": "org.jetbrains.kotlin:kotlin-stdlib-js",
-      "artifactVersion": "2.4.21",
+      "artifactVersion": "2.5.0",
       "name": "Kotlin Stdlib Js",
       "description": "Kotlin Standard Library for JS",
       "website": "https://kotlinlang.org/",

@@ -186,8 +186,9 @@ class KoinModuleVerifyTest :
             )
         }
 
-        // Verify [platformDiscoveryModule] — NsdDiscoveryService bound to ServerDiscoveryService.
-        // Only cross-module dependency is Context (provided by androidContext() at startup).
+        // Verify [platformDiscoveryModule] — NsdDiscoveryService bound to ServerDiscoveryService, and
+        // AndroidLocalNetworkAccess over the device's LocalNetworkFacts. Only cross-module dependency is
+        // Context (provided by androidContext() at startup).
         test("verifyPlatformDiscoveryModule") {
             platformDiscoveryModule.verify(
                 extraTypes = listOf(android.content.Context::class),

@@ -29,38 +29,52 @@ private val RESOLVE_TIMEOUT = 2.seconds
  * resolved first: DNS is exempt from the permission, and only the address says whether the gate
  * applies. An mDNS `.local` name is classified directly, since resolving it is itself gated.
  *
- * The facts are injected so the decision runs on the host JVM; production uses the
- * [Context] constructor.
+ * The [facts] are injected so the decision runs on the host JVM; production reads them from the
+ * device through [AndroidLocalNetworkFacts].
  */
 internal class AndroidLocalNetworkAccess(
-    private val sdkInt: Int,
-    private val isGranted: () -> Boolean,
-    private val resolveHost: suspend (String) -> List<String>,
+    private val facts: LocalNetworkFacts,
 ) : LocalNetworkAccess {
-    constructor(context: Context) : this(
-        sdkInt = Build.VERSION.SDK_INT,
-        isGranted = {
-            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) ==
-                PackageManager.PERMISSION_GRANTED
-        },
-        resolveHost = { host -> resolveAddresses(host) },
-    )
-
     override suspend fun isDeniedFor(
         host: String,
         port: Int,
     ): Boolean {
-        if (sdkInt < LocalNetworkPermissionApi.ENFORCED || isGranted()) return false
+        if (isAllowed()) return false
         if (isLocalNetworkHost(host) || isAddressLiteral(host)) return isLocalNetworkHost(host)
         // A resolver that never answers must not hold the connect screen: past the bound, the host
         // is treated as unresolved, which never blames the permission.
-        val addresses = withTimeoutOrNull(RESOLVE_TIMEOUT) { resolveHost(host) }.orEmpty()
+        val addresses = withTimeoutOrNull(RESOLVE_TIMEOUT) { facts.resolveHost(host) }.orEmpty()
         return addresses.any(::isLocalNetworkHost)
     }
 
-    override fun isAllowed(): Boolean = sdkInt < LocalNetworkPermissionApi.ENFORCED || isGranted()
+    override fun isAllowed(): Boolean = facts.sdkInt < LocalNetworkPermissionApi.ENFORCED || facts.isGranted()
 
     private fun isAddressLiteral(host: String): Boolean = ':' in host || host.all { it.isDigit() || it == '.' }
+}
+
+/** What the local-network gate decision reads from the device. */
+internal interface LocalNetworkFacts {
+    /** The platform's API level: the gate is enforced from [LocalNetworkPermissionApi.ENFORCED]. */
+    val sdkInt: Int
+
+    /** True once the user has granted `ACCESS_LOCAL_NETWORK`. */
+    fun isGranted(): Boolean
+
+    /** Every address [host] resolves to; empty when it does not resolve. */
+    suspend fun resolveHost(host: String): List<String>
+}
+
+/** The device's own [LocalNetworkFacts]. */
+internal class AndroidLocalNetworkFacts(
+    private val context: Context,
+) : LocalNetworkFacts {
+    override val sdkInt: Int = Build.VERSION.SDK_INT
+
+    override fun isGranted(): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) ==
+            PackageManager.PERMISSION_GRANTED
+
+    override suspend fun resolveHost(host: String): List<String> = resolveAddresses(host)
 }
 
 /**

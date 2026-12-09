@@ -47,7 +47,7 @@ class ContributorModuleVerifyTest :
                         ApiClientFactory::class,
                         ServerConfig::class,
                         PendingImageUploadDao::class,
-                    ),
+                    ) + RPC_CHANNEL_INLINE_ARGUMENTS,
             )
         }
     })

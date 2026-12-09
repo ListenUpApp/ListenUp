@@ -9,8 +9,8 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * [AndroidLocalNetworkAccess] decides, after a connect has already failed, whether Android 17's
- * `ACCESS_LOCAL_NETWORK` gate is what stopped it. It is built from injected facts (SDK level,
- * grant state, a DNS resolver) so the decision runs on the host JVM without a device.
+ * `ACCESS_LOCAL_NETWORK` gate is what stopped it. It is built from injected [LocalNetworkFacts] (SDK
+ * level, grant state, a DNS resolver) so the decision runs on the host JVM without a device.
  */
 class AndroidLocalNetworkAccessTest :
     FunSpec({
@@ -19,43 +19,43 @@ class AndroidLocalNetworkAccessTest :
         val noResolver: suspend (String) -> List<String> = { error("resolver must not be consulted for $it") }
 
         test("the LAN may be searched on Android 16, or on Android 17 once the permission is granted") {
-            AndroidLocalNetworkAccess(sdkInt = android16, isGranted = { false }, resolveHost = noResolver)
+            localNetworkAccess(sdkInt = android16, isGranted = { false }, resolveHost = noResolver)
                 .isAllowed() shouldBe true
-            AndroidLocalNetworkAccess(sdkInt = android17, isGranted = { true }, resolveHost = noResolver)
+            localNetworkAccess(sdkInt = android17, isGranted = { true }, resolveHost = noResolver)
                 .isAllowed() shouldBe true
         }
 
         test("the LAN may not be searched on Android 17 without the permission") {
-            AndroidLocalNetworkAccess(sdkInt = android17, isGranted = { false }, resolveHost = noResolver)
+            localNetworkAccess(sdkInt = android17, isGranted = { false }, resolveHost = noResolver)
                 .isAllowed() shouldBe false
         }
 
         test("Android 16 never gates a connection, even to the LAN") {
-            val access = AndroidLocalNetworkAccess(sdkInt = android16, isGranted = { false }, resolveHost = noResolver)
+            val access = localNetworkAccess(sdkInt = android16, isGranted = { false }, resolveHost = noResolver)
 
             access.isDeniedFor("192.168.1.5", 8080) shouldBe false
         }
 
         test("Android 17 with the permission granted is not denied") {
-            val access = AndroidLocalNetworkAccess(sdkInt = android17, isGranted = { true }, resolveHost = noResolver)
+            val access = localNetworkAccess(sdkInt = android17, isGranted = { true }, resolveHost = noResolver)
 
             access.isDeniedFor("192.168.1.5", 8080) shouldBe false
         }
 
         test("Android 17 without the permission is denied for a LAN address") {
-            val access = AndroidLocalNetworkAccess(sdkInt = android17, isGranted = { false }, resolveHost = noResolver)
+            val access = localNetworkAccess(sdkInt = android17, isGranted = { false }, resolveHost = noResolver)
 
             access.isDeniedFor("192.168.1.5", 8080) shouldBe true
         }
 
         test("Android 17 without the permission is not denied for a public address") {
-            val access = AndroidLocalNetworkAccess(sdkInt = android17, isGranted = { false }, resolveHost = noResolver)
+            val access = localNetworkAccess(sdkInt = android17, isGranted = { false }, resolveHost = noResolver)
 
             access.isDeniedFor("8.8.8.8", 443) shouldBe false
         }
 
         test("a mDNS name is on the LAN without a lookup, which the gate would block anyway") {
-            val access = AndroidLocalNetworkAccess(sdkInt = android17, isGranted = { false }, resolveHost = noResolver)
+            val access = localNetworkAccess(sdkInt = android17, isGranted = { false }, resolveHost = noResolver)
 
             access.isDeniedFor("nas.local", 8080) shouldBe true
         }
@@ -63,7 +63,7 @@ class AndroidLocalNetworkAccessTest :
         test("a plain hostname that resolves to a LAN address is denied") {
             val lookups = mutableListOf<String>()
             val access =
-                AndroidLocalNetworkAccess(
+                localNetworkAccess(
                     sdkInt = android17,
                     isGranted = { false },
                     resolveHost = { host ->
@@ -78,7 +78,7 @@ class AndroidLocalNetworkAccessTest :
 
         test("a plain hostname that resolves only to public addresses is not denied") {
             val access =
-                AndroidLocalNetworkAccess(
+                localNetworkAccess(
                     sdkInt = android17,
                     isGranted = { false },
                     resolveHost = { listOf("203.0.113.7") },
@@ -89,7 +89,7 @@ class AndroidLocalNetworkAccessTest :
 
         test("a hostname that does not resolve is not blamed on the permission") {
             val access =
-                AndroidLocalNetworkAccess(
+                localNetworkAccess(
                     sdkInt = android17,
                     isGranted = { false },
                     resolveHost = { emptyList() },
@@ -101,7 +101,7 @@ class AndroidLocalNetworkAccessTest :
         test("a granted permission is checked before any DNS lookup") {
             val lookups = mutableListOf<String>()
             val access =
-                AndroidLocalNetworkAccess(
+                localNetworkAccess(
                     sdkInt = android17,
                     isGranted = { true },
                     resolveHost = { host ->
@@ -119,7 +119,7 @@ class AndroidLocalNetworkAccessTest :
             // otherwise keep "Verifying" up for a whole resolver timeout after the connect failed.
             runTest(timeout = 5.seconds) {
                 val access =
-                    AndroidLocalNetworkAccess(
+                    localNetworkAccess(
                         sdkInt = android17,
                         isGranted = { false },
                         resolveHost = { awaitCancellation() },
@@ -129,3 +129,23 @@ class AndroidLocalNetworkAccessTest :
             }
         }
     })
+
+/** An [AndroidLocalNetworkAccess] deciding from these facts in place of a device's. */
+private fun localNetworkAccess(
+    sdkInt: Int,
+    isGranted: () -> Boolean,
+    resolveHost: suspend (String) -> List<String>,
+): AndroidLocalNetworkAccess {
+    val level = sdkInt
+    val granted = isGranted
+    val resolver = resolveHost
+    return AndroidLocalNetworkAccess(
+        object : LocalNetworkFacts {
+            override val sdkInt = level
+
+            override fun isGranted() = granted()
+
+            override suspend fun resolveHost(host: String) = resolver(host)
+        },
+    )
+}

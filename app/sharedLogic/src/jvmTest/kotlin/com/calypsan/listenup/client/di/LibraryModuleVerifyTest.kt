@@ -72,7 +72,7 @@ class LibraryModuleVerifyTest :
                         LibraryDao::class,
                         LibraryFolderDao::class,
                         FtsPopulatorContract::class,
-                    ),
+                    ) + RPC_CHANNEL_INLINE_ARGUMENTS,
             )
         }
     })
