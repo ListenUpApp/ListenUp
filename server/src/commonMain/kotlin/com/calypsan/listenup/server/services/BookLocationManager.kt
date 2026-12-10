@@ -138,22 +138,24 @@ internal class BookLocationManager(
         return suspendTransaction(db) {
             val rev = sync.nextRevision()
             val now = clock.now().toEpochMilliseconds()
-            db.booksQueries.updateRootRelPath(
-                root_rel_path = newRootRelPath,
-                revision = rev,
-                updated_at = now,
-                id = idStr,
-            )
+            val _ =
+                db.booksQueries.updateRootRelPath(
+                    root_rel_path = newRootRelPath,
+                    revision = rev,
+                    updated_at = now,
+                    id = idStr,
+                )
             // Read `changes()` before any further statement — SQLite reports the most recent one.
             val bookRowsUpdated = db.booksQueries.changes().executeAsOne()
             if (bookRowsUpdated == 0L) {
                 AppResult.Failure(SyncError.NotFound(domain = sync.domainName, entityId = idStr))
             } else {
                 if (renamedAudioFilename != null) {
-                    db.bookAudioFilesQueries.updateFilenameForSingleFileBook(
-                        filename = renamedAudioFilename,
-                        book_id = idStr,
-                    )
+                    val _ =
+                        db.bookAudioFilesQueries.updateFilenameForSingleFileBook(
+                            filename = renamedAudioFilename,
+                            book_id = idStr,
+                        )
                 }
                 with(sync) { emitBookUpdatedAfterCommit(idStr = idStr, rev = rev, now = now) }
                 AppResult.Success(Unit)

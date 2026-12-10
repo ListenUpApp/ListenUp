@@ -286,6 +286,7 @@ class TranscodeSessionEngine(
      * once at start, so a server that filled its cache and restarted reclaims the space at once —
      * for as long as [scope] lives. Started by DI wiring, not by tests.
      */
+    @IgnorableReturnValue
     fun startWatchdog(scope: CoroutineScope): Job =
         scope.launch {
             sweepCacheSafely()

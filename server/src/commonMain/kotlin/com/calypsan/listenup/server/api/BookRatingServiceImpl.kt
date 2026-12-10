@@ -72,7 +72,7 @@ class BookRatingServiceImpl(
 
     override suspend fun refreshExternalRatings(bookId: BookId): AppResult<Unit> {
         principal.requireAdmin()?.let { return AppResult.Failure(it) }
-        callerWithAccessTo(bookId) ?: return notFound(bookId)
+        if (callerWithAccessTo(bookId) == null) return notFound(bookId)
         val fetch = fetcher ?: return AppResult.Failure(RatingError.SourceUnavailable(debugInfo = "not wired"))
 
         val outcome = fetch.refresh(bookId)

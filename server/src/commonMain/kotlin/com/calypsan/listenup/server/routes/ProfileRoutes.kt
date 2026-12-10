@@ -79,7 +79,7 @@ internal fun Route.profileRoutes(
                 // ImageStore validates by magic number, not the declared content type — the octet-stream
                 // default only surfaces in its invalid-image error text, so no per-part content type is read.
                 try {
-                    imageStore.store(userId, data, ContentType.Application.OctetStream.toString())
+                    val _ = imageStore.store(userId, data, ContentType.Application.OctetStream.toString())
                 } catch (e: ImageStore.InvalidImageException) {
                     return@withLock AvatarStored.Invalid(e.message ?: "invalid image")
                 }
@@ -87,13 +87,14 @@ internal fun Route.profileRoutes(
                 // The new bytes' version is `now`, so a frame that came with them is stamped with it; none means none.
                 val framing = frame?.let { ImageFraming(now.toString(), it) }
                 suspendTransaction(sql) {
-                    sql.usersQueries.updateAvatarTypeAndFrame(
-                        avatar_type = AVATAR_TYPE_IMAGE,
-                        avatar_updated_at = now,
-                        avatar_frame = framing?.toImageFrameColumn(),
-                        updated_at = now,
-                        id = userId,
-                    )
+                    val _ =
+                        sql.usersQueries.updateAvatarTypeAndFrame(
+                            avatar_type = AVATAR_TYPE_IMAGE,
+                            avatar_updated_at = now,
+                            avatar_frame = framing?.toImageFrameColumn(),
+                            updated_at = now,
+                            id = userId,
+                        )
                 }
                 AvatarStored.Written(AvatarUploadResponse(avatarUpdatedAt = now, avatarFrame = framing))
             }

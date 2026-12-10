@@ -100,7 +100,7 @@ internal class HardcoverPeople(
                     credit.role.toContributorRole()?.let { role ->
                         creditedAs.getOrPut(credit.person.id) { mutableSetOf() } += role
                     }
-                    viaBooks.getOrPut(credit.person.id) { credit.person }
+                    val _ = viaBooks.getOrPut(credit.person.id) { credit.person }
                 }
         }
         val profiles =

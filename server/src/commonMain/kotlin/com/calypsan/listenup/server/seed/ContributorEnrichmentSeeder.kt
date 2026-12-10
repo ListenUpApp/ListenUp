@@ -60,14 +60,15 @@ internal class ContributorEnrichmentSeeder(
             if (!existing.description.isNullOrBlank()) {
                 return@forEach // already enriched — idempotent skip
             }
-            contributorRepository.upsert(
-                existing.copy(
-                    description = enrichment.description,
-                    sortName = enrichment.sortName,
-                    website = enrichment.website,
-                ),
-                clientOpId = null,
-            )
+            val _ =
+                contributorRepository.upsert(
+                    existing.copy(
+                        description = enrichment.description,
+                        sortName = enrichment.sortName,
+                        website = enrichment.website,
+                    ),
+                    clientOpId = null,
+                )
             logger.info { "seed [$domainName]: enriched '${enrichment.displayName}'" }
         }
     }

@@ -95,29 +95,31 @@ class ReadingOrderRepository(
         existed: Boolean,
     ) {
         if (existed) {
-            db.readingOrdersQueries.update(
-                series_id = value.seriesId,
-                name = value.name,
-                normalized_name = ReadingOrderName.normalize(value.name),
-                revision = rev,
-                updated_at = now,
-                deleted_at = null,
-                client_op_id = clientOpId,
-                id = value.id,
-            )
+            val _ =
+                db.readingOrdersQueries.update(
+                    series_id = value.seriesId,
+                    name = value.name,
+                    normalized_name = ReadingOrderName.normalize(value.name),
+                    revision = rev,
+                    updated_at = now,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                    id = value.id,
+                )
         } else {
-            db.readingOrdersQueries.insert(
-                id = value.id,
-                series_id = value.seriesId,
-                name = value.name,
-                normalized_name = ReadingOrderName.normalize(value.name),
-                created_by = value.createdBy,
-                created_at = now,
-                updated_at = now,
-                revision = rev,
-                deleted_at = null,
-                client_op_id = clientOpId,
-            )
+            val _ =
+                db.readingOrdersQueries.insert(
+                    id = value.id,
+                    series_id = value.seriesId,
+                    name = value.name,
+                    normalized_name = ReadingOrderName.normalize(value.name),
+                    created_by = value.createdBy,
+                    created_at = now,
+                    updated_at = now,
+                    revision = rev,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                )
         }
     }
 
@@ -139,11 +141,13 @@ class ReadingOrderRepository(
                 .executeAsOneOrNull()
         }
 
-    /** Tombstones order [id] inside the caller's open transaction; false when no such order exists. */
+    /** Tombstones order [id] inside the caller's open transaction; a no-op when no such order exists. */
     internal fun TransactionWithReturn<*>.tombstoneOrder(
         id: ReadingOrderId,
         suppressed: Boolean,
-    ): Boolean = softDeleteInOpenTransaction(id, suppressed) != null
+    ) {
+        val _ = softDeleteInOpenTransaction(id, suppressed)
+    }
 
     private fun Reading_orders.toSyncPayload(): ReadingOrderSyncPayload =
         ReadingOrderSyncPayload(

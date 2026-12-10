@@ -20,6 +20,7 @@ private val log = KotlinLogging.logger("com.calypsan.listenup.server.mdns.MdnsRe
  * changed", and the advertisement layer reacts. Launched once at startup and collects for the lifetime
  * of [this] scope. [MdnsAdvertiser.refresh] is best-effort and a no-op when advertisement isn't running.
  */
+@IgnorableReturnValue
 fun CoroutineScope.launchMdnsRefreshOnServerInfoChange(
     changeBus: ChangeBus,
     advertiser: MdnsAdvertiser,

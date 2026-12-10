@@ -118,14 +118,15 @@ open class ExternalRatingsFetcher(
                 when (result) {
                     is AppResult.Success -> {
                         result.data?.let { meta ->
-                            ratings.recordFetch(
-                                bookId = bookId.value,
-                                source = source.ratingSource,
-                                average = meta.average,
-                                count = meta.count,
-                                region = meta.region,
-                                fetchedAt = now,
-                            )
+                            val _ =
+                                ratings.recordFetch(
+                                    bookId = bookId.value,
+                                    source = source.ratingSource,
+                                    average = meta.average,
+                                    count = meta.count,
+                                    region = meta.region,
+                                    fetchedAt = now,
+                                )
                         }
                         // Success(null): a confident catalog miss — leave any existing row as it is, but
                         // the source did answer, so it counts toward health the same as a rating would.

@@ -167,28 +167,30 @@ class BookMoodRepository(
         existed: Boolean,
     ) {
         if (existed) {
-            db.bookMoodsQueries.update(
-                revision = rev,
-                updated_at = now,
-                deleted_at = null,
-                client_op_id = clientOpId,
-                book_id = value.bookId,
-                mood_id = value.moodId,
-            )
+            val _ =
+                db.bookMoodsQueries.update(
+                    revision = rev,
+                    updated_at = now,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                    book_id = value.bookId,
+                    mood_id = value.moodId,
+                )
         } else {
-            db.bookMoodsQueries.insert(
-                // Deterministic re-derivation of the SAME resolution upsert() already made for
-                // this write (same natural pair, same candidate, same transaction — no row has
-                // been inserted between the two calls, so the natural-pair lookup still misses).
-                id = idAsString(BookMoodId(value.bookId, value.moodId, value.id)),
-                book_id = value.bookId,
-                mood_id = value.moodId,
-                created_at = now,
-                updated_at = now,
-                revision = rev,
-                deleted_at = null,
-                client_op_id = clientOpId,
-            )
+            val _ =
+                db.bookMoodsQueries.insert(
+                    // Deterministic re-derivation of the SAME resolution upsert() already made for
+                    // this write (same natural pair, same candidate, same transaction — no row has
+                    // been inserted between the two calls, so the natural-pair lookup still misses).
+                    id = idAsString(BookMoodId(value.bookId, value.moodId, value.id)),
+                    book_id = value.bookId,
+                    mood_id = value.moodId,
+                    created_at = now,
+                    updated_at = now,
+                    revision = rev,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                )
         }
     }
 
@@ -243,6 +245,7 @@ class BookMoodRepository(
      * Each row gets its own revision bump and [SyncEvent.Deleted] publication so
      * clients receive per-row tombstones. Returns the number of rows tombstoned.
      */
+    @IgnorableReturnValue
     suspend fun softDeleteAllForBook(bookId: String): Int {
         val suppressed = isFirehoseSuppressed()
         return suspendTransaction(db) {
@@ -261,6 +264,7 @@ class BookMoodRepository(
      * after-commit [SyncEvent.Updated] (deleted_at cleared) so clients reflow the mood as live.
      * Returns the number of rows revived. A no-op (returns 0) when [bookIds] is empty.
      */
+    @IgnorableReturnValue
     suspend fun reviveAllForBooks(
         bookIds: List<String>,
         cascadeFloor: Long,
@@ -273,7 +277,7 @@ class BookMoodRepository(
                 for (row in db.bookMoodsQueries.selectDeletedForBooksSince(chunk, cascadeFloor).executeAsList()) {
                     val rev = nextRevision()
                     val now = clock.now().toEpochMilliseconds()
-                    db.bookMoodsQueries.reviveById(revision = rev, updated_at = now, id = row.id)
+                    val _ = db.bookMoodsQueries.reviveById(revision = rev, updated_at = now, id = row.id)
                     if (!suppressed) {
                         emitAfterCommit(
                             event =
@@ -358,13 +362,14 @@ class BookMoodRepository(
         for (syntheticId in syntheticIds) {
             val rev = nextRevision()
             val now = clock.now().toEpochMilliseconds()
-            db.bookMoodsQueries.softDeleteById(
-                revision = rev,
-                updated_at = now,
-                deleted_at = now,
-                client_op_id = null,
-                id = syntheticId,
-            )
+            val _ =
+                db.bookMoodsQueries.softDeleteById(
+                    revision = rev,
+                    updated_at = now,
+                    deleted_at = now,
+                    client_op_id = null,
+                    id = syntheticId,
+                )
             if (suppressed) continue
             emitAfterCommit(
                 event =

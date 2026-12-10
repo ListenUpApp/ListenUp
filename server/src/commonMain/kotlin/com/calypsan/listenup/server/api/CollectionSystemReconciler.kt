@@ -288,7 +288,7 @@ internal class CollectionSystemReconciler(
                 )
             if (!collectionBookRepo.upsertOrLog("reconcileSystemMembership", payload)) return
             accessNotifier.notify(listOf(id), listOf(bookId))
-            bookRevisionTouch.touchRevision(BookId(bookId))
+            val _ = bookRevisionTouch.touchRevision(BookId(bookId))
             return
         }
 
@@ -298,9 +298,9 @@ internal class CollectionSystemReconciler(
                 if (held && real.isNotEmpty()) add(inboxId)
             }.filterNotNull()
         if (toDrop.isEmpty()) return
-        toDrop.forEach { collectionBookRepo.softDelete(collectionId = it, bookId = bookId) }
+        toDrop.forEach { val _ = collectionBookRepo.softDelete(collectionId = it, bookId = bookId) }
         accessNotifier.notify(toDrop, listOf(bookId))
-        bookRevisionTouch.touchRevision(BookId(bookId))
+        val _ = bookRevisionTouch.touchRevision(BookId(bookId))
     }
 
     private suspend fun bookLibraryId(bookId: String): String? =

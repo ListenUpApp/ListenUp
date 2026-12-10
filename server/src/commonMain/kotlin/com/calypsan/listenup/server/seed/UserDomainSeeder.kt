@@ -81,7 +81,7 @@ class UserDomainSeeder(
             }
         val id = idOrNull ?: return
         suspendTransaction(sql) {
-            sql.usersQueries.updatePermissions(can_edit = 0L, id = id)
+            val _ = sql.usersQueries.updatePermissions(can_edit = 0L, id = id)
         }
     }
 

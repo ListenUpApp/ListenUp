@@ -173,28 +173,30 @@ open class CollectionBookRepository(
         existed: Boolean,
     ) {
         if (existed) {
-            db.collectionBooksQueries.update(
-                revision = rev,
-                updated_at = now,
-                deleted_at = null,
-                client_op_id = clientOpId,
-                collection_id = value.collectionId,
-                book_id = value.bookId,
-            )
+            val _ =
+                db.collectionBooksQueries.update(
+                    revision = rev,
+                    updated_at = now,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                    collection_id = value.collectionId,
+                    book_id = value.bookId,
+                )
         } else {
-            db.collectionBooksQueries.insert(
-                // Deterministic re-derivation of the SAME resolution upsert() already made for
-                // this write (same natural pair, same candidate, same transaction — no row has
-                // been inserted between the two calls, so the natural-pair lookup still misses).
-                id = idAsString(CollectionBookId(value.collectionId, value.bookId, value.id)),
-                collection_id = value.collectionId,
-                book_id = value.bookId,
-                created_at = now,
-                updated_at = now,
-                revision = rev,
-                deleted_at = null,
-                client_op_id = clientOpId,
-            )
+            val _ =
+                db.collectionBooksQueries.insert(
+                    // Deterministic re-derivation of the SAME resolution upsert() already made for
+                    // this write (same natural pair, same candidate, same transaction — no row has
+                    // been inserted between the two calls, so the natural-pair lookup still misses).
+                    id = idAsString(CollectionBookId(value.collectionId, value.bookId, value.id)),
+                    collection_id = value.collectionId,
+                    book_id = value.bookId,
+                    created_at = now,
+                    updated_at = now,
+                    revision = rev,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                )
         }
     }
 
@@ -245,19 +247,21 @@ open class CollectionBookRepository(
      * the open transaction, and the emit is deferred to after-commit (FIFO publish order) via
      * [emitAfterCommit].
      */
+    @IgnorableReturnValue
     suspend fun softDeleteAllForCollection(collectionId: String): Int =
         suspendTransaction(db) {
             val live = db.collectionBooksQueries.liveIdsForCollection(collectionId).executeAsList()
             for (syntheticId in live) {
                 val rev = nextRevision()
                 val now = clock.now().toEpochMilliseconds()
-                db.collectionBooksQueries.softDeleteById(
-                    revision = rev,
-                    updated_at = now,
-                    deleted_at = now,
-                    client_op_id = null,
-                    id = syntheticId,
-                )
+                val _ =
+                    db.collectionBooksQueries.softDeleteById(
+                        revision = rev,
+                        updated_at = now,
+                        deleted_at = now,
+                        client_op_id = null,
+                        id = syntheticId,
+                    )
                 emitAfterCommit(
                     event =
                         SyncEvent.Deleted(
@@ -299,28 +303,30 @@ open class CollectionBookRepository(
                 db.collectionBooksQueries.selectLiveIdByNaturalPair(inboxId, bookId).executeAsOneOrNull()
                     ?: return@suspendTransaction false
             for (targetId in targetIds) {
-                upsertInOpenTransaction(
-                    value =
-                        CollectionBookSyncPayload(
-                            id = Uuid.random().toString(),
-                            collectionId = targetId,
-                            bookId = bookId,
-                            createdAt = createdAt,
-                            revision = 0L,
-                            deletedAt = null,
-                        ),
-                    suppressed = suppressed,
-                )
+                val _ =
+                    upsertInOpenTransaction(
+                        value =
+                            CollectionBookSyncPayload(
+                                id = Uuid.random().toString(),
+                                collectionId = targetId,
+                                bookId = bookId,
+                                createdAt = createdAt,
+                                revision = 0L,
+                                deletedAt = null,
+                            ),
+                        suppressed = suppressed,
+                    )
             }
             val rev = nextRevision()
             val now = clock.now().toEpochMilliseconds()
-            db.collectionBooksQueries.softDeleteById(
-                revision = rev,
-                updated_at = now,
-                deleted_at = now,
-                client_op_id = null,
-                id = inboxRowId,
-            )
+            val _ =
+                db.collectionBooksQueries.softDeleteById(
+                    revision = rev,
+                    updated_at = now,
+                    deleted_at = now,
+                    client_op_id = null,
+                    id = inboxRowId,
+                )
             if (!suppressed) {
                 emitAfterCommit(
                     event = SyncEvent.Deleted(id = inboxRowId, revision = rev, occurredAt = now, clientOpId = null),
@@ -337,6 +343,7 @@ open class CollectionBookRepository(
      * (the membership no longer surfaces the dead book in any collection's list/count). Each row gets
      * its own revision bump and after-commit [SyncEvent.Deleted]. Returns the number of rows tombstoned.
      */
+    @IgnorableReturnValue
     suspend fun softDeleteAllForBook(bookId: String): Int {
         val suppressed = isFirehoseSuppressed()
         return suspendTransaction(db) {
@@ -344,13 +351,14 @@ open class CollectionBookRepository(
             for (syntheticId in live) {
                 val rev = nextRevision()
                 val now = clock.now().toEpochMilliseconds()
-                db.collectionBooksQueries.softDeleteById(
-                    revision = rev,
-                    updated_at = now,
-                    deleted_at = now,
-                    client_op_id = null,
-                    id = syntheticId,
-                )
+                val _ =
+                    db.collectionBooksQueries.softDeleteById(
+                        revision = rev,
+                        updated_at = now,
+                        deleted_at = now,
+                        client_op_id = null,
+                        id = syntheticId,
+                    )
                 if (suppressed) continue
                 emitAfterCommit(
                     event =
@@ -377,6 +385,7 @@ open class CollectionBookRepository(
      * row gets its own revision bump and an after-commit [SyncEvent.Updated] (deleted_at cleared).
      * Returns the number of rows revived. A no-op (returns 0) when [bookIds] is empty.
      */
+    @IgnorableReturnValue
     suspend fun reviveAllForBooks(
         bookIds: List<String>,
         cascadeFloor: Long,
@@ -389,7 +398,7 @@ open class CollectionBookRepository(
                 for (row in db.collectionBooksQueries.selectDeletedForBooksSince(chunk, cascadeFloor).executeAsList()) {
                     val rev = nextRevision()
                     val now = clock.now().toEpochMilliseconds()
-                    db.collectionBooksQueries.reviveById(revision = rev, updated_at = now, id = row.id)
+                    val _ = db.collectionBooksQueries.reviveById(revision = rev, updated_at = now, id = row.id)
                     if (!suppressed) {
                         emitAfterCommit(
                             event =

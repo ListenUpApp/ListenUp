@@ -103,18 +103,20 @@ internal fun parseJpegSegments(bytes: ByteArray): JpegSegments? {
 
         when (marker) {
             MARKER_DQT -> {
-                readQuantTables(bytes = bytes, start = segmentStart, end = segmentEnd, into = quantTables)
-                    ?: return null
+                val _ =
+                    readQuantTables(bytes = bytes, start = segmentStart, end = segmentEnd, into = quantTables)
+                        ?: return null
             }
 
             MARKER_DHT -> {
-                readHuffmanTables(
-                    bytes = bytes,
-                    start = segmentStart,
-                    end = segmentEnd,
-                    dcTables = dcTables,
-                    acTables = acTables,
-                ) ?: return null
+                val _ =
+                    readHuffmanTables(
+                        bytes = bytes,
+                        start = segmentStart,
+                        end = segmentEnd,
+                        dcTables = dcTables,
+                        acTables = acTables,
+                    ) ?: return null
             }
 
             MARKER_DRI -> {

@@ -50,6 +50,7 @@ internal class MetadataCacheCleanupTask(
      * within [interval], in which case it waits out the remainder. A nightly-restarted server thus
      * sweeps once per [interval], never once per restart and never never.
      */
+    @IgnorableReturnValue
     fun start(scope: CoroutineScope): Job =
         scope.launch {
             delay(Random.nextLong(startJitter.inWholeMilliseconds + 1))
@@ -67,6 +68,7 @@ internal class MetadataCacheCleanupTask(
      * Delete all expired rows relative to the current clock. Returns the count
      * of deleted rows. Testable without a running coroutine.
      */
+    @IgnorableReturnValue
     suspend fun runOnce(): Int {
         val removed = cache.deleteExpired(clock.now().toEpochMilliseconds())
         if (removed > 0) log.info { "MetadataCacheCleanupTask pruned $removed expired metadata cache rows" }

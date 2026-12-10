@@ -466,9 +466,9 @@ internal class BookServiceImpl(
         // Relink the junction wholesale (delete-by-book then insert-if-absent per distinct id) in a
         // single SQLDelight transaction, mirroring the prior BookGenreTable.relinkBookGenres.
         suspendTransaction(sql) {
-            sql.bookGenresQueries.deleteByBookId(id.value)
+            val _ = sql.bookGenresQueries.deleteByBookId(id.value)
             for (genreId in genres.map { it.genreId.value }.distinct()) {
-                sql.bookGenresQueries.insertIfAbsent(book_id = id.value, genre_id = genreId)
+                val _ = sql.bookGenresQueries.insertIfAbsent(book_id = id.value, genre_id = genreId)
             }
         }
 

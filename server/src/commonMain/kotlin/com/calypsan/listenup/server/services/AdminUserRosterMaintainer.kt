@@ -55,12 +55,12 @@ class AdminUserRosterMaintainer(
                 createdAt = 0,
                 deletedAt = null,
             )
-        rosterRepo.upsert(payload, clientOpId = null, userId = null)
+        val _ = rosterRepo.upsert(payload, clientOpId = null, userId = null)
     }
 
     /** Soft-delete the roster row for a user no longer ACTIVE/PENDING_APPROVAL (denied or removed). */
     suspend fun remove(userId: String) {
-        rosterRepo.softDelete(userId, clientOpId = null, userId = null)
+        val _ = rosterRepo.softDelete(userId, clientOpId = null, userId = null)
     }
 
     /**

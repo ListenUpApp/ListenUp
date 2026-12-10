@@ -87,15 +87,16 @@ class PasswordResetService(
         val user = db.usersQueries.selectByEmailNormalized(normalized).executeAsOneOrNull()
         if (user != null) {
             suspendTransaction(db) {
-                db.passwordResetRequestsQueries.expireLiveForUser(user.id)
-                db.passwordResetRequestsQueries.insert(
-                    id = rowUuid,
-                    user_id = user.id,
-                    requested_at = now,
-                    expires_at = expiresAt,
-                    status = "PENDING",
-                    device_claim_hash = hasher.hash(CLAIM_DOMAIN + deviceClaim),
-                )
+                val _ = db.passwordResetRequestsQueries.expireLiveForUser(user.id)
+                val _ =
+                    db.passwordResetRequestsQueries.insert(
+                        id = rowUuid,
+                        user_id = user.id,
+                        requested_at = now,
+                        expires_at = expiresAt,
+                        status = "PENDING",
+                        device_claim_hash = hasher.hash(CLAIM_DOMAIN + deviceClaim),
+                    )
             }
         }
 
@@ -149,18 +150,20 @@ class PasswordResetService(
                         false
                     } else {
                         if (code != null) {
-                            db.passwordResetRequestsQueries.markApproved(
-                                code_hash = hasher.hash(CODE_DOMAIN + code),
-                                decided_by = adminId,
-                                decided_at = now,
-                                id = id,
-                            )
+                            val _ =
+                                db.passwordResetRequestsQueries.markApproved(
+                                    code_hash = hasher.hash(CODE_DOMAIN + code),
+                                    decided_by = adminId,
+                                    decided_at = now,
+                                    id = id,
+                                )
                         } else {
-                            db.passwordResetRequestsQueries.markDenied(
-                                decided_by = adminId,
-                                decided_at = now,
-                                id = id,
-                            )
+                            val _ =
+                                db.passwordResetRequestsQueries.markDenied(
+                                    decided_by = adminId,
+                                    decided_at = now,
+                                    id = id,
+                                )
                         }
                         true
                     }
@@ -242,13 +245,18 @@ class PasswordResetService(
                         } == true
 
                     if (!claimOk || !codeOk) {
-                        db.passwordResetRequestsQueries.incrementAttempts(rowUuid)
+                        val _ = db.passwordResetRequestsQueries.incrementAttempts(rowUuid)
                         val remaining = (MAX_ATTEMPTS - (row.attempts + 1).toInt()).coerceAtLeast(0)
                         return@suspendTransaction CompletionOutcome.Wrong(remaining)
                     }
 
-                    db.usersQueries.updatePasswordHashAt(password_hash = newHash, updated_at = now, id = row.user_id)
-                    db.passwordResetRequestsQueries.markConsumed(rowUuid)
+                    val _ =
+                        db.usersQueries.updatePasswordHashAt(
+                            password_hash = newHash,
+                            updated_at = now,
+                            id = row.user_id,
+                        )
+                    val _ = db.passwordResetRequestsQueries.markConsumed(rowUuid)
                     CompletionOutcome.Consumed(row.user_id)
                 }
             }

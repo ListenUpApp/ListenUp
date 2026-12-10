@@ -82,19 +82,20 @@ internal class BookMoodWriter(
                 .toSet()
         val now = clock.now().toEpochMilliseconds()
         for (moodId in currentMoodIds - targetMoodIds) {
-            bookMoodRepository.softDelete(bookId.value, moodId, clientOpId = null)
+            val _ = bookMoodRepository.softDelete(bookId.value, moodId, clientOpId = null)
         }
         for (moodId in targetMoodIds - currentMoodIds) {
-            bookMoodRepository.upsert(
-                BookMoodSyncPayload(
-                    id = Uuid.random().toString(),
-                    bookId = bookId.value,
-                    moodId = moodId,
-                    createdAt = now,
-                    revision = 0L,
-                    deletedAt = null,
-                ),
-            )
+            val _ =
+                bookMoodRepository.upsert(
+                    BookMoodSyncPayload(
+                        id = Uuid.random().toString(),
+                        bookId = bookId.value,
+                        moodId = moodId,
+                        createdAt = now,
+                        revision = 0L,
+                        deletedAt = null,
+                    ),
+                )
         }
     }
 
@@ -126,16 +127,17 @@ internal class BookMoodWriter(
         val moodId = resolveMoodId(name) ?: return
 
         val now = clock.now().toEpochMilliseconds()
-        bookMoodRepository.upsert(
-            BookMoodSyncPayload(
-                id = Uuid.random().toString(),
-                bookId = bookId.value,
-                moodId = moodId,
-                createdAt = now,
-                revision = 0L,
-                deletedAt = null,
-            ),
-        )
+        val _ =
+            bookMoodRepository.upsert(
+                BookMoodSyncPayload(
+                    id = Uuid.random().toString(),
+                    bookId = bookId.value,
+                    moodId = moodId,
+                    createdAt = now,
+                    revision = 0L,
+                    deletedAt = null,
+                ),
+            )
     }
 
     /**

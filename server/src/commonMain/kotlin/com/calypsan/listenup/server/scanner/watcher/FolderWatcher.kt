@@ -166,7 +166,7 @@ internal class FolderWatcher(
                     if (!isDelete) {
                         // Wait for the file to settle. If it never does (deleted
                         // mid-wait), we still emit — the book root has changed.
-                        debouncer.awaitStable(triggerPath)
+                        val _ = debouncer.awaitStable(triggerPath)
                     }
                     // Suspending emit (not tryEmit) so a burst that fills the SharedFlow buffer
                     // applies backpressure to this per-book-root coroutine rather than silently

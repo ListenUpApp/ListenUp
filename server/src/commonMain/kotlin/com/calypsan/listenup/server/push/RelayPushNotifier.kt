@@ -44,7 +44,7 @@ class RelayPushNotifier(
             fanOut(
                 tokens = rows.map { PushRelayClient.RelayToken(platform = it.platform.lowercase(), token = it.token) },
                 payload = payload,
-            ) { dead -> suspendTransaction(db) { dead.forEach { db.pushTokensQueries.deleteByToken(it) } } }
+            ) { dead -> suspendTransaction(db) { dead.forEach { val _ = db.pushTokensQueries.deleteByToken(it) } } }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
@@ -145,7 +145,7 @@ class RelayPushNotifier(
                 .mapNotNull { r -> tokens.firstOrNull { it.token == r.token } }
         if (retryable.isNotEmpty()) {
             delay(RETRY_DELAY)
-            attempt(retryable, payloadJson, collapseKey) // single retry; outcome accepted as-is
+            val _ = attempt(retryable, payloadJson, collapseKey) // single retry; outcome accepted as-is
         }
     }
 

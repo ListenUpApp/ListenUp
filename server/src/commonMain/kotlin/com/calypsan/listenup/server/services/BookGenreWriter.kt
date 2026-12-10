@@ -54,8 +54,8 @@ internal class BookGenreWriter(
         @Suppress("UNUSED_PARAMETER") now: Long,
     ) {
         val bookIdStr = bookId.value
-        db.bookGenresQueries.deleteByBookId(bookIdStr)
-        db.pendingBookGenresQueries.deleteAllForBook(bookIdStr)
+        val _ = db.bookGenresQueries.deleteByBookId(bookIdStr)
+        val _ = db.pendingBookGenresQueries.deleteAllForBook(bookIdStr)
 
         for (raw in rawStrings.distinctBy { it.trim().lowercase() }) {
             if (raw.isBlank()) continue
@@ -93,7 +93,7 @@ internal class BookGenreWriter(
         raw: String,
     ) {
         for (genreId in resolveGenreIds(raw)) {
-            db.bookGenresQueries.insertIfAbsent(bookIdStr, genreId)
+            val _ = db.bookGenresQueries.insertIfAbsent(bookIdStr, genreId)
         }
     }
 
@@ -143,10 +143,10 @@ internal class BookGenreWriter(
         bookIdStr: String,
         genreIds: List<String>,
     ) {
-        db.bookGenresQueries.deleteByBookId(bookIdStr)
-        db.pendingBookGenresQueries.deleteAllForBook(bookIdStr)
+        val _ = db.bookGenresQueries.deleteByBookId(bookIdStr)
+        val _ = db.pendingBookGenresQueries.deleteAllForBook(bookIdStr)
         for (genreId in genreIds.distinct()) {
-            db.bookGenresQueries.insertIfAbsent(bookIdStr, genreId)
+            val _ = db.bookGenresQueries.insertIfAbsent(bookIdStr, genreId)
         }
     }
 

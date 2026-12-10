@@ -67,6 +67,7 @@ class CoverDerivativeMaintenance(
      * The first pass waits a minute, long enough for a boot-time scan to get going: a cold
      * library has no covers to warm yet, and a warm one is in no hurry.
      */
+    @IgnorableReturnValue
     fun start(scope: CoroutineScope): Job =
         scope.launch {
             delay(STARTUP_DELAY)

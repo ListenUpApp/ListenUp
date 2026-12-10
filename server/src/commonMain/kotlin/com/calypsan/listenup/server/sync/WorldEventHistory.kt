@@ -33,17 +33,18 @@ internal class WorldEventHistory(
         // UNKNOWN is the decode fallback for older apps, never an operation to record.
         require(op != StoryWorldOp.UNKNOWN) { "StoryWorldOp.UNKNOWN cannot be recorded" }
         val id = Uuid.random().toString()
-        db.storyWorldHistoryQueries.insert(
-            id = id,
-            target_type = WORLD_EVENT_TARGET,
-            target_id = eventId,
-            actor_id = actor?.value,
-            occurred_at = occurredAt,
-            revision = revision,
-            op = op.name,
-            before_json = before?.let { contractJson.encodeToString(WorldEventSyncPayload.serializer(), it) },
-            after_json = after?.let { contractJson.encodeToString(WorldEventSyncPayload.serializer(), it) },
-        )
+        val _ =
+            db.storyWorldHistoryQueries.insert(
+                id = id,
+                target_type = WORLD_EVENT_TARGET,
+                target_id = eventId,
+                actor_id = actor?.value,
+                occurred_at = occurredAt,
+                revision = revision,
+                op = op.name,
+                before_json = before?.let { contractJson.encodeToString(WorldEventSyncPayload.serializer(), it) },
+                after_json = after?.let { contractJson.encodeToString(WorldEventSyncPayload.serializer(), it) },
+            )
         return WorldEventChange(
             id = StoryWorldHistoryId(id),
             eventId = WorldEventId(eventId),

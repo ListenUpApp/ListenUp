@@ -61,18 +61,19 @@ class DefaultAllBooksGrantIssuer(
             val existing = collectionGrantRepository.findActiveGrant(allBooksId, userId)
             if (existing != null) return
             val now = clock.now().toEpochMilliseconds()
-            collectionGrantRepository.upsert(
-                CollectionShareSyncPayload(
-                    id = Uuid.random().toString(),
-                    collectionId = allBooksId,
-                    sharedWithUserId = userId,
-                    sharedByUserId = SYSTEM_OWNER_ID,
-                    permission = SharePermission.Read,
-                    revision = 0L,
-                    updatedAt = now,
-                    deletedAt = null,
-                ),
-            )
+            val _ =
+                collectionGrantRepository.upsert(
+                    CollectionShareSyncPayload(
+                        id = Uuid.random().toString(),
+                        collectionId = allBooksId,
+                        sharedWithUserId = userId,
+                        sharedByUserId = SYSTEM_OWNER_ID,
+                        permission = SharePermission.Read,
+                        revision = 0L,
+                        updatedAt = now,
+                        deletedAt = null,
+                    ),
+                )
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

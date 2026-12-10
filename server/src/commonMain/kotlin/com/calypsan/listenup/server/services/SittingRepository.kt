@@ -125,32 +125,34 @@ class SittingRepository(
         existed: Boolean,
     ) {
         if (existed) {
-            db.sittingsQueries.update(
-                started_at = value.startedAt,
-                ended_at = value.endedAt,
-                listened_ms = value.listenedMs,
-                began_read = value.beganRead.storageName,
-                finished_read = if (value.finishedRead) 1L else 0L,
-                updated_at = now,
-                revision = rev,
-                client_op_id = clientOpId,
-                id = value.id,
-            )
+            val _ =
+                db.sittingsQueries.update(
+                    started_at = value.startedAt,
+                    ended_at = value.endedAt,
+                    listened_ms = value.listenedMs,
+                    began_read = value.beganRead.storageName,
+                    finished_read = if (value.finishedRead) 1L else 0L,
+                    updated_at = now,
+                    revision = rev,
+                    client_op_id = clientOpId,
+                    id = value.id,
+                )
         } else {
-            db.sittingsQueries.insert(
-                id = value.id,
-                user_id = value.userId,
-                book_id = value.bookId,
-                started_at = value.startedAt,
-                ended_at = value.endedAt,
-                listened_ms = value.listenedMs,
-                began_read = value.beganRead.storageName,
-                finished_read = if (value.finishedRead) 1L else 0L,
-                created_at = now,
-                updated_at = now,
-                revision = rev,
-                client_op_id = clientOpId,
-            )
+            val _ =
+                db.sittingsQueries.insert(
+                    id = value.id,
+                    user_id = value.userId,
+                    book_id = value.bookId,
+                    started_at = value.startedAt,
+                    ended_at = value.endedAt,
+                    listened_ms = value.listenedMs,
+                    began_read = value.beganRead.storageName,
+                    finished_read = if (value.finishedRead) 1L else 0L,
+                    created_at = now,
+                    updated_at = now,
+                    revision = rev,
+                    client_op_id = clientOpId,
+                )
         }
     }
 
@@ -184,7 +186,7 @@ class SittingRepository(
                 row?.let { claimed += it.id }
                 val wanted = draft.toPayload(id = row?.id ?: Uuid.random().toString(), userId = userId, bookId = bookId)
                 if (row == null || row.copy(revision = wanted.revision) != wanted) {
-                    upsertEventInOpenTransaction(value = wanted, suppressed = suppressed)
+                    val _ = upsertEventInOpenTransaction(value = wanted, suppressed = suppressed)
                     written++
                 }
             }

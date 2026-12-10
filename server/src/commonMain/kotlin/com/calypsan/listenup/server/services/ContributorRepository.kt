@@ -151,55 +151,62 @@ class ContributorRepository(
         if (existed) {
             // normalized_name is the dedup key established at INSERT — do not update it.
             // Changing it post-creation could violate the unique index and break in-flight lookups.
-            db.contributorsQueries.update(
-                name = value.name,
-                sort_name = value.sortName,
-                asin = value.asin,
-                description = value.description,
-                image_path = value.imagePath,
-                birth_date = value.birthDate,
-                death_date = value.deathDate,
-                website = value.website,
-                revision = rev,
-                updated_at = now,
-                deleted_at = null,
-                client_op_id = clientOpId,
-                id = value.id,
-            )
+            val _ =
+                db.contributorsQueries.update(
+                    name = value.name,
+                    sort_name = value.sortName,
+                    asin = value.asin,
+                    description = value.description,
+                    image_path = value.imagePath,
+                    birth_date = value.birthDate,
+                    death_date = value.deathDate,
+                    website = value.website,
+                    revision = rev,
+                    updated_at = now,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                    id = value.id,
+                )
         } else {
             // Must stay in sync with resolveOrCreate's lookup key: both use contributorDedupKey,
             // so a row written via a direct upsert gets the same dedup bucket that resolveOrCreate
             // would compute. value.sortName is always non-null here because resolveOrCreate stores
             // the derived sort name before calling upsert.
             val normalized = contributorDedupKey(value.name, value.sortName)
-            db.contributorsQueries.insert(
-                id = value.id,
-                normalized_name = normalized,
-                name = value.name,
-                sort_name = value.sortName,
-                revision = rev,
-                created_at = now,
-                updated_at = now,
-                deleted_at = null,
-                client_op_id = clientOpId,
-                asin = value.asin,
-                description = value.description,
-                image_path = value.imagePath,
-                birth_date = value.birthDate,
-                death_date = value.deathDate,
-                website = value.website,
-            )
+            val _ =
+                db.contributorsQueries.insert(
+                    id = value.id,
+                    normalized_name = normalized,
+                    name = value.name,
+                    sort_name = value.sortName,
+                    revision = rev,
+                    created_at = now,
+                    updated_at = now,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                    asin = value.asin,
+                    description = value.description,
+                    image_path = value.imagePath,
+                    birth_date = value.birthDate,
+                    death_date = value.deathDate,
+                    website = value.website,
+                )
         }
         replaceAliases(value.id, value.aliases)
         // Refs and provenance ride this write's transaction and revision, reconciled to the asin column so an
         // older client's ASIN edit and the legacy apply's key keep the refs in step.
-        db.contributorsQueries.updateFieldProvenance(value.fieldProvenance.toContributorProvenanceColumn(), value.id)
+        val _ =
+            db.contributorsQueries.updateFieldProvenance(
+                value.fieldProvenance.toContributorProvenanceColumn(),
+                value.id,
+            )
         // A frame survives a write only while it was made for the photo being written, so every path that changes the
         // photo (upload, patch, enrichment, person match, undo) clears or restores it without knowing frames exist.
-        db.contributorsQueries.updateImageFrame(
-            image_frame = value.imageFrame?.takeIf { it.isFor(value.imagePath) }?.toImageFrameColumn(),
-            id = value.id,
-        )
+        val _ =
+            db.contributorsQueries.updateImageFrame(
+                image_frame = value.imageFrame?.takeIf { it.isFor(value.imagePath) }?.toImageFrameColumn(),
+                id = value.id,
+            )
         db.replaceExternalRefs(
             ExternalRefKind.CONTRIBUTOR,
             value.id,
@@ -216,8 +223,8 @@ class ContributorRepository(
         contributorId: String,
         aliases: List<String>,
     ) {
-        db.contributorsQueries.deleteAliasesFor(contributorId)
-        aliases.forEach { alias -> db.contributorsQueries.insertAlias(contributorId, alias) }
+        val _ = db.contributorsQueries.deleteAliasesFor(contributorId)
+        aliases.forEach { alias -> val _ = db.contributorsQueries.insertAlias(contributorId, alias) }
     }
 
     /**
@@ -428,18 +435,19 @@ class ContributorRepository(
         derivedSortName: String,
     ): ContributorId {
         val id = ContributorId(Uuid.random().toString())
-        upsert(
-            ContributorSyncPayload(
-                id = id.value,
-                name = name,
-                sortName = derivedSortName,
-                revision = 0L,
-                updatedAt = 0L,
-                createdAt = 0L,
-                deletedAt = null,
-            ),
-            clientOpId = null,
-        )
+        val _ =
+            upsert(
+                ContributorSyncPayload(
+                    id = id.value,
+                    name = name,
+                    sortName = derivedSortName,
+                    revision = 0L,
+                    updatedAt = 0L,
+                    createdAt = 0L,
+                    deletedAt = null,
+                ),
+                clientOpId = null,
+            )
         return id
     }
 
@@ -455,7 +463,7 @@ class ContributorRepository(
      */
     private suspend fun reviveTombstonedHit(idStr: String) {
         val payload = findById(idStr) ?: return
-        upsert(payload.copy(deletedAt = null), clientOpId = null)
+        val _ = upsert(payload.copy(deletedAt = null), clientOpId = null)
     }
 
     /**
@@ -481,7 +489,7 @@ class ContributorRepository(
                 val now = clock.now().toEpochMilliseconds()
                 // Flatten chains first: rows redirecting to the source now redirect to the
                 // target, keeping every redirect single-hop forever.
-                db.contributorsQueries.repointMergedInto(to_id = target.value, from_id = source.value)
+                val _ = db.contributorsQueries.repointMergedInto(to_id = target.value, from_id = source.value)
                 val rowsAffected =
                     db.contributorsQueries
                         .softDeleteMergedIntoById(
@@ -540,12 +548,12 @@ class ContributorRepository(
         revision: Long,
         suppressed: Boolean,
         capture: FrameCapture?,
-    ): ContributorSyncPayload =
+    ) {
         with(tx) {
-            val (saved, event) = upsertEventInOpenTransaction(value, suppressed, revision = revision)
+            val event = upsertEventInOpenTransaction(value, suppressed, revision = revision).second
             captureAfterCommit(capture, event)
-            saved
         }
+    }
 
     /** Reads a contributor by raw id outside substrate orchestration — test/diagnostic use. */
     suspend fun findById(idStr: String): ContributorSyncPayload? = suspendTransaction(db) { readPayload(idStr) }

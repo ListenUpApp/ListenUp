@@ -19,11 +19,12 @@ class SidecarWriteStateRepository(
         writtenAtMs: Long,
     ) {
         suspendTransaction(db) {
-            db.sidecarWriteStateQueries.upsert(
-                book_id = bookId,
-                content_hash = contentHashHex,
-                written_at = writtenAtMs,
-            )
+            val _ =
+                db.sidecarWriteStateQueries.upsert(
+                    book_id = bookId,
+                    content_hash = contentHashHex,
+                    written_at = writtenAtMs,
+                )
         }
     }
 
@@ -45,7 +46,7 @@ class SidecarWriteStateRepository(
     /** Clears [bookId]'s recorded write state. */
     suspend fun deleteForBook(bookId: String) {
         suspendTransaction(db) {
-            db.sidecarWriteStateQueries.deleteForBook(bookId)
+            val _ = db.sidecarWriteStateQueries.deleteForBook(bookId)
         }
     }
 

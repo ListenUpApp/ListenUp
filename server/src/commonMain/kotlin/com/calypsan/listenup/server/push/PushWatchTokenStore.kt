@@ -43,19 +43,21 @@ class PushWatchTokenStore(
     ) {
         val now = clock.now().toEpochMilliseconds()
         suspendTransaction(db) {
-            db.pushWatchTokensQueries.upsert(
-                token = token,
-                platform = platform.name,
-                watch_kind = kind.wire,
-                watch_key = key,
-                now = now,
-                expires_at = now + WATCH_TTL.inWholeMilliseconds,
-            )
-            db.pushWatchTokensQueries.deleteBeyondNewestForKey(
-                watch_kind = kind.wire,
-                watch_key = key,
-                keep = MAX_TOKENS_PER_KEY,
-            )
+            val _ =
+                db.pushWatchTokensQueries.upsert(
+                    token = token,
+                    platform = platform.name,
+                    watch_kind = kind.wire,
+                    watch_key = key,
+                    now = now,
+                    expires_at = now + WATCH_TTL.inWholeMilliseconds,
+                )
+            val _ =
+                db.pushWatchTokensQueries.deleteBeyondNewestForKey(
+                    watch_kind = kind.wire,
+                    watch_key = key,
+                    keep = MAX_TOKENS_PER_KEY,
+                )
         }
     }
 
@@ -74,14 +76,14 @@ class PushWatchTokenStore(
                     .selectLiveForKey(kind.wire, key, clock.now().toEpochMilliseconds())
                     .executeAsList()
                     .map { PushWatcher(token = it.token, platform = it.platform) }
-            db.pushWatchTokensQueries.deleteForKey(watch_kind = kind.wire, watch_key = key)
+            val _ = db.pushWatchTokensQueries.deleteForKey(watch_kind = kind.wire, watch_key = key)
             live
         }
 
     /** TTL sweep; runs alongside the session-expiry cleanup. */
     suspend fun sweepExpired() {
         suspendTransaction(db) {
-            db.pushWatchTokensQueries.deleteExpired(clock.now().toEpochMilliseconds())
+            val _ = db.pushWatchTokensQueries.deleteExpired(clock.now().toEpochMilliseconds())
         }
     }
 

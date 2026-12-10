@@ -243,7 +243,7 @@ class HardcoverLinker(
         accessToken: String,
         refreshToken: String,
     ) {
-        listOf(refreshToken, accessToken).forEach { token -> runCatchingCancellable { oauth.revoke(token) } }
+        listOf(refreshToken, accessToken).forEach { token -> val _ = runCatchingCancellable { oauth.revoke(token) } }
     }
 
     /** Drops [job] from the registry — unless a newer sign-in has already replaced it. */

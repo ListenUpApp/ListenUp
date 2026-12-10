@@ -131,31 +131,33 @@ class CollectionRepository(
     ) {
         if (existed) {
             // `type` is deliberately untouched — it is server-only and stamped via setType.
-            db.collectionsQueries.update(
-                library_id = value.libraryId,
-                owner_id = value.ownerId,
-                name = value.name,
-                revision = rev,
-                updated_at = now,
-                deleted_at = null,
-                client_op_id = clientOpId,
-                id = value.id,
-            )
+            val _ =
+                db.collectionsQueries.update(
+                    library_id = value.libraryId,
+                    owner_id = value.ownerId,
+                    name = value.name,
+                    revision = rev,
+                    updated_at = now,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                    id = value.id,
+                )
         } else {
             // New rows land as 'NORMAL'; a system collection is stamped to its type via setType
             // immediately after the upsert materialises the row.
-            db.collectionsQueries.insert(
-                id = value.id,
-                library_id = value.libraryId,
-                owner_id = value.ownerId,
-                name = value.name,
-                type = "NORMAL",
-                created_at = now,
-                updated_at = now,
-                revision = rev,
-                deleted_at = null,
-                client_op_id = clientOpId,
-            )
+            val _ =
+                db.collectionsQueries.insert(
+                    id = value.id,
+                    library_id = value.libraryId,
+                    owner_id = value.ownerId,
+                    name = value.name,
+                    type = "NORMAL",
+                    created_at = now,
+                    updated_at = now,
+                    revision = rev,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                )
         }
     }
 
@@ -227,7 +229,7 @@ class CollectionRepository(
         typeName: String,
     ) {
         suspendTransaction(db) {
-            db.collectionsQueries.setType(type = typeName, id = collectionId)
+            val _ = db.collectionsQueries.setType(type = typeName, id = collectionId)
         }
     }
 

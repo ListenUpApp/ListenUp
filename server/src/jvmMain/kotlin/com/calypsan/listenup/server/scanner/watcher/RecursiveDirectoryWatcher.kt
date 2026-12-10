@@ -151,7 +151,7 @@ internal class RecursiveDirectoryWatcher(
     }
 
     override suspend fun close() {
-        runCatching { watchService.close() } // unblocks take() with ClosedWatchServiceException
+        val _ = runCatching { watchService.close() } // unblocks take() with ClosedWatchServiceException
         loop?.cancelAndJoin()
     }
 }

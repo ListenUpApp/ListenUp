@@ -98,38 +98,40 @@ class GenreRepository(
         existed: Boolean,
     ) {
         if (existed) {
-            db.genresQueries.update(
-                name = value.name,
-                slug = value.slug,
-                path = value.path,
-                parent_id = value.parentId,
-                depth = value.depth.toLong(),
-                sort_order = value.sortOrder.toLong(),
-                color = value.color,
-                description = value.description,
-                revision = rev,
-                updated_at = now,
-                deleted_at = null,
-                client_op_id = clientOpId,
-                id = value.id,
-            )
+            val _ =
+                db.genresQueries.update(
+                    name = value.name,
+                    slug = value.slug,
+                    path = value.path,
+                    parent_id = value.parentId,
+                    depth = value.depth.toLong(),
+                    sort_order = value.sortOrder.toLong(),
+                    color = value.color,
+                    description = value.description,
+                    revision = rev,
+                    updated_at = now,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                    id = value.id,
+                )
         } else {
-            db.genresQueries.insert(
-                id = value.id,
-                name = value.name,
-                slug = value.slug,
-                path = value.path,
-                parent_id = value.parentId,
-                depth = value.depth.toLong(),
-                sort_order = value.sortOrder.toLong(),
-                color = value.color,
-                description = value.description,
-                revision = rev,
-                created_at = now,
-                updated_at = now,
-                deleted_at = null,
-                client_op_id = clientOpId,
-            )
+            val _ =
+                db.genresQueries.insert(
+                    id = value.id,
+                    name = value.name,
+                    slug = value.slug,
+                    path = value.path,
+                    parent_id = value.parentId,
+                    depth = value.depth.toLong(),
+                    sort_order = value.sortOrder.toLong(),
+                    color = value.color,
+                    description = value.description,
+                    revision = rev,
+                    created_at = now,
+                    updated_at = now,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                )
         }
     }
 
@@ -206,14 +208,15 @@ class GenreRepository(
         depthDelta: Int,
     ) {
         suspendTransaction(db) {
-            db.genresQueries.rewritePathPrefix(
-                new_prefix = newPathPrefix,
-                // substr_from = oldPrefix.length + 1 (1-based SUBSTR start past the old prefix);
-                // the query CASTs it to INTEGER at eval time (see Genres.sq).
-                substr_from = (oldPathPrefix.length + 1).toString(),
-                depth_delta = depthDelta.toLong(),
-                old_prefix = oldPathPrefix,
-            )
+            val _ =
+                db.genresQueries.rewritePathPrefix(
+                    new_prefix = newPathPrefix,
+                    // substr_from = oldPrefix.length + 1 (1-based SUBSTR start past the old prefix);
+                    // the query CASTs it to INTEGER at eval time (see Genres.sq).
+                    substr_from = (oldPathPrefix.length + 1).toString(),
+                    depth_delta = depthDelta.toLong(),
+                    old_prefix = oldPathPrefix,
+                )
         }
     }
 
@@ -226,7 +229,7 @@ class GenreRepository(
         id: String,
         newParentId: String?,
     ) {
-        suspendTransaction(db) { db.genresQueries.updateParentId(parent_id = newParentId, id = id) }
+        suspendTransaction(db) { val _ = db.genresQueries.updateParentId(parent_id = newParentId, id = id) }
     }
 
     /** Maps a generated [Genres] row to the [GenreSyncPayload] wire/domain shape. */

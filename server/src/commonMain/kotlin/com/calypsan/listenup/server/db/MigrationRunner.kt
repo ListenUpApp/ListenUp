@@ -6,6 +6,7 @@ internal class MigrationRunner(
     private val dbPath: String,
     private val catalog: List<Migration> = MigrationCatalog.all,
 ) {
+    @IgnorableReturnValue
     fun migrate(upTo: Int? = null): String? {
         openAdminConnection(dbPath, readOnly = false).use { conn ->
             ensureHistoryTable(conn)
@@ -84,16 +85,17 @@ internal class MigrationRunner(
         try {
             conn.inTransaction {
                 for (statement in SqlStatementSplitter.split(migration.sql)) conn.execute(statement)
-                conn.query(
-                    "INSERT INTO schema_migrations (version, name, checksum, applied_at) " +
-                        "VALUES (?, ?, ?, ?) RETURNING version",
-                    bind = {
-                        bindString(1, migration.version.toString())
-                        bindString(2, migration.name)
-                        bindString(3, migration.checksum)
-                        bindString(4, Clock.System.now().toString())
-                    },
-                ) { it.getInt("version") }
+                val _ =
+                    conn.query(
+                        "INSERT INTO schema_migrations (version, name, checksum, applied_at) " +
+                            "VALUES (?, ?, ?, ?) RETURNING version",
+                        bind = {
+                            bindString(1, migration.version.toString())
+                            bindString(2, migration.name)
+                            bindString(3, migration.checksum)
+                            bindString(4, Clock.System.now().toString())
+                        },
+                    ) { it.getInt("version") }
             }
         } catch (e: Throwable) {
             throw IllegalStateException("Migration V${migration.version} (${migration.name}) failed", e)

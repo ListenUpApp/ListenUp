@@ -35,10 +35,14 @@ class MaintenanceState {
     }
 
     /** Records that a request has been admitted past the gate (called before the route handler). */
-    fun beginRequest(): Int = inFlight.incrementAndGet()
+    fun beginRequest() {
+        inFlight.incrementAndGet()
+    }
 
     /** Records that an admitted request has completed (called after the route handler). */
-    fun endRequest(): Int = inFlight.decrementAndGet()
+    fun endRequest() {
+        inFlight.decrementAndGet()
+    }
 
     /** Returns the current count of in-flight non-allowlisted requests. Intended for testing. */
     fun inFlightCount(): Int = inFlight.value

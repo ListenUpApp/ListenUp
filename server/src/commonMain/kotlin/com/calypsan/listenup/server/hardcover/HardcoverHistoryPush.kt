@@ -105,14 +105,15 @@ internal class HardcoverHistoryPush(
         hcBookId: Long,
         hcEditionId: Long?,
     ): HardcoverCall<HardcoverUserBook> {
-        paced {
-            userBooks.createUserBook(
-                accessToken = token,
-                hcBookId = hcBookId,
-                hcEditionId = hcEditionId,
-                statusId = HardcoverStatus.READING,
-            )
-        }.valueOr { return it }
+        val _ =
+            paced {
+                userBooks.createUserBook(
+                    accessToken = token,
+                    hcBookId = hcBookId,
+                    hcEditionId = hcEditionId,
+                    statusId = HardcoverStatus.READING,
+                )
+            }.valueOr { return it }
         return readBack(token, hcBookId)
     }
 

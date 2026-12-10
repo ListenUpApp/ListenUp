@@ -125,31 +125,33 @@ class ActivitySyncRepository(
         existed: Boolean,
     ) {
         if (existed) {
-            db.activitiesQueries.updateSyncColumns(
-                revision = rev,
-                updated_at = now,
-                client_op_id = clientOpId,
-                id = value.id,
-            )
+            val _ =
+                db.activitiesQueries.updateSyncColumns(
+                    revision = rev,
+                    updated_at = now,
+                    client_op_id = clientOpId,
+                    id = value.id,
+                )
         } else {
-            db.activitiesQueries.insertSyncable(
-                id = value.id,
-                user_id = value.userId,
-                type = value.type,
-                created_at = value.createdAt,
-                occurred_at = value.occurredAt,
-                book_id = value.bookId,
-                is_reread = if (value.isReread) 1L else 0L,
-                duration_ms = value.durationMs,
-                milestone_value = value.milestoneValue.toLong(),
-                milestone_unit = value.milestoneUnit,
-                shelf_id = value.shelfId,
-                shelf_name = value.shelfName,
-                revision = rev,
-                updated_at = now,
-                deleted_at = null,
-                client_op_id = clientOpId,
-            )
+            val _ =
+                db.activitiesQueries.insertSyncable(
+                    id = value.id,
+                    user_id = value.userId,
+                    type = value.type,
+                    created_at = value.createdAt,
+                    occurred_at = value.occurredAt,
+                    book_id = value.bookId,
+                    is_reread = if (value.isReread) 1L else 0L,
+                    duration_ms = value.durationMs,
+                    milestone_value = value.milestoneValue.toLong(),
+                    milestone_unit = value.milestoneUnit,
+                    shelf_id = value.shelfId,
+                    shelf_name = value.shelfName,
+                    revision = rev,
+                    updated_at = now,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                )
         }
     }
 

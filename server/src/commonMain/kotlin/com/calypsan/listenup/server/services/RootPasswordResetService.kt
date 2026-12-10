@@ -79,7 +79,7 @@ class RootPasswordResetService(
         val hash = passwords.hash(newPassword)
         val now = clock.now().toEpochMilliseconds()
         suspendTransaction(db) {
-            db.usersQueries.updatePasswordHashAt(password_hash = hash, updated_at = now, id = rootId)
+            val _ = db.usersQueries.updatePasswordHashAt(password_hash = hash, updated_at = now, id = rootId)
         }
         sessions.revokeAll(UserId(rootId))
         return AppResult.Success(Unit)

@@ -111,26 +111,28 @@ class TagRepository(
         existed: Boolean,
     ) {
         if (existed) {
-            db.tagsQueries.update(
-                name = value.name,
-                slug = value.slug,
-                revision = rev,
-                updated_at = now,
-                deleted_at = null,
-                client_op_id = clientOpId,
-                id = value.id,
-            )
+            val _ =
+                db.tagsQueries.update(
+                    name = value.name,
+                    slug = value.slug,
+                    revision = rev,
+                    updated_at = now,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                    id = value.id,
+                )
         } else {
-            db.tagsQueries.insert(
-                id = value.id,
-                name = value.name,
-                slug = value.slug,
-                revision = rev,
-                created_at = now,
-                updated_at = now,
-                deleted_at = null,
-                client_op_id = clientOpId,
-            )
+            val _ =
+                db.tagsQueries.insert(
+                    id = value.id,
+                    name = value.name,
+                    slug = value.slug,
+                    revision = rev,
+                    created_at = now,
+                    updated_at = now,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                )
         }
     }
 

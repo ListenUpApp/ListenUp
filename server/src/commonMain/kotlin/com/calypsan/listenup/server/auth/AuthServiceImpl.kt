@@ -184,7 +184,7 @@ class AuthServiceImpl(
         // would leak account existence via response time (Argon2 is the dominant cost), so run a
         // throwaway hash of the same input to equalize timing before failing (C12).
         if (user == null || user.deletedAt != null) {
-            hasher.hash(request.password)
+            val _ = hasher.hash(request.password)
             return AppResult.Failure(AuthError.InvalidCredentials())
         }
 
@@ -363,7 +363,7 @@ class AuthServiceImpl(
             socketTicketStore
                 ?: return AppResult.Failure(AuthError.SessionExpired(debugInfo = "socket tickets are not configured"))
         try {
-            jwt.verify(accessToken)
+            val _ = jwt.verify(accessToken)
         } catch (_: JwtVerificationException) {
             return AppResult.Failure(AuthError.SessionExpired(debugInfo = "access token failed verification"))
         }

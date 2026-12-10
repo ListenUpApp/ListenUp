@@ -104,19 +104,8 @@ internal class UserPreferencesServiceImpl(
         prefs: UserPreferencesDto,
     ) {
         val now = clock.now().toString()
-        sql.userSettingsQueries.update(
-            default_playback_speed = prefs.defaultPlaybackSpeed.toDouble(),
-            default_volume_boost_db = prefs.defaultVolumeBoostDb.toDouble(),
-            default_skip_forward_sec = prefs.defaultSkipForwardSec.toLong(),
-            default_skip_backward_sec = prefs.defaultSkipBackwardSec.toLong(),
-            default_sleep_timer_min = prefs.defaultSleepTimerMin?.toLong(),
-            shake_to_reset_sleep_timer = prefs.shakeToResetSleepTimer.toDbLong(),
-            updated_at = now,
-            user_id = userId,
-        )
-        if (sql.userSettingsQueries.changes().executeAsOne() == 0L) {
-            sql.userSettingsQueries.insert(
-                user_id = userId,
+        val _ =
+            sql.userSettingsQueries.update(
                 default_playback_speed = prefs.defaultPlaybackSpeed.toDouble(),
                 default_volume_boost_db = prefs.defaultVolumeBoostDb.toDouble(),
                 default_skip_forward_sec = prefs.defaultSkipForwardSec.toLong(),
@@ -124,7 +113,20 @@ internal class UserPreferencesServiceImpl(
                 default_sleep_timer_min = prefs.defaultSleepTimerMin?.toLong(),
                 shake_to_reset_sleep_timer = prefs.shakeToResetSleepTimer.toDbLong(),
                 updated_at = now,
+                user_id = userId,
             )
+        if (sql.userSettingsQueries.changes().executeAsOne() == 0L) {
+            val _ =
+                sql.userSettingsQueries.insert(
+                    user_id = userId,
+                    default_playback_speed = prefs.defaultPlaybackSpeed.toDouble(),
+                    default_volume_boost_db = prefs.defaultVolumeBoostDb.toDouble(),
+                    default_skip_forward_sec = prefs.defaultSkipForwardSec.toLong(),
+                    default_skip_backward_sec = prefs.defaultSkipBackwardSec.toLong(),
+                    default_sleep_timer_min = prefs.defaultSleepTimerMin?.toLong(),
+                    shake_to_reset_sleep_timer = prefs.shakeToResetSleepTimer.toDbLong(),
+                    updated_at = now,
+                )
         }
     }
 

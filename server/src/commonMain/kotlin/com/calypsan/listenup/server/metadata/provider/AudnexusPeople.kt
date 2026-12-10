@@ -65,7 +65,7 @@ internal class AudnexusPeople(
             found?.authors.orEmpty().forEach { author ->
                 val key = author.asin?.takeIf { it.isNotBlank() } ?: return@forEach
                 credited.getOrPut(key) { mutableSetOf() } += libraryBook.bookId
-                creditNames.getOrPut(key) { author.name }
+                val _ = creditNames.getOrPut(key) { author.name }
             }
         }
 

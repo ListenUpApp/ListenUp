@@ -166,7 +166,7 @@ class LibraryWriteBroker(
      */
     suspend fun recoverJournal() {
         for (pending in journal.listPending()) {
-            applyFrom(pending.manifest, pending.doneFlags)
+            val _ = applyFrom(pending.manifest, pending.doneFlags)
         }
     }
 

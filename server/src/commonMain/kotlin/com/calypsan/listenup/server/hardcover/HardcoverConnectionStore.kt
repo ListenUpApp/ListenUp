@@ -146,17 +146,18 @@ class HardcoverConnectionStore(
             // (the pull is idempotent). The pushed-read ledger stays either way.
             val previousAccount = queries.selectHcUserId(userId).executeAsOneOrNull()
             if (previousAccount != null && previousAccount != me.id) forgetSyncState(userId)
-            queries.upsertConnection(
-                user_id = userId,
-                hc_user_id = me.id,
-                hc_username = me.username,
-                access_token_enc = cipher.encrypt(tokens.accessToken),
-                access_expires_at = now + tokens.expiresInSeconds.seconds.inWholeMilliseconds,
-                refresh_token_enc = cipher.encrypt(tokens.refreshToken),
-                refresh_expires_at = now + HARDCOVER_REFRESH_TOKEN_LIFETIME.inWholeMilliseconds,
-                scopes = tokens.scope,
-                connected_at = now,
-            )
+            val _ =
+                queries.upsertConnection(
+                    user_id = userId,
+                    hc_user_id = me.id,
+                    hc_username = me.username,
+                    access_token_enc = cipher.encrypt(tokens.accessToken),
+                    access_expires_at = now + tokens.expiresInSeconds.seconds.inWholeMilliseconds,
+                    refresh_token_enc = cipher.encrypt(tokens.refreshToken),
+                    refresh_expires_at = now + HARDCOVER_REFRESH_TOKEN_LIFETIME.inWholeMilliseconds,
+                    scopes = tokens.scope,
+                    connected_at = now,
+                )
             // The earlier-books offer (#1540) belongs to this Hardcover account: offered now when there is history.
             sql.offerHardcoverHistory(userId, me.id, connectedAt = now)
         }
@@ -181,14 +182,15 @@ class HardcoverConnectionStore(
     ) {
         val now = clock.now().toEpochMilliseconds()
         suspendTransaction(sql) {
-            queries.updateTokens(
-                access_token_enc = cipher.encrypt(tokens.accessToken),
-                access_expires_at = now + tokens.expiresInSeconds.seconds.inWholeMilliseconds,
-                refresh_token_enc = cipher.encrypt(tokens.refreshToken),
-                refresh_expires_at = now + HARDCOVER_REFRESH_TOKEN_LIFETIME.inWholeMilliseconds,
-                scopes = tokens.scope,
-                user_id = userId,
-            )
+            val _ =
+                queries.updateTokens(
+                    access_token_enc = cipher.encrypt(tokens.accessToken),
+                    access_expires_at = now + tokens.expiresInSeconds.seconds.inWholeMilliseconds,
+                    refresh_token_enc = cipher.encrypt(tokens.refreshToken),
+                    refresh_expires_at = now + HARDCOVER_REFRESH_TOKEN_LIFETIME.inWholeMilliseconds,
+                    scopes = tokens.scope,
+                    user_id = userId,
+                )
         }
     }
 
@@ -204,7 +206,7 @@ class HardcoverConnectionStore(
         userId: String,
         reason: HardcoverBrokenReason,
     ) {
-        suspendTransaction(sql) { queries.markBroken(broken_reason = reason.name, user_id = userId) }
+        suspendTransaction(sql) { val _ = queries.markBroken(broken_reason = reason.name, user_id = userId) }
     }
 
     /**
@@ -215,7 +217,7 @@ class HardcoverConnectionStore(
     suspend fun delete(userId: String) {
         wantToRead?.forget(userId)
         suspendTransaction(sql) {
-            queries.deleteByUser(userId)
+            val _ = queries.deleteByUser(userId)
             forgetSyncState(userId)
         }
     }
@@ -229,7 +231,7 @@ class HardcoverConnectionStore(
         userId: String,
         at: Long,
     ) {
-        suspendTransaction(sql) { queries.markSynced(last_synced_at = at, user_id = userId) }
+        suspendTransaction(sql) { val _ = queries.markSynced(last_synced_at = at, user_id = userId) }
         activity?.healthChanged(userId)
     }
 
@@ -238,7 +240,7 @@ class HardcoverConnectionStore(
         userId: String,
         detail: String,
     ) {
-        suspendTransaction(sql) { queries.recordPushError(push_error = detail, user_id = userId) }
+        suspendTransaction(sql) { val _ = queries.recordPushError(push_error = detail, user_id = userId) }
         activity?.healthChanged(userId)
     }
 
@@ -247,7 +249,7 @@ class HardcoverConnectionStore(
         userId: String,
         at: Long,
     ) {
-        suspendTransaction(sql) { queries.markPulled(last_synced_at = at, user_id = userId) }
+        suspendTransaction(sql) { val _ = queries.markPulled(last_synced_at = at, user_id = userId) }
         activity?.healthChanged(userId)
     }
 
@@ -256,7 +258,7 @@ class HardcoverConnectionStore(
         userId: String,
         detail: String,
     ) {
-        suspendTransaction(sql) { queries.recordPullError(pull_error = detail, user_id = userId) }
+        suspendTransaction(sql) { val _ = queries.recordPullError(pull_error = detail, user_id = userId) }
         activity?.healthChanged(userId)
     }
 
@@ -275,9 +277,9 @@ class HardcoverConnectionStore(
      * The pushed-read ledger stays, so a reconnect never pulls ListenUp's own reads back.
      */
     private fun forgetSyncState(userId: String) {
-        sql.hardcoverBookLinksQueries.deleteForUser(userId)
-        sql.hardcoverOutboxQueries.deleteForUser(userId)
-        sql.bookReadsQueries.deletePulledForUser(userId)
+        val _ = sql.hardcoverBookLinksQueries.deleteForUser(userId)
+        val _ = sql.hardcoverOutboxQueries.deleteForUser(userId)
+        val _ = sql.bookReadsQueries.deletePulledForUser(userId)
     }
 
     private fun Hardcover_connections.toStored(): StoredConnection {

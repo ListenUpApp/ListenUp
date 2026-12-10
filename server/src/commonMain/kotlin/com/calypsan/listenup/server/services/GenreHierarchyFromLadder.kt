@@ -87,16 +87,17 @@ internal class GenreHierarchyFromLadder(
         val depthDelta = parent.depth + 1 - child.depth
 
         suspendTransaction(sqlDb) {
-            sqlDb.genresQueries.rewritePathPrefix(
-                new_prefix = newPath,
-                // substr_from = oldPrefix.length + 1; CAST to INTEGER at eval time (see Genres.sq).
-                substr_from = (child.path.length + 1).toString(),
-                depth_delta = depthDelta.toLong(),
-                old_prefix = child.path,
-            )
-            sqlDb.genresQueries.updateParentId(parent_id = parentId, id = childId)
+            val _ =
+                sqlDb.genresQueries.rewritePathPrefix(
+                    new_prefix = newPath,
+                    // substr_from = oldPrefix.length + 1; CAST to INTEGER at eval time (see Genres.sq).
+                    substr_from = (child.path.length + 1).toString(),
+                    depth_delta = depthDelta.toLong(),
+                    old_prefix = child.path,
+                )
+            val _ = sqlDb.genresQueries.updateParentId(parent_id = parentId, id = childId)
         }
 
-        genreRepository.findById(childId)?.let { genreRepository.upsert(it) }
+        genreRepository.findById(childId)?.let { val _ = genreRepository.upsert(it) }
     }
 }

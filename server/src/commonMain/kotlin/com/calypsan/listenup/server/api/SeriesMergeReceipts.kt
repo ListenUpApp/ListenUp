@@ -48,16 +48,22 @@ internal class SeriesMergeReceipts(
         mergedBy: String,
     ): String {
         val receiptId = Uuid.random().toString()
-        receipts.insertReceipt(
-            id = receiptId,
-            source_id = source.value,
-            target_id = target.value,
-            merged_at = clock.now().toEpochMilliseconds(),
-            merged_by = mergedBy,
-        )
-        receipts.snapshotSourceMemberships(receipt_id = receiptId, target_id = target.value, source_id = source.value)
-        receipts.snapshotSourceChildren(receipt_id = receiptId, source_id = source.value)
-        receipts.snapshotSourceReadingOrders(receipt_id = receiptId, source_id = source.value)
+        val _ =
+            receipts.insertReceipt(
+                id = receiptId,
+                source_id = source.value,
+                target_id = target.value,
+                merged_at = clock.now().toEpochMilliseconds(),
+                merged_by = mergedBy,
+            )
+        val _ =
+            receipts.snapshotSourceMemberships(
+                receipt_id = receiptId,
+                target_id = target.value,
+                source_id = source.value,
+            )
+        val _ = receipts.snapshotSourceChildren(receipt_id = receiptId, source_id = source.value)
+        val _ = receipts.snapshotSourceReadingOrders(receipt_id = receiptId, source_id = source.value)
         return receiptId
     }
 
@@ -235,30 +241,37 @@ internal class SeriesMergeReceipts(
                 if (sourceRowExists) {
                     // A later decision (a manual re-add) already put the book back in the source —
                     // drop the now-redundant target row and leave that row exactly as it is.
-                    sqlDb.bookSeriesMembershipsQueries.deleteMembership(
-                        book_id = book.book_id,
-                        series_id = receipt.target_id,
-                    )
+                    val _ =
+                        sqlDb.bookSeriesMembershipsQueries.deleteMembership(
+                            book_id = book.book_id,
+                            series_id = receipt.target_id,
+                        )
                 } else {
-                    sqlDb.bookSeriesMembershipsQueries.repointToSource(
-                        source_id = receipt.source_id,
-                        sequence = book.sequence,
-                        book_id = book.book_id,
-                        target_id = receipt.target_id,
-                    )
+                    val _ =
+                        sqlDb.bookSeriesMembershipsQueries.repointToSource(
+                            source_id = receipt.source_id,
+                            sequence = book.sequence,
+                            book_id = book.book_id,
+                            target_id = receipt.target_id,
+                        )
                 }
             } else {
                 // The merge dropped this book's source row (it already held the target); restore it
                 // at its recorded ordinal, alongside the surviving target row — shifting later rows
                 // out of the way first so the restored row doesn't tie with whatever occupies that
                 // slot now.
-                sqlDb.bookSeriesMembershipsQueries.shiftOrdinalsFrom(book_id = book.book_id, ordinal = book.ordinal)
-                sqlDb.bookSeriesMembershipsQueries.insertIfAbsent(
-                    book_id = book.book_id,
-                    series_id = receipt.source_id,
-                    sequence = book.sequence,
-                    ordinal = book.ordinal,
-                )
+                val _ =
+                    sqlDb.bookSeriesMembershipsQueries.shiftOrdinalsFrom(
+                        book_id = book.book_id,
+                        ordinal = book.ordinal,
+                    )
+                val _ =
+                    sqlDb.bookSeriesMembershipsQueries.insertIfAbsent(
+                        book_id = book.book_id,
+                        series_id = receipt.source_id,
+                        sequence = book.sequence,
+                        ordinal = book.ordinal,
+                    )
             }
         }
         val restorableChildren =

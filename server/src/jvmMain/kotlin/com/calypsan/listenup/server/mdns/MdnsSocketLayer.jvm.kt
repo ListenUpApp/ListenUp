@@ -50,7 +50,7 @@ private fun multicastIpv4Interfaces(): List<NetworkInterface> =
 private fun bindMulticastSocket(nif: NetworkInterface): MulticastSocket =
     MulticastSocket(PORT).apply {
         reuseAddress = true
-        runCatching { setOption(StandardSocketOptions.SO_REUSEPORT, true) }
+        val _ = runCatching { setOption(StandardSocketOptions.SO_REUSEPORT, true) }
         networkInterface = nif
         joinGroup(InetSocketAddress(InetAddress.getByName(GROUP), PORT), nif)
     }
@@ -65,7 +65,7 @@ private class JvmMdnsSocket(
     override val interfaceName: String get() = nif.name
 
     override fun send(payload: ByteArray) {
-        runCatching { socket.send(DatagramPacket(payload, payload.size, group, PORT)) }
+        val _ = runCatching { socket.send(DatagramPacket(payload, payload.size, group, PORT)) }
     }
 
     override fun receive(): ByteArray? {
@@ -79,7 +79,7 @@ private class JvmMdnsSocket(
     }
 
     override fun leaveAndClose() {
-        runCatching { socket.leaveGroup(InetSocketAddress(group, PORT), nif) }
+        val _ = runCatching { socket.leaveGroup(InetSocketAddress(group, PORT), nif) }
         socket.close()
     }
 }

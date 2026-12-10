@@ -135,26 +135,28 @@ class LibraryFolderRepository(
         existed: Boolean,
     ) {
         if (existed) {
-            db.libraryFoldersQueries.update(
-                library_id = value.libraryId,
-                root_path = value.rootPath,
-                revision = rev,
-                updated_at = now,
-                deleted_at = null,
-                client_op_id = clientOpId,
-                id = value.id,
-            )
+            val _ =
+                db.libraryFoldersQueries.update(
+                    library_id = value.libraryId,
+                    root_path = value.rootPath,
+                    revision = rev,
+                    updated_at = now,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                    id = value.id,
+                )
         } else {
-            db.libraryFoldersQueries.insert(
-                id = value.id,
-                library_id = value.libraryId,
-                root_path = value.rootPath,
-                created_at = now,
-                revision = rev,
-                updated_at = now,
-                deleted_at = null,
-                client_op_id = clientOpId,
-            )
+            val _ =
+                db.libraryFoldersQueries.insert(
+                    id = value.id,
+                    library_id = value.libraryId,
+                    root_path = value.rootPath,
+                    created_at = now,
+                    revision = rev,
+                    updated_at = now,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                )
         }
     }
 

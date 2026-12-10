@@ -67,13 +67,14 @@ internal class PushServiceImpl(
         if (!enabled()) return AppResult.Failure(PushError.PushDisabled())
         val now = clock.now().toEpochMilliseconds()
         suspendTransaction(db) {
-            db.pushTokensQueries.upsert(
-                token = token,
-                platform = platform.name,
-                session_id = caller.sessionId.value,
-                user_id = caller.userId.value,
-                now = now,
-            )
+            val _ =
+                db.pushTokensQueries.upsert(
+                    token = token,
+                    platform = platform.name,
+                    session_id = caller.sessionId.value,
+                    user_id = caller.userId.value,
+                    now = now,
+                )
         }
         return AppResult.Success(Unit)
     }
@@ -82,7 +83,7 @@ internal class PushServiceImpl(
     override suspend fun unregisterToken(token: String): AppResult<Unit> {
         val caller = principal.current() ?: return noPrincipal()
         suspendTransaction(db) {
-            db.pushTokensQueries.deleteByTokenForUser(token = token, user_id = caller.userId.value)
+            val _ = db.pushTokensQueries.deleteByTokenForUser(token = token, user_id = caller.userId.value)
         }
         return AppResult.Success(Unit)
     }

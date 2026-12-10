@@ -162,11 +162,11 @@ internal class CollectionServiceImpl(
         for (bookId in affectedBookIds) {
             systemReconciler.withBookLock(bookId) { reconcileSystemMembership(bookId, lookups) }
         }
-        bookRevisionTouch.touchRevisions(affectedBookIds.map(::BookId))
+        val _ = bookRevisionTouch.touchRevisions(affectedBookIds.map(::BookId))
         for (grant in grantRepo.listActiveGrantsForCollection(id.value)) {
-            grantRepo.softDelete(grant.id)
+            val _ = grantRepo.softDelete(grant.id)
         }
-        collectionRepo.softDelete(id.value)
+        val _ = collectionRepo.softDelete(id.value)
         if (audience.isNotEmpty()) accessNotifier.publish(audience, scope)
         return AppResult.Success(Unit)
     }
@@ -197,7 +197,7 @@ internal class CollectionServiceImpl(
             when (val result = collectionBookRepo.upsert(payload)) {
                 is AppResult.Success -> {
                     accessNotifier.notify(listOf(id.value), listOf(bookId.value))
-                    bookRevisionTouch.touchRevision(bookId)
+                    val _ = bookRevisionTouch.touchRevision(bookId)
                     if (id.value !in collectionRepo.systemCollectionIds()) {
                         reconcileSystemMembership(bookId.value)
                     }
@@ -220,9 +220,9 @@ internal class CollectionServiceImpl(
         writeGate(decision)?.let { return AppResult.Failure(it) }
 
         systemReconciler.withBookLock(bookId.value) {
-            collectionBookRepo.softDelete(collectionId = id.value, bookId = bookId.value)
+            val _ = collectionBookRepo.softDelete(collectionId = id.value, bookId = bookId.value)
             accessNotifier.notify(listOf(id.value), listOf(bookId.value))
-            bookRevisionTouch.touchRevision(bookId)
+            val _ = bookRevisionTouch.touchRevision(bookId)
             reconcileSystemMembership(bookId.value)
         }
         return AppResult.Success(Unit)
@@ -250,7 +250,7 @@ internal class CollectionServiceImpl(
             val removed = current - targetIds
 
             for (collectionId in removed) {
-                collectionBookRepo.softDelete(collectionId = collectionId, bookId = bookId.value)
+                val _ = collectionBookRepo.softDelete(collectionId = collectionId, bookId = bookId.value)
             }
             var hadFailedWrite = false
             for (collectionId in added) {
@@ -268,7 +268,7 @@ internal class CollectionServiceImpl(
 
             accessNotifier.notify(added + removed, listOf(bookId.value))
             if (added.isNotEmpty() || removed.isNotEmpty()) {
-                bookRevisionTouch.touchRevision(bookId)
+                val _ = bookRevisionTouch.touchRevision(bookId)
             }
             if (!hadFailedWrite) {
                 reconcileSystemMembership(bookId.value)
@@ -419,7 +419,7 @@ internal class CollectionServiceImpl(
 
         if (releasedBookIds.isNotEmpty()) {
             accessNotifier.notify(releasedTargetIds, releasedBookIds)
-            bookRevisionTouch.touchRevisions(releasedBookIds.map(::BookId))
+            val _ = bookRevisionTouch.touchRevisions(releasedBookIds.map(::BookId))
         }
         val lookups = systemReconciler.SystemMembershipLookups()
         for (bookId in releasedBookIds) {

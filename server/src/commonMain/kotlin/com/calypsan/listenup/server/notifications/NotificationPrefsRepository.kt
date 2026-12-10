@@ -55,13 +55,14 @@ class NotificationPrefsRepository(
     ): Boolean {
         if (type !in NotificationTypes.all) return false
         suspendTransaction(db) {
-            db.notificationPrefsQueries.upsert(
-                user_id = userId,
-                type = type,
-                in_app = if (preference.inApp) 1L else 0L,
-                push = if (preference.push) 1L else 0L,
-                updated_at = clock.now().toEpochMilliseconds(),
-            )
+            val _ =
+                db.notificationPrefsQueries.upsert(
+                    user_id = userId,
+                    type = type,
+                    in_app = if (preference.inApp) 1L else 0L,
+                    push = if (preference.push) 1L else 0L,
+                    updated_at = clock.now().toEpochMilliseconds(),
+                )
         }
         return true
     }

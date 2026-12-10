@@ -32,17 +32,18 @@ internal class StoryWorldHistory(
         // UNKNOWN is the decode fallback for older apps, never an operation to record.
         require(op != StoryWorldOp.UNKNOWN) { "StoryWorldOp.UNKNOWN cannot be recorded" }
         val id = Uuid.random().toString()
-        db.storyWorldHistoryQueries.insert(
-            id = id,
-            target_type = ENTITY_TARGET,
-            target_id = entityId,
-            actor_id = actor?.value,
-            occurred_at = occurredAt,
-            revision = revision,
-            op = op.name,
-            before_json = before?.let { contractJson.encodeToString(EntitySyncPayload.serializer(), it) },
-            after_json = after?.let { contractJson.encodeToString(EntitySyncPayload.serializer(), it) },
-        )
+        val _ =
+            db.storyWorldHistoryQueries.insert(
+                id = id,
+                target_type = ENTITY_TARGET,
+                target_id = entityId,
+                actor_id = actor?.value,
+                occurred_at = occurredAt,
+                revision = revision,
+                op = op.name,
+                before_json = before?.let { contractJson.encodeToString(EntitySyncPayload.serializer(), it) },
+                after_json = after?.let { contractJson.encodeToString(EntitySyncPayload.serializer(), it) },
+            )
         return EntityChange(
             id = StoryWorldHistoryId(id),
             entityId = EntityId(entityId),

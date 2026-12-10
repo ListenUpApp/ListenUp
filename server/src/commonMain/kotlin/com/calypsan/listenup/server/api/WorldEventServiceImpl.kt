@@ -52,7 +52,8 @@ internal class WorldEventServiceImpl(
 
     override suspend fun listHistory(eventId: WorldEventId): AppResult<List<WorldEventChange>> {
         val caller = principal.current() ?: return denied()
-        eventRepo.findById(eventId)?.takeIf { canSee(caller, it) } ?: return AppResult.Failure(notFound(eventId))
+        val event = eventRepo.findById(eventId)
+        if (event == null || !canSee(caller, event)) return AppResult.Failure(notFound(eventId))
         return AppResult.Success(redactedFor(caller, eventRepo.listHistory(eventId)))
     }
 

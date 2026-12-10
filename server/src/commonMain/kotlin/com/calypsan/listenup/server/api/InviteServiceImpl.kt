@@ -181,16 +181,17 @@ class InviteServiceImpl(
                 created_at = now.toEpochMilliseconds(),
             )
         return suspendTransaction(db) {
-            db.invitesQueries.insert(
-                id = invite.id,
-                code = invite.code,
-                email = invite.email,
-                display_name = invite.display_name,
-                role = invite.role,
-                created_by = invite.created_by,
-                expires_at = invite.expires_at,
-                created_at = invite.created_at,
-            )
+            val _ =
+                db.invitesQueries.insert(
+                    id = invite.id,
+                    code = invite.code,
+                    email = invite.email,
+                    display_name = invite.display_name,
+                    role = invite.role,
+                    created_by = invite.created_by,
+                    expires_at = invite.expires_at,
+                    created_at = invite.created_at,
+                )
             AppResult.Success(invite.toDto())
         }
     }
@@ -217,7 +218,7 @@ class InviteServiceImpl(
             if (invite.claimed_at != null) {
                 return@suspendTransaction AppResult.Failure(InviteError.AlreadyClaimed())
             }
-            db.invitesQueries.deleteById(id = id.value)
+            val _ = db.invitesQueries.deleteById(id = id.value)
             AppResult.Success(Unit)
         }
     }
@@ -355,29 +356,30 @@ class InviteServiceImpl(
                     approvedAt = null,
                     deletedAt = null,
                 )
-            db.usersQueries.insert(
-                id = user.id,
-                email = user.email,
-                email_normalized = user.emailNormalized,
-                password_hash = user.passwordHash,
-                role = user.role.name,
-                display_name = user.displayName,
-                status = user.status.name,
-                created_at = now,
-                updated_at = now,
-                last_login_at = null,
-                can_edit = 1L,
-                approved_by = null,
-                approved_at = null,
-                deleted_at = null,
-                // Stamp the invitation graph: this user was invited by the issuing admin.
-                invited_by = invite.created_by,
-                tagline = null,
-                avatar_type = "auto",
-                timezone = "UTC",
-            )
+            val _ =
+                db.usersQueries.insert(
+                    id = user.id,
+                    email = user.email,
+                    email_normalized = user.emailNormalized,
+                    password_hash = user.passwordHash,
+                    role = user.role.name,
+                    display_name = user.displayName,
+                    status = user.status.name,
+                    created_at = now,
+                    updated_at = now,
+                    last_login_at = null,
+                    can_edit = 1L,
+                    approved_by = null,
+                    approved_at = null,
+                    deleted_at = null,
+                    // Stamp the invitation graph: this user was invited by the issuing admin.
+                    invited_by = invite.created_by,
+                    tagline = null,
+                    avatar_type = "auto",
+                    timezone = "UTC",
+                )
             // Single-use: stamp the claim so the code can't be redeemed again.
-            db.invitesQueries.markClaimed(claimed_at = now, claimed_by = user.id, id = invite.id)
+            val _ = db.invitesQueries.markClaimed(claimed_at = now, claimed_by = user.id, id = invite.id)
             AppResult.Success(user)
         }
 

@@ -31,7 +31,7 @@ class ServerSettingsRepository(
     /** Replaces the instance-wide registration policy with [policy]. */
     suspend fun setRegistrationPolicy(policy: RegistrationPolicy) {
         suspendTransaction(sql) {
-            sql.serverSettingsQueries.upsert(KEY_REGISTRATION_POLICY, policy.name)
+            val _ = sql.serverSettingsQueries.upsert(KEY_REGISTRATION_POLICY, policy.name)
         }
     }
 
@@ -49,7 +49,7 @@ class ServerSettingsRepository(
         value: String,
     ) {
         suspendTransaction(sql) {
-            sql.serverSettingsQueries.upsert(key, value)
+            val _ = sql.serverSettingsQueries.upsert(key, value)
         }
     }
 

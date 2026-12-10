@@ -45,6 +45,7 @@ class ActiveSessionRepository(
      * Publishes [SyncControl.ActiveSessionsChanged] only on insert: a refresh does not
      * change who is present, so it needs no nudge.
      */
+    @IgnorableReturnValue
     suspend fun startOrRefresh(
         userId: String,
         bookId: String,
@@ -57,17 +58,22 @@ class ActiveSessionRepository(
                         .selectLiveForUserBook(user_id = userId, book_id = bookId)
                         .executeAsOneOrNull()
                 if (existing != null) {
-                    db.activeSessionsQueries.refreshUpdatedAt(updated_at = now, session_id = existing.session_id)
+                    val _ =
+                        db.activeSessionsQueries.refreshUpdatedAt(
+                            updated_at = now,
+                            session_id = existing.session_id,
+                        )
                     false
                 } else {
-                    db.activeSessionsQueries.insert(
-                        session_id = Uuid.random().toString(),
-                        user_id = userId,
-                        book_id = bookId,
-                        started_at = now,
-                        created_at = now,
-                        updated_at = now,
-                    )
+                    val _ =
+                        db.activeSessionsQueries.insert(
+                            session_id = Uuid.random().toString(),
+                            user_id = userId,
+                            book_id = bookId,
+                            started_at = now,
+                            created_at = now,
+                            updated_at = now,
+                        )
                     true
                 }
             }
@@ -147,7 +153,7 @@ class ActiveSessionRepository(
     ) {
         val deleted =
             suspendTransaction(db) {
-                db.activeSessionsQueries.deleteForUserBook(user_id = userId, book_id = bookId)
+                val _ = db.activeSessionsQueries.deleteForUserBook(user_id = userId, book_id = bookId)
                 db.activeSessionsQueries.changes().executeAsOne() > 0
             }
         if (deleted) bus.broadcastControl(SyncControl.ActiveSessionsChanged)

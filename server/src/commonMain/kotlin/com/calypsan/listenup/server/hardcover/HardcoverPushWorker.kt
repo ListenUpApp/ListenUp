@@ -60,6 +60,7 @@ class HardcoverPushWorker(
     private val lanes = HardcoverLanes("push", clock) { step(it) }
 
     /** Starts a lane for every user with queued rows, and one for each user who reconnects. */
+    @IgnorableReturnValue
     fun start(scope: CoroutineScope): Job {
         lanes.bind(scope)
         return scope.launch {

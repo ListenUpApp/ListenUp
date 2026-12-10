@@ -44,6 +44,7 @@ internal class ActiveSessionCleanupTask(
     /**
      * Start the sweep loop on [scope]. Returns the [Job] — cancel it to stop.
      */
+    @IgnorableReturnValue
     fun start(scope: CoroutineScope): Job =
         scope.launch {
             while (isActive) {
@@ -61,7 +62,7 @@ internal class ActiveSessionCleanupTask(
         val removed =
             suspendTransaction(sql) {
                 val cutoffMs = clock.now().toEpochMilliseconds() - staleAfter.inWholeMilliseconds
-                sql.activeSessionsQueries.deleteStaleBefore(cutoffMs)
+                val _ = sql.activeSessionsQueries.deleteStaleBefore(cutoffMs)
                 sql.activeSessionsQueries
                     .changes()
                     .executeAsOne()

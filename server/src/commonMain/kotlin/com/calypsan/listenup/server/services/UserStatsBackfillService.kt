@@ -31,6 +31,6 @@ class UserStatsBackfillService(
         // Self-heal the `book_reads` primitive first, so the re-derived booksFinished reflects every
         // finished book even for crash-orphaned or pre-Spec-004-imported completions.
         reconcileBookReadsFromPositions(sql, userId, nowMs)
-        userStatsRepo.upsert(deriveUserStats(sql, userId, nowMs), clientOpId = null, userId = userId)
+        val _ = userStatsRepo.upsert(deriveUserStats(sql, userId, nowMs), clientOpId = null, userId = userId)
     }
 }

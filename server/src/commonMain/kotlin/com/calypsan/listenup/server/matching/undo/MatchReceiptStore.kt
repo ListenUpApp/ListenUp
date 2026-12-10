@@ -116,17 +116,18 @@ internal class MatchReceiptStore(
 ) {
     /** Records [row] as [ReceiptEntity]'s live receipt, replacing any earlier one. Inside an open transaction. */
     fun replaceLiveInTransaction(row: MatchReceiptRow) {
-        db.matchReceiptsQueries.deleteLiveForEntity(row.entity, row.entityId)
-        db.matchReceiptsQueries.insert(
-            id = row.id,
-            entity_kind = row.entity,
-            entity_id = row.entityId,
-            applied_by = row.appliedBy,
-            applied_at = row.appliedAt,
-            revision_after = row.revisionAfter,
-            snapshot = row.snapshotJson,
-            changes = MatchReceiptCodec.encodeChanges(row.changes),
-        )
+        val _ = db.matchReceiptsQueries.deleteLiveForEntity(row.entity, row.entityId)
+        val _ =
+            db.matchReceiptsQueries.insert(
+                id = row.id,
+                entity_kind = row.entity,
+                entity_id = row.entityId,
+                applied_by = row.appliedBy,
+                applied_at = row.appliedAt,
+                revision_after = row.revisionAfter,
+                snapshot = row.snapshotJson,
+                changes = MatchReceiptCodec.encodeChanges(row.changes),
+            )
     }
 
     /** The receipt [id], or null. Inside an open transaction. */
@@ -152,7 +153,9 @@ internal class MatchReceiptStore(
     fun markUndoneInTransaction(
         id: String,
         now: Long,
-    ) = db.matchReceiptsQueries.markUndone(undone_at = now, id = id)
+    ) {
+        val _ = db.matchReceiptsQueries.markUndone(undone_at = now, id = id)
+    }
 
     /**
      * Every cover path a live receipt's snapshot names — files the orphan sweep must keep so Undo can restore
@@ -181,7 +184,7 @@ internal class MatchReceiptStore(
     /** Deletes receipts that can no longer be undone: undone, or their book or person has changed or gone. */
     suspend fun deleteDead(): Unit =
         suspendTransaction(db) {
-            db.matchReceiptsQueries.deleteDeadBookReceipts()
-            db.matchReceiptsQueries.deleteDeadContributorReceipts()
+            val _ = db.matchReceiptsQueries.deleteDeadBookReceipts()
+            val _ = db.matchReceiptsQueries.deleteDeadContributorReceipts()
         }
 }

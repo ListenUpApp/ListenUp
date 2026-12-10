@@ -38,15 +38,16 @@ internal class GenreMergeReceipts(
         mergedBy: String,
     ) {
         val receiptId = Uuid.random().toString()
-        receipts.insertReceipt(
-            id = receiptId,
-            source_id = source.value,
-            target_id = target.value,
-            merged_at = clock.now().toEpochMilliseconds(),
-            merged_by = mergedBy,
-        )
-        receipts.snapshotSourceLinks(receipt_id = receiptId, target_id = target.value, source_id = source.value)
-        receipts.snapshotSourceAliases(receipt_id = receiptId, source_id = source.value)
+        val _ =
+            receipts.insertReceipt(
+                id = receiptId,
+                source_id = source.value,
+                target_id = target.value,
+                merged_at = clock.now().toEpochMilliseconds(),
+                merged_by = mergedBy,
+            )
+        val _ = receipts.snapshotSourceLinks(receipt_id = receiptId, target_id = target.value, source_id = source.value)
+        val _ = receipts.snapshotSourceAliases(receipt_id = receiptId, source_id = source.value)
     }
 
     /** Open receipts naming [target] as the survivor, newest first. */
@@ -211,17 +212,18 @@ internal class GenreMergeReceipts(
             receipts.selectRestorableBooks(receipt_id = receipt.id, target_id = receipt.target_id).executeAsList()
         val recorded = receipts.countReceiptBooks(receipt.id).executeAsOne()
         for (book in restorable) {
-            sqlDb.bookGenresQueries.insertIfAbsent(book_id = book.book_id, genre_id = receipt.source_id)
+            val _ = sqlDb.bookGenresQueries.insertIfAbsent(book_id = book.book_id, genre_id = receipt.source_id)
             if (book.was_in_target == 0L) {
-                sqlDb.bookGenresQueries.deleteLink(book_id = book.book_id, genre_id = receipt.target_id)
+                val _ = sqlDb.bookGenresQueries.deleteLink(book_id = book.book_id, genre_id = receipt.target_id)
             }
         }
         for (raw in receipts.selectReceiptAliases(receipt.id).executeAsList()) {
-            sqlDb.genreAliasesQueries.repointAliasIfOwnedBy(
-                to_genre_id = receipt.source_id,
-                raw_string = raw,
-                from_genre_id = receipt.target_id,
-            )
+            val _ =
+                sqlDb.genreAliasesQueries.repointAliasIfOwnedBy(
+                    to_genre_id = receipt.source_id,
+                    raw_string = raw,
+                    from_genre_id = receipt.target_id,
+                )
         }
         return GenreUndoClaim.Granted(
             sourceId = GenreId(receipt.source_id),

@@ -122,28 +122,30 @@ class ReadingOrderBookRepository(
         existed: Boolean,
     ) {
         if (existed) {
-            db.readingOrderBooksQueries.update(
-                position = value.position.toLong(),
-                revision = rev,
-                updated_at = now,
-                deleted_at = null,
-                client_op_id = clientOpId,
-                reading_order_id = value.readingOrderId,
-                book_id = value.bookId,
-            )
+            val _ =
+                db.readingOrderBooksQueries.update(
+                    position = value.position.toLong(),
+                    revision = rev,
+                    updated_at = now,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                    reading_order_id = value.readingOrderId,
+                    book_id = value.bookId,
+                )
         } else {
-            db.readingOrderBooksQueries.insert(
-                // The same resolution upsert() already made for this write, in the same transaction.
-                id = idAsString(ReadingOrderBookKey(value.readingOrderId, value.bookId, value.id)),
-                reading_order_id = value.readingOrderId,
-                book_id = value.bookId,
-                position = value.position.toLong(),
-                created_at = now,
-                updated_at = now,
-                revision = rev,
-                deleted_at = null,
-                client_op_id = clientOpId,
-            )
+            val _ =
+                db.readingOrderBooksQueries.insert(
+                    // The same resolution upsert() already made for this write, in the same transaction.
+                    id = idAsString(ReadingOrderBookKey(value.readingOrderId, value.bookId, value.id)),
+                    reading_order_id = value.readingOrderId,
+                    book_id = value.bookId,
+                    position = value.position.toLong(),
+                    created_at = now,
+                    updated_at = now,
+                    revision = rev,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                )
         }
     }
 
@@ -169,30 +171,26 @@ class ReadingOrderBookRepository(
      * Rearranges [orderId]'s live members into [arrangement] (a function of the current members, first to
      * last, returning the new sequence of their book ids), and rewrites — with a fresh revision and event
      * each — only the rows whose position changes. One transaction, so a concurrent add can't interleave.
-     * Returns how many rows were rewritten.
      */
     suspend fun rewritePositions(
         orderId: String,
         arrangement: (List<String>) -> List<String>,
-    ): Int {
+    ) {
         val suppressed = currentCoroutineContext()[FirehoseSuppressed.Key] != null
         val capture = currentCoroutineContext()[FrameCapture.Key]
-        return suspendTransaction(db) {
+        suspendTransaction(db) {
             val live =
                 db.readingOrderBooksQueries
                     .selectLiveForOrder(orderId)
                     .executeAsList()
                     .map { it.toPayload() }
             val byBook = live.associateBy { it.bookId }
-            var rewritten = 0
             arrangement(live.map { it.bookId }).forEachIndexed { position, bookId ->
                 val member = byBook[bookId] ?: return@forEachIndexed
                 if (member.position == position) return@forEachIndexed
                 val (_, event) = upsertEventInOpenTransaction(member.copy(position = position), suppressed)
                 if (!suppressed) captureAfterCommit(capture, event)
-                rewritten++
             }
-            rewritten
         }
     }
 
@@ -204,12 +202,12 @@ class ReadingOrderBookRepository(
     internal fun TransactionWithReturn<*>.tombstoneAllForOrder(
         orderId: String,
         suppressed: Boolean,
-    ): Int {
+    ) {
         val live = db.readingOrderBooksQueries.selectLiveForOrder(orderId).executeAsList()
         for (row in live) {
-            softDeleteInOpenTransaction(ReadingOrderBookKey(row.reading_order_id, row.book_id, row.id), suppressed)
+            val _ =
+                softDeleteInOpenTransaction(ReadingOrderBookKey(row.reading_order_id, row.book_id, row.id), suppressed)
         }
-        return live.size
     }
 
     private fun Reading_order_books.toPayload(): ReadingOrderBookSyncPayload =

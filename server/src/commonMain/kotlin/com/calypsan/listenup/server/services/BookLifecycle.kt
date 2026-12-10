@@ -105,7 +105,7 @@ internal class BookLifecycle(
                     .filterNot { it in seenSet }
             }
         for (id in toDelete) {
-            softDelete(BookId(id), clientOpId = null, userId = null)
+            val _ = softDelete(BookId(id), clientOpId = null, userId = null)
         }
     }
 
@@ -142,7 +142,7 @@ internal class BookLifecycle(
             }
         }
         for (id in toDelete.map { it.id }) {
-            softDelete(BookId(id), clientOpId = null, userId = null)
+            val _ = softDelete(BookId(id), clientOpId = null, userId = null)
         }
         return toDelete.size
     }
@@ -162,7 +162,7 @@ internal class BookLifecycle(
                     .executeAsOneOrNull()
                     ?.let { BookId(it) }
             } ?: return 0 // already gone — idempotent no-op
-        softDelete(id, clientOpId = null, userId = null)
+        val _ = softDelete(id, clientOpId = null, userId = null)
         return 1
     }
 
@@ -196,7 +196,7 @@ internal class BookLifecycle(
         return suspendTransaction(db) {
             val rev = sync.nextRevision()
             val now = clock.now().toEpochMilliseconds()
-            db.booksQueries.reviveById(revision = rev, updated_at = now, id = idStr)
+            val _ = db.booksQueries.reviveById(revision = rev, updated_at = now, id = idStr)
             if (db.booksQueries.changes().executeAsOne() == 0L) {
                 AppResult.Failure(SyncError.NotFound(domain = sync.domainName, entityId = idStr))
             } else {
@@ -221,7 +221,7 @@ internal class BookLifecycle(
                 val idStr = id.value
                 val rev = sync.nextRevision()
                 val now = clock.now().toEpochMilliseconds()
-                db.booksQueries.reviveById(revision = rev, updated_at = now, id = idStr)
+                val _ = db.booksQueries.reviveById(revision = rev, updated_at = now, id = idStr)
                 if (db.booksQueries.changes().executeAsOne() != 0L) {
                     with(sync) { emitBookUpdatedAfterCommit(idStr = idStr, rev = rev, now = now) }
                 }

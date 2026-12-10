@@ -166,8 +166,9 @@ internal class SeriesServiceImpl(
         val sourcePayload =
             seriesRepo.findById(source.value)
                 ?: return AppResult.Failure(SeriesError.NotFound(debugInfo = "source=${source.value}"))
-        hierarchy.live(target)
-            ?: return AppResult.Failure(SeriesError.NotFound(debugInfo = "target=${target.value}"))
+        if (hierarchy.live(target) == null) {
+            return AppResult.Failure(SeriesError.NotFound(debugInfo = "target=${target.value}"))
+        }
         if (sourcePayload.deletedAt != null) {
             return AppResult.Failure(
                 SeriesError.NotFound(debugInfo = "source=${source.value} already tombstoned"),
@@ -186,11 +187,12 @@ internal class SeriesServiceImpl(
             sqlTransaction(sqlDb) {
                 val receiptId = mergeReceipts.record(source, target, mergedBy)
                 val ids = sqlDb.bookSeriesMembershipsQueries.bookIdsForSeries(source.value).executeAsList()
-                sqlDb.bookSeriesMembershipsQueries.deleteCollidingSourceSeriesMemberships(
-                    to_id = target.value,
-                    from_id = source.value,
-                )
-                sqlDb.bookSeriesMembershipsQueries.relinkSeries(to_id = target.value, from_id = source.value)
+                val _ =
+                    sqlDb.bookSeriesMembershipsQueries.deleteCollidingSourceSeriesMemberships(
+                        to_id = target.value,
+                        from_id = source.value,
+                    )
+                val _ = sqlDb.bookSeriesMembershipsQueries.relinkSeries(to_id = target.value, from_id = source.value)
                 receiptId to ids
             }
 
@@ -288,7 +290,7 @@ internal class SeriesServiceImpl(
         val affectedBookIds =
             sqlTransaction(sqlDb) {
                 val ids = sqlDb.bookSeriesMembershipsQueries.bookIdsForSeries(id.value).executeAsList()
-                sqlDb.bookSeriesMembershipsQueries.deleteAllForSeries(id.value)
+                val _ = sqlDb.bookSeriesMembershipsQueries.deleteAllForSeries(id.value)
                 ids
             }
         for (payload in bookRepo.findAllByIds(affectedBookIds)) {

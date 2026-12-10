@@ -101,6 +101,7 @@ internal class OrphanImageCleanupTask(
      * within [interval], in which case it waits out the remainder. A nightly-restarted server thus
      * sweeps once per [interval], never once per restart and never never.
      */
+    @IgnorableReturnValue
     fun start(scope: CoroutineScope): Job =
         scope.launch {
             delay(Random.nextLong(startJitter.inWholeMilliseconds + 1))

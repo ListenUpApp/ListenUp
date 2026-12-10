@@ -177,7 +177,7 @@ class RestoreOrchestrator(
         if (SystemFileSystem.exists(paths.stagingDir)) deleteRecursively(paths.stagingDir)
         SystemFileSystem.createDirectories(paths.stagingDir)
         return try {
-            archive.extractTo(archivePath, paths.stagingDir)
+            val _ = archive.extractTo(archivePath, paths.stagingDir)
             null
         } catch (e: BackupArchive.CorruptArchiveException) {
             deleteRecursively(paths.stagingDir)
