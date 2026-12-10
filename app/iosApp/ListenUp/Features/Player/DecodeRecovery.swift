@@ -16,7 +16,11 @@ nonisolated struct PlaybackItemFailure: Sendable, Equatable {
 
     /// The failure an `AVPlayerItem` posted with `failedToPlayToEndTimeNotification`; `nil` when it carried no error.
     init(_ error: NSError?) {
-        self.init(domain: error?.domain ?? "unknown", code: error?.code ?? 0, causes: error.flatMap(ErrorCauses.detail(of:)))
+        self.init(
+            domain: error?.domain ?? "unknown",
+            code: error?.code ?? 0,
+            causes: error.flatMap(ErrorCauses.detail(of:))
+        )
     }
 
     /// AVFoundation's "Cannot Decode" (-11821). On iOS 27 the xHE-AAC decoder refuses to begin at certain exact

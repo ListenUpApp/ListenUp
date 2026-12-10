@@ -66,11 +66,10 @@ struct ErrorCausesTests {
     }
 
     @Test func thereIsSomethingToAddForAnUnderlyingErrorOrAFourCharacterCode() {
-        #expect(
-            ErrorCauses.detail(of: error(AVFoundationErrorDomain, -11800, causedBy: error(NSOSStatusErrorDomain, -12860)))
-                == "AVFoundationErrorDomain -11800 ← NSOSStatusErrorDomain -12860"
-        )
-        #expect(ErrorCauses.detail(of: error(NSOSStatusErrorDomain, 561_210_739)) == "NSOSStatusErrorDomain 561210739 '!ses'")
+        let wrapped = error(AVFoundationErrorDomain, -11800, causedBy: error(NSOSStatusErrorDomain, -12860))
+        #expect(ErrorCauses.detail(of: wrapped) == "AVFoundationErrorDomain -11800 ← NSOSStatusErrorDomain -12860")
+        let expired = error(NSOSStatusErrorDomain, 561_210_739)
+        #expect(ErrorCauses.detail(of: expired) == "NSOSStatusErrorDomain 561210739 '!ses'")
     }
 
     @Test func aLogFileLineCarriesTheCausesBetweenTheErrorAndTheDetail() {

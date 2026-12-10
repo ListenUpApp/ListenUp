@@ -18,7 +18,7 @@ nonisolated enum AudioSessionEvent: Sendable {
     /// Every route change may move the AirPlay device the status slot names; `lostOutput` says the device the book
     /// was playing on went away.
     case routeChanged(lostOutput: Bool)
-    /// The system's media services stopped; a reset follows when they are back. Logged, since nothing can play meanwhile.
+    /// The system's media services stopped; a reset follows when they are back. Logged: nothing can play meanwhile.
     case mediaServicesLost
     /// The system restarted its media services: every audio object the app held is dead.
     case mediaServicesReset
