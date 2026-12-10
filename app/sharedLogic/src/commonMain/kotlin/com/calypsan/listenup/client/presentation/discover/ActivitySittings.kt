@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.presentation.discover
 import com.calypsan.listenup.api.dto.activity.ActivityType
 import com.calypsan.listenup.api.dto.activity.ListenSpan
 import com.calypsan.listenup.api.dto.activity.RealListen
+import com.calypsan.listenup.api.dto.activity.Sitting
 import com.calypsan.listenup.api.dto.activity.groupIntoSittings
 
 /**
@@ -42,13 +43,52 @@ internal fun List<ActivityUiModel>.asSittings(): List<ActivityUiModel> {
                 val shown = newest.copy(durationMs = sitting.listenedMs).takeIf { sitting.isRealListen }
                 sitting.parts.map { [activity, _] -> activity.id to shown?.takeIf { activity.id == newest.id } }
             }.toMap()
-    return mapNotNull { activity ->
-        when {
-            activity.id in shownInPlaceOf -> shownInPlaceOf[activity.id]
-            activity.isBooklessFleetingListen() -> null
-            else -> activity
+    val shown =
+        mapNotNull { activity ->
+            when {
+                activity.id in shownInPlaceOf -> shownInPlaceOf[activity.id]
+                activity.isBooklessFleetingListen() -> null
+                else -> activity
+            }
         }
-    }
+    val finishedIn =
+        sittings
+            .filter { it.isRealListen }
+            .associate { sitting ->
+                sitting.parts
+                    .maxBy { [activity, _] -> activity.occurredAt }
+                    .first.id to sitting
+            }
+    return shown.withFinishesAboveTheirSittings(finishedIn)
+}
+
+/**
+ * Moves each finish directly above the sitting it ended. The credits rule finishes a book as the credits begin,
+ * but the sitting's row is stamped when its last span closes, after them, so by time alone "finished" reads
+ * below the listening that got there. A finish belongs to the sitting it falls in, the same window the server's
+ * `SittingReconciler` uses to mark a sitting as the one that finished the read. A finish already above its
+ * sitting, or belonging to none, keeps its place.
+ */
+private fun List<ActivityUiModel>.withFinishesAboveTheirSittings(
+    sittingsByShownRow: Map<String, Sitting<Pair<ActivityUiModel, ListenSpan>>>,
+): List<ActivityUiModel> {
+    val moved = mutableSetOf<String>()
+    val finishAbove: Map<String, ActivityUiModel> =
+        withIndex()
+            .mapNotNull { [index, row] ->
+                val sitting = sittingsByShownRow[row.id] ?: return@mapNotNull null
+                val finish =
+                    drop(index + 1).firstOrNull { later ->
+                        later.type == ActivityType.FINISHED_BOOK &&
+                            later.userId == row.userId &&
+                            later.bookId == row.bookId &&
+                            later.occurredAt in sitting.startedAtMs..(sitting.endedAtMs + RealListen.SITTING_GAP_MS)
+                    } ?: return@mapNotNull null
+                moved += finish.id
+                row.id to finish
+            }.toMap()
+    if (finishAbove.isEmpty()) return this
+    return flatMap { row -> if (row.id in moved) emptyList() else listOfNotNull(finishAbove[row.id], row) }
 }
 
 /** A listening row with no book has nothing to join, so it is judged alone: under a real listen, it is not news. */
