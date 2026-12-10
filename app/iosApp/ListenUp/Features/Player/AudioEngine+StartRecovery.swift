@@ -52,7 +52,7 @@ extension AudioEngine {
     /// The first time the book is known to be playing, say whether it took dropping the volume-boost stage.
     func notePlaying() {
         guard decodeRecovery.isSettled, gainBypass.notePlayed() else { return }
-        Log.warning("The book plays without the volume stage")
+        Log.warning("The book plays without the volume stage, output \(AudioOutput.current)")
     }
 
     /// Remember that a media-services reset killed the player, so the next `load` replaces it first.

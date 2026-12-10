@@ -63,6 +63,17 @@ struct GainStageBypassTests {
     }
 }
 
+@Suite("The audio output in a failure's log line")
+struct AudioOutputTests {
+    @Test func namesTheKindOfOutputAndItsRate() {
+        #expect(AudioOutput.describe(ports: [.bluetoothA2DP], sampleRate: 44_100) == "BluetoothA2DPOutput at 44100 Hz")
+    }
+
+    @Test func saysSoWhenThereIsNone() {
+        #expect(AudioOutput.describe(ports: [], sampleRate: 48_000) == "no output at 48000 Hz")
+    }
+}
+
 /// The real engine on a silent file, with the failure iOS reported on #1839 handed to it.
 @Suite("The engine starts without the volume stage", .serialized)
 struct AudioEngineStartRecoveryTests {

@@ -46,7 +46,9 @@ extension AudioEngine {
     /// still report: only an item in the live queue is acted on, and a rebuild takes the failed one out of it.
     func handleItemFailedToPlay(_ itemId: ObjectIdentifier, _ failure: PlaybackItemFailure) {
         guard let entry = queue.first(where: { ObjectIdentifier($0.item) == itemId }) else { return }
-        Log.error("AVPlayerItem failed to play: \(failure.logDescription) in segment \(entry.segmentIndex)")
+        Log.error(
+            "AVPlayerItem failed to play: \(failure.logDescription) in segment \(entry.segmentIndex), "
+                + "output \(AudioOutput.current)")
         noteMediaServicesReset(in: failure)
         if isLoading {
             settleStartVerdict(for: itemId, with: failure)

@@ -206,7 +206,9 @@ extension AudioEngine {
         _ itemId: ObjectIdentifier, errorMessage: String?, failure: PlaybackItemFailure
     ) {
         guard queue.contains(where: { ObjectIdentifier($0.item) == itemId }) else { return }
-        Log.error("AVPlayerItem failed: \(errorMessage ?? "unknown error") [\(failure.engineFailure)]")
+        Log.error(
+            "AVPlayerItem failed: \(errorMessage ?? "unknown error") [\(failure.engineFailure)], "
+                + "output \(AudioOutput.current)")
         noteMediaServicesReset(in: failure)
         if isLoading {
             settleStartVerdict(for: itemId, with: failure)
