@@ -52,6 +52,7 @@ internal class RotatingLogFile(
 
     /** Flushes and closes the live file; a later [append] reopens it. */
     fun close() {
+        // This is the log; a failed close has nowhere to be reported, and the next append reopens.
         val _ = runCatching { sink?.close() }
         sink = null
     }

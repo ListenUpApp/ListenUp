@@ -3,6 +3,7 @@ package com.calypsan.listenup.server.ratings
 import com.calypsan.listenup.api.dto.ContributorRole
 import com.calypsan.listenup.api.metadata.MetadataLocale
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.api.result.onFailure
 import com.calypsan.listenup.api.sync.BookSyncPayload
 import com.calypsan.listenup.api.sync.ExternalRatingSource
 import com.calypsan.listenup.core.BookId
@@ -117,16 +118,22 @@ open class ExternalRatingsFetcher(
             onSuccess = { result ->
                 when (result) {
                     is AppResult.Success -> {
-                        result.data?.let { meta ->
-                            val _ =
-                                ratings.recordFetch(
+                        val meta = result.data
+                        if (meta != null) {
+                            ratings
+                                .recordFetch(
                                     bookId = bookId.value,
                                     source = source.ratingSource,
                                     average = meta.average,
                                     count = meta.count,
                                     region = meta.region,
                                     fetchedAt = now,
-                                )
+                                ).onFailure { error ->
+                                    logger.warn {
+                                        "external rating: could not store ${source.ratingSource} for ${bookId.value} " +
+                                            "(${error.code})"
+                                    }
+                                }
                         }
                         // Success(null): a confident catalog miss — leave any existing row as it is, but
                         // the source did answer, so it counts toward health the same as a rating would.

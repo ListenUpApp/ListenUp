@@ -3,17 +3,18 @@ package com.calypsan.listenup.server.librarywrite
 import com.calypsan.listenup.api.error.LibraryWriteError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.failure
+import com.calypsan.listenup.api.result.onFailure
 import com.calypsan.listenup.server.io.deleteEntry
 import com.calypsan.listenup.server.io.deleteRecursively
 import com.calypsan.listenup.server.io.hashBytesSha256
 import com.calypsan.listenup.server.io.isSymlink
 import com.calypsan.listenup.server.io.isUnder
 import com.calypsan.listenup.server.logging.loggerFor
+import kotlin.uuid.Uuid
 import kotlinx.coroutines.CancellationException
 import kotlinx.io.buffered
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
-import kotlin.uuid.Uuid
 
 private val logger = loggerFor<LibraryWriteBroker>()
 
@@ -166,7 +167,11 @@ class LibraryWriteBroker(
      */
     suspend fun recoverJournal() {
         for (pending in journal.listPending()) {
-            val _ = applyFrom(pending.manifest, pending.doneFlags)
+            applyFrom(pending.manifest, pending.doneFlags).onFailure { error ->
+                logger.warn {
+                    "library write journal: a pending manifest still could not finish (${error.code}); retrying next boot"
+                }
+            }
         }
     }
 

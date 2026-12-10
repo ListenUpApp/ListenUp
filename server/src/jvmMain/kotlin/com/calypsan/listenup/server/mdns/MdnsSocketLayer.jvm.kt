@@ -1,5 +1,6 @@
 package com.calypsan.listenup.server.mdns
 
+import io.github.oshai.kotlinlogging.KotlinLogging
 import java.net.DatagramPacket
 import java.net.Inet4Address
 import java.net.InetAddress
@@ -8,6 +9,8 @@ import java.net.MulticastSocket
 import java.net.NetworkInterface
 import java.net.SocketException
 import java.net.StandardSocketOptions
+
+private val logger = KotlinLogging.logger("com.calypsan.listenup.server.mdns.MdnsSocketLayer")
 
 private const val GROUP = "224.0.0.251"
 private const val PORT = 5353
@@ -50,6 +53,7 @@ private fun multicastIpv4Interfaces(): List<NetworkInterface> =
 private fun bindMulticastSocket(nif: NetworkInterface): MulticastSocket =
     MulticastSocket(PORT).apply {
         reuseAddress = true
+        // SO_REUSEPORT is not on every platform; without it the socket still binds, just exclusively.
         val _ = runCatching { setOption(StandardSocketOptions.SO_REUSEPORT, true) }
         networkInterface = nif
         joinGroup(InetSocketAddress(InetAddress.getByName(GROUP), PORT), nif)
@@ -65,7 +69,9 @@ private class JvmMdnsSocket(
     override val interfaceName: String get() = nif.name
 
     override fun send(payload: ByteArray) {
-        val _ = runCatching { socket.send(DatagramPacket(payload, payload.size, group, PORT)) }
+        // A lost announcement is repeated on the next refresh; record it so a silent network shows up.
+        runCatching { socket.send(DatagramPacket(payload, payload.size, group, PORT)) }
+            .onFailure { e -> logger.debug(e) { "mDNS send on ${nif.name} failed" } }
     }
 
     override fun receive(): ByteArray? {
@@ -79,6 +85,7 @@ private class JvmMdnsSocket(
     }
 
     override fun leaveAndClose() {
+        // Leaving fails when the interface already went away; the close below releases it either way.
         val _ = runCatching { socket.leaveGroup(InetSocketAddress(group, PORT), nif) }
         socket.close()
     }

@@ -7,6 +7,7 @@ import com.calypsan.listenup.api.dto.auth.RegisterResult
 import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.api.notifications.NotificationEvent
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.api.result.onFailure
 import com.calypsan.listenup.server.api.DefaultAllBooksGrantIssuer
 import com.calypsan.listenup.server.db.UserRoleColumn
 import com.calypsan.listenup.server.db.UserStatusColumn
@@ -18,8 +19,8 @@ import com.calypsan.listenup.server.services.ActivityRecorder
 import com.calypsan.listenup.server.services.AdminUserRosterMaintainer
 import com.calypsan.listenup.server.services.PublicProfileMaintainer
 import com.calypsan.listenup.server.sync.ShelfRepository
-import kotlinx.coroutines.CancellationException
 import kotlin.uuid.Uuid
+import kotlinx.coroutines.CancellationException
 
 private val logger = loggerFor<AuthRegistrationSideEffects>()
 
@@ -124,7 +125,11 @@ internal class AuthRegistrationSideEffects(
     private suspend fun createStarterShelfBestEffort(userId: String) {
         if (shelfRepository == null) return
         try {
-            val _ = shelfRepository.createStarterShelf(userId)
+            shelfRepository.createStarterShelf(userId).onFailure { error ->
+                logger.warn {
+                    "starter shelf creation failed for user $userId (${error.code}) — registration still succeeds"
+                }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

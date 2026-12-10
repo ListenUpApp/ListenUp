@@ -1,12 +1,12 @@
 package com.calypsan.listenup.server
 
-import com.calypsan.listenup.server.util.runCatchingCancellable
 import com.calypsan.listenup.api.LibraryAdminService
 import com.calypsan.listenup.api.dto.auth.SessionId
 import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.api.dto.auth.UserRole
 import com.calypsan.listenup.api.event.ScanEvent
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.api.result.onFailure
 import com.calypsan.listenup.server.api.LibraryAdminServiceImpl
 import com.calypsan.listenup.server.auth.PrincipalProvider
 import com.calypsan.listenup.server.auth.UserPrincipal
@@ -25,14 +25,11 @@ import com.calypsan.listenup.server.ratings.triggerExternalRatingsBackfillOnScan
 import com.calypsan.listenup.server.scanner.RescanScheduler
 import com.calypsan.listenup.server.scanner.ScanOrchestrator
 import com.calypsan.listenup.server.scheduler.ActiveSessionCleanupTask
-import com.calypsan.listenup.server.transcode.TranscodeSessionEngine
-import com.calypsan.listenup.server.transcode.TranscoderAvailability
-import com.calypsan.listenup.server.transcode.TranscoderProvisioner
 import com.calypsan.listenup.server.scheduler.ExpiredPasswordResetCleanupTask
 import com.calypsan.listenup.server.scheduler.ExpiredSessionCleanupTask
 import com.calypsan.listenup.server.scheduler.ExternalRatingsSweepTask
-import com.calypsan.listenup.server.scheduler.MetadataCacheCleanupTask
 import com.calypsan.listenup.server.scheduler.MatchReceiptSweepTask
+import com.calypsan.listenup.server.scheduler.MetadataCacheCleanupTask
 import com.calypsan.listenup.server.scheduler.OrphanImageCleanupTask
 import com.calypsan.listenup.server.scheduler.SidecarRetryTask
 import com.calypsan.listenup.server.scheduler.StatsFreshnessSweepTask
@@ -41,6 +38,10 @@ import com.calypsan.listenup.server.services.FinishAnnouncementSweep
 import com.calypsan.listenup.server.services.LibraryFolderRepository
 import com.calypsan.listenup.server.services.LibraryRegistry
 import com.calypsan.listenup.server.sync.ChangeBus
+import com.calypsan.listenup.server.transcode.TranscodeSessionEngine
+import com.calypsan.listenup.server.transcode.TranscoderAvailability
+import com.calypsan.listenup.server.transcode.TranscoderProvisioner
+import com.calypsan.listenup.server.util.runCatchingCancellable
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationStopped
 import kotlin.time.Clock
@@ -342,7 +343,9 @@ internal suspend fun bootstrapLibraries(
         is AppResult.Success -> {
             scanOrchestrator.onLibraryAdded(lib.data)
             if (rescanOnStartup && lib.data.folders.isNotEmpty()) {
-                val _ = scanOrchestrator.scanLibraryAsync(lib.data.id)
+                scanOrchestrator.scanLibraryAsync(lib.data.id).onFailure { error ->
+                    logger.warn { "bootstrap: the startup rescan did not start (${error.code})" }
+                }
             }
         }
 
