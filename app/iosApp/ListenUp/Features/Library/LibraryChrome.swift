@@ -159,15 +159,15 @@ struct LibrarySortMenu: View {
             }
         } label: {
             if isFiltering {
-                // The fill is the label's own: a toolbar drops a button style set on a `Menu`. Accent-tinted only
-                // while it means something (HIG, Toolbars: "Reduce the use of toolbar backgrounds and tinted
-                // controls").
-                Label(String(localized: "library.filter_and_sort"), systemImage: "line.3.horizontal.decrease")
-                    .labelStyle(.iconOnly)
+                // The fill is the image's own: a toolbar drops a button style set on a `Menu`, and reduces a `Label`
+                // to its bare symbol. Accent-tinted only while it means something (HIG, Toolbars: "Reduce the use of
+                // toolbar backgrounds and tinted controls").
+                Image(systemName: "line.3.horizontal.decrease")
                     .font(.body.weight(.medium))
                     .foregroundStyle(Color.luOnTint)
                     .frame(width: 44, height: 44)
                     .glassEffect(.regular.tint(.luTint).interactive(), in: .circle)
+                    .accessibilityLabel(String(localized: "library.filter_and_sort"))
             } else if statusFilter != nil {
                 Label(String(localized: "library.filter_and_sort"), systemImage: "line.3.horizontal.decrease")
             } else {
