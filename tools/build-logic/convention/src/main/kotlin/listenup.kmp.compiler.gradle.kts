@@ -2,6 +2,7 @@ import com.calypsan.listenup.gradle.LISTENUP_FREE_COMPILER_ARGS
 import com.calypsan.listenup.gradle.LISTENUP_MAIN_ONLY_COMPILER_ARGS
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.ReturnValueCheckerMode
+import org.jetbrains.kotlin.gradle.plugin.getKotlinPluginVersion
 import org.jetbrains.kotlin.gradle.targets.js.ir.KotlinJsIrTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 
@@ -46,6 +47,18 @@ kotlin {
                     }
                 }
             }
+        }
+    }
+}
+
+// kotlin-test follows the compiler. Libraries bring it in at their own Kotlin (koin-test brings
+// 2.3.20), and on JS a klib older than the compiler's ABI fails the compile outright.
+val kotlinVersion = getKotlinPluginVersion()
+configurations.configureEach {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "org.jetbrains.kotlin" && requested.name.startsWith("kotlin-test")) {
+            useVersion(kotlinVersion)
+            because("kotlin-test must match the Kotlin compiler's ABI")
         }
     }
 }

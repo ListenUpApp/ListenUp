@@ -347,11 +347,11 @@ jobs:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
       # Combined pre-flight artifact checks + client/contract/build-logic JVM tests:
-      # - verifyStrings / verifyLicenses / verifySwiftStringKeys / JS klib compile
+      # - verifyStrings / verifyLicenses / verifySwiftStringKeys / JS main and test compiles
       # - :contract:jvmTest, :app:sharedLogic:jvmTest
       # - :tools:rpc-guard-ksp:test, :build-logic:convention:test, :build-logic:detekt-rules:test
       - name: Verify artifacts and run client + guard JVM tests
-        run: ./gradlew :app:sharedUI:verifyStrings :app:sharedUI:verifyLicenses :app:sharedUI:verifySwiftStringKeys :contract:compileKotlinJs :app:sharedLogic:compileKotlinJs :app:sharedLogic:compileCommonMainKotlinMetadata :contract:jvmTest :app:sharedLogic:jvmTest :tools:rpc-guard-ksp:test :build-logic:convention:test :build-logic:detekt-rules:test
+        run: ./gradlew :app:sharedUI:verifyStrings :app:sharedUI:verifyLicenses :app:sharedUI:verifySwiftStringKeys :contract:compileKotlinJs :app:sharedLogic:compileKotlinJs :contract:compileTestKotlinJs :app:sharedLogic:compileTestKotlinJs :app:sharedLogic:compileCommonMainKotlinMetadata :contract:jvmTest :app:sharedLogic:jvmTest :tools:rpc-guard-ksp:test :build-logic:convention:test :build-logic:detekt-rules:test
 
       # Generated-and-committed artifacts must match what this build regenerates. Room's
       # schemaDirectory points at the tracked app/sharedLogic/schemas/, so every KSP run rewrites
