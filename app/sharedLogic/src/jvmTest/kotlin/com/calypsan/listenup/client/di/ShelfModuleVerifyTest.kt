@@ -49,7 +49,7 @@ class ShelfModuleVerifyTest :
                         OfflineEditor::class,
                         AuthSession::class,
                         ImageStorage::class,
-                    ),
+                    ) + RPC_CHANNEL_INLINE_ARGUMENTS,
             )
         }
     })

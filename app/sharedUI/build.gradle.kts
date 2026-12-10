@@ -205,6 +205,7 @@ kotlin {
             implementation(libs.androidx.lifecycle.viewmodelCompose)
             implementation(libs.androidx.lifecycle.runtimeCompose)
             implementation(projects.app.sharedLogic)
+            implementation(projects.contract)
 
             // Navigation 3 (multiplatform)
             implementation(libs.navigation3.ui)

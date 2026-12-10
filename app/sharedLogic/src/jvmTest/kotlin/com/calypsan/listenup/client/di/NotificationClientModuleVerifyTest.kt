@@ -30,7 +30,7 @@ class NotificationClientModuleVerifyTest :
                         OfflineEditor::class,
                         ApiClientFactory::class,
                         ServerConfig::class,
-                    ),
+                    ) + RPC_CHANNEL_INLINE_ARGUMENTS,
             )
         }
     })

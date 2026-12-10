@@ -101,7 +101,11 @@ fun UploadBooksScreen(
         }
         when (val refused = uploadSelectionRefusal(candidates)) {
             null -> viewModel.onFilesPicked(candidates)
-            else -> refusal = refused
+
+            is UploadSelectionRefusal.TooManyFiles,
+            is UploadSelectionRefusal.TooLarge,
+            is UploadSelectionRefusal.FileTooLarge,
+            -> refusal = refused
         }
     }
 

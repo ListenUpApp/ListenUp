@@ -59,7 +59,6 @@ AppError
 AppError_SealedType
 AppNotification
 AppResult
-AppResult_SealedType
 AppStartupState
 AppStartupViewModel
 AppleDownloadService

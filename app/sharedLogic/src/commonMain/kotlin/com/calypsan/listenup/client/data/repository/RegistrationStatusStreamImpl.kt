@@ -57,7 +57,7 @@ internal class RegistrationStatusStreamImpl(
             // Never-stranded: an error, an unexpected empty completion, or a business RpcEvent.Error
             // (e.g. an unrecognised registration id) all fall back to Pending rather than throwing —
             // this is the reliable pull the ViewModel's poll and "Check Status" action lean on.
-            else -> StreamedRegistrationStatus.Pending
+            null, is RpcEvent.Error, RpcEvent.Complete -> StreamedRegistrationStatus.Pending
         }
 }
 

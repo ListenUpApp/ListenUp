@@ -64,7 +64,7 @@ object SwiftExportGluePatcher {
 
     /** Applies every transform to each `.kt` under [filesRoot]; returns the total reverse bridges dropped. */
     fun patchGlue(filesRoot: File): Int {
-        if (!filesRoot.isDirectory) return 0
+        check(filesRoot.isDirectory) { "Swift Export glue patcher: no generated glue at $filesRoot. Its layout moved." }
         var total = 0
         filesRoot.walkTopDown().filter { it.isFile && it.extension == "kt" }.forEach { file ->
             val outcome = dropAmbiguousReverseBridges(file.readText())

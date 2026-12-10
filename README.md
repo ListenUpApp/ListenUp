@@ -190,7 +190,7 @@ ListenUp follows **MVVM** with offline-first data flow and a clean separation be
 
 | Layer | Technology                                                                                    |
 |-------|-----------------------------------------------------------------------------------------------|
-| Language | [Kotlin 2.4](https://kotlinlang.org/) (Multiplatform)                                         |
+| Language | [Kotlin 2.5](https://kotlinlang.org/) (Multiplatform)                                         |
 | UI | [Compose Multiplatform](https://www.jetbrains.com/compose-multiplatform/), Material 3, Navigation 3 |
 | DI | [Koin](https://insert-koin.io/)                                                               |
 | Networking | [Ktor](https://ktor.io/) + [kotlinx.rpc](https://github.com/Kotlin/kotlinx-rpc)               |

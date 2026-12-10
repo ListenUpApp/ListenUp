@@ -60,7 +60,7 @@ class SeriesModuleVerifyTest :
                         ServerConfig::class,
                         BookRepository::class,
                         InboxRepository::class,
-                    ),
+                    ) + RPC_CHANNEL_INLINE_ARGUMENTS,
             )
         }
     })

@@ -142,7 +142,7 @@ class HardcoverMetadataSource(
                     .take(MAX_GENRES)
                     .map { GenreMeta(it.name, GenreKind.GENRE) }
                     .toList()
-                    .ifEmpty { null }
+                    .takeIf { it.isNotEmpty() }
             }
         }
 
@@ -302,7 +302,11 @@ class HardcoverMetadataSource(
                 if (resolution is HardcoverResolution.Book) Resolved.Found(resolution.hcBookId) else Resolved.NoBook
             }
 
-            else -> {
+            HardcoverCall.Unauthorized,
+            is HardcoverCall.MissingScope,
+            is HardcoverCall.Throttled,
+            is HardcoverCall.Failed,
+            -> {
                 Resolved.Failed(answer)
             }
         }

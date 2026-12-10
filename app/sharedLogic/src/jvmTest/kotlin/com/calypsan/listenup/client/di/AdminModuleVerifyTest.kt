@@ -28,7 +28,7 @@ class AdminModuleVerifyTest :
                         ErrorBus::class,
                         ApiClientFactory::class,
                         ServerConfig::class,
-                    ),
+                    ) + RPC_CHANNEL_INLINE_ARGUMENTS,
             )
         }
     })

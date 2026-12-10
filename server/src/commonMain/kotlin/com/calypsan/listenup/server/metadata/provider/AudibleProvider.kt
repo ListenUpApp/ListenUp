@@ -216,10 +216,8 @@ internal class AudibleProvider(
         query: String,
         locale: MetadataLocale,
     ) = SearchParams(keywords = query).let { params ->
-        when (val region = AudibleRegion.fromCodeOrNull(locale.region)) {
-            null -> metadataService.searchWithFallback(params)
-            else -> metadataService.search(region, params)
-        }
+        val region = AudibleRegion.fromCodeOrNull(locale.region)
+        if (region == null) metadataService.searchWithFallback(params) else metadataService.search(region, params)
     }
 
     /** Resolves an ASIN-keyed lookup's region, falling back to [defaultRegion] for unknown locales. */

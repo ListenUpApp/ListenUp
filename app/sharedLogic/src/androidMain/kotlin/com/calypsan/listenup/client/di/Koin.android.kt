@@ -2,6 +2,8 @@ package com.calypsan.listenup.client.di
 
 import com.calypsan.listenup.client.domain.repository.LocalNetworkAccess
 import com.calypsan.listenup.client.data.repository.AndroidLocalNetworkAccess
+import com.calypsan.listenup.client.data.repository.AndroidLocalNetworkFacts
+import com.calypsan.listenup.client.data.repository.LocalNetworkFacts
 import com.calypsan.listenup.client.data.discovery.NsdDiscoveryService
 import com.calypsan.listenup.client.data.discovery.ServerDiscoveryService
 import com.calypsan.listenup.client.playback.PlaybackControllerActivator
@@ -64,7 +66,8 @@ fun Koin.activatePlaybackController() {
 internal actual val platformDiscoveryModule: Module =
     module {
         single { NsdDiscoveryService(context = get()) } bind ServerDiscoveryService::class
-        single { AndroidLocalNetworkAccess(context = get()) } bind LocalNetworkAccess::class
+        single<LocalNetworkFacts> { AndroidLocalNetworkFacts(context = get()) }
+        single { AndroidLocalNetworkAccess(facts = get()) } bind LocalNetworkAccess::class
     }
 
 /**

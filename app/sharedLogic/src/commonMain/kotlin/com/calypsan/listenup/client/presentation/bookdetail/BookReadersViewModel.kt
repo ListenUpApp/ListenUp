@@ -103,7 +103,7 @@ sealed interface BookReadersUiState {
 @OptIn(ExperimentalCoroutinesApi::class)
 class BookReadersViewModel(
     repo: BookReadersRepository,
-    private val bookId: String,
+    bookId: String,
     loadedBooks: LoadedBookRepository,
     bookRepository: BookRepository,
     activeSessions: ActiveSessionRepository,

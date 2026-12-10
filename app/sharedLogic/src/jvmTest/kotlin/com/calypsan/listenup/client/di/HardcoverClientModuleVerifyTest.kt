@@ -24,7 +24,7 @@ class HardcoverClientModuleVerifyTest :
                     listOf(
                         ApiClientFactory::class,
                         ServerConfig::class,
-                    ),
+                    ) + RPC_CHANNEL_INLINE_ARGUMENTS,
             )
         }
     })

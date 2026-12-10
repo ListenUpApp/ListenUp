@@ -116,7 +116,11 @@ private fun decidingFailureOf(sources: List<SourceStatus>): FindFailure? {
             FindFailure.RateLimited(deciding.source, latest.toInt().coerceAtLeast(0))
         }
 
-        else -> {
+        is SourceStatus.Failed,
+        is SourceStatus.Answered,
+        is SourceStatus.NotFoundInStore,
+        is SourceStatus.Unavailable,
+        -> {
             FindFailure.SourceFailed(deciding.source)
         }
     }

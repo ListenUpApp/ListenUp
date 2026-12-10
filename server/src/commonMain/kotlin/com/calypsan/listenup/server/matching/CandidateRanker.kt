@@ -123,9 +123,10 @@ internal object CandidateRanker {
                 differ += MatchReason.DifferentNarrators
             }
         }
-        when (val length = lengthReason(subject.durationMs, candidate.durationMs)) {
-            null -> differ += MatchReason.LengthUnknown
-            is MatchReason.LengthDiffers -> differ += length
+        val length = lengthReason(subject.durationMs, candidate.durationMs)
+        when {
+            length == null -> differ += MatchReason.LengthUnknown
+            length is MatchReason.LengthDiffers -> differ += length
             else -> agree += length
         }
         chapterReason(subject.chapterCount, candidate.chapterCount)?.let {

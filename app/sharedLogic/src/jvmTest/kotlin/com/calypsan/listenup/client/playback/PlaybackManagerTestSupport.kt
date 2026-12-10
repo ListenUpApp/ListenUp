@@ -71,7 +71,6 @@ fun defaultPositionRepository(): PlaybackPositionRepository {
  */
 fun testPlaybackPrepareRepository(
     vararg audioFileIds: String,
-    bookId: String = "book-1",
     hlsUrls: Map<String, String> = emptyMap(),
 ): PlaybackPrepareRepository =
     object : PlaybackPrepareRepository {

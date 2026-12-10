@@ -41,7 +41,13 @@ internal class HardcoverPeople(
                 steps += PersonStep.NAME
                 when (val answer = read { token -> graphQl.searchPeople(token, name) }) {
                     is HardcoverCall.Ok -> answer.value
-                    else -> return failure(answer)
+
+                    null,
+                    HardcoverCall.Unauthorized,
+                    is HardcoverCall.MissingScope,
+                    is HardcoverCall.Throttled,
+                    is HardcoverCall.Failed,
+                    -> return failure(answer)
                 }
             }
         val asins = lookup.books.mapNotNull { it.asin }.distinct()
@@ -64,7 +70,13 @@ internal class HardcoverPeople(
                     }
             ) {
                 is HardcoverCall.Ok -> answer.value
-                else -> return failure(answer)
+
+                null,
+                HardcoverCall.Unauthorized,
+                is HardcoverCall.MissingScope,
+                is HardcoverCall.Throttled,
+                is HardcoverCall.Failed,
+                -> return failure(answer)
             }
         val found = people(lookup = lookup, linked = linked, hits = hits, details = details)
         return AppResult.Success(PersonAnswer(found, steps))

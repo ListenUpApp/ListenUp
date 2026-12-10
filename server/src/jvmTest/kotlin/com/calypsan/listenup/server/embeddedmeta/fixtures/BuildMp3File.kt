@@ -20,7 +20,7 @@ import kotlinx.io.readByteArray
  */
 internal fun buildMp3File(block: Mp3Builder.() -> Unit): ByteArray = Mp3Builder().apply(block).build()
 
-internal class Mp3Builder internal constructor() {
+internal class Mp3Builder {
     private val out = Buffer()
 
     /** Emit an ID3v2.3 or ID3v2.4 tag containing the frames declared in [frames]. */
@@ -376,7 +376,7 @@ internal fun writeSyncSafeInt(
  * the ID3v2 spec: `0x00`=ISO-8859-1, `0x01`=UTF-16 with BOM, `0x02`=UTF-16BE
  * (v2.4 only), `0x03`=UTF-8 (v2.4 only). Default is `0x03` (UTF-8).
  */
-internal class Id3v2FrameSet internal constructor(
+internal class Id3v2FrameSet(
     private val version: Int,
 ) {
     private val frames = mutableListOf<Pair<String, ByteArray>>()

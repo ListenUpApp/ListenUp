@@ -72,7 +72,7 @@ class BookModuleVerifyTest :
                         ImageStagingRepository::class,
                         PendingImageUploads::class,
                         SyncDomainHandler::class,
-                    ),
+                    ) + RPC_CHANNEL_INLINE_ARGUMENTS,
             )
         }
     })

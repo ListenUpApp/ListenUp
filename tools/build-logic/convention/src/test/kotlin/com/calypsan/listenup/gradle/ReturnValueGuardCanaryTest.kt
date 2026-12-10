@@ -15,9 +15,9 @@ import kotlin.test.assertTrue
  * Canary for the AppResult must-use compiler guard.
  *
  * Compiles a fixture with the REAL ListenUpCompilerArgs constants and asserts the
- * RETURN_VALUE_NOT_USED diagnostic fires as an error. If a Kotlin bump renames or
- * drops `-Xreturn-value-checker` / `-Xwarning-level` (unknown -X flags are
- * warnings, not errors — the guard would disarm SILENTLY), this test goes red.
+ * RETURN_VALUE_NOT_USED diagnostic fires as an error. If a Kotlin bump turns the checker
+ * off by default, or renames or drops `-Xwarning-level` (unknown -X flags are warnings,
+ * not errors — the guard would disarm SILENTLY), this test goes red.
  */
 class ReturnValueGuardCanaryTest {
     // A @MustUseReturnValues scope with a deliberately dropped return value —
@@ -69,15 +69,13 @@ class ReturnValueGuardCanaryTest {
     }
 
     @Test
-    fun `no checker flag - the must-use annotation is rejected - proves the checker arg is load-bearing`() {
-        // On Kotlin 2.4.0 `@MustUseReturnValues` cannot be used while the return-value
-        // checker is disabled: the compiler HARD-ERRORS with
-        // IGNORABILITY_ANNOTATIONS_WITH_CHECKER_DISABLED. So `-Xreturn-value-checker=check`
-        // is load-bearing — without it the repo's must-use scopes wouldn't even compile,
-        // let alone enforce. If a future Kotlin makes the checker default-on, this flips
-        // to a non-error and becomes the signal that the flag may be removable.
+    fun `no flags at all - the checker is on by default and only warns`() {
+        // Kotlin 2.5.0 turned the return-value checker on by default in `check` mode, which is why
+        // `-Xreturn-value-checker=check` is gone from ListenUpCompilerArgs. If a future Kotlin turns it
+        // off again, this fails, and `@MustUseReturnValues` scopes would stop being checked: put the
+        // flag back.
         val result = compileWith(emptyList())
-        assertEquals(KotlinCompilation.ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
-        assertTrue("IGNORABILITY_ANNOTATIONS_WITH_CHECKER_DISABLED" in result.messages, result.messages)
+        assertEquals(KotlinCompilation.ExitCode.OK, result.exitCode, result.messages)
+        assertTrue("RETURN_VALUE_NOT_USED" in result.messages, result.messages)
     }
 }

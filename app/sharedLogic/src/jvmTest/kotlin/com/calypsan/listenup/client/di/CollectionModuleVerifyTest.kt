@@ -46,7 +46,7 @@ class CollectionModuleVerifyTest :
                         UserRepository::class,
                         TransactionRunner::class,
                         com.calypsan.listenup.client.data.remote.RpcAuthRecovery::class,
-                    ),
+                    ) + RPC_CHANNEL_INLINE_ARGUMENTS,
             )
         }
     })

@@ -103,7 +103,7 @@ internal interface RpcDispatch<S : Any> : RemoteCache {
  *   bounded by a timeout.
  * - [invalidate] joins the [RpcCacheInvalidator] sweep via [RemoteCache].
  */
-internal class RpcChannel<S : Any> internal constructor(
+internal class RpcChannel<S : Any>(
     private val dispatch: RpcDispatch<S>,
     private val policy: RpcPolicy,
     // Reachability-evidence sink: every unary outcome on every channel is classified into

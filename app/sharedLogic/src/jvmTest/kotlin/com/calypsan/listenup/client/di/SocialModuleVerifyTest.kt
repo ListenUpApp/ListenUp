@@ -52,7 +52,7 @@ class SocialModuleVerifyTest :
                         PlaybackPositionRepository::class,
                         ApiClientFactory::class,
                         ServerConfig::class,
-                    ),
+                    ) + RPC_CHANNEL_INLINE_ARGUMENTS,
             )
         }
     })

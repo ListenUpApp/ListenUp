@@ -42,30 +42,27 @@ kotlin {
         }
     }
 
-    // iOS targets
-    listOf(
-        iosArm64(),
-        iosSimulatorArm64(),
-    ).forEach { iosTarget ->
-        iosTarget.binaries.framework {
-            baseName = "Shared"
-            isStatic = true
-            binaryOption("bundleId", "com.calypsan.listenup.shared")
-
-            export(projects.contract)
-        }
-    }
+    // iOS targets. Swift Export builds its own static library, so no Objective-C framework is declared.
+    iosArm64()
+    iosSimulatorArm64()
 
     applyDefaultHierarchyTemplate()
 
-    // Native Swift Export — the shipping iOS interop surface (SKIE is gone). The Xcode build
-    // phase drives `embedSwiftExportForXcode`; a post-generation patcher (further down) makes the
-    // output idiomatic. `flattenPackage` requests the short package prefix; where Kotlin 2.4.20
-    // doesn't actually collapse it, the patcher's typealias layer does.
-    @OptIn(org.jetbrains.kotlin.gradle.swiftexport.ExperimentalSwiftExportDsl::class)
-    swiftExport {
-        moduleName = "Shared"
-        flattenPackage = "com.calypsan.listenup"
+    // Native Swift Export — the shipping iOS interop surface. The Xcode build phase drives
+    // `embedSwiftExportForXcode`, which `xcodeIntegration` registers; a post-generation patcher (further
+    // down) makes the output idiomatic. `:contract` is exported in full because it is an `api` dependency
+    // of commonMain. `rootPackage` requests the short package prefix; where Swift Export doesn't actually
+    // collapse it, the patcher's typealias layer does.
+    export {
+        @OptIn(org.jetbrains.kotlin.gradle.swiftexport.ExperimentalSwiftExportDsl::class)
+        swift {
+            moduleName = "Shared"
+            rootPackage = "com.calypsan.listenup"
+            xcodeIntegration {
+                // Keeps the Swift module name every `import ListenupContract` uses. 2.5.0 would call it `Contract`.
+                configure(projects.contract) { moduleName = "ListenupContract" }
+            }
+        }
     }
 
     // Opt-ins required for the Swift Export bridge to compile the generated Kotlin glue.
@@ -91,7 +88,10 @@ kotlin {
         val appleMain = getByName("appleMain")
 
         commonMain.dependencies {
-            api(projects.contract)
+            // `implementation`, not `api`: Swift Export ships an `api` dependency whole, but an
+            // `implementation` one only as far as Shared's public API reaches it, which keeps the Swift
+            // surface to what client UI uses. Consumers that name contract types depend on it themselves.
+            implementation(projects.contract)
             implementation(libs.ktor.client.core)
             implementation(libs.ktor.client.content.negotiation)
             implementation(libs.ktor.serialization.json)
@@ -437,20 +437,39 @@ tasks.matching { it.name.endsWith("GenerateSPMPackage") }.configureEach {
 // `ViewModel.addCloseable` the final two-argument one — and the link dies in codegen with
 // `is not found in vtable`. The only seam is between generation and `compileSwiftExportMain`,
 // which is this task's `doLast`; no Swift references the dropped pair.
-// Only the per-target generators (`iosArm64ReleaseSwiftExport`, `iosSimulatorArm64DebugSwiftExport`, …);
+// Only the per-target generators (`iosArm64SwiftExport`, `iosSimulatorArm64SwiftExport`);
 // KGP also registers `check…ForEmbedSwiftExport`, which shares the suffix and has no glue dir.
-val swiftExportGenerator = Regex("""^(\w+?)(Debug|Release)SwiftExport$""")
+val swiftExportGenerator = Regex("""^(ios\w+?)SwiftExport$""")
 tasks.matching { swiftExportGenerator.matches(it.name) }.configureEach {
     notCompatibleWithConfigurationCache(
         "Swift export (Alpha) glue generation and its post-gen codegen-bug patch are not configuration-cache compatible.",
     )
-    val (targetName, configName) = swiftExportGenerator.matchEntire(name)!!.destructured
-    val glueDir = project.layout.buildDirectory.dir("SwiftExport/$targetName/$configName/files")
+    val (targetName) = swiftExportGenerator.matchEntire(name)!!.destructured
+    val glueDir = project.layout.buildDirectory.dir("SwiftExport/$targetName/files")
     doLast {
         val dropped =
             com.calypsan.listenup.gradle.SwiftExportGluePatcher
                 .patchGlue(glueDir.get().asFile)
+        // Kotlin 2.5.0 still emits the overloaded `ViewModel.addCloseable` reverse bridge. If a release stops
+        // emitting it, this fails so the patcher can be retired rather than linger as dead code.
+        check(dropped > 0) {
+            "Swift Export glue patcher dropped no reverse bridges. If Swift Export no longer emits ambiguous ones, " +
+                "delete SwiftExportGluePatcher and this wiring."
+        }
         logger.lifecycle("Swift export glue patcher: dropped $dropped ambiguous reverse bridge(s)")
+    }
+}
+
+// The glue patch above hangs off generator tasks found by name. 2.5.0 renamed them and the patch stopped
+// running without a sound; this makes a future rename fail the build instead.
+gradle.taskGraph.whenReady {
+    val packaging =
+        allTasks.any {
+            it.project == project && (it.name == "embedSwiftExportForXcode" || it.name.endsWith("GenerateSPMPackage"))
+        }
+    val generators = allTasks.count { it.project == project && swiftExportGenerator.matches(it.name) }
+    check(!packaging || generators > 0) {
+        "Swift Export glue patcher matched no generator task in this build: the task names changed. Update `swiftExportGenerator`."
     }
 }
 

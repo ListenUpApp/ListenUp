@@ -60,7 +60,7 @@ class AuthModuleVerifyTest :
                         LibraryResetHelper::class,
                         com.calypsan.listenup.client.data.remote.RpcCacheInvalidator::class,
                         kotlinx.coroutines.CoroutineScope::class,
-                    ),
+                    ) + RPC_CHANNEL_INLINE_ARGUMENTS,
             )
         }
     })

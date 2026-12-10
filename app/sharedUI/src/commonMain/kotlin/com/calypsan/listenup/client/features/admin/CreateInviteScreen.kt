@@ -193,7 +193,7 @@ fun CreateInviteScreen(
                         )
                     }
 
-                    else -> {
+                    CreateInviteStatus.Idle, CreateInviteStatus.Submitting, is CreateInviteStatus.Error -> {
                         CreateInviteForm(
                             status = status,
                             onSubmit = viewModel::createInvite,

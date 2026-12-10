@@ -808,9 +808,16 @@ object SwiftExportSourcePatcher {
     private fun sharedSwiftFile(root: File): File? =
         root.walkTopDown().firstOrNull { it.name == "Shared.swift" && it.parentFile.name == "Shared" }
 
-    /** The `Shared.swift` + `ListenupContract.swift` module roots the harvest passes read. */
+    /**
+     * The `Shared.swift` + `ListenupContract.swift` module roots the harvest passes read. Both must exist:
+     * a module that silently went missing (Kotlin 2.5.0 renamed `:contract`'s Swift module) would leave
+     * its types without aliases while the build stayed green.
+     */
     private fun moduleSourceFiles(root: File): List<File> =
-        listOf("Shared", "ListenupContract").mapNotNull { module ->
+        listOf("Shared", "ListenupContract").map { module ->
             root.walkTopDown().firstOrNull { it.name == "$module.swift" && it.parentFile.name == module }
+                ?: error(
+                    "Swift Export patcher: no $module/$module.swift under $root. The Swift module was renamed or not exported.",
+                )
         }
 }
