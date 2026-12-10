@@ -158,7 +158,10 @@ extension AudioEngine {
         statusObservation = item.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
             guard let self else { return }
             let status = item.status
-            let errorMessage = item.error?.localizedDescription
+            // The causes beneath AVFoundation's error, for the log: the top error is often a generic one.
+            let errorMessage = item.error.map { error in
+                ErrorCauses.detail(of: error).map { "\(error.localizedDescription) [\($0)]" } ?? error.localizedDescription
+            }
             // Typed from the NSError domain/code — the localized text alone rarely names the cause
             // (ATS, TLS trust, HTTP status); the failure's detail carries both for the log.
             let failure = AudioEngine.failure(for: item.error as NSError?)

@@ -75,11 +75,12 @@ nonisolated enum Log {
     }
 
     /// The text a call writes to the log file: the message, the error as its type and description
-    /// (a localized description alone rarely says which framework failed), then the detail.
+    /// (a localized description alone rarely says which framework failed) and its causes, then the detail.
     static func fileLine(_ message: String, detail: String?, error: Error? = nil) -> String {
         var line = message
         if let error {
             line += ": \(String(reflecting: type(of: error))): \(error.localizedDescription)"
+            if let causes = ErrorCauses.detail(of: error) { line += " [\(causes)]" }
         }
         if let detail {
             line += " — \(detail)"

@@ -18,6 +18,8 @@ nonisolated enum AudioSessionEvent: Sendable {
     /// Every route change may move the AirPlay device the status slot names; `lostOutput` says the device the book
     /// was playing on went away.
     case routeChanged(lostOutput: Bool)
+    /// The system's media services stopped; a reset follows when they are back. Logged, since nothing can play meanwhile.
+    case mediaServicesLost
     /// The system restarted its media services: every audio object the app held is dead.
     case mediaServicesReset
 
@@ -25,6 +27,7 @@ nonisolated enum AudioSessionEvent: Sendable {
     static let observedNames = [
         AVAudioSession.interruptionNotification,
         AVAudioSession.routeChangeNotification,
+        AVAudioSession.mediaServicesWereLostNotification,
         AVAudioSession.mediaServicesWereResetNotification
     ]
 
@@ -40,6 +43,8 @@ nonisolated enum AudioSessionEvent: Sendable {
             let reason = (note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt)
                 .flatMap(AVAudioSession.RouteChangeReason.init(rawValue:))
             self = .routeChanged(lostOutput: reason.map(RouteChangePolicy.shouldPause(reason:)) ?? false)
+        case AVAudioSession.mediaServicesWereLostNotification:
+            self = .mediaServicesLost
         case AVAudioSession.mediaServicesWereResetNotification:
             self = .mediaServicesReset
         default:
@@ -78,7 +83,10 @@ extension PlayerCoordinator {
             let outputs = AVAudioSession.sharedInstance().currentRoute.outputs
             facts.route(outputs.first { $0.portType == .airPlay }?.portName)
             if lostOutput { steps.yield(.routeLost) }
+        case .mediaServicesLost:
+            Log.warning("iOS lost its media services; nothing can play until they are reset")
         case .mediaServicesReset:
+            Log.warning("iOS reset its media services; rebuilding the player")
             steps.yield(.mediaServicesReset)
         }
     }
