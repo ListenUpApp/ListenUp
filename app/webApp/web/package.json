@@ -16,7 +16,7 @@
   "dependencies": {
     "@js-joda/core": "^6.3.2",
     "@sqlite.org/sqlite-wasm": "3.54.1-build1",
-    "hls.js": "1.7.4",
+    "hls.js": "1.7.5",
     "ws": "^8.23.1"
   },
   "devDependencies": {

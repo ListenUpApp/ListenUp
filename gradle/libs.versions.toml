@@ -43,7 +43,7 @@ compose-material3 = "1.13.0"
 kotlin = "2.5.0"
 # Held at the KSP that kctfork is built against: a newer one fails the rpc-guard-ksp tests with a
 # NoSuchMethodError inside KSP (kctfork 0.16.0 embeds KSP 2.3.14). Bump the two together.
-ksp = "2.3.14"
+ksp = "2.3.15"
 mokkery = "3.7.0" # compiler plugin: part of the Kotlin upgrade UNIT
 ktor = "3.6.2"
 # Test-only (server jvmTest), ahead of ktor-server-auth-jwt 3.6.1's java-jwt 4.6.0: 4.6.2 brings
