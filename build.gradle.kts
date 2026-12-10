@@ -297,6 +297,9 @@ tasks.register("verifyLocal") {
         // with a regex that stops at the first closing paren.
         ":contract:compileKotlinJs",
         ":app:sharedLogic:compileKotlinJs",
+        // Their JS test compiles too: no lane runs those tests, so nothing else would notice them break.
+        ":contract:compileTestKotlinJs",
+        ":app:sharedLogic:compileTestKotlinJs",
         ":contract:jvmTest",
         ":app:sharedLogic:jvmTest",
         ":app:sharedLogic:testAndroidHostTest",
