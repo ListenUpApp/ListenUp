@@ -75,11 +75,12 @@ object SwiftExportSourcePatcher {
         if (sharedContent.contains(FLAT_TYPEALIAS_MARKER)) return PatchOutcome(sharedContent, 0)
         val builder = StringBuilder("\n$FLAT_TYPEALIAS_MARKER\n")
         var count = 0
-        for ((name, namespaces) in packageLevelTypes(sourceContents).toSortedMap()) {
+        for ((name, docsByNamespace) in packageLevelTypes(sourceContents).toSortedMap()) {
             // `Companion` is every class's nested object; a leading underscore marks generator
             // plumbing (Kotlin 2.4.20's `public protocol __<Name>` sealed markers). Neither is API.
             if (name == "Companion" || name.startsWith("_")) continue
-            val namespace = preferredNamespace(namespaces) ?: continue
+            val namespace = preferredNamespace(docsByNamespace.keys) ?: continue
+            docsByNamespace.getValue(namespace).forEach { builder.append(it).append('\n') }
             builder.append("public typealias $name = ExportedKotlinPackages.$namespace.$name\n")
             count++
         }
@@ -111,21 +112,22 @@ object SwiftExportSourcePatcher {
      */
     internal fun ambiguousFlatNames(sourceContents: List<String>): List<String> =
         packageLevelTypes(sourceContents)
-            .filter { (name, namespaces) ->
-                name != "Companion" && !name.startsWith("_") && preferredNamespace(namespaces) == null
+            .filter { (name, docsByNamespace) ->
+                name != "Companion" && !name.startsWith("_") && preferredNamespace(docsByNamespace.keys) == null
             }.keys
             .sorted()
 
     /**
-     * Type name -> every package it is declared DIRECTLY in. Only depth 1 of a package extension
-     * counts — a sealed subtype or any other type nested inside a parent type (depth > 1) would get
-     * a flat path that is wrong.
+     * Type name -> every package it is declared DIRECTLY in -> the doc comment above that declaration.
+     * Only depth 1 of a package extension counts — a sealed subtype or any other type nested inside a
+     * parent type (depth > 1) would get a flat path that is wrong.
      */
-    private fun packageLevelTypes(sourceContents: List<String>): Map<String, Set<String>> {
-        val packagesByName = HashMap<String, MutableSet<String>>()
+    private fun packageLevelTypes(sourceContents: List<String>): Map<String, Map<String, List<String>>> {
+        val docsByNamespaceByName = HashMap<String, MutableMap<String, List<String>>>()
         for (fileContent in sourceContents) {
             var packageNamespace: String? = null
             var depth = 0
+            val doc = DocCollector()
             for (line in fileContent.lineSequence()) {
                 val namespace = packageNamespace
                 if (namespace == null) {
@@ -133,13 +135,38 @@ object SwiftExportSourcePatcher {
                     continue
                 }
                 if (depth == 1) {
-                    typeRe.find(line)?.let { packagesByName.getOrPut(it.groupValues[1]) { HashSet() }.add(namespace) }
+                    val type = typeRe.find(line)
+                    if (type != null) {
+                        docsByNamespaceByName.getOrPut(type.groupValues[1]) { HashMap() }[namespace] = doc.lines
+                    }
+                    doc.observe(line)
                 }
                 depth += braceDelta(line)
                 if (depth <= 0) packageNamespace = null
             }
         }
-        return packagesByName
+        return docsByNamespaceByName
+    }
+
+    /**
+     * The `///` comment that ends on the line before the current one: Swift Export carries a
+     * declaration's KDoc over this way, so an alias can carry it too. Attributes between the comment
+     * and its declaration keep it; any other line ends it.
+     */
+    private class DocCollector {
+        var lines: List<String> = emptyList()
+            private set
+        private var pending = mutableListOf<String>()
+
+        fun observe(line: String) {
+            val trimmed = line.trimStart()
+            when {
+                trimmed.startsWith("///") -> pending += trimmed
+                trimmed.startsWith("@") -> Unit
+                else -> pending = mutableListOf()
+            }
+            lines = pending.toList()
+        }
     }
 
     /**
@@ -172,19 +199,32 @@ object SwiftExportSourcePatcher {
      */
     internal fun harvestSealedSubtypes(
         sourceContents: List<String>,
-    ): LinkedHashMap<SealedParent, MutableList<Pair<String, String>>> {
-        val sealedTypes = LinkedHashMap<SealedParent, MutableList<Pair<String, String>>>()
+    ): LinkedHashMap<SealedParent, MutableList<SealedSubtype>> {
+        val sealedTypes = LinkedHashMap<SealedParent, MutableList<SealedSubtype>>()
         for (fileContent in sourceContents) {
+            val doc = DocCollector()
             for (line in fileContent.lineSequence()) {
-                val m = subtypeRe.find(line) ?: continue
-                val (className, path, parent) = m.destructured
-                val subtype = className.substringAfterLast("_${parent}_")
-                if (subtype.isBlank() || subtype == className) continue
-                sealedTypes.getOrPut(SealedParent(path, parent)) { mutableListOf() }.add(subtype to className)
+                val m = subtypeRe.find(line)
+                if (m != null) {
+                    val (className, path, parent) = m.destructured
+                    val subtype = className.substringAfterLast("_${parent}_")
+                    if (subtype.isNotBlank() && subtype != className) {
+                        sealedTypes.getOrPut(SealedParent(path, parent)) { mutableListOf() } +=
+                            SealedSubtype(subtype, className, doc.lines)
+                    }
+                }
+                doc.observe(line)
             }
         }
         return sealedTypes
     }
+
+    /** One harvested sealed subtype: its short [name], the generated [className], and its [doc] comment. */
+    internal data class SealedSubtype(
+        val name: String,
+        val className: String,
+        val doc: List<String>,
+    )
 
     /**
      * Flat aliases for sealed subtypes, appended onto the generated `Shared.swift`:
@@ -211,9 +251,12 @@ object SwiftExportSourcePatcher {
         val builder = StringBuilder("\n$SEALED_ALIAS_MARKER\n")
         val emittedAlias = HashSet<String>()
         for ((parent, subtypes) in sealedTypes) {
-            for ((subtype, className) in subtypes) {
-                val alias = "${parent.name}$subtype"
-                if (emittedAlias.add(alias)) builder.append("public typealias $alias = $className\n")
+            for (subtype in subtypes) {
+                val alias = "${parent.name}${subtype.name}"
+                if (emittedAlias.add(alias)) {
+                    subtype.doc.forEach { builder.append(it).append('\n') }
+                    builder.append("public typealias $alias = ${subtype.className}\n")
+                }
             }
         }
         return PatchOutcome(sharedContent + builder.toString(), sealedTypes.size)

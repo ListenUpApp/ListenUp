@@ -66,6 +66,48 @@ class SwiftExportSourcePatcherTest {
         assertFalse(out.contains("typealias __Book"), "underscore-prefixed generator internals are excluded")
     }
 
+    // ---- documentation carried onto the aliases ---------------------------------------------------
+
+    @Test
+    fun `a flat alias carries its type's doc comment so Quick Help works through the short name`() {
+        val out = SwiftExportSourcePatcher.appendFlatTypealiases("", listOf(fixture("documented-types.swift"))).content
+
+        assertTrue(
+            out.contains(
+                """
+                /// A book in the library.
+                ///
+                /// Owns its chapters.
+                public typealias Book = ExportedKotlinPackages.com.calypsan.listenup.client.domain.model.Book
+
+                """.trimIndent(),
+            ),
+            "every line of Book's doc comment sits directly above its alias",
+        )
+    }
+
+    @Test
+    fun `an undocumented type's alias gets no doc comment, not a neighbour's`() {
+        val out = SwiftExportSourcePatcher.appendFlatTypealiases("", listOf(fixture("documented-types.swift"))).content
+
+        val lineAbove = out.lines().let { lines -> lines[lines.indexOfFirst { it.startsWith("public typealias Undocumented =") } - 1] }
+        assertFalse(lineAbove.startsWith("///"), "a member's doc inside Book must not attach to the next type")
+    }
+
+    @Test
+    fun `a sealed subtype alias carries its class's doc comment`() {
+        val out = SwiftExportSourcePatcher.appendSealedSubtypeAliases("", listOf(fixture("documented-types.swift"))).content
+
+        assertTrue(
+            out.contains(
+                "/// The sync could not finish.\npublic typealias SyncResultError = " +
+                    "_ExportedKotlinPackages_com_calypsan_listenup_client_domain_model_SyncResult_Error\n",
+            ),
+        )
+        val lineAbove = out.lines().let { lines -> lines[lines.indexOfFirst { it.startsWith("public typealias SyncResultSuccess =") } - 1] }
+        assertFalse(lineAbove.startsWith("///"), "Success is undocumented")
+    }
+
     // ---- camelCase pass ------------------------------------------------------------------------
 
     @Test
