@@ -9,95 +9,21 @@ data class PatchOutcome(
 )
 
 /**
- * Pure, Gradle-free post-processor for Swift Export 2.4.20 generated output. Mirrors
+ * Pure, Gradle-free post-processor for Swift Export's generated output. Mirrors
  * [LocalizationGenerator]: the transforms are deterministic `String -> String` functions so they
  * are unit-testable; a thin file-walking wrapper ([patchPackage]) does the I/O.
  *
- * The native iOS app consumes the shared Kotlin core through Swift Export, whose Alpha codegen
- * emits Swift that doesn't compile and isn't idiomatic. Each transform here is keyed to Swift
- * Export 2.4.20's exact emitted shape and is removable when the corresponding upstream bug is fixed
- * (each `fun`'s doc explains which bug it patches). The transforms are behavior-preserving rewrites
+ * The native iOS app consumes the shared Kotlin core through Swift Export. As of Kotlin 2.5.0 its
+ * output compiles as generated; what it isn't yet is idiomatic: types stay nested under
+ * `ExportedKotlinPackages`, sealed subtypes keep mangled names, and enum cases keep Kotlin's
+ * `SCREAMING_SNAKE`. Each transform here gives Swift callers the idiomatic shape and is removable
+ * when Swift Export emits it itself (each `fun`'s doc says what it stands in for). The transforms are behavior-preserving rewrites
  * — golden-fixture tests pin the output byte-for-byte — except that they return a match count so
  * the build can assert loudly when a tool bump shifts the generated shape and a regex matches zero.
  */
 object SwiftExportSourcePatcher {
     private const val FLAT_TYPEALIAS_MARKER = "// --- swift-export flat typealias layer (generated) ---"
     private const val SEALED_ALIAS_MARKER = "// --- swift-export sealed subtype aliases (generated) ---"
-
-    /**
-     * Operator-unavailability + undefined-type + codegen-shape fixes for one
-     * generated `.swift` file. `count` is 1 if the file changed, else 0 (matching the per-file
-     * "patched files" tally of the original transform).
-     *
-     * Five bug classes are patched, all behavior-preserving and removable upstream:
-     *
-     *   Class 1 — unavailable operator calling an unavailable helper. An operator that maps to a
-     *   Swift `@available(*, unavailable)` declaration (e.g. `CoroutineDispatcher.+`, whose Kotlin
-     *   `@Deprecated(level = ERROR)` becomes `unavailable`) has its body call an equally-unavailable
-     *   `_helper`; Swift rejects calling an unavailable symbol even from inside another. These decls
-     *   are uncallable from Swift, so rewriting only those bodies to `fatalError()` is safe. The
-     *   transform is annotation-scoped + brace-aware — available operators (Timestamp, Duration,
-     *   Comparable, …) that legitimately delegate to `this._helper` are left intact.
-     *
-     *   Class 2 — function referencing an undefined same-module type. Swift export references a
-     *   nested sealed-interface type it never emits (e.g. `LocalDate.Companion.Format(block:)`'s
-     *   closure parameter `DateTimeFormatBuilder.WithDate`). Such a function can't compile and isn't
-     *   part of any API we call from Swift, so the whole declaration is deleted (brace-aware).
-     *
-     *   Class 4 — an `@_spi` requirement stub duplicating its real implementation. Kotlin 2.4.20 maps
-     *   an opt-in-annotated interface member to `@_spi(...)`, and for each one emits BOTH a
-     *   `fatalError("'x' is an @_spi requirement …")` default for Swift conformers AND the bridged
-     *   implementation, inside the same plain `extension P { }` — an invalid redeclaration
-     *   (kotlinx-serialization's `CompositeDecoder.decodeSequentially` and two siblings). The stub is
-     *   deleted only when a same-signature implementation sits in the same block; a stub with no twin
-     *   (coroutines' `MutableSharedFlow.resetReplayCache`) is a legitimate default and stays.
-     *
-     *   Class 5 — a `<Name>_SealedType` enum case whose payload names a type the module never emits.
-     *   Kotlin 2.4.20's native `sealedType()` enumerates every Kotlin subtype, including one nested
-     *   in an `internal` class that Swift Export (correctly) does not export — kotlinx-datetime's
-     *   `DateTimeFormatBuilder.WithDateTimeComponents` has exactly one subtype,
-     *   `DateTimeComponentsFormat.Builder`, and the emitted case cannot resolve. The case and its
-     *   `value` getter arm are deleted; the enum stays because its parent enum and `sealedType()`
-     *   overloads still name it (the bridged `sealedType()` for it is a `fatalError` stub anyway).
-     *
-     *   Class 6 — a `<Name>_SealedType` enum whose `value` type is a protocol its payload classes do
-     *   not conform to. Generics are erased: `AppResult<T>` becomes `protocol AppResult`, while its
-     *   subtypes are emitted as plain `KotlinRuntime.KotlinBase` classes that never adopt it, so the
-     *   generated getter cannot return them as `AppResult`. The getter's type is widened to
-     *   `KotlinRuntime.KotlinBase`, the one supertype every payload has. Only `AppResult` has this
-     *   shape today (scanned across every generated module); a conformed protocol is left alone.
-     *
-     * @param module the file's parent directory name (the Swift module), used to scope the
-     *   undefined-type reference regex exactly as the original walk did.
-     */
-    fun patchSource(
-        content: String,
-        module: String,
-    ): PatchOutcome {
-        val lines = linesOf(content)
-        val defined = lines.flatMap { line -> typeDef.findAll(line).map { it.groupValues[1] }.toList() }.toHashSet()
-        val passes: List<(List<String>) -> List<String>?> =
-            listOf(
-                { deleteUndefinedTypeFunctions(it, module, defined) }, // Class 2
-                ::neutralizeUnavailableOperators, // Class 1
-                ::dropDuplicatedSpiStubs, // Class 4
-                { dropUnexportedSealedCases(it, defined) }, // Class 5
-                ::widenUnconformedSealedValues, // Class 6
-            )
-        var out = lines
-        var changed = false
-        for (pass in passes) {
-            val next = pass(out) ?: continue
-            out = next
-            changed = true
-        }
-        return if (changed) PatchOutcome(out.joinToString("\n") + "\n", 1) else PatchOutcome(content, 0)
-    }
-
-    private val unavailable = Regex("""@available\(\*, *unavailable""")
-    private val signatureClose = Regex("""\)\s*(->[^{]*)?\{\s*$""")
-    private val helperCall = Regex("""^(\s*)this\._[A-Za-z]+\(.*""")
-    private val typeDef = Regex("""\b(?:class|protocol|struct|enum|typealias|extension)\s+([A-Za-z0-9_]+)""")
 
     /** Lines of [content] without the empty element a trailing newline would leave. */
     private fun linesOf(content: String): List<String> =
@@ -127,335 +53,9 @@ object SwiftExportSourcePatcher {
         return delta
     }
 
-    /** Exclusive end of the block whose opening brace sits on line [open]: the first line after the depth returns to zero. */
-    private fun blockEnd(
-        lines: List<String>,
-        open: Int,
-    ): Int {
-        var depth = braceDelta(lines[open])
-        var end = open + 1
-        while (end < lines.size && depth > 0) {
-            depth += braceDelta(lines[end])
-            end++
-        }
-        return end
-    }
-
-    /**
-     * Index of the line that closes the signature opened on line [from], or -1 when none does. The scan
-     * gives up at the next declaration or closing brace: a bodiless declaration (a protocol requirement)
-     * has no closing line, and must not borrow a later function's.
-     */
-    private fun signatureCloseIndex(
-        lines: List<String>,
-        from: Int,
-    ): Int {
-        var j = from
-        while (j < lines.size && !signatureClose.containsMatchIn(lines[j])) {
-            j++
-            if (j < lines.size &&
-                (funcDeclaration.containsMatchIn(lines[j]) || lines[j].trimStart().startsWith("}"))
-            ) {
-                return -1
-            }
-        }
-        return if (j < lines.size) j else -1
-    }
-
-    /**
-     * [patchSource] Class 2. Returns [lines] without every function whose signature names a
-     * same-module `_ExportedKotlinPackages_…` type the file never declares, or null when none does.
-     */
-    private fun deleteUndefinedTypeFunctions(
-        lines: List<String>,
-        module: String,
-        defined: Set<String>,
-    ): List<String>? {
-        val undefinedRef = Regex("""\Q$module\E\._ExportedKotlinPackages_([A-Za-z0-9_]+)""")
-        val out = ArrayList<String>(lines.size)
-        var i = 0
-        while (i < lines.size) {
-            val close = if (funcDeclaration.containsMatchIn(lines[i])) signatureCloseIndex(lines, i) else -1
-            if (close >= 0 &&
-                refersToUndefinedType(lines.subList(i, close + 1).joinToString("\n"), undefinedRef, defined)
-            ) {
-                i = blockEnd(lines, close)
-                continue
-            }
-            out.add(lines[i])
-            i++
-        }
-        return if (out.size != lines.size) out else null
-    }
-
-    private fun refersToUndefinedType(
-        signature: String,
-        undefinedRef: Regex,
-        defined: Set<String>,
-    ): Boolean =
-        undefinedRef.findAll(signature).any { m ->
-            val name = m.groupValues[1]
-            "_ExportedKotlinPackages_$name" !in defined && name !in defined
-        }
-
-    /**
-     * [patchSource] Class 1. Inside an `@available(*, unavailable)` operator, the `this._helper(...)`
-     * call becomes `fatalError`; returns the rewritten lines, or null when nothing was rewritten.
-     */
-    private fun neutralizeUnavailableOperators(lines: List<String>): List<String>? {
-        val out = ArrayList<String>(lines.size)
-        var changed = false
-        var armed = false
-        var inSignature = false
-        var inBody = false
-        var depth = 0
-        for (line in lines) {
-            var emitted = line
-            when {
-                !inBody && unavailable.containsMatchIn(line) -> {
-                    armed = true
-                    inSignature = false
-                }
-
-                // More attributes or comments may sit between the annotation and its declaration.
-                armed && !inSignature && line.isBlank() -> {}
-
-                armed && !inSignature && line.trimStart().let { it.startsWith("@") || it.startsWith("//") } -> {}
-
-                // The annotated declaration is not a function (a property, a typealias): nothing to neutralize,
-                // and the next available function must not inherit the annotation.
-                armed && !inSignature && !funcDeclaration.containsMatchIn(line) -> {
-                    armed = false
-                }
-
-                armed && signatureClose.containsMatchIn(line) -> {
-                    inBody = true
-                    armed = false
-                    inSignature = false
-                    depth = 1
-                }
-
-                armed -> {
-                    inSignature = true
-                }
-
-                inBody -> {
-                    helperCall.matchEntire(line)?.let {
-                        emitted = "${it.groupValues[1]}fatalError(\"swift-export: unavailable operator\")"
-                        changed = true
-                    }
-                    depth += braceDelta(line)
-                    if (depth <= 0) inBody = false
-                }
-            }
-            out.add(emitted)
-        }
-        return if (changed) out else null
-    }
-
-    private val spiStubBody =
-        Regex("""^\s*fatalError\("'\w+' is an @_spi requirement that must be implemented by Swift conformers"\)\s*$""")
-    private val spiAttribute = Regex("""^\s*@_spi\(""")
-    private val funcDeclaration = Regex("""^\s*(?:public|package|open|final|static|\s)*func\s""")
-
-    /** One function declaration inside a top-level block: where it sits and what it declares. */
-    private data class SwiftFunction(
-        val block: Int,
-        val signature: String,
-        val first: Int,
-        val endExclusive: Int,
-        val isSpiStub: Boolean,
-    )
-
-    /**
-     * [patchSource] Class 4. Returns [lines] without every `@_spi` stub whose exact signature also has
-     * a non-stub implementation in the same top-level block, or null when there is nothing to drop.
-     * The stub's own `@_spi(...)` attribute line goes with it.
-     */
-    private fun dropDuplicatedSpiStubs(lines: List<String>): List<String>? {
-        if (lines.none { spiStubBody.matches(it) }) return null
-        val functions = swiftFunctions(lines)
-        val doomed =
-            functions.filter { stub ->
-                stub.isSpiStub &&
-                    functions.any { !it.isSpiStub && it.block == stub.block && it.signature == stub.signature }
-            }
-        if (doomed.isEmpty()) return null
-        val dropped = doomed.flatMapTo(HashSet()) { it.first until it.endExclusive }
-        return lines.filterIndexed { index, _ -> index !in dropped }
-    }
-
-    /** Every function declared inside a top-level block, with its normalized signature and body span. */
-    private fun swiftFunctions(lines: List<String>): List<SwiftFunction> {
-        val functions = ArrayList<SwiftFunction>()
-        var depth = 0
-        var block = -1
-        var i = 0
-        while (i < lines.size) {
-            val line = lines[i]
-            if (depth == 0 && line.contains('{')) block = i
-            val open = if (depth >= 1 && funcDeclaration.containsMatchIn(line)) openingBraceIndex(lines, i) else -1
-            if (open < 0) {
-                depth += braceDelta(line)
-                i++
-                continue
-            }
-            val end = blockEnd(lines, open)
-            val isStub = (open + 1 until end).any { spiStubBody.matches(lines[it]) }
-            val first = if (i > 0 && spiAttribute.containsMatchIn(lines[i - 1])) i - 1 else i
-            functions.add(SwiftFunction(block, normalizedSignature(lines, i, open), first, end, isStub))
-            i = end
-        }
-        return functions
-    }
-
-    /** Index of the first line at or after [from] carrying a `{`, or -1. */
-    private fun openingBraceIndex(
-        lines: List<String>,
-        from: Int,
-    ): Int {
-        var j = from
-        while (j < lines.size && !lines[j].contains('{')) j++
-        return if (j < lines.size) j else -1
-    }
-
-    /** The declaration on lines [from]..[open], up to its `{`, with whitespace collapsed. */
-    private fun normalizedSignature(
-        lines: List<String>,
-        from: Int,
-        open: Int,
-    ): String =
-        lines
-            .subList(from, open + 1)
-            .joinToString(" ")
-            .substringBefore('{')
-            .replace(Regex("""\s+"""), " ")
-            .trim()
-
-    private val sealedEnumStart = Regex("""^public enum (\w+_SealedType)\b""")
-    private val sealedCasePayload =
-        Regex("""^\s*case (\w+)\(ExportedKotlinPackages\.(?:[a-z]\w*\.)+([A-Z]\w*)\.\w+_SealedType\)\s*$""")
-
-    /**
-     * [patchSource] Class 5. Returns [lines] without every top-level `<Name>_SealedType` case whose
-     * payload's outer type is not in [defined], and without that case's `value` getter arm inside the
-     * same enum; null when every case resolves.
-     */
-    private fun dropUnexportedSealedCases(
-        lines: List<String>,
-        defined: Set<String>,
-    ): List<String>? {
-        val dropped = HashSet<Int>()
-        var i = 0
-        while (i < lines.size) {
-            if (!sealedEnumStart.containsMatchIn(lines[i])) {
-                i++
-                continue
-            }
-            var depth = braceDelta(lines[i])
-            var end = i + 1
-            while (end < lines.size && depth > 0) {
-                depth += braceDelta(lines[end])
-                end++
-            }
-            val doomedCases = HashSet<String>()
-            for (index in i + 1 until end) {
-                val case = sealedCasePayload.matchEntire(lines[index]) ?: continue
-                if (case.groupValues[2] !in defined) {
-                    doomedCases.add(case.groupValues[1])
-                    dropped.add(index)
-                }
-            }
-            for (case in doomedCases) {
-                val arm = Regex("""^\s*case let \.\Q$case\E\(type\): type\.value\s*$""")
-                for (index in i + 1 until end) if (arm.matches(lines[index])) dropped.add(index)
-            }
-            i = end
-        }
-        if (dropped.isEmpty()) return null
-        return lines.filterIndexed { index, _ -> index !in dropped }
-    }
-
-    private val anySealedEnumStart = Regex("""^\s*public enum (\w+_SealedType): KotlinRuntimeSupport\.SealedType\b""")
-    private val sealedCase = Regex("""^\s*case \w+\((\S+?)\)\s*$""")
-    private val sealedValueGetter = Regex("""^(\s*)public var value: (\S+) \{\s*$""")
-    private val protocolDeclaration = Regex("""\bprotocol (\w+)\b""")
-    private val classDeclaration = Regex("""\bclass (\w+): ([^{]*)\{""")
-    private val wrapperStruct = Regex("""\bstruct (\w+_SealedType): KotlinRuntimeSupport\.SealedType\b""")
-    private val wrapperValue = Regex("""^\s*public let value: (\S+)\s*$""")
-
-    /**
-     * [patchSource] Class 6. Rewrites, in place, the `value` getter type of every `*_SealedType` enum
-     * whose declared type is a protocol of this module that at least one payload's wrapped class does
-     * not conform to; returns the rewritten lines, or null when every payload conforms.
-     */
-    private fun widenUnconformedSealedValues(lines: List<String>): List<String>? {
-        val out = ArrayList(lines)
-        val protocols =
-            lines
-                .flatMap { line ->
-                    protocolDeclaration.findAll(line).map { it.groupValues[1] }.toList()
-                }.toHashSet()
-        val conformances = HashMap<String, String>()
-        val wrappedClass = HashMap<String, String>()
-        lines.forEachIndexed { index, line ->
-            classDeclaration.find(line)?.let { conformances[it.groupValues[1]] = it.groupValues[2] }
-            wrapperStruct.find(line)?.let { struct ->
-                lines.getOrNull(index + 1)?.let { next ->
-                    wrapperValue.matchEntire(next)?.let {
-                        wrappedClass[struct.groupValues[1]] =
-                            it.groupValues[1].substringAfterLast('.')
-                    }
-                }
-            }
-        }
-        var changed = false
-        var i = 0
-        while (i < lines.size) {
-            if (!anySealedEnumStart.containsMatchIn(lines[i])) {
-                i++
-                continue
-            }
-            var depth = braceDelta(lines[i])
-            var end = i + 1
-            while (end < lines.size && depth > 0) {
-                depth += braceDelta(lines[end])
-                end++
-            }
-            val body = i + 1 until end
-            val getter = body.firstOrNull { sealedValueGetter.matches(lines[it]) }
-            if (getter != null) {
-                val match = sealedValueGetter.matchEntire(lines[getter])!!
-                val valueType = match.groupValues[2].substringAfterLast('.')
-                val payloads =
-                    body.mapNotNull {
-                        sealedCase
-                            .matchEntire(
-                                lines[it],
-                            )?.groupValues
-                            ?.get(1)
-                            ?.substringAfterLast('.')
-                    }
-                val unconformed =
-                    valueType in protocols &&
-                        payloads.any { payload ->
-                            val cls = wrappedClass[payload] ?: return@any false
-                            val supertypes = conformances[cls] ?: return@any false
-                            !Regex("""\b${Regex.escape(valueType)}\b""").containsMatchIn(supertypes)
-                        }
-                if (unconformed) {
-                    out[getter] = "${match.groupValues[1]}public var value: KotlinRuntime.KotlinBase {"
-                    changed = true
-                }
-            }
-            i = end
-        }
-        return if (changed) out else null
-    }
-
     /**
      * Flat top-level typealiases for nested `ExportedKotlinPackages` types, appended onto the
-     * generated `Shared.swift`. `flattenPackage` does NOT actually flatten in Kotlin 2.4.20 — every
+     * generated `Shared.swift`. `rootPackage` does NOT flatten type names in Kotlin 2.5.0 (it only adds package aliases) — every
      * exported type is nested as `ExportedKotlinPackages.com.calypsan.listenup.<pkg>.<Type>`, so
      * `import Shared; Book` can't resolve. To give callers flat names, append a
      * top-level `public typealias` for every exported type. Idempotent via a marker. Name
@@ -727,33 +327,23 @@ object SwiftExportSourcePatcher {
 
     /**
      * Walks a generated SPM package dir, applies every transform to the right files, returns
-     * per-pass counts keyed `patchSource` / `camelCase` / `flatTypealias` / `sealedAlias`, plus the
+     * per-pass counts keyed `camelCase` / `flatTypealias` / `sealedAlias`, plus the
      * informational `noneCaseEnums` and `ambiguousFlatNames` counts the build logs. The only
      * File-touching code; mirrors [LocalizationArtifacts]'s role around [LocalizationGenerator].
      *
-     * Order matches the original `doLast`: per-file passes first (`patchSource`, `camelCase`), then
+     * Order matches the original `doLast`: the per-file pass first (`camelCase`), then
      * the Shared.swift-append passes (`flatTypealias`, `sealedAlias`). A missing root yields
      * all-zero counts (the original returned 0 from each transform).
      */
     fun patchPackage(root: File): Map<String, Int> {
         if (!root.exists()) {
             return mapOf(
-                "patchSource" to 0,
                 "camelCase" to 0,
                 "flatTypealias" to 0,
                 "sealedAlias" to 0,
                 "noneCaseEnums" to 0,
                 "ambiguousFlatNames" to 0,
             )
-        }
-
-        var patchSourceCount = 0
-        root.walkTopDown().filter { it.isFile && it.extension == "swift" }.forEach { file ->
-            val outcome = patchSource(file.readText(), file.parentFile.name)
-            if (outcome.count > 0) {
-                file.writeText(outcome.content)
-                patchSourceCount++
-            }
         }
 
         var camelCaseCount = 0
@@ -791,7 +381,6 @@ object SwiftExportSourcePatcher {
         }
 
         return mapOf(
-            "patchSource" to patchSourceCount,
             "camelCase" to camelCaseCount,
             "flatTypealias" to flatTypealiasCount,
             "sealedAlias" to sealedAliasCount,
