@@ -200,7 +200,7 @@ ListenUp follows **MVVM** with offline-first data flow and a clean separation be
 | Playback (Android) | [Media3 / ExoPlayer](https://developer.android.com/media/media3)                              |
 | Playback (iOS) | AVFoundation                                                                                  |
 | Serialization | [kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization)                      |
-| Code quality | Detekt, Spotless (ktlint)                                                                     |
+| Code quality | Detekt, ktlint                                                                                |
 
 ## License
 

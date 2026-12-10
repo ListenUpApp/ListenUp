@@ -366,7 +366,7 @@ style:
   CanBeNonNullable:
     active: true
   CascadingCallWrapping:
-    active: false  # Let spotless/ktlint handle formatting
+    active: false  # Let ktlint handle formatting
   ClassOrdering:
     active: false  # Companion object placement is pedantic - focus on more impactful issues
   CollapsibleIfStatements:

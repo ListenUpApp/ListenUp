@@ -15,7 +15,6 @@ plugins {
 
     // Quality Tools
     alias(libs.plugins.detekt)
-    alias(libs.plugins.spotless)
     // Note: Kover coverage is applied per-module — see each module's build file.
     // It now covers the androidKmpLibrary modules (:contract, :app:sharedLogic,
     // :app:sharedUI) alongside the JVM-pure ones (:server, :tools:rpc-guard-ksp).
@@ -171,22 +170,34 @@ tasks.named("detekt") {
 }
 
 dependencies {
-    // Formatting is owned by Spotless/ktlint, so the detekt formatting plugin
+    // Formatting is owned by ktlint, so the detekt formatting plugin
     // (renamed detekt-formatting → detekt-rules-ktlint-wrapper in 2.0) is omitted.
     detektPlugins("com.calypsan.listenup.build-logic:detekt-rules:0.0.1")
 }
 
 // =============================================================================
-// SPOTLESS - Code Formatting
+// KTLINT - Code Formatting
 // =============================================================================
-// Source roots for Spotless, discovered by a walk that PRUNES `build` rather than filtering it.
+// TEMPORARY: ktlint runs directly instead of through Spotless. Kotlin 2.5's positional destructuring
+// (`val [a, b] = pair`) needs ktlint 2, whose parser is Kotlin 2.5's, and Spotless cannot load ktlint 2
+// until https://github.com/diffplug/spotless/pull/3207 ships. Return to Spotless's ktlint step then.
+val ktlint: Configuration by configurations.creating {
+    // ktlint ships a self-contained (shaded) jar; take it, so its Kotlin compiler cannot clash with another.
+    attributes { attribute(Bundling.BUNDLING_ATTRIBUTE, objects.named(Bundling.SHADOWED)) }
+}
+
+dependencies {
+    ktlint(libs.ktlint.cli)
+}
+
+// Source roots for ktlint, discovered by a walk that PRUNES `build` rather than filtering it.
 //
 // The distinction is the whole fix. `target("**/*.kt")` roots its file tree at the repo root, and
 // Gradle snapshots a filtered tree by snapshotting the root directory in full and applying the
 // filter afterwards — so `targetExclude("**/build", ...)` never stopped the walk descending into
 // build/. It raced the transient files tests create and delete there (sharedLogic's
 // `e2e-retries.log` is the reliable offender) and failed the whole gate with "Could not read path"
-// on a file Spotless has no interest in and would never have formatted.
+// on a file the formatter has no interest in and would never have formatted.
 //
 // Rooting each tree at a module's `src/` removes the race by construction: no `src/` directory in
 // this repo contains a `build/` (or `node_modules/`), so there is nothing transient in the walk.
@@ -198,7 +209,7 @@ dependencies {
 //
 // Hidden directories (`.git`, `.gradle`, `.claude/worktrees`, …) are never source — Konsist prunes them
 // the same way, and walking `.claude/worktrees` made local lint check other branches' work in progress
-// (and `spotlessApply` rewrite it) while CI never saw those directories.
+// (and the formatter rewrite it) while CI never saw those directories.
 val isWalkedDirectory: (File) -> Boolean = { it.name !in setOf("build", "node_modules") && !it.name.startsWith(".") }
 
 val kotlinSourceRoots: List<File> =
@@ -208,38 +219,53 @@ val kotlinSourceRoots: List<File> =
         .filter { it.isDirectory && it.name == "src" }
         .toList()
 
-spotless {
-    kotlin {
-        target(kotlinSourceRoots.map { fileTree(it) { include("**/*.kt") } })
-        ktlint(libs.versions.ktlint.get())
-        // Suppress max-line-length for API files with complex Ktor builders
-        suppressLintsFor {
-            step = "ktlint"
-            shortCode = "standard:max-line-length"
-        }
+// Build scripts live at project roots, beside the `build/` dirs, so they cannot be src-rooted like the
+// sources above. They are handed over as a concrete FILE LIST: a list of files has no directory left to
+// walk, so it cannot race either.
+val gradleScripts: List<File> =
+    rootDir
+        .walkTopDown()
+        .onEnter(isWalkedDirectory)
+        .filter { it.isFile && it.name.endsWith(".gradle.kts") }
+        .toList()
+
+// Like Spotless's `suppressLintsFor`, a line-length finding is reported but never fails the task: detekt's
+// MaxLineLength owns the limit. The rule itself must stay ENABLED (see .editorconfig): ktlint's wrapping
+// rules read a disabled max-line-length as "no limit" and join lines at any length.
+fun registerKtlint(
+    name: String,
+    summary: String,
+    vararg flags: String,
+) = tasks.register<JavaExec>(name) {
+    group = "formatting"
+    description = summary
+    val targets = files(kotlinSourceRoots.map { fileTree(it) { include("**/*.kt") } }, gradleScripts)
+    val root = rootDir
+    val report = layout.buildDirectory.file("ktlint/$name.txt")
+    inputs.files(targets)
+    classpath = ktlint
+    mainClass.set("io.github.ktlint.core.Main")
+    workingDir = root
+    isIgnoreExitValue = true
+    args(*flags, "--relative", "--patterns-from-stdin=", "--reporter=plain,output=${report.get().asFile}")
+    // The file list goes in on stdin, NUL-delimited: thousands of paths are too many for a command line,
+    // and ktlint 2.0.0 does not split on its documented newline default.
+    doFirst {
+        report.get().asFile.parentFile.mkdirs()
+        standardInput = targets.joinToString("\u0000") { it.relativeTo(root).path }.byteInputStream()
     }
-    kotlinGradle {
-        // Build scripts live at project roots, beside the `build/` dirs, so they cannot be
-        // src-rooted like the sources above. Handed to Spotless as a concrete FILE LIST instead of
-        // a pattern: a list of files has no directory left to walk, so it cannot race either.
-        target(
-            rootDir
-                .walkTopDown()
-                .onEnter(isWalkedDirectory)
-                .filter { it.isFile && it.name.endsWith(".gradle.kts") }
-                .toList(),
-        )
-        ktlint(libs.versions.ktlint.get())
-        // Mirror the `kotlin` block: max-line-length is not enforced on build scripts. Beyond the
-        // long dependency-coordinate / URL strings that motivate it for source, the embedded-Kotlin
-        // parser ktlint uses to read .gradle.kts mis-measures lines in template-heavy blocks (e.g.
-        // server's generateMigrationCatalog), so the rule false-positives on sub-120 lines.
-        suppressLintsFor {
-            step = "ktlint"
-            shortCode = "standard:max-line-length"
-        }
+    doLast {
+        val exit = executionResult.get().exitValue
+        val findings = report.get().asFile.readLines().filter { Regex("""^\S+:\d+:\d+: """).containsMatchIn(it) }
+        val failing = findings.filterNot { it.endsWith("(standard:max-line-length)") }
+        failing.forEach { logger.error(it) }
+        check(failing.isEmpty()) { "ktlint found ${failing.size} problem(s); run ./gradlew ktlintFormat" }
+        check(exit == 0 || findings.isNotEmpty()) { "ktlint exited $exit without a finding; see its output above" }
     }
 }
+
+registerKtlint("ktlintCheck", "Fails on any Kotlin source or build script that ktlint would change.")
+registerKtlint("ktlintFormat", "Formats every Kotlin source and build script with ktlint.", "--format")
 
 // VERIFY LOCAL — one-shot local equivalent of the Linux-lane CI gates (mirrors ci.yml Lint + Test (JVM)).
 // Native server lane excluded (needs system libs + long native compiles) — run per CLAUDE.md "Pushing".
@@ -249,7 +275,7 @@ tasks.register("verifyLocal") {
     group = "verification"
     description = "Runs the local equivalent of every Linux-lane CI gate (Lint + Test (JVM))."
     dependsOn(
-        "spotlessCheck",
+        "ktlintCheck",
         "detekt",
         ":app:sharedUI:verifyStrings",
         ":app:sharedUI:verifyLicenses",
