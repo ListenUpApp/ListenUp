@@ -65,21 +65,23 @@ kotlin {
         }
     }
 
-    // Opt-ins required for the Swift Export bridge to compile the generated Kotlin glue.
-    // Each names an experimental API that some exported (or transitively reachable) declaration
-    // touches; without the opt-in the generated bridge source fails to compile.
-    compilerOptions {
-        optIn.addAll(
-            "kotlin.ExperimentalStdlibApi",
-            "kotlin.time.ExperimentalTime",
-            "kotlinx.cinterop.BetaInteropApi",
-            "kotlinx.coroutines.InternalCoroutinesApi",
-            "io.ktor.util.InternalAPI",
-            "io.ktor.utils.io.InternalAPI",
-            "org.koin.core.annotation.KoinInternalApi",
-            "kotlinx.io.InternalIoApi",
-            "kotlinx.io.unsafe.UnsafeIoApi",
-        )
+    // Opt-ins the Swift Export bridge needs to compile its generated Kotlin glue: each names an
+    // experimental or internal API that some exported (or transitively reachable) declaration touches.
+    // Scoped to the iOS targets, where the glue is compiled, so no other code is silently opted in.
+    targets.withType<org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget>().configureEach {
+        compilations.configureEach {
+            compileTaskProvider.configure {
+                compilerOptions.optIn.addAll(
+                    "kotlin.ExperimentalStdlibApi",
+                    "kotlin.time.ExperimentalTime",
+                    "kotlinx.cinterop.BetaInteropApi",
+                    "kotlinx.coroutines.InternalCoroutinesApi",
+                    "io.ktor.utils.io.InternalAPI",
+                    "org.koin.core.annotation.KoinInternalApi",
+                    "kotlinx.io.InternalIoApi",
+                )
+            }
+        }
     }
 
     sourceSets {
