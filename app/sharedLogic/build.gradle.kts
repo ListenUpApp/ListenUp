@@ -65,21 +65,14 @@ kotlin {
         }
     }
 
-    // Opt-ins the Swift Export bridge needs to compile its generated Kotlin glue: each names an
-    // experimental or internal API that some exported (or transitively reachable) declaration touches.
-    // Scoped to the iOS targets, where the glue is compiled, so no other code is silently opted in.
+    // The opt-in the Swift Export bridge needs to compile its generated Kotlin glue, which touches the
+    // Beta cinterop API. Kotlin 2.5.0's glue needs no other (measured: removing it fails the iOS build;
+    // removing the six it once needed alongside does not). Scoped to the iOS targets, where the glue is
+    // compiled, so no other code is silently opted in.
     targets.withType<org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget>().configureEach {
         compilations.configureEach {
             compileTaskProvider.configure {
-                compilerOptions.optIn.addAll(
-                    "kotlin.ExperimentalStdlibApi",
-                    "kotlin.time.ExperimentalTime",
-                    "kotlinx.cinterop.BetaInteropApi",
-                    "kotlinx.coroutines.InternalCoroutinesApi",
-                    "io.ktor.utils.io.InternalAPI",
-                    "org.koin.core.annotation.KoinInternalApi",
-                    "kotlinx.io.InternalIoApi",
-                )
+                compilerOptions.optIn.add("kotlinx.cinterop.BetaInteropApi")
             }
         }
     }
@@ -369,27 +362,19 @@ room3 {
 // instead: the DI `Module` vals are `internal`, so koin-core never reaches the exported Swift
 // surface and its mutable-collection bridge is never generated.
 
-// ---- Swift Export (Alpha) codegen workarounds ---------------------------------------------
-// Kotlin 2.4.20's Swift Export emits some uncompilable + non-idiomatic Swift for transitively-
-// reachable dependency types. The four regex-based passes that rewrite it (`patchSource`,
-// `camelCase`, `flatTypealias`, `sealedAlias`) live in `build-logic`'s
+// ---- Swift Export idiom passes ---------------------------------------------------------------
+// Kotlin 2.5.0's Swift Export compiles as generated but isn't idiomatic Swift: types stay nested,
+// sealed subtypes keep mangled names, enum cases keep SCREAMING_SNAKE. The three regex-based passes
+// that fix that (`camelCase`, `flatTypealias`, `sealedAlias`) live in `build-logic`'s
 // `SwiftExportSourcePatcher` — pure `String -> String` cores (unit-tested
 // by `SwiftExportSourcePatcherTest` on the Linux `Test (JVM)` lane: `./gradlew
 // :build-logic:convention:test`) plus a thin file-walking `patchPackage` wrapper. See that
-// object's KDoc for the per-transform bug descriptions and which upstream fix retires each.
+// object's KDoc for what each transform stands in for and what retires it.
 //
 // Patch the generated SPM package sources after generation, before `BuildSPMPackage` compiles
 // them (it dependsOn `GenerateSPMPackage`). Idempotent — re-running on already-patched output is
 // a no-op, so it composes with Gradle's up-to-date checks.
-//
-// The Swift export SPM tasks (and this post-gen `doLast`, which references the project layout) are
-// not configuration-cache compatible. Swift export is Alpha and these tasks only run on the iOS
-// build lane, so opt that lane out of the configuration cache gracefully rather than serialize
-// project/script references.
 tasks.matching { it.name.endsWith("GenerateSPMPackage") }.configureEach {
-    notCompatibleWithConfigurationCache(
-        "Swift export (Alpha) SPM package generation and its post-gen codegen-bug patch are not configuration-cache compatible.",
-    )
     // Never report UP-TO-DATE. KGP doesn't declare commonMain / `:contract` Kotlin sources as
     // inputs of SPM generation, so after a shared-code edit Gradle can skip this task — leaving
     // Xcode to link a STALE framework (old types, no compile error). The only prior workaround was
@@ -418,8 +403,8 @@ tasks.matching { it.name.endsWith("GenerateSPMPackage") }.configureEach {
                 .patchPackage(spmPackageDir.get().asFile)
         // Fail-fast on a silent codegen-shape drift. A Kotlin/Swift-Export bump that breaks the
         // sealed-subtype or flat-typealias regexes would otherwise ship a bridge with no subtype
-        // aliases / no flat aliases on a green Linux PR. `patchSource` / `camelCase` can legitimately
-        // match nothing on a clean tool version, so they are not floored here.
+        // aliases / no flat aliases on a green Linux PR. `camelCase` can legitimately match nothing,
+        // so it is not floored here.
         check((counts["sealedAlias"] ?: 0) > 0) {
             "Swift Export patcher: appendSealedSubtypeAliases matched 0 sealed types — the generated output " +
                 "shape likely changed (Kotlin/Swift-Export bump). The bridge would ship with no subtype " +
@@ -433,7 +418,7 @@ tasks.matching { it.name.endsWith("GenerateSPMPackage") }.configureEach {
     }
 }
 
-// Kotlin-side twin of the SPM patch above, for the generated `swiftExportMain` glue. Kotlin 2.4.20
+// Kotlin-side twin of the SPM patch above, for the generated `swiftExportMain` glue. Swift Export
 // emits a reverse bridge (Swift overriding a Kotlin member) per open member, bound by bare method
 // NAME. On an overloaded name the Kotlin/Native binder resolves an arbitrary overload — for
 // `ViewModel.addCloseable` the final two-argument one — and the link dies in codegen with
@@ -443,9 +428,6 @@ tasks.matching { it.name.endsWith("GenerateSPMPackage") }.configureEach {
 // KGP also registers `check…ForEmbedSwiftExport`, which shares the suffix and has no glue dir.
 val swiftExportGenerator = Regex("""^(ios\w+?)SwiftExport$""")
 tasks.matching { swiftExportGenerator.matches(it.name) }.configureEach {
-    notCompatibleWithConfigurationCache(
-        "Swift export (Alpha) glue generation and its post-gen codegen-bug patch are not configuration-cache compatible.",
-    )
     val (targetName) = swiftExportGenerator.matchEntire(name)!!.destructured
     val glueDir = project.layout.buildDirectory.dir("SwiftExport/$targetName/files")
     doLast {

@@ -66,63 +66,46 @@ class SwiftExportSourcePatcherTest {
         assertFalse(out.contains("typealias __Book"), "underscore-prefixed generator internals are excluded")
     }
 
-    // ---- patchSource pass ----------------------------------------------------------------------
+    // ---- documentation carried onto the aliases ---------------------------------------------------
 
     @Test
-    fun `patchSource neutralizes unavailable operator and deletes undefined-type func`() {
-        val source = fixture("patch-source.swift")
-        val outcome = SwiftExportSourcePatcher.patchSource(source, module = "Shared")
+    fun `a flat alias carries its type's doc comment so Quick Help works through the short name`() {
+        val out = SwiftExportSourcePatcher.appendFlatTypealiases("", listOf(fixture("documented-types.swift"))).content
 
-        assertEquals(1, outcome.count, "the file changed")
-        val out = outcome.content
         assertTrue(
-            out.contains("""fatalError("swift-export: unavailable operator")"""),
-            "unavailable-operator body neutralized",
+            out.contains(
+                """
+                /// A book in the library.
+                ///
+                /// Owns its chapters.
+                public typealias Book = ExportedKotlinPackages.com.calypsan.listenup.client.domain.model.Book
+
+                """.trimIndent(),
+            ),
+            "every line of Book's doc comment sits directly above its alias",
         )
-        assertFalse(out.contains("this._plus"), "original helper call removed")
-        assertFalse(out.contains("func Format("), "undefined-type func deleted whole")
-        assertFalse(out.contains("_ExportedKotlinPackages_DateTimeFormatBuilder_WithDate"), "no dangling ref")
     }
 
     @Test
-    fun `patchSource drops an spi stub that duplicates a real implementation in the same extension`() {
-        val out = SwiftExportSourcePatcher.patchSource(fixture("patch-source.swift"), module = "Shared").content
+    fun `an undocumented type's alias gets no doc comment, not a neighbour's`() {
+        val out = SwiftExportSourcePatcher.appendFlatTypealiases("", listOf(fixture("documented-types.swift"))).content
 
-        assertEquals(1, Regex("""func decodeSequentially\(""").findAll(out).count(), "one declaration survives")
-        assertTrue(out.contains("decodeSequentially_direct"), "the bridged implementation is the survivor")
-        assertFalse(out.contains("'decodeSequentially' is an @_spi requirement"), "the stub is gone")
-        assertEquals(
-            1,
-            Regex(Regex.escape("@_spi(kotlinx\$serialization")).findAll(out).count(),
-            "the stub's attribute line went with it",
-        )
-        // A stub with no twin in its block is the generator's legitimate default for Swift conformers.
-        assertTrue(out.contains("'resetReplayCache' is an @_spi requirement"), "a stub-only requirement stays")
+        val lineAbove = out.lines().let { lines -> lines[lines.indexOfFirst { it.startsWith("public typealias Undocumented =") } - 1] }
+        assertFalse(lineAbove.startsWith("///"), "a member's doc inside Book must not attach to the next type")
     }
 
     @Test
-    fun `patchSource drops a sealed case whose payload names a type the module never emits`() {
-        val out = SwiftExportSourcePatcher.patchSource(fixture("patch-source.swift"), module = "Shared").content
+    fun `a sealed subtype alias carries its class's doc comment`() {
+        val out = SwiftExportSourcePatcher.appendSealedSubtypeAliases("", listOf(fixture("documented-types.swift"))).content
 
-        assertFalse(out.contains("DateTimeComponentsFormat.Builder_SealedType"), "the unexported subtype's case is gone")
-        assertTrue(out.contains("public enum WithDateTimeComponents_SealedType"), "the enum itself survives (its callers still name it)")
-        assertEquals(1, Regex("""case let \.builder\(type\): type\.value""").findAll(out).count(), "only the doomed getter arm went")
-        // The control: same case name, but its outer type IS declared in the module.
-        assertTrue(out.contains("case builder(ExportedKotlinPackages.kotlinx.datetime.format.DateTimeFormat.Builder_SealedType)"))
-    }
-
-    @Test
-    fun `patchSource widens a sealed enum's value type when its payload classes do not conform to it`() {
-        val out = SwiftExportSourcePatcher.patchSource(fixture("patch-source.swift"), module = "Shared").content
-
-        // Generic sealed type: the erased base is a protocol the subtype classes never adopt.
-        assertFalse(
-            out.contains("public var value: ExportedKotlinPackages.com.calypsan.listenup.api.result.AppResult {"),
-            "the unconformed protocol type is gone",
+        assertTrue(
+            out.contains(
+                "/// The sync could not finish.\npublic typealias SyncResultError = " +
+                    "_ExportedKotlinPackages_com_calypsan_listenup_client_domain_model_SyncResult_Error\n",
+            ),
         )
-        assertTrue(out.contains("public var value: KotlinRuntime.KotlinBase {"), "widened to the common base class")
-        // The control: a protocol every payload class conforms to stays as the value type.
-        assertTrue(out.contains("public var value: ExportedKotlinPackages.x.Bar {"), "a conformed protocol is untouched")
+        val lineAbove = out.lines().let { lines -> lines[lines.indexOfFirst { it.startsWith("public typealias SyncResultSuccess =") } - 1] }
+        assertFalse(lineAbove.startsWith("///"), "Success is undocumented")
     }
 
     // ---- camelCase pass ------------------------------------------------------------------------
@@ -165,11 +148,6 @@ class SwiftExportSourcePatcherTest {
         val camelTwice = SwiftExportSourcePatcher.camelCaseEnumCases(camelOnce.content)
         assertEquals(camelOnce.content, camelTwice.content)
         assertEquals(0, camelTwice.count, "already-camelCased cases don't re-match SCREAMING_SNAKE")
-
-        val patchOnce = SwiftExportSourcePatcher.patchSource(fixture("patch-source.swift"), "Shared")
-        val patchTwice = SwiftExportSourcePatcher.patchSource(patchOnce.content, "Shared")
-        assertEquals(patchOnce.content, patchTwice.content)
-        assertEquals(0, patchTwice.count, "neutralized output has nothing left to patch")
     }
 
     // ---- drift signal (proves the build's Step-4 assertion would fire) -------------------------
@@ -200,35 +178,6 @@ class SwiftExportSourcePatcherTest {
     }
 
     // ---- negative fixtures: shapes the passes could mishandle -----------------------------------
-
-    private val neutralized = """fatalError("swift-export: unavailable operator")"""
-
-    @Test
-    fun `an unavailable property does not arm the next available operator`() {
-        val out = SwiftExportSourcePatcher.patchSource(fixture("unavailable-property-then-operator.swift"), "Shared").content
-
-        assertTrue(out.contains("this._plus(other: other)"), "the available operator keeps its bridged body")
-        assertFalse(out.contains(neutralized), "nothing here is an unavailable operator")
-    }
-
-    @Test
-    fun `an unavailable typealias does not arm the next available operator`() {
-        val out = SwiftExportSourcePatcher.patchSource(fixture("unavailable-typealias-then-operator.swift"), "Shared").content
-
-        assertTrue(out.contains("this._plus(other: other)"), "the available operator keeps its bridged body")
-        assertFalse(out.contains(neutralized), "nothing here is an unavailable operator")
-    }
-
-    @Test
-    fun `a bodiless requirement is kept and only the undefined-type func is deleted`() {
-        val out = SwiftExportSourcePatcher.patchSource(fixture("bodiless-func.swift"), "Shared").content
-
-        assertTrue(out.contains("func requirement() -> Swift.Int"), "protocol requirement stays")
-        assertTrue(out.contains("func other() -> Swift.Int"), "the requirement ahead of the doomed func stays")
-        assertTrue(out.contains("public func plain() -> Swift.Int {\n    return 1\n}"), "ordinary func stays whole")
-        assertTrue(out.contains("public protocol Sink {"), "the protocol declaration stays")
-        assertFalse(out.contains("func Format("), "the undefined-type func is deleted")
-    }
 
     @Test
     fun `a brace inside a string literal or a comment does not shift the block depth`() {
