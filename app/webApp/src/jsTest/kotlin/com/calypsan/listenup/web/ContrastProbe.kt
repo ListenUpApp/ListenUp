@@ -38,7 +38,7 @@ internal fun contrast(
  */
 internal fun rgba(computed: String): List<Double> {
     Regex("""color\(srgb ([^)]*)\)""").find(computed)?.let { match ->
-        val (channels, alpha) = match.groupValues[1].split("/").let { it[0] to it.getOrNull(1) }
+        val [channels, alpha] = match.groupValues[1].split("/").let { it[0] to it.getOrNull(1) }
         val rgb =
             channels
                 .trim()

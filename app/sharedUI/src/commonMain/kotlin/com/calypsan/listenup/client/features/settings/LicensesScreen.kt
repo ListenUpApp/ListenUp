@@ -82,10 +82,10 @@ fun LicensesScreen(
                 .groupBy { it.spdxId }
                 .entries
                 .sortedByDescending { it.value.size }
-                .map { (spdxId, libs) -> spdxId to libs.size }
+                .map { [spdxId, libs] -> spdxId to libs.size }
         }
     val segments =
-        familyCounts.map { (spdxId, count) ->
+        familyCounts.map { [spdxId, count] ->
             MeterSegment(
                 label = spdxId,
                 weight = count.toFloat(),

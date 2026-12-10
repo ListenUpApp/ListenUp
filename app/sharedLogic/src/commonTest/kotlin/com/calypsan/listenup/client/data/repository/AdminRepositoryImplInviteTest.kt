@@ -258,7 +258,7 @@ class AdminRepositoryImplInviteTest :
 
             (result is AppResult.Success) shouldBe true
             service.createdInvites.size shouldBe 1
-            val (email, displayName, role) = service.createdInvites.first()
+            val [email, displayName, role] = service.createdInvites.first()
             email shouldBe "ada@example.com"
             role shouldBe UserRole.ADMIN
             // The admin no longer names the invitee — display name defaults to the email's local part.
@@ -276,7 +276,7 @@ class AdminRepositoryImplInviteTest :
             val result = repo.createInvite(email = "pat@example.com", role = "member", expiresInDays = 7)
 
             (result is AppResult.Success) shouldBe true
-            val (_, displayName, role) = service.createdInvites.first()
+            val [_, displayName, role] = service.createdInvites.first()
             role shouldBe UserRole.MEMBER
             displayName shouldBe "pat"
         }

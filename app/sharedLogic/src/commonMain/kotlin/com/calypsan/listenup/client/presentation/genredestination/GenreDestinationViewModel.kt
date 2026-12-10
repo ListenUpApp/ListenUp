@@ -52,7 +52,7 @@ class GenreDestinationViewModel(
 
     val state: StateFlow<GenreDestinationUiState> =
         combine(genreRepository.observeAll(), request) { genres, req -> genres to req }
-            .flatMapLatest { (genres, req) ->
+            .flatMapLatest { [genres, req] ->
                 if (req == null) {
                     flowOf(GenreDestinationUiState.Loading)
                 } else {

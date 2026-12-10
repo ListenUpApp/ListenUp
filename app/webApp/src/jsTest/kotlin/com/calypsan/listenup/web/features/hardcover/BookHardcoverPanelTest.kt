@@ -234,7 +234,7 @@ class BookHardcoverPanelTest :
                 HardcoverBookSync.WAITING to "Updating…",
                 HardcoverBookSync.NOTHING_SENT_YET to "Not sent yet",
                 HardcoverBookSync.REMOVED_ON_HARDCOVER to "Stopped — you removed it on Hardcover",
-            ).forEach { (sync, words) ->
+            ).forEach { [sync, words] ->
                 val host = mount(BookHardcoverUiState.Linked(MATCH.copy(chosenByYou = false), sync))
                 awaitFrame()
                 host.querySelector("[role=status]")!!.textContent shouldBe words

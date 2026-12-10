@@ -107,7 +107,7 @@ class StorageViewModel(
             // upstream flow onto another dispatcher and insert a channel, which changes when this
             // StateFlow emits relative to its collector. withContext moves only the blocking work
             // and leaves emission timing untouched.
-            val (totalUsed, available) =
+            val [totalUsed, available] =
                 withContext(backgroundDispatcher) {
                     storageSpaceProvider.calculateStorageUsed() to storageSpaceProvider.getAvailableSpace()
                 }

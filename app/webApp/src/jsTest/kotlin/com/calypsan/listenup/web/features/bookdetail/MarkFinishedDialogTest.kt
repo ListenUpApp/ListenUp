@@ -70,7 +70,7 @@ class MarkFinishedDialogTest :
         }
 
         test("opens on Android's defaults: the recorded start day and today, in the reader's zone") {
-            val (started, finished) = dateInputs(dialog())
+            val [started, finished] = dateInputs(dialog())
 
             started.value shouldBe "2026-09-02"
             finished.value shouldBe "2026-09-29"
@@ -107,7 +107,7 @@ class MarkFinishedDialogTest :
         test("chosen days are sent as the start of those days in the reader's zone") {
             var sent: Pair<Long?, Long>? = null
             val host = dialog(onConfirm = { start, finish -> sent = start to finish })
-            val (started, finished) = dateInputs(host)
+            val [started, finished] = dateInputs(host)
 
             type(started, "2019-03-01")
             type(finished, "2019-04-12")

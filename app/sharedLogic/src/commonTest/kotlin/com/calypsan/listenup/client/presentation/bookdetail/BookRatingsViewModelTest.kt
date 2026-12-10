@@ -707,7 +707,7 @@ private class FakeBookRatingRepository : BookRatingRepository {
 
     override fun observeAverages(): Flow<Map<String, ListenerAverage>> =
         ratingsFlow.map { rows ->
-            rows.groupBy { it.bookId }.mapValues { (_, rs) ->
+            rows.groupBy { it.bookId }.mapValues { [_, rs] ->
                 ListenerAverage(averageHalfStars = rs.map { it.halfStars }.average(), count = rs.size)
             }
         }

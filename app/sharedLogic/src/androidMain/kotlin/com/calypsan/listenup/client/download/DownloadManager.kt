@@ -279,7 +279,7 @@ class DownloadManager internal constructor(
         if (audioFileIds.isEmpty()) return emptyMap()
         val completed = downloadRepository.getLocalPaths(audioFileIds)
         return buildMap {
-            for ((audioFileId, path) in completed) {
+            for ([audioFileId, path] in completed) {
                 if (fileManager.fileExists(path)) {
                     put(audioFileId, path)
                 } else {

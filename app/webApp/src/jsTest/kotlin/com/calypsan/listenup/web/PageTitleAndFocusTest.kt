@@ -47,7 +47,7 @@ class PageTitleAndFocusTest :
             }
 
         test("the tab names the page it is showing") {
-            val (_, router, composition) = mountAt("/settings")
+            val [_, router, composition] = mountAt("/settings")
 
             try {
                 awaitFrame()
@@ -59,7 +59,7 @@ class PageTitleAndFocusTest :
         }
 
         test("the tab follows navigation, and Home is simply ListenUp") {
-            val (host, router, composition) = mountAt("/settings")
+            val [host, router, composition] = mountAt("/settings")
 
             try {
                 navItem(host, "Search").click()
@@ -78,7 +78,7 @@ class PageTitleAndFocusTest :
         test("navigating lands keyboard focus on the new page's heading") {
             // Otherwise focus stays on the sidebar link, a screen reader announces nothing, and the
             // next Tab walks the whole sidebar again before reaching the page.
-            val (host, router, composition) = mountAt("/")
+            val [host, router, composition] = mountAt("/")
 
             try {
                 navItem(host, "Settings").click()
@@ -94,7 +94,7 @@ class PageTitleAndFocusTest :
         }
 
         test("the first load leaves focus where the browser put it") {
-            val (host, router, composition) = mountAt("/settings")
+            val [host, router, composition] = mountAt("/settings")
 
             try {
                 repeat(SETTLE_FRAMES) { awaitFrame() }
@@ -113,7 +113,7 @@ class PageTitleAndFocusTest :
             val dialog = document.createElement("dialog") as HTMLElement
             dialog.setAttribute("open", "")
             document.body!!.appendChild(dialog)
-            val (_, router, composition) = mountAt("/")
+            val [_, router, composition] = mountAt("/")
 
             try {
                 router.navigate(Route(listOf("settings")))

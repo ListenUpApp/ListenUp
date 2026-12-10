@@ -55,7 +55,7 @@ class ObserveNextInSeriesUseCaseTest :
 
         test("the next book by sequence, with what Home and Now Playing draw") {
             runTest {
-                val (useCase, _, _) = rig(MutableStateFlow(series))
+                val [useCase, _, _] = rig(MutableStateFlow(series))
                 useCase("b1").test {
                     val next = awaitItem()!!
                     next.bookId shouldBe "b2"
@@ -69,7 +69,7 @@ class ObserveNextInSeriesUseCaseTest :
 
         test("the last book in a series has no next") {
             runTest {
-                val (useCase, books, _) = rig(MutableStateFlow(series))
+                val [useCase, books, _] = rig(MutableStateFlow(series))
                 books.setBookDetail(TestData.bookDetail(id = "b2", seriesId = "s1", seriesName = "Stormlight", seriesSequence = 2.0))
                 useCase("b2").test { awaitItem().shouldBeNull() }
             }
@@ -77,7 +77,7 @@ class ObserveNextInSeriesUseCaseTest :
 
         test("a held next book counts as none (S11), and comes back when released") {
             runTest {
-                val (useCase, _, inbox) = rig(MutableStateFlow(series))
+                val [useCase, _, inbox] = rig(MutableStateFlow(series))
                 inbox.hold("b2")
                 useCase("b1").test {
                     awaitItem().shouldBeNull()
@@ -89,7 +89,7 @@ class ObserveNextInSeriesUseCaseTest :
 
         test("a book in no series has no next") {
             runTest {
-                val (useCase, books, _) = rig(MutableStateFlow(null))
+                val [useCase, books, _] = rig(MutableStateFlow(null))
                 books.setBookDetail(TestData.bookDetail(id = "solo"))
                 useCase("solo").test { awaitItem().shouldBeNull() }
             }

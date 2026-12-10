@@ -179,7 +179,7 @@ class BulkEditConsequenceTest :
                 BulkEdit.SetLanguage("en") to "Language",
                 BulkEdit.AddTags(listOf("Grimdark")) to "Add tags",
                 BulkEdit.AddMoods(listOf("Sweeping")) to "Add moods",
-            ).forEach { (edit, label) -> labelOf(edit) shouldBe label }
+            ).forEach { [edit, label] -> labelOf(edit) shouldBe label }
         }
 
         test("the proportion bar is the count as a fraction, and never divides by nothing") {

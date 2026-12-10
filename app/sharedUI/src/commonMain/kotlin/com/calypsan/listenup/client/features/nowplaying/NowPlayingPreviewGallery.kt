@@ -87,7 +87,7 @@ private val mockChapterTitles =
 // Six chapters for the phone states; the wide previews play deep in the 75-chapter book (mockLongBookChapters).
 private fun mockChapterRows(current: Int): List<PlayerChapterRow> {
     var start = 0L
-    return mockChapterTitles.mapIndexed { index, (title, duration) ->
+    return mockChapterTitles.mapIndexed { index, [title, duration] ->
         PlayerChapterRow(
             index = index,
             number = index + 1,
@@ -284,7 +284,7 @@ fun NowPlayingPreviewGallery() {
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(28.dp),
         ) {
-            compactCases.forEach { (label, state) ->
+            compactCases.forEach { [label, state] ->
                 CompactCase(label, state)
                 HorizontalDivider()
             }
@@ -371,7 +371,7 @@ private val mockWideState =
 
 @Composable
 private fun WideSection() {
-    wideWindows.forEach { (label, size) ->
+    wideWindows.forEach { [label, size] ->
         listOf(false, true).forEach { dark ->
             WideCase(
                 label = "Wide $label — playing, ${if (dark) "dark" else "light"} →",

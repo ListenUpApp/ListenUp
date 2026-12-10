@@ -84,7 +84,7 @@ internal class ActiveSessionRepositoryImpl(
                     }
                 }
             }
-            combine(cachedSessions(), outcome) { rows, fetch -> rows to fetch }.collect { (rows, fetch) ->
+            combine(cachedSessions(), outcome) { rows, fetch -> rows to fetch }.collect { [rows, fetch] ->
                 when {
                     rows.isNotEmpty() || fetch == FetchOutcome.Landed -> send(rows)
                     fetch is FetchOutcome.Failed -> throw TypedAppErrorException(fetch.error)

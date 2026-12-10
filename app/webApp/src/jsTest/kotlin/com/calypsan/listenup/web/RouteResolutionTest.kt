@@ -91,7 +91,7 @@ class RouteResolutionTest :
             "/admin/user/u1/nonsense",
         ).forEach { path ->
             test("$path is not found") {
-                val (host, router, composition) = mountAt(path, isAdmin = flowOf(true))
+                val [host, router, composition] = mountAt(path, isAdmin = flowOf(true))
 
                 try {
                     (host.querySelector(".shell-main h1") as HTMLElement).textContent?.trim() shouldBe "Page not found"
@@ -106,7 +106,7 @@ class RouteResolutionTest :
         // root fall through to another page would still light Home in the sidebar.
         test("/ opens Home's session and shows Home") {
             var opened = 0
-            val (host, router, composition) =
+            val [host, router, composition] =
                 mountAt("/", openHome = {
                     opened++
                     fixedHome(HomeUiState.Loading)()
@@ -123,7 +123,7 @@ class RouteResolutionTest :
 
         test("/book/{id}/hardcover opens Find on Hardcover over that book, not the Audible wizard") {
             val opened = mutableListOf<String>()
-            val (host, router, composition) =
+            val [host, router, composition] =
                 mountAt(
                     "/book/42/hardcover",
                     openHardcoverMatch = fixedHardcoverMatch(HardcoverMatchUiState.BookMissing, onOpen = { opened += it }),
@@ -140,7 +140,7 @@ class RouteResolutionTest :
 
         test("/discover opens Discover's session and shows Discover") {
             var opened = 0
-            val (host, router, composition) =
+            val [host, router, composition] =
                 mountAt("/discover", openDiscover = {
                     opened++
                     fixedDiscover()()
@@ -157,7 +157,7 @@ class RouteResolutionTest :
 
         test("/settings/devices opens the devices page, not Settings") {
             var opened = 0
-            val (host, router, composition) =
+            val [host, router, composition] =
                 mountAt("/settings/devices", openDevices = {
                     opened++
                     fixedDevices()()
@@ -174,7 +174,7 @@ class RouteResolutionTest :
 
         test("/settings/licences opens the licence list, not Settings") {
             var opened = 0
-            val (host, router, composition) =
+            val [host, router, composition] =
                 mountAt(
                     "/settings/licences",
                     openLicences = {
@@ -196,7 +196,7 @@ class RouteResolutionTest :
         // the route parsed. The ids themselves are the contract.
         test("/books/edit?ids=… opens the bulk editor over exactly the ids in the query, in order") {
             val asked = mutableListOf<List<String>>()
-            val (_, router, composition) =
+            val [_, router, composition] =
                 mountAt(
                     "/books/edit?ids=b1,b2,b3",
                     openBulkEdit = { ids ->
@@ -215,7 +215,7 @@ class RouteResolutionTest :
 
         test("/books/edit?held=… whose selection is gone returns to the Library with a notice") {
             val toasts = mutableListOf<String>()
-            val (_, router, composition) = mountAt("/books/edit?held=missing", onToast = { toasts += it })
+            val [_, router, composition] = mountAt("/books/edit?held=missing", onToast = { toasts += it })
 
             try {
                 // The redirect is an effect, so it lands a frame after the first composition.
@@ -229,7 +229,7 @@ class RouteResolutionTest :
 
         test("/admin/backups/{id} opens the restore flow over that backup") {
             val asked = mutableListOf<String>()
-            val (host, router, composition) =
+            val [host, router, composition] =
                 mountAt(
                     "/admin/backups/bk7",
                     isAdmin = flowOf(true),
@@ -252,7 +252,7 @@ class RouteResolutionTest :
         // parsed route opens. These three do.
         test("/shelf/new opens the form in create mode, over no shelf") {
             val asked = mutableListOf<String?>()
-            val (host, router, composition) =
+            val [host, router, composition] =
                 mountAt(
                     "/shelf/new",
                     openShelfEdit = { id ->
@@ -272,7 +272,7 @@ class RouteResolutionTest :
 
         test("/shelf/{id}/edit opens the form over that shelf") {
             val asked = mutableListOf<String?>()
-            val (host, router, composition) =
+            val [host, router, composition] =
                 mountAt(
                     "/shelf/s-bedtime/edit",
                     openShelfEdit = { id ->
@@ -293,7 +293,7 @@ class RouteResolutionTest :
         // A landing is a one-time push: once it has applied, the URL lets go of it, so coming Back to the page
         // does not force the filter or the scroll again over what the reader chose since.
         test("/library?status=in-progress filters the Library, then the URL drops the landing") {
-            val (_, router, composition) = mountAt("/library?status=in-progress")
+            val [_, router, composition] = mountAt("/library?status=in-progress")
             try {
                 awaitFrame()
                 awaitFrame()
@@ -306,7 +306,7 @@ class RouteResolutionTest :
         }
 
         test("/library?sort=added-desc sorts newest first, then the URL drops the landing") {
-            val (_, router, composition) = mountAt("/library?sort=added-desc")
+            val [_, router, composition] = mountAt("/library?sort=added-desc")
             try {
                 awaitFrame()
                 awaitFrame()
@@ -318,7 +318,7 @@ class RouteResolutionTest :
         }
 
         test("/book/{id}?section=readers lands on the readers, then the URL drops the landing") {
-            val (_, router, composition) =
+            val [_, router, composition] =
                 mountAt(
                     "/book/b1?section=readers",
                     openBookReaders = fixedBookReaders(readersData(reader(finishes = listOf(READERS_NOW)))),
@@ -336,7 +336,7 @@ class RouteResolutionTest :
 
         test("/shelves opens the My shelves list") {
             var opened = 0
-            val (host, router, composition) =
+            val [host, router, composition] =
                 mountAt(
                     "/shelves",
                     openMyShelves = {
@@ -356,7 +356,7 @@ class RouteResolutionTest :
 
         test("/shelf/{id} opens that shelf's page, not its form") {
             val asked = mutableListOf<String>()
-            val (host, router, composition) =
+            val [host, router, composition] =
                 mountAt(
                     "/shelf/s-bedtime",
                     openShelfDetail = { id ->

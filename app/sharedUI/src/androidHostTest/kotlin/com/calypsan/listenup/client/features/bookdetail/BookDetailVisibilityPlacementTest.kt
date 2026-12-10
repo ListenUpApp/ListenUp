@@ -237,8 +237,8 @@ class BookDetailVisibilityPlacementTest {
                     koinConfiguration {
                         modules(
                             module {
-                                viewModel { (bookId: String) -> bookReadersViewModel(readers, bookId) }
-                                viewModel { (bookId: String) ->
+                                viewModel { [bookId: String] -> bookReadersViewModel(readers, bookId) }
+                                viewModel { [bookId: String] ->
                                     BookRatingsViewModel(bookId, ratings, flowOf(null), ErrorBus(), users)
                                 }
                             },

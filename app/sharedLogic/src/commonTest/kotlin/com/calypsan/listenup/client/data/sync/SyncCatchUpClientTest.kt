@@ -711,10 +711,10 @@ private class InMemorySyncCursorDao : SyncCursorDao {
 
     override suspend fun all(): List<SyncCursorEntity> =
         cursors.map {
-            (
+            [
                 domain,
                 rev,
-            ),
+            ],
             ->
             SyncCursorEntity(
                 domainName = domain,

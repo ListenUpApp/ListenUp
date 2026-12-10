@@ -85,7 +85,7 @@ class ChapterEditorDriftTest :
             every { books.observeBookDetail(BOOK_ID) } returns MutableStateFlow(bookDetail())
 
             val edits = mock<BookEditRepository>(MockMode.autoUnit)
-            everySuspend { edits.setBookChapters(any(), any()) } calls { (_: BookId, c: List<ChapterInput>) ->
+            everySuspend { edits.setBookChapters(any(), any()) } calls { [_: BookId, c: List<ChapterInput>] ->
                 saved += c
                 AppResult.Success(Unit)
             }
@@ -108,7 +108,7 @@ class ChapterEditorDriftTest :
                 ?: error("expected Editing")
 
         test("there is no drift proposal until the flow is started") {
-            val (vm, _) = rig()
+            val [vm, _] = rig()
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -119,7 +119,7 @@ class ChapterEditorDriftTest :
         }
 
         test("a proposal previews without moving a single boundary") {
-            val (vm, _) = rig()
+            val [vm, _] = rig()
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -153,7 +153,7 @@ class ChapterEditorDriftTest :
         test("applying commits exactly the set that was previewed") {
             // The ghosts and the applied positions come from one pure computation, so there is no
             // second code path that could show one thing and write another.
-            val (vm, _) = rig()
+            val [vm, _] = rig()
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -187,7 +187,7 @@ class ChapterEditorDriftTest :
         }
 
         test("abandoning a proposal leaves the chapters exactly as they were") {
-            val (vm, _) = rig()
+            val [vm, _] = rig()
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -213,7 +213,7 @@ class ChapterEditorDriftTest :
         test("a locked chapter keeps its start when the correction is applied") {
             // The payoff for lock state existing at all: before this, DriftProposal.lockedIds had
             // no source and a pinned boundary was moved along with everything else.
-            val (vm, _) = rig()
+            val [vm, _] = rig()
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -239,7 +239,7 @@ class ChapterEditorDriftTest :
         }
 
         test("anchors that would reverse the book are refused, not applied") {
-            val (vm, _) = rig()
+            val [vm, _] = rig()
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -271,7 +271,7 @@ class ChapterEditorDriftTest :
 
         test("pinning a third anchor replaces the second rather than growing the set") {
             // correctDrift rejects more than two anchors outright, so the flow can never hold three.
-            val (vm, _) = rig()
+            val [vm, _] = rig()
             runTest {
                 vm.state.test {
                     awaitItem()

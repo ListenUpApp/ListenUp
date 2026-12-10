@@ -176,7 +176,7 @@ class AppleDownloadService internal constructor(
         val completed = downloadRepository.getLocalPaths(audioFileIds)
         val documentsDir = appleDocumentsDirectory()
         return buildMap {
-            for ((audioFileId, storedPath) in completed) {
+            for ([audioFileId, storedPath] in completed) {
                 val path = resolveDownloadPath(storedPath, documentsDir)
                 if (fileManager.fileExists(path)) {
                     put(audioFileId, path)
@@ -279,7 +279,7 @@ class AppleDownloadService internal constructor(
         attach()
         operations.withLock {
             val stopped =
-                tasksForBook(bookId.value).count { (task, live) ->
+                tasksForBook(bookId.value).count { [task, live] ->
                     delegate.expectCancellation(live.key)
                     val tag = live.tag ?: return@count false
                     val data = (task as? NSURLSessionDownloadTask)?.cancelKeepingResumeData()
@@ -395,7 +395,7 @@ class AppleDownloadService internal constructor(
                     }
                 }
             val resumed = plan.resumeFromBlob.count { row -> startFromResumeData(row, network) }
-            val restarted = restart.entries.sumOf { (bookId, rows) -> restartFromServer(bookId, rows, network) }
+            val restarted = restart.entries.sumOf { [bookId, rows] -> restartFromServer(bookId, rows, network) }
             logger.info {
                 "download: reconciled live=${live.size} adopted=${plan.adopt.size} cancelled=${plan.cancel.size} " +
                     "moved=$moved resumed=$resumed restarted=$restarted session=$network"
@@ -502,7 +502,7 @@ class AppleDownloadService internal constructor(
     @IgnorableReturnValue
     private suspend fun stopTransfers(bookId: String): Int {
         val tasks = tasksForBook(bookId)
-        tasks.forEach { (task, live) ->
+        tasks.forEach { [task, live] ->
             delegate.expectCancellation(live.key)
             task.cancel()
         }
@@ -515,7 +515,7 @@ class AppleDownloadService internal constructor(
 
     /** Every task both sessions hold right now. */
     private suspend fun liveTasks(): List<SessionTask> =
-        sessions.all.flatMap { (network, session) ->
+        sessions.all.flatMap { [network, session] ->
             suspendCancellableCoroutine { continuation ->
                 session.getAllTasksWithCompletionHandler { tasks ->
                     continuation.resume(tasks.orEmpty().filterIsInstance<NSURLSessionTask>())

@@ -115,7 +115,7 @@ internal class BookDetailFixture {
 
     val bookRepository: BookRepository =
         mock<BookRepository> {
-            every { observeBookDetail(any()) } calls { (id: String) -> observedDetail(id) }
+            every { observeBookDetail(any()) } calls { [id: String] -> observedDetail(id) }
             every { observeChapters(any()) } returns chapters
             everySuspend { deleteBook(any()) } calls { deleteResult }
             every { observeMatchRecord(any()) } returns flowOf(null)
@@ -124,7 +124,7 @@ internal class BookDetailFixture {
         mock<PlaybackPositionRepository> {
             every { observe(any()) } returns position
             everySuspend { markComplete(any(), any(), any()) } calls
-                { (_: BookId, startedAt: Long?, finishedAt: Long?) ->
+                { [_: BookId, startedAt: Long?, finishedAt: Long?] ->
                     val answer = markCompleteGate?.await() ?: AppResult.Success(Unit)
                     if (answer is AppResult.Success) {
                         position.value =

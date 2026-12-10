@@ -50,7 +50,7 @@ private suspend fun ReceiveTurbine<HardcoverSettingsUiState>.awaitSettled(): Har
  */
 private fun books(): BookRepository =
     mock<BookRepository>().also { repo ->
-        every { repo.observeBookListItems(any<List<String>>()) } calls { (ids: List<String>) ->
+        every { repo.observeBookListItems(any<List<String>>()) } calls { [ids: List<String>] ->
             flowOf(ids.map { TestData.bookListItem(id = it, title = "Title $it", authorName = "Author $it") }.reversed())
         }
     }

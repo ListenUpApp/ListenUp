@@ -91,7 +91,7 @@ class CommandPaletteTest :
         }
 
         test("Cmd+K opens the command palette") {
-            val (host, router, composition) = mountAt("/")
+            val [host, router, composition] = mountAt("/")
 
             try {
                 host.querySelector(".cmdk-panel") shouldBe null
@@ -107,7 +107,7 @@ class CommandPaletteTest :
         }
 
         test("Ctrl+K opens the command palette") {
-            val (host, router, composition) = mountAt("/")
+            val [host, router, composition] = mountAt("/")
 
             try {
                 press("k", ctrlKey = true)
@@ -121,7 +121,7 @@ class CommandPaletteTest :
         }
 
         test("Esc closes the command palette") {
-            val (host, router, composition) = mountAt("/")
+            val [host, router, composition] = mountAt("/")
 
             try {
                 press("k", metaKey = true)
@@ -140,7 +140,7 @@ class CommandPaletteTest :
 
         test("the palette's search session closes when the shell goes away with the palette open") {
             var closed = 0
-            val (host, router, composition) =
+            val [host, router, composition] =
                 mountAt(
                     "/",
                     openSearch = {
@@ -175,7 +175,7 @@ class CommandPaletteTest :
         test("the palette is a real modal dialog, so the page behind it is inert") {
             // It used to be a `div role=dialog` over a scrim: it looked modal, and a screen reader
             // could still walk out of it into the page underneath.
-            val (host, router, composition) = mountAt("/")
+            val [host, router, composition] = mountAt("/")
 
             try {
                 press("k", metaKey = true)
@@ -194,7 +194,7 @@ class CommandPaletteTest :
         test("a close request the host never sees as a key still closes the palette") {
             // Escape on a modal dialog, or a platform back gesture, arrives as the dialog's own close
             // request. The palette has to hear it, or it stays mounted behind a dialog that is gone.
-            val (host, router, composition) = mountAt("/")
+            val [host, router, composition] = mountAt("/")
 
             try {
                 press("k", metaKey = true)
@@ -215,7 +215,7 @@ class CommandPaletteTest :
         // page. Opening the palette over it stacked two modals, and closing the palette returned
         // focus to a page the reader could not reach.
         test("neither shortcut opens the palette while another modal is open") {
-            val (host, router, composition) = mountAt("/")
+            val [host, router, composition] = mountAt("/")
             val confirm = document.createElement("dialog") as HTMLDialogElement
             document.body!!.appendChild(confirm)
 
@@ -237,7 +237,7 @@ class CommandPaletteTest :
         }
 
         test("/ opens the palette from the page body") {
-            val (host, router, composition) = mountAt("/")
+            val [host, router, composition] = mountAt("/")
 
             try {
                 press("/")
@@ -251,7 +251,7 @@ class CommandPaletteTest :
         }
 
         test("/ does not open the palette while typing in a text input") {
-            val (host, router, composition) = mountAt("/search")
+            val [host, router, composition] = mountAt("/search")
 
             try {
                 val input = host.querySelector(".f-input") as HTMLInputElement
@@ -273,7 +273,7 @@ class CommandPaletteTest :
                     query = "abc",
                     hits = listOf(bookHit("b1", "Alpha"), bookHit("b2", "Bravo"), bookHit("b3", "Charlie")),
                 )
-            val (host, router, composition) = mountAt("/", openSearch = hitNavigatingSearch(result))
+            val [host, router, composition] = mountAt("/", openSearch = hitNavigatingSearch(result))
 
             try {
                 press("k", metaKey = true)
@@ -310,7 +310,7 @@ class CommandPaletteTest :
                     query = "abc",
                     hits = listOf(bookHit("b1", "Alpha"), bookHit("b2", "Bravo")),
                 )
-            val (host, router, composition) = mountAt("/", openSearch = hitNavigatingSearch(result))
+            val [host, router, composition] = mountAt("/", openSearch = hitNavigatingSearch(result))
 
             try {
                 press("k", metaKey = true)
@@ -342,7 +342,7 @@ class CommandPaletteTest :
         test("Enter opens the highlighted BOOK hit, navigating to /book/{id}") {
             val result =
                 searchResult(query = "dune", hits = listOf(bookHit("b1", "Dune"), contributorHit("c1", "Frank Herbert")))
-            val (host, router, composition) = mountAt("/", openSearch = hitNavigatingSearch(result))
+            val [host, router, composition] = mountAt("/", openSearch = hitNavigatingSearch(result))
 
             try {
                 press("k", metaKey = true)
@@ -372,7 +372,7 @@ class CommandPaletteTest :
             // SEARCH_OPENABLE_TYPES) while its own nav-action handler still dropped them into a
             // `Unit` arm. Pressing Enter did nothing at all. Both halves read one table now.
             val result = searchResult(query = "herbert", hits = listOf(contributorHit("c9", "Frank Herbert")))
-            val (host, router, composition) = mountAt("/", openSearch = hitNavigatingSearch(result))
+            val [host, router, composition] = mountAt("/", openSearch = hitNavigatingSearch(result))
 
             try {
                 press("k", metaKey = true)
@@ -392,7 +392,7 @@ class CommandPaletteTest :
 
         test("Enter opens a SERIES hit, now that a series has a page to open") {
             val result = searchResult(query = "dune", hits = listOf(seriesHit("s1", "Dune")))
-            val (host, router, composition) = mountAt("/", openSearch = hitNavigatingSearch(result))
+            val [host, router, composition] = mountAt("/", openSearch = hitNavigatingSearch(result))
 
             try {
                 press("k", metaKey = true)
@@ -412,7 +412,7 @@ class CommandPaletteTest :
 
         test("Enter opens a TAG hit on the tag's own shelf") {
             val result = searchResult(query = "grim", hits = listOf(tagHit("t1", "Grimdark")))
-            val (host, router, composition) = mountAt("/", openSearch = hitNavigatingSearch(result))
+            val [host, router, composition] = mountAt("/", openSearch = hitNavigatingSearch(result))
 
             try {
                 press("k", metaKey = true)
@@ -431,7 +431,7 @@ class CommandPaletteTest :
         }
 
         test("Shift+Enter commits the current query to /search?q=…") {
-            val (host, router, composition) = mountAt("/", openSearch = reactiveSearch())
+            val [host, router, composition] = mountAt("/", openSearch = reactiveSearch())
 
             try {
                 press("k", metaKey = true)
@@ -455,7 +455,7 @@ class CommandPaletteTest :
         test("opening, typing and arrowing do not change the URL") {
             val result =
                 searchResult(query = "dune", hits = listOf(bookHit("b1", "Alpha"), bookHit("b2", "Bravo")))
-            val (host, router, composition) = mountAt("/library", openSearch = hitNavigatingSearch(result))
+            val [host, router, composition] = mountAt("/library", openSearch = hitNavigatingSearch(result))
 
             try {
                 val urlBefore = window.location.pathname + window.location.search
@@ -479,7 +479,7 @@ class CommandPaletteTest :
             // actual reader might well have been mid-search when they reached for the shortcut),
             // and distinct by selector from the palette's own field so the two can never be
             // confused for one another.
-            val (host, router, composition) = mountAt("/search")
+            val [host, router, composition] = mountAt("/search")
 
             try {
                 val pageInput = host.querySelector(".search-page .f-input") as HTMLInputElement
@@ -503,7 +503,7 @@ class CommandPaletteTest :
         }
 
         test("Tab does not move focus out of the palette while it is open") {
-            val (host, router, composition) = mountAt("/")
+            val [host, router, composition] = mountAt("/")
 
             try {
                 press("k", metaKey = true)
@@ -525,7 +525,7 @@ class CommandPaletteTest :
             // The palette renders "See all" buttons, so Tab has somewhere to go. The modal dialog
             // already keeps focus inside it; cancelling the key took the buttons away from the keyboard.
             val result = searchResult(query = "dune", hits = listOf(bookHit("b1", "Dune")))
-            val (host, router, composition) = mountAt("/", openSearch = hitNavigatingSearch(result))
+            val [host, router, composition] = mountAt("/", openSearch = hitNavigatingSearch(result))
 
             try {
                 press("k", metaKey = true)
@@ -549,7 +549,7 @@ class CommandPaletteTest :
         test("Enter during IME composition does not open the highlighted hit") {
             // Enter while composing confirms the candidate; it is not "open this result".
             val result = searchResult(query = "dune", hits = listOf(bookHit("b1", "Dune")))
-            val (host, router, composition) = mountAt("/", openSearch = hitNavigatingSearch(result))
+            val [host, router, composition] = mountAt("/", openSearch = hitNavigatingSearch(result))
 
             try {
                 press("k", metaKey = true)
@@ -573,7 +573,7 @@ class CommandPaletteTest :
         }
 
         test("/ does not open the palette while a select has focus") {
-            val (host, router, composition) = mountAt("/")
+            val [host, router, composition] = mountAt("/")
             val select = document.createElement("select") as HTMLElement
             document.body!!.appendChild(select)
 

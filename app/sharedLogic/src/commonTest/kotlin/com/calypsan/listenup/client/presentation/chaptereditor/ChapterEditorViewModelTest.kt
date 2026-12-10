@@ -125,7 +125,7 @@ class ChapterEditorViewModelTest :
             every { books.observeBookDetail(BOOK_ID) } returns MutableStateFlow(bookDetail())
 
             val edits = mock<BookEditRepository>(MockMode.autoUnit)
-            everySuspend { edits.setBookChapters(any(), any()) } calls { (_: BookId, c: List<ChapterInput>) ->
+            everySuspend { edits.setBookChapters(any(), any()) } calls { [_: BookId, c: List<ChapterInput>] ->
                 saved += c
                 saveResult
             }
@@ -146,7 +146,7 @@ class ChapterEditorViewModelTest :
         }
 
         test("state follows the local mirror until the first edit") {
-            val (vm, mirror, _) = rig()
+            val [vm, mirror, _] = rig()
             runTest {
                 vm.state.test {
                     awaitItem() shouldBe ChapterEditorUiState.Loading
@@ -171,7 +171,7 @@ class ChapterEditorViewModelTest :
             // These differ whenever a chapter set does not reach the end of the audio. Deriving the
             // duration from the chapters would quietly shorten the book every time that happened,
             // and every clamp downstream would inherit the error.
-            val (vm, _, _) = rig(initial = chapters(0L, 100_000L))
+            val [vm, _, _] = rig(initial = chapters(0L, 100_000L))
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -184,7 +184,7 @@ class ChapterEditorViewModelTest :
         }
 
         test("an edit forks a draft and marks it dirty") {
-            val (vm, _, _) = rig()
+            val [vm, _, _] = rig()
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -202,7 +202,7 @@ class ChapterEditorViewModelTest :
         }
 
         test("A SYNC FRAME MID-EDIT NEVER OVERWRITES THE DRAFT — it reports the disagreement") {
-            val (vm, mirror, _) = rig()
+            val [vm, mirror, _] = rig()
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -226,7 +226,7 @@ class ChapterEditorViewModelTest :
         }
 
         test("changedElsewhere clears itself when the draft is dropped — it is derived, not latched") {
-            val (vm, mirror, _) = rig()
+            val [vm, mirror, _] = rig()
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -250,7 +250,7 @@ class ChapterEditorViewModelTest :
         }
 
         test("undo steps back one edit at a time") {
-            val (vm, _, _) = rig()
+            val [vm, _, _] = rig()
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -271,7 +271,7 @@ class ChapterEditorViewModelTest :
         test("an edit that cannot apply spends no undo frame") {
             // A nudge clamped at a neighbour is not an edit. Recording one would bury the user's
             // real change under a dead step and make the undo button lie about what it does.
-            val (vm, _, _) = rig()
+            val [vm, _, _] = rig()
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -290,7 +290,7 @@ class ChapterEditorViewModelTest :
         }
 
         test("saving sends the working set and drops the draft") {
-            val (vm, _, saved) = rig()
+            val [vm, _, saved] = rig()
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -315,7 +315,7 @@ class ChapterEditorViewModelTest :
         }
 
         test("A FAILED SAVE COSTS THE USER NOTHING") {
-            val (vm, _, _) = rig(saveResult = AppResult.Failure(BookError.InvalidInput(debugInfo = "nope")))
+            val [vm, _, _] = rig(saveResult = AppResult.Failure(BookError.InvalidInput(debugInfo = "nope")))
             runTest {
                 // Asserted on the settled state rather than by awaiting an emission, because the
                 // point of this test is that NOTHING changes — and a StateFlow does not re-emit an
@@ -342,7 +342,7 @@ class ChapterEditorViewModelTest :
         }
 
         test("a failed save is announced once, as an event") {
-            val (vm, _, _) = rig(saveResult = AppResult.Failure(BookError.InvalidInput(debugInfo = "nope")))
+            val [vm, _, _] = rig(saveResult = AppResult.Failure(BookError.InvalidInput(debugInfo = "nope")))
             runTest {
                 backgroundScope.launch { vm.state.collect {} }
                 advanceUntilIdle()
@@ -360,7 +360,7 @@ class ChapterEditorViewModelTest :
             // The realistic route here is a drift apply with mis-set anchors rewriting every
             // boundary at once. Without this check the set would be mapped onto ChapterInput,
             // whose `init` throws — inside the save coroutine, surfacing as a save that vanished.
-            val (vm, _, saved) = rig()
+            val [vm, _, saved] = rig()
             runTest {
                 backgroundScope.launch { vm.state.collect {} }
                 advanceUntilIdle()
@@ -390,7 +390,7 @@ class ChapterEditorViewModelTest :
         }
 
         test("a valid set still saves — the guard refuses the broken, not the ordinary") {
-            val (vm, _, saved) = rig()
+            val [vm, _, saved] = rig()
             runTest {
                 backgroundScope.launch { vm.state.collect {} }
                 advanceUntilIdle()
@@ -405,7 +405,7 @@ class ChapterEditorViewModelTest :
         }
 
         test("a book with no chapters is the empty state, and still opens") {
-            val (vm, _, _) = rig(initial = emptyList())
+            val [vm, _, _] = rig(initial = emptyList())
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -419,7 +419,7 @@ class ChapterEditorViewModelTest :
         }
 
         test("close is idempotent, because three platforms all call it their own way") {
-            val (vm, _, _) = rig()
+            val [vm, _, _] = rig()
             vm.close()
             vm.close()
         }
@@ -427,7 +427,7 @@ class ChapterEditorViewModelTest :
         // The row overflow's "Insert below" (spec §7.4): a new boundary halfway through this
         // chapter, so the split is visible in the list and can be refined from there.
         test("insert below splits the chapter at the middle of its span") {
-            val (vm, _, _) = rig()
+            val [vm, _, _] = rig()
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -444,7 +444,7 @@ class ChapterEditorViewModelTest :
         }
 
         test("insert below the last chapter splits what remains of the book") {
-            val (vm, _, _) = rig()
+            val [vm, _, _] = rig()
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -471,7 +471,7 @@ class ChapterEditorViewModelTest :
                     runCurrent()
                     player.session.playBook(BookId(BOOK_ID), 0)
                     runCurrent()
-                    val (vm, _, _) = rig(session = player.session)
+                    val [vm, _, _] = rig(session = player.session)
                     vm.state.test {
                         awaitItem()
                         awaitItem()
@@ -498,7 +498,7 @@ class ChapterEditorViewModelTest :
                     player.session.playBook(BookId("some-other-book"), 0)
                     runCurrent()
                     val callsBefore = player.engine.calls.toList()
-                    val (vm, _, _) = rig(session = player.session)
+                    val [vm, _, _] = rig(session = player.session)
                     vm.state.test {
                         awaitItem()
                         awaitItem()
@@ -520,7 +520,7 @@ class ChapterEditorViewModelTest :
         // would draw boundaries that belong to different audio entirely.
         test("audio-file boundaries are offered while this book is the one loaded, and only then") {
             loadedTimeline.value = timelineFor(BOOK_ID, listOf(segment("01.mp3", 0L), segment("02.mp3", 600_000L)))
-            val (vm, _, _) = rig()
+            val [vm, _, _] = rig()
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -535,7 +535,7 @@ class ChapterEditorViewModelTest :
         }
 
         test("locking a boundary pins it, and locking it again lets it go") {
-            val (vm, _, _) = rig()
+            val [vm, _, _] = rig()
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -552,7 +552,7 @@ class ChapterEditorViewModelTest :
         }
 
         test("a lock outlives an edit, because it is a decision about the boundary, not about the draft") {
-            val (vm, _, _) = rig()
+            val [vm, _, _] = rig()
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -582,7 +582,7 @@ class ChapterEditorViewModelTest :
             // Derived by intersection rather than removed by hand, so there is no path where a
             // stale id survives — it would reach previewDrift naming a boundary that isn't there,
             // and quietly exempt nothing while claiming to exempt something.
-            val (vm, _, _) = rig()
+            val [vm, _, _] = rig()
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -607,7 +607,7 @@ class ChapterEditorViewModelTest :
                 }.withDerivedDurations(BOOK_MS)
 
         test("starting a part is an undoable edit that reaches the wire on save") {
-            val (vm, _, saved) = rig()
+            val [vm, _, saved] = rig()
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -628,7 +628,7 @@ class ChapterEditorViewModelTest :
         }
 
         test("startMarker, saveMarker and removeMarker each act on their tier") {
-            val (vm, _, _) = rig()
+            val [vm, _, _] = rig()
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -654,7 +654,7 @@ class ChapterEditorViewModelTest :
         }
 
         test("renaming a part leaves a book marker on the same chapter alone") {
-            val (vm, _, _) = rig()
+            val [vm, _, _] = rig()
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -675,7 +675,7 @@ class ChapterEditorViewModelTest :
         }
 
         test("the sheet's Save renames and moves as ONE undo step") {
-            val (vm, _, _) = rig()
+            val [vm, _, _] = rig()
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -698,7 +698,7 @@ class ChapterEditorViewModelTest :
         }
 
         test("renaming a marker to blank is refused, not treated as removing it") {
-            val (vm, _, _) = rig()
+            val [vm, _, _] = rig()
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -718,7 +718,7 @@ class ChapterEditorViewModelTest :
         }
 
         test("a save on a chapter with no such marker invents none, and forks no draft") {
-            val (vm, mirror, _) = rig()
+            val [vm, mirror, _] = rig()
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -736,7 +736,7 @@ class ChapterEditorViewModelTest :
         }
 
         test("AN EDIT THAT CHANGES NOTHING FORKS NO DRAFT — the editor keeps following the mirror") {
-            val (vm, mirror, _) = rig()
+            val [vm, mirror, _] = rig()
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -758,7 +758,7 @@ class ChapterEditorViewModelTest :
         }
 
         test("undoing a delete brings back the marker on its own chapter, and off the next one") {
-            val (vm, _, _) = rig()
+            val [vm, _, _] = rig()
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -784,7 +784,7 @@ class ChapterEditorViewModelTest :
         }
 
         test("a book with two Part chapters is offered the suggestion, naming them") {
-            val (vm, _, _) = rig(initial = titled("Credits", "Part I", "One", "Part II"))
+            val [vm, _, _] = rig(initial = titled("Credits", "Part I", "One", "Part II"))
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -799,7 +799,7 @@ class ChapterEditorViewModelTest :
         }
 
         test("the suggestion is never applied on its own — nothing changes until it is accepted") {
-            val (vm, _, _) = rig(initial = titled("Part I", "Part II"))
+            val [vm, _, _] = rig(initial = titled("Part I", "Part II"))
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -812,7 +812,7 @@ class ChapterEditorViewModelTest :
         }
 
         test("Use as parts marks every match as ONE undo step, and undoing brings the offer back") {
-            val (vm, _, _) = rig(initial = titled("Credits", "Part I", "One", "Part II"))
+            val [vm, _, _] = rig(initial = titled("Credits", "Part I", "One", "Part II"))
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -838,7 +838,7 @@ class ChapterEditorViewModelTest :
         }
 
         test("Not now hides the suggestion for this session, and is not an edit") {
-            val (vm, _, _) = rig(initial = titled("Part I", "Part II"))
+            val [vm, _, _] = rig(initial = titled("Part I", "Part II"))
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -859,7 +859,7 @@ class ChapterEditorViewModelTest :
                 }
             }
             withClue("a new session starts with the offer open: Not now was never stored") {
-                val (fresh, _, _) = rig(initial = titled("Part I", "Part II"))
+                val [fresh, _, _] = rig(initial = titled("Part I", "Part II"))
                 runTest {
                     fresh.state.test {
                         awaitItem()
@@ -871,7 +871,7 @@ class ChapterEditorViewModelTest :
         }
 
         test("the default marker name reads the book being edited") {
-            val (vm, _, _) = rig(initial = titled("Part I", "One"))
+            val [vm, _, _] = rig(initial = titled("Part I", "One"))
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -886,7 +886,7 @@ class ChapterEditorViewModelTest :
         }
 
         test("the outline keeps every chapter for the editor, folded or not") {
-            val (vm, _, _) = rig(initial = titled("Part I", "One"))
+            val [vm, _, _] = rig(initial = titled("Part I", "One"))
             runTest {
                 vm.state.test {
                     awaitItem()

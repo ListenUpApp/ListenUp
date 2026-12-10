@@ -116,7 +116,7 @@ class XhrUploadTransport(
         val base = serverUrl() ?: return Failure(ServerUrlNotConfiguredException())
         val url =
             URLBuilder("${base.trimEnd('/')}$path")
-                .apply { query.forEach { (name, value) -> parameters.append(name, value) } }
+                .apply { query.forEach { [name, value] -> parameters.append(name, value) } }
                 .buildString()
         val outgoing =
             OutgoingFile(
@@ -154,7 +154,7 @@ class XhrUploadTransport(
         coroutineScope {
             // Conflated: a slow consumer wants the latest count, never a backlog of stale ones.
             val progress = Channel<Pair<Long, Long?>>(Channel.CONFLATED)
-            launch { for ((sent, total) in progress) outgoing.onProgress(sent, total) }
+            launch { for ([sent, total] in progress) outgoing.onProgress(sent, total) }
             try {
                 awaitReply(outgoing, token) { sent, total -> progress.trySend(sent to total) }
             } finally {
@@ -172,7 +172,7 @@ class XhrUploadTransport(
             val request = newRequest()
             request.open("POST", outgoing.url)
             if (token != null) request.setRequestHeader(HttpHeaders.Authorization, "Bearer $token")
-            clientHeaders.forEach { (name, value) -> request.setRequestHeader(name, value) }
+            clientHeaders.forEach { [name, value] -> request.setRequestHeader(name, value) }
             // No Content-Type: the browser writes the multipart one, boundary included.
             request.timeout = outgoing.timeoutMs
             request.upload.onprogress = { event ->

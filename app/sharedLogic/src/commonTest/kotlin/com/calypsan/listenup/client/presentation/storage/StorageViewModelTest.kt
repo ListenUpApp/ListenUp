@@ -118,7 +118,7 @@ class StorageViewModelTest :
             runTest {
                 val held = DownloadedBookSummary("b1", "Held One", "A", 10L, 1)
                 val ordinary = DownloadedBookSummary("b2", "Public One", "A", 20L, 1)
-                val (vm, _) = buildVm(downloads = listOf(held, ordinary), heldIds = setOf("b1"))
+                val [vm, _] = buildVm(downloads = listOf(held, ordinary), heldIds = setOf("b1"))
 
                 vm.state.test {
                     awaitItem().isLoading shouldBe true
@@ -134,7 +134,7 @@ class StorageViewModelTest :
             runTest {
                 val first = DownloadedBookSummary("b1", "First", "A", 10L, 1)
                 val second = DownloadedBookSummary("b2", "Second", "A", 20L, 1)
-                val (vm, fixture) = buildVm(downloads = listOf(first, second))
+                val [vm, fixture] = buildVm(downloads = listOf(first, second))
 
                 vm.state.test {
                     awaitItem().isLoading shouldBe true
@@ -153,7 +153,7 @@ class StorageViewModelTest :
 
         test("books still downloading are listed too, and their progress never walks the downloads tree") {
             runTest {
-                val (vm, fixture) = buildVm()
+                val [vm, fixture] = buildVm()
                 val dune = InProgressBookSummary("b1", "Dune", "Frank Herbert", status = inProgress(downloaded = 10L))
 
                 vm.state.test {
@@ -181,7 +181,7 @@ class StorageViewModelTest :
                         sizeBytes = 1_000L,
                         fileCount = 1,
                     )
-                val (vm, _) = buildVm(downloads = listOf(summary), totalUsed = 1_000L, available = 500L)
+                val [vm, _] = buildVm(downloads = listOf(summary), totalUsed = 1_000L, available = 500L)
 
                 vm.state.test {
                     val first = awaitItem()
@@ -206,7 +206,7 @@ class StorageViewModelTest :
                         sizeBytes = 1L,
                         fileCount = 1,
                     )
-                val (vm, fixture) = buildVm(downloads = listOf(summary))
+                val [vm, fixture] = buildVm(downloads = listOf(summary))
                 everySuspend { fixture.downloadService.deleteDownload(any()) } returns Unit
 
                 vm.state.test {
@@ -231,7 +231,7 @@ class StorageViewModelTest :
                         fileCount = 1,
                     )
                 // b1 is currently playing.
-                val (vm, fixture) = buildVm(downloads = listOf(summary), playingBookId = BookId("b1"))
+                val [vm, fixture] = buildVm(downloads = listOf(summary), playingBookId = BookId("b1"))
                 everySuspend { fixture.downloadService.deleteDownload(any()) } returns Unit
 
                 vm.state.test {
@@ -260,7 +260,7 @@ class StorageViewModelTest :
                         fileCount = 1,
                     )
                 // A different book (b2) is playing → deleting b1 is safe.
-                val (vm, fixture) = buildVm(downloads = listOf(summary), playingBookId = BookId("b2"))
+                val [vm, fixture] = buildVm(downloads = listOf(summary), playingBookId = BookId("b2"))
                 everySuspend { fixture.downloadService.deleteDownload(any()) } returns Unit
 
                 vm.state.test {
@@ -278,7 +278,7 @@ class StorageViewModelTest :
             runTest {
                 val s1 = DownloadedBookSummary("b1", "B1", "A", 10L, 1)
                 val s2 = DownloadedBookSummary("b2", "B2", "A", 20L, 1)
-                val (vm, fixture) = buildVm(downloads = listOf(s1, s2))
+                val [vm, fixture] = buildVm(downloads = listOf(s1, s2))
                 everySuspend { fixture.downloadService.deleteAllDownloads() } returns Unit
 
                 vm.state.test {

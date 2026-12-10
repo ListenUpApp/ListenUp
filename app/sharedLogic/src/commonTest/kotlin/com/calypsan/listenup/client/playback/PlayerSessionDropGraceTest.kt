@@ -424,7 +424,7 @@ class PlayerSessionDropGraceTest :
         test("iOS: a 3 s drop that fails the item recovers silently through a fresh prepare") {
             runTest {
                 val prepares = mutableListOf<BookId>()
-                val (rig, engine) = nativeRig(prepares)
+                val [rig, engine] = nativeRig(prepares)
                 try {
                     rig.withBook("a")
                     runCurrent()
@@ -465,7 +465,7 @@ class PlayerSessionDropGraceTest :
         test("iOS: a drop that outlasts the grace shows at the boundary and stops the engine's retries") {
             runTest {
                 val prepares = mutableListOf<BookId>()
-                val (rig, engine) = nativeRig(prepares)
+                val [rig, engine] = nativeRig(prepares)
                 try {
                     rig.withBook("a")
                     runCurrent()

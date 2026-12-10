@@ -149,7 +149,7 @@ private fun exitReasonName(code: Int): String = "${exitReasonNames[code] ?: "UNK
  * (see [ListenUp.verifyCriticalKoinBindings]) to avoid blocking the first frame.
  */
 internal fun checkCriticalKoinBindings(resolvers: List<Pair<String, () -> Unit>>) {
-    resolvers.forEach { (name, resolver) ->
+    resolvers.forEach { [name, resolver] ->
         try {
             resolver()
         } catch (e: Exception) {

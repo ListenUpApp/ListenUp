@@ -27,7 +27,7 @@ class SeriesHierarchy(
     private val byId: Map<String, Series> = series.associateBy { it.id.value }
     private val tree = SeriesTree(series.map { SeriesNode(it.id.value, it.parentId?.value, it.parentPosition) })
     private val bookIdsBySeries: Map<String, Set<String>> =
-        memberships.groupBy({ it.seriesId }, { it.bookId }).mapValues { (_, ids) -> ids.toSet() }
+        memberships.groupBy({ it.seriesId }, { it.bookId }).mapValues { [_, ids] -> ids.toSet() }
 
     /** The live series [id], or null when there is none. */
     fun byId(id: String): Series? = byId[id]

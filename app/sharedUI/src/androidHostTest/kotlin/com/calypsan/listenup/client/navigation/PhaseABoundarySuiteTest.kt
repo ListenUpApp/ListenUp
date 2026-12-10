@@ -85,13 +85,13 @@ class PhaseABoundarySuiteTest {
                     ),
             )
 
-        val sites = sources.flatMap { (name, lines) -> findNavDisplaySites(name, lines) }
+        val sites = sources.flatMap { [name, lines] -> findNavDisplaySites(name, lines) }
 
         withClue("Expected 7 NavDisplay sites; found ${sites.size}") {
             sites.size shouldBe 7
         }
 
-        for ((file, lineIdx) in sites) {
+        for ([file, lineIdx] in sites) {
             val window = sources.getValue(file)
             val sliceEnd = (lineIdx + 30).coerceAtMost(window.size)
             val slice = window.subList(lineIdx, sliceEnd).joinToString("\n")

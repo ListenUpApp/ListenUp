@@ -74,7 +74,7 @@ class BookRatingsViewModel(
             flow3 = repository.observeExternalForBook(bookId).combine(repository.observeCombinedScore(bookId), ::Pair),
             flow4 = userRepository.observeIsAdmin(),
             flow5 = refreshingExternal.combine(checkingExternal, ::Pair),
-        ) { (ratings, pending), me, (external, score), isAdmin, (refreshing, checking) ->
+        ) { [ratings, pending], me, [external, score], isAdmin, [refreshing, checking] ->
             BookRatingsUiState.Ready(
                 listeners =
                     ratings.takeIf { it.isNotEmpty() }?.let { rs ->

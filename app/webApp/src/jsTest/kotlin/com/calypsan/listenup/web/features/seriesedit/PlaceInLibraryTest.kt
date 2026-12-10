@@ -257,7 +257,7 @@ class PlaceInLibraryTest :
         test("rows that can't be chosen stay in the tree, disabled, each tied to its reason") {
             val root = page(mistborn(pickerVisible = true), treeRows)
 
-            listOf("cosmere" to "Current", "mistborn" to "This series", "era1" to "Inside Mistborn").forEach { (id, reason) ->
+            listOf("cosmere" to "Current", "mistborn" to "This series", "era1" to "Inside Mistborn").forEach { [id, reason] ->
                 val node = root.node(id)
                 node.getAttribute("aria-disabled") shouldBe "true"
                 (root.querySelector("#${node.getAttribute("aria-describedby")}") as HTMLElement).textContent shouldBe reason

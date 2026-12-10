@@ -414,7 +414,7 @@ class PlaybackService :
             backwardSec = skipIntervals.backwardSec,
             forwardSec = skipIntervals.forwardSec,
             words = systemStrings.current,
-        ).forEach { (controller, buttons) -> session.setMediaButtonPreferences(controller, buttons) }
+        ).forEach { [controller, buttons] -> session.setMediaButtonPreferences(controller, buttons) }
     }
 
     /**

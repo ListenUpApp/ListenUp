@@ -99,7 +99,7 @@ internal class SearchRepositoryImpl(
         limit: Int,
     ): SearchResult =
         withContext(IODispatcher) {
-            val (result, duration) =
+            val [result, duration] =
                 measureTimedValue {
                     val ftsQuery = QueryUtils.toFtsQuery(query)
                     val searchTypes = types ?: SearchHitType.entries

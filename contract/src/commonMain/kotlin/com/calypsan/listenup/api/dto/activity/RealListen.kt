@@ -71,9 +71,9 @@ data class Sitting<T>(
  */
 fun <T> List<T>.groupIntoSittings(spanOf: (T) -> ListenSpan): List<Sitting<T>> =
     map { it to spanOf(it) }
-        .groupBy { (_, span) -> span.userId to span.bookId }
+        .groupBy { [_, span] -> span.userId to span.bookId }
         .values
-        .flatMap { listens -> listens.sortedBy { (_, span) -> span.startedAtMs }.splitAtGaps() }
+        .flatMap { listens -> listens.sortedBy { [_, span] -> span.startedAtMs }.splitAtGaps() }
         .map { listens -> listens.toSitting() }
         .sortedByDescending { it.endedAtMs }
 
@@ -81,7 +81,7 @@ fun <T> List<T>.groupIntoSittings(spanOf: (T) -> ListenSpan): List<Sitting<T>> =
 private fun <T> List<Pair<T, ListenSpan>>.splitAtGaps(): List<List<Pair<T, ListenSpan>>> =
     fold(mutableListOf<MutableList<Pair<T, ListenSpan>>>()) { sittings, listen ->
         val current = sittings.lastOrNull()
-        val lastEnd = current?.maxOf { (_, span) -> span.endedAtMs }
+        val lastEnd = current?.maxOf { [_, span] -> span.endedAtMs }
         if (current != null && lastEnd != null && listen.second.startedAtMs - lastEnd <= RealListen.SITTING_GAP_MS) {
             current += listen
         } else {
@@ -91,9 +91,9 @@ private fun <T> List<Pair<T, ListenSpan>>.splitAtGaps(): List<List<Pair<T, Liste
     }
 
 private fun <T> List<Pair<T, ListenSpan>>.toSitting(): Sitting<T> {
-    val spans = map { (_, span) -> span }
+    val spans = map { [_, span] -> span }
     return Sitting(
-        parts = map { (item, _) -> item },
+        parts = map { [item, _] -> item },
         userId = spans.first().userId,
         bookId = spans.first().bookId,
         startedAtMs = spans.minOf { it.startedAtMs },

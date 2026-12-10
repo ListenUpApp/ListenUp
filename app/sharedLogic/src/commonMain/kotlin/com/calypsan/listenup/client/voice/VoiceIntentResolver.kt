@@ -185,7 +185,7 @@ class VoiceIntentResolver(
                             .find { it.seriesId == context.seriesId }
                             ?.sequence
                     book to sequence
-                }.sortedBy { (_, sequence) ->
+                }.sortedBy { [_, sequence] ->
                     // Unnumbered books sort last — unplaced, not first.
                     sequence ?: Double.MAX_VALUE
                 }
@@ -195,7 +195,7 @@ class VoiceIntentResolver(
                 is SeriesNavigation.Next -> {
                     // Find the book after current
                     val currentIndex =
-                        booksWithSequence.indexOfFirst { (book, _) ->
+                        booksWithSequence.indexOfFirst { [book, _] ->
                             book.id.value == context.currentBookId
                         }
                     if (currentIndex >= 0 && currentIndex < booksWithSequence.size - 1) {
@@ -214,7 +214,7 @@ class VoiceIntentResolver(
                 is SeriesNavigation.BySequence -> {
                     // Find book by sequence number
                     booksWithSequence
-                        .find { (_, sequence) ->
+                        .find { [_, sequence] ->
                             // The spoken sequence stays a String — it is raw speech, and "book
                             // one point five" has to survive as text before it means anything.
                             // Compare as numbers so "2" matches 2.0 rather than missing it on

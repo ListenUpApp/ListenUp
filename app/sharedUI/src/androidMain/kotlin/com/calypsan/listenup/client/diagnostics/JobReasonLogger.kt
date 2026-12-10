@@ -70,7 +70,7 @@ object JobReasonLogger {
         if (stats.isEmpty()) return "no reasons recorded"
         return stats.entries
             .sortedBy { it.key }
-            .joinToString(", ") { (reason, ms) -> "${reasonName(reason)}=${ms}ms" }
+            .joinToString(", ") { [reason, ms] -> "${reasonName(reason)}=${ms}ms" }
     }
 
     private val reasonNames: Map<Int, String> =
@@ -135,7 +135,7 @@ object JobReasonLogger {
 
             val statsRaw: Map<Int, java.time.Duration> =
                 scheduler.getPendingJobReasonStats(job.id)
-            val statsMs: Map<Int, Long> = statsRaw.mapValues { (_, d) -> d.toMillis() }
+            val statsMs: Map<Int, Long> = statsRaw.mapValues { [_, d] -> d.toMillis() }
 
             logger.info {
                 "JobReasonLogger: workSpecId=$workSpecId correlationId=$correlationId " +

@@ -123,7 +123,7 @@ private fun LoadedSeries(
     // A letter that recurs is captioned with its first run's size, as the Books grid's are.
     val captionByLetter =
         remember(state.seriesLetters) {
-            state.seriesLetters.groupBy { it.letter.first() }.mapValues { (_, runs) -> runs.first().count }
+            state.seriesLetters.groupBy { it.letter.first() }.mapValues { [_, runs] -> runs.first().count }
         }
     // The same A–Z jump rail as Books (spec L25/L26), over the same shared letters.
     WithJumpRail(state.seriesLetters) { jump ->

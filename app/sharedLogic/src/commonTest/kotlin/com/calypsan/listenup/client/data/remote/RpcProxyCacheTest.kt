@@ -86,7 +86,7 @@ class RpcProxyCacheTest :
         test("second call leases the same instance; connect invoked exactly once") {
             runTest {
                 val connectCalls = mutableListOf<String>()
-                val (cache, _) = fixture(connectCalls = connectCalls)
+                val [cache, _] = fixture(connectCalls = connectCalls)
 
                 val first = cache.call { it }
                 val second = cache.call { it }
@@ -99,7 +99,7 @@ class RpcProxyCacheTest :
         test("16 concurrent calls resolve to the same instance (Mutex single-flight)") {
             runTest {
                 val connectCalls = mutableListOf<String>()
-                val (cache, _) = fixture(connectCalls = connectCalls)
+                val [cache, _] = fixture(connectCalls = connectCalls)
 
                 val proxies = (1..CONCURRENT_CALLERS).map { async { cache.call { it } } }.awaitAll()
 
@@ -111,7 +111,7 @@ class RpcProxyCacheTest :
         test("invalidate then call reconnects: new instance, connect called again, client re-derived") {
             runTest {
                 val connectCalls = mutableListOf<String>()
-                val (cache, apiClientFactory) = fixture(connectCalls = connectCalls)
+                val [cache, apiClientFactory] = fixture(connectCalls = connectCalls)
 
                 val first = cache.call { it }
                 cache.invalidate()
@@ -126,12 +126,12 @@ class RpcProxyCacheTest :
         test("wsBaseUrl handed to connect is the WebSocket-scheme conversion of the configured URL") {
             runTest {
                 val httpsCalls = mutableListOf<String>()
-                val (httpsCache, _) = fixture(activeUrl = "https://server.local:8080", connectCalls = httpsCalls)
+                val [httpsCache, _] = fixture(activeUrl = "https://server.local:8080", connectCalls = httpsCalls)
                 httpsCache.call { it }
                 httpsCalls shouldBe listOf("wss://server.local:8080")
 
                 val httpCalls = mutableListOf<String>()
-                val (httpCache, _) = fixture(activeUrl = "http://server.local:8080", connectCalls = httpCalls)
+                val [httpCache, _] = fixture(activeUrl = "http://server.local:8080", connectCalls = httpCalls)
                 httpCache.call { it }
                 httpCalls shouldBe listOf("ws://server.local:8080")
             }
@@ -139,7 +139,7 @@ class RpcProxyCacheTest :
 
         test("no active URL: call throws ServerUrlNotConfiguredException, client never derived") {
             runTest {
-                val (cache, apiClientFactory) = fixture(activeUrl = null)
+                val [cache, apiClientFactory] = fixture(activeUrl = null)
 
                 shouldThrow<ServerUrlNotConfiguredException> { cache.call { it } }
 

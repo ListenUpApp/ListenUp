@@ -145,7 +145,7 @@ internal fun <T> VirtualList(
             )
         }
     }
-    val positions = remember(items, key) { items.withIndex().associate { (index, entry) -> key(entry) to index + 1 } }
+    val positions = remember(items, key) { items.withIndex().associate { [index, entry] -> key(entry) to index + 1 } }
 
     Div(attrs = {
         classes(containerClass)
@@ -170,7 +170,7 @@ internal fun <T> VirtualList(
                             container = element,
                             port = it,
                             onResize = {
-                                val (itemsAt, headersAt) = selectors.value
+                                val [itemsAt, headersAt] = selectors.value
                                 metrics = measure(element, itemsAt, headersAt, metrics)
                             },
                             onScroll = { view ->

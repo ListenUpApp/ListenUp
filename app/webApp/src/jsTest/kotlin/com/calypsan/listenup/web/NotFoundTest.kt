@@ -30,7 +30,7 @@ class NotFoundTest :
 
         listOf("/nowhere", "/settings/nonsense", "/admin/nonsense").forEach { path ->
             test("$path is a page that was not found, headed and titled as one") {
-                val (host, router, composition) = mountAt(path)
+                val [host, router, composition] = mountAt(path)
 
                 try {
                     host
@@ -48,7 +48,7 @@ class NotFoundTest :
         }
 
         test("the way home is a real link to /, followed in the app") {
-            val (host, router, composition) = mountAt("/nowhere")
+            val [host, router, composition] = mountAt("/nowhere")
 
             try {
                 val home = host.querySelector(".empty a").shouldNotBeNull() as HTMLAnchorElement

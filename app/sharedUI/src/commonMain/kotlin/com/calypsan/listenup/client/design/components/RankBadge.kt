@@ -71,7 +71,7 @@ fun RankBadge(
     rank: Int,
     modifier: Modifier = Modifier,
 ) {
-    val (fill, ink) =
+    val [fill, ink] =
         when (rankTier(rank)) {
             RankTier.Gold -> {
                 GoldFill to GoldInk

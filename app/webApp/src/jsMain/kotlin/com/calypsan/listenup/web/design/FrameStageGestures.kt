@@ -121,15 +121,15 @@ internal class FrameStageGestures(
             step { editor.pan(now.first - previous.first, now.second - previous.second) }
             return
         }
-        val (first, second) = pointers.entries.take(2).map { it.key }
+        val [first, second] = pointers.entries.take(2).map { it.key }
         if (pointer.pointerId != first && pointer.pointerId != second) return
         val before = listOf(pointers.getValue(first), pointers.getValue(second))
         pointers[pointer.pointerId] = now
         val after = listOf(pointers.getValue(first), pointers.getValue(second))
         val spreadBefore = distance(before)
         val spreadAfter = distance(after)
-        val (midX, midY) = midpoint(after)
-        val (oldMidX, oldMidY) = midpoint(before)
+        val [midX, midY] = midpoint(after)
+        val [oldMidX, oldMidY] = midpoint(before)
         step {
             if (spreadBefore > 0.0) editor.zoomBy(spreadAfter / spreadBefore, midX - box.cutLeft, midY - box.cutTop)
             editor.pan(midX - oldMidX, midY - oldMidY)

@@ -49,7 +49,7 @@ internal class ViewportFrames {
         pointer: Pointer = Pointer.Mouse,
         content: @Composable () -> Unit,
     ): ViewportFrame {
-        val (frame, handle) = open(width, height, pointer)
+        val [frame, handle] = open(width, height, pointer)
         mounted += frame to renderComposable(root = handle.host) { WebAppSurface { content() } }
         return handle
     }
@@ -64,7 +64,7 @@ internal class ViewportFrames {
         height: Int = DEFAULT_HEIGHT,
         pointer: Pointer = Pointer.Mouse,
     ): ViewportFrame {
-        val (frame, handle) = open(width, height, pointer)
+        val [frame, handle] = open(width, height, pointer)
         bare += frame
         return handle
     }
@@ -102,7 +102,7 @@ internal class ViewportFrames {
 
     /** Disposes every composition and removes its frame. Safe to call twice. */
     fun disposeAll() {
-        mounted.forEach { (frame, composition) ->
+        mounted.forEach { [frame, composition] ->
             composition.dispose()
             frame.remove()
         }
@@ -205,7 +205,7 @@ internal class ViewportFrame(
         val x = box.left + box.width / 2
         val y = box.top + box.height / 2
         val document = host.ownerDocument!!
-        return listOf(x - reach to y, x + reach to y, x to y - reach, x to y + reach).all { (px, py) ->
+        return listOf(x - reach to y, x + reach to y, x to y - reach, x to y + reach).all { [px, py] ->
             val hit = document.elementFromPoint(px, py)
             hit != null && (hit == element || element.contains(hit))
         }

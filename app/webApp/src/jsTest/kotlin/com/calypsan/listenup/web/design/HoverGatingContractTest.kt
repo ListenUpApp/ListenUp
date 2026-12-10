@@ -81,8 +81,8 @@ class HoverGatingContractTest :
         test("no hover treatment reaches a device that cannot hover") {
             val ungated =
                 hoverRules()
-                    .filterNot { (_, gated) -> gated }
-                    .map { (selector, _) -> selector }
+                    .filterNot { [_, gated] -> gated }
+                    .map { [selector, _] -> selector }
                     .filterNot { it in HOVER_GATING_EXEMPT }
                     .distinct()
                     .sorted()

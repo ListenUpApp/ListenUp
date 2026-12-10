@@ -270,7 +270,7 @@ private fun LocalImageAvatar(
     modifier: Modifier,
 ) {
     val context = LocalPlatformContext.current
-    val (constraints, zoomedSize) = rememberZoomedSizeResolver(frame)
+    val [constraints, zoomedSize] = rememberZoomedSizeResolver(frame)
     AsyncImage(
         model =
             ImageRequest

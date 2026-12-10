@@ -106,7 +106,7 @@ class LibrarySortCardTest {
         composeRule.setContent {
             MaterialTheme {
                 Column {
-                    expected.forEach { (category, _, _) ->
+                    expected.forEach { [category, _, _] ->
                         Text(
                             "${category.catalogLabel()}: " +
                                 "${category.catalogDirectionLabel(SortDirection.ASCENDING)} / " +
@@ -119,7 +119,7 @@ class LibrarySortCardTest {
 
         listOf("Title", "Length", "Year published", "Recently added", "Number of books", "Rating", "Series")
             .zip(expected)
-            .forEach { (label, row) -> composeRule.onNodeWithText("$label: ${row.second} / ${row.third}").assertIsDisplayed() }
+            .forEach { [label, row] -> composeRule.onNodeWithText("$label: ${row.second} / ${row.third}").assertIsDisplayed() }
     }
 
     @Test
@@ -221,7 +221,7 @@ class LibrarySortCardTest {
         val show = composeRule.onNode(isHeading() and hasText("Show")).getUnclippedBoundsInRoot()
         val sortBy = composeRule.onNode(isHeading() and hasText("Sort by")).getUnclippedBoundsInRoot()
         (show.top < sortBy.top) shouldBe true
-        listOf("All" to "248", "In progress" to "4", "Not started" to "183", "Finished" to "61").forEach { (label, count) ->
+        listOf("All" to "248", "In progress" to "4", "Not started" to "183", "Finished" to "61").forEach { [label, count] ->
             composeRule
                 .onNode(hasText(label) and hasText(count))
                 .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))

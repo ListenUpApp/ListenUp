@@ -90,7 +90,7 @@ class AdminCollectionsViewModelTest :
         test("Ready emitted with collections after first emission") {
             runTest(dispatcher) {
                 val flow = MutableStateFlow(listOf(collection("a", "Alpha"), collection("b", "Beta")))
-                val (vm, _, _) = fixture(flow)
+                val [vm, _, _] = fixture(flow)
                 advanceUntilIdle()
                 val ready = vm.state.value.shouldBeInstanceOf<AdminCollectionsUiState.Ready>()
                 ready.collections.map { it.id } shouldBe listOf("a", "b")
@@ -100,7 +100,7 @@ class AdminCollectionsViewModelTest :
         test("createCollection happy-path sets createSuccess and sources libraryId") {
             runTest(dispatcher) {
                 val flow = MutableStateFlow(listOf(collection("a")))
-                val (vm, repo, _) = fixture(flow)
+                val [vm, repo, _] = fixture(flow)
                 everySuspend { repo.create("lib1", "New") } returns AppResult.Success(collection("new", "New"))
                 advanceUntilIdle()
 
@@ -116,7 +116,7 @@ class AdminCollectionsViewModelTest :
         test("createCollection failure surfaces a transient error") {
             runTest(dispatcher) {
                 val flow = MutableStateFlow(listOf(collection("a")))
-                val (vm, repo, _) = fixture(flow)
+                val [vm, repo, _] = fixture(flow)
                 everySuspend { repo.create(any(), any()) } returns
                     AppResult.Failure(ValidationError(message = "duplicate name"))
                 advanceUntilIdle()
@@ -133,7 +133,7 @@ class AdminCollectionsViewModelTest :
         test("deleteCollection happy-path clears the deleting overlay") {
             runTest(dispatcher) {
                 val flow = MutableStateFlow(listOf(collection("a")))
-                val (vm, repo, _) = fixture(flow)
+                val [vm, repo, _] = fixture(flow)
                 everySuspend { repo.delete("a") } returns AppResult.Success(Unit)
                 advanceUntilIdle()
 
@@ -149,7 +149,7 @@ class AdminCollectionsViewModelTest :
         test("deleteCollection failure surfaces a transient error") {
             runTest(dispatcher) {
                 val flow = MutableStateFlow(listOf(collection("a")))
-                val (vm, repo, _) = fixture(flow)
+                val [vm, repo, _] = fixture(flow)
                 everySuspend { repo.delete("a") } returns
                     AppResult.Failure(ValidationError(message = "not permitted"))
                 advanceUntilIdle()
@@ -166,7 +166,7 @@ class AdminCollectionsViewModelTest :
         test("retry after the collections could not be read reaches Ready") {
             runTest(dispatcher) {
                 // Only the fixture's stubbed repositories are used, not its view model.
-                val (_, repo, libraryRepo) = fixture(MutableStateFlow(emptyList()))
+                val [_, repo, libraryRepo] = fixture(MutableStateFlow(emptyList()))
                 val live = MutableStateFlow(listOf(collection("a", "Alpha")))
                 var broken = true
                 every { repo.observeCollections() } calls {
@@ -189,7 +189,7 @@ class AdminCollectionsViewModelTest :
 
         test("retry once loaded reads nothing again") {
             runTest(dispatcher) {
-                val (vm, repo, _) = fixture(MutableStateFlow(listOf(collection("a", "Alpha"))))
+                val [vm, repo, _] = fixture(MutableStateFlow(listOf(collection("a", "Alpha"))))
                 advanceUntilIdle()
 
                 vm.retry()

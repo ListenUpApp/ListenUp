@@ -317,7 +317,7 @@ internal class NsdDiscoveryService(
         // NsdServiceInfo.attributes is available on API 21+
         try {
             val attributes = serviceInfo.attributes
-            for ((key, value) in attributes) {
+            for ([key, value] in attributes) {
                 if (value != null) {
                     result[key] = String(value, Charsets.UTF_8)
                 }

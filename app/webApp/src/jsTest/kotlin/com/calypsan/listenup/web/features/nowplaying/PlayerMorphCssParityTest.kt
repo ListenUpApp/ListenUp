@@ -93,7 +93,7 @@ class PlayerMorphCssParityTest :
                 MorphElement.BarSkipBack to ".tport-back",
             )
 
-        arriving.forEach { (element, selector) ->
+        arriving.forEach { [element, selector] ->
             test("$element ($selector) fades in on its window") {
                 val frame = mountFixture()
                 PROGRESSES.forEach { p ->
@@ -103,7 +103,7 @@ class PlayerMorphCssParityTest :
             }
         }
 
-        leaving.forEach { (element, selector) ->
+        leaving.forEach { [element, selector] ->
             test("$element ($selector) fades out on its window") {
                 val frame = mountFixture()
                 PROGRESSES.forEach { p ->

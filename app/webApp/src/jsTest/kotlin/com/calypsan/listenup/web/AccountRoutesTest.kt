@@ -93,7 +93,7 @@ class AccountRoutesTest :
         }
 
         test("/settings/notifications renders the preference rows") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/settings/notifications",
                     openNotificationPrefs =
@@ -111,7 +111,7 @@ class AccountRoutesTest :
 
         // A `/settings/anything-else` URL must not silently show Settings.
         test("an unknown settings sub-path is still not-found, not Settings") {
-            val (host, router) = mountAt("/settings/nonsense")
+            val [host, router] = mountAt("/settings/nonsense")
 
             try {
                 host.querySelector(".nprefs") shouldBe null
@@ -122,7 +122,7 @@ class AccountRoutesTest :
         }
 
         test("/settings/hardcover renders the Hardcover page") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/settings/hardcover",
                     openHardcover =
@@ -140,7 +140,7 @@ class AccountRoutesTest :
         }
 
         test("Settings offers a way to Hardcover when the server has it") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/settings",
                     openSettings =
@@ -157,7 +157,7 @@ class AccountRoutesTest :
         }
 
         test("the Hardcover breadcrumb returns to Settings") {
-            val (host, router) = mountAt("/settings/hardcover")
+            val [host, router] = mountAt("/settings/hardcover")
 
             try {
                 (host.querySelector(".crumb a") as HTMLElement).click()
@@ -170,7 +170,7 @@ class AccountRoutesTest :
 
         test("a Hardcover error reaches the toast in its own words") {
             val toasts = mutableListOf<String>()
-            val (_, router) =
+            val [_, router] =
                 mountAt(
                     "/settings/hardcover",
                     openHardcover =
@@ -191,7 +191,7 @@ class AccountRoutesTest :
         }
 
         test("Settings offers a way to the notification preferences") {
-            val (host, router) =
+            val [host, router] =
                 mountAt("/settings", openSettings = fixedSettings(SettingsUiState(isLoading = false)))
 
             try {
@@ -209,7 +209,7 @@ class AccountRoutesTest :
         }
 
         test("/admin/library renders the watched folders") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/admin/library",
                     openLibrarySettings = fixedLibrarySettings(readyLibrary()),
@@ -226,7 +226,7 @@ class AccountRoutesTest :
         // resulting notice because a page re-reading it from state would either never show it or
         // never stop showing it — so the route is where the wiring has to be proved.
         test("the scan-started event raises the notice on the page") {
-            val (host, router, composition) =
+            val [host, router, composition] =
                 mountAt(
                     "/admin/library",
                     openLibrarySettings =
@@ -247,7 +247,7 @@ class AccountRoutesTest :
         }
 
         test("/admin/inbox renders the inbox") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/admin/inbox",
                     openAdminInbox = fixedAdminInbox(readyInbox(scanIssues = listOf(scanIssue()))),
@@ -266,7 +266,7 @@ class AccountRoutesTest :
         // URL. The Series tab shipped a page that worked and a route that did not, and every
         // page-level spec stayed green — they mount the composable and never ask the router.
         test("editing a book from the inbox opens that book's edit form") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/admin/inbox",
                     openAdminInbox = fixedAdminInbox(readyInbox(books = listOf(inboxBook(id = "b7")))),
@@ -285,7 +285,7 @@ class AccountRoutesTest :
         }
 
         test("pressing a book in the inbox opens its page") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/admin/inbox",
                     openAdminInbox = fixedAdminInbox(readyInbox(books = listOf(inboxBook(id = "b7")))),
@@ -306,7 +306,7 @@ class AccountRoutesTest :
         test("releasing a held book from its page reaches the session") {
             var releases = 0
             val held = readyBook().copy(isAdmin = true, isHeld = true, canPlay = false)
-            val (host, router) =
+            val [host, router] =
                 mountAt("/book/b1", openBookDetail = fixedBookDetail(held, onReleaseFromInbox = { releases++ }))
 
             try {
@@ -329,7 +329,7 @@ class AccountRoutesTest :
         // The strip's count and its destination are both defaulted on LibraryPage, so a route that
         // forgets either still compiles — with no strip, or a strip that goes nowhere.
         test("held books put the inbox strip on the Library page, and it opens the inbox") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/library",
                     openLibrary = fakeLibrary(contractLibrary()),
@@ -348,7 +348,7 @@ class AccountRoutesTest :
         }
 
         test("finding metadata from the inbox opens the wizard over that book") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/admin/inbox",
                     openAdminInbox = fixedAdminInbox(readyInbox(books = listOf(inboxBook(id = "b7")))),
@@ -367,7 +367,7 @@ class AccountRoutesTest :
         }
 
         test("Admin offers a way to the inbox") {
-            val (host, router) = mountAt("/admin")
+            val [host, router] = mountAt("/admin")
 
             try {
                 val inbox =
@@ -387,7 +387,7 @@ class AccountRoutesTest :
         // The approvals tap's destination. The request is below the fold on a server with any
         // members, so landing at the top would hide exactly what the admin came to decide.
         test("/admin?section=pending lands on the people waiting to join") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/admin?section=pending",
                     openAdmin = fixedAdmin(AdminUiState.Ready(pendingUsers = listOf(adminUser(id = "u-wait")))),
@@ -408,7 +408,7 @@ class AccountRoutesTest :
 
         // A plain link to Admin is a visit to the page, not to a section of it.
         test("/admin opens at the top even when somebody is waiting") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/admin",
                     openAdmin = fixedAdmin(AdminUiState.Ready(pendingUsers = listOf(adminUser(id = "u-wait")))),
@@ -426,7 +426,7 @@ class AccountRoutesTest :
         // Approved from another device before this tap: nothing is waiting, so there is nowhere to
         // land, and the page simply opens where it always does.
         test("/admin?section=pending with nobody waiting opens at the top") {
-            val (host, router) =
+            val [host, router] =
                 mountAt("/admin?section=pending", openAdmin = fixedAdmin(AdminUiState.Ready()))
 
             try {
@@ -439,7 +439,7 @@ class AccountRoutesTest :
         }
 
         test("/admin/settings renders server settings") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/admin/settings",
                     openServerSettings = fixedServerSettings(readyServerSettings(serverName = "Kit")),
@@ -456,7 +456,7 @@ class AccountRoutesTest :
         // nothing else. If the admin branch ever stopped testing its FIRST segment, one would
         // start serving the other.
         test("a listener's own settings is not the server's") {
-            val (host, router) = mountAt("/settings")
+            val [host, router] = mountAt("/settings")
 
             try {
                 host.querySelector(".srv") shouldBe null
@@ -466,7 +466,7 @@ class AccountRoutesTest :
         }
 
         test("/admin/categories renders the genre tree") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/admin/categories",
                     openCategories =
@@ -481,7 +481,7 @@ class AccountRoutesTest :
         }
 
         test("/admin/collections renders the list") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/admin/collections",
                     openCollections = fixedCollections(readyCollections(listOf(collection(name = "Bedtime")))),
@@ -497,7 +497,7 @@ class AccountRoutesTest :
         // ⛔ The id branch has to be tested BEFORE the bare list, or `/admin/collections/c1` shows
         // the list and the detail page is unreachable by URL.
         test("/admin/collections/{id} renders that collection, not the list") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/admin/collections/c7",
                     openCollectionDetail = { fixedCollectionDetail(readyDetail(name = "Bedtime"))(it) },
@@ -515,7 +515,7 @@ class AccountRoutesTest :
         // cannot be repointed — an unkeyed remember would keep showing the first one opened.
         test("switching collection id opens a new session rather than reusing the old one's") {
             val requested = mutableListOf<String>()
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/admin/collections/c1",
                     openCollectionDetail = { id ->
@@ -537,7 +537,7 @@ class AccountRoutesTest :
         }
 
         test("opening a collection from the list reaches its page") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/admin/collections",
                     openCollections = fixedCollections(readyCollections(listOf(collection(id = "c7")))),
@@ -554,7 +554,7 @@ class AccountRoutesTest :
         }
 
         test("/admin/backups renders the list") {
-            val (host, router) =
+            val [host, router] =
                 mountAt("/admin/backups", openBackups = fixedBackups(readyBackups()))
 
             try {
@@ -567,7 +567,7 @@ class AccountRoutesTest :
         // ⛔ Same hazard as the collection detail: without the id branch first, the list swallows
         // it and the restore page is unreachable by URL.
         test("/admin/backups/{id} renders the restore page, not the list") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/admin/backups/bk7",
                     openRestore = fixedRestore(RestoreBackupUiState.Idle()),
@@ -582,7 +582,7 @@ class AccountRoutesTest :
         }
 
         test("/admin/imports renders the list of past runs") {
-            val (host, router) =
+            val [host, router] =
                 mountAt("/admin/imports", openImports = fixedImports(readyImports()))
 
             try {
@@ -596,7 +596,7 @@ class AccountRoutesTest :
         // ⛔ `/admin/imports/new` is the flow, not an import with the id "new". The third segment
         // is a literal here, unlike the collections and backups families beside it.
         test("/admin/imports/new renders the flow, not the list") {
-            val (host, router) = mountAt("/admin/imports/new")
+            val [host, router] = mountAt("/admin/imports/new")
 
             try {
                 host.querySelector(".iflow").shouldNotBeNull()
@@ -607,7 +607,7 @@ class AccountRoutesTest :
         }
 
         test("New import reaches the flow from the list") {
-            val (host, router) =
+            val [host, router] =
                 mountAt("/admin/imports", openImports = fixedImports(readyImports()))
 
             try {
@@ -621,7 +621,7 @@ class AccountRoutesTest :
         }
 
         test("Admin offers a way to the imports") {
-            val (host, router) = mountAt("/admin")
+            val [host, router] = mountAt("/admin")
 
             try {
                 host
@@ -638,7 +638,7 @@ class AccountRoutesTest :
         }
 
         test("Admin offers a way to the backups") {
-            val (host, router) = mountAt("/admin")
+            val [host, router] = mountAt("/admin")
 
             try {
                 host
@@ -655,7 +655,7 @@ class AccountRoutesTest :
         }
 
         test("Admin offers a way to the collections") {
-            val (host, router) = mountAt("/admin")
+            val [host, router] = mountAt("/admin")
 
             try {
                 host
@@ -672,7 +672,7 @@ class AccountRoutesTest :
         }
 
         test("Admin offers a way to the categories") {
-            val (host, router) = mountAt("/admin")
+            val [host, router] = mountAt("/admin")
 
             try {
                 host
@@ -689,7 +689,7 @@ class AccountRoutesTest :
         }
 
         test("Admin offers a way to the server settings") {
-            val (host, router) = mountAt("/admin")
+            val [host, router] = mountAt("/admin")
 
             try {
                 host
@@ -708,7 +708,7 @@ class AccountRoutesTest :
         // The inbox route sits beside the library-folders one, so it inherits the same hazard:
         // `active` is ADMIN_KEY for every `/admin/*` URL.
         test("an unknown admin sub-path does not fall through to the inbox") {
-            val (host, router) = mountAt("/admin/nonsense")
+            val [host, router] = mountAt("/admin/nonsense")
 
             try {
                 host.querySelector(".inbox") shouldBe null
@@ -720,7 +720,7 @@ class AccountRoutesTest :
         // `active` is ADMIN_KEY for every `/admin/*` URL, so without a length guard this shows
         // Admin for a path nobody routed. Same defect the settings branch had.
         test("an unknown admin sub-path is still not-found, not Admin") {
-            val (host, router) = mountAt("/admin/nonsense")
+            val [host, router] = mountAt("/admin/nonsense")
 
             try {
                 host.querySelector(".lset") shouldBe null
@@ -731,7 +731,7 @@ class AccountRoutesTest :
         }
 
         test("Admin offers a way to the library folders") {
-            val (host, router) = mountAt("/admin")
+            val [host, router] = mountAt("/admin")
 
             try {
                 (host.querySelector(".adm-link") as HTMLElement).click()
@@ -743,7 +743,7 @@ class AccountRoutesTest :
         }
 
         test("/profile/{id} renders that listener's page") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/profile/u7",
                     openProfile = fixedProfile(readyProfile(userId = "u7", displayName = "Simon Hull")),
@@ -760,7 +760,7 @@ class AccountRoutesTest :
         // keep showing the first person visited.
         test("switching profile id opens a new session rather than reusing the old one's") {
             val requested = mutableListOf<String>()
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/profile/u1",
                     openProfile = { id ->
@@ -783,7 +783,7 @@ class AccountRoutesTest :
 
         // The destination `NotificationTapRouting` has always produced and web had nowhere to send.
         test("a profile notification now lands on that profile") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/notifications",
                     openNotifications =
@@ -812,7 +812,7 @@ class AccountRoutesTest :
         }
 
         test("the account menu offers your own profile once the app knows who you are") {
-            val (host, router) = mountAt("/", currentUserId = flowOf("me-1"))
+            val [host, router] = mountAt("/", currentUserId = flowOf("me-1"))
 
             try {
                 withTimeout(RECOMPOSE_TIMEOUT_MS) {
@@ -837,7 +837,7 @@ class AccountRoutesTest :
         // A greyed entry that becomes live a frame later draws the eye to a transition nobody
         // needs to watch, so it is absent instead.
         test("the account menu offers no profile entry before the app knows who you are") {
-            val (host, router) = mountAt("/", currentUserId = flowOf(null))
+            val [host, router] = mountAt("/", currentUserId = flowOf(null))
 
             try {
                 (host.querySelector(".menu-anchor button") as HTMLElement).click()
@@ -850,7 +850,7 @@ class AccountRoutesTest :
         }
 
         test("/profile/{you}/edit opens your form") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/profile/u7/edit",
                     currentUserId = flowOf("u7"),
@@ -870,7 +870,7 @@ class AccountRoutesTest :
         // `observeCurrentUser()`. Without this guard, `/profile/someone-else/edit` would render
         // YOUR name, tagline and password fields under THEIR URL.
         test("/profile/{someone else}/edit sends you to their page instead of opening your form") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/profile/u7/edit",
                     currentUserId = flowOf("me-1"),
@@ -893,7 +893,7 @@ class AccountRoutesTest :
         // Null is "not known yet", not "not you" — the flow answers a moment after mount, and
         // redirecting on it would bounce every reader off their own form on arrival.
         test("the form is not redirected away before the app knows who you are") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/profile/u7/edit",
                     currentUserId = flowOf(null),
@@ -910,7 +910,7 @@ class AccountRoutesTest :
         }
 
         test("the pencil on your own profile opens the form") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/profile/u7",
                     currentUserId = flowOf("u7"),
@@ -931,7 +931,7 @@ class AccountRoutesTest :
         // The refreshed profile is the confirmation, exactly as on Android. A notice instead would
         // be shown on a page the reader has already left.
         test("a save that succeeds returns to the profile") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/profile/u7/edit",
                     currentUserId = flowOf("u7"),
@@ -951,7 +951,7 @@ class AccountRoutesTest :
 
         // `SaveFailed` is a one-shot event, so the route has to hold it for the form to render it.
         test("a save that fails is reported on the form rather than lost") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/profile/u7/edit",
                     currentUserId = flowOf("u7"),

@@ -48,7 +48,7 @@ class MergeUndoContractTest :
                 "GenreError.MergeSourceNameTaken" to GenreError.MergeSourceNameTaken(debugInfo = "x"),
             )
 
-        newErrors.forEach { (discriminator, error) ->
+        newErrors.forEach { [discriminator, error] ->
             test("$discriminator round-trips through AppError with a stable discriminator") {
                 val json = contractJson.encodeToString(AppError.serializer(), error)
                 json.contains("\"$discriminator\"") shouldBe true

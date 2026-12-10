@@ -47,7 +47,7 @@ fun groupContributorsByRole(contributors: List<BookContributor>): List<CreditRol
             byRole.getOrPut(role) { mutableListOf() }.add(contributor)
         }
     }
-    return byRole.map { (role, members) ->
+    return byRole.map { [role, members] ->
         CreditRoleGroup(roleLabel = pluralizeRole(role, members.size), contributors = members)
     }
 }

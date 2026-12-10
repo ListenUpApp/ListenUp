@@ -98,10 +98,10 @@ class SyncReconcilerTest :
 
                     override suspend fun all(): List<SyncCursorEntity> =
                         cursors.map {
-                            (
+                            [
                                 domain,
                                 rev,
-                            ),
+                            ],
                             ->
                             SyncCursorEntity(
                                 domainName = domain,

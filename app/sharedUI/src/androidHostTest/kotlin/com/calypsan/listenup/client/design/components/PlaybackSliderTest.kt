@@ -176,13 +176,13 @@ class PlaybackSliderTest {
 
     @Test
     fun `the wave travels by default`() {
-        val (before, after) = samplePhase(reduceMotion = false)
+        val [before, after] = samplePhase(reduceMotion = false)
         after shouldNotBe before
     }
 
     @Test
     fun `the wave holds still when animations are removed`() {
-        val (before, after) = samplePhase(reduceMotion = true)
+        val [before, after] = samplePhase(reduceMotion = true)
         before shouldBe 0f
         after shouldBe 0f
     }

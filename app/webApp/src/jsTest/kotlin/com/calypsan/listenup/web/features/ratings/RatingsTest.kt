@@ -1012,7 +1012,7 @@ class RatingsTest :
             var undone = 0
             val events = MutableSharedFlow<BookRatingsEvent>(replay = 1)
             val toasts = mutableListOf<Pair<String, ToastAction>>()
-            val (host, router, composition) =
+            val [host, router, composition] =
                 mountAt(
                     "/book/b1",
                     openBookRatings =
@@ -1031,7 +1031,7 @@ class RatingsTest :
 
                 events.emit(BookRatingsEvent.RatingRemoved)
                 withTimeout(RECOMPOSE_TIMEOUT_MS) { while (toasts.isEmpty()) delay(10) }
-                val (text, undo) = toasts.single()
+                val [text, undo] = toasts.single()
                 text shouldBe "Rating removed"
                 undo.label shouldBe "Undo"
 

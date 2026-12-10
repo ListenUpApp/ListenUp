@@ -120,7 +120,7 @@ class HardcoverContractTest :
             "HardcoverError.AlreadyConnected" to HardcoverError.AlreadyConnected(),
             "HardcoverError.NotConnected" to HardcoverError.NotConnected(),
             "HardcoverError.TokenRejected" to HardcoverError.TokenRejected(),
-        ).forEach { (discriminator, error) ->
+        ).forEach { [discriminator, error] ->
             test("$discriminator round-trips through AppError") {
                 val json = contractJson.encodeToString(AppError.serializer(), error)
                 json.contains("\"$discriminator\"") shouldBe true

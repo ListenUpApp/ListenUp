@@ -108,7 +108,7 @@ class PlayerViewModel(
             flow2 = combine(session.boostDb, playbackPreferences.observeDefaultVolumeBoostDb()) { a, b -> a to b },
             flow3 = combine(session.skipBackwardSec, session.skipForwardSec) { back, forward -> back to forward },
             flow4 = playbackPreferences.observeDefaultSleepTimerMin(),
-        ) { (speed, defaultSpeed), (boost, defaultBoost), (back, forward), defaultSleep ->
+        ) { [speed, defaultSpeed], [boost, defaultBoost], [back, forward], defaultSleep ->
             PlayerSettings(
                 speed = speed,
                 defaultSpeed = defaultSpeed,
@@ -180,7 +180,7 @@ class PlayerViewModel(
             flow3 = chapterSlice,
             flow4 = surroundings,
             flow5 = finished,
-        ) { loaded, book, (chapter, rows), around, finishedInfo ->
+        ) { loaded, book, [chapter, rows], around, finishedInfo ->
             when {
                 loaded == null || book == null -> {
                     PlayerUiState.NothingLoaded

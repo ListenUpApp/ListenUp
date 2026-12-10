@@ -42,7 +42,7 @@ class FakePlaybackPositionRepository(
 
     override fun observeAll(): Flow<Map<BookId, PlaybackPosition>> =
         state.asStateFlow().map { stringKeyed ->
-            stringKeyed.mapKeys { (k, _) -> BookId(k) }
+            stringKeyed.mapKeys { [k, _] -> BookId(k) }
         }
 
     /** When set, the next collection of an [observe] flow throws it (a busy database), once; later ones behave. */

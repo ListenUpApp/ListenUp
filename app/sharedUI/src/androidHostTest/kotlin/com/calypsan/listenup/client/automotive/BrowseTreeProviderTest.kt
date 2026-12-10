@@ -476,14 +476,14 @@ class BrowseTreeProviderTest {
     ): BrowseTreeProvider {
         val bookRepository = mock<BookRepository>()
         everySuspend { bookRepository.getBookListItem(any()) } returns null
-        booksById.forEach { (id, book) ->
+        booksById.forEach { [id, book] ->
             everySuspend { bookRepository.getBookListItem(id) } returns book
         }
 
         val seriesRepository = mock<SeriesRepository>()
         every { seriesRepository.observeAll() } returns flowOf(allSeries)
         every { seriesRepository.observeSeriesWithBooks(any()) } returns flowOf(null)
-        seriesWithBooksById.forEach { (id, value) ->
+        seriesWithBooksById.forEach { [id, value] ->
             every { seriesRepository.observeSeriesWithBooks(id) } returns flowOf(value)
         }
 
@@ -491,10 +491,10 @@ class BrowseTreeProviderTest {
         every { contributorRepository.observeAll() } returns flowOf(allContributors)
         everySuspend { contributorRepository.getById(any()) } returns null
         everySuspend { contributorRepository.getBookIdsForContributor(any()) } returns emptyList()
-        contributorsById.forEach { (id, value) ->
+        contributorsById.forEach { [id, value] ->
             everySuspend { contributorRepository.getById(id) } returns value
         }
-        bookIdsForContributor.forEach { (id, ids) ->
+        bookIdsForContributor.forEach { [id, ids] ->
             everySuspend { contributorRepository.getBookIdsForContributor(id) } returns ids
         }
 

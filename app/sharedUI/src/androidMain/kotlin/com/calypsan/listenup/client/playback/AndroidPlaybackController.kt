@@ -125,7 +125,7 @@ class AndroidPlaybackController(
         bookPositionMs: Long,
     ): Pair<Int, Long> {
         if (items.isEmpty()) return 0 to 0L
-        for ((i, item) in items.withIndex()) {
+        for ([i, item] in items.withIndex()) {
             if (bookPositionMs in item.offsetMs until item.offsetMs + item.durationMs) {
                 return i to bookPositionMs - item.offsetMs
             }
@@ -183,7 +183,7 @@ class AndroidPlaybackController(
                             .build(),
                     ).build()
             }
-        val (startIndex, positionInItem) = resolveQueuePosition(items, startPositionMs)
+        val [startIndex, positionInItem] = resolveQueuePosition(items, startPositionMs)
         controller.setMediaItems(mediaItems, startIndex, positionInItem)
         controller.prepare()
     }

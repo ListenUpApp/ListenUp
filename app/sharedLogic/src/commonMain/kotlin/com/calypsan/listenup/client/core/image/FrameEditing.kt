@@ -137,7 +137,7 @@ fun nudgeFrame(
     large: Boolean,
 ): FrameEdit {
     val step = viewport * if (large) LARGE_NUDGE_FRACTION else NUDGE_FRACTION
-    val (dx, dy) =
+    val [dx, dy] =
         when (direction) {
             NudgeDirection.Up -> 0.0 to step
             NudgeDirection.Down -> 0.0 to -step

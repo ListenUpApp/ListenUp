@@ -32,7 +32,7 @@ class PlaybackTickTest :
                 )()
             val progress = session.progress as MutableStateFlow<PlayerProgress>
             var shellCompositions = 0
-            val (host, router, composition) =
+            val [host, router, composition] =
                 mountAt(
                     path = "/library",
                     openPlayback = { session },

@@ -114,7 +114,7 @@ class HardcoverAccessibilityTest :
         context("M-W1: an in-place action keeps the keyboard where the reader is") {
             test("Sync now keeps focus while its sync runs, says it is unavailable, and ignores a second press") {
                 var syncs = 0
-                val (host, setState) = hardcover(CONNECTED, onSyncNow = { syncs++ })
+                val [host, setState] = hardcover(CONNECTED, onSyncNow = { syncs++ })
                 awaitFrame()
                 val syncNow = host.buttonStartingWith("Sync now")
                 syncNow.focus()
@@ -134,7 +134,7 @@ class HardcoverAccessibilityTest :
             }
 
             test("Send N books lands on the sending line, then on what the send came to, then Dismiss on Sync now") {
-                val (host, setState) = hardcover(CONNECTED.copy(history = HardcoverHistory.Offer(12)))
+                val [host, setState] = hardcover(CONNECTED.copy(history = HardcoverHistory.Offer(12)))
                 awaitFrame()
                 host.buttonStartingWith("Send 12 books").focus()
 
@@ -162,7 +162,7 @@ class HardcoverAccessibilityTest :
             }
 
             test("Not now lands on the quiet row's Send, and that Send lands on the sending line") {
-                val (host, setState) = hardcover(CONNECTED.copy(history = HardcoverHistory.Offer(12)))
+                val [host, setState] = hardcover(CONNECTED.copy(history = HardcoverHistory.Offer(12)))
                 awaitFrame()
                 host.buttonStartingWith("Not now").focus()
 
@@ -176,7 +176,7 @@ class HardcoverAccessibilityTest :
             }
 
             test("a page that arrives in a later phase does not take focus from wherever the reader is") {
-                val (_, setState) = hardcover(CONNECTED)
+                val [_, setState] = hardcover(CONNECTED)
                 awaitFrame()
 
                 setState(CONNECTED.copy(history = HardcoverHistory.Done(9, 0)))
@@ -186,7 +186,7 @@ class HardcoverAccessibilityTest :
             }
 
             test("Done's need-a-match puts focus on the Needs a match heading") {
-                val (host, _) = hardcover(CONNECTED.copy(history = HardcoverHistory.Done(9, 1), booksToMatch = listOf(book(1))))
+                val [host, _] = hardcover(CONNECTED.copy(history = HardcoverHistory.Done(9, 1), booksToMatch = listOf(book(1))))
                 awaitFrame()
                 val link = host.buttonStartingWith("1 needs a match")
                 link.focus()
@@ -199,7 +199,7 @@ class HardcoverAccessibilityTest :
         }
 
         test("M-W2: closing Disconnect's question hands focus back to Disconnect") {
-            val (host, _) = hardcover(CONNECTED)
+            val [host, _] = hardcover(CONNECTED)
             awaitFrame()
             val disconnect = host.buttonStartingWith("Disconnect")
             disconnect.focus()
@@ -215,7 +215,7 @@ class HardcoverAccessibilityTest :
         }
 
         test("m-W10: the Done status is the sentence alone, not the button beside it") {
-            val (host, _) = hardcover(CONNECTED.copy(history = HardcoverHistory.Done(9, 3)))
+            val [host, _] = hardcover(CONNECTED.copy(history = HardcoverHistory.Done(9, 3)))
             awaitFrame()
 
             val status = host.querySelector(".hc-history-done [role=status]").shouldNotBeNull()
@@ -226,7 +226,7 @@ class HardcoverAccessibilityTest :
         test("m-W11: Copy code's result is said through a status region that was there before it") {
             val linking =
                 HardcoverSettingsUiState.Linking("ABCD-1234", "https://hardcover.app/link", "https://hardcover.app/link?c=1", 0L)
-            val (host, _) = hardcover(linking)
+            val [host, _] = hardcover(linking)
             awaitFrame()
             val region = host.querySelector(".hc-code-card [role=status]").shouldNotBeNull()
             region.textContent.orEmpty() shouldBe ""
@@ -240,7 +240,7 @@ class HardcoverAccessibilityTest :
 
         context("Needs a match") {
             test("m-W7: every Find on Hardcover is named for its own book, after its visible words") {
-                val (host, _) = hardcover(CONNECTED.copy(booksToMatch = listOf(book(1), book(2)), isMatchListKnown = true))
+                val [host, _] = hardcover(CONNECTED.copy(booksToMatch = listOf(book(1), book(2)), isMatchListKnown = true))
                 awaitFrame()
 
                 val names =
@@ -253,7 +253,7 @@ class HardcoverAccessibilityTest :
             }
 
             test("m-W6: the count is said inside the heading, and the drawn number is hidden from a screen reader") {
-                val (host, _) = hardcover(CONNECTED.copy(booksToMatch = listOf(book(1), book(2), book(3)), isMatchListKnown = true))
+                val [host, _] = hardcover(CONNECTED.copy(booksToMatch = listOf(book(1), book(2), book(3)), isMatchListKnown = true))
                 awaitFrame()
 
                 val heading = host.querySelector("#hc-needs-match h2").shouldNotBeNull()
@@ -267,7 +267,7 @@ class HardcoverAccessibilityTest :
 
             test("m-W12: five books show, then Show all — which puts focus on the first book it revealed") {
                 val books = (1..8).map(::book)
-                val (host, _) = hardcover(CONNECTED.copy(booksToMatch = books, isMatchListKnown = true))
+                val [host, _] = hardcover(CONNECTED.copy(booksToMatch = books, isMatchListKnown = true))
                 awaitFrame()
                 host.querySelectorAll(".hc-match-row").length shouldBe 5
 
@@ -283,7 +283,7 @@ class HardcoverAccessibilityTest :
         }
 
         test("m-W8: the breadcrumb is a navigation landmark whose last step is the current page") {
-            val (host, _) = hardcover(CONNECTED)
+            val [host, _] = hardcover(CONNECTED)
             awaitFrame()
 
             val nav = host.querySelector("nav.crumb").shouldNotBeNull()
@@ -294,7 +294,7 @@ class HardcoverAccessibilityTest :
         }
 
         test("M-W3: the chosen share mode wears a check, and the other does not") {
-            val (host, _) = hardcover(CONNECTED)
+            val [host, _] = hardcover(CONNECTED)
             awaitFrame()
 
             val options = host.querySelectorAll(".hc-share-mode .seg button").asList().filterIsInstance<HTMLElement>()
@@ -303,7 +303,7 @@ class HardcoverAccessibilityTest :
         }
 
         test("the kept-off row's name is spaced: Kept off Hardcover, 2 books") {
-            val (host, _) = hardcover(CONNECTED.copy(keptOffBookCount = 2))
+            val [host, _] = hardcover(CONNECTED.copy(keptOffBookCount = 2))
             awaitFrame()
 
             host.querySelector(".hc-kept-row").shouldNotBeNull().textContent shouldBe "Kept off Hardcover, 2 books"
@@ -360,7 +360,7 @@ class HardcoverAccessibilityTest :
             }
 
             test("M-C1, m-C3: each Pick is named Pick, then everything its row says") {
-                val (host, _) = matchPage(matchReady())
+                val [host, _] = matchPage(matchReady())
                 awaitFrame()
 
                 val picks = host.querySelectorAll(".hc-result .btn").asList().filterIsInstance<HTMLElement>()
@@ -374,7 +374,7 @@ class HardcoverAccessibilityTest :
 
             test("M-C2: while a pick saves, focus stays on it, and no Pick takes a press") {
                 val picked = mutableListOf<Long>()
-                val (host, setState) = matchPage(matchReady(), onPick = { picked += it })
+                val [host, setState] = matchPage(matchReady(), onPick = { picked += it })
                 awaitFrame()
                 val first = host.querySelector(".hc-result .btn") as HTMLButtonElement
                 first.focus()
@@ -401,7 +401,7 @@ class HardcoverAccessibilityTest :
             }
 
             test("M-W2: Cancel on Keep off hands focus back to the switch") {
-                val (host, _) =
+                val [host, _] =
                     panel(
                         BookHardcoverUiState.Linked(MATCH, HardcoverBookSync.UP_TO_DATE, keepOffRemoves = KeepOffRemoves.READS),
                     )
@@ -418,7 +418,7 @@ class HardcoverAccessibilityTest :
             }
 
             test("Keep off hands focus back to the switch, and it stays there when the book reads kept off") {
-                val (host, setState) =
+                val [host, setState] =
                     panel(BookHardcoverUiState.Linked(MATCH, HardcoverBookSync.UP_TO_DATE, keepOffRemoves = KeepOffRemoves.READS))
                 awaitFrame()
                 val switch = host.querySelector(".sw-in") as HTMLInputElement
@@ -438,7 +438,7 @@ class HardcoverAccessibilityTest :
             }
 
             test("m-D2: a book never matched says so under its switch") {
-                val (host, _) = panel(BookHardcoverUiState.Unmatched)
+                val [host, _] = panel(BookHardcoverUiState.Unmatched)
                 awaitFrame()
 
                 host.querySelector(".hc-kept-off").shouldNotBeNull().textContent shouldBe

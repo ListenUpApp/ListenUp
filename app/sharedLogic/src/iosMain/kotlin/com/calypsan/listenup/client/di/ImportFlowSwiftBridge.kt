@@ -183,7 +183,7 @@ object ImportFlowSwiftBridge {
         val ambiguousBooks = analysis.ambiguous.map { it to false }
         val unmatchedBooks = analysis.unmatched.map { it to true }
         val books =
-            (ambiguousBooks + unmatchedBooks).map { (item, isUnmatched) ->
+            (ambiguousBooks + unmatchedBooks).map { [item, isUnmatched] ->
                 val hasOverride = review.bookOverrides.containsKey(item.absItemId)
                 val override = review.bookOverrides[item.absItemId]
                 val resolution =

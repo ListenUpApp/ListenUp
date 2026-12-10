@@ -133,7 +133,7 @@ class UnknownEnumValueFallbackTest :
 
         // The connect, sign-in and book-sync paths: enum-typed properties an app must survive a newer
         // server extending. `contractJson` and `appJson` are configured separately, so each is exercised.
-        listOf("contractJson" to contractJson, "appJson" to appJson).forEach { (jsonName, json) ->
+        listOf("contractJson" to contractJson, "appJson" to appJson).forEach { [jsonName, json] ->
             val serverInfo =
                 ServerInfo("ListenUp", "1.0", "v1", setupRequired = false, registrationPolicy = RegistrationPolicy.OPEN, instanceId = "i1")
             val user = User(UserId("u1"), "a@b.c", "A", UserRole.ADMIN, UserStatus.PENDING_APPROVAL, createdAt = 1)

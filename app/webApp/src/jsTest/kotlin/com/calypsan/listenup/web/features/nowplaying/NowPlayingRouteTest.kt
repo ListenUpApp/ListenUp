@@ -23,7 +23,7 @@ import kotlin.time.Duration.Companion.milliseconds
 class NowPlayingRouteTest :
     FunSpec({
         test("a deep link with a book loaded opens the page, headed Now playing") {
-            val (host, router, composition) = mountAt("/playing", openPlayback = fixedPlayback(state = loadedPlayerState()))
+            val [host, router, composition] = mountAt("/playing", openPlayback = fixedPlayback(state = loadedPlayerState()))
             try {
                 awaitFrame()
                 host.querySelector(".np-page h1")?.textContent shouldBe "Now playing"
@@ -35,7 +35,7 @@ class NowPlayingRouteTest :
         }
 
         test("with nothing loaded, /playing goes Home, replacing the entry") {
-            val (_, router, composition) =
+            val [_, router, composition] =
                 mountAt("/playing", openPlayback = fixedPlayback(state = PlayerUiState.NothingLoaded))
             try {
                 awaitFrame()
@@ -49,7 +49,7 @@ class NowPlayingRouteTest :
 
         test("while the loaded book is still restoring, it waits with its header and a way back, rather than bouncing Home") {
             val loaded = MutableStateFlow<LoadedBook>(LoadedBook.Restoring)
-            val (host, router, composition) =
+            val [host, router, composition] =
                 mountAt(
                     "/playing",
                     openPlayback = fixedPlayback(state = PlayerUiState.NothingLoaded, loadedBook = loaded),
@@ -68,7 +68,7 @@ class NowPlayingRouteTest :
         }
 
         test("when the store says a book is loaded but the player never loads it, the header waits, then it goes Home") {
-            val (host, router, composition) =
+            val [host, router, composition] =
                 mountAt(
                     "/playing",
                     openPlayback =
@@ -91,7 +91,7 @@ class NowPlayingRouteTest :
         }
 
         test("on /playing the shell goes immersive, so a phone hides the tabs, the header and the bar") {
-            val (host, router, composition) = mountAt("/playing", openPlayback = fixedPlayback(state = loadedPlayerState()))
+            val [host, router, composition] = mountAt("/playing", openPlayback = fixedPlayback(state = loadedPlayerState()))
             try {
                 awaitFrame()
                 host.querySelector(".shell-immersive").shouldNotBeNull()
@@ -102,7 +102,7 @@ class NowPlayingRouteTest :
         }
 
         test("the bar's Open goes to /playing, and Close comes back with focus on Open") {
-            val (host, router, composition) = mountAt("/library", openPlayback = fixedPlayback(state = loadedPlayerState()))
+            val [host, router, composition] = mountAt("/library", openPlayback = fixedPlayback(state = loadedPlayerState()))
             try {
                 awaitFrame()
                 val open = host.querySelector(".tport-expand") as HTMLElement
@@ -123,7 +123,7 @@ class NowPlayingRouteTest :
         }
 
         test("the bar's body is a link that opens the page in one click") {
-            val (host, router, composition) = mountAt("/library", openPlayback = fixedPlayback(state = loadedPlayerState()))
+            val [host, router, composition] = mountAt("/library", openPlayback = fixedPlayback(state = loadedPlayerState()))
             try {
                 awaitFrame()
                 (host.querySelector("a.tport-body") as HTMLElement).click()
@@ -137,7 +137,7 @@ class NowPlayingRouteTest :
         }
 
         test("Esc on /playing goes back, but not while focus is in a field") {
-            val (host, router, composition) = mountAt("/library", openPlayback = fixedPlayback(state = loadedPlayerState()))
+            val [host, router, composition] = mountAt("/library", openPlayback = fixedPlayback(state = loadedPlayerState()))
             try {
                 awaitFrame()
                 (host.querySelector(".tport-body") as HTMLElement).click()
@@ -160,7 +160,7 @@ class NowPlayingRouteTest :
         }
 
         test("Esc stands down while a dialog is open over the page") {
-            val (host, router, composition) = mountAt("/playing", openPlayback = fixedPlayback(state = loadedPlayerState()))
+            val [host, router, composition] = mountAt("/playing", openPlayback = fixedPlayback(state = loadedPlayerState()))
             try {
                 awaitFrame()
                 val dialog = document.createElement("dialog") as HTMLElement
@@ -177,7 +177,7 @@ class NowPlayingRouteTest :
         }
 
         test("a deep link to /playing closes to Home, not out of the app") {
-            val (host, router, composition) = mountAt("/playing", openPlayback = fixedPlayback(state = loadedPlayerState()))
+            val [host, router, composition] = mountAt("/playing", openPlayback = fixedPlayback(state = loadedPlayerState()))
             try {
                 awaitFrame()
                 (host.querySelector(".np-collapse") as HTMLElement).click()

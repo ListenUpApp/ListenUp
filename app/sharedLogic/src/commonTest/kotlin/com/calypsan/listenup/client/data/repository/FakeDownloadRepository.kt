@@ -59,7 +59,7 @@ internal open class FakeDownloadRepository(
         state.asStateFlow().map { entities ->
             entities.values
                 .groupBy { it.bookId }
-                .mapValues { (bid, files) -> aggregate(bid, files) }
+                .mapValues { [bid, files] -> aggregate(bid, files) }
         }
 
     override fun observeDownloadedBooks(): Flow<List<DownloadedBookSummary>> = observeAll().map { _ -> emptyList() }

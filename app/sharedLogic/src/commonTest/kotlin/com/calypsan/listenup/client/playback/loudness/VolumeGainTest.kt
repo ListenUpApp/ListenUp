@@ -86,7 +86,7 @@ class VolumeGainTest :
             }
 
             val levels = listOf(0f, 3f, 6f, 9f, 12f).map(::rmsAtBoost)
-            levels.zipWithNext().forAll { (quieter, louder) ->
+            levels.zipWithNext().forAll { [quieter, louder] ->
                 louder shouldBeGreaterThan quieter
             }
             // And it is a real increase, not a rounding artefact: +12 dB is audibly louder than off.

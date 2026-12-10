@@ -67,7 +67,7 @@ class MenuClippingTest :
                 },
             )
 
-        clippingBoxes.forEach { (name, content) ->
+        clippingBoxes.forEach { [name, content] ->
             test("a menu opened inside $name is wholly visible and takes the pointer") {
                 val frame = frames.mount(TABLET, FRAME_HEIGHT) { content() }
                 val trigger = frame.find(".menu-anchor button")

@@ -41,7 +41,7 @@ internal fun LeaderboardPeriodChips(
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        periodOptions().forEach { (period, label) ->
+        periodOptions().forEach { [period, label] ->
             val isSelected = period == selected
             FilterChip(
                 selected = isSelected,

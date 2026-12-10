@@ -144,7 +144,7 @@ private fun SubSeriesList(
 
     // Focus follows the moved row once the server's new order arrives through sync.
     LaunchedEffect(children) {
-        val (id, direction) = focusAfterMove ?: return@LaunchedEffect
+        val [id, direction] = focusAfterMove ?: return@LaunchedEffect
         val row = document.querySelector("[data-sub-id=\"$id\"]") as? HTMLElement ?: return@LaunchedEffect
         val preferred = if (direction == MoveDirection.Earlier) ".sh-earlier" else ".sh-later"
         val fallback = if (direction == MoveDirection.Earlier) ".sh-later" else ".sh-earlier"

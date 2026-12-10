@@ -40,7 +40,7 @@ internal fun extractSwatches(
     if (opaque.isEmpty()) return null
     val clusters =
         quantize(opaque)
-            .map { (color, count) -> CoverCluster(color, count) }
+            .map { [color, count] -> CoverCluster(color, count) }
             .sortedWith(compareByDescending<CoverCluster> { it.population }.thenBy { it.argb })
     val roles = assignRoles(clusters)
     return CoverSwatches(
@@ -106,7 +106,7 @@ private fun SwatchRole.score(
     cluster: CoverCluster,
     maxPopulation: Float,
 ): Float? {
-    val (saturation, lightness) = saturationAndLightness(cluster.argb)
+    val [saturation, lightness] = saturationAndLightness(cluster.argb)
     if (saturation !in minSaturation..maxSaturation || lightness !in minLightness..maxLightness) return null
     return SATURATION_WEIGHT * (1f - abs(saturation - targetSaturation)) +
         LIGHTNESS_WEIGHT * (1f - abs(lightness - targetLightness)) +

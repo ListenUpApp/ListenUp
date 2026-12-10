@@ -318,7 +318,7 @@ class ListeningEventRecorder internal constructor(
      */
     suspend fun recoverOrphan() {
         spanLock.withLock {
-            val (live, orphans) = tentativeSpanDao.getAll().partition { it.processId == processId }
+            val [live, orphans] = tentativeSpanDao.getAll().partition { it.processId == processId }
             live.forEach { span ->
                 logger.debug {
                     "[ListeningEventRecorder] Skipping recovery — span for book=${span.bookId} belongs to " +

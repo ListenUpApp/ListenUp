@@ -194,7 +194,7 @@ private fun matchLink(
 private fun normalizeHtml(input: String): String {
     if (!input.contains('<')) return decodeHtmlEntities(input).trim()
     var result = input.replace(BLOCK_BREAK_TAG, "\n\n")
-    EMPHASIS_TAGS.forEach { (tag, replacement) -> result = result.replace(tag, replacement, ignoreCase = true) }
+    EMPHASIS_TAGS.forEach { [tag, replacement] -> result = result.replace(tag, replacement, ignoreCase = true) }
     result = result.replace(ANY_TAG, "")
     // After the tags are gone, so an encoded `&lt;b&gt;` stays text instead of being read as a tag.
     result = decodeHtmlEntities(result)

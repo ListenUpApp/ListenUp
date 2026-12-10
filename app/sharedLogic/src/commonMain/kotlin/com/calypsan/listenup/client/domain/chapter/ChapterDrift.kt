@@ -78,7 +78,7 @@ fun correctDrift(
             }.sortedBy { it.second }
 
     val result =
-        moved.mapIndexed { i, (ch, start) ->
+        moved.mapIndexed { i, [ch, start] ->
             val end = if (i == moved.lastIndex) bookDurationMs else moved[i + 1].second
             ch.copy(startTime = start, duration = (end - start).coerceAtLeast(0L))
         }

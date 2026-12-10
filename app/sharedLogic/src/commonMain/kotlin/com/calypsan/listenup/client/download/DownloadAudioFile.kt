@@ -88,7 +88,7 @@ internal suspend fun downloadAudioFile(
                 )
             val url = resolved.url
 
-            val (destPath, tempPath) = fileManager.downloadPaths(bookId, audioFileId, filename)
+            val [destPath, tempPath] = fileManager.downloadPaths(bookId, audioFileId, filename)
 
             // Resume support: if a partial tempFile exists, send Range header.
             val startByte =

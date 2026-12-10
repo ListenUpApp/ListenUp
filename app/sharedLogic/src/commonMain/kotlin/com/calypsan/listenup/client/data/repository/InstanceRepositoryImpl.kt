@@ -83,7 +83,7 @@ internal class InstanceRepositoryImpl(
     override suspend fun verifyServer(baseUrl: String): AppResult<VerifiedServer> {
         val urlsToTry = normalizeUrl(baseUrl)
         var lastFailure: AppResult.Failure? = null
-        for ((index, currentUrl) in urlsToTry.withIndex()) {
+        for ([index, currentUrl] in urlsToTry.withIndex()) {
             logger.debug { "Verifying server at $currentUrl" }
             when (val result = callServerInfo(toWebSocketScheme(currentUrl))) {
                 is AppResult.Success -> {

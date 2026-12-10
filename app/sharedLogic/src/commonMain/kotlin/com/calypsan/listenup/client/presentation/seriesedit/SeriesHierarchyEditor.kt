@@ -74,7 +74,7 @@ internal class SeriesHierarchyEditor(
                         state.flow.map { it?.seriesId.orEmpty() to it?.parentQuery.orEmpty() }.distinctUntilChanged(),
                         expanded,
                         hierarchy,
-                    ) { (currentId, query), open, tree ->
+                    ) { [currentId, query], open, tree ->
                         latest = tree
                         parentPickerRows(hierarchy = tree, currentId = currentId, query = query, expanded = open)
                     }

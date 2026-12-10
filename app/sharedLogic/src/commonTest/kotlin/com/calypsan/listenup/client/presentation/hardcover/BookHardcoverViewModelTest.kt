@@ -81,7 +81,7 @@ class BookHardcoverViewModelTest :
                             HardcoverBookSync.WAITING,
                         ),
                     AppResult.Failure(HardcoverError.Unavailable()) to BookHardcoverUiState.Hidden,
-                ).forEach { (answer, expected) ->
+                ).forEach { [answer, expected] ->
                     val repo = FakeHardcoverRepository(CONNECTED).apply { bookMatchResult = answer }
                     val vm = bookViewModel(repo)
                     vm.uiState.test {
@@ -213,7 +213,7 @@ class BookHardcoverViewModelTest :
                     LINKED.copy(readsInReaders = true) to KeepOffRemoves.READS,
                     LINKED.copy(onToReadFromHardcover = true) to KeepOffRemoves.TO_READ,
                     LINKED.copy(readsInReaders = true, onToReadFromHardcover = true) to KeepOffRemoves.READS_AND_TO_READ,
-                ).forEach { (match, removes) ->
+                ).forEach { [match, removes] ->
                     val repo = FakeHardcoverRepository(CONNECTED).apply { bookMatchResult = AppResult.Success(match) }
                     bookViewModel(repo).uiState.test {
                         advanceUntilIdle()

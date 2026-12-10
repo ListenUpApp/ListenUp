@@ -33,7 +33,7 @@ class DownloadPhasesViewModel(
         ) { statuses, wifiOnly, unmetered ->
             val wifiBlocked = wifiOnly && !unmetered
             statuses
-                .mapValues { (_, status) -> downloadPhaseOf(status, wifiBlocked) }
+                .mapValues { [_, status] -> downloadPhaseOf(status, wifiBlocked) }
                 .filterValues { it != DownloadPhase.NotDownloaded }
         }.stateIn(viewModelScope, WhileSubscribedForUi, emptyMap())
 }

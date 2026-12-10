@@ -31,7 +31,7 @@ class BookDetailVisibilityRouteTest :
         test("a stranded book's two fixes reach the session") {
             var restores = 0
             var pickers = 0
-            val (host, router, composition) =
+            val [host, router, composition] =
                 mountAt(
                     "/book/42",
                     openBookDetail =
@@ -55,7 +55,7 @@ class BookDetailVisibilityRouteTest :
         test("a collection's name opens its admin page") {
             val restricted =
                 BookVisibility.Restricted(listOf(CollectionRef("c9", "Sci-Fi Club")), HiddenFrom.Members(listOf("Alice")))
-            val (host, router, composition) =
+            val [host, router, composition] =
                 mountAt(
                     "/book/42",
                     openBookDetail = fixedBookDetail(readyBook().copy(isAdmin = true, visibility = restricted)),

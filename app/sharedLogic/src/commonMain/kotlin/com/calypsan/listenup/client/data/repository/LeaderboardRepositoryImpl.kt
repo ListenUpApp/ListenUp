@@ -52,7 +52,7 @@ internal class LeaderboardRepositoryImpl(
 
         val time =
             rankDense(rows.sortedWith(rankOrder(timeSelector)).take(limit), timeSelector)
-                .map { (rank, e) ->
+                .map { [rank, e] ->
                     e.toEntry(rank, isYou = e.id == currentUserId).copy(totalSeconds = timeSelector(e))
                 }
 
@@ -75,14 +75,14 @@ internal class LeaderboardRepositoryImpl(
             rankDense(
                 rows.sortedWith(rankOrder { booksSelector(it).toLong() }).take(limit),
             ) { booksSelector(it).toLong() }
-                .map { (rank, e) ->
+                .map { [rank, e] ->
                     e.toEntry(rank, isYou = e.id == currentUserId).copy(booksFinished = booksSelector(e))
                 }
         val streak =
             rankDense(
                 rows.sortedWith(rankOrder { streakSelector(it).toLong() }).take(limit),
             ) { streakSelector(it).toLong() }
-                .map { (rank, e) ->
+                .map { [rank, e] ->
                     e.toEntry(rank, isYou = e.id == currentUserId).copy(longestStreakDays = streakSelector(e))
                 }
 
@@ -129,7 +129,7 @@ internal class LeaderboardRepositoryImpl(
         val result = mutableListOf<Pair<Int, T>>()
         var currentRank = 1
         var prevValue: Long? = null
-        for ((idx, item) in sorted.withIndex()) {
+        for ([idx, item] in sorted.withIndex()) {
             val v = value(item)
             if (prevValue == null || v == prevValue) {
                 result.add(currentRank to item)

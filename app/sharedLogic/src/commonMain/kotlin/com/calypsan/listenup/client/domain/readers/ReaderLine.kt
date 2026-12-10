@@ -78,8 +78,8 @@ fun flattenToLines(
     val finished =
         readers
             .flatMap { it.finishedLines() }
-            .sortedByDescending { (finishedAtMs, _) -> finishedAtMs }
-            .map { (_, line) -> line }
+            .sortedByDescending { [finishedAtMs, _] -> finishedAtMs }
+            .map { [_, line] -> line }
     val ratedOnly =
         readers
             .filter { reader ->

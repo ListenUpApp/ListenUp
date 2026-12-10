@@ -52,7 +52,7 @@ class HeldAmberTest {
     fun `the held panel and its Release stay amber under every wallpaper`() {
         composeRule.setContent {
             Column {
-                wallpapers.forEach { (dark, scheme) ->
+                wallpapers.forEach { [dark, scheme] ->
                     CompositionLocalProvider(LocalExtendedColors provides extended(dark)) {
                         MaterialTheme(colorScheme = scheme) {
                             HeldForReviewSection(
@@ -70,7 +70,7 @@ class HeldAmberTest {
         }
         val panels = composeRule.onAllNodesWithTag("heldPanel")
         val releases = composeRule.onAllNodesWithTag("heldRelease")
-        wallpapers.forEachIndexed { index, (dark, _) ->
+        wallpapers.forEachIndexed { index, [dark, _] ->
             val held = extended(dark)
             val panel = panels[index].captureToImage().toPixelMap().let { it[it.width / 2, 6] }
             val release = releases[index].captureToImage().toPixelMap().let { it[it.width / 8, it.height / 2] }

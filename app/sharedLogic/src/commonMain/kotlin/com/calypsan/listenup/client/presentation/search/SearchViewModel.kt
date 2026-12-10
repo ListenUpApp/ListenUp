@@ -168,7 +168,7 @@ class SearchViewModel(
             attempt,
         ) { query, types, attempt -> Triple(query, types, attempt) }
             .distinctUntilChanged()
-            .flatMapLatest { (query, types) ->
+            .flatMapLatest { [query, types] ->
                 flow {
                     when {
                         query.isBlank() -> emit(Phase.Idle)

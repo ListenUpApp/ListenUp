@@ -91,7 +91,7 @@ class AvatarStackCoverTest {
     @Test
     fun `an uncovered avatar centres its initials, as it always has`() {
         avatar(AvatarSize.Compact, AvatarCover.None)
-        val (start, end) = initialsGaps()
+        val [start, end] = initialsGaps()
         (start - end).value.shouldBeLessThanOrEqualTo(0.5f)
         (end - start).value.shouldBeLessThanOrEqualTo(0.5f)
     }
@@ -99,7 +99,7 @@ class AvatarStackCoverTest {
     @Test
     fun `a chapter-row face covered at its start keeps its initials clear of the face on top`() {
         avatar(AvatarSize.Compact, AvatarCover(start = 8.dp))
-        val (start, end) = initialsGaps()
+        val [start, end] = initialsGaps()
         start shouldBeGreaterThanOrEqualTo 9.dp
         end shouldBeGreaterThanOrEqualTo 1.dp
     }
@@ -107,7 +107,7 @@ class AvatarStackCoverTest {
     @Test
     fun `a hero-line face covered at its end keeps its initials clear of the face over it`() {
         avatar(AvatarSize.Small, AvatarCover(end = 8.dp))
-        val (start, end) = initialsGaps()
+        val [start, end] = initialsGaps()
         start shouldBeGreaterThanOrEqualTo 1.dp
         end shouldBeGreaterThanOrEqualTo 9.dp
     }

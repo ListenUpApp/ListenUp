@@ -318,7 +318,7 @@ private fun LinkedBody(
 @Composable
 private fun SyncStatus(state: BookHardcoverUiState.Linked) {
     val success = MaterialTheme.extendedColors.success
-    val (icon, text, color) =
+    val [icon, text, color] =
         if (state.justMatched) {
             Triple(ListenUpIcons.CheckCircle, Res.string.hardcover_book_row_just_matched, success)
         } else {

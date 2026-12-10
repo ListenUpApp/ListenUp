@@ -84,11 +84,11 @@ private fun trackFor(
         swatches.clusters
             .filter { it.population >= floor }
             .map { it to Hct.fromInt(it.argb) }
-            .filter { (_, hct) ->
+            .filter { [_, hct] ->
                 hct.chroma >= GREY_CHROMA &&
                     hueDistance(hct.hue, source.hue) >= ACCENT_HUE_GAP &&
                     hueDistance(hct.hue, brandHue) > CORAL_HUE_GUARD
-            }.maxByOrNull { (cluster, hct) -> cluster.population * hct.chroma }
+            }.maxByOrNull { [cluster, hct] -> cluster.population * hct.chroma }
             ?.second
     val tone = trackTone(appearance, fill)
     return if (accent != null) {

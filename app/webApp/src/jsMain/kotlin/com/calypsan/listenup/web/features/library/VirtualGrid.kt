@@ -63,7 +63,7 @@ internal fun VirtualBookGrid(
     // A letter that recurs (only `#` does, in practice) is captioned with its first run's size.
     val captionByLetter =
         remember(letters) {
-            letters.groupBy { it.letter.first() }.mapValues { (_, runs) -> runs.first().count }
+            letters.groupBy { it.letter.first() }.mapValues { [_, runs] -> runs.first().count }
         }
     VirtualList(
         items = entries,

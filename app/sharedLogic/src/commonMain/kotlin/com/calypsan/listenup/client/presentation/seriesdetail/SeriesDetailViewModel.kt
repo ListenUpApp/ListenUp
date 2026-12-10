@@ -88,7 +88,7 @@ class SeriesDetailViewModel(
                         flow3 = playbackPositionRepository.observeAll(),
                         flow4 = expandOverrides,
                         flow5 = hierarchyAccess,
-                    ) { seriesWithBooks, lineage, positions, overrides, (canEdit, online) ->
+                    ) { seriesWithBooks, lineage, positions, overrides, [canEdit, online] ->
                         if (seriesWithBooks != null) {
                             buildReadyState(
                                 seriesId = id,

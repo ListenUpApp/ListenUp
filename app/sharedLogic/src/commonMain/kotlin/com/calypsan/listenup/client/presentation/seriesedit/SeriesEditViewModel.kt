@@ -154,7 +154,7 @@ class SeriesEditViewModel internal constructor(
                     combine(
                         form.flow.map { it?.seriesId to it?.mergeQuery.orEmpty() }.distinctUntilChanged(),
                         seriesDao.observeAll(),
-                    ) { (currentId, query), allSeries ->
+                    ) { [currentId, query], allSeries ->
                         allSeries
                             .asSequence()
                             .filter { it.deletedAt == null }

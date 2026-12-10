@@ -33,7 +33,7 @@ class SeriesSequenceTest :
                     10.0 to false, // was "10" — and the string version had to work to keep this
                     11.0 to false, // was "11"
                 )
-            for ((input, expected) in cases) {
+            for ([input, expected] in cases) {
                 withClue("isFirstInSeries(${input ?: "null"}) should be $expected") {
                     isFirstInSeries(input) shouldBe expected
                 }

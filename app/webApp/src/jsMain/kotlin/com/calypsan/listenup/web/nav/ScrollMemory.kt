@@ -67,7 +67,7 @@ internal fun lastRouteChange(): RouteChange? = lastChange
  */
 internal fun captureScrollBeforeRouteChange(change: RouteChange) {
     if (restoration?.isActive != true) {
-        showing?.let { (url, scrollport) ->
+        showing?.let { [url, scrollport] ->
             scrollport.element?.takeIf { it.isConnected }?.let { port -> rememberOffset(url, port.scrollTop) }
         }
     }

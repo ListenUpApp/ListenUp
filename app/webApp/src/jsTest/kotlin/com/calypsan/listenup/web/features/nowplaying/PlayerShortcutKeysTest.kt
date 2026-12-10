@@ -104,7 +104,7 @@ class PlayerShortcutKeysTest :
     FunSpec({
         test("the table's keys reach the player from any page") {
             val calls = mutableListOf<String>()
-            val (_, router, composition) = mountAt("/library", openPlayback = recordingPlayback(wayOfKings(), calls))
+            val [_, router, composition] = mountAt("/library", openPlayback = recordingPlayback(wayOfKings(), calls))
             try {
                 awaitFrame()
                 (document.activeElement as? HTMLElement)?.blur()
@@ -136,7 +136,7 @@ class PlayerShortcutKeysTest :
         test("in a chapterless book Shift+← does nothing, rather than jump to 0:00; ← still skips back") {
             val calls = mutableListOf<String>()
             val chapterless = loadedPlayerState(title = "Piranesi", authors = listOf(PlayerContributor("c3", "Susanna Clarke", 1)))
-            val (_, router, composition) = mountAt("/library", openPlayback = recordingPlayback(chapterless, calls))
+            val [_, router, composition] = mountAt("/library", openPlayback = recordingPlayback(chapterless, calls))
             try {
                 awaitFrame()
                 (document.activeElement as? HTMLElement)?.blur()
@@ -152,7 +152,7 @@ class PlayerShortcutKeysTest :
 
         test("keys are ignored in an <input>: Space and T type there") {
             val calls = mutableListOf<String>()
-            val (host, router, composition) = mountAt("/library", openPlayback = recordingPlayback(wayOfKings(), calls))
+            val [host, router, composition] = mountAt("/library", openPlayback = recordingPlayback(wayOfKings(), calls))
             try {
                 awaitFrame()
                 val field = document.createElement("input") as HTMLInputElement
@@ -179,7 +179,7 @@ class PlayerShortcutKeysTest :
 
         test("with the palette open, the arrows move nothing in the player; ⌘K still opens it with a book loaded") {
             val calls = mutableListOf<String>()
-            val (host, router, composition) = mountAt("/library", openPlayback = recordingPlayback(wayOfKings(), calls))
+            val [host, router, composition] = mountAt("/library", openPlayback = recordingPlayback(wayOfKings(), calls))
             try {
                 awaitFrame()
                 (document.activeElement as? HTMLElement)?.blur()
@@ -197,7 +197,7 @@ class PlayerShortcutKeysTest :
 
         test("P opens Now Playing, and P there closes it again") {
             val calls = mutableListOf<String>()
-            val (_, router, composition) = mountAt("/library", openPlayback = recordingPlayback(wayOfKings(), calls))
+            val [_, router, composition] = mountAt("/library", openPlayback = recordingPlayback(wayOfKings(), calls))
             try {
                 awaitFrame()
                 (document.activeElement as? HTMLElement)?.blur()
@@ -217,7 +217,7 @@ class PlayerShortcutKeysTest :
 
         test("T opens the sleep panel against the bar's Sleep, and Esc in it closes only the panel") {
             val calls = mutableListOf<String>()
-            val (host, router, composition) = mountAt("/playing", openPlayback = recordingPlayback(wayOfKings(), calls))
+            val [host, router, composition] = mountAt("/playing", openPlayback = recordingPlayback(wayOfKings(), calls))
             try {
                 awaitFrame()
                 (document.activeElement as? HTMLElement)?.blur()
@@ -238,7 +238,7 @@ class PlayerShortcutKeysTest :
 
         test("? opens the keyboard shortcuts against the bar's Shortcuts button") {
             val calls = mutableListOf<String>()
-            val (host, router, composition) = mountAt("/library", openPlayback = recordingPlayback(wayOfKings(), calls))
+            val [host, router, composition] = mountAt("/library", openPlayback = recordingPlayback(wayOfKings(), calls))
             try {
                 awaitFrame()
                 (document.activeElement as? HTMLElement)?.blur()
@@ -258,7 +258,7 @@ class PlayerShortcutKeysTest :
 
         test("C on Now Playing, wide, focuses the page's chapter list") {
             val calls = mutableListOf<String>()
-            val (host, router, composition) = mountAt("/playing", openPlayback = recordingPlayback(wayOfKings(), calls))
+            val [host, router, composition] = mountAt("/playing", openPlayback = recordingPlayback(wayOfKings(), calls))
             try {
                 awaitFrame()
                 (document.activeElement as? HTMLElement)?.blur()
@@ -273,7 +273,7 @@ class PlayerShortcutKeysTest :
 
         test("nothing loaded: the keys do nothing") {
             val calls = mutableListOf<String>()
-            val (_, router, composition) =
+            val [_, router, composition] =
                 mountAt("/library", openPlayback = recordingPlayback(PlayerUiState.NothingLoaded, calls))
             try {
                 awaitFrame()
@@ -297,7 +297,7 @@ class PlayerShortcutKeysTest :
                         " return orig.call(this, t, l, o); };" +
                         " return function() { window.addEventListener = orig; }; })()",
                 )
-            val (_, router, composition) =
+            val [_, router, composition] =
                 try {
                     mountAt("/playing", openPlayback = recordingPlayback(wayOfKings(), mutableListOf()))
                 } finally {

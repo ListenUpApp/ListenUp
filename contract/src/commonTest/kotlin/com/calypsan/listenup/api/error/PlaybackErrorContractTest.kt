@@ -54,7 +54,7 @@ class PlaybackErrorContractTest :
                 Triple(PlaybackError.NoLongerAvailable(debugInfo = "d"), "PLAYBACK_NO_LONGER_AVAILABLE", false),
             )
 
-        clientRaised.forEach { (error, code, retryable) ->
+        clientRaised.forEach { [error, code, retryable] ->
             test("$code round-trips with a stable SerialName and constant copy") {
                 val json = contractJson.encodeToString(AppError.serializer(), error)
                 json.contains("\"PlaybackError.${checkNotNull(error::class.simpleName)}\"") shouldBe true

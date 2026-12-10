@@ -224,7 +224,7 @@ internal fun chapterReadership(
     if (placed.isEmpty()) return ChapterReadership.None
     return ChapterReadership(
         placed = placed,
-        chapterIndexById = chapters.withIndex().associate { (index, chapter) -> chapter.id to index },
+        chapterIndexById = chapters.withIndex().associate { [index, chapter] -> chapter.id to index },
     )
 }
 

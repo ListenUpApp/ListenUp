@@ -193,7 +193,7 @@ class HardcoverPageTest :
                 HardcoverLinkFailure.DENIED to "You declined on Hardcover. Connect again whenever you like.",
                 HardcoverLinkFailure.EXPIRED to "The code expired before it was approved. Try again.",
                 HardcoverLinkFailure.UNREACHABLE to "Hardcover couldn't be reached. Try again.",
-            ).forEach { (failure, words) ->
+            ).forEach { [failure, words] ->
                 val host = mount(HardcoverSettingsUiState.NotConnected(lastFailure = failure, isStarting = false))
                 host.textContent.orEmpty() shouldContain words
             }
@@ -359,7 +359,7 @@ class HardcoverPageTest :
                 HardcoverBrokenReason.CANNOT_DECRYPT to
                     "This server can't read its saved Hardcover sign-in, which usually means it was restored from a backup.",
                 HardcoverBrokenReason.MISSING_SCOPE to "ListenUp is missing a permission it needs on Hardcover.",
-            ).forEach { (reason, words) ->
+            ).forEach { [reason, words] ->
                 val host = mount(broken(reason = reason))
                 host.textContent.orEmpty() shouldContain words
             }

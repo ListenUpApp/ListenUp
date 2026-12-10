@@ -47,16 +47,16 @@ internal class ResumeDataStore(
 
     /** The resume data stored for [audioFileId], or null. */
     fun load(audioFileId: String): ResumeBlob? {
-        val (name, expiry) = entries()[audioFileId] ?: return null
+        val [name, expiry] = entries()[audioFileId] ?: return null
         val data = NSData.dataWithContentsOfFile("$directory/$name") ?: return null
         return ResumeBlob(data, expiry)
     }
 
     /** Every file with resume data, and the expiry of the URL each resumes. */
-    fun storedFiles(): Map<String, Long?> = entries().mapValues { (_, entry) -> entry.second }
+    fun storedFiles(): Map<String, Long?> = entries().mapValues { [_, entry] -> entry.second }
 
     fun delete(audioFileId: String) {
-        entries()[audioFileId]?.let { (name, _) ->
+        entries()[audioFileId]?.let { [name, _] ->
             NSFileManager.defaultManager.removeItemAtPath("$directory/$name", error = null)
         }
     }

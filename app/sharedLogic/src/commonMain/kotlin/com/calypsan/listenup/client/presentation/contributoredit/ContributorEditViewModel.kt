@@ -131,7 +131,7 @@ class ContributorEditViewModel internal constructor(
                     combine(
                         form.flow.map { it?.contributorId to it?.mergeQuery.orEmpty() }.distinctUntilChanged(),
                         contributorDao.observeAll(),
-                    ) { (currentId, query), allContributors ->
+                    ) { [currentId, query], allContributors ->
                         allContributors
                             .asSequence()
                             .filter { it.deletedAt == null }

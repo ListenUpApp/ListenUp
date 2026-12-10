@@ -14,7 +14,7 @@ import io.kotest.matchers.shouldBe
 class RestrictedBooksWiringTest :
     FunSpec({
         test("the shell's restricted set reaches a library card") {
-            val (host, router, composition) =
+            val [host, router, composition] =
                 mountAt(
                     "/library",
                     openLibrary = fakeLibrary(contractLibrary(books = listOf(contractBook("b1", "Dune"), contractBook("b2", "Ubik")))),

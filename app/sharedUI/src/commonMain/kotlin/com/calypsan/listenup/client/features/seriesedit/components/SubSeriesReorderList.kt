@@ -82,7 +82,7 @@ internal fun SubSeriesReorderList(
 
     var moved by remember { mutableStateOf<Pair<List<String>, String>?>(null) }
     LaunchedEffect(moved) {
-        moved?.let { (newOrder, id) ->
+        moved?.let { [newOrder, id] ->
             val name = byId[id]?.displayName.orEmpty()
             announcement = getString(Res.string.series_moved_a11y, name, newOrder.indexOf(id) + 1, newOrder.size)
         }
@@ -108,7 +108,7 @@ internal fun SubSeriesReorderList(
             },
             onDrag = { dy -> if (drag.dragBy(dy)) haptics.selectionTick() },
             onEnd = {
-                drag.end()?.let { (id, landed) ->
+                drag.end()?.let { [id, landed] ->
                     haptics.commit()
                     commit(landed, id)
                 }

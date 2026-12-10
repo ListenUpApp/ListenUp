@@ -29,7 +29,7 @@ private val NAMED_ENTITIES =
 fun decodeHtmlEntities(text: String): String {
     if ('&' !in text) return text
     var decoded = text
-    NAMED_ENTITIES.forEach { (entity, character) -> decoded = decoded.replace(entity, character) }
+    NAMED_ENTITIES.forEach { [entity, character] -> decoded = decoded.replace(entity, character) }
     return decoded.replace("&amp;", "&")
 }
 

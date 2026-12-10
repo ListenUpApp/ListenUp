@@ -92,7 +92,7 @@ internal suspend fun assertClassesDefined(shapes: Map<String, @Composable () -> 
     val mounts = MountRegistry()
     val failures = mutableListOf<String>()
     try {
-        for ((name, content) in shapes) {
+        for ([name, content] in shapes) {
             val undefined = mounts.classesUsedIn { WebAppSurface { content() } } - defined
             if (undefined.isNotEmpty()) failures += "$name: ${undefined.sorted()}"
             mounts.disposeAll()

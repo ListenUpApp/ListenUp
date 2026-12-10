@@ -11,7 +11,7 @@ import io.kotest.matchers.doubles.shouldBeGreaterThanOrEqual
  */
 class PrimaryFillContrastTest :
     FunSpec({
-        listOf("light" to LightColorScheme, "dark" to DarkColorScheme).forEach { (name, scheme) ->
+        listOf("light" to LightColorScheme, "dark" to DarkColorScheme).forEach { [name, scheme] ->
             test("$name: onPrimary on primary clears AA for text") {
                 withClue("onPrimary on primary") {
                     contrastRatio(scheme.onPrimary, scheme.primary) shouldBeGreaterThanOrEqual AA_TEXT

@@ -77,7 +77,7 @@ internal fun readerColumns(
         is ReaderSplit.Hinge -> {
             val leftOfHinge = (split.bounds.left - left - clearance).coerceAtLeast(0)
             val rightOfHinge = (left + width - split.bounds.right - clearance).coerceAtLeast(0)
-            val (page, pane) =
+            val [page, pane] =
                 if (layoutDirection == LayoutDirection.Rtl) rightOfHinge to leftOfHinge else leftOfHinge to rightOfHinge
             ReaderColumns(page = page, gap = (width - page - pane).coerceAtLeast(0), pane = pane)
         }

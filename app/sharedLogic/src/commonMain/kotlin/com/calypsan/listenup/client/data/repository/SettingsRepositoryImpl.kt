@@ -372,7 +372,7 @@ internal class SettingsRepositoryImpl(
         outdatedDismissedFor.value =
             secureStorage.read(KEY_OUTDATED_DISMISSED)?.let { raw ->
                 if (raw.contains("|")) {
-                    val (clientVersion, serverVersion) = raw.split("|", limit = 2)
+                    val [clientVersion, serverVersion] = raw.split("|", limit = 2)
                     clientVersion to serverVersion
                 } else {
                     null

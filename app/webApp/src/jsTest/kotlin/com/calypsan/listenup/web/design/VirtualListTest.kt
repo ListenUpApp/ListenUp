@@ -229,7 +229,7 @@ class VirtualListTest :
             // Where each card's latest sweep was started, in call order: reading order means rising.
             val lastSwept = onScreen.map { card -> animated.indexOfLast { it === card } }
             withClue("cards never swept: ${lastSwept.count { it < 0 }} of ${onScreen.size}") { lastSwept.none { it < 0 } shouldBe true }
-            withClue("sweep order: $lastSwept") { lastSwept.zipWithNext().all { (a, b) -> b > a } shouldBe true }
+            withClue("sweep order: $lastSwept") { lastSwept.zipWithNext().all { [a, b] -> b > a } shouldBe true }
         }
 
         test("a keyed list keeps each item's node when the list reorders") {

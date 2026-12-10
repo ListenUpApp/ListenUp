@@ -27,7 +27,7 @@ class AutoStartPositionTest :
             )
 
         test("voice-search shape (one item, no explicit start) resumes at the saved position") {
-            val (index, positionMs) =
+            val [index, positionMs] =
                 autoStartPosition(
                     requestedStartIndex = C.INDEX_UNSET,
                     requestedStartPositionMs = C.TIME_UNSET,
@@ -40,7 +40,7 @@ class AutoStartPositionTest :
         }
 
         test("explicit controller start index passes through verbatim (in-app setMediaQueue path)") {
-            val (index, positionMs) =
+            val [index, positionMs] =
                 autoStartPosition(
                     requestedStartIndex = 3,
                     requestedStartPositionMs = 12_345L,
@@ -53,7 +53,7 @@ class AutoStartPositionTest :
         }
 
         test("multi-item request falls back to Media3 defaults") {
-            val (index, positionMs) =
+            val [index, positionMs] =
                 autoStartPosition(
                     requestedStartIndex = C.INDEX_UNSET,
                     requestedStartPositionMs = C.TIME_UNSET,
@@ -66,7 +66,7 @@ class AutoStartPositionTest :
         }
 
         test("no resolved book falls back to Media3 defaults") {
-            val (index, positionMs) =
+            val [index, positionMs] =
                 autoStartPosition(
                     requestedStartIndex = C.INDEX_UNSET,
                     requestedStartPositionMs = C.TIME_UNSET,

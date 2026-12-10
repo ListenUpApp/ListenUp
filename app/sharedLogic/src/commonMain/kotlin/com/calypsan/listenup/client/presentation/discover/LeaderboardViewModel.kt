@@ -108,7 +108,7 @@ class LeaderboardViewModel(
 
     private fun leaderboardPipeline(): Flow<LeaderboardUiState> =
         combine(selection.map { it.period }.distinctUntilChanged(), currentUserId) { period, me -> period to me }
-            .flatMapLatest { (period, me) ->
+            .flatMapLatest { [period, me] ->
                 repo.observeSnapshot(period, limit = LEADERBOARD_LIMIT, currentUserId = me)
             }.map<_, LeaderboardUiState> { snapshot ->
                 // Nobody listened in the window: the board has nothing to rank, even with people on it.

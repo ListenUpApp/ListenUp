@@ -28,7 +28,7 @@ class SelectionHandOff {
 
     /** The held picks if they were made on [route], handed over once. */
     fun takeFor(route: Route): List<String>? {
-        val (url, ids) = held ?: return null
+        val [url, ids] = held ?: return null
         if (url != route.toUrl()) return null
         held = null
         return ids

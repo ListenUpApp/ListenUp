@@ -32,8 +32,8 @@ class RemFontSizesTest :
 
             declarations.shouldNotBeEmpty()
             declarations
-                .filter { (_, size) -> size.endsWith("px") }
-                .filterNot { (selector, _) -> PX_ALLOWED.any { it in selector } }
+                .filter { [_, size] -> size.endsWith("px") }
+                .filterNot { [selector, _] -> PX_ALLOWED.any { it in selector } }
                 .shouldBeEmpty()
         }
 

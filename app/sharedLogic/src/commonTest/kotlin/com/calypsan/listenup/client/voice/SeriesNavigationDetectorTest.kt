@@ -38,7 +38,7 @@ class SeriesNavigationDetectorTest :
                     "fourth book" to "4",
                     "fifth book" to "5",
                 )
-            testCases.forEach { (input, expected) ->
+            testCases.forEach { [input, expected] ->
                 val result =
                     withClue("Expected BySequence for '$input'") {
                         SeriesNavigationDetector.detect(input).shouldBeInstanceOf<SeriesNavigation.BySequence>()

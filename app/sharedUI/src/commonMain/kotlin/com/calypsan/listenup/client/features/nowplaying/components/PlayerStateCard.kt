@@ -152,7 +152,7 @@ private fun ProblemCard(
     onAction: (PlayerCardAction) -> Unit,
     modifier: Modifier,
 ) {
-    val (container, ink) = card.tone.colors()
+    val [container, ink] = card.tone.colors()
     FlatCard(container = container, ink = ink, modifier = modifier) {
         Text(
             card.error.playerTitle(),

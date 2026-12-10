@@ -56,7 +56,7 @@ internal fun computedContrast(
     background: String,
 ): Double {
     fun luminance(computed: String): Double {
-        val (r, g, b) =
+        val [r, g, b] =
             Regex("""rgba?\(([^)]*)\)""")
                 .find(computed)!!
                 .groupValues[1]

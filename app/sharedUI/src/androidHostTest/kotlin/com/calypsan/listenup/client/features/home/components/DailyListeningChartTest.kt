@@ -94,7 +94,7 @@ class DailyListeningChartTest {
                 .fetchSemanticsNode()
                 .size.width
                 .toFloat()
-        val (barWidth, spacing) =
+        val [barWidth, spacing] =
             with(density) {
                 weekChartBarWidth(
                     chartWidth = chartWidth,

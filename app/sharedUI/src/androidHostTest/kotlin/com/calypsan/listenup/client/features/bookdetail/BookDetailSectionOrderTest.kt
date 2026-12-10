@@ -368,8 +368,8 @@ class BookDetailSectionOrderTest {
                                 single { profiles }
                                 single { storage }
                                 single { images }
-                                viewModel { (bookId: String) -> bookReadersViewModel(readersRepo, bookId) }
-                                viewModel { (bookId: String) ->
+                                viewModel { [bookId: String] -> bookReadersViewModel(readersRepo, bookId) }
+                                viewModel { [bookId: String] ->
                                     BookRatingsViewModel(bookId, ratings, flowOf(null), ErrorBus(), users)
                                 }
                             },

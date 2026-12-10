@@ -319,7 +319,7 @@ private fun CastAvatar(
     index: Int,
     size: Dp = CAST_AVATAR_SIZE,
 ) {
-    val (background, foreground) =
+    val [background, foreground] =
         when (index % 3) {
             1 -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
             2 -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
