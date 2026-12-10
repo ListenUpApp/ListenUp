@@ -158,17 +158,28 @@ struct LibrarySortMenu: View {
                 Toggle(String(localized: "library.ignore_articles_quoted"), isOn: articlesBinding)
             }
         } label: {
-            if statusFilter != nil {
+            if isFiltering {
+                // The fill is the label's own: a toolbar drops a button style set on a `Menu`. Accent-tinted only
+                // while it means something (HIG, Toolbars: "Reduce the use of toolbar backgrounds and tinted
+                // controls").
+                Label(String(localized: "library.filter_and_sort"), systemImage: "line.3.horizontal.decrease")
+                    .labelStyle(.iconOnly)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(Color.luOnTint)
+                    .frame(width: 44, height: 44)
+                    .glassEffect(.regular.tint(.luTint).interactive(), in: .circle)
+            } else if statusFilter != nil {
                 Label(String(localized: "library.filter_and_sort"), systemImage: "line.3.horizontal.decrease")
             } else {
                 Label(String(localized: "library.sort"), systemImage: "arrow.up.arrow.down")
             }
         }
-        .filterButtonStyle(isFiltering: statusFilter.map { $0 != .all } ?? false)
         .accessibilityValue(Self.accessibilityValue(statusFilter: statusFilter, category: sortState.category))
         .haptic(.selectionTick, trigger: sortState)
-        .haptic(.selectionTick, trigger: statusFilter)
     }
+
+    /// A filter is hiding books from the grid.
+    private var isFiltering: Bool { statusFilter.map { $0 != .all } ?? false }
 
     /// "Filter on: In Progress, Title" while a filter narrows Books, "All, Title" when none does; the sort alone
     /// elsewhere. The words carry what the tint shows.
@@ -200,20 +211,5 @@ struct LibrarySortMenu: View {
             get: { ignoreTitleArticles },
             set: { if $0 != ignoreTitleArticles { onToggleIgnoreArticles() } }
         )
-    }
-}
-
-extension View {
-    /// The toolbar's filter button: accent-tinted glass of its own while a filter hides books, a plain toolbar
-    /// button otherwise (HIG, Toolbars: "Reduce the use of toolbar backgrounds and tinted controls").
-    @ViewBuilder
-    fileprivate func filterButtonStyle(isFiltering: Bool) -> some View {
-        if isFiltering {
-            buttonStyle(.glassProminent)
-                .tint(.luTint)
-                .onBrandFillLabel()
-        } else {
-            self
-        }
     }
 }
