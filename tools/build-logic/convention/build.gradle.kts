@@ -26,7 +26,11 @@ dependencies {
 }
 
 kotlin {
-    jvmToolchain(21)
+    jvmToolchain(
+        libs.versions.jdk
+            .get()
+            .toInt(),
+    )
 }
 
 // The canary compares the embedded compiler against the catalog's Kotlin so a
