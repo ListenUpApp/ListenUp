@@ -2,6 +2,7 @@ import com.calypsan.listenup.gradle.LISTENUP_FREE_COMPILER_ARGS
 import com.calypsan.listenup.gradle.LISTENUP_MAIN_ONLY_COMPILER_ARGS
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.ReturnValueCheckerMode
+import org.jetbrains.kotlin.gradle.targets.js.ir.KotlinJsIrTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 
 /*
@@ -47,6 +48,12 @@ kotlin {
             }
         }
     }
+}
+
+// Kotlin/JS emits ES2020, so a Kotlin `Long` is a native `BigInt` instead of an emulated object.
+// Every JS compilation targets the same edition: the web app links them into one bundle.
+kotlin.targets.withType<KotlinJsIrTarget>().configureEach {
+    compilerOptions { target.set("es2020") }
 }
 
 // Swift Export compiles bridge code it generates from our dependencies' APIs (kotlinx-coroutines,
