@@ -95,8 +95,9 @@ internal class ResumeDataStore(
                 )
             if (!created) return false
         }
-        // The mark belongs to the directory entry, so it is applied every time rather than once.
-        excludeFromBackup(directory)
+        // The mark belongs to the directory entry, so it is applied every time rather than once. A
+        // directory that cannot be marked is backed up: a few kilobytes of resume data, nothing lost.
+        val _ = excludeFromBackup(directory)
         return true
     }
 }

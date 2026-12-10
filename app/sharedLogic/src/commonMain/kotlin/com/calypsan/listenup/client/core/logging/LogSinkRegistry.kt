@@ -77,7 +77,9 @@ object LogSinkRegistry {
      * For the crash path only: an uncaught exception is about to end the process, nothing will
      * ever call [FileLogSink.close], and the line saying why must not die in the queue. Common code
      * has no blocking sleep, so the platform supplies one as [pause] (`Thread.sleep`, `usleep`).
+     * Ignorable: on the crash path a timeout changes nothing, since the process ends either way.
      */
+    @IgnorableReturnValue
     fun flushBlocking(
         timeout: Duration,
         pause: (Duration) -> Unit,

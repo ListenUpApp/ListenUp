@@ -121,7 +121,9 @@ internal class Motion(
  * Under reduced motion nothing starts and the element is simply in its resting state, which is
  * every motion's end state (see the file header). [delayMs] is for a stagger, and [fill] decides
  * whether the first frame shows during that delay. [transformOrigin] is held constant on every frame.
+ * Returns the running [Motion], for a caller that cancels or awaits it.
  */
+@IgnorableReturnValue
 internal fun animateComposited(
     element: Element,
     keyframes: List<Keyframe>,

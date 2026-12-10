@@ -128,8 +128,9 @@ internal class PlayerMorphState(
 
     /**
      * The finger let go: settle at [end] on the default spatial spring, carrying [velocity] (progress per second), or
-     * snap there under the crossfade.
+     * snap there under the crossfade. Returns the settle, for a caller that waits on it.
      */
+    @IgnorableReturnValue
     fun release(
         end: MorphEnd,
         velocity: Float,

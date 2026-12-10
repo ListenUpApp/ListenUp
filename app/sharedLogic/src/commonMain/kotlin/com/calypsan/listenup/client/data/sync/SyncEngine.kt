@@ -4,22 +4,22 @@ import com.calypsan.listenup.api.dto.auth.SessionId
 import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.api.result.onFailure
+import com.calypsan.listenup.api.sync.AccessScope
 import com.calypsan.listenup.client.data.sync.domains.RefreshedDomainRouter
 import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
-import com.calypsan.listenup.api.sync.AccessScope
 import io.github.oshai.kotlinlogging.KotlinLogging
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 private val logger = KotlinLogging.logger {}
 
@@ -281,7 +282,9 @@ internal class SyncEngine(
         // Step 2: catch-up across all registered domains, behind the shared catch-up guard so a
         // lifecycle/cursorStale trigger racing startup can't page concurrently. A store that has never
         // advanced means this device is pulling its library for the first time (Home's "first sync").
-        state.markFirstCatchUp(store.highestCursor() == null) { catchUpMutex.withLock { catchUp.catchUpAll(registry) } }
+        state
+            .markFirstCatchUp(store.highestCursor() == null) { catchUpMutex.withLock { catchUp.catchUpAll(registry) } }
+            .onFailure { error -> logger.warn { "Startup catch-up did not complete: ${error.code}" } }
         // Step 3: seed the firehose resume cursor.
         syncStreamClient.seedLastEventId(store.highestCursor())
         // Step 4: collect frames before connecting so immediate frames are not dropped.

@@ -372,6 +372,7 @@ internal class PendingOperationQueue(
      *   for atomicity, but the drain signal must not fire against pre-commit state where the row is
      *   not yet visible to another connection's reader.
      */
+    @IgnorableReturnValue
     suspend fun enqueue(
         channel: OutboxChannel<*>,
         entityId: String,

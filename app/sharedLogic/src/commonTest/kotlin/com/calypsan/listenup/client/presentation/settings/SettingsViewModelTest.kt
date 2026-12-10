@@ -136,7 +136,7 @@ class SettingsViewModelTest :
             everySuspend { fixture.serverConfig.getServerUrl() } returns null
             everySuspend { fixture.instanceRepository.getServerInfo() } returns
                 Failure(Exception("Not configured"))
-            everySuspend { fixture.logoutUseCase.invoke() } returns AppResult.Success(Unit)
+            everySuspend { fixture.logoutUseCase.invoke() } returns Unit
 
             return fixture
         }

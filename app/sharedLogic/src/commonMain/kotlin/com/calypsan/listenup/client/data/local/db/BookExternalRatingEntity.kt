@@ -91,8 +91,7 @@ internal interface BookExternalRatingDao {
 
     /**
      * Tombstone a row by its opaque wire [syncId] (SERVER-SYNC-04) — the by-identity apply for a
-     * firehose `SyncEvent.Deleted` frame, whose payload has its natural pair blanked. Returns the
-     * number of rows affected.
+     * firehose `SyncEvent.Deleted` frame, whose payload has its natural pair blanked.
      */
     @Query(
         "UPDATE book_external_ratings SET deletedAt = :deletedAt, revision = revision + 1 " +
@@ -101,7 +100,7 @@ internal interface BookExternalRatingDao {
     suspend fun tombstoneBySyncId(
         syncId: String,
         deletedAt: Long,
-    ): Int
+    )
 
     /** Live (non-tombstoned) sync ids — the access-gate's local truth set. */
     @Query("SELECT syncId FROM book_external_ratings WHERE deletedAt IS NULL")

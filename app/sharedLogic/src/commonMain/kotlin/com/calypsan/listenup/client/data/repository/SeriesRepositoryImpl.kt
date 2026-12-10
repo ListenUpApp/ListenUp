@@ -2,27 +2,23 @@ package com.calypsan.listenup.client.data.repository
 
 import com.calypsan.listenup.api.SeriesService
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.api.result.onFailure
+import com.calypsan.listenup.api.sync.SeriesSyncPayload
 import com.calypsan.listenup.client.core.Failure
-import com.calypsan.listenup.core.IODispatcher
-import com.calypsan.listenup.core.SeriesId
 import com.calypsan.listenup.client.data.local.db.BookDao
 import com.calypsan.listenup.client.data.local.db.SearchDao
 import com.calypsan.listenup.client.data.local.db.SeriesDao
 import com.calypsan.listenup.client.data.local.db.SeriesEntity
-import com.calypsan.listenup.client.data.local.db.toListItem
 import com.calypsan.listenup.client.data.local.db.SeriesMembershipRow
-import com.calypsan.listenup.client.domain.model.BookListItem
-import com.calypsan.listenup.client.domain.model.SeriesBookRef
-import com.calypsan.listenup.client.domain.model.SeriesHierarchy
-import com.calypsan.listenup.domain.series.SeriesMembership
-import com.calypsan.listenup.domain.series.SeriesNode
-import com.calypsan.listenup.domain.series.SeriesTree
+import com.calypsan.listenup.client.data.local.db.toListItem
 import com.calypsan.listenup.client.data.remote.RpcChannel
-import com.calypsan.listenup.api.sync.SeriesSyncPayload
 import com.calypsan.listenup.client.data.repository.common.QueryUtils
 import com.calypsan.listenup.client.data.sync.SyncDomainHandler
+import com.calypsan.listenup.client.domain.model.BookListItem
 import com.calypsan.listenup.client.domain.model.MIN_SEARCH_QUERY_LENGTH
 import com.calypsan.listenup.client.domain.model.Series
+import com.calypsan.listenup.client.domain.model.SeriesBookRef
+import com.calypsan.listenup.client.domain.model.SeriesHierarchy
 import com.calypsan.listenup.client.domain.model.SeriesLineage
 import com.calypsan.listenup.client.domain.model.SeriesSearchResponse
 import com.calypsan.listenup.client.domain.model.SeriesSearchResult
@@ -30,7 +26,14 @@ import com.calypsan.listenup.client.domain.model.SeriesWithBooks
 import com.calypsan.listenup.client.domain.repository.ImageStorage
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import com.calypsan.listenup.client.domain.repository.SeriesRepository
+import com.calypsan.listenup.core.IODispatcher
+import com.calypsan.listenup.core.SeriesId
+import com.calypsan.listenup.domain.series.SeriesMembership
+import com.calypsan.listenup.domain.series.SeriesNode
+import com.calypsan.listenup.domain.series.SeriesTree
 import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.measureTimedValue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -42,8 +45,6 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withContext
-import kotlin.coroutines.cancellation.CancellationException
-import kotlin.time.measureTimedValue
 
 private val logger = KotlinLogging.logger {}
 
@@ -136,7 +137,11 @@ internal class SeriesRepositoryImpl(
                     // observing flow and kill the screen's collector. Swallow-and-log; the observer
                     // keeps emitting null. Cooperative cancellation still propagates.
                     try {
-                        seriesSyncHandler.onCatchUpItem(payload, isTombstone = false)
+                        seriesSyncHandler.onCatchUpItem(payload, isTombstone = false).onFailure { error ->
+                            logger.warn {
+                                "On-demand getSeries write-through failed for $id (${error.code}) — leaving cache miss"
+                            }
+                        }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Throwable) {

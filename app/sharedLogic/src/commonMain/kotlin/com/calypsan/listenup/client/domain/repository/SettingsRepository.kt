@@ -92,7 +92,11 @@ interface AuthSession {
     /** Initialize authentication state on app startup. */
     suspend fun initializeAuthState()
 
-    /** Check server status to determine if setup is required. */
+    /**
+     * Check server status to determine if setup is required. The result is also published as the
+     * current auth state, so a caller that only needs the state refreshed may drop it.
+     */
+    @IgnorableReturnValue
     suspend fun checkServerStatus(): AuthState
 
     /**

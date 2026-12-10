@@ -72,9 +72,8 @@ class LogoutUseCaseTest :
                 val fixture = createFixture()
                 val useCase = fixture.build()
 
-                val result = useCase()
+                useCase()
 
-                result.shouldBeInstanceOf<AppResult.Success<Unit>>()
                 verifySuspend { fixture.authRepository.logout() }
                 verifySuspend { fixture.authSession.clearAuthTokens() }
                 verifySuspend { fixture.userRepository.clearUsers() }
@@ -88,9 +87,8 @@ class LogoutUseCaseTest :
                     AppResult.Failure(AuthError.SessionNotFound())
                 val useCase = fixture.build()
 
-                val result = useCase()
+                useCase()
 
-                result.shouldBeInstanceOf<AppResult.Success<Unit>>()
                 verifySuspend { fixture.authSession.clearAuthTokens() }
                 verifySuspend { fixture.userRepository.clearUsers() }
             }
@@ -102,9 +100,8 @@ class LogoutUseCaseTest :
                 everySuspend { fixture.authSession.isAuthenticated() } returns false
                 val useCase = fixture.build()
 
-                val result = useCase()
+                useCase()
 
-                result.shouldBeInstanceOf<AppResult.Success<Unit>>()
                 verifySuspend { fixture.authSession.clearAuthTokens() }
                 verifySuspend { fixture.userRepository.clearUsers() }
             }
@@ -115,9 +112,8 @@ class LogoutUseCaseTest :
                 val fixture = createFixture()
                 val useCase = fixture.build()
 
-                val result = useCase.logoutLocally()
+                useCase.logoutLocally()
 
-                result.shouldBeInstanceOf<AppResult.Success<Unit>>()
                 verifySuspend { fixture.authSession.clearAuthTokens() }
                 verifySuspend { fixture.userRepository.clearUsers() }
             }

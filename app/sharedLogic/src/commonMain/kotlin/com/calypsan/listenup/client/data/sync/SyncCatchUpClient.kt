@@ -295,11 +295,18 @@ internal class SyncCatchUpClient(
                         .call(idempotent = true) { it.pullDomain(handler.domainName, since, PAGE_LIMIT) }
                         .getOrElse { error -> throw TypedAppErrorException(error) }
                         .toDecodedPage(handler.payloadSerializer)
-                transactionRunner.atomically {
-                    for (item in page.decoded) {
-                        val isTomb = (item as? Tombstoned)?.deletedAt != null
-                        handler.onCatchUpItem(item, isTomb)
-                        if (!isTomb) accessibleIds += handler.syncId(item)
+                val applyFailures =
+                    transactionRunner.atomically {
+                        page.decoded.count { item ->
+                            val isTomb = (item as? Tombstoned)?.deletedAt != null
+                            val failed = handler.onCatchUpItem(item, isTomb) is AppResult.Failure
+                            if (!isTomb) accessibleIds += handler.syncId(item)
+                            failed
+                        }
+                    }
+                if (applyFailures > 0) {
+                    logger.warn {
+                        "${handler.domainName}: $applyFailures/${page.decoded.size} targeted rows failed to apply locally"
                     }
                 }
                 if (page.undecodableCount > 0) {
@@ -341,11 +348,18 @@ internal class SyncCatchUpClient(
                         .call(idempotent = true) { it.pullByIds(handler.domainName, match, chunk) }
                         .getOrElse { error -> throw TypedAppErrorException(error) }
                         .toDecodedPage(handler.payloadSerializer)
-                transactionRunner.atomically {
-                    for (item in page.decoded) {
-                        val isTomb = (item as? Tombstoned)?.deletedAt != null
-                        handler.onCatchUpItem(item, isTomb)
-                        if (!isTomb) returnedIds += handler.syncId(item)
+                val applyFailures =
+                    transactionRunner.atomically {
+                        page.decoded.count { item ->
+                            val isTomb = (item as? Tombstoned)?.deletedAt != null
+                            val failed = handler.onCatchUpItem(item, isTomb) is AppResult.Failure
+                            if (!isTomb) returnedIds += handler.syncId(item)
+                            failed
+                        }
+                    }
+                if (applyFailures > 0) {
+                    logger.warn {
+                        "${handler.domainName}: $applyFailures/${page.decoded.size} targeted rows failed to apply locally"
                     }
                 }
                 if (page.undecodableCount > 0) {

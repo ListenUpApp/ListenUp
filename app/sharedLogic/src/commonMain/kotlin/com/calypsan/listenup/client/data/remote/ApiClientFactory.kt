@@ -234,7 +234,8 @@ internal class KtorApiClientFactory(
         }
 
     override suspend fun warmUp() {
-        getClient()
+        // Building the client is the point; the caller that needs it reads it from the cache later.
+        val _ = getClient()
     }
 
     // The same read the bearer plugin's `loadTokens` performs — one credential, two carriers.

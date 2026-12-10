@@ -66,7 +66,8 @@ suspend fun probeBlobUpload(
             api.uploadFile(sessionId, "Upload Probe/probe.m4b", BlobFileSource(file)) { bytes, _ ->
                 lastReported = bytes
             }
-        api.abandon(sessionId)
+        // Best-effort cleanup of the probe's own session: the server expires an abandoned one anyway.
+        val _ = api.abandon(sessionId)
 
         when (sent) {
             is AppResult.Failure -> {

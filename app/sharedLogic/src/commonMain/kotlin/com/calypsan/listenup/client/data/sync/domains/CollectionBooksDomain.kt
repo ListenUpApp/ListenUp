@@ -110,10 +110,6 @@ internal class CollectionBookMirrorApply(
      * opaque wire id, never by `collectionId`/`bookId`.
      */
     override suspend fun tombstoneFromItem(item: CollectionBookSyncPayload) {
-        database.collectionBookDao().tombstoneBySyncId(
-            syncId = item.id,
-            deletedAt = item.deletedAt ?: item.createdAt,
-            revision = item.revision,
-        )
+        tombstoneById(id = item.id, deletedAt = item.deletedAt ?: item.createdAt, revision = item.revision)
     }
 }

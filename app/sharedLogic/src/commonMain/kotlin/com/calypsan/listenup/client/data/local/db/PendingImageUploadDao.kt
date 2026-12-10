@@ -39,13 +39,13 @@ internal interface PendingImageUploadDao {
         entityId: String,
     ): Boolean
 
-    /** Drop the row only if it is still the save the caller saw; returns how many rows went. */
+    /** Drop the row only if it is still the save the caller saw; a newer save of the same image stays. */
     @Query("DELETE FROM pending_image_upload WHERE kind = :kind AND entityId = :entityId AND enqueuedAt = :enqueuedAt")
     suspend fun deleteIfUnchanged(
         kind: String,
         entityId: String,
         enqueuedAt: Long,
-    ): Int
+    )
 
     @Query("DELETE FROM pending_image_upload WHERE kind = :kind AND entityId = :entityId")
     suspend fun delete(

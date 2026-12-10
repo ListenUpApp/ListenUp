@@ -57,6 +57,6 @@ internal class SyncFrameApplier(
             }
         // A Failure here is not fatal: the row is left for the firehose/catch-up to redeliver, exactly
         // as when a firehose apply fails. Read-your-writes is a latency optimisation, not the only path.
-        typed.onEvent(event)
+        val _ = typed.onEvent(event)
     }
 }

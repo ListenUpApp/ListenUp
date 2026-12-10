@@ -22,5 +22,6 @@ import androidx.compose.runtime.Composable
  *
  * Fire-and-forget: never blocks navigation, never requires a grant.
  */
+@IgnorableReturnValue
 @Composable
 expect fun rememberPostNotificationsPermission(): Boolean

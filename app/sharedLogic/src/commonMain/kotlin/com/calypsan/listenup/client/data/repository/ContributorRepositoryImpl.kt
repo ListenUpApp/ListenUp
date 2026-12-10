@@ -1,37 +1,38 @@
 package com.calypsan.listenup.client.data.repository
 
-import com.calypsan.listenup.client.core.Failure
-import com.calypsan.listenup.core.IODispatcher
+import com.calypsan.listenup.api.ContributorService
 import com.calypsan.listenup.api.result.AppResult
-import com.calypsan.listenup.core.ContributorId
+import com.calypsan.listenup.api.result.onFailure
+import com.calypsan.listenup.api.sync.ContributorSyncPayload
+import com.calypsan.listenup.client.core.Failure
 import com.calypsan.listenup.client.data.local.db.BookDao
 import com.calypsan.listenup.client.data.local.db.ContributorDao
 import com.calypsan.listenup.client.data.local.db.ContributorEntity
 import com.calypsan.listenup.client.data.local.db.ContributorWithAliases
 import com.calypsan.listenup.client.data.local.db.SearchDao
 import com.calypsan.listenup.client.data.local.db.toListItem
-import com.calypsan.listenup.client.domain.repository.ImageStorage
-import com.calypsan.listenup.api.ContributorService
-import com.calypsan.listenup.api.sync.ContributorSyncPayload
 import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.data.repository.common.QueryUtils
 import com.calypsan.listenup.client.data.sync.SyncDomainHandler
 import com.calypsan.listenup.client.domain.model.Contributor
-import com.calypsan.listenup.client.domain.model.MIN_SEARCH_QUERY_LENGTH
-import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import com.calypsan.listenup.client.domain.model.ContributorSearchResponse
 import com.calypsan.listenup.client.domain.model.ContributorSearchResult
 import com.calypsan.listenup.client.domain.model.ContributorWithBookCount
+import com.calypsan.listenup.client.domain.model.MIN_SEARCH_QUERY_LENGTH
 import com.calypsan.listenup.client.domain.model.RoleWithBookCount
 import com.calypsan.listenup.client.domain.repository.BookWithContributorRole
 import com.calypsan.listenup.client.domain.repository.ContributorRepository
+import com.calypsan.listenup.client.domain.repository.ImageStorage
+import com.calypsan.listenup.client.domain.repository.NetworkMonitor
+import com.calypsan.listenup.core.ContributorId
+import com.calypsan.listenup.core.IODispatcher
 import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlin.time.measureTimedValue
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withContext
-import kotlin.time.measureTimedValue
 
 private val logger = KotlinLogging.logger {}
 
@@ -117,8 +118,16 @@ internal class ContributorRepositoryImpl(
     private suspend fun fetchAndCacheContributor(id: ContributorId) {
         when (val result = channel.call(idempotent = true) { it.getContributor(id) }) {
             is AppResult.Success -> {
-                result.data?.let { contributorSyncHandler.onCatchUpItem(it, isTombstone = false) }
-                    ?: logger.debug { "getContributor returned no contributor for $id — leaving cache miss" }
+                val contributor = result.data
+                if (contributor == null) {
+                    logger.debug { "getContributor returned no contributor for $id — leaving cache miss" }
+                } else {
+                    contributorSyncHandler.onCatchUpItem(contributor, isTombstone = false).onFailure { error ->
+                        logger.warn {
+                            "On-demand getContributor write-through failed for $id (${error.code}) — leaving cache miss"
+                        }
+                    }
+                }
             }
 
             is AppResult.Failure -> {

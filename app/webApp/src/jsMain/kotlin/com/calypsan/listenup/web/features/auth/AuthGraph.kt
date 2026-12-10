@@ -147,7 +147,7 @@ fun graphAuth(koin: Koin): AuthGraph =
         override suspend fun refreshOpenRegistration() = authSession.refreshOpenRegistration()
 
         override suspend fun signOut() {
-            koin.get<LogoutUseCase>().invoke()
+            koin.get<LogoutUseCase>()()
         }
 
         override fun openLogin(): LoginSession {
