@@ -47,10 +47,12 @@ extension AudioEngine {
     func handleItemFailedToPlay(_ itemId: ObjectIdentifier, _ failure: PlaybackItemFailure) {
         guard let entry = queue.first(where: { ObjectIdentifier($0.item) == itemId }) else { return }
         Log.error("AVPlayerItem failed to play: \(failure.logDescription) in segment \(entry.segmentIndex)")
+        noteMediaServicesReset(in: failure)
         if isLoading {
             settleStartVerdict(for: itemId, with: failure)
             return
         }
+        if restartWithoutGainStage(after: failure) { return }
         let floorMs = segments[entry.segmentIndex].offsetMs
         switch decodeRecovery.decide(failure, floorMs: floorMs) {
         case .restart(let positionMs):
@@ -65,7 +67,7 @@ extension AudioEngine {
 
     /// During `load`, a failure answers the pending start verdict. One that lands before the verdict is armed is kept
     /// for it, and also ends a readiness wait: the item it was waiting on is gone.
-    private func settleStartVerdict(for itemId: ObjectIdentifier, with failure: PlaybackItemFailure) {
+    func settleStartVerdict(for itemId: ObjectIdentifier, with failure: PlaybackItemFailure) {
         if let verdict = startVerdict, verdict.itemId == itemId {
             startVerdict = nil
             verdict.done(.failed(failure))
@@ -101,11 +103,11 @@ extension AudioEngine {
         return false
     }
 
-    /// Rebuild the queue to start at `positionMs`, playing again if it was playing. The seek is deferred to the fresh
-    /// item's `.readyToPlay`, as for any cross-segment seek.
-    private func restart(atMs positionMs: Int64) {
+    /// Rebuild the queue to start at `positionMs`, playing if it was playing unless `playing` says otherwise. The seek
+    /// is deferred to the fresh item's `.readyToPlay`, as for any cross-segment seek.
+    func restart(atMs positionMs: Int64, playing: Bool? = nil) {
         guard let index = SegmentMath.segmentIndex(forPositionMs: positionMs, in: segments) else { return }
-        let wasPlaying = player.rate > 0
+        let wasPlaying = playing ?? (player.rate > 0)
         let withinSegmentMs = max(0, positionMs - segments[index].offsetMs)
         pendingSeekWithinSegmentMs = withinSegmentMs > 0 ? withinSegmentMs : nil
         guard rebuildQueue(fromSegment: index) else { return }
@@ -117,9 +119,11 @@ extension AudioEngine {
     /// refused; the coordinator reports each as could-not-start. The player stays muted throughout.
     func startDecoding(at positionMs: Int64) async -> Bool {
         decodeRecovery.begin(atMs: positionMs)
+        pendingStartFailure = nil
         var target = positionMs
         while true {
             guard await awaitCurrentItemReady() else {
+                if prerollWithoutGainStage(after: readinessFailure(), at: target) { continue }
                 Log.error("load: item never reached ready (timeout/failed); aborting")
                 return false
             }
@@ -141,6 +145,7 @@ extension AudioEngine {
                     guard rebuildQueue(fromSegment: nextIndex) else { return false }
                     player.rate = rate
                 case .giveUp(let engineFailure):
+                    if prerollWithoutGainStage(after: failure, at: target) { continue }
                     Log.error("load: start refused, giving up: \(engineFailure)")
                     return false
                 }

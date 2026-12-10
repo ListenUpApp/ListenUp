@@ -26049,6 +26049,17 @@
         }
       }
     },
+    "player.sheet_boost_unavailable_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volume boost is off for now. This book would only play without it."
+          }
+        }
+      }
+    },
     "player.sheet_cast_playing_on": {
       "extractionState": "manual",
       "localizations": {

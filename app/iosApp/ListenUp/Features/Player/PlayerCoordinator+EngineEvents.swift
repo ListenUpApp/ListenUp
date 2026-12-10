@@ -5,6 +5,11 @@ import Foundation
 /// playback-preempts-downloads bandwidth signal. Split out of `PlayerCoordinator.swift`.
 extension PlayerCoordinator {
     func handleEngineEvent(_ event: AudioEngineEvent) {
+        // About the engine's own load, so it counts while the book is loading too.
+        if case .volumeBoostAvailable(let isAvailable) = event {
+            isVolumeBoostAvailable = isAvailable
+            return
+        }
         // Drop any engine event that arrives while a book is loading: it belongs to the outgoing
         // book or the muted preroll. Critically this covers `.failed` — a late failure from book A
         // must not abort book B's start. B's own load failure surfaces via `engine.load` returning false.
@@ -35,6 +40,8 @@ extension PlayerCoordinator {
             progress.onBookFinished(bookId: loaded.bookId, positionMs: bookPositionMs, durationMs: bookDurationMs)
             enginePhase = .ended
             updateNowPlaying()
+        case .volumeBoostAvailable:
+            break // Handled above.
         case .failed(let failure):
             // The book played: record its place before letting go of it, as a pause would.
             recordPlaceBeforeDropping(loaded.bookId)

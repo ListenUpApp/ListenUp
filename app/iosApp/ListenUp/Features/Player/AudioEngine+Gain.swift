@@ -22,9 +22,9 @@ extension AudioEngine {
     /// so the retain taken at creation is balanced by exactly one release in that tap's finalize
     /// callback; they share the engine-lifetime `GainCell` and the per-book `SampleRing`.
     ///
-    /// Returns `nil` before the first `load` — no ring, no gain stage, plain playback.
+    /// Returns `nil`, for plain playback, before the first `load` or when the book would not start with a tap.
     func makeGainMix() -> AVAudioMix? {
-        guard let sampleRing else { return nil }
+        guard let sampleRing, !gainBypass.isBypassed else { return nil }
         return GainTap.makeMix(context: GainTapContext(gain: gainCell, ring: sampleRing))
     }
 

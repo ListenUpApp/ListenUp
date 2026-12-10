@@ -10,6 +10,8 @@ struct BoostPickerSheet: View {
     let currentBoostDb: Float
     /// The global default, or `nil` while it is still unknown — see `resetRow`.
     let defaultBoostDb: Float?
+    /// False when this book would only start without the boost; the note then says so.
+    var isAvailable = true
     let onBoostSelected: (Float) -> Void
     let onUseDefault: () -> Void
 
@@ -35,7 +37,7 @@ struct BoostPickerSheet: View {
                 // HIG, Accessibility: 44pt targets; the regular segmented control is 32pt tall.
                 .controlSize(.extraLarge)
 
-                Text(String(localized: "player.sheet_boost_note"))
+                Text(note)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -46,6 +48,12 @@ struct BoostPickerSheet: View {
             .padding(.horizontal, Spacing.l)
             .padding(.vertical, Spacing.m)
         }
+    }
+
+    private var note: String {
+        isAvailable
+            ? String(localized: "player.sheet_boost_note")
+            : String(localized: "player.sheet_boost_unavailable_ios")
     }
 
     /// The segment holding the current boost; a level between the steps (from another client) selects the nearest.

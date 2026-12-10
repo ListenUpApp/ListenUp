@@ -114,6 +114,7 @@ struct FullScreenPlayerView: View {
             BoostPickerSheet(
                 currentBoostDb: observer.volumeBoostDb,
                 defaultBoostDb: defaultBoostDb,
+                isAvailable: observer.isVolumeBoostAvailable,
                 // The sheet stays up after a pick, so each level can be heard before settling (PB5).
                 onBoostSelected: { observer.setBoost($0) },
                 onUseDefault: { if defaultBoostDb != nil { observer.resetBoost() } }

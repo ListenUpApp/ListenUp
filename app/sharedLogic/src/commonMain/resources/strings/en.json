@@ -2195,6 +2195,7 @@
     "sheet_fading_title_ios": "Fading Out…",
     "sheet_fading_body": "Your sleep timer is ending. Playback pauses in a moment.",
     "sheet_boost_level": "Boost level",
+    "sheet_boost_unavailable_ios": "Volume boost is off for now. This book would only play without it.",
     "sheet_boost_note": "Louder for quiet recordings. Applies to this book only.",
     "sheet_reset_boost": "Reset to %1$s (your default)",
     "sheet_reset_boost_ios": "Reset to %1$s (Your Default)",

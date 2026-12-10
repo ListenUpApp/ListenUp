@@ -92,6 +92,12 @@ actor AudioEngine: PlaybackEngine {
     /// in `AudioEngine+Gain.swift`.
     let gainCell = GainCell()
     var sampleRing: SampleRing?
+    /// Whether this load's items leave the tap off, because the book would not start with it.
+    var gainBypass = GainStageBypass()
+    /// Whether the caller wants audio: the player's own rate can drop when an item fails.
+    var isPlayRequested = false
+    /// A media-services reset has killed the player and nothing has replaced it yet.
+    var isPlayerDead = false
     var meterFeed: LoudnessMeterFeed?
 
     init() {
@@ -143,8 +149,11 @@ actor AudioEngine: PlaybackEngine {
             return false
         }
         self.segments = segments
+        isPlayRequested = false
+        guard await prepareSession() else { return false }
+        gainBypass = GainStageBypass()
+        continuation.yield(.volumeBoostAvailable(true))
         await startGainStage()
-        guard configureAudioSession() else { return false }
         let startIndex = SegmentMath.segmentIndex(forPositionMs: startPositionMs, in: segments) ?? 0
         // The initial position is applied by the explicit seek below, not the deferred
         // `.readyToPlay` path — clear any stale pending seek so it can't double-fire.
@@ -230,11 +239,13 @@ actor AudioEngine: PlaybackEngine {
         nowPlayingSession.becomeActiveIfPossible { became in
             if !became { Log.error("Now-playing session refused activation") }
         }
+        isPlayRequested = true
         player.rate = rate
     }
 
     /// Pause playback, leaving the position intact.
     func pause() {
+        isPlayRequested = false
         player.pause()
     }
 
@@ -322,6 +333,7 @@ actor AudioEngine: PlaybackEngine {
         statusObservation = nil
         timeControlObservation = nil
         await stopGainStage()
+        isPlayRequested = false
         resumeReadyIfWaiting(false) // unblock a load still awaiting readiness — no leaked suspended task
         player.pause()
         player.removeAllItems()
@@ -330,15 +342,17 @@ actor AudioEngine: PlaybackEngine {
     }
 
     /// Everything `load` binds to the player goes with `unload`; the sleep-timer volume, set outside `load`, is
-    /// carried over, and the now-playing session is moved onto the new player.
+    /// carried over, and the now-playing session gains the new player.
     func rebuildAfterMediaServicesReset() async {
         guard !isReleased else { return }
         await unload()
         let dead = player
         player = AVQueuePlayer()
         player.volume = dead.volume
-        nowPlayingSession.removePlayer(dead)
+        // The dead player stays in the session: `removePlayer` raises an uncatchable NSRangeException here, because
+        // a session that does not publish automatically never observed the player it then stops observing.
         nowPlayingSession.addPlayer(player)
+        isPlayerDead = false
     }
 
     /// Terminal — [unload] then close the inbox + event stream; the engine can never load again. No production caller.
@@ -356,22 +370,6 @@ actor AudioEngine: PlaybackEngine {
     var currentSegmentIndex: Int? {
         guard let current = player.currentItem else { return nil }
         return queue.first { $0.item === current }?.segmentIndex
-    }
-
-    /// Configure the shared session for spoken-audio playback. Returns `false` (and emits
-    /// a `.failed` event) when the session can't be configured — playback would otherwise
-    /// start into dead silence.
-    private func configureAudioSession() -> Bool {
-        let session = AVAudioSession.sharedInstance()
-        do {
-            try session.setCategory(.playback, mode: .spokenAudio)
-            try session.setActive(true)
-            return true
-        } catch {
-            Log.error("Failed to configure audio session", error: error)
-            continuation.yield(.failed(.couldNotStart(detail: "audio session / queue")))
-            return false
-        }
     }
 
     /// Replace the queue with fresh `AVPlayerItem`s for segments `[startIndex...]`.

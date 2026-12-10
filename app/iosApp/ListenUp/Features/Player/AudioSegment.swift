@@ -47,6 +47,8 @@ nonisolated enum AudioEngineEvent: Sendable, Equatable {
     case ended
     /// Playback failed, typed once at the engine edge; the shared player picks the copy.
     case failed(EngineFailure)
+    /// Whether the volume boost applies: not when the book would only start without its stage.
+    case volumeBoostAvailable(Bool)
 }
 
 /// `AudioEngine` readiness.
