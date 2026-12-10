@@ -51,7 +51,8 @@ enum LibrarySortOptions {
 }
 
 /// The Books subtitle ("248 books · 41 days of listening") and the filtered-empty copy, pure for testing.
-/// The filter and the sort are shown checked in the toolbar menus, so the subtitle does not repeat them.
+/// With a status filter on, the subtitle names it ("6 of 347 books · In Progress"): a grid that is only part
+/// of the library must say so. The sort stays in the toolbar menu, which shows it checked.
 enum LibrarySubtitle {
     /// "248 books · 41 days of listening": the whole library and its length in the largest whole unit, from the one
     /// rule every platform shares (`libraryLengthOf`). Under a minute of audio, the books alone.
@@ -76,11 +77,22 @@ enum LibrarySubtitle {
         count == 1 ? String(localized: one) : String(format: String(localized: many), Int(count))
     }
 
-    /// The Books subtitle, or nil while an empty library is still arriving: its status strip says so, and
-    /// "0 books" under the title would contradict it.
-    static func booksOrNil(count: Int, totalMs: Int64, isArriving: Bool) -> String? {
-        guard count > 0 || !isArriving else { return nil }
-        return length(count: count, totalMs: totalMs)
+    /// The Books subtitle: the whole library, or under a status filter how much of it the grid shows. Nil while
+    /// an empty library is still arriving: its status strip says so, and "0 books" under the title would
+    /// contradict it.
+    static func booksOrNil(
+        filter: BookStatusFilter,
+        counts: LibraryStatusCounts,
+        totalMs: Int64,
+        isArriving: Bool
+    ) -> String? {
+        guard counts.all > 0 || !isArriving else { return nil }
+        guard filter != .all else { return length(count: counts.all, totalMs: totalMs) }
+        let template = counts.all == 1
+            ? String(localized: "library.filtered_count")
+            : String(localized: "library.filtered_count_plural")
+        let shown = String(format: template, counts.count(for: filter), counts.all)
+        return String(format: String(localized: "library.count_line"), shown, LibraryStatusOptions.label(filter))
     }
 
     static func filteredEmpty(_ filter: BookStatusFilter) -> String {
@@ -152,15 +164,20 @@ struct LibrarySortMenu: View {
                 Label(String(localized: "library.sort"), systemImage: "arrow.up.arrow.down")
             }
         }
-        .accessibilityValue(accessibilityValue)
+        .filterButtonStyle(isFiltering: statusFilter.map { $0 != .all } ?? false)
+        .accessibilityValue(Self.accessibilityValue(statusFilter: statusFilter, category: sortState.category))
         .haptic(.selectionTick, trigger: sortState)
         .haptic(.selectionTick, trigger: statusFilter)
     }
 
-    /// "In Progress, Title" for Books; the sort alone elsewhere.
-    private var accessibilityValue: String {
-        guard let statusFilter else { return SortLabels.category(sortState.category) }
-        return "\(LibraryStatusOptions.label(statusFilter)), \(SortLabels.category(sortState.category))"
+    /// "Filter on: In Progress, Title" while a filter narrows Books, "All, Title" when none does; the sort alone
+    /// elsewhere. The words carry what the tint shows.
+    static func accessibilityValue(statusFilter: BookStatusFilter?, category: SortCategory) -> String {
+        let sort = SortLabels.category(category)
+        guard let statusFilter else { return sort }
+        let status = LibraryStatusOptions.label(statusFilter)
+        guard statusFilter != .all else { return "\(status), \(sort)" }
+        return "\(String(format: String(localized: "library.filter_on_a11y"), status)), \(sort)"
     }
 
     private func statusBinding(_ current: BookStatusFilter) -> Binding<BookStatusFilter> {
@@ -183,5 +200,20 @@ struct LibrarySortMenu: View {
             get: { ignoreTitleArticles },
             set: { if $0 != ignoreTitleArticles { onToggleIgnoreArticles() } }
         )
+    }
+}
+
+extension View {
+    /// The toolbar's filter button: accent-tinted glass of its own while a filter hides books, a plain toolbar
+    /// button otherwise (HIG, Toolbars: "Reduce the use of toolbar backgrounds and tinted controls").
+    @ViewBuilder
+    fileprivate func filterButtonStyle(isFiltering: Bool) -> some View {
+        if isFiltering {
+            buttonStyle(.glassProminent)
+                .tint(.luTint)
+                .onBrandFillLabel()
+        } else {
+            self
+        }
     }
 }

@@ -19889,6 +19889,17 @@
         }
       }
     },
+    "library.filter_on_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filter on: %1$@"
+          }
+        }
+      }
+    },
     "library.filter_sort_trigger": {
       "extractionState": "manual",
       "localizations": {
@@ -19907,6 +19918,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Filter and sort: %1$@, %2$@, %3$@"
+          }
+        }
+      }
+    },
+    "library.filtered_count": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d of %2$d book"
+          }
+        }
+      }
+    },
+    "library.filtered_count_plural": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d of %2$d books"
           }
         }
       }

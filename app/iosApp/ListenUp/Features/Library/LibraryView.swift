@@ -85,7 +85,8 @@ struct LibraryView: View {
         return switch selectedTab {
         case .books:
             LibrarySubtitle.booksOrNil(
-                count: observer.statusCounts.all,
+                filter: observer.statusFilter,
+                counts: observer.statusCounts,
                 totalMs: observer.totalDurationMs,
                 isArriving: observer.isLibraryArriving
             )
