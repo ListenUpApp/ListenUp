@@ -116,7 +116,7 @@ For contributors who want to build the apps and server locally.
 
 ### Prerequisites
 
-- **JDK 21** (the build pins `jvmToolchain(21)`; Gradle auto-provisions a matching JDK via the Foojay toolchain resolver if you don't have one)
+- **JDK 25** (the build pins it as `jdk` in `gradle/libs.versions.toml`; Gradle auto-provisions a matching JDK via the Foojay toolchain resolver if you don't have one)
 - **Android SDK** with API 33+ (for Android builds) — Android Studio Otter or later recommended
 - **Xcode 27** (for iOS builds, macOS only)
 - **Native link headers** (only for the server's Linux-native lane, `./gradlew :server:linuxX64Test`): Debian/Ubuntu `libargon2-dev libsqlite3-dev libcurl4-openssl-dev`; Arch `argon2 sqlite curl`. Not needed for the JVM server or the Android app.

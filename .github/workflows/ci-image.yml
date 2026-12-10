@@ -52,7 +52,7 @@ jobs:
         run: |
           docker run --rm listenup-ci:smoke bash -euo pipefail -c '
             java_ver="$(java -version 2>&1)"
-            grep -q "version \"21\." <<<"$java_ver"
+            grep -q "version \"25\." <<<"$java_ver"
             node_ver="$(node -v)"
             grep -q "^v24\." <<<"$node_ver"
             pnpm -v
