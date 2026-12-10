@@ -93,7 +93,7 @@ plugins.withType<org.jetbrains.kotlin.gradle.targets.js.yarn.YarnPlugin> {
         // layout has no slot for. It is build machinery (KGP's yarn lockfile, which still pins
         // karma, mocha and webpack because the `js { browser() }` targets declare them), so it
         // lives under tools/ — and goes away when no module's JS target uses `browser()`.
-        lockFileDirectory = rootDir.resolve("tools/kotlin-js-store")
+        lockFileDirectoryProperty.set(layout.projectDirectory.dir("tools/kotlin-js-store"))
     }
 }
 
@@ -181,13 +181,16 @@ dependencies {
 // TEMPORARY: ktlint runs directly instead of through Spotless. Kotlin 2.5's positional destructuring
 // (`val [a, b] = pair`) needs ktlint 2, whose parser is Kotlin 2.5's, and Spotless cannot load ktlint 2
 // until https://github.com/diffplug/spotless/pull/3207 ships. Return to Spotless's ktlint step then.
-val ktlint: Configuration by configurations.creating {
-    // ktlint ships a self-contained (shaded) jar; take it, so its Kotlin compiler cannot clash with another.
-    attributes { attribute(Bundling.BUNDLING_ATTRIBUTE, objects.named(Bundling.SHADOWED)) }
-}
+val ktlint = configurations.dependencyScope("ktlint")
+val ktlintClasspath =
+    configurations.resolvable("ktlintClasspath") {
+        extendsFrom(ktlint.get())
+        // ktlint ships a self-contained (shaded) jar; take it, so its Kotlin compiler cannot clash with another.
+        attributes { attribute(Bundling.BUNDLING_ATTRIBUTE, objects.named(Bundling.SHADOWED)) }
+    }
 
 dependencies {
-    ktlint(libs.ktlint.cli)
+    add(ktlint.name, libs.ktlint.cli)
 }
 
 // Source roots for ktlint, discovered by a walk that PRUNES `build` rather than filtering it.
@@ -243,7 +246,7 @@ fun registerKtlint(
     val root = rootDir
     val report = layout.buildDirectory.file("ktlint/$name.txt")
     inputs.files(targets)
-    classpath = ktlint
+    classpath = files(ktlintClasspath)
     mainClass.set("io.github.ktlint.core.Main")
     workingDir = root
     isIgnoreExitValue = true
