@@ -1,4 +1,7 @@
 import com.calypsan.listenup.gradle.LISTENUP_FREE_COMPILER_ARGS
+import com.calypsan.listenup.gradle.listenUpJdk
+import com.calypsan.listenup.gradle.listenUpJvmTarget
+import com.calypsan.listenup.gradle.grantNativeAccess
 import com.calypsan.listenup.gradle.useStrictKotestEquality
 import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
@@ -12,14 +15,10 @@ plugins {
     id("listenup.kmp.compiler")
 }
 
-// The JDK every module compiles with; pinned so a newer local or daemon JDK can't shift validation.
-val pinnedJdk = 21
-
 val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
 
 kotlin {
-    // Pin compilation to JDK 21 so a newer local/daemon JDK can't shift validation.
-    jvmToolchain(pinnedJdk)
+    jvmToolchain(listenUpJdk)
 
     android {
         compileSdk {
@@ -59,14 +58,14 @@ kotlin {
         }
     }
 
-    // JVM_21 on the JVM target(s) only (android is handled above; native/metadata ignore jvmTarget).
+    // The catalog's JDK as bytecode on the JVM target(s) only (android is handled above; native/metadata ignore jvmTarget).
     // The compiler args themselves come from listenup.kmp.compiler.
     targets.configureEach {
         if (platformType == KotlinPlatformType.jvm) {
             compilations.configureEach {
                 compileTaskProvider.configure {
                     compilerOptions {
-                        if (this is KotlinJvmCompilerOptions) jvmTarget.set(JvmTarget.JVM_21)
+                        if (this is KotlinJvmCompilerOptions) jvmTarget.set(listenUpJvmTarget)
                     }
                 }
             }
@@ -74,5 +73,9 @@ kotlin {
     }
 }
 
-// Kotest's shouldBe is plain equals in every JVM test task (see KotestEquality.kt).
-tasks.withType<Test>().configureEach { useStrictKotestEquality() }
+// Every JVM test task: Kotest's shouldBe is plain equals (KotestEquality.kt), and native libraries
+// load without a warning (NativeAccess.kt).
+tasks.withType<Test>().configureEach {
+    useStrictKotestEquality()
+    grantNativeAccess()
+}
