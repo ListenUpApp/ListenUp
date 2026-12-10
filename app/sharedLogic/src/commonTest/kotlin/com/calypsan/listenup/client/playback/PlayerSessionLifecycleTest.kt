@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.playback
 
+import com.calypsan.listenup.client.voice.testContinueListeningBook
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.BookDownloadStatus
@@ -68,14 +69,31 @@ class PlayerSessionLifecycleTest :
             }
         }
 
-        test("cold start on a finished book reads Finished") {
+        test("cold start on a finished book moves on to the book in progress, restored, not playing") {
+            runTest {
+                val rig = PlayerSessionRig(this, storedBookId = "b1")
+                try {
+                    rig.withBook("b1")
+                    rig.withBook("b2")
+                    rig.positions.setPosition(positionFor("b1", positionMs = 300_000, isFinished = true))
+                    rig.home.continueListeningBooks = listOf(testContinueListeningBook(bookId = "b2"))
+                    runCurrent()
+                    rig.loaded.bookId shouldBe BookId("b2")
+                    rig.loaded.phase shouldBe PlayerPhase.Restored
+                } finally {
+                    rig.close()
+                }
+            }
+        }
+
+        test("cold start on a finished book with nothing in progress loads nothing") {
             runTest {
                 val rig = PlayerSessionRig(this, storedBookId = "b1")
                 try {
                     rig.withBook("b1")
                     rig.positions.setPosition(positionFor("b1", positionMs = 300_000, isFinished = true))
                     runCurrent()
-                    rig.loaded.phase shouldBe PlayerPhase.Finished
+                    rig.session.state.value shouldBe PlayerSessionState.NothingLoaded
                 } finally {
                     rig.close()
                 }
