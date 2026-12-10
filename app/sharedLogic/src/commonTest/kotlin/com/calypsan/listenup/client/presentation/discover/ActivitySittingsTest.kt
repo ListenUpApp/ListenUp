@@ -36,6 +36,13 @@ private fun session(
         isYou = false,
     )
 
+private fun finished(
+    id: String,
+    occurredAt: Long,
+    bookId: String = "book-1",
+    userId: String = "user-1",
+): ActivityUiModel = session(id, occurredAt, durationMs = 0, bookId = bookId, userId = userId).copy(type = ActivityType.FINISHED_BOOK)
+
 /**
  * The feed shows one line per sitting with a book, by the shared rule ([com.calypsan.listenup.api.dto.activity.groupIntoSittings]),
  * and none for a sitting too short to be news. The raw rows are one per span, so a pause to make coffee otherwise
@@ -169,5 +176,51 @@ class ActivitySittingsTest :
             val started = session("started", occurredAt = 100 * MINUTE, durationMs = 0L).copy(type = ActivityType.STARTED_BOOK)
 
             listOf(started).asSittings() shouldBe listOf(started)
+        }
+
+        // ── A finish reads after the listening that got there ───────────────────────────────────────────────
+
+        test("a finish inside a sitting sits directly above it, though it was recorded before the sitting ended") {
+            // The credits rule finishes the book as the credits begin; the listening row is stamped when they end.
+            val feed =
+                listOf(
+                    session("listen", occurredAt = 100 * MINUTE, durationMs = 14 * MINUTE),
+                    finished("finish", occurredAt = 95 * MINUTE),
+                )
+
+            feed.asSittings().map { it.id } shouldBe listOf("finish", "listen")
+        }
+
+        test("a finish moves above its sitting past someone else's row, and that row keeps its place") {
+            val feed =
+                listOf(
+                    session("listen", occurredAt = 100 * MINUTE, durationMs = 14 * MINUTE),
+                    session("theirs", occurredAt = 97 * MINUTE, durationMs = 20 * MINUTE, userId = "user-2"),
+                    finished("finish", occurredAt = 95 * MINUTE),
+                )
+
+            feed.asSittings().map { it.id } shouldBe listOf("finish", "listen", "theirs")
+        }
+
+        test("a finish recorded after its sitting ended is already above it and stays put") {
+            val feed =
+                listOf(
+                    finished("finish", occurredAt = 101 * MINUTE),
+                    session("listen", occurredAt = 100 * MINUTE, durationMs = 14 * MINUTE),
+                )
+
+            feed.asSittings().map { it.id } shouldBe listOf("finish", "listen")
+        }
+
+        test("a finish of another book, by another reader, or before the sitting began does not move") {
+            val feed =
+                listOf(
+                    session("listen", occurredAt = 100 * MINUTE, durationMs = 14 * MINUTE),
+                    finished("otherBook", occurredAt = 95 * MINUTE, bookId = "book-2"),
+                    finished("otherReader", occurredAt = 94 * MINUTE, userId = "user-2"),
+                    finished("earlier", occurredAt = 80 * MINUTE),
+                )
+
+            feed.asSittings().map { it.id } shouldBe listOf("listen", "otherBook", "otherReader", "earlier")
         }
     })
