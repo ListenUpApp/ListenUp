@@ -1,4 +1,6 @@
 [versions]
+# The JDK every JVM compilation builds with and targets (Android bytecode is separate).
+jdk = "25"
 android-compileSdk = "37"
 # compileSdk's minor API level (37.1): Compose Multiplatform 1.13 requires it.
 android-compileSdk-minor = "1"

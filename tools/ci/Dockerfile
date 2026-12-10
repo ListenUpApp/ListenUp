@@ -1,10 +1,10 @@
 # Pre-baked Linux CI runner image for ListenUp.
 #
 # Bundles the system dependencies, compilers, and browser binaries that otherwise get apt-installed
-# or compiled on every CI run (Temurin JDK 21, Node 24, pnpm, FFmpeg, GStreamer + Fraunhofer FDK
+# or compiled on every CI run (Temurin JDK 25, Node 24, pnpm, FFmpeg, GStreamer + Fraunhofer FDK
 # fdkaacdec, native server link libraries, and Playwright Chromium + OS deps).
 
-FROM eclipse-temurin:21-jdk AS jdk
+FROM eclipse-temurin:25-jdk AS jdk
 
 FROM node:24-slim AS node
 
@@ -31,7 +31,7 @@ RUN bash /tmp/build-gst-fdkaac.sh /opt/listenup/gst-plugins
 
 FROM ubuntu:26.04
 LABEL org.opencontainers.image.source="https://github.com/ListenUpApp/ListenUp"
-LABEL org.opencontainers.image.description="Pre-baked Linux CI runner image for ListenUp (JDK 21, Node 24, pnpm, FFmpeg, GStreamer+fdkaacdec, native server link libs, Playwright Chromium)"
+LABEL org.opencontainers.image.description="Pre-baked Linux CI runner image for ListenUp (JDK 25, Node 24, pnpm, FFmpeg, GStreamer+fdkaacdec, native server link libs, Playwright Chromium)"
 
 ENV DEBIAN_FRONTEND=noninteractive \
     LANG=C.UTF-8 \

@@ -104,7 +104,7 @@ kotlin {
 
     jvm {
         compilerOptions {
-            jvmTarget.set(JvmTarget.JVM_21)
+            jvmTarget.set(JvmTarget.fromTarget(libs.versions.jdk.get()))
         }
         // The `application` Gradle plugin is incompatible with KMP (KGP rejects it outright),
         // so the server's launchable JVM binary comes from the KMP/JVM binaries DSL instead.
