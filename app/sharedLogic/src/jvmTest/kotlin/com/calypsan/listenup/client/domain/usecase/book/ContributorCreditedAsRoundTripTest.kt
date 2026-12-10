@@ -93,7 +93,7 @@ class ContributorCreditedAsRoundTripTest :
                 val imageStagingRepository: ImageStagingRepository = mock()
                 everySuspend { bookEditRepository.updateBook(any(), any()) } returns AppResult.Success(Unit)
                 everySuspend { bookEditRepository.setBookContributors(any(), any()) } calls
-                    { (_: BookId, inputs: List<BookContributorInput>) ->
+                    { [_: BookId, inputs: List<BookContributorInput>] ->
                         capturedInputs = inputs
                         AppResult.Success(Unit)
                     }

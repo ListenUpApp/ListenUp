@@ -42,7 +42,7 @@ class BookIdentityStabilityTest :
 
         test("re-scanning the same files keeps the same book id and creates no tombstones") {
             withSqlDatabase {
-                val (repo, _, registry) = fixture(sql, driver)
+                val (repo, registry) = fixture(sql, driver)
                 runTest {
                     val libId = registry.currentLibrary()
                     val folder = FolderId("folder-a")
@@ -139,7 +139,7 @@ class BookIdentityStabilityTest :
 
         test("a genuine file move within a folder keeps the same id") {
             withSqlDatabase {
-                val (repo, _, registry) = fixture(sql, driver)
+                val (repo, registry) = fixture(sql, driver)
                 runTest {
                     val libId = registry.currentLibrary()
                     val folder = FolderId("folder-a")
@@ -155,7 +155,7 @@ class BookIdentityStabilityTest :
 
         test("a cross-folder move re-mints the id (the inode hint is folder-scoped)") {
             withSqlDatabase {
-                val (repo, _, registry) = fixture(sql, driver)
+                val (repo, registry) = fixture(sql, driver)
                 runTest {
                     val libId = registry.currentLibrary()
                     val folderA = FolderId("folder-a")
@@ -201,7 +201,7 @@ class BookIdentityStabilityTest :
 
         test("a genuinely new file gets a new id") {
             withSqlDatabase {
-                val (repo, _, registry) = fixture(sql, driver)
+                val (repo, registry) = fixture(sql, driver)
                 runTest {
                     val libId = registry.currentLibrary()
                     val folder = FolderId("folder-a")
@@ -216,7 +216,7 @@ class BookIdentityStabilityTest :
 
         test("two folders sharing a relative path never collide, and the sweep does not alias them") {
             withSqlDatabase {
-                val (repo, _, registry) = fixture(sql, driver)
+                val (repo, registry) = fixture(sql, driver)
                 runTest {
                     val libId = registry.currentLibrary()
                     val folderA = FolderId("folder-a")
@@ -246,7 +246,7 @@ class BookIdentityStabilityTest :
 
         test("a byte-identical re-add over a tombstoned book clears deleted_at (revival guardrail)") {
             withSqlDatabase {
-                val (repo, _, registry) = fixture(sql, driver)
+                val (repo, registry) = fixture(sql, driver)
                 runTest {
                     val libId = registry.currentLibrary()
                     val folder = FolderId("folder-a")

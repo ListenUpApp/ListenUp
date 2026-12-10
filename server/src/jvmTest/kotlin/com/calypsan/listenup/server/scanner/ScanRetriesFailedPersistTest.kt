@@ -86,7 +86,7 @@ private class FailsOnceFor(
         identityMaps: ScanIdentityMaps,
         onProgress: suspend (processed: Int, failed: Int) -> Unit,
     ): PersistResult {
-        val (doomed, rest) = books.partition { !failed && it.candidate.rootRelPath == rootRelPath }
+        val [doomed, rest] = books.partition { !failed && it.candidate.rootRelPath == rootRelPath }
         if (doomed.isEmpty()) {
             return real.resolveOrInsertAll(libraryId, folderId, books, coversByBook, systemCollectionId, identityMaps, onProgress)
         }

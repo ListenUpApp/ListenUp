@@ -24,7 +24,7 @@ class FinishAnnouncementSweep(
     /** Tombstones every surplus announcement and returns how many it tombstoned. */
     suspend fun run(): Int {
         val pairs = suspendTransaction(sql) { sql.activitiesQueries.overAnnouncedFinishes().executeAsList() }
-        return pairs.sumOf { (userId, bookId) ->
+        return pairs.sumOf { (userId = user_id, bookId = book_id) ->
             val announcements =
                 suspendTransaction(sql) {
                     sql.activitiesQueries
@@ -61,12 +61,12 @@ internal fun surplusFinishAnnouncements(
     val kept = mutableSetOf<String>()
     readFinishes
         .withIndex()
-        .flatMap { (readIndex, finishedAt) ->
+        .flatMap { [readIndex, finishedAt] ->
             announcements.map { announcement ->
                 Triple(readIndex, announcement, abs(announcement.occurredAt - finishedAt))
             }
         }.sortedWith(compareBy<Triple<Int, FinishAnnouncement, Long>> { it.third }.thenBy { it.second.id })
-        .forEach { (readIndex, announcement, _) ->
+        .forEach { [readIndex, announcement, _] ->
             if (readIndex !in claimedReads && announcement.id !in kept) {
                 claimedReads += readIndex
                 kept += announcement.id

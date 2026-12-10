@@ -430,7 +430,7 @@ class BookPersistCoverTest :
                         val pendingB = PendingCover(bytes = bytesB, mime = "image/jpeg", source = CoverSource.EMBEDDED)
 
                         // Launch both upserts concurrently and await both results.
-                        val (resultA, resultB) =
+                        val [resultA, resultB] =
                             coroutineScope {
                                 val dA = async { repo.resolveOrInsert(libId, folderId, analyzedA, pendingA) }
                                 val dB = async { repo.resolveOrInsert(libId, folderId, analyzedB, pendingB) }

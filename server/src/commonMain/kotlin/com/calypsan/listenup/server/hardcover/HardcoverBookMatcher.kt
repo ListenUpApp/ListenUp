@@ -96,6 +96,6 @@ private const val WINNER_MIN_READERS = 50
 internal fun List<HardcoverCatalogBook>.clearWinner(): HardcoverCatalogBook? {
     if (size < 2) return singleOrNull()
     singleOrNull { it.defaultAudioEditionId != null }?.let { return it }
-    val (top, runnerUp) = sortedByDescending { it.readers }
+    val [top, runnerUp] = sortedByDescending { it.readers }
     return top.takeIf { it.readers >= WINNER_MIN_READERS && it.readers >= runnerUp.readers * WINNER_READER_RATIO }
 }

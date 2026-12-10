@@ -11,12 +11,12 @@ class BitIoTest :
             val values = listOf(1 to 1, 0 to 1, 5 to 3, 255 to 8, 0x1FF to 9, 13 to 5, 0 to 13, 0x1FFF to 13)
             val out = Buffer()
             val w = BitWriter(out)
-            for ((v, n) in values) w.writeBits(v, n)
+            for ([v, n] in values) w.writeBits(v, n)
             w.alignToByte()
             w.flush()
 
             val r = BitReader(out)
-            for ((v, n) in values) r.readBits(n) shouldBe v
+            for ([v, n] in values) r.readBits(n) shouldBe v
         }
 
         test("readBits assembles LSB-first") {

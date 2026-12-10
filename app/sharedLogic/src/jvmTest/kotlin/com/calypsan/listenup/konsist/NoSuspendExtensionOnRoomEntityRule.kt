@@ -22,9 +22,9 @@ class NoSuspendExtensionOnRoomEntityRule :
     FunSpec({
         test("no suspend extension function has a Room @Entity class as its receiver") {
             val sources = productionScope().files.map { it.path to it.text }
-            val entities = sources.flatMap { (_, text) -> roomEntityNames(text) }.toSet()
+            val entities = sources.flatMap { [_, text] -> roomEntityNames(text) }.toSet()
             val offenders =
-                sources.flatMap { (path, text) ->
+                sources.flatMap { [path, text] ->
                     suspendExtensionsOnEntities(text, entities).map { "$path:$it" }
                 }
             offenders.shouldBeEmpty()

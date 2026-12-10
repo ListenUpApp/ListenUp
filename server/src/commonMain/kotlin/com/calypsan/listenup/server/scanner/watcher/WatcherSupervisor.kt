@@ -109,7 +109,7 @@ internal class WatcherSupervisor(
         mutex.withLock {
             if (watchersByFolder.isEmpty()) return@withLock
             val count = watchersByFolder.size
-            for ((_, handle) in watchersByFolder) {
+            for ([_, handle] in watchersByFolder) {
                 handle.close()
             }
             watchersByFolder.clear()

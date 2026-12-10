@@ -39,7 +39,7 @@ class ScannerPathInvariantsTest :
         test("full scan produces only library-relative rootRelPaths") {
             runTest {
                 richLibrary().use { fixture ->
-                    val (scanner, _) = newScanner(fixture)
+                    val [scanner, _] = newScanner(fixture)
 
                     val result = scanner.runFullScan()
 
@@ -51,7 +51,7 @@ class ScannerPathInvariantsTest :
         test("root-level incremental (bookRoot == folderRoot) produces only relative rootRelPaths") {
             runTest {
                 richLibrary().use { fixture ->
-                    val (scanner, _) = newScanner(fixture)
+                    val [scanner, _] = newScanner(fixture)
 
                     // THE bug trigger: an incremental scan rooted at the library
                     // folder itself. Pre-fix this rebased every book onto an
@@ -66,7 +66,7 @@ class ScannerPathInvariantsTest :
         test("deep-subtree incremental produces only relative rootRelPaths") {
             runTest {
                 richLibrary().use { fixture ->
-                    val (scanner, _) = newScanner(fixture)
+                    val [scanner, _] = newScanner(fixture)
 
                     val subtree = Path(fixture.root.resolve("Sanderson/Stormlight/The Way of Kings").toString())
                     scanner.runIncremental(subtree)
@@ -81,7 +81,7 @@ class ScannerPathInvariantsTest :
         test("a second full scan over an unchanged tree emits zero changes") {
             runTest {
                 richLibrary().use { fixture ->
-                    val (scanner, eventBus) = newScanner(fixture)
+                    val [scanner, eventBus] = newScanner(fixture)
                     scanner.runFullScan()
                     eventBus.resetReplayCache()
 
@@ -98,7 +98,7 @@ class ScannerPathInvariantsTest :
         test("a root-level incremental over an unchanged tree emits zero changes") {
             runTest {
                 richLibrary().use { fixture ->
-                    val (scanner, eventBus) = newScanner(fixture)
+                    val [scanner, eventBus] = newScanner(fixture)
                     scanner.runFullScan()
                     eventBus.resetReplayCache()
 
@@ -121,7 +121,7 @@ class ScannerPathInvariantsTest :
                     val full = newScanner(fixture).first.runFullScan()
                     val fullPaths = full.books.map { it.candidate.rootRelPath }
 
-                    val (incremental, _) = newScanner(fixture)
+                    val [incremental, _] = newScanner(fixture)
                     incremental.runIncremental(Path(fixture.root.toString()))
                     val incrementalPaths =
                         incremental
@@ -144,7 +144,7 @@ class ScannerPathInvariantsTest :
                             .single { it.title == "The Way of Kings" }
                             .candidate.rootRelPath
 
-                    val (incremental, _) = newScanner(fixture)
+                    val [incremental, _] = newScanner(fixture)
                     incremental.runIncremental(
                         Path(fixture.root.resolve("Sanderson/Stormlight/The Way of Kings").toString()),
                     )

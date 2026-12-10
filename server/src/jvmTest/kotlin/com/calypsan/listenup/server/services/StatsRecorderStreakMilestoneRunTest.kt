@@ -172,7 +172,7 @@ class StatsRecorderStreakMilestoneRunTest :
                     }
                     // The rows as production holds them: dated at announcement time, mid-run.
                     listOf(7 to LocalDate(2026, 8, 28), 14 to LocalDate(2026, 9, 4), 30 to LocalDate(2026, 9, 20))
-                        .forEach { (value, day) ->
+                        .forEach { [value, day] ->
                             rig.activityRecorder.record(
                                 userId,
                                 ActivityType.STREAK_MILESTONE,

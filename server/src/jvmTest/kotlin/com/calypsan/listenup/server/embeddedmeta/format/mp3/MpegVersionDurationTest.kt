@@ -182,7 +182,7 @@ class MpegVersionDurationTest :
             "Layer II" to 0b10,
             "Layer I" to 0b11,
             "the reserved layer" to 0b00,
-        ).forEach { (label, layerBits) ->
+        ).forEach { [label, layerBits] ->
             test("a frame declaring $label yields no duration, and the tags still parse") {
                 val bytes =
                     buildMp3File {

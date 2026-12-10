@@ -261,7 +261,7 @@ class SeriesRepository(
         }
 
         val resolved = LinkedHashMap<String, SeriesId>(byKey.size)
-        for ((key, name) in byKey) {
+        for ([key, name] in byKey) {
             resolved[key] = existing[key] ?: resolveOrCreate(name)
         }
         return resolved

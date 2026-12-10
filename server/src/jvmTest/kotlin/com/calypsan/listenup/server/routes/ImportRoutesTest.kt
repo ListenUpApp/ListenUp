@@ -65,7 +65,7 @@ class ImportRoutesTest :
                     useIsolatedTestConfig(homeDir = homeDir.toString())
                     application { module() }
                     val client = createClient { install(ContentNegotiation) { json(contractJson) } }
-                    val (token, _) = setupRoot()
+                    val [token, _] = setupRoot()
 
                     val response = client.uploadAbsBackup(token, buildSyntheticAbsBackupZip())
                     response.status shouldBe HttpStatusCode.OK
@@ -92,7 +92,7 @@ class ImportRoutesTest :
                     useIsolatedTestConfig(homeDir = homeDir.toString())
                     application { module() }
                     val client = createClient { install(ContentNegotiation) { json(contractJson) } }
-                    val (_, memberToken) = setupRootAndRegisterMember()
+                    val [_, memberToken] = setupRootAndRegisterMember()
 
                     val response = client.uploadAbsBackup(memberToken, buildSyntheticAbsBackupZip())
                     response.status shouldBe HttpStatusCode.Forbidden
@@ -111,7 +111,7 @@ class ImportRoutesTest :
                     useIsolatedTestConfig(homeDir = homeDir.toString())
                     application { module() }
                     val client = createClient { install(ContentNegotiation) { json(contractJson) } }
-                    val (token, _) = setupRoot()
+                    val [token, _] = setupRoot()
 
                     val badZip = zipOf("readme.txt" to "no database here".encodeToByteArray())
                     val response = client.uploadAbsBackup(token, badZip)
@@ -136,7 +136,7 @@ class ImportRoutesTest :
                     useIsolatedTestConfig(homeDir = homeDir.toString())
                     application { module() }
                     val client = createClient { install(ContentNegotiation) { json(contractJson) } }
-                    val (token, _) = setupRoot()
+                    val [token, _] = setupRoot()
 
                     // The entry's content is tiny; only the directory's claim about it is oversized.
                     // Extraction streams to disk, so the declared size is what must be refused up front.
@@ -170,7 +170,7 @@ class ImportRoutesTest :
                     useIsolatedTestConfig(homeDir = homeDir.toString())
                     application { module() }
                     val client = createClient { install(ContentNegotiation) { json(contractJson) } }
-                    val (token, _) = setupRoot()
+                    val [token, _] = setupRoot()
 
                     // 55 MiB — just above the old 50 MiB default.
                     val largeSizeBytes = 55L * 1024L * 1024L
@@ -293,7 +293,7 @@ private suspend fun ApplicationTestBuilder.setupRoot(): Pair<String, String> {
  * The OPEN registration policy makes the second user ACTIVE immediately.
  */
 private suspend fun ApplicationTestBuilder.setupRootAndRegisterMember(): Pair<String, String> {
-    val (rootToken, _) = setupRoot()
+    val [rootToken, _] = setupRoot()
     val memberSession =
         publicAuthService()
             .register(RegisterRequest("member@x", "x".repeat(8), "Member"))

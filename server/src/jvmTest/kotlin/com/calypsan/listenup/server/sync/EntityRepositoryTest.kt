@@ -92,7 +92,7 @@ class EntityRepositoryTest :
                             val updates = repo.listHistory(EntityId(id)).filter { it.op == StoryWorldOp.UPDATE }.reversed()
                             updates shouldHaveSize 2
                             updates.map { it.after.shouldNotBeNull().name } shouldContainExactlyInAnyOrder listOf("a", "b")
-                            val (first, last) = updates
+                            val [first, last] = updates
                             first.before.shouldNotBeNull().name shouldBe "v0"
                             last.before shouldBe first.after
                             repo.findById(EntityId(id)) shouldBe last.after

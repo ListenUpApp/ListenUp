@@ -40,7 +40,7 @@ class BookRepositoryServerPrivateColumnsTest :
                     val db = this
                     sql.seedTestLibraryAndFolder()
                     withCoverStore { coverStore, homeDir ->
-                        val (service, repo) = makeBookServiceAndRepo(db, coverStore, homeDir)
+                        val [service, repo] = makeBookServiceAndRepo(db, coverStore, homeDir)
                         runTest {
                             val bookId = seedFullyDressedBook(repo, db)
                             val seeded = db.guardedColumns(bookId)
@@ -129,7 +129,7 @@ private suspend fun seedFullyDressedBook(
     repo: BookRepository,
     db: SqlTestDatabases,
 ): BookId {
-    val (bookId, _) = seedManagedCover(repo, db, CoverSource.EMBEDDED)
+    val [bookId, _] = seedManagedCover(repo, db, CoverSource.EMBEDDED)
     repo.setTierLabels(bookId, bookTierLabel = "Volume", partTierLabel = "Part").shouldBeInstanceOf<AppResult.Success<Unit>>()
     val seeded = repo.findById(bookId) ?: error("missing")
     repo

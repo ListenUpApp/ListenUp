@@ -121,7 +121,7 @@ class CollectionServiceImplSetBookCollectionsTest :
                 sql.seedTestUser("admin", UserRoleColumn.ADMIN)
                 sql.seedTestBook("book1")
                 runTest {
-                    val (service, _) = makeHarness(db)
+                    val (service) = makeHarness(db)
                     val admin = service.actAs("admin", UserRole.ADMIN)
 
                     val c1 = admin.createCollection("test-library", "C1")
@@ -155,7 +155,7 @@ class CollectionServiceImplSetBookCollectionsTest :
                 sql.seedTestUser("u1")
                 sql.seedTestBook("book1")
                 runTest {
-                    val (service, _) = makeHarness(db)
+                    val (service) = makeHarness(db)
                     val c1 = service.actAs("admin", UserRole.ADMIN).createCollection("test-library", "C1")
                     require(c1 is AppResult.Success)
 
@@ -174,7 +174,7 @@ class CollectionServiceImplSetBookCollectionsTest :
                 sql.seedTestUser("admin", UserRoleColumn.ADMIN)
                 sql.seedTestBook("book1")
                 runTest {
-                    val (service, _) = makeHarness(db)
+                    val (service) = makeHarness(db)
                     val admin = service.actAs("admin", UserRole.ADMIN)
 
                     val result = admin.setBookCollections(BookId("book1"), listOf(CollectionId("ghost")))
@@ -199,7 +199,7 @@ class CollectionServiceImplSetBookCollectionsTest :
                 sql.seedTestLibraryAndFolder()
                 sql.seedTestUser("admin", UserRoleColumn.ADMIN)
                 runTest {
-                    val (service, _) = makeHarness(db)
+                    val (service) = makeHarness(db)
                     val admin = service.actAs("admin", UserRole.ADMIN)
                     val c1 = admin.createCollection("test-library", "C1")
                     require(c1 is AppResult.Success)
@@ -218,7 +218,7 @@ class CollectionServiceImplSetBookCollectionsTest :
                 sql.seedTestUser("admin", UserRoleColumn.ADMIN)
                 sql.seedTestBook("book1")
                 runTest {
-                    val (service, _, membership) = makeHarness(db)
+                    val (service, membership = collectionBookRepo) = makeHarness(db)
                     val admin = service.actAs("admin", UserRole.ADMIN)
                     val targets = admin.createCollections(MAX_COLLECTIONS_PER_BOOK)
 
@@ -238,7 +238,7 @@ class CollectionServiceImplSetBookCollectionsTest :
                 sql.seedTestUser("admin", UserRoleColumn.ADMIN)
                 sql.seedTestBook("book1")
                 runTest {
-                    val (service, _, membership) = makeHarness(db)
+                    val (service, membership = collectionBookRepo) = makeHarness(db)
                     val admin = service.actAs("admin", UserRole.ADMIN)
                     // Every target is a real, live collection, so the size bound is the only thing that
                     // can reject the call — nothing downstream would.
@@ -264,7 +264,7 @@ class CollectionServiceImplSetBookCollectionsTest :
                 sql.seedTestUser("admin", UserRoleColumn.ADMIN)
                 sql.seedTestBook("book1")
                 runTest {
-                    val (service, _) = makeHarness(db)
+                    val (service) = makeHarness(db)
                     val admin = service.actAs("admin", UserRole.ADMIN)
 
                     // Seed ALL_BOOKS system collection and add the book to it.
@@ -306,7 +306,7 @@ class CollectionServiceImplSetBookCollectionsTest :
                 sql.seedTestUser("admin", UserRoleColumn.ADMIN)
                 sql.seedTestBook("book1")
                 runTest {
-                    val (service, _) = makeHarness(db)
+                    val (service) = makeHarness(db)
                     val admin = service.actAs("admin", UserRole.ADMIN)
 
                     // Stranded: the book has never had (or has lost every) junction row — the residue

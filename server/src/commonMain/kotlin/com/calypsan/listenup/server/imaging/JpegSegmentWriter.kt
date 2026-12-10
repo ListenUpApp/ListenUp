@@ -40,7 +40,7 @@ internal fun Buffer.writeQuantTables(
 ) {
     writeMarker(MARKER_DQT)
     writeUShort(LENGTH_FIELD + 2 * (1 + BLOCK_COEFFICIENTS))
-    for ((id, table) in listOf(luma, chroma).withIndex()) {
+    for ([id, table] in listOf(luma, chroma).withIndex()) {
         writeByte(id.toByte()) // 8-bit precision in the high nibble, table id in the low
         for (k in 0 until BLOCK_COEFFICIENTS) writeByte(table[ZIGZAG[k]].toByte())
     }
@@ -84,7 +84,7 @@ internal fun Buffer.writeHuffmanTables() {
         )
     writeMarker(MARKER_DHT)
     writeUShort(LENGTH_FIELD + tables.sumOf { 1 + MAX_CODE_LENGTH + it.third.size })
-    for ((classAndId, counts, values) in tables) {
+    for ([classAndId, counts, values] in tables) {
         writeByte(classAndId.toByte())
         for (count in counts) writeByte(count.toByte())
         for (value in values) writeByte(value.toByte())

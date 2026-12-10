@@ -437,7 +437,7 @@ class BookRepositoryUpsertTest :
                         )
                     second.shouldBeInstanceOf<AppResult.Success<BookSyncPayload>>()
 
-                    val (kept, added) = second.data.audioFiles
+                    val [kept, added] = second.data.audioFiles
                     kept.filename shouldBe "01.m4b"
                     kept.id shouldBe keptId
                     added.filename shouldBe "02.m4b"

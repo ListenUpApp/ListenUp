@@ -30,7 +30,7 @@ class ImportAnalyzerTest :
         test("analyze matches items with listening history, persists matches.json, and emits events") {
             withSqlDatabase {
                 val dbs = this
-                val (paths, importId) = stageImport()
+                val [paths, importId] = stageImport()
                 val analyzer = analyzerFor(dbs, paths)
 
                 runTest {
@@ -83,7 +83,7 @@ class ImportAnalyzerTest :
         test("Matching events carry currentItem title and running booksMatched tally") {
             withSqlDatabase {
                 val dbs = this
-                val (paths, importId) = stageImport()
+                val [paths, importId] = stageImport()
                 val analyzer = analyzerFor(dbs, paths)
 
                 runTest {
@@ -121,7 +121,7 @@ class ImportAnalyzerTest :
         test("a book whose progress was reset but whose sessions remain is matched, and its sessions are importable") {
             withSqlDatabase {
                 val dbs = this
-                val (paths, importId) = stageImport()
+                val [paths, importId] = stageImport()
                 addSessionOnlyBook(
                     java.nio.file.Path
                         .of(paths.absDbFor(importId.value).toString()),
@@ -150,7 +150,7 @@ class ImportAnalyzerTest :
         test("a backup holding a deleted user's sessions analyzes, and those sessions are not importable") {
             withSqlDatabase {
                 val dbs = this
-                val (paths, importId) = stageImport()
+                val [paths, importId] = stageImport()
                 val analyzer = analyzerFor(dbs, paths)
 
                 runTest {

@@ -137,7 +137,7 @@ internal class Analyzer(
                 throw NoRecognizedAudio(candidate.files.map { it.name })
             }
             val primaryAudio = tracks.firstOrNull()?.file
-            val (embedded, embeddedStatus) = parseEmbedded(primaryAudio)
+            val [embedded, embeddedStatus] = parseEmbedded(primaryAudio)
             val cover = resolveCover(candidate.files, embedded)
             val metadata = readMetadata(candidate)
             val sidecar = parseSidecars(candidate)
@@ -427,7 +427,7 @@ internal class Analyzer(
         val titleProvenance = titleSourced?.provenance ?: FieldProvenance(FieldSourceKind.FOLDER)
         val rawTitle = titleSourced?.value ?: candidate.rootRelPath
         val curatedTitleWins = rawTitle == listenUp?.metadata?.title?.takeUnless { it.isBlank() }
-        val (abridgedStripped, titleAbridged) =
+        val [abridgedStripped, titleAbridged] =
             if (curatedTitleWins) rawTitle to false else parseAbridgedFromTitle(rawTitle)
         // Strip a strict trailing series suffix the tag/album baked into the title (", Book 6",
         // "(Series, Book Two)", ": Series, Book 3"). Conservative — leaves prose series names alone.
@@ -464,7 +464,7 @@ internal class Analyzer(
             }
 
             else -> {
-                TitleSubtitleSplitter.split(cleanedTitle).let { (t, sub) ->
+                TitleSubtitleSplitter.split(cleanedTitle).let { [t, sub] ->
                     // A subtitle split out of the title shares the title's provenance.
                     ResolvedTitle(
                         title = t,
@@ -585,7 +585,7 @@ internal class Analyzer(
                 genres?.let { put(BookField.GENRES, it.provenance) }
             }
 
-        val (resolvedChapters, chaptersSource) =
+        val [resolvedChapters, chaptersSource] =
             pickChapters(
                 embedded = embedded,
                 metadata = metadata,
@@ -871,7 +871,7 @@ private fun ListenUpSidecar.toCuration(): SidecarCuration =
     SidecarCuration(
         fieldProvenance =
             fieldProvenance.entries
-                .mapNotNull { (name, prov) ->
+                .mapNotNull { [name, prov] ->
                     BookField.entries.firstOrNull { it.name == name }?.let { it to prov }
                 }.toMap(),
         userChapters =
@@ -1238,4 +1238,4 @@ private fun <T : Any> listenUpSourced(
  * the fixed `?:` fallback chains for fields whose precedence isn't library-configurable.
  */
 private fun <T : Any> firstSourced(vararg options: Pair<FieldSourceKind, T?>): Sourced<T>? =
-    options.firstNotNullOfOrNull { (kind, v) -> v?.let { Sourced(it, FieldProvenance(kind)) } }
+    options.firstNotNullOfOrNull { [kind, v] -> v?.let { Sourced(it, FieldProvenance(kind)) } }

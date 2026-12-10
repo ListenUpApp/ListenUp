@@ -60,8 +60,8 @@ class DefaultedEnumWireFieldIsAlwaysEncodedRule :
 
             val offenders =
                 defaultedEnumProperties
-                    .filter { (_, p) -> p.annotations.none { it.name == "EncodeDefault" } }
-                    .map { (klass, p) ->
+                    .filter { [_, p] -> p.annotations.none { it.name == "EncodeDefault" } }
+                    .map { [klass, p] ->
                         "${klass.fullyQualifiedName ?: klass.name}.${p.name} @ ${klass.path}: add " +
                             "@EncodeDefault(EncodeDefault.Mode.ALWAYS) so builds that predate the default still find the key"
                     }

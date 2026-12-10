@@ -239,7 +239,7 @@ class HardcoverPushExecutorTest :
                 outbox.enqueueFinish(USER, BOOK, T0, finishedAt = T0 + DAY)
                 runHead()
 
-                val (progress, finish) = readUpdatesSent().takeLast(2)
+                val [progress, finish] = readUpdatesSent().takeLast(2)
                 progress.getValue("started_at").jsonPrimitive.content shouldBe "2026-05-22"
                 progress.getValue("progress_seconds").jsonPrimitive.long shouldBe 5_400L
                 progress.getValue("edition_id").jsonPrimitive.long shouldBe HC_EDITION

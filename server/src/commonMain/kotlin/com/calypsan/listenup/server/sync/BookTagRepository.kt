@@ -219,7 +219,7 @@ class BookTagRepository(
                 .flatMap { chunk -> db.bookTagsQueries.selectByBookIds(chunk).executeAsList() }
                 .sortedBy { it.created_at }
                 .groupBy { it.book_id }
-                .mapValues { (_, rows) -> rows.map { it.toPayload() } }
+                .mapValues { [_, rows] -> rows.map { it.toPayload() } }
         }
     }
 

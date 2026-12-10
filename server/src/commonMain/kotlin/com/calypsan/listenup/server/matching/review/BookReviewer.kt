@@ -90,21 +90,21 @@ internal class BookReviewer(
                 probe = probe,
             )
         val moods = currentMoods(book.id)
-        val (genreReview, genres) =
+        val [genreReview, genres] =
             LabelReviewer.review(
                 yours = book.genres.map { it.name },
-                byProvider = options.genres.mapValues { (_, list) -> list.map { it.name } },
+                byProvider = options.genres.mapValues { [_, list] -> list.map { it.name } },
                 order = routes.orderFor(BookField.GENRES),
                 identity = genreIdentity(book),
             )
-        val (moodReview, moodSuggestions) =
+        val [moodReview, moodSuggestions] =
             LabelReviewer.review(
                 yours = moods.map { it.name },
                 byProvider = options.moods,
                 order = routes.orderFor(BookField.MOODS),
                 identity = MoodLabelIdentity,
             )
-        val (chapterReview, chapters) =
+        val [chapterReview, chapters] =
             ChapterNamesReviewer.review(book.chapters, coordinator.composeChaptersWithSource(identity, locale))
         return AppResult.Success(
             BookReviewModel(
@@ -158,7 +158,7 @@ internal class BookReviewer(
     ): Boolean {
         fun MetadataProviderId.inKey() = presentedAs().value in keyProviders
 
-        fun Map<MetadataProviderId, List<*>>.answered() = any { (id, list) -> id.inKey() && list.isNotEmpty() }
+        fun Map<MetadataProviderId, List<*>>.answered() = any { [id, list] -> id.inKey() && list.isNotEmpty() }
         return options.cores.keys.any { it.inKey() } ||
             options.covers.answered() ||
             options.genres.answered() ||

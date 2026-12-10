@@ -236,7 +236,7 @@ class EntityRepository(
                     deletedAt = null,
                 )
             parentProblem(resolved)?.let { return@suspendTransaction AppResult.Failure(it) }
-            val (saved, event) = upsertEventInOpenTransaction(resolved, ctx.suppressed, revision = rev)
+            val [saved, event] = upsertEventInOpenTransaction(resolved, ctx.suppressed, revision = rev)
             if (!ctx.suppressed) captureAfterCommit(ctx.capture, event)
             val _ =
                 history.record(
@@ -656,7 +656,7 @@ class EntityRepository(
         ctx: WriteContext,
         revision: Long? = null,
     ): EntityChange {
-        val (saved, event) = upsertEventInOpenTransaction(after, ctx.suppressed, revision = revision)
+        val [saved, event] = upsertEventInOpenTransaction(after, ctx.suppressed, revision = revision)
         if (!ctx.suppressed) captureAfterCommit(ctx.capture, event)
         return history.record(
             entityId = saved.id,

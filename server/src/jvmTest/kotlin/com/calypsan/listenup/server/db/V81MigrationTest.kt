@@ -72,7 +72,7 @@ private fun databaseBeforeV81(): Pair<String, DataSource> {
 class V81MigrationTest :
     FunSpec({
         test("V81 offers history once to each existing connection that has own reads from before it connected") {
-            val (path, ds) = databaseBeforeV81()
+            val [path, ds] = databaseBeforeV81()
             listOf("u1", "u2", "u3", "u4").forEach { ds.user(it) }
             // u1: connected at 1000 with a read finished at 500 — history.
             ds.connection("u1", connectedAt = 1_000)
@@ -94,7 +94,7 @@ class V81MigrationTest :
         }
 
         test("the ledger goes with the read it records, the offer with its user, and an outbox row can carry a read") {
-            val (path, ds) = databaseBeforeV81()
+            val [path, ds] = databaseBeforeV81()
             ds.user("u1")
             ds.read("r1", "u1", "book1", finishedAt = 500)
             ds.read("r2", "u1", "book2", finishedAt = 600)

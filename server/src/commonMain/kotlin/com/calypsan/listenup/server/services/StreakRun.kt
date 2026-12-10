@@ -81,7 +81,7 @@ internal suspend fun currentStreakRun(
     val firstInstantByDay =
         streakDayInstantsMs(sql, userId, listeningEndedAtMs)
             .groupBy { localDayOf(it, tz) }
-            .mapValues { (_, instants) -> instants.min() }
+            .mapValues { [_, instants] -> instants.min() }
     val mostRecentDay = firstInstantByDay.keys.maxOrNull() ?: return null
     val startDay = mostRecentDay.minus(DatePeriod(days = currentStreakDays - 1))
     return StreakRun(

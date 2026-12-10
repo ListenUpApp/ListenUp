@@ -47,8 +47,8 @@ internal class DocumentCollector {
             .asSequence()
             .filter { it.fileType == FileType.EBOOK }
             .map { entry -> entry to Path(libraryRoot, entry.relPath) }
-            .sortedBy { (_, absolutePath) -> absolutePath.toString() }
-            .mapNotNull { (_, absolutePath) -> analyze(absolutePath, bookRoot) }
+            .sortedBy { [_, absolutePath] -> absolutePath.toString() }
+            .mapNotNull { [_, absolutePath] -> analyze(absolutePath, bookRoot) }
             .toList()
 
     private fun analyze(

@@ -74,7 +74,7 @@ internal object MatchScorer {
     ): Boolean {
         if (local.primaryAuthor == null || candidate.author == null) return false
         val titleAndAuthorOnly = local.copy(durationMs = null) to candidate.copy(durationMs = null)
-        val (localSignals, candidateSignals) = titleAndAuthorOnly
+        val [localSignals, candidateSignals] = titleAndAuthorOnly
         if (score(localSignals, candidateSignals) >= CONFIDENT_RATING_MATCH) return true
 
         val localHasSubtitle = SUBTITLE_DELIMITER in local.title

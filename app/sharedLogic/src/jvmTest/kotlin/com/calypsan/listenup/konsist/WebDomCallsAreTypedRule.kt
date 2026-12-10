@@ -29,7 +29,7 @@ class WebDomCallsAreTypedRule :
                 why = "every :app:webApp jsMain file outside web/dom — if discovery breaks, this rule polices nothing",
             )
             val offenders =
-                files.mapNotNull { (path, text) ->
+                files.mapNotNull { [path, text] ->
                     val found = untypedDomCalls(text)
                     val allowed = UNTYPED_DOM_EXEMPTIONS[path]?.calls ?: 0
                     when {

@@ -134,7 +134,7 @@ internal object MatchPlanner {
             ordinals
                 .filter { it in chapters.names.indices }
                 .mapNotNull { ordinal -> chapters.names[ordinal]?.let { ordinal to it } }
-                .filter { (ordinal, name) -> name != yours[ordinal].title }
+                .filter { [ordinal, name] -> name != yours[ordinal].title }
                 .toMap()
         if (renamed.isNotEmpty()) {
             draft.chapterTitles = renamed

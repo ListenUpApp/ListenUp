@@ -59,7 +59,7 @@ private class FakeRatingGraphQl {
                 HttpClient(
                     MockEngine { req ->
                         val query = (req.body as OutgoingContent.ByteArrayContent).bytes().decodeToString()
-                        val (lookup, reply) =
+                        val [lookup, reply] =
                             when {
                                 "asin:{_eq" in query -> "asin" to byAsin
                                 "isbn_13" in query -> "isbn" to byIsbn

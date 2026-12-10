@@ -14,7 +14,7 @@ private const val FULL_CHAPTER_MS = 25 * 60_000L
 
 /** [titles] paired with each chapter's length in milliseconds, in book order. */
 private fun timed(vararg titles: Pair<String, Long>): List<Chapter> =
-    titles.mapIndexed { i, (title, ms) -> Chapter(id = "c$i", title = title, duration = ms, startTime = i.toLong()) }
+    titles.mapIndexed { i, [title, ms] -> Chapter(id = "c$i", title = title, duration = ms, startTime = i.toLong()) }
 
 private fun card(title: String) = Chapter(id = "c", title = title, duration = TITLE_CARD_MS, startTime = 0L)
 

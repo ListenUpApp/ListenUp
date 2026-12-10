@@ -107,7 +107,7 @@ internal class BookLocationManager(
                 val filename = db.bookAudioFilesQueries.selectPrimaryFilenameForBook(bookId).executeAsOneOrNull()
                 if (inode == null || filename == null) null else inode to filename
             } ?: return false
-        val (inode, filename) = stored
+        val [inode, filename] = stored
         val walkedAt = walkedIdentityFiles[FolderScopedInode(folderId, inode)] ?: return false
         val folderRoot = folderRootPath(folderId) ?: return false
         return !SystemFileSystem.exists(Path(walkedAt)) &&

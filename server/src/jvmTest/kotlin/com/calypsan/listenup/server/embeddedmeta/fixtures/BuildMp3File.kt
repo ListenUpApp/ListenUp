@@ -474,7 +474,7 @@ internal class Id3v2FrameSet(
 
     internal fun encode(): ByteArray {
         val out = Buffer()
-        for ((id, payload) in frames) {
+        for ([id, payload] in frames) {
             out.write(id.toByteArray(Charsets.ISO_8859_1))
             writeFrameSize(out, payload.size)
             out.write(byteArrayOf(0x00, 0x00))

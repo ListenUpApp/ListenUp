@@ -204,7 +204,7 @@ class HardcoverOAuthClientTest :
             "slow_down" to TokenPoll.SlowDown::class,
             "access_denied" to TokenPoll.Denied::class,
             "expired_token" to TokenPoll.Expired::class,
-        ).forEach { (error, expected) ->
+        ).forEach { [error, expected] ->
             test("pollToken maps $error") {
                 runTest {
                     val client = oauthClient { respond("""{"error":"$error"}""", HttpStatusCode.BadRequest, JSON_HEADERS) }

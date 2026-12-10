@@ -66,7 +66,7 @@ internal class MigrationRunner(
     }
 
     private fun verifyChecksums(applied: Map<Int, String>) {
-        for ((version, recorded) in applied) {
+        for ([version, recorded] in applied) {
             val expected =
                 checkNotNull(catalog.firstOrNull { it.version == version }) {
                     "Missing migration V$version in catalog after applied-version check"

@@ -94,9 +94,9 @@ class NoBridgedEnumCollectionsInUiStateRule :
             val offenders =
                 (propertyTypes + returnTypes)
                     .asSequence()
-                    .filter { (file, name, _) -> "$file:$name" !in ALLOWED_ENUM_COLLECTION_MEMBERS }
-                    .filter { (_, _, type) -> exposesEnumCollection(type, enumNames) }
-                    .map { (file, name, type) -> "$file:$name: ${type ?: "untyped"}" }
+                    .filter { [file, name, _] -> "$file:$name" !in ALLOWED_ENUM_COLLECTION_MEMBERS }
+                    .filter { [_, _, type] -> exposesEnumCollection(type, enumNames) }
+                    .map { [file, name, type] -> "$file:$name: ${type ?: "untyped"}" }
                     .toList()
 
             offenders.shouldBeEmpty()

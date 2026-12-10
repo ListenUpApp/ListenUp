@@ -25,7 +25,7 @@ class JpegTablesTest :
         }
 
         test("quantisation tables are whole blocks of legal 8-bit values") {
-            for ((name, table) in listOf("luma" to BASE_QUANT_LUMA, "chroma" to BASE_QUANT_CHROMA)) {
+            for ([name, table] in listOf("luma" to BASE_QUANT_LUMA, "chroma" to BASE_QUANT_CHROMA)) {
                 withClue(name) {
                     table.size shouldBe BLOCK_COEFFICIENTS
                     table.min() shouldBeGreaterThan 0
@@ -38,7 +38,7 @@ class JpegTablesTest :
         // does not agree with the symbol list, the canonical construction walks off the end and every
         // symbol past the break gets the wrong code — which decodes as plausible garbage, not a crash.
         test("every Huffman table's counts agree with its symbol list") {
-            for ((name, counts, values) in HUFFMAN_TABLES) {
+            for ([name, counts, values] in HUFFMAN_TABLES) {
                 withClue(name) {
                     counts.size shouldBe MAX_CODE_LENGTH
                     counts.sum() shouldBe values.size
@@ -52,7 +52,7 @@ class JpegTablesTest :
         // room for. Violating it means two symbols share a prefix, so a decoder cannot tell them
         // apart — the one property of a Huffman table that a size check alone would not catch.
         test("every Huffman table is a valid prefix code") {
-            for ((name, counts, _) in HUFFMAN_TABLES) {
+            for ([name, counts, _] in HUFFMAN_TABLES) {
                 withClue("$name over-subscribes the code space") {
                     // Incremental form: two codes exist at length 1, each unused prefix doubles at
                     // the next length, and each declared code consumes one. Going negative means

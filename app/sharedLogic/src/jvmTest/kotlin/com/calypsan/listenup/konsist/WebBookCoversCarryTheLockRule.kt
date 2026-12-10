@@ -28,7 +28,7 @@ class WebBookCoversCarryTheLockRule :
                 why = "every :app:webApp jsMain file under web/features — if discovery breaks, this rule polices nothing",
             )
             val offenders =
-                files.mapNotNull { (path, text) ->
+                files.mapNotNull { [path, text] ->
                     val bare = bareCoverLines(text)
                     val allowed = BARE_COVER_EXEMPTIONS[path]?.bareCovers ?: 0
                     when {

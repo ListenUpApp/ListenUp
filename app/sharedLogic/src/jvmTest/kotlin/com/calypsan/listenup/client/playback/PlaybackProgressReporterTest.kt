@@ -462,7 +462,7 @@ private class ReversingDispatcher(
 
     fun release() {
         while (held.isNotEmpty()) {
-            val (context, block) = held.removeFirst()
+            val [context, block] = held.removeFirst()
             next.dispatch(context, block)
         }
     }

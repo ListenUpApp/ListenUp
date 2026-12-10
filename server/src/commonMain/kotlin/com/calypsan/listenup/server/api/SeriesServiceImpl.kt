@@ -183,7 +183,7 @@ internal class SeriesServiceImpl(
         // composite (book_id, series_id) PK when the relink re-points the source row onto the
         // target's — so the colliding source rows are dropped first; the target's existing
         // membership row survives untouched.
-        val (receiptId, affectedBookIds) =
+        val [receiptId, affectedBookIds] =
             sqlTransaction(sqlDb) {
                 val receiptId = mergeReceipts.record(source, target, mergedBy)
                 val ids = sqlDb.bookSeriesMembershipsQueries.bookIdsForSeries(source.value).executeAsList()

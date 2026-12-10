@@ -62,7 +62,7 @@ class FirehoseProbeCostTest :
 
                     val gatedBooks = booksRepo()
                     val started = TimeSource.Monotonic.markNow()
-                    val (memberFrames, adminFrames) =
+                    val [memberFrames, adminFrames] =
                         withContext(Dispatchers.Default) {
                             withTimeout(60.seconds) {
                                 // Each subscriber reads until the tags sentinel, which is published after

@@ -46,14 +46,14 @@ class ListeningProgressComesFromBookProgressRule :
             )
 
             files
-                .filterNot { (path, _) -> isPlayerCode(path) }
-                .filterNot { (path, _) -> NOT_LISTENING_PROGRESS_ALLOWLIST.keys.any(path::endsWith) }
-                .flatMap { (path, text) -> handRolledProgressLines(text).map { line -> "$path:$line" } }
+                .filterNot { [path, _] -> isPlayerCode(path) }
+                .filterNot { [path, _] -> NOT_LISTENING_PROGRESS_ALLOWLIST.keys.any(path::endsWith) }
+                .flatMap { [path, text] -> handRolledProgressLines(text).map { line -> "$path:$line" } }
                 .shouldBeEmpty()
         }
 
         test("no presentation file decides finished from the raw flag, missing a book left in its end credits") {
-            val files = clientProductionSources(root).filter { (path, _) -> isPresentationCode(path) }
+            val files = clientProductionSources(root).filter { [path, _] -> isPresentationCode(path) }
             assertScopeNotEmpty(
                 files,
                 expectedMin = 100,
@@ -61,8 +61,8 @@ class ListeningProgressComesFromBookProgressRule :
             )
 
             files
-                .filterNot { (path, _) -> RAW_FINISHED_FLAG_ALLOWLIST.keys.any(path::endsWith) }
-                .flatMap { (path, text) -> rawFinishedFlagLines(text).map { line -> "$path:$line" } }
+                .filterNot { [path, _] -> RAW_FINISHED_FLAG_ALLOWLIST.keys.any(path::endsWith) }
+                .flatMap { [path, text] -> rawFinishedFlagLines(text).map { line -> "$path:$line" } }
                 .shouldBeEmpty()
         }
 
@@ -161,8 +161,8 @@ internal fun rawFinishedFlagLines(text: String): List<Int> =
     blankComments(text)
         .lines()
         .withIndex()
-        .filter { (_, line) -> RAW_FINISHED_FLAG.containsMatchIn(line) && "BookProgress.of(" !in line }
-        .map { (index, _) -> index + 1 }
+        .filter { [_, line] -> RAW_FINISHED_FLAG.containsMatchIn(line) && "BookProgress.of(" !in line }
+        .map { (index) -> index + 1 }
 
 private val CLIENT_KOTLIN_ROOTS = listOf("app/sharedLogic/src/", "app/sharedUI/src/", "app/webApp/src/")
 private const val SWIFT_ROOT = "app/iosApp/ListenUp"

@@ -87,7 +87,7 @@ class WebSessionCoversItsViewModelRule :
                     }
 
             val offenders =
-                factoryFiles.flatMap { (file, code) ->
+                factoryFiles.flatMap { [file, code] ->
                     actionCoverage(code, viewModelFunctions)
                         .filterNot { it.isWired }
                         .filterNot { it.qualifiedName in EXCUSED }

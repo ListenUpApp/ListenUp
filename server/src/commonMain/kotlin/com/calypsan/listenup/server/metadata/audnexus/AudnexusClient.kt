@@ -93,7 +93,7 @@ internal class AudnexusClient(
                     header("Accept", "application/json")
                     header("User-Agent", "ListenUp/1.0")
                     parameter("region", region)
-                    extraParams.forEach { (k, v) -> parameter(k, v) }
+                    extraParams.forEach { [k, v] -> parameter(k, v) }
                 },
             ) { response ->
             when (response.status) {

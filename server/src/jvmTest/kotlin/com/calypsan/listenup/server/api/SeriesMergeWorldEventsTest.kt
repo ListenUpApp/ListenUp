@@ -105,7 +105,7 @@ class SeriesMergeWorldEventsTest :
             withSqlDatabase {
                 runTest {
                     val rig = eventMergeRig()
-                    val (source, target) = rig.seedSeries("Dark Age", "Red Rising Saga")
+                    val [source, target] = rig.seedSeries("Dark Age", "Red Rising Saga")
                     rig.entities.upsertEntity(entityPayload("lysander", homeSeriesId = source.value), UserId("u1"))
                     rig.events.record(
                         eventUpsert(
@@ -137,7 +137,7 @@ class SeriesMergeWorldEventsTest :
             withSqlDatabase {
                 runTest {
                     val rig = eventMergeRig()
-                    val (source, target) = rig.seedSeries("Dark Age", "Red Rising Saga")
+                    val [source, target] = rig.seedSeries("Dark Age", "Red Rising Saga")
                     rig.events.record(eventUpsert("moved", text = "before", homeSeriesId = source.value))
                     rig.service.mergeSeries(source, target) shouldBe AppResult.Success(Unit)
                     rig.events.record(eventUpsert("moved", text = "after", homeSeriesId = target.value))
@@ -156,7 +156,7 @@ class SeriesMergeWorldEventsTest :
             withSqlDatabase {
                 runTest {
                     val rig = eventMergeRig()
-                    val (source, target) = rig.seedSeries("Dark Age", "Red Rising Saga")
+                    val [source, target] = rig.seedSeries("Dark Age", "Red Rising Saga")
                     rig.bookRepo.upsert(
                         bookPayloadFixture(
                             id = "t1",

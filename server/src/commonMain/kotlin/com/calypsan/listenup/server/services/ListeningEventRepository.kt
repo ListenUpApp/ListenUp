@@ -107,7 +107,7 @@ class ListeningEventRepository(
         // Without a user, no stats hook can fire — keep the plain path.
         if (userId == null) return super.upsert(value, clientOpId, userId)
 
-        val (alreadyExisted, result) =
+        val [alreadyExisted, result] =
             firstInsertLock.withLock(userId) {
                 val ownerId =
                     suspendTransaction(db) {
@@ -163,7 +163,7 @@ class ListeningEventRepository(
         if (events.isEmpty()) return
         val suppressed = currentCoroutineContext()[FirehoseSuppressed.Key] != null
 
-        events.groupBy { it.userId }.forEach { (userId, userEvents) ->
+        events.groupBy { it.userId }.forEach { [userId, userEvents] ->
             val newlyInserted =
                 firstInsertLock.withLock(userId) {
                     val existingIds = existingIds(userEvents.map { it.event.id })

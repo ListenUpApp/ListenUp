@@ -95,8 +95,8 @@ class LibraryAdminServiceImplTest :
 
         test("getLibrary redacts folder rootPath for a member but exposes it to an admin") {
             withSqlDatabase {
-                val (admin) = makeService(db = this, role = UserRole.ADMIN)
-                val (member) = makeService(db = this, role = UserRole.MEMBER)
+                val (admin = service) = makeService(db = this, role = UserRole.ADMIN)
+                val (member = service) = makeService(db = this, role = UserRole.MEMBER)
                 runTest {
                     val dir = createTempDir()
                     admin.addFolder(dir.absolutePath)
@@ -350,7 +350,7 @@ class LibraryAdminServiceImplTest :
 
         test("removeFolder cascade-soft-deletes folder") {
             withSqlDatabase {
-                val (service, _, folderRepo) = makeService(db = this)
+                val (service, folderRepo) = makeService(db = this)
                 runTest {
                     val dir1 = createTempDir()
                     val dir2 = createTempDir()
@@ -512,8 +512,8 @@ class LibraryAdminServiceImplTest :
 
         test("getLibrary by a MEMBER is allowed (member library browsing stays open)") {
             withSqlDatabase {
-                val (memberService) = makeService(db = this, role = UserRole.MEMBER)
-                val (adminService) = makeService(db = this)
+                val (memberService = service) = makeService(db = this, role = UserRole.MEMBER)
+                val (adminService = service) = makeService(db = this)
                 runTest {
                     val dir = createTempDir()
                     adminService.addFolder(dir.absolutePath)

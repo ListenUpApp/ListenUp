@@ -146,7 +146,7 @@ class SittingReconcilerTest :
                 listen("e1", from = 0, to = 10)
                 listen("e2", from = 100, to = 110)
                 reconcile()
-                val (earlier, later) = sittings()
+                val [earlier, later] = sittings()
 
                 listen("offline", from = 50, to = 60) // synced hours later, fills the gap
                 reconcile()

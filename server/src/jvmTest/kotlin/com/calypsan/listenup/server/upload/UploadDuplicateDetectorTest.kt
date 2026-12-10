@@ -47,7 +47,7 @@ class UploadDuplicateDetectorTest :
 
                 // Same chapters, but each 900 ms longer — a re-encode, well inside the 5s bucket.
                 val reencoded =
-                    CHAPTERS.mapIndexed { index, (chapterTitle, durationMs) ->
+                    CHAPTERS.mapIndexed { index, [chapterTitle, durationMs] ->
                         Chapter(
                             index = index + 1,
                             title = chapterTitle,
@@ -165,7 +165,7 @@ private fun ListenUpDatabase.seedBookWithChapters(
             deleted_at = null,
             client_op_id = null,
         )
-        chapters.forEachIndexed { index, (chapterTitle, durationMs) ->
+        chapters.forEachIndexed { index, [chapterTitle, durationMs] ->
             bookChaptersQueries.insert(
                 book_id = bookId,
                 ordinal = index.toLong(),

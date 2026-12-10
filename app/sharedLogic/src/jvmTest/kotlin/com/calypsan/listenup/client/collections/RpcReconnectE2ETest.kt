@@ -177,7 +177,7 @@ class RpcReconnectE2ETest :
 
         test("a create over a dead-then-restarted connection heals with exactly one new row") {
             runBlocking {
-                val (_, driver, service) = seedServer()
+                val [_, driver, service] = seedServer()
 
                 var server = buildServer(0, service)
                 server.start(wait = false)
@@ -221,7 +221,7 @@ class RpcReconnectE2ETest :
 
         test("a handler that outlasts the client bound times out without a second mutation") {
             runBlocking {
-                val (_, driver, service) = seedServer()
+                val [_, driver, service] = seedServer()
 
                 // The scoped service commits the row, THEN stalls past the client's bound.
                 val stalling: (CollectionService) -> CollectionService = { scoped ->
@@ -275,7 +275,7 @@ class RpcReconnectE2ETest :
         // server commits — no server restart — reproducing kotlinx.rpc's bare "Client cancelled" CE.
         test("a delivered-then-dropped create surfaces Failure with exactly one commit (no double-apply)") {
             runBlocking {
-                val (_, driver, service) = seedServer()
+                val [_, driver, service] = seedServer()
 
                 val committed = CompletableDeferred<Unit>()
                 val invocations =

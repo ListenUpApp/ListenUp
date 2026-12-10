@@ -35,7 +35,7 @@ private val PLAIN_SPELLING: Map<Char, String> =
             "ŵ" to "w",
             "ýÿŷ" to "y",
             "źżž" to "z",
-        ).forEach { (letters, plain) -> letters.forEach { put(it, plain) } }
+        ).forEach { [letters, plain] -> letters.forEach { put(it, plain) } }
     }
 
 /**

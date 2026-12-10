@@ -41,16 +41,16 @@ internal fun pairWithHardcover(
     val candidates =
         own.indices
             .flatMap { o -> hardcover.indices.map { h -> o to h } }
-            .filter { (o, h) -> calendarDaysApart(own[o], hardcover[h], zone) <= SAME_LISTEN_WINDOW_DAYS }
+            .filter { [o, h] -> calendarDaysApart(own[o], hardcover[h], zone) <= SAME_LISTEN_WINDOW_DAYS }
             .sortedWith(
-                compareBy<Pair<Int, Int>> { (o, h) -> abs(own[o] - hardcover[h]) }
-                    .thenBy { (o, h) -> minOf(own[o], hardcover[h]) }
-                    .thenBy { (o, _) -> own[o] }
-                    .thenBy { (_, h) -> hardcover[h] },
+                compareBy<Pair<Int, Int>> { [o, h] -> abs(own[o] - hardcover[h]) }
+                    .thenBy { [o, h] -> minOf(own[o], hardcover[h]) }
+                    .thenBy { [o, _] -> own[o] }
+                    .thenBy { [_, h] -> hardcover[h] },
             )
     val pairedOwn = mutableSetOf<Int>()
     val pairedHardcover = mutableSetOf<Int>()
-    for ((o, h) in candidates) {
+    for ([o, h] in candidates) {
         if (o !in pairedOwn && h !in pairedHardcover) {
             pairedOwn += o
             pairedHardcover += h

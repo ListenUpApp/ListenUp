@@ -82,7 +82,7 @@ public class InflateRawSource(
             }
 
             BTYPE_DYNAMIC -> {
-                val (litLen, dist) = readDynamicTables()
+                val [litLen, dist] = readDynamicTables()
                 decodeCompressed(litLen, dist)
             }
 

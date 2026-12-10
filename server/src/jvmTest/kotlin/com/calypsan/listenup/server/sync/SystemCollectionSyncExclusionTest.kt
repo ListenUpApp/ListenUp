@@ -111,7 +111,7 @@ class SystemCollectionSyncExclusionTest :
 
         test("accessibleCollectionIdsSql excludes ALL_BOOKS and INBOX for member") {
             withSqlDatabase {
-                val (collections, grants, memberships) = makeRepos(this)
+                val [collections, grants, memberships] = makeRepos(this)
                 runTest {
                     val ids = seedFixture(this@withSqlDatabase, collections, grants, memberships)
 
@@ -133,7 +133,7 @@ class SystemCollectionSyncExclusionTest :
 
         test("accessibleCollectionBookIdsSql excludes ALL_BOOKS and INBOX membership rows for member") {
             withSqlDatabase {
-                val (collections, grants, memberships) = makeRepos(this)
+                val [collections, grants, memberships] = makeRepos(this)
                 runTest {
                     val ids = seedFixture(this@withSqlDatabase, collections, grants, memberships)
 
@@ -154,7 +154,7 @@ class SystemCollectionSyncExclusionTest :
 
         test("visibleCollectionGrantIdsSql excludes the member's default ALL_BOOKS grant") {
             withSqlDatabase {
-                val (collections, grants, memberships) = makeRepos(this)
+                val [collections, grants, memberships] = makeRepos(this)
                 runTest {
                     val ids = seedFixture(this@withSqlDatabase, collections, grants, memberships)
 
@@ -174,7 +174,7 @@ class SystemCollectionSyncExclusionTest :
 
         test("accessibleBookIdsSql STILL returns book in ALL_BOOKS (book-level visibility unchanged)") {
             withSqlDatabase {
-                val (collections, grants, memberships) = makeRepos(this)
+                val [collections, grants, memberships] = makeRepos(this)
                 runTest {
                     val ids = seedFixture(this@withSqlDatabase, collections, grants, memberships)
 

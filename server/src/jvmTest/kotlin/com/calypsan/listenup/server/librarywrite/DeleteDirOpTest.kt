@@ -41,7 +41,7 @@ class DeleteDirOpTest :
 
         test("CONTROL — deletes a book directory, its files, and its subdirectories") {
             runTest {
-                val (root, _) = escapeFixture()
+                val [root, _] = escapeFixture()
                 val bookDir = Path(root, "Author", "A Book")
                 SystemFileSystem.createDirectories(Path(bookDir, "extras"))
                 writeExternally(Path(bookDir, "01.m4b"), AUDIO)
@@ -66,7 +66,7 @@ class DeleteDirOpTest :
 
         test("is a no-op success when the directory is already gone") {
             runTest {
-                val (root, _) = escapeFixture()
+                val [root, _] = escapeFixture()
                 val result =
                     testBroker(roots = listOf(root)).executeManifest(
                         WriteManifest(
@@ -81,7 +81,7 @@ class DeleteDirOpTest :
 
         test("refuses to delete a library folder root, and the books inside it survive") {
             runTest {
-                val (root, _) = escapeFixture()
+                val [root, _] = escapeFixture()
                 val bookDir = Path(root, "A Book")
                 SystemFileSystem.createDirectories(bookDir)
                 writeExternally(Path(bookDir, "01.m4b"), AUDIO)
@@ -104,7 +104,7 @@ class DeleteDirOpTest :
 
         test("refuses a directory that escapes the library root via .., and the folder outside survives") {
             runTest {
-                val (root, outside) = escapeFixture()
+                val [root, outside] = escapeFixture()
                 // The intermediate segment must really exist, or the kernel refuses the path for its
                 // own reasons (ENOENT) and the broker LOOKS contained when it is not — a false green.
                 SystemFileSystem.createDirectories(Path(root, "Book"))
@@ -129,7 +129,7 @@ class DeleteDirOpTest :
         test("refuses a symlinked book directory, and the real directory behind the link survives") {
             if (!isPosix()) return@test
             runTest {
-                val (root, outside) = escapeFixture()
+                val [root, outside] = escapeFixture()
                 val realBook =
                     java.nio.file.Path
                         .of(outside.toString(), "RealBook")
@@ -162,7 +162,7 @@ class DeleteDirOpTest :
         test("refuses a symlinked book directory even when the link points INSIDE the library") {
             if (!isPosix()) return@test
             runTest {
-                val (root, _) = escapeFixture()
+                val [root, _] = escapeFixture()
                 val realBook =
                     java.nio.file.Path
                         .of(root.toString(), "RealBook")
@@ -195,7 +195,7 @@ class DeleteDirOpTest :
         test("never follows a symlink found INSIDE the deleted directory") {
             if (!isPosix()) return@test
             runTest {
-                val (root, outside) = escapeFixture()
+                val [root, outside] = escapeFixture()
                 val victimDir =
                     java.nio.file.Path
                         .of(outside.toString(), "Photos")
@@ -229,7 +229,7 @@ class DeleteDirOpTest :
 
         test("resumes through the journal when a crash interrupts the manifest before the delete") {
             runTest {
-                val (root, _) = escapeFixture()
+                val [root, _] = escapeFixture()
                 val journalDir = tempJournalDir()
                 val bookDir = Path(root, "A Book")
                 SystemFileSystem.createDirectories(bookDir)
@@ -263,7 +263,7 @@ class DeleteDirOpTest :
         }
         test("refuses a directory that CONTAINS a library folder root") {
             runTest {
-                val (root, _) = escapeFixture()
+                val [root, _] = escapeFixture()
                 // A second library folder configured deeper in the same tree — nothing forbids
                 // nested roots, and a not-yet-scanned one holds no book rows for BookDeleter's
                 // own guard to find.
@@ -287,7 +287,7 @@ class DeleteDirOpTest :
         }
         test("a REPORTED failure on a no-resume manifest leaves nothing for a later boot to replay") {
             runTest {
-                val (root, _) = escapeFixture()
+                val [root, _] = escapeFixture()
                 val journal = WriteJournal(tempJournalDir())
                 // A DeleteDir aimed at a library root: guaranteed to fail the guard, having
                 // touched nothing — the same shape as a delete refused by a transient fault.
@@ -309,7 +309,7 @@ class DeleteDirOpTest :
 
         test("a REPORTED failure on a normal manifest stays journalled, as organize moves need") {
             runTest {
-                val (root, _) = escapeFixture()
+                val [root, _] = escapeFixture()
                 val journal = WriteJournal(tempJournalDir())
 
                 val result =

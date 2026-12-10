@@ -304,7 +304,7 @@ abstract class SqlSyncableRepository<T : Any, ID : Any>(
                 if (current == null || (current as? Tombstoned)?.deletedAt != null) {
                     null
                 } else {
-                    val (saved, event) =
+                    val [saved, event] =
                         upsertEventInOpenTransaction(
                             value = patch(current),
                             suppressed = suppressed,

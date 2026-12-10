@@ -104,7 +104,7 @@ class SittingReconciler(
         userId: String,
         bookId: String,
     ): Int {
-        val (spans, announcements) =
+        val [spans, announcements] =
             suspendTransaction(db) {
                 val spans =
                     db.sittingsQueries

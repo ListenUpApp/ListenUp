@@ -396,7 +396,7 @@ class AccessInvariantMatrixTest :
                     require(c1 is AppResult.Success && c2 is AppResult.Success)
                     admin.addBookToCollection(c1.data.id, BookId("B"))
                     admin.addBookToCollection(c2.data.id, BookId("B"))
-                    for ((cid, member) in listOf(c1.data.id.value to "m1", c2.data.id.value to "m2")) {
+                    for ([cid, member] in listOf(c1.data.id.value to "m1", c2.data.id.value to "m2")) {
                         h.grantRepo.upsert(
                             CollectionShareSyncPayload(
                                 id = "grant-$cid-$member",

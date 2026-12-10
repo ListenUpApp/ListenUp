@@ -148,19 +148,19 @@ class BookCascadeRegistryParityTest :
                     }
 
                     // Precondition: every probe row is live.
-                    for ((table, count) in liveCount) {
+                    for ([table, count] in liveCount) {
                         withClue("$table should have a live row before removal") { count() shouldBe 1 }
                     }
 
                     // Remove → every CASCADE_TOMBSTONED table's live row is tombstoned.
                     bookRepo.softDelete(BookId("book1"), clientOpId = null)
-                    for ((table, count) in liveCount) {
+                    for ([table, count] in liveCount) {
                         withClue("$table must be tombstoned by BookRepository.softDelete") { count() shouldBe 0 }
                     }
 
                     // Re-add → every CASCADE_TOMBSTONED table's row is revived (floor 0 covers the removal).
                     bookRepo.reviveByIds(listOf(BookId("book1")), cascadeFloor = 0L)
-                    for ((table, count) in liveCount) {
+                    for ([table, count] in liveCount) {
                         withClue("$table must be revived by BookRepository.reviveByIds") { count() shouldBe 1 }
                     }
                 }

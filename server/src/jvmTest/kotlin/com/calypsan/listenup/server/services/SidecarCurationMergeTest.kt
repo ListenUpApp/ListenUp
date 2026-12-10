@@ -44,7 +44,7 @@ class SidecarCurationMergeTest :
 
         test("a DB-wipe restore brings a USER field back at USER tier, and the next scan can't overwrite it") {
             withSqlDatabase {
-                val (repo, registry) = curationRepository(sql, driver)
+                val [repo, registry] = curationRepository(sql, driver)
                 runTest {
                     val libId = registry.currentLibrary()
                     val path = "Sanderson/Mistborn"
@@ -74,7 +74,7 @@ class SidecarCurationMergeTest :
 
         test("a stale sidecar does NOT beat a higher-tier stored value") {
             withSqlDatabase {
-                val (repo, registry) = curationRepository(sql, driver)
+                val [repo, registry] = curationRepository(sql, driver)
                 runTest {
                     val libId = registry.currentLibrary()
                     val path = "Sanderson/Stale"
@@ -116,7 +116,7 @@ class SidecarCurationMergeTest :
 
         test("a sidecar entry that out-ranks the scan's tier-0 entry wins, and protects the field after") {
             withSqlDatabase {
-                val (repo, registry) = curationRepository(sql, driver)
+                val [repo, registry] = curationRepository(sql, driver)
                 runTest {
                     val libId = registry.currentLibrary()
                     val path = "Sanderson/Enriched"
@@ -141,7 +141,7 @@ class SidecarCurationMergeTest :
 
         test("sidecar USER chapters persist with chapterSource USER") {
             withSqlDatabase {
-                val (repo, registry) = curationRepository(sql, driver)
+                val [repo, registry] = curationRepository(sql, driver)
                 runTest {
                     val libId = registry.currentLibrary()
                     val path = "Sanderson/Chapters"
@@ -172,7 +172,7 @@ class SidecarCurationMergeTest :
 
         test("no sidecar leaves the merged provenance exactly as the scan produced it") {
             withSqlDatabase {
-                val (repo, registry) = curationRepository(sql, driver)
+                val [repo, registry] = curationRepository(sql, driver)
                 runTest {
                     val libId = registry.currentLibrary()
                     val id =

@@ -63,7 +63,7 @@ class ServerSyncWritesGoThroughRepositoryRule :
             val writeLabels = syncableRootWriteLabels()
             val stale =
                 NON_SYNCED_COLUMN_WRITES.keys.filterNot { call ->
-                    val (root, label) = call.split(".")
+                    val [root, label] = call.split(".")
                     label in writeLabels[root].orEmpty()
                 }
             stale.shouldBeEmpty()

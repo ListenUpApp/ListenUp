@@ -349,7 +349,7 @@ class InviteServiceImplTest :
                         sql.usersQueries.selectByEmailNormalized("a@b.c").executeAsOneOrNull()!!.let {
                             Triple(it.id, it.status to it.role, it.invited_by)
                         }
-                    val (newUserId, statusRole, invitedBy) = newUser
+                    val [newUserId, statusRole, invitedBy] = newUser
                     statusRole shouldBe ("ACTIVE" to "MEMBER")
                     invitedBy shouldBe "root1"
 

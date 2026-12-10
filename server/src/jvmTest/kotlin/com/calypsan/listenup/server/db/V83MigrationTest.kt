@@ -51,7 +51,7 @@ private fun databaseBeforeV83(): Pair<String, DataSource> {
 class V83MigrationTest :
     FunSpec({
         test("V83 keeps one row per user and book, gone with its book or its user") {
-            val (path, ds) = databaseBeforeV83()
+            val [path, ds] = databaseBeforeV83()
 
             MigrationRunner(path).migrate()
 

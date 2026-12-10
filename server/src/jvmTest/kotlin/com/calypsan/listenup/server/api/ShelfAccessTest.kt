@@ -174,7 +174,7 @@ class ShelfAccessTest :
                 listOf("pub", "priv", "glob").forEach { sql.seedTestBook(it) }
                 val f = fixtures(this)
                 runTest {
-                    val (shelfS, _) = seedBaseFixture(f)
+                    val [shelfS, _] = seedBaseFixture(f)
                     // Sanity: priv really is invisible to B; pub & glob really are visible.
                     f.policy.canAccess("b", UserRole.MEMBER, "priv") shouldBe false
                     f.policy.canAccess("b", UserRole.MEMBER, "pub") shouldBe true
@@ -196,7 +196,7 @@ class ShelfAccessTest :
                 listOf("pub", "priv", "glob").forEach { sql.seedTestBook(it) }
                 val f = fixtures(this)
                 runTest {
-                    val (shelfS, _) = seedBaseFixture(f)
+                    val [shelfS, _] = seedBaseFixture(f)
                     // Owner A is a MEMBER and cannot access priv via collections — owner bypass
                     // means they still see every book on their own shelf.
                     f.policy.canAccess("a", UserRole.MEMBER, "priv") shouldBe false
@@ -217,7 +217,7 @@ class ShelfAccessTest :
                 listOf("pub", "priv", "glob").forEach { sql.seedTestBook(it) }
                 val f = fixtures(this)
                 runTest {
-                    val (shelfS, _) = seedBaseFixture(f)
+                    val [shelfS, _] = seedBaseFixture(f)
 
                     val detail = service(this@withSqlDatabase).actAs("b", UserRole.ADMIN).getShelf(shelfS).value()
                     detail.isOwner shouldBe false
@@ -237,7 +237,7 @@ class ShelfAccessTest :
                 listOf("pub", "priv", "glob").forEach { sql.seedTestBook(it) }
                 val f = fixtures(this)
                 runTest {
-                    val (_, shelfP) = seedBaseFixture(f)
+                    val [_, shelfP] = seedBaseFixture(f)
 
                     val result = service(this@withSqlDatabase).actAs("b").getShelf(shelfP)
                     result.shouldBeInstanceOf<AppResult.Failure>()
@@ -256,7 +256,7 @@ class ShelfAccessTest :
                 listOf("pub", "priv", "glob").forEach { sql.seedTestBook(it) }
                 val f = fixtures(this)
                 runTest {
-                    val (shelfS, _) = seedBaseFixture(f)
+                    val [shelfS, _] = seedBaseFixture(f)
                     // B owns a public shelf of their own — it must be excluded from B's discovery.
                     seedShelf(f, "b", name = "My Own", isPrivate = false, bookIds = listOf("pub"))
 
@@ -431,7 +431,7 @@ class ShelfAccessTest :
                 listOf("pub", "priv", "glob").forEach { sql.seedTestBook(it) }
                 val f = fixtures(this)
                 runTest {
-                    val (shelfS, _) = seedBaseFixture(f)
+                    val [shelfS, _] = seedBaseFixture(f)
                     // Grant B a read-share into priv's collection: B can now see priv.
                     f.grantRepo.upsert(share("share-1", "priv-col", "b", SharePermission.Read))
                     service(this@withSqlDatabase)

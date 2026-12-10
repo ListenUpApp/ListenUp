@@ -31,7 +31,7 @@ class BookIdentityInodeAnchorTest :
 
         test("cover replacement + folder rename keeps the same book UUID (audio inode unchanged)") {
             withSqlDatabase {
-                val (repo, registry) = identityRepository(sql, driver)
+                val [repo, registry] = identityRepository(sql, driver)
                 runTest {
                     val libId = registry.currentLibrary()
 

@@ -47,11 +47,11 @@ internal object CoverReviewer {
                 .orderFor(BookField.COVER)
                 .flatMap { provider ->
                     covers[provider].orEmpty().map { provider to (it.maxSizeUrl?.takeIf(String::isNotBlank) ?: it.url) }
-                }.filter { (_, url) -> url.isNotBlank() }
-                .distinctBy { (_, url) -> url }
+                }.filter { [_, url] -> url.isNotBlank() }
+                .distinctBy { [_, url] -> url }
         val probed =
             coroutineScope {
-                unique.map { (provider, url) -> async { Triple(provider, url, probe(url) ?: (0 to 0)) } }.awaitAll()
+                unique.map { [provider, url] -> async { Triple(provider, url, probe(url) ?: (0 to 0)) } }.awaitAll()
             }
         val order = routes.orderFor(BookField.COVER)
         val tiles =
@@ -59,7 +59,7 @@ internal object CoverReviewer {
                 .sortedWith(
                     compareBy<Triple<MetadataProviderId, String, Pair<Int, Int>>> { order.indexOf(it.first) }
                         .thenByDescending { it.third.first.toLong() * it.third.second },
-                ).map { (provider, url, size) ->
+                ).map { [provider, url, size] ->
                     ReviewedCover(
                         CoverCandidate(
                             optionId = ReviewKeys.optionId(provider.presentedAs().value, "c:$url"),

@@ -99,7 +99,7 @@ class HardcoverPullSpecsTest :
                         "2026-05-01" to "2026-05-20",
                         editionId = 9_001L,
                     )
-                val (paperback, listened) = shelf.reads
+                val [paperback, listened] = shelf.reads
                 links.recordPushedRead(USER, listened.id, BOOK)
 
                 pullAll()

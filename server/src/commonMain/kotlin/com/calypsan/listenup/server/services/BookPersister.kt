@@ -182,7 +182,7 @@ class BookPersister internal constructor(
                     is ChangeEventDto.Removed -> null
                 }
             }.groupBy { it.folderRootPath ?: result.rootPath }
-            .forEach { (folderRoot, books) ->
+            .forEach { [folderRoot, books] ->
                 persistRetries.markUnwritten(folderRoot, books.map { it.candidate.rootRelPath })
             }
     }
@@ -429,7 +429,7 @@ class BookPersister internal constructor(
         // whole-scan. (An OutOfMemoryError throws PersistAbortedByOom out of the slice, carrying its
         // own partial counts, so this accumulation only needs to be correct on the normal path.)
         var processedBase = 0
-        for ((folderRoot, group) in changedBooks.groupBy(::folderRootOf)) {
+        for ([folderRoot, group] in changedBooks.groupBy(::folderRootOf)) {
             for (slice in group.chunked(COVER_EXTRACTION_CHUNK_SIZE)) {
                 val sliceCovers =
                     buildMap {
@@ -756,7 +756,7 @@ private fun List<AnalyzedBook>.withoutBooksGoneSinceWalk(
     folderRootOf: (AnalyzedBook) -> String,
     isOnDisk: (Path) -> Boolean,
 ): List<AnalyzedBook> {
-    val (present, gone) = partition { book -> book.stillOnDisk(folderRootOf(book), isOnDisk) }
+    val [present, gone] = partition { book -> book.stillOnDisk(folderRootOf(book), isOnDisk) }
     if (gone.isNotEmpty()) {
         log.info {
             "Not persisting ${gone.size} walked book(s) whose audio has since left the walked path " +

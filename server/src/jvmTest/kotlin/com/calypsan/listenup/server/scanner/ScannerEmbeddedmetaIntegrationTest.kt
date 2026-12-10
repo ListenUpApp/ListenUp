@@ -62,7 +62,7 @@ class ScannerEmbeddedmetaIntegrationTest :
             audioLibrary {}.use { fixture ->
                 runTest {
                     seedThreeBookLibrary(fixture)
-                    val (scanner, eventBus) = newScanner(fixture)
+                    val [scanner, eventBus] = newScanner(fixture)
 
                     val first = scanner.runFullScan()
 
@@ -126,7 +126,7 @@ class ScannerEmbeddedmetaIntegrationTest :
             audioLibrary {}.use { fixture ->
                 runTest {
                     seedThreeBookLibrary(fixture)
-                    val (scanner, eventBus) = newScanner(fixture)
+                    val [scanner, eventBus] = newScanner(fixture)
 
                     scanner.runFullScan()
 
@@ -149,7 +149,7 @@ class ScannerEmbeddedmetaIntegrationTest :
             audioLibrary {}.use { fixture ->
                 runTest {
                     seedThreeBookLibrary(fixture)
-                    val (scanner, eventBus) = newScanner(fixture)
+                    val [scanner, eventBus] = newScanner(fixture)
 
                     scanner.runFullScan()
 
@@ -171,7 +171,7 @@ class ScannerEmbeddedmetaIntegrationTest :
             audioLibrary {}.use { fixture ->
                 runTest {
                     seedThreeBookLibrary(fixture)
-                    val (scanner, _) = newScanner(fixture)
+                    val [scanner, _] = newScanner(fixture)
 
                     scanner.runFullScan()
 
@@ -220,7 +220,7 @@ class ScannerEmbeddedmetaIntegrationTest :
             audioLibrary {}.use { fixture ->
                 runTest {
                     seedThreeBookLibrary(fixture)
-                    val (scanner, _) = newScanner(fixture)
+                    val [scanner, _] = newScanner(fixture)
 
                     scanner.runFullScan() // first scan: builds lastResult (stripped)
                     val second = scanner.runFullScan() // second scan: diffs against stripped lastResult

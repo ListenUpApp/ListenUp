@@ -127,7 +127,7 @@ class BookTransferRunTest :
         }
 
         fun rows(vararg states: Pair<String, DownloadState>) =
-            states.mapIndexed { index, (id, state) ->
+            states.mapIndexed { index, [id, state] ->
                 DownloadEntity(
                     audioFileId = id,
                     bookId = "b1",

@@ -86,7 +86,7 @@ private fun withTags(
 ) = runTest {
     val db = createInMemoryTestDatabase()
     try {
-        local.forEach { (id, revision) ->
+        local.forEach { [id, revision] ->
             db.tagDao().upsert(TagEntity(id = id, name = id, slug = id, revision = revision, updatedAt = 1L))
         }
         val handler =

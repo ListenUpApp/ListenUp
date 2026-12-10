@@ -86,7 +86,7 @@ class StatsRecorderBookReadsCoverageTest :
                 sql.seedTestBook("b1")
                 sql.booksQueries.updateTotalDuration(total_duration = oneHourMs, id = "b1")
                 val clock = FixedClock(Instant.fromEpochMilliseconds(day0Ms + 60_000L))
-                val (recorder, bookReads, userStatsRepo) = recorder(clock)
+                val [recorder, bookReads, userStatsRepo] = recorder(clock)
                 val eventRepo = ListeningEventRepository(db = sql, bus = ChangeBus(), registry = SyncRegistry())
 
                 runTest {
@@ -120,7 +120,7 @@ class StatsRecorderBookReadsCoverageTest :
                 sql.seedTestBook("b1")
                 sql.booksQueries.updateTotalDuration(total_duration = oneHourMs, id = "b1")
                 val clock = FixedClock(Instant.fromEpochMilliseconds(day0Ms + 60_000L))
-                val (recorder, bookReads, userStatsRepo) = recorder(clock)
+                val [recorder, bookReads, userStatsRepo] = recorder(clock)
                 val eventRepo = ListeningEventRepository(db = sql, bus = ChangeBus(), registry = SyncRegistry())
 
                 runTest {
@@ -151,7 +151,7 @@ class StatsRecorderBookReadsCoverageTest :
                 sql.seedTestLibraryAndFolder()
                 sql.seedTestBook("b2")
                 val clock = FixedClock(Instant.fromEpochMilliseconds(day0Ms + 60_000L))
-                val (recorder, bookReads, _) = recorder(clock)
+                val [recorder, bookReads, _] = recorder(clock)
 
                 // A finished position that never produced a book_reads row (crash between the position
                 // commit and the completion cascade, or a pre-Spec-004 import).

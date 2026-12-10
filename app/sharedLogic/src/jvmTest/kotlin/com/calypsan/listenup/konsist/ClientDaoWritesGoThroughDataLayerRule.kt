@@ -54,7 +54,7 @@ class ClientDaoWritesGoThroughDataLayerRule :
             val unexpected =
                 writersByPath
                     .filterKeys { path -> DIRECT_DAO_WRITE_ALLOWLIST.keys.none { path.endsWith(it) } }
-                    .map { (path, calls) ->
+                    .map { [path, calls] ->
                         "$path — ${calls.joinToString { "$it(" }}"
                     }
             val stale =
@@ -85,18 +85,18 @@ class ClientDaoWritesGoThroughDataLayerRule :
                     .filter { "/app/sharedLogic/src/" in it.path && it.hasAnnotationWithName("Dao") }
                     .flatMap { dao -> dao.functions().map { dao.name to it } }
             val direct =
-                daoFunctions.filter { (_, fn) ->
+                daoFunctions.filter { [_, fn] ->
                     fn.annotations.any { it.name in WRITE_ANNOTATIONS } ||
                         fn.annotations.any { it.name == "Query" && isWriteSql(it.text) }
                 }
-            val directNames = direct.map { (_, fn) -> fn.name }.toSet()
+            val directNames = direct.map { [_, fn] -> fn.name }.toSet()
             val transactional =
                 daoFunctions
-                    .filter { (_, fn) -> fn.hasAnnotationWithName("Transaction") }
-                    .filter { (_, fn) ->
+                    .filter { [_, fn] -> fn.hasAnnotationWithName("Transaction") }
+                    .filter { [_, fn] ->
                         directNames.any { Regex("""\b$it\s*\(""").containsMatchIn(stripComments(fn.text)) }
                     }
-            (direct + transactional).map { (dao, fn) -> "$dao.${fn.name}" }.distinct()
+            (direct + transactional).map { [dao, fn] -> "$dao.${fn.name}" }.distinct()
         }
 
         /**

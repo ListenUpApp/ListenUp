@@ -331,7 +331,7 @@ class DigestParityE2ETest :
                         )
                     }
                     // Minimal tags rows.
-                    for ((tid, slug) in listOf("tag-a" to "ta", "tag-b" to "tb", "tag-c" to "tc")) {
+                    for ([tid, slug] in listOf("tag-a" to "ta", "tag-b" to "tb", "tag-c" to "tc")) {
                         serverDriver.execute(
                             null,
                             "INSERT INTO tags(id, name, slug, revision, created_at, updated_at) " +

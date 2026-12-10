@@ -69,17 +69,17 @@ internal object OverdriveChapters {
             val meta = metadataOf(track) ?: return null
             val markerXml = meta.tags.custom.markerFrame() ?: return null
             val markers = parseMarkers(markerXml) ?: return null
-            markers.forEach { (name, relativeMs) -> starts += name to cumulativeMs + relativeMs }
+            markers.forEach { [name, relativeMs] -> starts += name to cumulativeMs + relativeMs }
             cumulativeMs += meta.durationMs
         }
         if (starts.isEmpty()) return null
         // Corrupt markers (non-monotonic start times) would stitch into overlapping/inverted
         // chapters. Bail to per-track synthesis rather than persist a broken chapter list.
-        if (starts.zipWithNext().any { (earlier, later) -> later.second < earlier.second }) return null
+        if (starts.zipWithNext().any { [earlier, later] -> later.second < earlier.second }) return null
         // End of each chapter is the next chapter's start; the last runs to the book's end.
         val stitched =
             starts
-                .mapIndexed { i, (name, startMs) ->
+                .mapIndexed { i, [name, startMs] ->
                     Chapter(
                         index = i + 1,
                         title = name,

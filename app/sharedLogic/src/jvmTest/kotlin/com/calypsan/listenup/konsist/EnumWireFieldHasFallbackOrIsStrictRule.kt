@@ -119,7 +119,7 @@ class EnumWireFieldHasFallbackOrIsStrictRule :
                 why = "enum-typed wire properties — the population this rule polices",
             )
             assertScopeNotEmpty(
-                wireFields.filter { (_, _, verdict) -> verdict == Verdict.HAS_FALLBACK },
+                wireFields.filter { [_, _, verdict] -> verdict == Verdict.HAS_FALLBACK },
                 expectedMin = 30,
                 why = "enum-typed wire properties recognised as having a fallback — zero means the matcher rejects everything",
             )
@@ -131,8 +131,8 @@ class EnumWireFieldHasFallbackOrIsStrictRule :
 
             val offenders =
                 (wireFields + rpcReturns)
-                    .filter { (name, _, verdict) -> verdict == Verdict.NEEDS_DECISION && name !in STRICT_BY_DECISION }
-                    .map { (name, type, _) ->
+                    .filter { [name, _, verdict] -> verdict == Verdict.NEEDS_DECISION && name !in STRICT_BY_DECISION }
+                    .map { [name, type, _] ->
                         "$name: $type — give it a default plus @EncodeDefault, a lenient serializer, or a " +
                             "STRICT_BY_DECISION entry saying why an unknown value should fail the call"
                     }.sorted()
@@ -149,8 +149,8 @@ class EnumWireFieldHasFallbackOrIsStrictRule :
 
             val stillStrict =
                 (wireFields + rpcReturns)
-                    .filter { (_, _, verdict) -> verdict == Verdict.NEEDS_DECISION }
-                    .map { (name, _, _) -> name }
+                    .filter { [_, _, verdict] -> verdict == Verdict.NEEDS_DECISION }
+                    .map { [name, _, _] -> name }
                     .toSet()
             val stale =
                 STRICT_BY_DECISION.keys

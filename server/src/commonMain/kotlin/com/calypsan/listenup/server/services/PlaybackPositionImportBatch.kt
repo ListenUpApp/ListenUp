@@ -32,7 +32,7 @@ internal class PlaybackPositionImportBatch(
         // in memory. The running view (seeded from the DB read, updated per prepared write) makes an
         // intra-batch second row for the same (user, book) see the first, matching read-your-writes.
         val existingByKey = HashMap<Pair<String, String>, PlaybackPositionSyncPayload?>()
-        rows.groupBy { it.userId }.forEach { (userId, userRows) ->
+        rows.groupBy { it.userId }.forEach { [userId, userRows] ->
             findByBookIds(UserId(userId), userRows.map { BookId(it.bookId) }.distinct())
                 .forEach { existing -> existingByKey[userId to existing.bookId] = existing }
         }

@@ -23,7 +23,7 @@ class V26MigrationTest :
                             parameters = 0,
                             binders = null,
                         )
-                        val (canEdit, deletedAt) =
+                        val [canEdit, deletedAt] =
                             driver
                                 .executeQuery(
                                     identifier = null,

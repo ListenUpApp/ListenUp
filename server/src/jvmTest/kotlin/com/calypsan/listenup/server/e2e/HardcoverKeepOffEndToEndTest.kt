@@ -107,7 +107,7 @@ class HardcoverKeepOffEndToEndTest :
                     routing {
                         post("/v1/graphql") {
                             val reply = hardcover.handle(call.receiveText())
-                            reply.headers.forEach { (name, value) -> call.response.header(name, value) }
+                            reply.headers.forEach { [name, value] -> call.response.header(name, value) }
                             call.respondText(reply.body, ContentType.Application.Json, reply.status)
                         }
                     }

@@ -230,7 +230,7 @@ class BookCoverRouteTest :
                     application { module() }
                     val client = createClient { install(ContentNegotiation) { json(contractJson) } }
                     mintAccessToken() // first user → ROOT (seeds the instance)
-                    val (memberToken, _) = registerMember("member@x")
+                    val [memberToken, _] = registerMember("member@x")
                     seedTestLibraryAndFolder(folderPath = libraryRoot.toString())
 
                     // b1 has a real, servable filesystem cover — so a 404 can only come
@@ -264,7 +264,7 @@ class BookCoverRouteTest :
                     application { module() }
                     val client = createClient { install(ContentNegotiation) { json(contractJson) } }
                     mintAccessToken()
-                    val (memberToken, memberId) = registerMember("member@x")
+                    val [memberToken, memberId] = registerMember("member@x")
                     seedTestLibraryAndFolder(folderPath = libraryRoot.toString())
 
                     val bookDir = Files.createDirectories(libraryRoot.resolve("books/b1"))
@@ -330,7 +330,7 @@ class BookCoverRouteTest :
                     application { module() }
                     val client = createClient { install(ContentNegotiation) { json(contractJson) } }
                     mintAccessToken()
-                    val (memberToken, _) = registerMember("member@x")
+                    val [memberToken, _] = registerMember("member@x")
                     seedTestLibraryAndFolder(folderPath = libraryRoot.toString())
 
                     val bookDir = Files.createDirectories(libraryRoot.resolve("books/b1"))

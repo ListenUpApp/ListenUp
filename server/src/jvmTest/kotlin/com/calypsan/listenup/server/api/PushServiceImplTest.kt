@@ -212,7 +212,7 @@ class PushServiceImplTest :
                         .value()
 
                     notifier.calls shouldHaveSize 1
-                    val (userId, payload) = notifier.calls.first()
+                    val [userId, payload] = notifier.calls.first()
                     userId shouldBe "alice"
                     payload.shouldBeInstanceOf<PushPayload.TestNotification>()
                     payload.sentAtMs shouldBe fixedNow.toEpochMilliseconds()

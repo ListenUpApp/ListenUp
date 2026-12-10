@@ -64,7 +64,7 @@ internal class BookFinder(
                         async { Asked(source, ask(source, lookup, region.locale)) }
                     }.awaitAll()
             }
-        val (found, covers) = asked.partition { it.source.findRole == FindRole.IDENTIFIES }
+        val [found, covers] = asked.partition { it.source.findRole == FindRole.IDENTIFIES }
         val merged = MatchMerger.attach(MatchMerger.merge(found.flatMap { it.hits() }), covers.flatMap { it.hits() })
         return BookFindResult(
             yourCopy = subject.yourCopy(),
@@ -127,8 +127,8 @@ internal class BookFinder(
             }
         return buildList {
             ran
-                .filter { (_, steps) -> FindStep.LINK in steps }
-                .forEach { (source, _) -> add(SearchStep.ExistingLink(source.id.toMetadataSource())) }
+                .filter { [_, steps] -> FindStep.LINK in steps }
+                .forEach { [source, _] -> add(SearchStep.ExistingLink(source.id.toMetadataSource())) }
             if (ran.any { FindStep.ASIN in it.second }) add(SearchStep.Identifier(IdentifierKind.ASIN))
             if (ran.any { FindStep.ISBN in it.second }) add(SearchStep.Identifier(IdentifierKind.ISBN))
             add(query?.let { SearchStep.YourQuery(it) } ?: SearchStep.TitleAuthorLength)

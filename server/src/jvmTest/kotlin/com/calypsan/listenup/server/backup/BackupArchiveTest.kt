@@ -103,7 +103,7 @@ class BackupArchiveTest :
                             "covers/b/cover3.jpg" to byteArrayOf(3, 3),
                             "avatars/avatar1.png" to byteArrayOf(9, 8, 7, 6, 5),
                         )
-                    for ((rel, bytes) in seeded) {
+                    for ([rel, bytes] in seeded) {
                         val root = if (rel.startsWith("covers/")) fixture.paths.coversDir else fixture.paths.avatarsDir
                         val target = IoPath(root, rel.substringAfter('/'))
                         target.parent?.let { SystemFileSystem.createDirectories(it) }
@@ -118,7 +118,7 @@ class BackupArchiveTest :
                     // create-time full-path sort order during central-directory-order extraction.
                     fixture.archive.extractTo(archive, targetDir)
 
-                    for ((rel, bytes) in seeded) {
+                    for ([rel, bytes] in seeded) {
                         val extracted = IoPath(targetDir, rel)
                         SystemFileSystem.exists(extracted) shouldBe true
                         val actual = SystemFileSystem.source(extracted).buffered().use { it.readByteArray() }
@@ -139,7 +139,7 @@ class BackupArchiveTest :
                             "contributors/bbb.png" to byteArrayOf(5, 5),
                             "series/ccc.jpg" to byteArrayOf(6, 6, 6),
                         )
-                    for ((rel, bytes) in seeded) {
+                    for ([rel, bytes] in seeded) {
                         val target = IoPath(fixture.paths.imageDir(rel.substringBefore('/')), rel.substringAfter('/'))
                         target.parent?.let { SystemFileSystem.createDirectories(it) }
                         SystemFileSystem.sink(target).buffered().use { it.write(bytes) }
@@ -156,7 +156,7 @@ class BackupArchiveTest :
                     SystemFileSystem.createDirectories(targetDir)
                     fixture.archive.extractTo(archive, targetDir)
 
-                    for ((rel, bytes) in seeded) {
+                    for ([rel, bytes] in seeded) {
                         val extracted = IoPath(targetDir, rel)
                         SystemFileSystem.exists(extracted) shouldBe true
                         val actual = SystemFileSystem.source(extracted).buffered().use { it.readByteArray() }

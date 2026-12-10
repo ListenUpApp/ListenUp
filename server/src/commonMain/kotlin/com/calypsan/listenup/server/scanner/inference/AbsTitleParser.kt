@@ -52,25 +52,25 @@ internal object AbsTitleParser {
     ): ParsedTitle {
         var working = folder.trim()
 
-        val (afterAsin, asin) = extractAsin(working)
+        val [afterAsin, asin] = extractAsin(working)
         working = afterAsin
 
-        val (afterNarrator, narrators) = extractNarrators(working)
+        val [afterNarrator, narrators] = extractNarrators(working)
         working = afterNarrator
 
         val sequence =
             if (hasSeriesFolder) {
-                val (afterSequence, seq) = extractSequence(working)
+                val [afterSequence, seq] = extractSequence(working)
                 working = afterSequence
                 seq
             } else {
                 null
             }
 
-        val (afterYear, year) = extractYear(working)
+        val [afterYear, year] = extractYear(working)
         working = afterYear
 
-        val (title, subtitle) =
+        val [title, subtitle] =
             if (parseSubtitle) {
                 extractSubtitle(working)
             } else {
@@ -96,7 +96,7 @@ internal object AbsTitleParser {
     private fun extractNarrators(folder: String): Pair<String, List<String>> {
         val match = narratorPattern.matchEntire(folder) ?: return folder to emptyList()
         // Both groups are mandatory in narratorPattern, so a whole match always captures them.
-        val (title, raw) = match.destructured
+        val [title, raw] = match.destructured
         val names = raw.split(nameSeparators).map { it.trim() }.filter { it.isNotEmpty() }
         return title to names
     }

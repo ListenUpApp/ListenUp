@@ -51,7 +51,7 @@ class ScannerDirtyCheckTest :
                     seedRealMp3Library(fixture)
 
                     val counter = AtomicInteger(0)
-                    val (scanner, _) = newCountingScanner(fixture, counter)
+                    val [scanner, _] = newCountingScanner(fixture, counter)
 
                     // First scan: parses are expected (one per book primary audio file).
                     val first = scanner.runFullScan()
@@ -78,7 +78,7 @@ class ScannerDirtyCheckTest :
                     seedRealMp3Library(fixture)
 
                     val counter = AtomicInteger(0)
-                    val (scanner, _) = newCountingScanner(fixture, counter)
+                    val [scanner, _] = newCountingScanner(fixture, counter)
 
                     // First scan establishes the baseline.
                     scanner.runFullScan()

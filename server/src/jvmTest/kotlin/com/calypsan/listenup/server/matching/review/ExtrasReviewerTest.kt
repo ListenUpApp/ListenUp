@@ -103,7 +103,7 @@ class ExtrasReviewerTest :
 
         test("suggestions exclude labels you have, merge sources case-insensitively, in route order") {
             runTest {
-                val (review, reviewed) =
+                val [review, reviewed] =
                     LabelReviewer.review(
                         yours = listOf("Science Fiction"),
                         byProvider =
@@ -138,7 +138,7 @@ class ExtrasReviewerTest :
                     listOf(ChapterMeta("Opening", 0), ChapterMeta("Chapter 2", 2_000), ChapterMeta(null, 4_000)),
                     accurate = true,
                 )
-            val (review, reviewed) = ChapterNamesReviewer.review(yours, AUDNEXUS to theirs)
+            val [review, reviewed] = ChapterNamesReviewer.review(yours, AUDNEXUS to theirs)
             review shouldBe
                 ChapterNamesReview.Available(
                     source = (review as ChapterNamesReview.Available).source,
@@ -150,7 +150,7 @@ class ExtrasReviewerTest :
         }
 
         test("chapter counts that differ are a mismatch; no source is unavailable") {
-            val (mismatch, none) =
+            val [mismatch, none] =
                 ChapterNamesReviewer.review(
                     listOf(chapter("A", 0)),
                     AUDIBLE to ChapterListMeta(emptyList<ChapterMeta>() + ChapterMeta("x", 0) + ChapterMeta("y", 1), true),
@@ -161,7 +161,7 @@ class ExtrasReviewerTest :
         }
 
         test("matching chapter names give no rows") {
-            val (review, _) =
+            val [review, _] =
                 ChapterNamesReviewer.review(
                     listOf(chapter("A", 0)),
                     AUDIBLE to ChapterListMeta(listOf(ChapterMeta("A", 0)), true),

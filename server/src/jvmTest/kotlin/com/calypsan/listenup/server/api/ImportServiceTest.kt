@@ -97,7 +97,7 @@ class ImportServiceTest :
         test("confirmMapping with two ABS users mapped to one ListenUp user fails MappingInvalid") {
             withSqlDatabase {
                 runTest {
-                    val (service, importId, _) = stageService(this@withSqlDatabase, principal = rootPrincipal())
+                    val (service, importId) = stageService(this@withSqlDatabase, principal = rootPrincipal())
                     service.analyze(importId)
 
                     val confirm =
@@ -118,7 +118,7 @@ class ImportServiceTest :
         test("confirmMapping on an unknown import returns ImportNotFound") {
             withSqlDatabase {
                 runTest {
-                    val (service, _, _) = stageService(this@withSqlDatabase, principal = rootPrincipal())
+                    val (service) = stageService(this@withSqlDatabase, principal = rootPrincipal())
                     val confirm =
                         service.confirmMapping(
                             ImportId("does-not-exist"),
@@ -133,7 +133,7 @@ class ImportServiceTest :
         test("apply on an unknown import returns ImportNotFound") {
             withSqlDatabase {
                 runTest {
-                    val (service, _, _) = stageService(this@withSqlDatabase, principal = rootPrincipal())
+                    val (service) = stageService(this@withSqlDatabase, principal = rootPrincipal())
                     val applied = service.apply(ImportId("does-not-exist"))
                     (applied as AppResult.Failure).error.shouldBeInstanceOf<ImportError.ImportNotFound>()
                 }
@@ -143,7 +143,7 @@ class ImportServiceTest :
         test("every method is denied for a non-admin caller") {
             withSqlDatabase {
                 runTest {
-                    val (service, importId, _) = stageService(this@withSqlDatabase, principal = memberPrincipal())
+                    val (service, importId) = stageService(this@withSqlDatabase, principal = memberPrincipal())
 
                     service.analyze(importId).denied()
                     service.confirmMapping(importId, emptyMap(), emptyMap()).denied()
@@ -157,7 +157,7 @@ class ImportServiceTest :
         test("observeProgress emits nothing for a non-admin caller") {
             withSqlDatabase {
                 runTest {
-                    val (service, importId, _) = stageService(this@withSqlDatabase, principal = memberPrincipal())
+                    val (service, importId) = stageService(this@withSqlDatabase, principal = memberPrincipal())
                     service.observeProgress(importId).toList() shouldHaveSize 0
                 }
             }

@@ -206,7 +206,7 @@ class PlaybackManagerSpeedTest :
                 runTest {
                     val positionRepository = defaultPositionRepository()
 
-                    val (manager, _) =
+                    val [manager, _] =
                         createPlaybackManagerWithScope(
                             db = db,
                             positionRepository = positionRepository,
@@ -289,7 +289,7 @@ class PlaybackManagerSpeedTest :
                 runTest {
                     val positionRepository = defaultPositionRepository()
 
-                    val (manager, _) =
+                    val [manager, _] =
                         createPlaybackManagerWithScope(
                             db = db,
                             playbackPreferences = defaultPlaybackPreferences(),

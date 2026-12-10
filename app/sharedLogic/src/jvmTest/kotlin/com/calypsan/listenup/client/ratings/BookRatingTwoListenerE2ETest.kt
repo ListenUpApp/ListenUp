@@ -394,7 +394,7 @@ private fun seedRatingE2ERows(driver: SqlDriver) {
             "created_at, updated_at) VALUES ('$BOOK', 'lib', 'The Book', 0, '$BOOK', $now, 0, $now, $now)",
         0,
     )
-    for ((id, name) in listOf(ALICE to "Alice", BOB to "Bob")) {
+    for ([id, name] in listOf(ALICE to "Alice", BOB to "Bob")) {
         driver.execute(
             null,
             "INSERT INTO users(id, email, email_normalized, password_hash, role, display_name, status, " +

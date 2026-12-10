@@ -61,7 +61,7 @@ class BookServiceImplDeleteCoverTest :
                 val libraryRoot = Files.createTempDirectory("listenup-test-library-").toAbsolutePath()
                 libraryRoot.toFile().deleteOnExit()
                 sql.seedTestLibraryAndFolder(folderPath = libraryRoot.toString())
-                val (service, repo) = newService(db)
+                val [service, repo] = newService(db)
                 runTest {
                     val rootRelPath = "Sanderson/b1"
                     val bookDir = libraryRoot.resolve(rootRelPath).apply { createDirectories() }
@@ -95,7 +95,7 @@ class BookServiceImplDeleteCoverTest :
                 val libraryRoot = base.resolve("library").apply { createDirectories() }
                 val elsewhere = base.resolve("elsewhere").apply { createDirectories() }
                 sql.seedTestLibraryAndFolder(folderPath = libraryRoot.toString())
-                val (service, repo) = newService(db)
+                val [service, repo] = newService(db)
                 runTest {
                     val theirCover = elsewhere.resolve("cover.jpg").apply { writeBytes(byteArrayOf(1, 2, 3)) }
                     libraryRoot.resolve("Sanderson").createDirectories()
@@ -122,7 +122,7 @@ class BookServiceImplDeleteCoverTest :
                 val libraryRoot = Files.createTempDirectory("listenup-test-library-").toAbsolutePath()
                 libraryRoot.toFile().deleteOnExit()
                 sql.seedTestLibraryAndFolder(folderPath = libraryRoot.toString())
-                val (service, repo) = newService(db)
+                val [service, repo] = newService(db)
                 runTest {
                     val rootRelPath = "Sanderson/b1"
                     val bookDir = libraryRoot.resolve(rootRelPath).apply { createDirectories() }
@@ -150,7 +150,7 @@ class BookServiceImplDeleteCoverTest :
             withSqlDatabase {
                 val db = this
                 sql.seedTestLibraryAndFolder()
-                val (service, repo) = newService(db)
+                val [service, repo] = newService(db)
                 runTest {
                     repo.upsert(bookFixture(id = "b1", title = "Coverless Book", cover = null))
 
@@ -167,7 +167,7 @@ class BookServiceImplDeleteCoverTest :
             withSqlDatabase {
                 val db = this
                 sql.seedTestLibraryAndFolder()
-                val (service, _) = newService(db)
+                val [service, _] = newService(db)
                 runTest {
                     val result = service.deleteBookCover(BookId("does-not-exist"))
 
@@ -184,7 +184,7 @@ class BookServiceImplDeleteCoverTest :
                 val libraryRoot = Files.createTempDirectory("listenup-test-library-").toAbsolutePath()
                 libraryRoot.toFile().deleteOnExit()
                 sql.seedTestLibraryAndFolder(folderPath = libraryRoot.toString())
-                val (service, repo) = newService(db)
+                val [service, repo] = newService(db)
                 runTest {
                     // Seed the book with a FILESYSTEM cover in the DB, but no file on disk.
                     val rootRelPath = "Sanderson/b1"
@@ -216,7 +216,7 @@ class BookServiceImplDeleteCoverTest :
                 val managedFile = coversDir.resolve("b1.jpg").apply { writeBytes(byteArrayOf(1, 2, 3)) }
                 sql.seedTestLibraryAndFolder()
                 val coverImageStore = CoverImageStore(ImageStore(IoPath(coversDir.toString()), MAX_COVER_BYTES))
-                val (service, repo) = newService(db, coverImageStore, homeDir = home)
+                val [service, repo] = newService(db, coverImageStore, homeDir = home)
                 runTest {
                     // Seed the book with an ENRICHED cover in the DB
                     repo.upsert(bookFixture(id = "b1", title = "Enriched Cover Book"))
@@ -244,7 +244,7 @@ class BookServiceImplDeleteCoverTest :
                 val managedFile = coversDir.resolve("b2.png").apply { writeBytes(byteArrayOf(4, 5, 6)) }
                 sql.seedTestLibraryAndFolder()
                 val coverImageStore = CoverImageStore(ImageStore(IoPath(coversDir.toString()), MAX_COVER_BYTES))
-                val (service, repo) = newService(db, coverImageStore, homeDir = home)
+                val [service, repo] = newService(db, coverImageStore, homeDir = home)
                 runTest {
                     repo.upsert(bookFixture(id = "b2", title = "Uploaded Cover Book"))
                     repo.setManagedCover(BookId("b2"), "covers/b2.png", "sha256xyz", CoverSource.UPLOADED)
@@ -269,7 +269,7 @@ class BookServiceImplDeleteCoverTest :
                 val scanCopy = coversDir.resolve("b3.jpg").apply { writeBytes(byteArrayOf(1, 1, 1)) }
                 sql.seedTestLibraryAndFolder()
                 val coverImageStore = CoverImageStore(ImageStore(IoPath(coversDir.toString()), MAX_COVER_BYTES))
-                val (service, repo) = newService(db, coverImageStore, homeDir = home)
+                val [service, repo] = newService(db, coverImageStore, homeDir = home)
                 runTest {
                     repo.upsert(bookFixture(id = "b3", title = "Matched Cover Book"))
                     repo.setManagedCover(BookId("b3"), "covers/b3-0123456789ab.jpg", "sha", CoverSource.UPLOADED)
@@ -291,7 +291,7 @@ class BookServiceImplDeleteCoverTest :
                 val coversDir = home.resolve("covers").apply { createDirectories() }
                 sql.seedTestLibraryAndFolder()
                 val coverImageStore = CoverImageStore(ImageStore(IoPath(coversDir.toString()), MAX_COVER_BYTES))
-                val (service, repo) = newService(db, coverImageStore, homeDir = home)
+                val [service, repo] = newService(db, coverImageStore, homeDir = home)
                 runTest {
                     repo.upsert(bookFixture(id = "b1", title = "Project Hail Mary"))
 
@@ -313,7 +313,7 @@ class BookServiceImplDeleteCoverTest :
                 coversDir.resolve("b1.png").writeBytes(byteArrayOf(1, 2, 3))
                 sql.seedTestLibraryAndFolder()
                 val coverImageStore = CoverImageStore(ImageStore(IoPath(coversDir.toString()), MAX_COVER_BYTES))
-                val (service, repo) = newService(db, coverImageStore, homeDir = home)
+                val [service, repo] = newService(db, coverImageStore, homeDir = home)
                 runTest {
                     repo.upsert(bookFixture(id = "b1", title = "Project Hail Mary"))
                     repo.setManagedCover(

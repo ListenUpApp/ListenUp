@@ -274,7 +274,7 @@ public class ZipReader(
                     else -> throw MalformedZipException("unsupported compression method $methodCode for '$name'")
                 }
 
-            val (compSize, uncompSize, localOffset) =
+            val [compSize, uncompSize, localOffset] =
                 resolveZip64(
                     name = name,
                     extra = extra,

@@ -169,7 +169,7 @@ private fun JsonElement.mapObjects(transform: (JsonObject) -> JsonObject): JsonE
     if (this is JsonObject) {
         transform(
             JsonObject(
-                mapValues { (_, child) ->
+                mapValues { [_, child] ->
                     val nested =
                         (child as? JsonPrimitive)
                             ?.takeIf { it.isString && it.content.startsWith("{") }

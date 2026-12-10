@@ -40,7 +40,7 @@ class ContributorPreviewQueryTest :
 
         test("each author's two most recently added books, newest first, ignoring their narrations") {
             withHeldBookDb { db ->
-                listOf("old" to 1_000L, "mid" to 2_000L, "new" to 3_000L, "narrated" to 4_000L).forEach { (id, at) ->
+                listOf("old" to 1_000L, "mid" to 2_000L, "new" to 3_000L, "narrated" to 4_000L).forEach { [id, at] ->
                     HeldBookFixture.seedBook(db, id, createdAt = at)
                     HeldBookFixture.publish(db, id)
                 }
@@ -55,7 +55,7 @@ class ContributorPreviewQueryTest :
 
         test("a held book never fronts a contributor, and a deleted one never does") {
             withHeldBookDb { db ->
-                listOf("old" to 1_000L, "mid" to 2_000L, "new" to 3_000L).forEach { (id, at) ->
+                listOf("old" to 1_000L, "mid" to 2_000L, "new" to 3_000L).forEach { [id, at] ->
                     HeldBookFixture.seedBook(db, id, createdAt = at)
                 }
                 HeldBookFixture.publish(db, "old")
@@ -72,7 +72,7 @@ class ContributorPreviewQueryTest :
 
         test("a contributor with one book has one cover, and each contributor gets their own") {
             withHeldBookDb { db ->
-                listOf("a1" to 1_000L, "b1" to 2_000L, "b2" to 3_000L).forEach { (id, at) ->
+                listOf("a1" to 1_000L, "b1" to 2_000L, "b2" to 3_000L).forEach { [id, at] ->
                     HeldBookFixture.seedBook(db, id, createdAt = at)
                     HeldBookFixture.publish(db, id)
                 }

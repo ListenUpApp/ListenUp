@@ -178,7 +178,7 @@ class AudibleClient(
                 build = {
                     header("Accept", "application/json")
                     header("User-Agent", "ListenUp/1.0")
-                    queryParams.forEach { (k, v) -> parameter(k, v) }
+                    queryParams.forEach { [k, v] -> parameter(k, v) }
                 },
             ) { response ->
             when (response.status) {
@@ -355,7 +355,7 @@ class AudibleClient(
 // ─── Raw → Domain mappers ─────────────────────────────────────────────────────
 
 private fun RawProduct.toSearchResult(): AudibleSearchResult {
-    val (authors, narrators) = separateContributors(this.authors, this.narrators)
+    val [authors, narrators] = separateContributors(this.authors, this.narrators)
     return AudibleSearchResult(
         asin = asin,
         title = title,
@@ -370,7 +370,7 @@ private fun RawProduct.toSearchResult(): AudibleSearchResult {
 }
 
 private fun RawProduct.toBook(): AudibleBook {
-    val (authors, narrators) = separateContributors(this.authors, this.narrators)
+    val [authors, narrators] = separateContributors(this.authors, this.narrators)
     val rating = this.rating?.run { overallDistribution.displayAverageRating.value } ?: 0f
     val ratingCount = this.rating?.run { overallDistribution.numRatings } ?: 0
     return AudibleBook(

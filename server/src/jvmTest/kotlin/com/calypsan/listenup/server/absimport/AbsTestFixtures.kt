@@ -414,7 +414,7 @@ internal fun buildSyntheticAbsBackupZip(): ByteArray {
 internal fun zipOf(vararg entries: Pair<String, ByteArray>): ByteArray {
     val out = ByteArrayOutputStream()
     ZipOutputStream(out).use { zip ->
-        entries.forEach { (name, bytes) ->
+        entries.forEach { [name, bytes] ->
             zip.putNextEntry(ZipEntry(name))
             zip.write(bytes)
             zip.closeEntry()

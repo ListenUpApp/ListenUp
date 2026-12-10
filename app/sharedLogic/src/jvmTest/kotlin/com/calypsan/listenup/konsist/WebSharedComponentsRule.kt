@@ -53,7 +53,7 @@ private fun offenders(
     )
     return files
         .filterKeys { it != owner }
-        .flatMap { (path, text) -> lines(text).map { "$path:$it — $what" } }
+        .flatMap { [path, text] -> lines(text).map { "$path:$it — $what" } }
 }
 
 /** `path relative to the web package` → source text, for every `:app:webApp` jsMain file. */

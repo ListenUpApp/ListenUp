@@ -70,7 +70,7 @@ class CollectionRowVisibilityTest :
                 sql.seedTestUser("member")
                 sql.seedTestUser("stranger")
                 runTest {
-                    val (collections, shares, _) = makeRepos(this@withSqlDatabase)
+                    val [collections, shares, _] = makeRepos(this@withSqlDatabase)
 
                     collections.upsert(collectionFixture("owned", owner = "member"))
                     collections.upsert(collectionFixture("shared", owner = "stranger"))
@@ -95,7 +95,7 @@ class CollectionRowVisibilityTest :
                 sql.seedTestUser("stranger")
                 sql.seedTestUser("other")
                 runTest {
-                    val (collections, shares, _) = makeRepos(this@withSqlDatabase)
+                    val [collections, shares, _] = makeRepos(this@withSqlDatabase)
 
                     // member owns "owned"; a share on it (naming "other") is visible to member as owner.
                     collections.upsert(collectionFixture("owned", owner = "member"))
@@ -122,7 +122,7 @@ class CollectionRowVisibilityTest :
                 sql.seedTestBook("b1")
                 sql.seedTestBook("b2")
                 runTest {
-                    val (collections, _, memberships) = makeRepos(this@withSqlDatabase)
+                    val [collections, _, memberships] = makeRepos(this@withSqlDatabase)
 
                     collections.upsert(collectionFixture("owned", owner = "member"))
                     collections.upsert(collectionFixture("private", owner = "stranger"))
@@ -146,7 +146,7 @@ class CollectionRowVisibilityTest :
                 sql.seedTestUser("admin")
                 sql.seedTestUser("stranger")
                 runTest {
-                    val (collections, _, _) = makeRepos(this@withSqlDatabase)
+                    val [collections, _, _] = makeRepos(this@withSqlDatabase)
 
                     collections.upsert(collectionFixture("private", owner = "stranger"))
                     collections.upsert(collectionFixture("inbox", owner = "admin", isInbox = true))

@@ -628,7 +628,7 @@ class PlaybackServiceImplTest :
                 Triple("has an over-long timezone", "tz") { r -> r.copy(tz = "x".repeat(65)) },
                 Triple("has an over-long device label", "deviceLabel") { r -> r.copy(deviceLabel = "x".repeat(201)) },
             )
-        for ((name, field, mutate) in rejections) {
+        for ([name, field, mutate] in rejections) {
             test("recordListeningEvent refuses an event that $name") {
                 withSqlDatabase {
                     sql.seedTestLibraryAndFolder()

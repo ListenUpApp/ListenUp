@@ -44,7 +44,7 @@ private fun databaseBeforeV92(): Pair<String, DataSource> {
 class V92MigrationTest :
     FunSpec({
         test("V92 backfills can_curate_library from can_edit on users and the roster, and new users default off") {
-            val (path, ds) = databaseBeforeV92()
+            val [path, ds] = databaseBeforeV92()
             ds.execute(
                 "INSERT INTO users (id, email, email_normalized, password_hash, role, display_name, status, " +
                     "created_at, updated_at, can_edit) " +

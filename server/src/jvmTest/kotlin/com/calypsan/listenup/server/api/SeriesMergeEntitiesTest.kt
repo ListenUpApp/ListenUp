@@ -42,7 +42,7 @@ class SeriesMergeEntitiesTest :
             withSqlDatabase {
                 runTest {
                     val rig = mergeRig()
-                    val (source, target) = rig.seedSeries("Dark Age", "Red Rising Saga")
+                    val [source, target] = rig.seedSeries("Dark Age", "Red Rising Saga")
                     rig.entities.upsertEntity(entityPayload("lysander", homeSeriesId = source.value), UserId("u1"))
 
                     rig.service.mergeSeries(source, target) shouldBe AppResult.Success(Unit)
@@ -69,7 +69,7 @@ class SeriesMergeEntitiesTest :
             withSqlDatabase {
                 runTest {
                     val rig = mergeRig()
-                    val (source, target) = rig.seedSeries("A", "B")
+                    val [source, target] = rig.seedSeries("A", "B")
                     rig.entities.upsertEntity(entityPayload("lysander", homeSeriesId = source.value), UserId("u1"))
                     rig.service.mergeSeries(source, target)
 
@@ -90,7 +90,7 @@ class SeriesMergeEntitiesTest :
             withSqlDatabase {
                 runTest {
                     val rig = mergeRig()
-                    val (source, target) = rig.seedSeries("A", "B")
+                    val [source, target] = rig.seedSeries("A", "B")
                     rig.service.mergeSeries(source, target)
                     rig.entities.upsertEntity(entityPayload("late", homeSeriesId = target.value), UserId("u1"))
 
@@ -108,7 +108,7 @@ class SeriesMergeEntitiesTest :
             withSqlDatabase {
                 runTest {
                     val rig = mergeRig()
-                    val (source, target) = rig.seedSeries("A", "B")
+                    val [source, target] = rig.seedSeries("A", "B")
                     rig.entities.upsertEntity(entityPayload("lysander", homeSeriesId = source.value), UserId("u1"))
                     rig.service.mergeSeries(source, target)
                     val receipt =
@@ -140,7 +140,7 @@ class SeriesMergeEntitiesTest :
             withSqlDatabase {
                 runTest {
                     val rig = mergeRig()
-                    val (source, target) = rig.seedSeries("A", "B")
+                    val [source, target] = rig.seedSeries("A", "B")
                     rig.entities.upsertEntity(
                         entityPayload("mars", kind = EntityKind.LOCATION, homeSeriesId = source.value),
                         UserId("u1"),

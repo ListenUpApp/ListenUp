@@ -74,7 +74,7 @@ internal class MatchPreparer(
         }
         val at = now()
         val stamps =
-            draft.provenance.mapValues { (_, provider) ->
+            draft.provenance.mapValues { [_, provider] ->
                 FieldProvenance(FieldSourceKind.ENRICHMENT, provider = provider.value, at = at)
             } +
                 listOfNotNull(
@@ -94,7 +94,7 @@ internal class MatchPreparer(
                 cover = cover?.let { CoverPayload(it.source, requireNotNull(it.hash)) } ?: book.cover,
                 fieldProvenance = book.fieldProvenance + stamps,
             ).withChapterTitles(draft.chapterTitles)
-        val (link, unlink) = moods(draft.moods, currentMoods)
+        val [link, unlink] = moods(draft.moods, currentMoods)
         return AppResult.Success(
             MatchWritePlan(
                 book = updated,
@@ -144,8 +144,8 @@ internal class MatchPreparer(
             val credits =
                 names
                     .map { name -> name to catalogs.contributorId(name) }
-                    .distinctBy { (_, id) -> id }
-                    .map { (name, id) ->
+                    .distinctBy { [_, id] -> id }
+                    .map { [name, id] ->
                         // A person who stays credited keeps how they are sorted and credited; only a new credit starts bare.
                         val existing =
                             current.firstOrNull { it.id == id && it.role.equals(role.apiValue, ignoreCase = true) }

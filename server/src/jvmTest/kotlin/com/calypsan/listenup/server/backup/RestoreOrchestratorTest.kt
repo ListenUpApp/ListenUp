@@ -576,7 +576,7 @@ class RestoreOrchestratorTest :
 
                     val failure = result.shouldBeInstanceOf<AppResult.Failure>()
                     failure.error.shouldBeInstanceOf<BackupError.RestoreFailed>().rolledBack shouldBe true
-                    SEEDED_IMAGES.forEach { (rel, bytes) ->
+                    SEEDED_IMAGES.forEach { [rel, bytes] ->
                         readBytes(Path(fixture.homeDir.toString(), rel)).toList() shouldBe bytes.toList()
                     }
                 }
@@ -643,7 +643,7 @@ class RestoreOrchestratorTest :
                         .rolledBack shouldBe true
                     asideAtSwap.shouldBeEmpty()
                     fixture.handle.queryScalarString("SELECT v FROM db_only_test") shouldBe "row-B"
-                    SEEDED_IMAGES.forEach { (rel, bytes) ->
+                    SEEDED_IMAGES.forEach { [rel, bytes] ->
                         readBytes(Path(fixture.homeDir.toString(), rel)).toList() shouldBe bytes.toList()
                     }
                 }

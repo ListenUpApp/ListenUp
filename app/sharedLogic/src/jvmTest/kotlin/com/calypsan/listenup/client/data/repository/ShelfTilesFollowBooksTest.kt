@@ -183,7 +183,7 @@ private suspend fun seedBook(
 
 private fun shelfRepo(db: ListenUpDatabase): ShelfRepositoryImpl {
     val userDao = mock<UserDao> { everySuspend { getCurrentUser() } returns null }
-    val imageStorage: ImageStorage = mock { every { getCoverPath(any()) } calls { (id: BookId) -> "/covers/${id.value}.jpg" } }
+    val imageStorage: ImageStorage = mock { every { getCoverPath(any()) } calls { [id: BookId] -> "/covers/${id.value}.jpg" } }
     return ShelfRepositoryImpl(
         dao = db.shelfDao(),
         shelfBookDao = db.shelfBookDao(),

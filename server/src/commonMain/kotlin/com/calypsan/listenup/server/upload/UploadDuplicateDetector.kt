@@ -76,7 +76,7 @@ internal class UploadDuplicateDetector(
         sql.bookChaptersQueries.selectChapterIdentityForLibrary(libraryId.value).executeAsList().forEach { row ->
             byBook.getOrPut(row.book_id) { mutableListOf() } += row.title to row.duration
         }
-        return byBook.entries.firstOrNull { (_, chapters) -> chapterFingerprintOf(chapters) == target }?.key
+        return byBook.entries.firstOrNull { [_, chapters] -> chapterFingerprintOf(chapters) == target }?.key
     }
 
     /**

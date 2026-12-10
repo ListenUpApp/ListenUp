@@ -170,7 +170,7 @@ internal class AdminSettingsServiceImpl(
         val registry = providerRegistry ?: return emptyList()
         val now = Clock.System.now().toEpochMilliseconds()
         return registry.capable<RatingSource>().map { source ->
-            val (lastFetchedAt, lastError) = sources.health(source.ratingSource)
+            val [lastFetchedAt, lastError] = sources.health(source.ratingSource)
             RatingSourceStatus(
                 source = source.ratingSource,
                 enabled = sources.isEnabled(source.ratingSource),

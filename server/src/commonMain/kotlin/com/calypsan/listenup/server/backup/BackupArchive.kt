@@ -132,7 +132,7 @@ class BackupArchive(
         includesImages: Boolean,
         checksums: Map<String, String>,
     ): BackupManifest {
-        val (bookCount, userCount) = counts()
+        val [bookCount, userCount] = counts()
         return BackupManifest(
             formatVersion = BackupManifest.FORMAT_VERSION,
             serverId = serverId(),
@@ -272,7 +272,7 @@ class BackupArchive(
                     }
                 }
             }
-            return digests.mapValues { (_, digest) -> digest.digestHex() }
+            return digests.mapValues { [_, digest] -> digest.digestHex() }
         } finally {
             digests.values.forEach { it.close() }
         }
@@ -305,7 +305,7 @@ class BackupArchive(
     ) {
         verifyExtractedDb(archive, targetDir, manifest)
         if (manifest.includesImages) {
-            imageSums.forEach { (name, actual) -> checkImageChecksum(name, manifest, actual) }
+            imageSums.forEach { [name, actual] -> checkImageChecksum(name, manifest, actual) }
         }
     }
 

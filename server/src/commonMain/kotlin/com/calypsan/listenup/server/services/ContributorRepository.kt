@@ -331,7 +331,7 @@ class ContributorRepository(
         // Dedup-key → a representative (name, derivedSortName) for that bucket. First writer wins on
         // collision, matching resolveOrCreate's first-display-name-wins semantics for the create path.
         val byKey = LinkedHashMap<String, Pair<String, String>>()
-        for ((name, sortName) in identities) {
+        for ([name, sortName] in identities) {
             val derivedSortName = sortName ?: SortKeys.sortName(name, null)
             val key = contributorDedupKey(name, derivedSortName)
             if (key !in byKey) byKey[key] = name to derivedSortName
@@ -349,8 +349,8 @@ class ContributorRepository(
         val aliasOwners = liveAliasOwnersByNameKey()
 
         val resolved = LinkedHashMap<String, ContributorId>(byKey.size)
-        for ((key, identity) in byKey) {
-            val (name, derivedSortName) = identity
+        for ([key, identity] in byKey) {
+            val [name, derivedSortName] = identity
             val row = rowsByKey[key]
             resolved[key] =
                 resolveThroughIndirection(

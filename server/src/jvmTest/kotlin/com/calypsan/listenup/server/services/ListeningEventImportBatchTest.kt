@@ -51,7 +51,7 @@ class ListeningEventImportBatchTest :
                             )
 
                         // Identical pre-existing event in both DBs — a re-applied import re-upserts it.
-                        listOf(single to "uA", batch to "uA").forEach { (repo, user) ->
+                        listOf(single to "uA", batch to "uA").forEach { [repo, user] ->
                             repo.upsert(eventPayload("evt-seed", "book-seed"), clientOpId = null, userId = user)
                         }
 

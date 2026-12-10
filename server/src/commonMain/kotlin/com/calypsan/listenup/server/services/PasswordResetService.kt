@@ -421,7 +421,7 @@ class PasswordResetService(
     private fun parseTicketId(ticketId: String): ParsedTicketId? {
         val parts = ticketId.split(".")
         if (parts.size != 3) return null
-        val (rowUuid, issuedAtRaw, sig) = parts
+        val [rowUuid, issuedAtRaw, sig] = parts
         val issuedAt = issuedAtRaw.toLongOrNull() ?: return null
         val expectedSig = hasher.hash(TICKET_DOMAIN + rowUuid + "." + issuedAt).take(TICKET_SIG_LENGTH)
         if (!constantTimeEquals(sig, expectedSig)) return null

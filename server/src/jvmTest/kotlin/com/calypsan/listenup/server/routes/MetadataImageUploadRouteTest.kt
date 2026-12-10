@@ -315,7 +315,7 @@ class MetadataImageUploadRouteTest :
                     application { module() }
                     val client = createClient { install(ContentNegotiation) { json(contractJson) } }
                     val rootToken = mintRootToken()
-                    val (memberToken, memberId) = registerMember("member@x")
+                    val [memberToken, memberId] = registerMember("member@x")
                     authedService<AdminUserService>(rootToken)
                         .updateUser(UserId(memberId), AdminUserPatch(permissions = UserPermissionsPatch(canEditMetadata = false)))
 
@@ -452,7 +452,7 @@ class MetadataImageUploadRouteTest :
                     application { module() }
                     val client = createClient { install(ContentNegotiation) { json(contractJson) } }
                     val rootToken = mintRootToken()
-                    val (memberToken, memberId) = registerMember("orphan-member@x")
+                    val [memberToken, memberId] = registerMember("orphan-member@x")
                     authedService<AdminUserService>(rootToken)
                         .updateUser(UserId(memberId), AdminUserPatch(permissions = UserPermissionsPatch(canEditMetadata = false)))
 
@@ -485,7 +485,7 @@ class MetadataImageUploadRouteTest :
                     application { module() }
                     val client = createClient { install(ContentNegotiation) { json(contractJson) } }
                     val rootToken = mintRootToken()
-                    val (memberToken, memberId) = registerMember("shared-photo-member@x")
+                    val [memberToken, memberId] = registerMember("shared-photo-member@x")
                     authedService<AdminUserService>(rootToken)
                         .updateUser(UserId(memberId), AdminUserPatch(permissions = UserPermissionsPatch(canEditMetadata = false)))
 

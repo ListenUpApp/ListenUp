@@ -120,7 +120,7 @@ class BuildMp3FileTest :
                     Triple(MpegVersion.V2, false, 21),
                     Triple(MpegVersion.V2, true, 13),
                 )
-            for ((version, mono, expectedOffset) in expectations) {
+            for ([version, mono, expectedOffset] in expectations) {
                 val bytes =
                     buildMp3File {
                         xingVbrFrames(

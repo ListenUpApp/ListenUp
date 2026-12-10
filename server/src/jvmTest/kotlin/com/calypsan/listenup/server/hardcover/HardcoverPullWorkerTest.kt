@@ -228,7 +228,7 @@ class HardcoverPullWorkerTest :
                 connect()
                 sql.seedTestBook("book-read", asin = "B0READ0001")
                 sql.seedTestBook("book-tbr", asin = "B0TBR00001")
-                listOf(Triple(9_001L, 501L, "B0READ0001"), Triple(9_002L, 502L, "B0TBR00001")).forEach { (edition, book, asin) ->
+                listOf(Triple(9_001L, 501L, "B0READ0001"), Triple(9_002L, 502L, "B0TBR00001")).forEach { [edition, book, asin] ->
                     hardcover.addEdition(
                         FakeHardcoverLibrary.Edition(
                             id = edition,

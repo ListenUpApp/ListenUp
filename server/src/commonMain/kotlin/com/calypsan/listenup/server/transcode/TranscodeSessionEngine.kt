@@ -184,7 +184,7 @@ class TranscodeSessionEngine(
         fileId: String,
         index: Int,
     ): BadSegmentOutcome {
-        val (strikes, abandoned) =
+        val [strikes, abandoned] =
             mutex.withLock {
                 val strikeKey = strikeKey(bookId, fileId, index)
                 val strikes = (badSegmentStrikes[strikeKey] ?: 0) + 1
@@ -232,7 +232,7 @@ class TranscodeSessionEngine(
                     running.filterValues { session ->
                         session.spawner.hasExited || now - session.lastRequestedMillis >= IDLE_KILL_MILLIS
                     }
-                for ((key, session) in idle) {
+                for ([key, session] in idle) {
                     session.spawner.stop()
                     running.remove(key)
                 }

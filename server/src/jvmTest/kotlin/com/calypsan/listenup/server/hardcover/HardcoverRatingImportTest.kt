@@ -57,7 +57,7 @@ class HardcoverRatingImportTest :
                 hardcover.seedShelf(HC_BOOK, HardcoverStatus.READ, editionId = 9_001L)
                 hardcover.rate(HC_BOOK, 4.5)
 
-                for ((setting, shared) in listOf(HardcoverPrivacy.PUBLIC to 9, 2 to null, 3 to null)) {
+                for ([setting, shared] in listOf(HardcoverPrivacy.PUBLIC to 9, 2 to null, 3 to null)) {
                     hardcover.setPrivacy(HC_BOOK, setting)
                     val entry =
                         userBooks

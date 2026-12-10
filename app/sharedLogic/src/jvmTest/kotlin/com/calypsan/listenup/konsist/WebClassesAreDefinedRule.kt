@@ -138,7 +138,7 @@ class WebClassesAreDefinedRule :
             val nowDefined = KNOWN_UNDEFINED.filter { it in defined }
             val nowUnused = KNOWN_UNDEFINED.filter { it !in usedIn }
 
-            unexpected.map { (name, files) -> "$name (used in ${files.distinct().sorted()})" }.sorted() shouldBe
+            unexpected.map { [name, files] -> "$name (used in ${files.distinct().sorted()})" }.sorted() shouldBe
                 emptyList()
             nowDefined shouldBe emptyList()
             nowUnused shouldBe emptyList()

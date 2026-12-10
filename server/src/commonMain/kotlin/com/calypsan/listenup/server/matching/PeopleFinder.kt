@@ -50,7 +50,7 @@ internal class PeopleFinder(
                     }.awaitAll()
             }
         val found =
-            asked.flatMap { (source, outcome) ->
+            asked.flatMap { [source, outcome] ->
                 (outcome as? SourceOutcome.Answered)
                     ?.run { answer.people }
                     .orEmpty()
@@ -63,7 +63,7 @@ internal class PeopleFinder(
             coverage = sources.map { RoleCoverage(it.id.toMetadataSource(), hasProfiles = true) },
             candidates = PeopleRanker.rank(subject, PeopleMerger.merge(found)),
             sources =
-                asked.map { (source, outcome) ->
+                asked.map { [source, outcome] ->
                     outcome.toStatus(
                         source.id.toMetadataSource(),
                         (outcome as? SourceOutcome.Answered)?.run { answer.people.size } ?: 0,
@@ -108,13 +108,13 @@ internal class PeopleFinder(
         query: String?,
     ): List<PersonSearchStep> {
         val ran =
-            asked.mapNotNull { (source, outcome) ->
+            asked.mapNotNull { [source, outcome] ->
                 (outcome as? SourceOutcome.Answered)?.let { source to it.answer.steps }
             }
         return buildList {
             ran
-                .filter { (_, steps) -> PersonStep.LINK in steps }
-                .forEach { (source, _) -> add(PersonSearchStep.ExistingLink(source.id.toMetadataSource())) }
+                .filter { [_, steps] -> PersonStep.LINK in steps }
+                .forEach { [source, _] -> add(PersonSearchStep.ExistingLink(source.id.toMetadataSource())) }
             if (ran.any { PersonStep.VIA_BOOKS in it.second }) {
                 add(
                     PersonSearchStep.ViaYourBooks(subject.lookupBooks.size),

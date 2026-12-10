@@ -59,7 +59,7 @@ internal fun planDynamicBlock(tokens: IntArray): DynamicBlockPlan {
     val combined = IntArray(numLitLen + numDist)
     litlenLengths.copyInto(destination = combined, destinationOffset = 0, startIndex = 0, endIndex = numLitLen)
     distLengths.copyInto(destination = combined, destinationOffset = numLitLen, startIndex = 0, endIndex = numDist)
-    val (rleSymbols, rleExtras) = runLengthEncode(combined)
+    val [rleSymbols, rleExtras] = runLengthEncode(combined)
 
     val codeLengthFreq = IntArray(CODE_LENGTH_SYMBOLS)
     for (symbol in rleSymbols) codeLengthFreq[symbol]++
@@ -106,7 +106,7 @@ internal fun emitDynamicBlock(
         writer.writeBits(plan.codeLengthLengths[CODE_LENGTH_ORDER[i]], 3)
     }
 
-    val (codeLengthCodes, _) = canonicalCodes(plan.codeLengthLengths)
+    val [codeLengthCodes, _] = canonicalCodes(plan.codeLengthLengths)
     for (i in plan.rleSymbols.indices) {
         val symbol = plan.rleSymbols[i]
         writeHuffmanCode(writer, codeLengthCodes[symbol], plan.codeLengthLengths[symbol])
@@ -114,8 +114,8 @@ internal fun emitDynamicBlock(
         if (extraBits > 0) writer.writeBits(plan.rleExtras[i], extraBits)
     }
 
-    val (litCodes, _) = canonicalCodes(plan.litlenLengths)
-    val (distCodes, _) = canonicalCodes(plan.distLengths)
+    val [litCodes, _] = canonicalCodes(plan.litlenLengths)
+    val [distCodes, _] = canonicalCodes(plan.distLengths)
     for (token in tokens) {
         if (token and MATCH_FLAG == 0) {
             writeHuffmanCode(writer, litCodes[token], plan.litlenLengths[token])

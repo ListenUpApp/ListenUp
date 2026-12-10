@@ -111,7 +111,7 @@ class NfcNormalizeParityTest :
                     Triple("z", DOT_ABOVE, "ż"),
                     Triple("z", CARON, "ž"),
                 )
-            cases.forEach { (base, mark, composed) -> normalizeNfc(base + mark) shouldBe composed }
+            cases.forEach { [base, mark, composed] -> normalizeNfc(base + mark) shouldBe composed }
         }
 
         test("passes through ASCII and already-composed text") {

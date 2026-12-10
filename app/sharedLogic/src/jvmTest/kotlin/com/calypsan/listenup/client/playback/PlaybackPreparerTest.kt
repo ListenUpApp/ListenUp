@@ -583,7 +583,7 @@ class PlaybackPreparerTest :
                 // Phone has the book downloaded and a stale local row (4:30 @ base); the server has
                 // the tablet's newer progress (6:00 @ +1h). prepare() is skipped (downloaded), so the
                 // authoritative position must arrive via getPosition() and win the merge.
-                val (prepareRepo, svc) =
+                val [prepareRepo, svc] =
                     downloadedWithServerPosition(AppResult.Success(serverPosition(pos600, laterTime)))
                 val preparer =
                     buildPreparer(
@@ -604,7 +604,7 @@ class PlaybackPreparerTest :
 
         test("fully downloaded — getPosition fails offline, resume falls back to the local row") {
             runTest {
-                val (prepareRepo, svc) = downloadedWithServerPosition(stubFailure)
+                val [prepareRepo, svc] = downloadedWithServerPosition(stubFailure)
                 val preparer =
                     buildPreparer(
                         downloadService = downloadedDownloadService(),
@@ -1038,7 +1038,7 @@ class PlaybackPreparerTest :
                 // Working collaborators on the offline-first path: every file is local, so prepare()
                 // never reaches the server. Only the gate can refuse it, and it must sit above the
                 // fully-downloaded short-circuit, not on the streaming branch.
-                val (prepareRepository, _) = downloadedWithServerPosition(AppResult.Success(null))
+                val [prepareRepository, _] = downloadedWithServerPosition(AppResult.Success(null))
                 val preparer =
                     buildPreparer(downloadService = downloadedDownloadService(), prepareRepository = prepareRepository)
                 holdTheBook()
