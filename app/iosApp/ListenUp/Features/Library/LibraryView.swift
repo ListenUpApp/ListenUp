@@ -52,6 +52,8 @@ struct LibraryView: View {
         .navigationBarTitleDisplayMode(isSelecting ? .inline : .large)
         .toolbar { libraryToolbar }
         .toolbar(isSelecting ? .hidden : .automatic, for: .tabBar)
+        // Here, not on the menu: a filter going on or off swaps the menu's toolbar item.
+        .haptic(.selectionTick, trigger: observer?.statusFilter ?? .all)
         .selectionSheets(selection)
         .onAppear {
             if selection == nil {
@@ -85,7 +87,8 @@ struct LibraryView: View {
         return switch selectedTab {
         case .books:
             LibrarySubtitle.booksOrNil(
-                count: observer.statusCounts.all,
+                filter: observer.statusFilter,
+                counts: observer.statusCounts,
                 totalMs: observer.totalDurationMs,
                 isArriving: observer.isLibraryArriving
             )
@@ -106,8 +109,17 @@ struct LibraryView: View {
                 SyncStatusIndicator()
             }
             if let observer {
-                ToolbarItem(placement: .topBarTrailing) {
-                    sortMenu(observer: observer)
+                if selectedTab == .books, observer.statusFilter != .all {
+                    // On its own glass, outside the shared group. The stack hosts the menu as a view: as a bare
+                    // `Menu` it becomes a bar button, which loses the fill and the VoiceOver value.
+                    ToolbarItem(placement: .topBarTrailing) {
+                        HStack { sortMenu(observer: observer).buttonStyle(.plain) }
+                    }
+                    .sharedBackgroundVisibility(.hidden)
+                } else {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        sortMenu(observer: observer)
+                    }
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {

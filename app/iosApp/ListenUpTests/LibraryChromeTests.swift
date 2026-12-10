@@ -78,10 +78,48 @@ struct LibraryChromeTests {
 
     /// While the library is still arriving with nothing yet, the strip says so; "0 books" would not.
     @Test func noSubtitleWhileAnEmptyLibraryIsArriving() {
-        #expect(LibrarySubtitle.booksOrNil(count: 0, totalMs: 0, isArriving: true) == nil)
-        #expect(LibrarySubtitle.booksOrNil(count: 12, totalMs: 5 * 3_600_000, isArriving: true)
+        let twelve = counts(all: 12)
+        #expect(LibrarySubtitle.booksOrNil(filter: .all, counts: .zero, totalMs: 0, isArriving: true) == nil)
+        #expect(LibrarySubtitle.booksOrNil(filter: .finished, counts: .zero, totalMs: 0, isArriving: true) == nil)
+        #expect(LibrarySubtitle.booksOrNil(filter: .all, counts: twelve, totalMs: 5 * 3_600_000, isArriving: true)
             == "12 books · 5 hours of listening")
-        #expect(LibrarySubtitle.booksOrNil(count: 0, totalMs: 0, isArriving: false) == "0 books")
+        #expect(LibrarySubtitle.booksOrNil(filter: .all, counts: .zero, totalMs: 0, isArriving: false) == "0 books")
+    }
+
+    private func counts(all: Int32, inProgress: Int32 = 0, notStarted: Int32 = 0, finished: Int32 = 0)
+        -> LibraryStatusCounts {
+        LibraryStatusCounts(
+            BookStatusCounts(all: all, inProgress: inProgress, notStarted: notStarted, finished: finished)
+        )
+    }
+
+    /// A filtered grid that says only "347 books" reads as a library that lost most of its books.
+    @Test func aFilteredBooksSubtitleNamesTheFilterAndHowMuchOfTheLibraryItShows() {
+        let library = counts(all: 347, inProgress: 6, notStarted: 341)
+        func subtitle(_ filter: BookStatusFilter) -> String? {
+            LibrarySubtitle.booksOrNil(filter: filter, counts: library, totalMs: 274 * day, isArriving: false)
+        }
+
+        #expect(subtitle(.inProgress) == "6 of 347 books · In Progress")
+        #expect(subtitle(.notStarted) == "341 of 347 books · Not Started")
+        #expect(subtitle(.finished) == "0 of 347 books · Finished")
+        #expect(subtitle(.all) == "347 books · 274 days of listening")
+    }
+
+    @Test func aFilteredLibraryOfOneIsInTheSingular() {
+        let subtitle = LibrarySubtitle.booksOrNil(
+            filter: .inProgress, counts: counts(all: 1, inProgress: 1), totalMs: day, isArriving: false
+        )
+
+        #expect(subtitle == "1 of 1 book · In Progress")
+    }
+
+    /// The tinted button shows a filter is on by colour; VoiceOver hears it in words.
+    @Test func theFilterButtonSaysWhichFilterIsOn() {
+        #expect(LibrarySortMenu.accessibilityValue(statusFilter: .inProgress, category: .title)
+            == "Filter on: In Progress, Title")
+        #expect(LibrarySortMenu.accessibilityValue(statusFilter: .all, category: .title) == "All, Title")
+        #expect(LibrarySortMenu.accessibilityValue(statusFilter: nil, category: .name) == SortLabels.category(.name))
     }
 
     // MARK: - Sort labels

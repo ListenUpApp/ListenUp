@@ -1809,8 +1809,11 @@ One beautiful library.</string>
     <string name="library_empty_title">Your library is empty</string>
     <string name="library_failed_to_load_library">Failed to load library</string>
     <string name="library_filter_and_sort">Filter and sort</string>
+    <string name="library_filter_on_a11y">Filter on: %1$s</string>
     <string name="library_filter_sort_trigger">%1$s · %2$s, %3$s</string>
     <string name="library_filter_sort_trigger_a11y">Filter and sort: %1$s, %2$s, %3$s</string>
+    <string name="library_filtered_count">%1$d of %2$d book</string>
+    <string name="library_filtered_count_plural">%1$d of %2$d books</string>
     <string name="library_filtered_empty_finished">No finished books yet.</string>
     <string name="library_filtered_empty_in_progress">Nothing in progress right now.</string>
     <string name="library_filtered_empty_not_started">You've started every book.</string>
