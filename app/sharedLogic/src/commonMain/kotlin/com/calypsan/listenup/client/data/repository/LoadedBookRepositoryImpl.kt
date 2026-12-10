@@ -79,21 +79,30 @@ internal class LoadedBookRepositoryImpl(
         }
 
     /**
-     * The persisted id, seeded once on the first read after the upgrade that introduced it: an install from
-     * before the key has none, and its listener expects the book they were on to still be there (the bar, the
-     * system's resume card). The seed is the first book on Continue Listening, so a book already finished is
-     * never brought back. The flag is what keeps a later Close book closed — it is set whatever the seed
-     * finds, and never cleared. A history that cannot be read leaves the seed for the next launch.
+     * The persisted id as a launch should restore it. Two cases fall back to the first book on Continue Listening,
+     * so a book already finished is never brought back:
+     *
+     * - The first read after the upgrade that introduced the key: an install from before it has none, and its
+     *   listener expects the book they were on to still be there (the bar, the system's resume card). The flag
+     *   is what keeps a later Close book closed — it is set whatever the seed finds, and never cleared.
+     * - A remembered book that is finished: finishing keeps a book loaded for the rest of the session ("Listen
+     *   again"), but the next launch moves on to what is in progress, or to nothing.
+     *
+     * A history that cannot be read loads nothing now and leaves the decision to the next launch.
      */
     private suspend fun readOrSeed(): BookId? {
         val stored = store.readLoadedBookId()?.let(::BookId)
-        if (store.readLoadedBookMigrated()) return stored
-        val loaded =
-            stored ?: when (val resume = homeRepository.getContinueListening(limit = 1)) {
+        val needsSeed = !store.readLoadedBookMigrated()
+        if (stored != null && !isFinished(stored)) {
+            if (needsSeed) store.saveLoadedBookMigrated()
+            return stored
+        }
+        // Nothing remembered after the seed has run: the listener closed the book, and it stays closed.
+        if (stored == null && !needsSeed) return null
+        val next =
+            when (val resume = homeRepository.getContinueListening(limit = 1)) {
                 is AppResult.Failure -> {
-                    logger.warn {
-                        "Could not read Continue Listening to seed the loaded book: ${resume.error.code}"
-                    }
+                    logger.warn { "Could not read Continue Listening to choose the loaded book: ${resume.error.code}" }
                     return null
                 }
 
@@ -101,10 +110,14 @@ internal class LoadedBookRepositoryImpl(
                     resume.data.firstOrNull()?.let { BookId(it.bookId) }
                 }
             }
-        if (stored == null && loaded != null) store.saveLoadedBookId(loaded.value)
-        store.saveLoadedBookMigrated()
-        return loaded
+        if (next != stored) store.saveLoadedBookId(next?.value)
+        if (needsSeed) store.saveLoadedBookMigrated()
+        return next
     }
+
+    /** Whether [bookId]'s position row says it is finished; a row that cannot be read counts as not finished. */
+    private suspend fun isFinished(bookId: BookId): Boolean =
+        (positionRepository.get(bookId) as? AppResult.Success)?.data?.isFinished == true
 
     override suspend fun loadedBookId(): BookId? = ensureRead()
 

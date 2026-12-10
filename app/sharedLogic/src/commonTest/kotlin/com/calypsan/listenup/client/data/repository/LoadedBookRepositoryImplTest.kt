@@ -129,6 +129,52 @@ class LoadedBookRepositoryImplTest :
             }
         }
 
+        // ── A launch never brings back a finished book: the player moves on to what is in progress ─────────────
+
+        test("a remembered book that is finished at launch gives way to the first Continue Listening book") {
+            runTest {
+                val rig = Rig(stored = "finished")
+                rig.positions.setPosition(positionFor("finished", positionMs = 5_400_000, isFinished = true))
+                rig.home.continueListeningBooks = listOf(testContinueListeningBook(bookId = "next"))
+                rig.repository.loadedBookId() shouldBe BookId("next")
+                rig.store.stored shouldBe "next"
+            }
+        }
+
+        test("a remembered book that is finished at launch, with nothing in progress, loads nothing and forgets it") {
+            runTest {
+                val rig = Rig(stored = "finished")
+                rig.positions.setPosition(positionFor("finished", positionMs = 5_400_000, isFinished = true))
+                rig.repository.loadedBookId() shouldBe null
+                rig.store.stored shouldBe null
+            }
+        }
+
+        test("a remembered book still in progress is kept, even when another book leads Continue Listening") {
+            runTest {
+                val rig = Rig(stored = "mine")
+                rig.positions.setPosition(positionFor("mine", positionMs = 60_000))
+                rig.home.continueListeningBooks = listOf(testContinueListeningBook(bookId = "elsewhere"))
+                rig.repository.loadedBookId() shouldBe BookId("mine")
+                rig.store.stored shouldBe "mine"
+            }
+        }
+
+        test("a finished book whose replacement cannot be read loads nothing now and is retried next launch") {
+            runTest {
+                val home = FakeHomeRepository()
+                val unreadable =
+                    object : HomeRepository by home {
+                        override suspend fun getContinueListening(limit: Int): AppResult<List<ContinueListeningBook>> =
+                            AppResult.Failure(PlaybackError.CouldNotStart())
+                    }
+                val rig = Rig(stored = "finished", home = home, continueListening = unreadable)
+                rig.positions.setPosition(positionFor("finished", positionMs = 5_400_000, isFinished = true))
+                rig.repository.loadedBookId() shouldBe null
+                rig.store.stored shouldBe "finished"
+            }
+        }
+
         // ── The upgrade: an install from before the loaded-book key has none, so it is seeded once ──────────────
 
         test("the first read after the upgrade seeds the first Continue Listening book and records that it did") {
