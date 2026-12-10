@@ -325,8 +325,8 @@ enum BookMatchMapping {
         return MatchCoverSection(
             chosenSource: cover.chosen?.source.label,
             tiles: [keep] + candidates,
-            // `CoverUi.current` is a contract type Swift Export references but doesn't declare, so it
-            // has no members here; the path is enough for the cover to resolve.
+            // `CoverUi.current` describes the cover (its hash, whether it was set by hand) but carries
+            // no path; the local copy's path is what the cover tile resolves from.
             bookCoverPath: cover.currentCoverPath
         )
     }
