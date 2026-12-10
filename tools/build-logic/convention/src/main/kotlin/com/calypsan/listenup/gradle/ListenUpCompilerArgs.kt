@@ -2,10 +2,11 @@ package com.calypsan.listenup.gradle
 
 /**
  * Project-wide Kotlin compiler args — THE single source. Consumed by:
- *  - listenup.kmp.library (contract, sharedLogic, sharedUI): FREE args on every
- *    compilation; MAIN_ONLY args on production compilations.
+ *  - listenup.kmp.compiler (contract, sharedLogic, sharedUI through listenup.kmp.library, server
+ *    through listenup.kmp.server, and webApp directly): FREE args on every compilation; MAIN_ONLY
+ *    args on production compilations.
  *  - listenup.jvm (rpc-guard-ksp): FREE args on every compilation.
- *  - listenup.kmp.server (server): FREE args on every compilation.
+ * The return-value checker's mode is not a flag: the conventions set it through the Gradle DSL.
  * Never inline copies of these flags in a module build script.
  *
  * Flags (all experimental -X flags — an unrecognized -X flag is a WARNING, so a
@@ -16,6 +17,10 @@ package com.calypsan.listenup.gradle
  *    swallowed error). The checker itself is on by default since Kotlin 2.5.0 and
  *    covers `@MustUseReturnValues` scopes (the `AppResult` repository surface; see
  *    `AppResultSurfaceIsMustUseRule`).
+ *  - `-Xfull-value-classes` is deliberately ABSENT: with it on, Swift Export's generated
+ *    initializer for a value class (`BookId(value:)` from Swift) dereferences null and
+ *    crashes the app. Reproduced and confirmed on Kotlin 2.5.0 / Xcode 27.2; re-test
+ *    before adding it.
  *
  * ON EVERY KOTLIN BUMP, re-validate:
  *  1. `./gradlew :build-logic:convention:test` — `ReturnValueGuardCanaryTest` is the
@@ -29,6 +34,12 @@ package com.calypsan.listenup.gradle
 val LISTENUP_FREE_COMPILER_ARGS: List<String> =
     listOf(
         "-Xexpect-actual-classes",
+        "-Xname-based-destructuring=name-mismatch",
+        "-Xcollection-literals",
+        "-Xcompanion-blocks-and-extensions",
+        "-Xstrict-equality-for-structural-classes",
+        "-Xexplicit-context-arguments",
+        "-Xskip-prerelease-check",
     )
 
 /**

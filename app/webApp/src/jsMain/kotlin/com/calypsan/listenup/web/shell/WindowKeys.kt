@@ -51,7 +51,9 @@ class WindowKeys {
 
     /** Offers [event] to each handler in priority order until one consumes it. */
     fun dispatch(event: KeyboardEvent) {
-        handlers.sortedBy { it.priority.ordinal }.firstOrNull { it.handler(event) }
+        for (registration in handlers.sortedBy { it.priority.ordinal }) {
+            if (registration.handler(event)) return
+        }
     }
 
     /** Listens on [window] until the returned removal runs. */

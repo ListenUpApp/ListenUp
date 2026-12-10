@@ -141,39 +141,41 @@ class UserStatsRepository(
     ) {
         requireNotNull(userId) { "UserStatsRepository.writePayload requires a userId" }
         if (existed) {
-            db.userStatsQueries.update(
-                total_seconds_all_time = value.totalSecondsAllTime,
-                total_seconds_last_7_days = value.totalSecondsLast7Days,
-                total_seconds_last_30_days = value.totalSecondsLast30Days,
-                books_started = value.booksStarted.toLong(),
-                books_finished = value.booksFinished.toLong(),
-                current_streak_days = value.currentStreakDays.toLong(),
-                longest_streak_days = value.longestStreakDays.toLong(),
-                last_event_date = value.lastEventDate,
-                revision = rev,
-                updated_at = now,
-                deleted_at = null,
-                client_op_id = clientOpId,
-                id = value.id,
-            )
+            val _ =
+                db.userStatsQueries.update(
+                    total_seconds_all_time = value.totalSecondsAllTime,
+                    total_seconds_last_7_days = value.totalSecondsLast7Days,
+                    total_seconds_last_30_days = value.totalSecondsLast30Days,
+                    books_started = value.booksStarted.toLong(),
+                    books_finished = value.booksFinished.toLong(),
+                    current_streak_days = value.currentStreakDays.toLong(),
+                    longest_streak_days = value.longestStreakDays.toLong(),
+                    last_event_date = value.lastEventDate,
+                    revision = rev,
+                    updated_at = now,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                    id = value.id,
+                )
         } else {
-            db.userStatsQueries.insert(
-                id = value.id,
-                user_id = userId,
-                total_seconds_all_time = value.totalSecondsAllTime,
-                total_seconds_last_7_days = value.totalSecondsLast7Days,
-                total_seconds_last_30_days = value.totalSecondsLast30Days,
-                books_started = value.booksStarted.toLong(),
-                books_finished = value.booksFinished.toLong(),
-                current_streak_days = value.currentStreakDays.toLong(),
-                longest_streak_days = value.longestStreakDays.toLong(),
-                last_event_date = value.lastEventDate,
-                revision = rev,
-                created_at = now,
-                updated_at = now,
-                deleted_at = null,
-                client_op_id = clientOpId,
-            )
+            val _ =
+                db.userStatsQueries.insert(
+                    id = value.id,
+                    user_id = userId,
+                    total_seconds_all_time = value.totalSecondsAllTime,
+                    total_seconds_last_7_days = value.totalSecondsLast7Days,
+                    total_seconds_last_30_days = value.totalSecondsLast30Days,
+                    books_started = value.booksStarted.toLong(),
+                    books_finished = value.booksFinished.toLong(),
+                    current_streak_days = value.currentStreakDays.toLong(),
+                    longest_streak_days = value.longestStreakDays.toLong(),
+                    last_event_date = value.lastEventDate,
+                    revision = rev,
+                    created_at = now,
+                    updated_at = now,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                )
         }
     }
 
@@ -221,7 +223,7 @@ class UserStatsRepository(
         val existing = getForUser(userId) ?: return
         val now = clock.now().toEpochMilliseconds()
         if (now - existing.updatedAt > STATS_STALENESS_LIMIT_MS) {
-            updater.healStaleStats(userId, asOfMs = now)
+            val _ = updater.healStaleStats(userId, asOfMs = now)
         }
     }
 

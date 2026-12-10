@@ -7,6 +7,7 @@ import com.calypsan.listenup.api.dto.auth.RegisterResult
 import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.api.notifications.NotificationEvent
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.api.result.onFailure
 import com.calypsan.listenup.server.api.DefaultAllBooksGrantIssuer
 import com.calypsan.listenup.server.db.UserRoleColumn
 import com.calypsan.listenup.server.db.UserStatusColumn
@@ -18,8 +19,8 @@ import com.calypsan.listenup.server.services.ActivityRecorder
 import com.calypsan.listenup.server.services.AdminUserRosterMaintainer
 import com.calypsan.listenup.server.services.PublicProfileMaintainer
 import com.calypsan.listenup.server.sync.ShelfRepository
-import kotlinx.coroutines.CancellationException
 import kotlin.uuid.Uuid
+import kotlinx.coroutines.CancellationException
 
 private val logger = loggerFor<AuthRegistrationSideEffects>()
 
@@ -122,9 +123,13 @@ internal class AuthRegistrationSideEffects(
      * structured-concurrency cancellation is never eaten.
      */
     private suspend fun createStarterShelfBestEffort(userId: String) {
-        shelfRepository ?: return
+        if (shelfRepository == null) return
         try {
-            shelfRepository.createStarterShelf(userId)
+            shelfRepository.createStarterShelf(userId).onFailure { error ->
+                logger.warn {
+                    "starter shelf creation failed for user $userId (${error.code}) — registration still succeeds"
+                }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -175,24 +180,25 @@ internal fun insertAuthUser(
     db: ListenUpDatabase,
     user: AuthUser,
 ) {
-    db.usersQueries.insert(
-        id = user.id,
-        email = user.email,
-        email_normalized = user.emailNormalized,
-        password_hash = user.passwordHash,
-        role = user.role.name,
-        display_name = user.displayName,
-        status = user.status.name,
-        created_at = user.createdAt,
-        updated_at = user.createdAt,
-        last_login_at = null,
-        can_edit = if (user.canEdit) 1L else 0L,
-        approved_by = user.approvedBy,
-        approved_at = user.approvedAt,
-        deleted_at = user.deletedAt,
-        invited_by = null,
-        tagline = null,
-        avatar_type = "auto",
-        timezone = "UTC",
-    )
+    val _ =
+        db.usersQueries.insert(
+            id = user.id,
+            email = user.email,
+            email_normalized = user.emailNormalized,
+            password_hash = user.passwordHash,
+            role = user.role.name,
+            display_name = user.displayName,
+            status = user.status.name,
+            created_at = user.createdAt,
+            updated_at = user.createdAt,
+            last_login_at = null,
+            can_edit = if (user.canEdit) 1L else 0L,
+            approved_by = user.approvedBy,
+            approved_at = user.approvedAt,
+            deleted_at = user.deletedAt,
+            invited_by = null,
+            tagline = null,
+            avatar_type = "auto",
+            timezone = "UTC",
+        )
 }

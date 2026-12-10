@@ -92,6 +92,7 @@ class HardcoverPullWorker(
     private val lanes = HardcoverLanes("pull", clock) { step(it) }
 
     /** Pulls every connected user now, and each user who connects from here on. */
+    @IgnorableReturnValue
     fun start(scope: CoroutineScope): Job {
         lanes.bind(scope)
         return scope.launch {

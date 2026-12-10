@@ -54,7 +54,7 @@ class HardcoverApiTokenStore(
     ) {
         val sealed = cipher.encrypt(token)
         val at = clock.now().toEpochMilliseconds()
-        suspendTransaction(sql) { queries.saveToken(token_enc = sealed, hc_username = username, set_at = at) }
+        suspendTransaction(sql) { val _ = queries.saveToken(token_enc = sealed, hc_username = username, set_at = at) }
     }
 
     /**
@@ -66,7 +66,7 @@ class HardcoverApiTokenStore(
         return suspendTransaction<Boolean>(sql) {
             val row = queries.selectToken().executeAsOneOrNull() ?: return@suspendTransaction false
             if (row.rejected_at != null || cipher.decrypt(row.token_enc) != token) return@suspendTransaction false
-            queries.markRejected(rejected_at = at)
+            val _ = queries.markRejected(rejected_at = at)
             true
         }
     }
@@ -76,6 +76,6 @@ class HardcoverApiTokenStore(
 
     /** Removes the token. Catalogue reads borrow a connected account again. */
     suspend fun clear() {
-        suspendTransaction(sql) { queries.deleteToken() }
+        suspendTransaction(sql) { val _ = queries.deleteToken() }
     }
 }

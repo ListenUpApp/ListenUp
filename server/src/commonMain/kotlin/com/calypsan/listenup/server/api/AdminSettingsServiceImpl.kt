@@ -236,7 +236,7 @@ private fun remoteUrlRefusal(remoteUrl: String): ValidationError? =
 /** Whether [value] is a plain absolute http(s) URL, by the same rules the apps apply to a server address. */
 private fun isHttpUrl(value: String): Boolean =
     try {
-        ServerUrl(value)
+        val _ = ServerUrl(value)
         true
     } catch (_: IllegalArgumentException) {
         false

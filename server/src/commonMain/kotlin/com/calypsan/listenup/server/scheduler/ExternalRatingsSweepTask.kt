@@ -50,6 +50,7 @@ internal class ExternalRatingsSweepTask(
      * do not hit the DB in the same instant — unless the persisted last run says one happened
      * within [interval], in which case it waits out the remainder.
      */
+    @IgnorableReturnValue
     fun start(scope: CoroutineScope): Job =
         scope.launch {
             delay(Random.nextLong(startJitter.inWholeMilliseconds + 1))
@@ -73,6 +74,7 @@ internal class ExternalRatingsSweepTask(
      * night's quota. Returns the number of candidates swept by the refresh step (the backfill's own
      * count is not part of this return value). An empty library does nothing.
      */
+    @IgnorableReturnValue
     suspend fun runOnce(): Int {
         backfill.run()
         val total = ratings.countLiveBooks()

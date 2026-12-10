@@ -275,16 +275,17 @@ internal class LibraryAdminServiceImpl(
         // Soft-delete the FOLDER first, then its books. Order is load-bearing: on a later re-add the
         // folder's deleted_at is the cascade floor idsByFolderDeletedSince filters on, so it must be a
         // lower bound on the books' deleted_at — deleting the folder first guarantees folder ≤ books.
-        libraryFolderRepository.softDelete(folderId)
+        val _ = libraryFolderRepository.softDelete(folderId)
 
         // Soft-delete books in this folder.
         val bookPage = bookRepository.pullSince(userId = null, cursor = 0L, limit = Int.MAX_VALUE)
         val folderBooks = bookPage.items.filter { it.folderId == folderId && it.deletedAt == null }
         for (book in folderBooks) {
-            bookRepository.softDelete(
-                com.calypsan.listenup.core
-                    .BookId(book.id),
-            )
+            val _ =
+                bookRepository.softDelete(
+                    com.calypsan.listenup.core
+                        .BookId(book.id),
+                )
         }
 
         // Tear down watcher AFTER DB mutations

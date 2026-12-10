@@ -105,7 +105,45 @@ internal class BookAggregateWriter(
                 )
             } else {
                 val cover = coverWriter.resolveCoverColumns(value, managedCover, existingCover)
-                db.booksQueries.updateContent(
+                val _ =
+                    db.booksQueries.updateContent(
+                        title = value.title,
+                        sort_title = value.sortTitle,
+                        subtitle = value.subtitle,
+                        description = value.description,
+                        publish_year = value.publishYear?.toLong(),
+                        normalization_gain_db = value.normalizationGainDb?.toDouble(),
+                        publisher = value.publisher,
+                        language = value.language,
+                        isbn = value.isbn,
+                        asin = value.asin,
+                        abridged = value.abridged.toDbLong(),
+                        explicit = value.explicit.toDbLong(),
+                        has_scan_warning = value.hasScanWarning.toDbLong(),
+                        total_duration = value.totalDuration,
+                        cover_source = cover.source,
+                        cover_path = cover.path,
+                        cover_hash = cover.hash,
+                        field_provenance = fieldProvenanceColumn,
+                        root_rel_path = value.rootRelPath,
+                        inode = value.inode,
+                        scanned_at = value.scannedAt,
+                        revision = rev,
+                        updated_at = now,
+                        client_op_id = clientOpId,
+                        id = value.id,
+                    )
+            }
+            // Edit-path only: re-stamp the added date. `updateContent`/`updateContentPreserveCover`
+            // never write created_at, so a rescan's placeholder value stays ignored.
+            extras?.createdAtOverride?.let { val _ = db.booksQueries.updateCreatedAt(it, value.id) }
+        } else {
+            val cover = coverWriter.resolveCoverColumns(value, managedCover, existing = null)
+            val _ =
+                db.booksQueries.insert(
+                    id = value.id,
+                    library_id = value.libraryId.value,
+                    folder_id = value.folderId.value,
                     title = value.title,
                     sort_title = value.sortTitle,
                     subtitle = value.subtitle,
@@ -127,50 +165,14 @@ internal class BookAggregateWriter(
                     root_rel_path = value.rootRelPath,
                     inode = value.inode,
                     scanned_at = value.scannedAt,
+                    book_tier_label = value.bookTierLabel,
+                    part_tier_label = value.partTierLabel,
                     revision = rev,
+                    created_at = now,
                     updated_at = now,
+                    deleted_at = null,
                     client_op_id = clientOpId,
-                    id = value.id,
                 )
-            }
-            // Edit-path only: re-stamp the added date. `updateContent`/`updateContentPreserveCover`
-            // never write created_at, so a rescan's placeholder value stays ignored.
-            extras?.createdAtOverride?.let { db.booksQueries.updateCreatedAt(it, value.id) }
-        } else {
-            val cover = coverWriter.resolveCoverColumns(value, managedCover, existing = null)
-            db.booksQueries.insert(
-                id = value.id,
-                library_id = value.libraryId.value,
-                folder_id = value.folderId.value,
-                title = value.title,
-                sort_title = value.sortTitle,
-                subtitle = value.subtitle,
-                description = value.description,
-                publish_year = value.publishYear?.toLong(),
-                normalization_gain_db = value.normalizationGainDb?.toDouble(),
-                publisher = value.publisher,
-                language = value.language,
-                isbn = value.isbn,
-                asin = value.asin,
-                abridged = value.abridged.toDbLong(),
-                explicit = value.explicit.toDbLong(),
-                has_scan_warning = value.hasScanWarning.toDbLong(),
-                total_duration = value.totalDuration,
-                cover_source = cover.source,
-                cover_path = cover.path,
-                cover_hash = cover.hash,
-                field_provenance = fieldProvenanceColumn,
-                root_rel_path = value.rootRelPath,
-                inode = value.inode,
-                scanned_at = value.scannedAt,
-                book_tier_label = value.bookTierLabel,
-                part_tier_label = value.partTierLabel,
-                revision = rev,
-                created_at = now,
-                updated_at = now,
-                deleted_at = null,
-                client_op_id = clientOpId,
-            )
             // Atomic system-collection membership on genuine insert only.
             extras?.systemCollectionId?.let { sysId -> writeSystemMembership(sysId, value.id, now) }
         }
@@ -194,30 +196,31 @@ internal class BookAggregateWriter(
         clientOpId: String?,
         fieldProvenanceColumn: String,
     ) {
-        db.booksQueries.updateContentPreserveCover(
-            title = value.title,
-            sort_title = value.sortTitle,
-            subtitle = value.subtitle,
-            description = value.description,
-            publish_year = value.publishYear?.toLong(),
-            normalization_gain_db = value.normalizationGainDb?.toDouble(),
-            publisher = value.publisher,
-            language = value.language,
-            isbn = value.isbn,
-            asin = value.asin,
-            abridged = value.abridged.toDbLong(),
-            explicit = value.explicit.toDbLong(),
-            has_scan_warning = value.hasScanWarning.toDbLong(),
-            total_duration = value.totalDuration,
-            field_provenance = fieldProvenanceColumn,
-            root_rel_path = value.rootRelPath,
-            inode = value.inode,
-            scanned_at = value.scannedAt,
-            revision = rev,
-            updated_at = now,
-            client_op_id = clientOpId,
-            id = value.id,
-        )
+        val _ =
+            db.booksQueries.updateContentPreserveCover(
+                title = value.title,
+                sort_title = value.sortTitle,
+                subtitle = value.subtitle,
+                description = value.description,
+                publish_year = value.publishYear?.toLong(),
+                normalization_gain_db = value.normalizationGainDb?.toDouble(),
+                publisher = value.publisher,
+                language = value.language,
+                isbn = value.isbn,
+                asin = value.asin,
+                abridged = value.abridged.toDbLong(),
+                explicit = value.explicit.toDbLong(),
+                has_scan_warning = value.hasScanWarning.toDbLong(),
+                total_duration = value.totalDuration,
+                field_provenance = fieldProvenanceColumn,
+                root_rel_path = value.rootRelPath,
+                inode = value.inode,
+                scanned_at = value.scannedAt,
+                revision = rev,
+                updated_at = now,
+                client_op_id = clientOpId,
+                id = value.id,
+            )
     }
 
     /**
@@ -225,7 +228,7 @@ internal class BookAggregateWriter(
      * written by targeted statements so insert/updateContent (and their many callers) stay as they were.
      */
     private fun writeIdentityColumns(value: BookSyncPayload) {
-        db.booksQueries.updateReleaseDate(release_date = value.releaseDate, id = value.id)
+        val _ = db.booksQueries.updateReleaseDate(release_date = value.releaseDate, id = value.id)
         db.replaceExternalRefs(ExternalRefKind.BOOK, value.id, value.externalRefs)
     }
 
@@ -245,7 +248,7 @@ internal class BookAggregateWriter(
         if (!preserveSeries) replaceSeries(value.id, value.series)
         if (!preserveChapters) {
             replaceChapters(value.id, value.chapters)
-            db.booksQueries.updateChapterSource(value.chapterSource.name.lowercase(), value.id)
+            val _ = db.booksQueries.updateChapterSource(value.chapterSource.name.lowercase(), value.id)
         }
         replaceAudioFiles(value.id, value.audioFiles)
         replaceDocuments(value.id, value.documents)
@@ -261,18 +264,19 @@ internal class BookAggregateWriter(
         bookId: String,
         contributors: List<BookContributorPayload>,
     ) {
-        db.bookContributorsQueries.deleteByBookId(bookId)
+        val _ = db.bookContributorsQueries.deleteByBookId(bookId)
         // Two display names can resolve to the same contributor id when sortName deduplication
         // collapses them. Collapse to one row per (contributor, role) — first occurrence wins.
         val deduped = contributors.distinctBy { it.id to it.role }
         deduped.forEachIndexed { idx, c ->
-            db.bookContributorsQueries.insert(
-                book_id = bookId,
-                contributor_id = c.id,
-                role = c.role,
-                credited_as = c.creditedAs,
-                ordinal = idx.toLong(),
-            )
+            val _ =
+                db.bookContributorsQueries.insert(
+                    book_id = bookId,
+                    contributor_id = c.id,
+                    role = c.role,
+                    credited_as = c.creditedAs,
+                    ordinal = idx.toLong(),
+                )
         }
     }
 
@@ -286,15 +290,16 @@ internal class BookAggregateWriter(
         bookId: String,
         series: List<BookSeriesPayload>,
     ) {
-        db.bookSeriesMembershipsQueries.deleteByBookId(bookId)
+        val _ = db.bookSeriesMembershipsQueries.deleteByBookId(bookId)
         val deduped = series.distinctBy { it.id }
         deduped.forEachIndexed { idx, s ->
-            db.bookSeriesMembershipsQueries.insert(
-                book_id = bookId,
-                series_id = s.id,
-                sequence = s.sequence,
-                ordinal = idx.toLong(),
-            )
+            val _ =
+                db.bookSeriesMembershipsQueries.insert(
+                    book_id = bookId,
+                    series_id = s.id,
+                    sequence = s.sequence,
+                    ordinal = idx.toLong(),
+                )
         }
     }
 
@@ -302,18 +307,19 @@ internal class BookAggregateWriter(
         bookId: String,
         chapters: List<BookChapterPayload>,
     ) {
-        db.bookChaptersQueries.deleteByBookId(bookId)
+        val _ = db.bookChaptersQueries.deleteByBookId(bookId)
         chapters.forEachIndexed { idx, ch ->
-            db.bookChaptersQueries.insert(
-                book_id = bookId,
-                ordinal = idx.toLong(),
-                id = ch.id.ifBlank { Uuid.random().toString() },
-                title = ch.title,
-                duration = ch.duration,
-                start_time = ch.startTime,
-                part_title = ch.partTitle,
-                book_title = ch.bookTitle,
-            )
+            val _ =
+                db.bookChaptersQueries.insert(
+                    book_id = bookId,
+                    ordinal = idx.toLong(),
+                    id = ch.id.ifBlank { Uuid.random().toString() },
+                    title = ch.title,
+                    duration = ch.duration,
+                    start_time = ch.startTime,
+                    part_title = ch.partTitle,
+                    book_title = ch.bookTitle,
+                )
         }
     }
 
@@ -333,23 +339,24 @@ internal class BookAggregateWriter(
                 .executeAsList()
                 .groupBy({ it.filename }, { it.id })
                 .mapValuesTo(mutableMapOf()) { (_, ids) -> ArrayDeque(ids) }
-        db.bookAudioFilesQueries.deleteByBookId(bookId)
+        val _ = db.bookAudioFilesQueries.deleteByBookId(bookId)
         files.forEachIndexed { idx, f ->
-            db.bookAudioFilesQueries.insert(
-                book_id = bookId,
-                ordinal = idx.toLong(),
-                id = f.id.ifBlank { storedIds[f.filename]?.removeFirstOrNull() ?: Uuid.random().toString() },
-                filename = f.filename,
-                format = f.format,
-                codec = f.codec,
-                duration = f.duration,
-                size = f.size,
-                codecProfile = f.codecProfile,
-                spatial = f.spatial,
-                bitrate = f.bitrate?.toLong(),
-                sampleRate = f.sampleRate?.toLong(),
-                channels = f.channels?.toLong(),
-            )
+            val _ =
+                db.bookAudioFilesQueries.insert(
+                    book_id = bookId,
+                    ordinal = idx.toLong(),
+                    id = f.id.ifBlank { storedIds[f.filename]?.removeFirstOrNull() ?: Uuid.random().toString() },
+                    filename = f.filename,
+                    format = f.format,
+                    codec = f.codec,
+                    duration = f.duration,
+                    size = f.size,
+                    codecProfile = f.codecProfile,
+                    spatial = f.spatial,
+                    bitrate = f.bitrate?.toLong(),
+                    sampleRate = f.sampleRate?.toLong(),
+                    channels = f.channels?.toLong(),
+                )
         }
     }
 
@@ -357,17 +364,18 @@ internal class BookAggregateWriter(
         bookId: String,
         documents: List<BookDocumentPayload>,
     ) {
-        db.bookDocumentsQueries.deleteByBookId(bookId)
+        val _ = db.bookDocumentsQueries.deleteByBookId(bookId)
         documents.forEachIndexed { idx, d ->
-            db.bookDocumentsQueries.insert(
-                book_id = bookId,
-                ordinal = idx.toLong(),
-                id = d.id.ifBlank { Uuid.random().toString() },
-                filename = d.filename,
-                format = d.format,
-                size = d.size,
-                hash = d.hash,
-            )
+            val _ =
+                db.bookDocumentsQueries.insert(
+                    book_id = bookId,
+                    ordinal = idx.toLong(),
+                    id = d.id.ifBlank { Uuid.random().toString() },
+                    filename = d.filename,
+                    format = d.format,
+                    size = d.size,
+                    hash = d.hash,
+                )
         }
     }
 }

@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
+    id("listenup.kmp.compiler")
     // Compose HTML — real DOM, not the canvas renderer. `:app:sharedUI` is Compose
     // Multiplatform and does NOT transfer here: different toolkit, different primitives. The web
     // body is built natively against the DOM, per the platform direction.

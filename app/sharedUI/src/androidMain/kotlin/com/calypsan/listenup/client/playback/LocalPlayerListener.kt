@@ -171,7 +171,7 @@ internal class LocalPlayerListener(
         reason: Int,
     ) {
         if (reason != Player.DISCONTINUITY_REASON_SEEK) return
-        bookkeeper.currentBookId ?: return
+        if (bookkeeper.currentBookId == null) return
         val timeline = playbackManager.currentTimeline.value
         val beforeMs =
             timeline?.toBookPosition(oldPosition.mediaItemIndex, oldPosition.positionMs)

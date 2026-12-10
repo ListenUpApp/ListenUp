@@ -63,15 +63,16 @@ class HardcoverBookLinkStore(
         match: HardcoverMatch?,
     ) {
         suspendTransaction(sql) {
-            queries.insertAutomatic(
-                user_id = userId,
-                book_id = bookId,
-                hc_book_id = match?.hcBookId,
-                hc_edition_id = match?.hcEditionId,
-                match_method = match?.run { method.name },
-                match_state = if (match != null) LINKED else NEEDS_MATCH,
-                updated_at = now(),
-            )
+            val _ =
+                queries.insertAutomatic(
+                    user_id = userId,
+                    book_id = bookId,
+                    hc_book_id = match?.hcBookId,
+                    hc_edition_id = match?.hcEditionId,
+                    match_method = match?.run { method.name },
+                    match_state = if (match != null) LINKED else NEEDS_MATCH,
+                    updated_at = now(),
+                )
         }
     }
 
@@ -89,15 +90,16 @@ class HardcoverBookLinkStore(
     ) {
         val at = now()
         suspendTransaction(sql) {
-            queries.insertPlaceholder(user_id = userId, book_id = bookId, updated_at = at)
-            queries.linkManually(
-                hc_book_id = hcBookId,
-                hc_edition_id = hcEditionId,
-                match_method = method.name,
-                updated_at = at,
-                user_id = userId,
-                book_id = bookId,
-            )
+            val _ = queries.insertPlaceholder(user_id = userId, book_id = bookId, updated_at = at)
+            val _ =
+                queries.linkManually(
+                    hc_book_id = hcBookId,
+                    hc_edition_id = hcEditionId,
+                    match_method = method.name,
+                    updated_at = at,
+                    user_id = userId,
+                    book_id = bookId,
+                )
         }
     }
 
@@ -106,7 +108,7 @@ class HardcoverBookLinkStore(
         userId: String,
         bookId: String,
     ) {
-        suspendTransaction(sql) { queries.unlink(updated_at = now(), user_id = userId, book_id = bookId) }
+        suspendTransaction(sql) { val _ = queries.unlink(updated_at = now(), user_id = userId, book_id = bookId) }
     }
 
     /**
@@ -120,12 +122,13 @@ class HardcoverBookLinkStore(
         listenThrough: Long,
     ) {
         suspendTransaction(sql) {
-            queries.markShelving(
-                open_read_listen_through_started_at = listenThrough,
-                updated_at = now(),
-                user_id = userId,
-                book_id = bookId,
-            )
+            val _ =
+                queries.markShelving(
+                    open_read_listen_through_started_at = listenThrough,
+                    updated_at = now(),
+                    user_id = userId,
+                    book_id = bookId,
+                )
         }
     }
 
@@ -138,14 +141,15 @@ class HardcoverBookLinkStore(
         listenThrough: Long,
     ) {
         suspendTransaction(sql) {
-            queries.recordOpenRead(
-                hc_user_book_id = userBookId,
-                open_hc_read_id = readId,
-                open_read_listen_through_started_at = listenThrough,
-                updated_at = now(),
-                user_id = userId,
-                book_id = bookId,
-            )
+            val _ =
+                queries.recordOpenRead(
+                    hc_user_book_id = userBookId,
+                    open_hc_read_id = readId,
+                    open_read_listen_through_started_at = listenThrough,
+                    updated_at = now(),
+                    user_id = userId,
+                    book_id = bookId,
+                )
         }
     }
 
@@ -154,7 +158,9 @@ class HardcoverBookLinkStore(
         userId: String,
         bookId: String,
     ) {
-        suspendTransaction(sql) { queries.clearOpenRead(updated_at = now(), user_id = userId, book_id = bookId) }
+        suspendTransaction(
+            sql,
+        ) { val _ = queries.clearOpenRead(updated_at = now(), user_id = userId, book_id = bookId) }
     }
 
     /** The deletion rule: [listenThrough] pushes nothing more, and the vanished Hardcover ids are forgotten. */
@@ -164,12 +170,13 @@ class HardcoverBookLinkStore(
         listenThrough: Long,
     ) {
         suspendTransaction(sql) {
-            queries.suppress(
-                suppressed_listen_through_started_at = listenThrough,
-                updated_at = now(),
-                user_id = userId,
-                book_id = bookId,
-            )
+            val _ =
+                queries.suppress(
+                    suppressed_listen_through_started_at = listenThrough,
+                    updated_at = now(),
+                    user_id = userId,
+                    book_id = bookId,
+                )
         }
     }
 
@@ -180,12 +187,13 @@ class HardcoverBookLinkStore(
         listenThrough: Long,
     ) {
         suspendTransaction(sql) {
-            queries.clearSuppressionUnlessFor(
-                updated_at = now(),
-                user_id = userId,
-                book_id = bookId,
-                listen_through_started_at = listenThrough,
-            )
+            val _ =
+                queries.clearSuppressionUnlessFor(
+                    updated_at = now(),
+                    user_id = userId,
+                    book_id = bookId,
+                    listen_through_started_at = listenThrough,
+                )
         }
     }
 
@@ -197,7 +205,7 @@ class HardcoverBookLinkStore(
     ) {
         suspendTransaction(
             sql,
-        ) { queries.markProgressPushed(last_progress_pushed_at = at, user_id = userId, book_id = bookId) }
+        ) { val _ = queries.markProgressPushed(last_progress_pushed_at = at, user_id = userId, book_id = bookId) }
     }
 
     /**
@@ -211,13 +219,14 @@ class HardcoverBookLinkStore(
         historic: Boolean = false,
     ) {
         suspendTransaction(sql) {
-            sql.hardcoverPushedReadsQueries.recordPushedRead(
-                user_id = userId,
-                hc_read_id = readId,
-                book_id = bookId,
-                recorded_at = now(),
-                origin = if (historic) "HISTORY" else "LIVE",
-            )
+            val _ =
+                sql.hardcoverPushedReadsQueries.recordPushedRead(
+                    user_id = userId,
+                    hc_read_id = readId,
+                    book_id = bookId,
+                    recorded_at = now(),
+                    origin = if (historic) "HISTORY" else "LIVE",
+                )
         }
     }
 

@@ -31,7 +31,7 @@ internal interface BookSyncBridge {
         value: BookSyncPayload,
         suppressed: Boolean,
         clientOpId: String? = null,
-    ): BookSyncPayload
+    )
 
     fun TransactionWithReturn<*>.emitBookUpdatedAfterCommit(
         idStr: String,

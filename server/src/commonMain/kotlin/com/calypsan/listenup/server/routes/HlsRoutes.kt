@@ -114,8 +114,7 @@ private suspend fun serveMasterPlaylist(
 ) {
     // Authorization only — a master playlist reveals nothing about the file, so it is answerable
     // without touching the database at all.
-    authorizeHls(call = call, signer = signer, roleLookup = roleLookup, accessPolicy = accessPolicy)
-        ?: return
+    if (authorizeHls(call = call, signer = signer, roleLookup = roleLookup, accessPolicy = accessPolicy) == null) return
     if (!canTranscode(settings, availability)) return respondTranscoderUnavailable(call)
     call.respondText(
         HlsPlaylist.renderMaster(

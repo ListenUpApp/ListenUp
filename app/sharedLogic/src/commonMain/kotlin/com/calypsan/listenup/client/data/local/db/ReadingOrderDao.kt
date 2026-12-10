@@ -45,13 +45,13 @@ internal interface ReadingOrderBookDao {
     @Upsert
     suspend fun upsert(member: ReadingOrderBookEntity)
 
-    /** Tombstone by wire id — tombstones arrive with the pair blanked. Returns rows changed. */
+    /** Tombstone by wire id — tombstones arrive with the pair blanked. */
     @Query("UPDATE reading_order_books SET deletedAt = :deletedAt, revision = :revision WHERE syncId = :syncId")
     suspend fun tombstoneBySyncId(
         syncId: String,
         deletedAt: Long,
         revision: Long,
-    ): Int
+    )
 
     /** Live members of [readingOrderId], first to last. */
     @Query(

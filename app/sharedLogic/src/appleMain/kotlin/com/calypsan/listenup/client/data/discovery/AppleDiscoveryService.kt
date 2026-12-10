@@ -56,6 +56,7 @@ internal class AppleDiscoveryService : ServerDiscoveryService {
     private var browserDelegate: BrowserDelegate? = null
     private var isDiscovering = false
 
+    @IgnorableReturnValue
     private inline fun <T> withLock(block: () -> T): T {
         lock.lock()
         try {

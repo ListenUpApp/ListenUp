@@ -499,6 +499,7 @@ class AppleDownloadService internal constructor(
     }
 
     /** Stops every transfer of [bookId] and throws away their resume data. Returns how many stopped. */
+    @IgnorableReturnValue
     private suspend fun stopTransfers(bookId: String): Int {
         val tasks = tasksForBook(bookId)
         tasks.forEach { (task, live) ->

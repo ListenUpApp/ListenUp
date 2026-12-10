@@ -120,29 +120,31 @@ class NotificationRepository(
         existed: Boolean,
     ) {
         if (existed) {
-            db.notificationsQueries.update(
-                type = value.type,
-                payload = value.body,
-                read_at = value.readAt,
-                revision = rev,
-                updated_at = now,
-                deleted_at = null,
-                client_op_id = clientOpId,
-                id = value.id,
-            )
+            val _ =
+                db.notificationsQueries.update(
+                    type = value.type,
+                    payload = value.body,
+                    read_at = value.readAt,
+                    revision = rev,
+                    updated_at = now,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                    id = value.id,
+                )
         } else {
-            db.notificationsQueries.insert(
-                id = value.id,
-                user_id = requireNotNull(userId) { "NotificationRepository.writePayload requires a userId" },
-                type = value.type,
-                payload = value.body,
-                created_at = now,
-                updated_at = now,
-                read_at = value.readAt,
-                revision = rev,
-                deleted_at = null,
-                client_op_id = clientOpId,
-            )
+            val _ =
+                db.notificationsQueries.insert(
+                    id = value.id,
+                    user_id = requireNotNull(userId) { "NotificationRepository.writePayload requires a userId" },
+                    type = value.type,
+                    payload = value.body,
+                    created_at = now,
+                    updated_at = now,
+                    read_at = value.readAt,
+                    revision = rev,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                )
         }
     }
 
@@ -184,6 +186,7 @@ class NotificationRepository(
      * substrate's [softDelete], so tombstones bump revisions and reach every device. Returns the
      * number pruned.
      */
+    @IgnorableReturnValue
     suspend fun pruneToRetention(
         userId: String,
         keep: Int,
@@ -197,7 +200,7 @@ class NotificationRepository(
             suspendTransaction(db) {
                 db.notificationsQueries.selectLiveIdsForUserOldestFirst(userId, excess.toLong()).executeAsList()
             }
-        victims.forEach { softDelete(it, userId = userId) }
+        victims.forEach { val _ = softDelete(it, userId = userId) }
         return victims.size
     }
 
@@ -235,6 +238,6 @@ class NotificationRepository(
  * repository layer, per `ServerSyncWritesGoThroughRepositoryRule`.
  */
 fun ListenUpDatabase.deleteNotificationRowsForUser(userId: String) {
-    notificationsQueries.deleteForUser(userId)
-    notificationPrefsQueries.deleteForUser(userId)
+    val _ = notificationsQueries.deleteForUser(userId)
+    val _ = notificationPrefsQueries.deleteForUser(userId)
 }

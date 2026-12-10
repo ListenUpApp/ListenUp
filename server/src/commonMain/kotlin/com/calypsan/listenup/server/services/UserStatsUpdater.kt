@@ -46,7 +46,9 @@ class UserStatsUpdater(
             derived.totalSecondsLast7Days != existing.totalSecondsLast7Days ||
                 derived.totalSecondsLast30Days != existing.totalSecondsLast30Days ||
                 derived.currentStreakDays != existing.currentStreakDays
-        if (drifted) userStatsRepo.upsert(derived, clientOpId = null, userId = userId)
+        if (drifted) {
+            val _ = userStatsRepo.upsert(derived, clientOpId = null, userId = userId)
+        }
         val projectionHealed = publicProfileMaintainer?.refreshIfChangedBestEffort(userId) == true
         return drifted || projectionHealed
     }

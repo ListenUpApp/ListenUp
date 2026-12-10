@@ -26,6 +26,7 @@ internal class SidecarRetryTask(
     private val interval: Duration = 5.minutes,
 ) {
     /** Start the sweep loop on [scope]. Returns the [Job] — cancel it to stop. */
+    @IgnorableReturnValue
     fun start(scope: CoroutineScope): Job =
         scope.launch {
             while (isActive) {

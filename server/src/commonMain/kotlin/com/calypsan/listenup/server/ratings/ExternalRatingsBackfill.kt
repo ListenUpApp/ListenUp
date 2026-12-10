@@ -117,7 +117,7 @@ internal class ExternalRatingsBackfill(
             // be offered to the same sources by every later pass. Recording here means a book leaves
             // the queue for these sources exactly once, however its fetch fails.
             val now = clock.now().toEpochMilliseconds()
-            missing.forEach { source -> runCatchingCancellable { ratings.recordAttempt(id, source, now) } }
+            missing.forEach { source -> val _ = runCatchingCancellable { ratings.recordAttempt(id, source, now) } }
         }
     }
 
@@ -131,10 +131,11 @@ internal class ExternalRatingsBackfill(
  * have given a source books it has never tried. Runs for the life of [this] scope, cancelled the same
  * way every other background task is, at application shutdown.
  */
+@IgnorableReturnValue
 internal fun CoroutineScope.triggerExternalRatingsBackfillOn(
     signals: Flow<*>,
     backfill: ExternalRatingsBackfill,
-): Job = launch { signals.collect { backfill.trigger() } }
+): Job = launch { signals.collect { val _ = backfill.trigger() } }
 
 /**
  * Subscribes to [events] and [ExternalRatingsBackfill.trigger]s on every [ScanEvent.Completed] —
@@ -143,6 +144,7 @@ internal fun CoroutineScope.triggerExternalRatingsBackfillOn(
  * [ExternalRatingsBackfill] itself) knowing anything about the scanner. A book the scanner just
  * added gets its ratings without anyone matching it.
  */
+@IgnorableReturnValue
 internal fun CoroutineScope.triggerExternalRatingsBackfillOnScanCompletion(
     events: SharedFlow<ScanEvent>,
     backfill: ExternalRatingsBackfill,

@@ -192,7 +192,8 @@ private fun TitleFlight(
             Modifier
                 .testTag(MORPH_TITLE_TAG)
                 .layout { measurable, _ ->
-                    morph.progress
+                    // Read, not used: the read is what re-runs this layout on every frame of the morph.
+                    val _ = morph.progress
                     val own =
                         if (isPage) {
                             morph.anchors.pageRect(
@@ -431,7 +432,8 @@ private fun Modifier.ridesSheet(
     element: MorphElement,
 ): Modifier =
     layout { measurable, _ ->
-        morph.progress
+        // Read, not used: the read is what re-runs this layout on every frame of the morph.
+        val _ = morph.progress
         val rect = morph.anchors.barRect(detail)
         val width = rect?.run { width.roundToInt() } ?: 0
         val height = rect?.run { height.roundToInt() } ?: 0
@@ -459,7 +461,8 @@ private fun Modifier.fixedToPage(
     part: MorphPart,
 ): Modifier =
     layout { measurable, _ ->
-        morph.progress
+        // Read, not used: the read is what re-runs this layout on every frame of the morph.
+        val _ = morph.progress
         val page = morph.anchors.pageRect(part)
         val width = page?.run { width.roundToInt() } ?: 0
         val height = page?.run { height.roundToInt() } ?: 0

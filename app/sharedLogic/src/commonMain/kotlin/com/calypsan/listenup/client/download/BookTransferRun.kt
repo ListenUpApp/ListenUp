@@ -144,6 +144,7 @@ internal class BookTransferRun(
      * died. Each is paused to resume from its partial and its stop is recorded as [DownloadStopReason.PROCESS_DEATH],
      * with the platform's record of the death that ended it. Returns the files it took back.
      */
+    @IgnorableReturnValue // the released rows are returned for callers that inspect them
     suspend fun releaseOrphans(transport: DownloadTransport): List<DownloadEntity> {
         val orphans = registry.withOwnedFiles { owned -> store.releaseOrphans(excluding = owned) }
         orphans.forEach { row ->

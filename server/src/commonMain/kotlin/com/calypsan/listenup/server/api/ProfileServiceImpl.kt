@@ -174,33 +174,36 @@ internal class ProfileServiceImpl(
                 // projection so every client's cached bitmap busts — otherwise a revert would silently never propagate.
                 val avatarChanged = avatarType != fresh.avatar_type
                 avatarReverted = avatarChanged && avatarType == AVATAR_TYPE_AUTO
-                sql.usersQueries.updateProfileFields(
-                    display_name = displayName,
-                    tagline = tagline,
-                    avatar_type = avatarType,
-                    avatar_updated_at = if (avatarChanged) now else fresh.avatar_updated_at,
-                    password_hash = passwordHash,
-                    updated_at = now,
-                    id = userId,
-                )
-                sql.usersQueries.updateAvatarFrame(
-                    avatar_frame =
-                        mergedAvatarFrame(
-                            request = request,
-                            current = fresh,
-                            mergedAvatarType = avatarType,
-                            avatarChanged = avatarChanged,
-                        ),
-                    id = userId,
-                )
+                val _ =
+                    sql.usersQueries.updateProfileFields(
+                        display_name = displayName,
+                        tagline = tagline,
+                        avatar_type = avatarType,
+                        avatar_updated_at = if (avatarChanged) now else fresh.avatar_updated_at,
+                        password_hash = passwordHash,
+                        updated_at = now,
+                        id = userId,
+                    )
+                val _ =
+                    sql.usersQueries.updateAvatarFrame(
+                        avatar_frame =
+                            mergedAvatarFrame(
+                                request = request,
+                                current = fresh,
+                                mergedAvatarType = avatarType,
+                                avatarChanged = avatarChanged,
+                            ),
+                        id = userId,
+                    )
             } else {
-                sql.usersQueries.updateNameTaglinePassword(
-                    display_name = displayName,
-                    tagline = tagline,
-                    password_hash = passwordHash,
-                    updated_at = now,
-                    id = userId,
-                )
+                val _ =
+                    sql.usersQueries.updateNameTaglinePassword(
+                        display_name = displayName,
+                        tagline = tagline,
+                        password_hash = passwordHash,
+                        updated_at = now,
+                        id = userId,
+                    )
             }
             ProfileWrite.Done(
                 profile =

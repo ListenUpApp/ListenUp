@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.data.repository
 
+import com.calypsan.listenup.api.result.onFailure
+import com.calypsan.listenup.api.result.onSuccess
 import com.calypsan.listenup.client.data.sync.ImageDownloaderContract
 import com.calypsan.listenup.client.domain.repository.AvatarDownloadRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -25,8 +27,10 @@ internal class AvatarDownloadRepositoryImpl(
     override fun queueAvatarDownload(userId: String) {
         scope.launch {
             try {
-                imageDownloader.downloadUserAvatar(userId, forceRefresh = false)
-                logger.debug { "Queued avatar download for user $userId" }
+                imageDownloader
+                    .downloadUserAvatar(userId, forceRefresh = false)
+                    .onSuccess { logger.debug { "Downloaded avatar for user $userId" } }
+                    .onFailure { error -> logger.warn { "Failed to download avatar for user $userId (${error.code})" } }
             } catch (e: kotlin.coroutines.cancellation.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -38,8 +42,12 @@ internal class AvatarDownloadRepositoryImpl(
     override fun queueAvatarForceRefresh(userId: String) {
         scope.launch {
             try {
-                imageDownloader.downloadUserAvatar(userId, forceRefresh = true)
-                logger.debug { "Force-refreshed avatar for user $userId" }
+                imageDownloader
+                    .downloadUserAvatar(userId, forceRefresh = true)
+                    .onSuccess { logger.debug { "Force-refreshed avatar for user $userId" } }
+                    .onFailure { error ->
+                        logger.warn { "Failed to force-refresh avatar for user $userId (${error.code})" }
+                    }
             } catch (e: kotlin.coroutines.cancellation.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -50,8 +58,10 @@ internal class AvatarDownloadRepositoryImpl(
 
     override suspend fun deleteAvatar(userId: String) {
         try {
-            imageDownloader.deleteUserAvatar(userId)
-            logger.debug { "Deleted avatar for user $userId" }
+            imageDownloader
+                .deleteUserAvatar(userId)
+                .onSuccess { logger.debug { "Deleted avatar for user $userId" } }
+                .onFailure { error -> logger.warn { "Failed to delete avatar for user $userId (${error.code})" } }
         } catch (e: kotlin.coroutines.cancellation.CancellationException) {
             throw e
         } catch (e: Exception) {

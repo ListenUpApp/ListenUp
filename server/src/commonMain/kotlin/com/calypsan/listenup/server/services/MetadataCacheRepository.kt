@@ -56,7 +56,7 @@ internal class MetadataCacheRepository(
 
             val nowMs = clock.now().toEpochMilliseconds()
             if (row.expires_at <= nowMs) {
-                db.metadataCacheQueries.deleteByKey(storedKey)
+                val _ = db.metadataCacheQueries.deleteByKey(storedKey)
                 null
             } else {
                 row.payload_json
@@ -78,15 +78,17 @@ internal class MetadataCacheRepository(
         cacheKey: String,
         payloadJson: String,
         expiresAt: Long,
-    ) = suspendTransaction(db) {
-        db.metadataCacheQueries.upsert(
-            cache_key = storedKey(provider, region, cacheKey),
-            region = region,
-            payload_json = payloadJson,
-            fetched_at = clock.now().toEpochMilliseconds(),
-            expires_at = expiresAt,
-        )
-    }
+    ): Unit =
+        suspendTransaction(db) {
+            val _ =
+                db.metadataCacheQueries.upsert(
+                    cache_key = storedKey(provider, region, cacheKey),
+                    region = region,
+                    payload_json = payloadJson,
+                    fetched_at = clock.now().toEpochMilliseconds(),
+                    expires_at = expiresAt,
+                )
+        }
 
     /**
      * Delete all rows whose `expires_at` is strictly less than [beforeMs]. Returns
@@ -98,7 +100,7 @@ internal class MetadataCacheRepository(
      */
     suspend fun deleteExpired(beforeMs: Long): Int =
         suspendTransaction(db) {
-            db.metadataCacheQueries.deleteExpired(beforeMs)
+            val _ = db.metadataCacheQueries.deleteExpired(beforeMs)
             db.metadataCacheQueries
                 .changes()
                 .executeAsOne()

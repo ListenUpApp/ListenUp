@@ -68,7 +68,7 @@ class SittingReconciler(
         userId: String,
         bookId: String,
     ) {
-        rebuildBook(userId, bookId)
+        val _ = rebuildBook(userId, bookId)
     }
 
     /** [reconcile], returning how many rows it wrote. */
@@ -83,7 +83,7 @@ class SittingReconciler(
      * bulk write must, so connected clients reconcile the rows now rather than on their next reconnect.
      */
     override suspend fun reconcileUser(userId: String) {
-        rebuildUser(userId)
+        val _ = rebuildUser(userId)
     }
 
     /** [reconcileUser], returning how many rows it wrote. */

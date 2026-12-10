@@ -270,6 +270,7 @@ internal class FtsPopulator(
      *
      * @return Number of contributors inserted into FTS
      */
+    @IgnorableReturnValue // the count is for the full-rebuild log line only
     private suspend fun rebuildContributors(): Int {
         logger.debug { "Rebuilding contributors_fts..." }
 
@@ -308,6 +309,7 @@ internal class FtsPopulator(
      *
      * @return Number of series inserted into FTS
      */
+    @IgnorableReturnValue // the count is for the full-rebuild log line only
     private suspend fun rebuildSeries(): Int {
         logger.debug { "Rebuilding series_fts..." }
 

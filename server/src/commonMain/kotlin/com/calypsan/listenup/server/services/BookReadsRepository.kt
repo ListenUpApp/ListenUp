@@ -97,18 +97,19 @@ class BookReadsRepository(
                     if (isNewRead) null else previous.id
                 }
             if (mergeIntoId == null) {
-                db.bookReadsQueries.insertWithStart(
-                    id = Uuid.random().toString(),
-                    user_id = userId,
-                    book_id = bookId,
-                    finished_at = finishedAtMs,
-                    source = BookReadSource.PLAYBACK,
-                    created_at = createdAt,
-                    started_at = startedAtMs,
-                )
+                val _ =
+                    db.bookReadsQueries.insertWithStart(
+                        id = Uuid.random().toString(),
+                        user_id = userId,
+                        book_id = bookId,
+                        finished_at = finishedAtMs,
+                        source = BookReadSource.PLAYBACK,
+                        created_at = createdAt,
+                        started_at = startedAtMs,
+                    )
             } else {
-                db.bookReadsQueries.updateFinishedAtById(finished_at = finishedAtMs, id = mergeIntoId)
-                startedAtMs?.let { db.bookReadsQueries.updateStartedAtById(started_at = it, id = mergeIntoId) }
+                val _ = db.bookReadsQueries.updateFinishedAtById(finished_at = finishedAtMs, id = mergeIntoId)
+                startedAtMs?.let { val _ = db.bookReadsQueries.updateStartedAtById(started_at = it, id = mergeIntoId) }
             }
             mergeIntoId == null
         }

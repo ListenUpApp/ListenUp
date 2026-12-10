@@ -134,32 +134,34 @@ class CollectionGrantRepository(
         // A USER-principal grant is the only kind today; map the share payload onto the
         // principal columns (principalType = "USER").
         if (existed) {
-            db.collectionGrantsQueries.update(
-                collection_id = value.collectionId,
-                principal_type = PRINCIPAL_TYPE_USER,
-                principal_id = value.sharedWithUserId,
-                granted_by_user_id = value.sharedByUserId,
-                permission = value.permission.name.lowercase(),
-                revision = rev,
-                updated_at = now,
-                deleted_at = null,
-                client_op_id = clientOpId,
-                id = value.id,
-            )
+            val _ =
+                db.collectionGrantsQueries.update(
+                    collection_id = value.collectionId,
+                    principal_type = PRINCIPAL_TYPE_USER,
+                    principal_id = value.sharedWithUserId,
+                    granted_by_user_id = value.sharedByUserId,
+                    permission = value.permission.name.lowercase(),
+                    revision = rev,
+                    updated_at = now,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                    id = value.id,
+                )
         } else {
-            db.collectionGrantsQueries.insert(
-                id = value.id,
-                collection_id = value.collectionId,
-                principal_type = PRINCIPAL_TYPE_USER,
-                principal_id = value.sharedWithUserId,
-                granted_by_user_id = value.sharedByUserId,
-                permission = value.permission.name.lowercase(),
-                created_at = now,
-                updated_at = now,
-                revision = rev,
-                deleted_at = null,
-                client_op_id = clientOpId,
-            )
+            val _ =
+                db.collectionGrantsQueries.insert(
+                    id = value.id,
+                    collection_id = value.collectionId,
+                    principal_type = PRINCIPAL_TYPE_USER,
+                    principal_id = value.sharedWithUserId,
+                    granted_by_user_id = value.sharedByUserId,
+                    permission = value.permission.name.lowercase(),
+                    created_at = now,
+                    updated_at = now,
+                    revision = rev,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                )
         }
     }
 

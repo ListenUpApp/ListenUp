@@ -126,30 +126,32 @@ class LibraryRepository(
         if (existed) {
             // `hold_new_books_for_review` is intentionally omitted — the syncable update must never clobber
             // the off-payload server-side gate (its own setHoldNewBooksForReview query owns that column).
-            db.librariesQueries.update(
-                name = value.name,
-                metadata_precedence = value.metadataPrecedence,
-                access_mode = value.accessMode,
-                created_by_user_id = value.createdByUserId,
-                revision = rev,
-                updated_at = now,
-                deleted_at = null,
-                client_op_id = clientOpId,
-                id = value.id,
-            )
+            val _ =
+                db.librariesQueries.update(
+                    name = value.name,
+                    metadata_precedence = value.metadataPrecedence,
+                    access_mode = value.accessMode,
+                    created_by_user_id = value.createdByUserId,
+                    revision = rev,
+                    updated_at = now,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                    id = value.id,
+                )
         } else {
-            db.librariesQueries.insert(
-                id = value.id,
-                name = value.name,
-                metadata_precedence = value.metadataPrecedence,
-                access_mode = value.accessMode,
-                created_by_user_id = value.createdByUserId,
-                created_at = now,
-                revision = rev,
-                updated_at = now,
-                deleted_at = null,
-                client_op_id = clientOpId,
-            )
+            val _ =
+                db.librariesQueries.insert(
+                    id = value.id,
+                    name = value.name,
+                    metadata_precedence = value.metadataPrecedence,
+                    access_mode = value.accessMode,
+                    created_by_user_id = value.createdByUserId,
+                    created_at = now,
+                    revision = rev,
+                    updated_at = now,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                )
         }
     }
 
@@ -275,6 +277,7 @@ class LibraryRepository(
      * stamped (first completion), `false` when it was already stamped or no live row exists — the emit
      * is deferred to after-commit via [emitAfterCommit] only on the `true` path.
      */
+    @IgnorableReturnValue
     suspend fun markInitialScanCompleted(
         libraryId: LibraryId,
         completedAt: Long,

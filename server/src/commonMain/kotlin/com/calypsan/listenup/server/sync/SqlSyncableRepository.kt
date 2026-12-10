@@ -207,7 +207,7 @@ abstract class SqlSyncableRepository<T : Any, ID : Any>(
      * [suspendTransaction] block.
      */
     protected fun nextRevision(): Long {
-        db.substrateQueries.bumpRevision()
+        val _ = db.substrateQueries.bumpRevision()
         return db.substrateQueries.readRevision().executeAsOne()
     }
 

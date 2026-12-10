@@ -150,14 +150,15 @@ internal class BookCoverWriter(
         return suspendTransaction(db) {
             val rev = sync.nextRevision()
             val now = clock.now().toEpochMilliseconds()
-            db.booksQueries.updateManagedCover(
-                cover_source = source.name.lowercase(),
-                cover_path = relPath,
-                cover_hash = hash,
-                revision = rev,
-                updated_at = now,
-                id = idStr,
-            )
+            val _ =
+                db.booksQueries.updateManagedCover(
+                    cover_source = source.name.lowercase(),
+                    cover_path = relPath,
+                    cover_hash = hash,
+                    revision = rev,
+                    updated_at = now,
+                    id = idStr,
+                )
             if (db.booksQueries.changes().executeAsOne() == 0L) {
                 AppResult.Failure(SyncError.NotFound(domain = sync.domainName, entityId = idStr))
             } else {
@@ -177,7 +178,7 @@ internal class BookCoverWriter(
         return suspendTransaction(db) {
             val rev = sync.nextRevision()
             val now = clock.now().toEpochMilliseconds()
-            db.booksQueries.clearManagedCover(revision = rev, updated_at = now, id = idStr)
+            val _ = db.booksQueries.clearManagedCover(revision = rev, updated_at = now, id = idStr)
             if (db.booksQueries.changes().executeAsOne() == 0L) {
                 AppResult.Failure(SyncError.NotFound(domain = sync.domainName, entityId = idStr))
             } else {
@@ -211,9 +212,10 @@ internal class BookCoverWriter(
         transform: (Map<BookField, FieldProvenance>) -> Map<BookField, FieldProvenance>,
     ) {
         val current = db.booksQueries.selectFieldProvenanceById(idStr).executeAsOneOrNull() ?: return
-        db.booksQueries.updateFieldProvenance(
-            field_provenance = transform(current.toFieldProvenance()).toFieldProvenanceColumn(),
-            id = idStr,
-        )
+        val _ =
+            db.booksQueries.updateFieldProvenance(
+                field_provenance = transform(current.toFieldProvenance()).toFieldProvenanceColumn(),
+                id = idStr,
+            )
     }
 }

@@ -119,6 +119,13 @@ inline fun <T> AppResult<T>.onSuccess(action: (T) -> Unit): AppResult<T> {
     return this
 }
 
+/**
+ * Runs [action] on a failure and returns this result for further chaining.
+ *
+ * Ignorable: once the failure is handled, nothing is lost by dropping the result. [onSuccess] is not,
+ * because dropping its result would silently swallow a failure.
+ */
+@IgnorableReturnValue
 inline fun <T> AppResult<T>.onFailure(action: (AppError) -> Unit): AppResult<T> {
     if (this is AppResult.Failure) action(error)
     return this

@@ -30,9 +30,14 @@ class HardcoverPreferences(
     ) {
         val at = clock.now().toEpochMilliseconds()
         suspendTransaction(sql) {
-            sql.hardcoverPreferencesQueries.upsertShareMode(user_id = userId, share_mode = mode.name, updated_at = at)
+            val _ =
+                sql.hardcoverPreferencesQueries.upsertShareMode(
+                    user_id = userId,
+                    share_mode = mode.name,
+                    updated_at = at,
+                )
             if (mode == HardcoverShareMode.FINISHED_ONLY) {
-                sql.hardcoverOutboxQueries.deleteStartsAndProgressForUser(user_id = userId)
+                val _ = sql.hardcoverOutboxQueries.deleteStartsAndProgressForUser(user_id = userId)
             }
         }
         activity?.preferencesChanged(userId)

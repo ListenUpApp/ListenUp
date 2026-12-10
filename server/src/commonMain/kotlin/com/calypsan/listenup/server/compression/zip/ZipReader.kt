@@ -221,7 +221,7 @@ public class ZipReader(
         val z = Buffer().apply { write(source.readFully(ZIP64_EOCD_SIZE.toInt())) }
         if (z.readU32LE() != ZIP64_EOCD_SIG) throw MalformedZipException("bad ZIP64 EOCD signature")
         z.skip(ZIP64_EOCD_PRE_COUNTS_LEN) // recordSize, versionMadeBy, versionNeeded, disk, cdStartDisk
-        z.readU64LE() // entriesThisDisk
+        val _ = z.readU64LE() // entriesThisDisk
         val totalEntries = z.readU64LE()
         val cdSize = z.readU64LE()
         val cdOffset = z.readU64LE()

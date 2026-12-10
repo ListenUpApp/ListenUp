@@ -189,31 +189,33 @@ class ShelfBookRepository(
         existed: Boolean,
     ) {
         if (existed) {
-            db.shelfBooksQueries.update(
-                sort_order = value.sortOrder.toLong(),
-                revision = rev,
-                updated_at = now,
-                deleted_at = null,
-                client_op_id = clientOpId,
-                shelf_id = value.shelfId,
-                book_id = value.bookId,
-            )
+            val _ =
+                db.shelfBooksQueries.update(
+                    sort_order = value.sortOrder.toLong(),
+                    revision = rev,
+                    updated_at = now,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                    shelf_id = value.shelfId,
+                    book_id = value.bookId,
+                )
         } else {
-            db.shelfBooksQueries.insert(
-                // Deterministic re-derivation of the SAME resolution upsert() already made for
-                // this write (same natural pair, same candidate, same transaction — no row has
-                // been inserted between the two calls, so the natural-pair lookup still misses).
-                id = idAsString(ShelfBookId(value.shelfId, value.bookId, value.id)),
-                user_id = requireNotNull(userId) { "ShelfBookRepository.writePayload requires a userId" },
-                shelf_id = value.shelfId,
-                book_id = value.bookId,
-                sort_order = value.sortOrder.toLong(),
-                created_at = now,
-                updated_at = now,
-                revision = rev,
-                deleted_at = null,
-                client_op_id = clientOpId,
-            )
+            val _ =
+                db.shelfBooksQueries.insert(
+                    // Deterministic re-derivation of the SAME resolution upsert() already made for
+                    // this write (same natural pair, same candidate, same transaction — no row has
+                    // been inserted between the two calls, so the natural-pair lookup still misses).
+                    id = idAsString(ShelfBookId(value.shelfId, value.bookId, value.id)),
+                    user_id = requireNotNull(userId) { "ShelfBookRepository.writePayload requires a userId" },
+                    shelf_id = value.shelfId,
+                    book_id = value.bookId,
+                    sort_order = value.sortOrder.toLong(),
+                    created_at = now,
+                    updated_at = now,
+                    revision = rev,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                )
         }
     }
 
@@ -330,13 +332,14 @@ class ShelfBookRepository(
      * tombstone publication via the substrate's [softDelete]. Returns the number of
      * rows tombstoned.
      */
+    @IgnorableReturnValue
     suspend fun softDeleteByShelf(
         shelfId: String,
         userId: String,
     ): Int {
         val live = listByShelf(shelfId)
         for (row in live) {
-            softDelete(ShelfBookId(shelfId, row.bookId), userId = userId)
+            val _ = softDelete(ShelfBookId(shelfId, row.bookId), userId = userId)
         }
         return live.size
     }

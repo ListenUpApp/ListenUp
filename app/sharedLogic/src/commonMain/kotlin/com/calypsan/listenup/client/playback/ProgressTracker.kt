@@ -521,6 +521,7 @@ open class ProgressTracker(
      * @param positionMs where the listener actually was when the signal arrived
      * @param durationMs the book's total duration
      */
+    @IgnorableReturnValue
     fun onBookFinished(
         bookId: BookId,
         positionMs: Long,

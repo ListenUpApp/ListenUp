@@ -144,45 +144,47 @@ class WorldEventRepository(
         existed: Boolean,
     ) {
         if (existed) {
-            db.worldEventsQueries.update(
-                home_series_id = value.homeSeriesId,
-                home_book_id = value.homeBookId,
-                book_id = value.bookId,
-                position_ms = value.positionMs,
-                type = value.type.storageName(),
-                text = value.text,
-                detail = value.detail,
-                subject_entity_id = value.subjectEntityId,
-                object_entity_id = value.objectEntityId,
-                updated_by = value.updatedBy,
-                updated_at = now,
-                revision = rev,
-                client_op_id = clientOpId,
-                id = value.id,
-            )
+            val _ =
+                db.worldEventsQueries.update(
+                    home_series_id = value.homeSeriesId,
+                    home_book_id = value.homeBookId,
+                    book_id = value.bookId,
+                    position_ms = value.positionMs,
+                    type = value.type.storageName(),
+                    text = value.text,
+                    detail = value.detail,
+                    subject_entity_id = value.subjectEntityId,
+                    object_entity_id = value.objectEntityId,
+                    updated_by = value.updatedBy,
+                    updated_at = now,
+                    revision = rev,
+                    client_op_id = clientOpId,
+                    id = value.id,
+                )
         } else {
-            db.worldEventsQueries.insert(
-                id = value.id,
-                home_series_id = value.homeSeriesId,
-                home_book_id = value.homeBookId,
-                book_id = value.bookId,
-                position_ms = value.positionMs,
-                type = value.type.storageName(),
-                text = value.text,
-                detail = value.detail,
-                subject_entity_id = value.subjectEntityId,
-                object_entity_id = value.objectEntityId,
-                created_by = value.createdBy,
-                updated_by = value.updatedBy,
-                created_at = now,
-                updated_at = now,
-                revision = rev,
-                client_op_id = clientOpId,
-            )
+            val _ =
+                db.worldEventsQueries.insert(
+                    id = value.id,
+                    home_series_id = value.homeSeriesId,
+                    home_book_id = value.homeBookId,
+                    book_id = value.bookId,
+                    position_ms = value.positionMs,
+                    type = value.type.storageName(),
+                    text = value.text,
+                    detail = value.detail,
+                    subject_entity_id = value.subjectEntityId,
+                    object_entity_id = value.objectEntityId,
+                    created_by = value.createdBy,
+                    updated_by = value.updatedBy,
+                    created_at = now,
+                    updated_at = now,
+                    revision = rev,
+                    client_op_id = clientOpId,
+                )
         }
-        db.worldEventMentionsQueries.deleteForEvent(value.id)
+        val _ = db.worldEventMentionsQueries.deleteForEvent(value.id)
         integrity.mentionIds(value).forEach { entityId ->
-            db.worldEventMentionsQueries.insert(event_id = value.id, entity_id = entityId)
+            val _ = db.worldEventMentionsQueries.insert(event_id = value.id, entity_id = entityId)
         }
     }
 
@@ -331,6 +333,7 @@ class WorldEventRepository(
     // A cheap read-only check runs before that, so a book no event touches burns no revision.
 
     /** Tombstones every live event homed on or anchored to [bookId] (DELETE, no actor). Returns how many. */
+    @IgnorableReturnValue
     suspend fun softDeleteAllForBook(bookId: String): Int {
         if (!suspendTransaction(
                 db,
@@ -359,6 +362,7 @@ class WorldEventRepository(
      * Revives the events of [bookIds] that a book removal tombstoned (REVERT, no actor): exactly those whose
      * newest history row is the cascade's actorless DELETE, so an event someone deleted by hand stays deleted.
      */
+    @IgnorableReturnValue
     suspend fun reviveAllForBooks(bookIds: List<String>): Int {
         if (bookIds.isEmpty()) return 0
         if (suspendTransaction(db) { cascadeDeletedFor(bookIds) }.isEmpty()) return 0
@@ -391,17 +395,21 @@ class WorldEventRepository(
     /**
      * Records [source]'s live events against [receiptId], then re-homes each to [target] (UPDATE, no actor: a
      * cascade of the series merge). Anchors stay — the books moved with the merge. Call after the entities
-     * re-home, so mentions recompute against entities already in [target]. Returns how many moved.
+     * re-home, so mentions recompute against entities already in [target].
      */
     suspend fun rehomeForSeriesMerge(
         receiptId: String,
         source: SeriesId,
         target: SeriesId,
-    ): Int {
+    ) {
         val ctx = writeContext()
-        return suspendTransaction(db) {
+        suspendTransaction(db) {
             val lease = RevisionLease(nextRevision())
-            db.seriesMergeReceiptsQueries.snapshotSourceWorldEvents(receipt_id = receiptId, source_id = source.value)
+            val _ =
+                db.seriesMergeReceiptsQueries.snapshotSourceWorldEvents(
+                    receipt_id = receiptId,
+                    source_id = source.value,
+                )
             val moving = db.seriesMergeReceiptsQueries.selectReceiptWorldEventIds(receiptId).executeAsList()
             moving.forEach { id ->
                 val before = checkNotNull(readPayload(id))
@@ -414,7 +422,6 @@ class WorldEventRepository(
                     revision = lease.take(),
                 )
             }
-            moving.size
         }
     }
 
@@ -433,7 +440,7 @@ class WorldEventRepository(
          * Moves [receiptId]'s events that are still live under [target] back to [source] (UPDATE, no actor), each in
          * its current state. An event created under [target] since the merge is not on the receipt, so it stays.
          * Mentions recompute against [source]'s world on the way back. Call inside [transaction], after the
-         * entities' and the books' restore. Returns how many moved back.
+         * entities' and the books' restore.
          *
          * An edit made during the merge may have tied an event to the target's world, so each goes home only
          * where it is still whole: one whose subject or object is no longer an entity of [source] stays with
@@ -446,7 +453,7 @@ class WorldEventRepository(
             receiptId: String,
             source: SeriesId,
             target: SeriesId,
-        ): Int =
+        ) {
             with(transaction) {
                 val lease = RevisionLease(nextRevision())
                 val returning =
@@ -454,10 +461,8 @@ class WorldEventRepository(
                         .selectReceiptWorldEventIds(receiptId)
                         .executeAsList()
                         .mapNotNull { id -> liveOrNull(id)?.takeIf { it.homeSeriesId == target.value } }
-                var movedHome = 0
                 returning.forEach { before ->
                     val after = settledAfterUndo(before, source = source, target = target)
-                    if (after.homeSeriesId == source.value) movedHome++
                     if (after != before) {
                         rewrite(
                             before = before,
@@ -469,8 +474,8 @@ class WorldEventRepository(
                         )
                     }
                 }
-                movedHome
             }
+        }
 
         /** [event] as it should stand after the undo: home in [source] if its participants are, its anchor kept if valid. */
         private fun settledAfterUndo(
@@ -630,6 +635,7 @@ class WorldEventRepository(
      * Writes [after] over [before] (null on create), records [op], mirrors the frame; returns the recorded entry.
      * [revision] is one the caller already took, or null to take a fresh one.
      */
+    @IgnorableReturnValue
     private fun TransactionWithReturn<*>.rewrite(
         before: WorldEventSyncPayload?,
         after: WorldEventSyncPayload,
@@ -655,6 +661,7 @@ class WorldEventRepository(
      * Tombstones [before], drops its mentions, records [op] with the tombstone as `after`; returns the entry.
      * [revision] is one the caller already took, or null to take a fresh one.
      */
+    @IgnorableReturnValue
     private fun TransactionWithReturn<*>.tombstone(
         before: WorldEventSyncPayload,
         op: StoryWorldOp,
@@ -666,7 +673,7 @@ class WorldEventRepository(
             checkNotNull(softDeleteInOpenTransaction(WorldEventId(before.id), ctx.suppressed, revision = revision)) {
                 "world event ${before.id} vanished mid-transaction"
             }
-        db.worldEventMentionsQueries.deleteForEvent(before.id)
+        val _ = db.worldEventMentionsQueries.deleteForEvent(before.id)
         if (!ctx.suppressed) captureAfterCommit(ctx.capture, event)
         return history.record(
             eventId = before.id,

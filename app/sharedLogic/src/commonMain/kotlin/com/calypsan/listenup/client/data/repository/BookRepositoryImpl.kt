@@ -1,10 +1,11 @@
 package com.calypsan.listenup.client.data.repository
 
-import com.calypsan.listenup.client.domain.model.BookMatchRecord
 import com.calypsan.listenup.api.BookService
 import com.calypsan.listenup.api.result.AppResult
-import com.calypsan.listenup.core.BookId
-import com.calypsan.listenup.core.IODispatcher
+import com.calypsan.listenup.api.result.onFailure
+import com.calypsan.listenup.api.sync.BookSyncPayload
+import com.calypsan.listenup.client.core.formatSeriesSequence
+import com.calypsan.listenup.client.core.isFirstInSeries
 import com.calypsan.listenup.client.core.suspendRunCatching
 import com.calypsan.listenup.client.data.local.db.AudioFileDao
 import com.calypsan.listenup.client.data.local.db.AudioFileEntity
@@ -20,13 +21,11 @@ import com.calypsan.listenup.client.data.local.db.toAudioFile
 import com.calypsan.listenup.client.data.local.db.toDetail
 import com.calypsan.listenup.client.data.local.db.toListItem
 import com.calypsan.listenup.client.data.remote.RpcChannel
-import com.calypsan.listenup.client.core.formatSeriesSequence
-import com.calypsan.listenup.client.core.isFirstInSeries
 import com.calypsan.listenup.client.data.repository.common.QueryUtils
-import com.calypsan.listenup.api.sync.BookSyncPayload
 import com.calypsan.listenup.client.data.sync.SyncDomainHandler
 import com.calypsan.listenup.client.domain.model.BookDetail
 import com.calypsan.listenup.client.domain.model.BookListItem
+import com.calypsan.listenup.client.domain.model.BookMatchRecord
 import com.calypsan.listenup.client.domain.model.Chapter
 import com.calypsan.listenup.client.domain.model.TierLabels
 import com.calypsan.listenup.client.domain.repository.DiscoveryBook
@@ -36,7 +35,10 @@ import com.calypsan.listenup.client.domain.repository.ImageStorage
 import com.calypsan.listenup.client.domain.repository.MoodRepository
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import com.calypsan.listenup.client.domain.repository.TagRepository
+import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.IODispatcher
 import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
@@ -46,7 +48,6 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
-import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Cohesive bundle of the Flow sources joined into a book's detail view by
@@ -341,7 +342,11 @@ internal class BookRepositoryImpl(
                 // flow and kill the screen's collector. Swallow-and-log; the observer keeps emitting
                 // null. Cooperative cancellation still propagates.
                 try {
-                    bookSyncDomainHandler.onCatchUpItem(result.data, isTombstone = false)
+                    bookSyncDomainHandler.onCatchUpItem(result.data, isTombstone = false).onFailure { error ->
+                        logger.warn {
+                            "On-demand getBook write-through failed for $bookId (${error.code}) — leaving cache miss"
+                        }
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Throwable) {

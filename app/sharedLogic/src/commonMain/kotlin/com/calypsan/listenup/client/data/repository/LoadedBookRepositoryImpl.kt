@@ -57,6 +57,8 @@ internal class LoadedBookRepositoryImpl(
     private val persisted = MutableStateFlow<Persisted>(Persisted.Unread)
     private val readLock = Mutex()
 
+    /** Reads the persisted id once; callers that only need the read to have happened drop the id. */
+    @IgnorableReturnValue
     private suspend fun ensureRead(): BookId? {
         (persisted.value as? Persisted.Read)?.let { return it.bookId }
         return readLock.withLock {

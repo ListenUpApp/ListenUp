@@ -1,9 +1,9 @@
 package com.calypsan.listenup.client.data.repository
 
+import com.calypsan.listenup.api.error.DownloadError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.getOrElse
-import com.calypsan.listenup.core.BookId
-import com.calypsan.listenup.api.error.DownloadError
+import com.calypsan.listenup.api.result.onFailure
 import com.calypsan.listenup.client.core.TypedAppErrorException
 import com.calypsan.listenup.client.core.pullCatching
 import com.calypsan.listenup.client.core.suspendRunCatching
@@ -16,8 +16,9 @@ import com.calypsan.listenup.client.data.local.db.MAX_DOWNLOAD_RETRIES
 import com.calypsan.listenup.client.data.local.db.PassThroughTransactionRunner
 import com.calypsan.listenup.client.data.local.db.TransactionRunner
 import com.calypsan.listenup.client.domain.model.BookDownloadStatus
-import com.calypsan.listenup.client.domain.model.DownloadFailureReason
+import com.calypsan.listenup.client.domain.model.BookListItem
 import com.calypsan.listenup.client.domain.model.Download
+import com.calypsan.listenup.client.domain.model.DownloadFailureReason
 import com.calypsan.listenup.client.domain.model.DownloadOutcome
 import com.calypsan.listenup.client.domain.model.DownloadPauseReason
 import com.calypsan.listenup.client.domain.model.DownloadStatus
@@ -26,7 +27,7 @@ import com.calypsan.listenup.client.domain.model.InProgressBookSummary
 import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.DownloadRepository
 import com.calypsan.listenup.client.download.DownloadEnqueuer
-import com.calypsan.listenup.client.domain.model.BookListItem
+import com.calypsan.listenup.core.BookId
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -315,7 +316,9 @@ internal class DownloadRepositoryImpl(
             // the primary recovery path; this method exists for parity. Phase E may consolidate.
             val incomplete = downloadDao.getIncomplete()
             for (row in incomplete) {
-                enqueuer.enqueue(row)
+                enqueuer.enqueue(row).onFailure { error ->
+                    logger.warn { "Could not re-enqueue the download of ${row.audioFileId} (${error.code})" }
+                }
             }
         }
 

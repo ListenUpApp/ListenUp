@@ -285,8 +285,8 @@ internal class GenreServiceImpl(
         val affectedBookIds =
             suspendTransaction(sqlDb) {
                 val ids = sqlDb.bookGenresQueries.bookIdsForGenre(id.value).executeAsList()
-                sqlDb.bookGenresQueries.deleteAllForGenre(id.value)
-                sqlDb.genreAliasesQueries.removeAllForGenre(id.value)
+                val _ = sqlDb.bookGenresQueries.deleteAllForGenre(id.value)
+                val _ = sqlDb.genreAliasesQueries.removeAllForGenre(id.value)
                 ids
             }
 
@@ -346,9 +346,13 @@ internal class GenreServiceImpl(
                 // The receipt snapshots the links and aliases this transaction is about to rewrite.
                 mergeReceipts.record(source, target, mergedBy)
                 val ids = sqlDb.bookGenresQueries.bookIdsForGenre(source.value).executeAsList()
-                sqlDb.bookGenresQueries.relinkGenreCopy(to_id = target.value, from_id = source.value)
-                sqlDb.bookGenresQueries.deleteAllForGenre(source.value)
-                sqlDb.genreAliasesQueries.repointAliases(to_genre_id = target.value, from_genre_id = source.value)
+                val _ = sqlDb.bookGenresQueries.relinkGenreCopy(to_id = target.value, from_id = source.value)
+                val _ = sqlDb.bookGenresQueries.deleteAllForGenre(source.value)
+                val _ =
+                    sqlDb.genreAliasesQueries.repointAliases(
+                        to_genre_id = target.value,
+                        from_genre_id = source.value,
+                    )
                 ids
             }
 
@@ -486,14 +490,15 @@ internal class GenreServiceImpl(
         val subtreeIds =
             suspendTransaction(sqlDb) {
                 val ids = sqlDb.genresQueries.descendantIds(plan.oldPathPrefix).executeAsList()
-                sqlDb.genresQueries.rewritePathPrefix(
-                    new_prefix = plan.newPathPrefix,
-                    // substr_from = oldPrefix.length + 1; CAST to INTEGER at eval time (see Genres.sq).
-                    substr_from = (plan.oldPathPrefix.length + 1).toString(),
-                    depth_delta = plan.depthDelta.toLong(),
-                    old_prefix = plan.oldPathPrefix,
-                )
-                sqlDb.genresQueries.updateParentId(parent_id = plan.newParentId?.value, id = plan.movedId.value)
+                val _ =
+                    sqlDb.genresQueries.rewritePathPrefix(
+                        new_prefix = plan.newPathPrefix,
+                        // substr_from = oldPrefix.length + 1; CAST to INTEGER at eval time (see Genres.sq).
+                        substr_from = (plan.oldPathPrefix.length + 1).toString(),
+                        depth_delta = plan.depthDelta.toLong(),
+                        old_prefix = plan.oldPathPrefix,
+                    )
+                val _ = sqlDb.genresQueries.updateParentId(parent_id = plan.newParentId?.value, id = plan.movedId.value)
                 ids
             }
         for (gid in subtreeIds) {

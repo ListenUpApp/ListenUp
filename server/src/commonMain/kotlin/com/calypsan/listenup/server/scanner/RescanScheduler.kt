@@ -26,6 +26,7 @@ internal class RescanScheduler(
     private val libraryId: suspend () -> LibraryId?,
     private val rescan: suspend (LibraryId) -> Unit,
 ) {
+    @IgnorableReturnValue
     fun start(): Job? {
         if (interval <= Duration.ZERO) {
             logger.info { "periodic rescan disabled (interval <= 0)" }

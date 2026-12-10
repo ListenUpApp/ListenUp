@@ -157,7 +157,7 @@ internal class TagServiceImpl(
 
         // softDelete is idempotent via the substrate — returns Failure(NotFound) if
         // already tombstoned, which we treat as success (caller's intent is satisfied).
-        bookTagRepository.softDelete(bookId = bookId.value, tagId = tagId.value)
+        val _ = bookTagRepository.softDelete(bookId = bookId.value, tagId = tagId.value)
         return AppResult.Success(Unit)
     }
 
@@ -191,7 +191,7 @@ internal class TagServiceImpl(
         // single-engine writes never contend for the lone SQLite write lock — matching the
         // GenreServiceImpl / ContributorServiceImpl cutover shape.
         bookTagRepository.softDeleteAllForTag(tagId.value)
-        tagRepository.softDelete(tagId.value)
+        val _ = tagRepository.softDelete(tagId.value)
 
         return AppResult.Success(Unit)
     }

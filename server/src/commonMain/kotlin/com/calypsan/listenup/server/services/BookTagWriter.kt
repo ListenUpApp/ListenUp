@@ -82,19 +82,20 @@ internal class BookTagWriter(
                 .toSet()
         val now = clock.now().toEpochMilliseconds()
         for (tagId in currentTagIds - targetTagIds) {
-            bookTagRepository.softDelete(bookId.value, tagId, clientOpId = null)
+            val _ = bookTagRepository.softDelete(bookId.value, tagId, clientOpId = null)
         }
         for (tagId in targetTagIds - currentTagIds) {
-            bookTagRepository.upsert(
-                BookTagSyncPayload(
-                    id = Uuid.random().toString(),
-                    bookId = bookId.value,
-                    tagId = tagId,
-                    createdAt = now,
-                    revision = 0L,
-                    deletedAt = null,
-                ),
-            )
+            val _ =
+                bookTagRepository.upsert(
+                    BookTagSyncPayload(
+                        id = Uuid.random().toString(),
+                        bookId = bookId.value,
+                        tagId = tagId,
+                        createdAt = now,
+                        revision = 0L,
+                        deletedAt = null,
+                    ),
+                )
         }
     }
 
@@ -119,16 +120,17 @@ internal class BookTagWriter(
         val tagId = resolveTagId(name) ?: return
 
         val now = clock.now().toEpochMilliseconds()
-        bookTagRepository.upsert(
-            BookTagSyncPayload(
-                id = Uuid.random().toString(),
-                bookId = bookId.value,
-                tagId = tagId,
-                createdAt = now,
-                revision = 0L,
-                deletedAt = null,
-            ),
-        )
+        val _ =
+            bookTagRepository.upsert(
+                BookTagSyncPayload(
+                    id = Uuid.random().toString(),
+                    bookId = bookId.value,
+                    tagId = tagId,
+                    createdAt = now,
+                    revision = 0L,
+                    deletedAt = null,
+                ),
+            )
     }
 
     /**

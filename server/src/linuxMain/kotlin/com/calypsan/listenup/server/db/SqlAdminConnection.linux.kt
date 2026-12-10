@@ -106,7 +106,7 @@ private class Sqlite3AdminConnection(
             return result
         } catch (e: Throwable) {
             // Best-effort rollback; the original exception is rethrown below.
-            runCatching { execute("ROLLBACK") }.getOrNull()
+            val _ = runCatching { execute("ROLLBACK") }
             throw e
         }
     }

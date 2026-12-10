@@ -1,6 +1,5 @@
 package com.calypsan.listenup.client.domain.usecase.auth
 
-import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.onFailure
 import com.calypsan.listenup.client.data.remote.RpcCacheInvalidator
 import com.calypsan.listenup.client.domain.repository.AuthRepository
@@ -36,7 +35,7 @@ open class LogoutUseCase(
     private val playbackStateProvider: PlaybackStateProvider,
     private val playerSession: PlayerSession? = null,
 ) {
-    open suspend operator fun invoke(): AppResult<Unit> {
+    open suspend operator fun invoke() {
         if (authSession.isAuthenticated()) {
             authRepository
                 .logout()
@@ -47,13 +46,11 @@ open class LogoutUseCase(
 
         clearLocalState()
         logger.info { "Local logout completed" }
-        return AppResult.Success(Unit)
     }
 
-    open suspend fun logoutLocally(): AppResult<Unit> {
+    open suspend fun logoutLocally() {
         clearLocalState()
         logger.info { "Local-only logout completed" }
-        return AppResult.Success(Unit)
     }
 
     /**

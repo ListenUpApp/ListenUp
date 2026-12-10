@@ -55,8 +55,7 @@ internal class CollectionAccessPolicy(
         val permission = if (isAdmin) SharePermission.Write else SharePermission.Read
         if (coll.ownerId == userId) return Decision(true, permission, true)
         if (isAdmin) return Decision(true, permission, false)
-        grantRepo.findActiveGrant(collectionId, userId)
-            ?: return Decision(false, SharePermission.Read, false)
+        if (grantRepo.findActiveGrant(collectionId, userId) == null) return Decision(false, SharePermission.Read, false)
         return Decision(true, permission, false)
     }
 

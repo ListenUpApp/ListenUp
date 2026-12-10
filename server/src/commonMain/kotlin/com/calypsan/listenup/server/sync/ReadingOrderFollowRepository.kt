@@ -113,28 +113,30 @@ class ReadingOrderFollowRepository(
         existed: Boolean,
     ) {
         if (existed) {
-            db.readingOrderFollowsQueries.update(
-                choice = value.choice.name,
-                reading_order_id = value.readingOrderId,
-                revision = rev,
-                updated_at = now,
-                deleted_at = null,
-                client_op_id = clientOpId,
-                id = value.id,
-            )
+            val _ =
+                db.readingOrderFollowsQueries.update(
+                    choice = value.choice.name,
+                    reading_order_id = value.readingOrderId,
+                    revision = rev,
+                    updated_at = now,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                    id = value.id,
+                )
         } else {
-            db.readingOrderFollowsQueries.insert(
-                id = value.id,
-                user_id = requireNotNull(userId) { "ReadingOrderFollowRepository.writePayload requires a userId" },
-                series_id = value.seriesId,
-                choice = value.choice.name,
-                reading_order_id = value.readingOrderId,
-                created_at = now,
-                updated_at = now,
-                revision = rev,
-                deleted_at = null,
-                client_op_id = clientOpId,
-            )
+            val _ =
+                db.readingOrderFollowsQueries.insert(
+                    id = value.id,
+                    user_id = requireNotNull(userId) { "ReadingOrderFollowRepository.writePayload requires a userId" },
+                    series_id = value.seriesId,
+                    choice = value.choice.name,
+                    reading_order_id = value.readingOrderId,
+                    created_at = now,
+                    updated_at = now,
+                    revision = rev,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                )
         }
     }
 
@@ -150,15 +152,14 @@ class ReadingOrderFollowRepository(
     internal fun TransactionWithReturn<*>.tombstoneFollowsOf(
         orderId: String,
         suppressed: Boolean,
-    ): Int {
+    ) {
         val followers =
             db.readingOrderFollowsQueries
                 .selectLiveFollowersOfOrder(orderId) { id, userId -> ReadingOrderFollower(id, userId) }
                 .executeAsList()
         for (follower in followers) {
-            softDeleteInOpenTransaction(follower.followId, suppressed, userId = follower.userId)
+            val _ = softDeleteInOpenTransaction(follower.followId, suppressed, userId = follower.userId)
         }
-        return followers.size
     }
 
     /** "<userId>:<seriesId>" — the deterministic follow id both sides compute. */

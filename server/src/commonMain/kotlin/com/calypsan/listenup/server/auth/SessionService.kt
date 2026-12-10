@@ -101,26 +101,27 @@ class SessionService(
         val sid = newSessionId()
         val familyId = newFamilyId()
         suspendTransaction(db) {
-            db.sessionsQueries.insert(
-                id = sid,
-                user_id = userId.value,
-                refresh_token_hash = hash,
-                family_id = familyId,
-                previous_hash = null,
-                label = label,
-                device_type = deviceInfo?.deviceType,
-                platform = deviceInfo?.platform,
-                platform_version = deviceInfo?.platformVersion,
-                client_name = deviceInfo?.clientName,
-                client_version = deviceInfo?.clientVersion,
-                device_name = deviceInfo?.deviceName,
-                device_model = deviceInfo?.deviceModel,
-                user_agent = userAgent,
-                created_at = now,
-                expires_at = expires,
-                last_used_at = now,
-                revoked_at = null,
-            )
+            val _ =
+                db.sessionsQueries.insert(
+                    id = sid,
+                    user_id = userId.value,
+                    refresh_token_hash = hash,
+                    family_id = familyId,
+                    previous_hash = null,
+                    label = label,
+                    device_type = deviceInfo?.deviceType,
+                    platform = deviceInfo?.platform,
+                    platform_version = deviceInfo?.platformVersion,
+                    client_name = deviceInfo?.clientName,
+                    client_version = deviceInfo?.clientVersion,
+                    device_name = deviceInfo?.deviceName,
+                    device_model = deviceInfo?.deviceModel,
+                    user_agent = userAgent,
+                    created_at = now,
+                    expires_at = expires,
+                    last_used_at = now,
+                    revoked_at = null,
+                )
         }
         return IssuedSession(SessionId(sid), RefreshToken(raw), expires)
     }
@@ -179,15 +180,16 @@ class SessionService(
                     .selectLiveByTokenHash(refresh_token_hash = incomingHash, now = now)
                     .executeAsOneOrNull()
             if (live != null) {
-                db.sessionsQueries.rotate(
-                    previous_hash = live.refresh_token_hash,
-                    refresh_token_hash = newHash,
-                    last_used_at = now,
-                    expires_at = newExpires,
-                    rotated_at = now,
-                    client_version = clientVersion,
-                    id = live.id,
-                )
+                val _ =
+                    db.sessionsQueries.rotate(
+                        previous_hash = live.refresh_token_hash,
+                        refresh_token_hash = newHash,
+                        last_used_at = now,
+                        expires_at = newExpires,
+                        rotated_at = now,
+                        client_version = clientVersion,
+                        id = live.id,
+                    )
                 return@suspendTransaction RotatedSession(
                     sessionId = SessionId(live.id),
                     userId = UserId(live.user_id),
@@ -228,15 +230,16 @@ class SessionService(
                     "Grace re-rotation for a lost-response retry: session=${replay.id}, " +
                         "${(now - replay.last_used_at).milliseconds.inWholeSeconds} s since last rotation"
                 }
-                db.sessionsQueries.rotate(
-                    previous_hash = incomingHash,
-                    refresh_token_hash = newHash,
-                    last_used_at = replay.last_used_at,
-                    expires_at = replay.expires_at,
-                    rotated_at = now,
-                    client_version = clientVersion,
-                    id = replay.id,
-                )
+                val _ =
+                    db.sessionsQueries.rotate(
+                        previous_hash = incomingHash,
+                        refresh_token_hash = newHash,
+                        last_used_at = replay.last_used_at,
+                        expires_at = replay.expires_at,
+                        rotated_at = now,
+                        client_version = clientVersion,
+                        id = replay.id,
+                    )
                 return@suspendTransaction RotatedSession(
                     sessionId = SessionId(replay.id),
                     userId = UserId(replay.user_id),
@@ -255,15 +258,16 @@ class SessionService(
                     "Lost-reply re-rotation: session=${replay.id}, " +
                         "${(now - replay.last_used_at).milliseconds.inWholeMinutes} min since last rotation, never confirmed"
                 }
-                db.sessionsQueries.rotate(
-                    previous_hash = incomingHash,
-                    refresh_token_hash = newHash,
-                    last_used_at = replay.last_used_at,
-                    expires_at = replay.expires_at,
-                    rotated_at = now,
-                    client_version = clientVersion,
-                    id = replay.id,
-                )
+                val _ =
+                    db.sessionsQueries.rotate(
+                        previous_hash = incomingHash,
+                        refresh_token_hash = newHash,
+                        last_used_at = replay.last_used_at,
+                        expires_at = replay.expires_at,
+                        rotated_at = now,
+                        client_version = clientVersion,
+                        id = replay.id,
+                    )
                 return@suspendTransaction RotatedSession(
                     sessionId = SessionId(replay.id),
                     userId = UserId(replay.user_id),
@@ -279,7 +283,7 @@ class SessionService(
                     "session=${replay.id}, family=${replay.family_id}, user=${replay.user_id}, " +
                     "${(now - replay.last_used_at).milliseconds.inWholeMinutes} min since last rotation"
             }
-            db.sessionsQueries.revokeFamily(revoked_at = now, family_id = replay.family_id)
+            val _ = db.sessionsQueries.revokeFamily(revoked_at = now, family_id = replay.family_id)
             null
         }
     }
@@ -289,20 +293,22 @@ class SessionService(
         ownerUserId: UserId,
     ) {
         suspendTransaction(db) {
-            db.sessionsQueries.revokeByIdForUser(
-                revoked_at = clock.now().toEpochMilliseconds(),
-                id = sessionId.value,
-                user_id = ownerUserId.value,
-            )
+            val _ =
+                db.sessionsQueries.revokeByIdForUser(
+                    revoked_at = clock.now().toEpochMilliseconds(),
+                    id = sessionId.value,
+                    user_id = ownerUserId.value,
+                )
         }
     }
 
     suspend fun revokeAll(userId: UserId) {
         suspendTransaction(db) {
-            db.sessionsQueries.revokeAllForUser(
-                revoked_at = clock.now().toEpochMilliseconds(),
-                user_id = userId.value,
-            )
+            val _ =
+                db.sessionsQueries.revokeAllForUser(
+                    revoked_at = clock.now().toEpochMilliseconds(),
+                    user_id = userId.value,
+                )
         }
     }
 
@@ -317,11 +323,12 @@ class SessionService(
         exceptSessionId: SessionId,
     ) {
         suspendTransaction(db) {
-            db.sessionsQueries.revokeAllForUserExcept(
-                revoked_at = clock.now().toEpochMilliseconds(),
-                user_id = userId.value,
-                except_id = exceptSessionId.value,
-            )
+            val _ =
+                db.sessionsQueries.revokeAllForUserExcept(
+                    revoked_at = clock.now().toEpochMilliseconds(),
+                    user_id = userId.value,
+                    except_id = exceptSessionId.value,
+                )
         }
     }
 
@@ -401,7 +408,7 @@ class SessionService(
     ) {
         try {
             suspendTransaction(db) {
-                db.sessionsQueries.confirmRotation(confirmed_at = now, id = id, rotated_at = rotatedAt)
+                val _ = db.sessionsQueries.confirmRotation(confirmed_at = now, id = id, rotated_at = rotatedAt)
             }
         } catch (e: CancellationException) {
             throw e
@@ -434,13 +441,13 @@ class SessionService(
      */
     suspend fun deleteExpired(beforeMs: Long): Int =
         suspendTransaction(db) {
-            db.sessionsQueries.deleteExpired(before_ms = beforeMs)
+            val _ = db.sessionsQueries.deleteExpired(before_ms = beforeMs)
             val removed =
                 db.sessionsQueries
                     .changes()
                     .executeAsOne()
                     .toInt()
-            db.pushTokensQueries.deleteOrphaned()
+            val _ = db.pushTokensQueries.deleteOrphaned()
             removed
         }
 

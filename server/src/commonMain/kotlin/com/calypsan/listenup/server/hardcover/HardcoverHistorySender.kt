@@ -89,13 +89,14 @@ class HardcoverHistorySender(
         val reads = sql.hardcoverHistoryQueries.selectUnsentHistory(userId, connection.connected_at).executeAsList()
         if (reads.isEmpty()) return SendResult.NOTHING_TO_SEND
         reads.forEach { sql.insertHistoryRow(userId, it.toHistoryRead(), at) }
-        sql.hardcoverHistoryQueries.upsertHistory(
-            user_id = userId,
-            hc_user_id = connection.hc_user_id,
-            state = HardcoverHistoryState.SENDING.name,
-            total_books = sql.hardcoverHistoryQueries.countBooksWithHistoryRows(userId).executeAsOne(),
-            updated_at = at,
-        )
+        val _ =
+            sql.hardcoverHistoryQueries.upsertHistory(
+                user_id = userId,
+                hc_user_id = connection.hc_user_id,
+                state = HardcoverHistoryState.SENDING.name,
+                total_books = sql.hardcoverHistoryQueries.countBooksWithHistoryRows(userId).executeAsOne(),
+                updated_at = at,
+            )
         return SendResult.QUEUED
     }
 

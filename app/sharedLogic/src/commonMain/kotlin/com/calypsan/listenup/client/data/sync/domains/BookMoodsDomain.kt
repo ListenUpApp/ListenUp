@@ -113,9 +113,6 @@ internal class BookMoodMirrorApply(
      * opaque wire id, never by `bookId`/`moodId`.
      */
     override suspend fun tombstoneFromItem(item: BookMoodSyncPayload) {
-        database.bookMoodDao().tombstoneBySyncId(
-            syncId = item.id,
-            deletedAt = item.deletedAt ?: item.createdAt,
-        )
+        tombstoneById(id = item.id, deletedAt = item.deletedAt ?: item.createdAt)
     }
 }

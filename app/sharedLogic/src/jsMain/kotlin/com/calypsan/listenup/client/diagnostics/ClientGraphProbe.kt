@@ -104,7 +104,8 @@ suspend fun probeBookDetailPresentation(
     val app = browserGraph(worker, dbName)
 
     return try {
-        app.koin.get<BookRepository>().ingestProbeBook()
+        val ingested = app.koin.get<BookRepository>().ingestProbeBook()
+        check(ingested is AppResult.Success) { "The probe book could not be written: $ingested" }
 
         val viewModel = app.koin.get<BookDetailViewModel>()
         viewModel.loadBook(PROBE_BOOK_ID)

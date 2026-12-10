@@ -632,7 +632,7 @@ private class FakeBookRatingDao : BookRatingDao {
     override suspend fun tombstoneBySyncId(
         syncId: String,
         deletedAt: Long,
-    ): Int = error("unused")
+    ) = error("unused")
 
     override suspend fun liveIds(): List<String> = error("unused")
 

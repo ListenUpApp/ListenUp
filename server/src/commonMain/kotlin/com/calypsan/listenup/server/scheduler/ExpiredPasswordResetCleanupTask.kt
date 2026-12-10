@@ -54,6 +54,7 @@ internal class ExpiredPasswordResetCleanupTask(
      * within [interval], in which case it waits out the remainder. A nightly-restarted server thus
      * sweeps once per [interval], never once per restart and never never.
      */
+    @IgnorableReturnValue
     fun start(scope: CoroutineScope): Job =
         scope.launch {
             delay(Random.nextLong(startJitter.inWholeMilliseconds + 1))
@@ -73,11 +74,12 @@ internal class ExpiredPasswordResetCleanupTask(
      * Delete every `password_reset_requests` row whose `expires_at` is more than [retention] in
      * the past. Returns the count of deleted rows. Testable without a running coroutine.
      */
+    @IgnorableReturnValue
     suspend fun runOnce(): Int {
         val cutoff = (clock.now() - retention).toEpochMilliseconds()
         val removed =
             suspendTransaction(db) {
-                db.passwordResetRequestsQueries.deleteExpiredBefore(cutoff)
+                val _ = db.passwordResetRequestsQueries.deleteExpiredBefore(cutoff)
                 db.passwordResetRequestsQueries
                     .changes()
                     .executeAsOne()

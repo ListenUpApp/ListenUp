@@ -52,7 +52,7 @@ internal fun ListenUpDatabase.forgetPulledReadsOf(
     userId: String,
     bookId: String,
 ) {
-    bookReadsQueries.deletePulledForUserBook(userId, bookId)
+    val _ = bookReadsQueries.deletePulledForUserBook(userId, bookId)
 }
 
 /** Whether any of [userId]'s Hardcover reads of [bookId] are mirrored here, inside the caller's transaction. */
@@ -91,7 +91,7 @@ class HardcoverPullStore(
     ) {
         suspendTransaction(
             sql,
-        ) { sql.hardcoverConnectionsQueries.startFullPull(full_pull_started_at = at, user_id = userId) }
+        ) { val _ = sql.hardcoverConnectionsQueries.startFullPull(full_pull_started_at = at, user_id = userId) }
     }
 
     /**
@@ -111,45 +111,49 @@ class HardcoverPullStore(
             val links = sql.hardcoverBookLinksQueries
             books.forEach { book ->
                 book.newLink?.let { match ->
-                    links.insertAutomatic(
-                        user_id = userId,
-                        book_id = book.bookId,
-                        hc_book_id = match.hcBookId,
-                        hc_edition_id = match.hcEditionId,
-                        match_method = match.method.name,
-                        match_state = "LINKED",
-                        updated_at = now,
-                    )
+                    val _ =
+                        links.insertAutomatic(
+                            user_id = userId,
+                            book_id = book.bookId,
+                            hc_book_id = match.hcBookId,
+                            hc_edition_id = match.hcEditionId,
+                            match_method = match.method.name,
+                            match_state = "LINKED",
+                            updated_at = now,
+                        )
                 }
-                links.markPullSeen(pull_seen_at = seenAt, user_id = userId, book_id = book.bookId)
+                val _ = links.markPullSeen(pull_seen_at = seenAt, user_id = userId, book_id = book.bookId)
                 val keep = book.reads.map { it.hcReadId }
                 if (keep.isEmpty()) {
-                    reads.deletePulledForUserBook(userId, book.bookId)
+                    val _ = reads.deletePulledForUserBook(userId, book.bookId)
                 } else {
-                    reads.deletePulledForUserBookExcept(userId, book.bookId, keep)
+                    val _ = reads.deletePulledForUserBookExcept(userId, book.bookId, keep)
                 }
                 book.reads.forEach { read ->
-                    reads.insertPulled(
-                        id = pulledReadRowId(userId, read.hcReadId),
-                        user_id = userId,
-                        book_id = book.bookId,
-                        finished_at = read.finishedAt,
-                        created_at = now,
-                        hc_read_id = read.hcReadId,
-                    )
-                    reads.updatePulled(
-                        book_id = book.bookId,
-                        finished_at = read.finishedAt,
-                        user_id = userId,
-                        hc_read_id = read.hcReadId,
-                    )
+                    val _ =
+                        reads.insertPulled(
+                            id = pulledReadRowId(userId, read.hcReadId),
+                            user_id = userId,
+                            book_id = book.bookId,
+                            finished_at = read.finishedAt,
+                            created_at = now,
+                            hc_read_id = read.hcReadId,
+                        )
+                    val _ =
+                        reads.updatePulled(
+                            book_id = book.bookId,
+                            finished_at = read.finishedAt,
+                            user_id = userId,
+                            hc_read_id = read.hcReadId,
+                        )
                 }
             }
-            sql.hardcoverConnectionsQueries.updatePullCursor(
-                pull_cursor = cursor,
-                pull_cursor_id = cursorId,
-                user_id = userId,
-            )
+            val _ =
+                sql.hardcoverConnectionsQueries.updatePullCursor(
+                    pull_cursor = cursor,
+                    pull_cursor_id = cursorId,
+                    user_id = userId,
+                )
         }
     }
 
@@ -163,14 +167,14 @@ class HardcoverPullStore(
         at: Long,
     ) {
         suspendTransaction(sql) {
-            sql.bookReadsQueries.deletePulledNotSeenSince(user_id = userId, since = startedAt)
-            sql.hardcoverConnectionsQueries.finishFullPull(last_full_pull_at = at, user_id = userId)
+            val _ = sql.bookReadsQueries.deletePulledNotSeenSince(user_id = userId, since = startedAt)
+            val _ = sql.hardcoverConnectionsQueries.finishFullPull(last_full_pull_at = at, user_id = userId)
         }
     }
 
     /** The next pull re-reads the whole shelf. */
     suspend fun requestFullPull(userId: String) {
-        suspendTransaction(sql) { sql.hardcoverConnectionsQueries.requestFullPull(userId) }
+        suspendTransaction(sql) { val _ = sql.hardcoverConnectionsQueries.requestFullPull(userId) }
     }
 
     /** [bookId]'s match changed: the reads pulled through the old match no longer belong to it. */

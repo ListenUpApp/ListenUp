@@ -208,19 +208,20 @@ class BookRatingRepository(
                     ).value
             requireSingleRatingRowUpdated(rowsChanged, value.bookId, value.userId)
         } else {
-            db.bookRatingsQueries.insert(
-                id = idAsString(BookRatingId(value.bookId, value.userId, value.id)),
-                book_id = value.bookId,
-                user_id = value.userId,
-                half_stars = value.halfStars.toLong(),
-                note = value.note,
-                rated_at = now,
-                created_at = now,
-                updated_at = now,
-                revision = rev,
-                client_op_id = clientOpId,
-                source = value.source.column(),
-            )
+            val _ =
+                db.bookRatingsQueries.insert(
+                    id = idAsString(BookRatingId(value.bookId, value.userId, value.id)),
+                    book_id = value.bookId,
+                    user_id = value.userId,
+                    half_stars = value.halfStars.toLong(),
+                    note = value.note,
+                    rated_at = now,
+                    created_at = now,
+                    updated_at = now,
+                    revision = rev,
+                    client_op_id = clientOpId,
+                    source = value.source.column(),
+                )
         }
     }
 
@@ -275,13 +276,14 @@ class BookRatingRepository(
             for (id in live) {
                 val rev = nextRevision()
                 val now = clock.now().toEpochMilliseconds()
-                db.bookRatingsQueries.softDeleteById(
-                    revision = rev,
-                    updated_at = now,
-                    deleted_at = now,
-                    client_op_id = null,
-                    id = id,
-                )
+                val _ =
+                    db.bookRatingsQueries.softDeleteById(
+                        revision = rev,
+                        updated_at = now,
+                        deleted_at = now,
+                        client_op_id = null,
+                        id = id,
+                    )
                 emitAfterCommit(event = SyncEvent.Deleted(id = id, revision = rev, occurredAt = now, clientOpId = null))
             }
             live.size

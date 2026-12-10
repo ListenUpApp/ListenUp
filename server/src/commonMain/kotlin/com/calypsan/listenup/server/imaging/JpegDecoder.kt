@@ -41,7 +41,7 @@ internal fun decodeJpeg(
 
         allocateCoefficients(frame)
         for (scan in segments.scans) {
-            decodeScan(bytes, segments, scan) ?: return null
+            val _ = decodeScan(bytes, segments, scan) ?: return null
         }
         reconstruct(segments, reduction)
     } catch (_: Exception) {
@@ -94,23 +94,25 @@ private fun decodeScan(
             sinceRestart++
 
             if (singleComponent) {
-                decodeBlock(
-                    reader = reader,
-                    segments = segments,
-                    scan = scan,
-                    component = components[0],
-                    blockRow = row,
-                    blockColumn = column,
-                ) ?: return null
+                val _ =
+                    decodeBlock(
+                        reader = reader,
+                        segments = segments,
+                        scan = scan,
+                        component = components[0],
+                        blockRow = row,
+                        blockColumn = column,
+                    ) ?: return null
             } else {
-                decodeMcu(
-                    reader = reader,
-                    segments = segments,
-                    scan = scan,
-                    components = components,
-                    mcuRow = row,
-                    mcuColumn = column,
-                ) ?: return null
+                val _ =
+                    decodeMcu(
+                        reader = reader,
+                        segments = segments,
+                        scan = scan,
+                        components = components,
+                        mcuRow = row,
+                        mcuColumn = column,
+                    ) ?: return null
             }
         }
     }
@@ -135,14 +137,15 @@ private fun decodeMcu(
             for (h in 0 until component.horizontalSampling) {
                 val blockRow = mcuRow * component.verticalSampling + v
                 val blockColumn = mcuColumn * component.horizontalSampling + h
-                decodeBlock(
-                    reader = reader,
-                    segments = segments,
-                    scan = scan,
-                    component = component,
-                    blockRow = blockRow,
-                    blockColumn = blockColumn,
-                ) ?: return null
+                val _ =
+                    decodeBlock(
+                        reader = reader,
+                        segments = segments,
+                        scan = scan,
+                        component = component,
+                        blockRow = blockRow,
+                        blockColumn = blockColumn,
+                    ) ?: return null
             }
         }
     }

@@ -126,10 +126,6 @@ internal class BookTagMirrorApply(
      * opaque wire id, never by `bookId`/`tagId`.
      */
     override suspend fun tombstoneFromItem(item: BookTagSyncPayload) {
-        database.bookTagDao().tombstoneBySyncId(
-            syncId = item.id,
-            deletedAt = item.deletedAt ?: item.createdAt,
-            revision = item.revision,
-        )
+        tombstoneById(id = item.id, deletedAt = item.deletedAt ?: item.createdAt, revision = item.revision)
     }
 }

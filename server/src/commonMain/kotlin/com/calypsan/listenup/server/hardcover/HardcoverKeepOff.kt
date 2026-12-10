@@ -94,8 +94,8 @@ class HardcoverKeepOff(
     ): Boolean {
         val at = clock.now().toEpochMilliseconds()
         return suspendTransaction(sql) {
-            sql.hardcoverBookExclusionsQueries.insertExclusion(user_id = userId, book_id = bookId, excluded_at = at)
-            sql.hardcoverOutboxQueries.deleteForBook(user_id = userId, book_id = bookId)
+            val _ = sql.hardcoverBookExclusionsQueries.insertExclusion(user_id = userId, book_id = bookId, excluded_at = at)
+            val _ = sql.hardcoverOutboxQueries.deleteForBook(user_id = userId, book_id = bookId)
             sql.hasPulledReadsOf(userId, bookId).also { sql.forgetPulledReadsOf(userId, bookId) }
         }
     }
@@ -110,7 +110,7 @@ class HardcoverKeepOff(
             gate.withUser(userId) {
                 suspendTransaction<Int?>(sql) {
                     sql.hardcoverBookExclusionsQueries.selectExclusion(userId, bookId).executeAsOneOrNull()?.let { excludedAt ->
-                        sql.hardcoverBookExclusionsQueries.deleteExclusion(userId, bookId)
+                        val _ = sql.hardcoverBookExclusionsQueries.deleteExclusion(userId, bookId)
                         if (connected) {
                             sql.queueCatchUp(userId = userId, bookId = bookId, since = excludedAt, at = at)
                         } else {

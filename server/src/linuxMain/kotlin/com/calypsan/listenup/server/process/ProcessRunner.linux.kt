@@ -291,7 +291,7 @@ actual class ProcessRunner {
                 -1 -> {
                     log.error { "fork() failed (errno $errno) spawning a pipeline stage" }
                     pids.forEach { killTree(it) }
-                    pids.forEach { reapOne(it) }
+                    pids.forEach { val _ = reapOne(it) }
                     return null
                 }
 

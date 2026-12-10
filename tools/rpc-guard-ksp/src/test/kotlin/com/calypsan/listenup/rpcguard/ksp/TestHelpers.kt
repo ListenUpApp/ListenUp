@@ -20,6 +20,9 @@ internal fun compile(vararg sources: SourceFile): JvmCompilationResult =
                 symbolProcessorProviders += RpcGuardSymbolProcessorProvider()
             }
             inheritClassPath = true
+            // The inherited :contract classes use pre-release language features (companion blocks,
+            // full value classes), which a compiler refuses to read without this flag.
+            kotlincArguments = kotlincArguments + "-Xskip-prerelease-check"
         }.compile()
 
 /**

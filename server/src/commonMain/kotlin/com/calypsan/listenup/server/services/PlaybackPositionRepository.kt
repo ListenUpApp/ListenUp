@@ -84,7 +84,8 @@ class PlaybackPositionRepository(
             cascade = cascade,
             findByBookIds = ::findByBookIds,
             upsertInOpenTransaction = { value, suppressed, userId ->
-                upsertInOpenTransaction(value = value, suppressed = suppressed, clientOpId = null, userId = userId)
+                val _ =
+                    upsertInOpenTransaction(value = value, suppressed = suppressed, clientOpId = null, userId = userId)
             },
         )
 
@@ -176,48 +177,50 @@ class PlaybackPositionRepository(
     ) {
         requireNotNull(userId) { "PlaybackPositionRepository.writePayload requires a userId" }
         if (existed) {
-            db.playbackPositionsQueries.update(
-                position_ms = value.positionMs,
-                last_played_at = value.lastPlayedAt,
-                finished = value.finished.toDbLong(),
-                playback_speed = value.playbackSpeed.toDouble(),
-                volume_boost_db = value.volumeBoostDb.toDouble(),
-                measured_gain_db = value.measuredGainDb?.toDouble(),
-                finished_at = value.finishedAt,
-                has_custom_speed = value.hasCustomSpeed.toDbLong(),
-                has_custom_boost = value.hasCustomBoost.toDbLong(),
-                current_chapter_id = value.currentChapterId,
-                revision = rev,
-                updated_at = now,
-                deleted_at = null,
-                client_op_id = clientOpId,
-                id = value.id,
-            )
+            val _ =
+                db.playbackPositionsQueries.update(
+                    position_ms = value.positionMs,
+                    last_played_at = value.lastPlayedAt,
+                    finished = value.finished.toDbLong(),
+                    playback_speed = value.playbackSpeed.toDouble(),
+                    volume_boost_db = value.volumeBoostDb.toDouble(),
+                    measured_gain_db = value.measuredGainDb?.toDouble(),
+                    finished_at = value.finishedAt,
+                    has_custom_speed = value.hasCustomSpeed.toDbLong(),
+                    has_custom_boost = value.hasCustomBoost.toDbLong(),
+                    current_chapter_id = value.currentChapterId,
+                    revision = rev,
+                    updated_at = now,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                    id = value.id,
+                )
         } else {
-            db.playbackPositionsQueries.insert(
-                id = value.id,
-                user_id = userId,
-                book_id = value.bookId,
-                position_ms = value.positionMs,
-                last_played_at = value.lastPlayedAt,
-                finished = value.finished.toDbLong(),
-                playback_speed = value.playbackSpeed.toDouble(),
-                volume_boost_db = value.volumeBoostDb.toDouble(),
-                measured_gain_db = value.measuredGainDb?.toDouble(),
-                finished_at = value.finishedAt,
-                has_custom_speed = value.hasCustomSpeed.toDbLong(),
-                has_custom_boost = value.hasCustomBoost.toDbLong(),
-                current_chapter_id = value.currentChapterId,
-                revision = rev,
-                created_at = now,
-                updated_at = now,
-                deleted_at = null,
-                client_op_id = clientOpId,
-            )
+            val _ =
+                db.playbackPositionsQueries.insert(
+                    id = value.id,
+                    user_id = userId,
+                    book_id = value.bookId,
+                    position_ms = value.positionMs,
+                    last_played_at = value.lastPlayedAt,
+                    finished = value.finished.toDbLong(),
+                    playback_speed = value.playbackSpeed.toDouble(),
+                    volume_boost_db = value.volumeBoostDb.toDouble(),
+                    measured_gain_db = value.measuredGainDb?.toDouble(),
+                    finished_at = value.finishedAt,
+                    has_custom_speed = value.hasCustomSpeed.toDbLong(),
+                    has_custom_boost = value.hasCustomBoost.toDbLong(),
+                    current_chapter_id = value.currentChapterId,
+                    revision = rev,
+                    created_at = now,
+                    updated_at = now,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                )
         }
         // Monotonic and independent of the write's other columns: null never erases, an older value never lowers.
         value.finishedCardDismissedAt?.let { at ->
-            db.playbackPositionsQueries.raiseFinishedCardDismissedAt(at = at, id = value.id)
+            val _ = db.playbackPositionsQueries.raiseFinishedCardDismissedAt(at = at, id = value.id)
         }
     }
 

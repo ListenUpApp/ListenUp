@@ -111,42 +111,44 @@ class AdminUserRosterRepository(
         existed: Boolean,
     ) {
         if (existed) {
-            db.adminUserRosterQueries.update(
-                email = value.email,
-                display_name = value.displayName,
-                role = value.role,
-                status = value.status,
-                can_edit = value.canEdit.toDbLong(),
-                can_curate_library = (value.permissions?.canCurateLibrary == true).toDbLong(),
-                can_contribute_story_world = (value.permissions?.canContributeStoryWorld != false).toDbLong(),
-                can_curate_story_world = (value.permissions?.canCurateStoryWorld == true).toDbLong(),
-                can_make_reading_orders = (value.permissions?.canMakeReadingOrders != false).toDbLong(),
-                account_created_at = value.accountCreatedAt,
-                revision = rev,
-                updated_at = now,
-                deleted_at = null,
-                client_op_id = clientOpId,
-                id = value.id,
-            )
+            val _ =
+                db.adminUserRosterQueries.update(
+                    email = value.email,
+                    display_name = value.displayName,
+                    role = value.role,
+                    status = value.status,
+                    can_edit = value.canEdit.toDbLong(),
+                    can_curate_library = (value.permissions?.canCurateLibrary == true).toDbLong(),
+                    can_contribute_story_world = (value.permissions?.canContributeStoryWorld != false).toDbLong(),
+                    can_curate_story_world = (value.permissions?.canCurateStoryWorld == true).toDbLong(),
+                    can_make_reading_orders = (value.permissions?.canMakeReadingOrders != false).toDbLong(),
+                    account_created_at = value.accountCreatedAt,
+                    revision = rev,
+                    updated_at = now,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                    id = value.id,
+                )
         } else {
-            db.adminUserRosterQueries.insert(
-                id = value.id,
-                email = value.email,
-                display_name = value.displayName,
-                role = value.role,
-                status = value.status,
-                can_edit = value.canEdit.toDbLong(),
-                can_curate_library = (value.permissions?.canCurateLibrary == true).toDbLong(),
-                can_contribute_story_world = (value.permissions?.canContributeStoryWorld != false).toDbLong(),
-                can_curate_story_world = (value.permissions?.canCurateStoryWorld == true).toDbLong(),
-                can_make_reading_orders = (value.permissions?.canMakeReadingOrders != false).toDbLong(),
-                account_created_at = value.accountCreatedAt,
-                created_at = now,
-                updated_at = now,
-                revision = rev,
-                deleted_at = null,
-                client_op_id = clientOpId,
-            )
+            val _ =
+                db.adminUserRosterQueries.insert(
+                    id = value.id,
+                    email = value.email,
+                    display_name = value.displayName,
+                    role = value.role,
+                    status = value.status,
+                    can_edit = value.canEdit.toDbLong(),
+                    can_curate_library = (value.permissions?.canCurateLibrary == true).toDbLong(),
+                    can_contribute_story_world = (value.permissions?.canContributeStoryWorld != false).toDbLong(),
+                    can_curate_story_world = (value.permissions?.canCurateStoryWorld == true).toDbLong(),
+                    can_make_reading_orders = (value.permissions?.canMakeReadingOrders != false).toDbLong(),
+                    account_created_at = value.accountCreatedAt,
+                    created_at = now,
+                    updated_at = now,
+                    revision = rev,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                )
         }
     }
 

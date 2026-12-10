@@ -112,23 +112,26 @@ internal fun ListenUpDatabase.offerHardcoverHistory(
     val queries = hardcoverHistoryQueries
     val existing = queries.selectHistory(userId).executeAsOneOrNull()
     if (existing != null && existing.hc_user_id != hcUserId) {
-        queries.deleteHistory(userId)
-        queries.deleteHistoryReads(userId)
+        val _ = queries.deleteHistory(userId)
+        val _ = queries.deleteHistoryReads(userId)
     } else if (existing != null) {
         val cutShort =
             hardcoverHistoryState(existing.state) == HardcoverHistoryState.SENDING &&
                 queries.countHistoryRows(userId).executeAsOne() == 0L
-        if (cutShort) queries.updateHistoryState(HardcoverHistoryState.DECLINED.name, connectedAt, userId)
+        if (cutShort) {
+            val _ = queries.updateHistoryState(HardcoverHistoryState.DECLINED.name, connectedAt, userId)
+        }
         return
     }
     if (queries.countUnsentHistoryBooks(userId, connectedAt).executeAsOne() > 0L) {
-        queries.upsertHistory(
-            user_id = userId,
-            hc_user_id = hcUserId,
-            state = HardcoverHistoryState.OFFERED.name,
-            total_books = 0L,
-            updated_at = connectedAt,
-        )
+        val _ =
+            queries.upsertHistory(
+                user_id = userId,
+                hc_user_id = hcUserId,
+                state = HardcoverHistoryState.OFFERED.name,
+                total_books = 0L,
+                updated_at = connectedAt,
+            )
     }
 }
 
@@ -153,7 +156,9 @@ class HardcoverHistoryProgress(
                         .executeAsOneOrNull()
                         ?.let { hardcoverHistoryState(it.state) == HardcoverHistoryState.SENDING } == true
                 val finished = sending && queries.countRunnableHistoryRows(userId).executeAsOne() == 0L
-                if (finished) queries.updateHistoryState(HardcoverHistoryState.DONE.name, at, userId)
+                if (finished) {
+                    val _ = queries.updateHistoryState(HardcoverHistoryState.DONE.name, at, userId)
+                }
                 finished
             }
         if (done) activity?.historyChanged(userId)
@@ -206,12 +211,13 @@ internal suspend fun ListenUpDatabase.recordHardcoverHistoryRead(
 ) {
     suspendTransaction(this) {
         if (hardcoverHistoryQueries.readExists(readId).executeAsOne()) {
-            hardcoverHistoryQueries.recordRead(
-                user_id = userId,
-                read_id = readId,
-                outcome = outcome.name,
-                recorded_at = at,
-            )
+            val _ =
+                hardcoverHistoryQueries.recordRead(
+                    user_id = userId,
+                    read_id = readId,
+                    outcome = outcome.name,
+                    recorded_at = at,
+                )
         }
     }
 }
@@ -228,13 +234,15 @@ internal suspend fun ListenUpDatabase.recordLiveFinish(
     at: Long,
 ) {
     suspendTransaction(this) {
-        hardcoverHistoryQueries.latestOwnReadSince(userId, bookId, listenThrough).executeAsOneOrNull()?.let { readId ->
-            hardcoverHistoryQueries.recordRead(
-                user_id = userId,
-                read_id = readId,
-                outcome = HardcoverHistoryOutcome.SENT.name,
-                recorded_at = at,
-            )
+        val readId = hardcoverHistoryQueries.latestOwnReadSince(userId, bookId, listenThrough).executeAsOneOrNull()
+        if (readId != null) {
+            val _ =
+                hardcoverHistoryQueries.recordRead(
+                    user_id = userId,
+                    read_id = readId,
+                    outcome = HardcoverHistoryOutcome.SENT.name,
+                    recorded_at = at,
+                )
         }
     }
 }

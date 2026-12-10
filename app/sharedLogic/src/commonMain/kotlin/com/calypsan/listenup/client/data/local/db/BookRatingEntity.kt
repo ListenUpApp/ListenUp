@@ -91,13 +91,13 @@ internal interface BookRatingDao {
     /**
      * Tombstone a rating row by its opaque wire [syncId] (SERVER-SYNC-04) — the by-identity
      * counterpart to [tombstone], used when applying a `SyncEvent.Deleted` frame whose payload
-     * has its natural pair blanked. Returns the number of rows affected.
+     * has its natural pair blanked.
      */
     @Query("UPDATE book_ratings SET deletedAt = :deletedAt, revision = revision + 1 WHERE syncId = :syncId")
     suspend fun tombstoneBySyncId(
         syncId: String,
         deletedAt: Long,
-    ): Int
+    )
 
     /** Live (non-tombstoned) rating sync ids — the access-gate's local truth set. */
     @Query("SELECT syncId FROM book_ratings WHERE deletedAt IS NULL")

@@ -1,12 +1,12 @@
 package com.calypsan.listenup.server
 
-import com.calypsan.listenup.server.util.runCatchingCancellable
 import com.calypsan.listenup.api.LibraryAdminService
 import com.calypsan.listenup.api.dto.auth.SessionId
 import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.api.dto.auth.UserRole
 import com.calypsan.listenup.api.event.ScanEvent
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.api.result.onFailure
 import com.calypsan.listenup.server.api.LibraryAdminServiceImpl
 import com.calypsan.listenup.server.auth.PrincipalProvider
 import com.calypsan.listenup.server.auth.UserPrincipal
@@ -25,14 +25,11 @@ import com.calypsan.listenup.server.ratings.triggerExternalRatingsBackfillOnScan
 import com.calypsan.listenup.server.scanner.RescanScheduler
 import com.calypsan.listenup.server.scanner.ScanOrchestrator
 import com.calypsan.listenup.server.scheduler.ActiveSessionCleanupTask
-import com.calypsan.listenup.server.transcode.TranscodeSessionEngine
-import com.calypsan.listenup.server.transcode.TranscoderAvailability
-import com.calypsan.listenup.server.transcode.TranscoderProvisioner
 import com.calypsan.listenup.server.scheduler.ExpiredPasswordResetCleanupTask
 import com.calypsan.listenup.server.scheduler.ExpiredSessionCleanupTask
 import com.calypsan.listenup.server.scheduler.ExternalRatingsSweepTask
-import com.calypsan.listenup.server.scheduler.MetadataCacheCleanupTask
 import com.calypsan.listenup.server.scheduler.MatchReceiptSweepTask
+import com.calypsan.listenup.server.scheduler.MetadataCacheCleanupTask
 import com.calypsan.listenup.server.scheduler.OrphanImageCleanupTask
 import com.calypsan.listenup.server.scheduler.SidecarRetryTask
 import com.calypsan.listenup.server.scheduler.StatsFreshnessSweepTask
@@ -41,10 +38,15 @@ import com.calypsan.listenup.server.services.FinishAnnouncementSweep
 import com.calypsan.listenup.server.services.LibraryFolderRepository
 import com.calypsan.listenup.server.services.LibraryRegistry
 import com.calypsan.listenup.server.sync.ChangeBus
+import com.calypsan.listenup.server.transcode.TranscodeSessionEngine
+import com.calypsan.listenup.server.transcode.TranscoderAvailability
+import com.calypsan.listenup.server.transcode.TranscoderProvisioner
+import com.calypsan.listenup.server.util.runCatchingCancellable
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationStopped
 import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
@@ -119,7 +121,7 @@ internal fun Application.startBackgroundTasks(
     koinGet<HardcoverPushWorker>().start(scope)
     koinGet<HardcoverPullWorker>().start(scope)
     val hardcoverMatchBackfill = koinGet<HardcoverMatchBackfill>()
-    scope.launch { koinGet<HardcoverLinker>().connections.collect { hardcoverMatchBackfill.trigger(it) } }
+    scope.launch { koinGet<HardcoverLinker>().connections.collect { val _ = hardcoverMatchBackfill.trigger(it) } }
     val orphanImageCleanupTask by inject<OrphanImageCleanupTask>()
     orphanImageCleanupTask.start(scope)
     val matchReceiptSweepTask by inject<MatchReceiptSweepTask>()
@@ -136,14 +138,14 @@ internal fun Application.startBackgroundTasks(
     // its rows, and anything a crash left half-written heals. Idempotent — a settled history writes nothing.
     // Never fatal to startup, and never awaited by it.
     scope.launchNeverFatal("sittings backfill failed") {
-        koinGet<com.calypsan.listenup.server.services.SittingsBackfill>().run()
+        val _ = koinGet<com.calypsan.listenup.server.services.SittingsBackfill>().run()
     }
 
     // Heal any ABS import whose apply was interrupted by a crash: re-running is idempotent and
     // restores stats + the client nudge. A path-less boot is a no-op (the imports dir is absent).
     // Never fatal to startup.
     scope.launchNeverFatal("interrupted-import resume failed") {
-        koinGet<com.calypsan.listenup.server.absimport.InterruptedImportResumer>().resumeAll()
+        val _ = koinGet<com.calypsan.listenup.server.absimport.InterruptedImportResumer>().resumeAll()
     }
 
     // Tombstone the finish announcements no read accounts for (a merged replay once announced itself
@@ -210,7 +212,7 @@ internal fun Application.startBackgroundTasks(
         scope = scope,
         interval = environment.config.periodicRescanInterval(),
         libraryId = { orchestrator.registeredLibraryId() },
-        rescan = { orchestrator.scanLibraryAsync(it) },
+        rescan = { val _ = orchestrator.scanLibraryAsync(it) },
     ).start()
 
     // mDNS advertisement — best-effort, non-fatal. Resolve the persistent instance id, then start the
@@ -254,10 +256,11 @@ private suspend fun runNeverFatal(
 }
 
 /** Fire-and-forget variant of [runNeverFatal] for independent startup jobs. */
+@IgnorableReturnValue
 private fun CoroutineScope.launchNeverFatal(
     description: String,
     task: suspend () -> Unit,
-) = launch { runNeverFatal(description, task) }
+): Job = launch { runNeverFatal(description, task) }
 
 /**
  * Probes every live library folder root for writability at boot and logs the outcome —
@@ -322,7 +325,7 @@ internal suspend fun bootstrapLibraries(
     val service = (libraryAdminService as LibraryAdminServiceImpl).copyWith(SYSTEM_BOOTSTRAP_PRINCIPAL)
 
     // The singleton always exists (LibraryRegistry creates it on first resolve).
-    libraryRegistry.currentLibrary()
+    val _ = libraryRegistry.currentLibrary()
 
     // Seed env paths as folders only when the library has none yet (idempotent across boots).
     val current = service.getLibrary()
@@ -340,7 +343,9 @@ internal suspend fun bootstrapLibraries(
         is AppResult.Success -> {
             scanOrchestrator.onLibraryAdded(lib.data)
             if (rescanOnStartup && lib.data.folders.isNotEmpty()) {
-                scanOrchestrator.scanLibraryAsync(lib.data.id)
+                scanOrchestrator.scanLibraryAsync(lib.data.id).onFailure { error ->
+                    logger.warn { "bootstrap: the startup rescan did not start (${error.code})" }
+                }
             }
         }
 

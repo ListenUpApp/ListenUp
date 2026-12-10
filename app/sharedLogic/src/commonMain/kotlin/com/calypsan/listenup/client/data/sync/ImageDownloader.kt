@@ -58,11 +58,13 @@ internal class ImageDownloader(
     private suspend fun coverMutexFor(bookId: BookId): Mutex =
         coverDownloadMutexesGuard.withLock { coverDownloadMutexes.getOrPut(bookId) { Mutex() } }
 
-    private suspend fun markAvatarMissing(userId: String) =
-        avatarDownloadMutexesGuard.withLock { avatarsKnownMissing.add(userId) }
+    private suspend fun markAvatarMissing(userId: String) {
+        avatarDownloadMutexesGuard.withLock { avatarsKnownMissing += userId }
+    }
 
-    private suspend fun clearAvatarMissing(userId: String) =
-        avatarDownloadMutexesGuard.withLock { avatarsKnownMissing.remove(userId) }
+    private suspend fun clearAvatarMissing(userId: String) {
+        avatarDownloadMutexesGuard.withLock { avatarsKnownMissing -= userId }
+    }
 
     private suspend fun isAvatarKnownMissing(userId: String): Boolean =
         avatarDownloadMutexesGuard.withLock { avatarsKnownMissing.contains(userId) }

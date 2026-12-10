@@ -123,43 +123,46 @@ class SeriesRepository(
     ) {
         val normalized = normalizeForDedup(value.name)
         if (existed) {
-            db.seriesQueries.update(
-                normalized_name = normalized,
-                name = value.name,
-                sort_name = value.sortName,
-                asin = value.asin,
-                description = value.description,
-                cover_path = value.coverPath,
-                revision = rev,
-                updated_at = now,
-                deleted_at = null,
-                client_op_id = clientOpId,
-                id = value.id,
-            )
+            val _ =
+                db.seriesQueries.update(
+                    normalized_name = normalized,
+                    name = value.name,
+                    sort_name = value.sortName,
+                    asin = value.asin,
+                    description = value.description,
+                    cover_path = value.coverPath,
+                    revision = rev,
+                    updated_at = now,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                    id = value.id,
+                )
         } else {
-            db.seriesQueries.insert(
-                id = value.id,
-                normalized_name = normalized,
-                name = value.name,
-                sort_name = value.sortName,
-                revision = rev,
-                created_at = now,
-                updated_at = now,
-                deleted_at = null,
-                client_op_id = clientOpId,
-                asin = value.asin,
-                description = value.description,
-                cover_path = value.coverPath,
-            )
+            val _ =
+                db.seriesQueries.insert(
+                    id = value.id,
+                    normalized_name = normalized,
+                    name = value.name,
+                    sort_name = value.sortName,
+                    revision = rev,
+                    created_at = now,
+                    updated_at = now,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                    asin = value.asin,
+                    description = value.description,
+                    cover_path = value.coverPath,
+                )
         }
         // The hierarchy rides every upsert: a payload is the row's full truth, so a null parent
         // clears the link. Callers that only patch metadata copy the read-back payload, which
         // carries the current parent, so they preserve it.
-        db.seriesQueries.setHierarchy(
-            parent_id = value.parentId,
-            parent_position = value.parentPosition?.toLong(),
-            id = value.id,
-        )
+        val _ =
+            db.seriesQueries.setHierarchy(
+                parent_id = value.parentId,
+                parent_position = value.parentPosition?.toLong(),
+                id = value.id,
+            )
     }
 
     /**
@@ -193,18 +196,19 @@ class SeriesRepository(
         }
 
         val id = SeriesId(Uuid.random().toString())
-        upsert(
-            SeriesSyncPayload(
-                id = id.value,
-                name = name,
-                sortName = null,
-                revision = 0L,
-                updatedAt = 0L,
-                createdAt = 0L,
-                deletedAt = null,
-            ),
-            clientOpId = null,
-        )
+        val _ =
+            upsert(
+                SeriesSyncPayload(
+                    id = id.value,
+                    name = name,
+                    sortName = null,
+                    revision = 0L,
+                    updatedAt = 0L,
+                    createdAt = 0L,
+                    deletedAt = null,
+                ),
+                clientOpId = null,
+            )
         return id
     }
 
@@ -275,7 +279,7 @@ class SeriesRepository(
      */
     private suspend fun reviveTombstonedHit(idStr: String) {
         val payload = findById(idStr) ?: return
-        upsert(revived(payload), clientOpId = null)
+        val _ = upsert(revived(payload), clientOpId = null)
     }
 
     /**

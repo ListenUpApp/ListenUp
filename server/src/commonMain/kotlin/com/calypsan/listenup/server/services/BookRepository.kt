@@ -109,10 +109,11 @@ class BookRepository(
                 value: BookSyncPayload,
                 suppressed: Boolean,
                 clientOpId: String?,
-            ): BookSyncPayload =
+            ) {
                 with(this@BookRepository) {
-                    this@upsertBookInOpenTransaction.upsertInOpenTransaction(value, suppressed, clientOpId)
+                    val _ = this@upsertBookInOpenTransaction.upsertInOpenTransaction(value, suppressed, clientOpId)
                 }
+            }
 
             override fun TransactionWithReturn<*>.emitBookUpdatedAfterCommit(
                 idStr: String,
@@ -221,13 +222,14 @@ class BookRepository(
                 deletedAt: Long,
                 clientOpId: String?,
             ): Long {
-                db.booksQueries.softDeleteById(
-                    revision = revision,
-                    updated_at = updatedAt,
-                    deleted_at = deletedAt,
-                    client_op_id = clientOpId,
-                    id = id,
-                )
+                val _ =
+                    db.booksQueries.softDeleteById(
+                        revision = revision,
+                        updated_at = updatedAt,
+                        deleted_at = deletedAt,
+                        client_op_id = clientOpId,
+                        id = id,
+                    )
                 // The `Books.sq` softDeleteById is a plain UPDATE (no rows-affected return), so
                 // unlike the Tag/Contributor template's `.value` we read SQLite changes()
                 // directly — per-connection, reflects the immediately-preceding statement in
@@ -475,23 +477,23 @@ class BookRepository(
         revision: Long,
         suppressed: Boolean,
         capture: FrameCapture?,
-    ): BookSyncPayload {
+    ) {
         if (cover != null) {
-            db.booksQueries.setCoverColumns(
-                cover_source = cover.source?.run { name.lowercase() },
-                cover_path = cover.path,
-                cover_hash = cover.hash,
-                id = value.id,
-            )
+            val _ =
+                db.booksQueries.setCoverColumns(
+                    cover_source = cover.source?.run { name.lowercase() },
+                    cover_path = cover.path,
+                    cover_hash = cover.hash,
+                    id = value.id,
+                )
         }
         genreIds?.let { bookGenreWriter.writeJunctions(value.id, it) }
-        ladderRungIds.forEach { db.bookGenresQueries.insertIfAbsent(book_id = value.id, genre_id = it) }
+        ladderRungIds.forEach { val _ = db.bookGenresQueries.insertIfAbsent(book_id = value.id, genre_id = it) }
         // The payload's chapter source is the one to keep: set it first, so the sticky-user-chapters guard
         // in writePayload lets an undo restore chapters a match had renamed.
-        db.booksQueries.updateChapterSource(value.chapterSource.name.lowercase(), value.id)
-        val (saved, event) = tx.upsertEventInOpenTransaction(value, suppressed, revision = revision)
+        val _ = db.booksQueries.updateChapterSource(value.chapterSource.name.lowercase(), value.id)
+        val event = tx.upsertEventInOpenTransaction(value, suppressed, revision = revision).second
         tx.captureAfterCommit(capture, event)
-        return saved
     }
 
     /** Reads the full book aggregate for [id], or null when absent. */
@@ -533,13 +535,14 @@ class BookRepository(
         return suspendTransaction(db) {
             val rev = nextRevision()
             val now = clock.now().toEpochMilliseconds()
-            db.booksQueries.updateTierLabels(
-                book_tier_label = bookTierLabel,
-                part_tier_label = partTierLabel,
-                revision = rev,
-                updated_at = now,
-                id = idStr,
-            )
+            val _ =
+                db.booksQueries.updateTierLabels(
+                    book_tier_label = bookTierLabel,
+                    part_tier_label = partTierLabel,
+                    revision = rev,
+                    updated_at = now,
+                    id = idStr,
+                )
             if (db.booksQueries.changes().executeAsOne() == 0L) {
                 AppResult.Failure(SyncError.NotFound(domain = domainName, entityId = idStr))
             } else {
@@ -557,7 +560,7 @@ class BookRepository(
         return suspendTransaction(db) {
             val rev = nextRevision()
             val now = clock.now().toEpochMilliseconds()
-            db.booksQueries.touchRevision(revision = rev, updated_at = now, id = idStr)
+            val _ = db.booksQueries.touchRevision(revision = rev, updated_at = now, id = idStr)
             if (db.booksQueries.changes().executeAsOne() == 0L) {
                 AppResult.Failure(SyncError.NotFound(domain = domainName, entityId = idStr))
             } else {
@@ -581,7 +584,7 @@ class BookRepository(
                 val idStr = idAsString(id)
                 val rev = nextRevision()
                 val now = clock.now().toEpochMilliseconds()
-                db.booksQueries.touchRevision(revision = rev, updated_at = now, id = idStr)
+                val _ = db.booksQueries.touchRevision(revision = rev, updated_at = now, id = idStr)
                 if (db.booksQueries.changes().executeAsOne() != 0L) {
                     publishUpdatedAfterCommit(idStr, rev, now)
                 }
@@ -614,15 +617,16 @@ class BookRepository(
         }
         val syntheticId = Uuid.random().toString()
         val membershipRev = nextRevision()
-        db.collectionBooksQueries.insertMembership(
-            id = syntheticId,
-            collection_id = systemCollectionId,
-            book_id = bookId,
-            created_at = now,
-            updated_at = now,
-            revision = membershipRev,
-            client_op_id = null,
-        )
+        val _ =
+            db.collectionBooksQueries.insertMembership(
+                id = syntheticId,
+                collection_id = systemCollectionId,
+                book_id = bookId,
+                created_at = now,
+                updated_at = now,
+                revision = membershipRev,
+                client_op_id = null,
+            )
         val event =
             SyncEvent.Created(
                 id = syntheticId,

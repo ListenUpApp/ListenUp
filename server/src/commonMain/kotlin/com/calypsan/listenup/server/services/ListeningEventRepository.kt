@@ -177,12 +177,13 @@ class ListeningEventRepository(
                     for (chunk in userEvents.chunked(PERSIST_CHUNK_SIZE)) {
                         suspendTransaction<Unit>(db) {
                             chunk.forEach { write ->
-                                upsertInOpenTransaction(
-                                    value = write.event,
-                                    suppressed = suppressed,
-                                    clientOpId = null,
-                                    userId = userId,
-                                )
+                                val _ =
+                                    upsertInOpenTransaction(
+                                        value = write.event,
+                                        suppressed = suppressed,
+                                        clientOpId = null,
+                                        userId = userId,
+                                    )
                             }
                         }
                     }
@@ -295,32 +296,34 @@ class ListeningEventRepository(
             // Append-only domain — a duplicate upsert of the same id advances revision/updatedAt/
             // clientOpId so the pending-op queue's idempotent re-fire round-trips correctly, but
             // domain fields are never mutated.
-            db.listeningEventsQueries.updateSyncColumns(
-                revision = rev,
-                updated_at = now,
-                client_op_id = clientOpId,
-                id = value.id,
-                user_id = userId,
-            )
+            val _ =
+                db.listeningEventsQueries.updateSyncColumns(
+                    revision = rev,
+                    updated_at = now,
+                    client_op_id = clientOpId,
+                    id = value.id,
+                    user_id = userId,
+                )
         } else {
-            db.listeningEventsQueries.insert(
-                id = value.id,
-                user_id = userId,
-                book_id = value.bookId,
-                start_position_ms = value.startPositionMs,
-                end_position_ms = value.endPositionMs,
-                started_at = value.startedAt,
-                ended_at = value.endedAt,
-                // `playback_speed` is REAL (Double) in SQLite; the wire payload uses Float.
-                playback_speed = value.playbackSpeed.toDouble(),
-                tz = value.tz,
-                device_label = value.deviceLabel,
-                revision = rev,
-                created_at = now,
-                updated_at = now,
-                deleted_at = null,
-                client_op_id = clientOpId,
-            )
+            val _ =
+                db.listeningEventsQueries.insert(
+                    id = value.id,
+                    user_id = userId,
+                    book_id = value.bookId,
+                    start_position_ms = value.startPositionMs,
+                    end_position_ms = value.endPositionMs,
+                    started_at = value.startedAt,
+                    ended_at = value.endedAt,
+                    // `playback_speed` is REAL (Double) in SQLite; the wire payload uses Float.
+                    playback_speed = value.playbackSpeed.toDouble(),
+                    tz = value.tz,
+                    device_label = value.deviceLabel,
+                    revision = rev,
+                    created_at = now,
+                    updated_at = now,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                )
         }
     }
 

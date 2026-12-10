@@ -1,0 +1,40 @@
+import com.calypsan.listenup.gradle.LISTENUP_FREE_COMPILER_ARGS
+import com.calypsan.listenup.gradle.LISTENUP_MAIN_ONLY_COMPILER_ARGS
+import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
+import org.jetbrains.kotlin.gradle.dsl.ReturnValueCheckerMode
+
+/*
+ * How every multiplatform module compiles: the FREE args on every compilation, the MAIN_ONLY args on
+ * production compilations, and the return-value checker. Applied by listenup.kmp.library,
+ * listenup.kmp.server, and directly by :app:webApp, which is an application and takes neither.
+ */
+plugins {
+    id("org.jetbrains.kotlin.multiplatform")
+}
+
+kotlin {
+    // Production code treats every call's result as must-use; a value it means to drop says so with
+    // `val _ =` or `@IgnorableReturnValue`. Tests stay on Check: Kotest's assertion DSL returns values
+    // that a test reads for their side effect.
+    @OptIn(ExperimentalKotlinGradlePluginApi::class)
+    returnValueCheckerMode.set(ReturnValueCheckerMode.Full)
+
+    @OptIn(ExperimentalKotlinGradlePluginApi::class)
+    returnValueCheckerModeForTests.set(ReturnValueCheckerMode.Check)
+
+    targets.configureEach {
+        compilations.configureEach {
+            // Test compile tasks (compileTestKotlin*, compile*UnitTestKotlin*, …) contain "Test";
+            // anything else is a production (main) compilation that must enforce AppResult must-use.
+            val isMainCompilation = !compileKotlinTaskName.contains("Test", ignoreCase = true)
+            compileTaskProvider.configure {
+                compilerOptions {
+                    freeCompilerArgs.addAll(LISTENUP_FREE_COMPILER_ARGS)
+                    if (isMainCompilation) {
+                        freeCompilerArgs.addAll(LISTENUP_MAIN_ONLY_COMPILER_ARGS)
+                    }
+                }
+            }
+        }
+    }
+}

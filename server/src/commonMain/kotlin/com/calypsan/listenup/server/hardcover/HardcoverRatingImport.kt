@@ -106,11 +106,12 @@ class HardcoverRatingImport(
             }
         if (outcome is AppResult.Failure) return outcome
         suspendTransaction(sql) {
-            sql.bookRatingsQueries.setHardcoverSeen(
-                hardcover_half_stars = (hcHalfStars ?: 0).toLong(),
-                book_id = bookId,
-                user_id = userId,
-            )
+            val _ =
+                sql.bookRatingsQueries.setHardcoverSeen(
+                    hardcover_half_stars = (hcHalfStars ?: 0).toLong(),
+                    book_id = bookId,
+                    user_id = userId,
+                )
         }
         return done
     }

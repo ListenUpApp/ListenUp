@@ -215,7 +215,7 @@ internal class ShelfServiceImpl(
         // ShelfBookRepository directly, never through this RPC. Marked before the removal, so the pull's
         // "Hardcover's book is missing, put it back" can never see the book gone and the mark not yet made.
         hardcoverShelfEntries?.markRemovedByHand(owned.ownerId, shelfId.value, bookId.value)
-        shelfBookRepo.removeBook(shelfId.value, bookId.value, userId = owned.ownerId)
+        val _ = shelfBookRepo.removeBook(shelfId.value, bookId.value, userId = owned.ownerId)
         return AppResult.Success(Unit)
     }
 

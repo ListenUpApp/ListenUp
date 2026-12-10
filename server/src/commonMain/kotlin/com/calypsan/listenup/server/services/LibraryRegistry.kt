@@ -59,53 +59,56 @@ class LibraryRegistry(
         val now = clock.now().toEpochMilliseconds()
         val serializedPrecedence = metadataPrecedence.serialize()
         val rev = nextRevision()
-        sql.librariesQueries.insert(
-            id = newId,
-            name = "Library",
-            metadata_precedence = serializedPrecedence,
-            access_mode = "shared",
-            created_by_user_id = null,
-            created_at = now,
-            revision = rev,
-            updated_at = now,
-            deleted_at = null,
-            client_op_id = null,
-        )
+        val _ =
+            sql.librariesQueries.insert(
+                id = newId,
+                name = "Library",
+                metadata_precedence = serializedPrecedence,
+                access_mode = "shared",
+                created_by_user_id = null,
+                created_at = now,
+                revision = rev,
+                updated_at = now,
+                deleted_at = null,
+                client_op_id = null,
+            )
 
         // Eagerly create the two per-library system collections in the same bootstrap transaction.
         // Both are owned by the SYSTEM_OWNER_ID sentinel (not a real user) so that bootstrap can
         // run before any admin has registered. Each collection gets its own revision bump so that
         // both rows appear in pullSince(cursor = 0L).
-        sql.collectionsQueries.insert(
-            id = Uuid.random().toString(),
-            library_id = newId,
-            owner_id = SYSTEM_OWNER_ID,
-            name = "All Books",
-            type = SYSTEM_TYPE_ALL_BOOKS,
-            created_at = now,
-            updated_at = now,
-            revision = nextRevision(),
-            deleted_at = null,
-            client_op_id = null,
-        )
-        sql.collectionsQueries.insert(
-            id = Uuid.random().toString(),
-            library_id = newId,
-            owner_id = SYSTEM_OWNER_ID,
-            name = "Inbox",
-            type = SYSTEM_TYPE_INBOX,
-            created_at = now,
-            updated_at = now,
-            revision = nextRevision(),
-            deleted_at = null,
-            client_op_id = null,
-        )
+        val _ =
+            sql.collectionsQueries.insert(
+                id = Uuid.random().toString(),
+                library_id = newId,
+                owner_id = SYSTEM_OWNER_ID,
+                name = "All Books",
+                type = SYSTEM_TYPE_ALL_BOOKS,
+                created_at = now,
+                updated_at = now,
+                revision = nextRevision(),
+                deleted_at = null,
+                client_op_id = null,
+            )
+        val _ =
+            sql.collectionsQueries.insert(
+                id = Uuid.random().toString(),
+                library_id = newId,
+                owner_id = SYSTEM_OWNER_ID,
+                name = "Inbox",
+                type = SYSTEM_TYPE_INBOX,
+                created_at = now,
+                updated_at = now,
+                revision = nextRevision(),
+                deleted_at = null,
+                client_op_id = null,
+            )
 
         return newId
     }
 
     private fun nextRevision(): Long {
-        sql.substrateQueries.bumpRevision()
+        val _ = sql.substrateQueries.bumpRevision()
         return sql.substrateQueries.readRevision().executeAsOne()
     }
 }

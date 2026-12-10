@@ -194,15 +194,17 @@ internal class ContributorServiceImpl(
         val affectedBookIds =
             sqlTransaction(sqlDb) {
                 val ids = sqlDb.bookContributorsQueries.bookIdsForContributor(source.value).executeAsList()
-                sqlDb.bookContributorsQueries.deleteCollidingSourceContributorRows(
-                    to_id = target.value,
-                    from_id = source.value,
-                )
-                sqlDb.bookContributorsQueries.relinkContributorPreservingCredit(
-                    source_name = sourcePayload.name,
-                    to_id = target.value,
-                    from_id = source.value,
-                )
+                val _ =
+                    sqlDb.bookContributorsQueries.deleteCollidingSourceContributorRows(
+                        to_id = target.value,
+                        from_id = source.value,
+                    )
+                val _ =
+                    sqlDb.bookContributorsQueries.relinkContributorPreservingCredit(
+                        source_name = sourcePayload.name,
+                        to_id = target.value,
+                        from_id = source.value,
+                    )
                 ids
             }
 
@@ -292,11 +294,12 @@ internal class ContributorServiceImpl(
                             contributor_id = contributorId.value,
                             credited_as = aliasName,
                         ).executeAsList()
-                sqlDb.bookContributorsQueries.relinkByCreditedAs(
-                    to_id = newId.value,
-                    from_id = contributorId.value,
-                    alias_name = aliasName,
-                )
+                val _ =
+                    sqlDb.bookContributorsQueries.relinkByCreditedAs(
+                        to_id = newId.value,
+                        from_id = contributorId.value,
+                        alias_name = aliasName,
+                    )
                 ids
             }
 
@@ -332,14 +335,13 @@ internal class ContributorServiceImpl(
      * connection — matching the established cutover shape.
      */
     private suspend fun deleteCore(id: ContributorId): AppResult<Unit> {
-        contributorRepo.findById(id.value)
-            ?: return contributorNotFound(id)
+        if (contributorRepo.findById(id.value) == null) return contributorNotFound(id)
         // Snapshot the affected books, then hard-delete every junction row for the contributor —
         // both over the single SQLDelight connection in one mini-transaction.
         val affectedBookIds =
             sqlTransaction(sqlDb) {
                 val ids = sqlDb.bookContributorsQueries.bookIdsForContributor(id.value).executeAsList()
-                sqlDb.bookContributorsQueries.deleteAllForContributor(id.value)
+                val _ = sqlDb.bookContributorsQueries.deleteAllForContributor(id.value)
                 ids
             }
         for (payload in bookRepo.findAllByIds(affectedBookIds)) {

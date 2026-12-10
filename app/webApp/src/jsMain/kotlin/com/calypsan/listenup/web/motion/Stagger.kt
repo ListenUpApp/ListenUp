@@ -62,7 +62,7 @@ internal fun staggerDelays(count: Int): List<Double> {
  * done — the DOM attached and laid out — and still before the frame paints, so nothing flashes.
  */
 internal fun staggerOnArrival(container: Element) {
-    Promise.resolve(Unit).then { if (isArriving()) staggerIn(container) }
+    val _ = Promise.resolve(Unit).then { if (isArriving()) staggerIn(container) }
 }
 
 /** Opts this container's children into the arrival stagger. */

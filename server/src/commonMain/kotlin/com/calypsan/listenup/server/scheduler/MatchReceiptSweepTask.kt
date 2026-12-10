@@ -33,6 +33,7 @@ internal class MatchReceiptSweepTask(
     private val startJitter: Duration = START_JITTER,
 ) {
     /** Start the sweep loop on [scope]. Returns the [Job] — cancel it to stop. */
+    @IgnorableReturnValue
     fun start(scope: CoroutineScope): Job =
         scope.launch {
             delay(Random.nextLong(startJitter.inWholeMilliseconds + 1))

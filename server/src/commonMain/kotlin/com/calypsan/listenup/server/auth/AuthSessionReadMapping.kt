@@ -17,7 +17,7 @@ internal suspend fun markLastLogin(
 ) {
     val now = clock.now().toEpochMilliseconds()
     suspendTransaction(db) {
-        db.usersQueries.updateLastLoginAndTimezone(last_login_at = now, timezone = timezone, id = userId)
+        val _ = db.usersQueries.updateLastLoginAndTimezone(last_login_at = now, timezone = timezone, id = userId)
     }
 }
 

@@ -50,6 +50,7 @@ internal class StatsFreshnessSweepTask(
     private var lastSweptAt: Instant? = null
 
     /** Start the sweep loop on [scope]. Returns the [Job] — cancel it to stop. */
+    @IgnorableReturnValue
     fun start(scope: CoroutineScope): Job =
         scope.launch {
             while (isActive) {

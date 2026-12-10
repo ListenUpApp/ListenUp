@@ -155,7 +155,7 @@ internal class SeriesHierarchyWrites(
         if (parentId == null) {
             return if (current.parentId == null) AppResult.Success(Unit) else place(current, null, null)
         }
-        live(parentId) ?: return parentNotFound(parentId)
+        if (live(parentId) == null) return parentNotFound(parentId)
         val tree = seriesRepo.liveTree()
         if (tree.wouldCycle(id.value, parentId.value)) {
             return AppResult.Failure(
@@ -171,7 +171,7 @@ internal class SeriesHierarchyWrites(
         parentId: SeriesId,
         orderedChildIds: List<SeriesId>,
     ): AppResult<Unit> {
-        live(parentId) ?: return seriesNotFound(parentId)
+        if (live(parentId) == null) return seriesNotFound(parentId)
         val current = seriesRepo.liveTree().childrenOf(parentId.value)
         val requested = orderedChildIds.map { it.value }
         if (requested.size != current.size || requested.toSet() != current.toSet()) {

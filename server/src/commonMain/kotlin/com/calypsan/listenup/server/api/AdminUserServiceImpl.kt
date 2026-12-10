@@ -230,17 +230,18 @@ class AdminUserServiceImpl(
                     user.permissions
                         .patchedBy(patch.permissions?.withLegacyMeaning())
                 val now = clock.now().toEpochMilliseconds()
-                sql.usersQueries.updateAdminFields(
-                    display_name = mergedDisplayName,
-                    role = mergedRole.name,
-                    can_edit = mergedPermissions.canEditMetadata.toDbLong(),
-                    can_curate_library = mergedPermissions.canCurateLibrary.toDbLong(),
-                    can_contribute_story_world = mergedPermissions.canContributeStoryWorld.toDbLong(),
-                    can_curate_story_world = mergedPermissions.canCurateStoryWorld.toDbLong(),
-                    can_make_reading_orders = mergedPermissions.canMakeReadingOrders.toDbLong(),
-                    updated_at = now,
-                    id = id.value,
-                )
+                val _ =
+                    sql.usersQueries.updateAdminFields(
+                        display_name = mergedDisplayName,
+                        role = mergedRole.name,
+                        can_edit = mergedPermissions.canEditMetadata.toDbLong(),
+                        can_curate_library = mergedPermissions.canCurateLibrary.toDbLong(),
+                        can_contribute_story_world = mergedPermissions.canContributeStoryWorld.toDbLong(),
+                        can_curate_story_world = mergedPermissions.canCurateStoryWorld.toDbLong(),
+                        can_make_reading_orders = mergedPermissions.canMakeReadingOrders.toDbLong(),
+                        updated_at = now,
+                        id = id.value,
+                    )
                 AppResult.Success(
                     user
                         .copy(
@@ -280,8 +281,8 @@ class AdminUserServiceImpl(
                 if (user.role == UserRoleColumn.ADMIN && countActiveAdmins() <= 1) {
                     return@suspendTransaction AppResult.Failure(AdminError.CannotDeleteLastAdmin())
                 }
-                sql.usersQueries.markDeletedAt(deleted_at = clock.now().toEpochMilliseconds(), id = id.value)
-                sql.passwordResetRequestsQueries.deleteForUser(id.value)
+                val _ = sql.usersQueries.markDeletedAt(deleted_at = clock.now().toEpochMilliseconds(), id = id.value)
+                val _ = sql.passwordResetRequestsQueries.deleteForUser(id.value)
                 // Same-transaction sweep of the user's notification rows and preference
                 // overrides. The seam lives in server/sync/ (see its KDoc for why it is a
                 // hard delete rather than a substrate tombstone).
@@ -341,13 +342,14 @@ class AdminUserServiceImpl(
                 }
 
                 val newStatus = if (request.approved) UserStatusColumn.ACTIVE else UserStatusColumn.DENIED
-                sql.usersQueries.updateRegistrationDecision(
-                    status = newStatus.name,
-                    updated_at = now,
-                    approved_by = caller.userId.value,
-                    approved_at = now,
-                    id = request.userId.value,
-                )
+                val _ =
+                    sql.usersQueries.updateRegistrationDecision(
+                        status = newStatus.name,
+                        updated_at = now,
+                        approved_by = caller.userId.value,
+                        approved_at = now,
+                        id = request.userId.value,
+                    )
 
                 if (request.approved) approvedUserRole = target.role
 

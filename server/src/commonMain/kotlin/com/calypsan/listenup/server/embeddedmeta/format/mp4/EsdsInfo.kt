@@ -35,11 +35,11 @@ internal fun parseEsds(payload: ByteArray): EsdsInfo {
 
     if (p >= payload.size || payload[p].toInt() and 0xFF != TAG_ES) return EsdsInfo(null, null, null)
     p++
-    readLen()
+    val _ = readLen()
     p += 3 // ES_ID(2) + flags(1)
     if (p >= payload.size || payload[p].toInt() and 0xFF != TAG_DECODER_CONFIG) return EsdsInfo(null, null, null)
     p++
-    readLen()
+    val _ = readLen()
     if (p >= payload.size) return EsdsInfo(null, null, null)
     val oti = payload[p].toInt() and 0xFF
     p += 1

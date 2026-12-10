@@ -92,7 +92,8 @@ internal fun copyToClipboard(
         onResult(false)
         return
     }
-    clipboard
-        .writeText(text)
-        .then({ onResult(true) }, { onResult(false) })
+    val _ =
+        clipboard
+            .writeText(text)
+            .then({ onResult(true) }, { onResult(false) })
 }

@@ -223,12 +223,13 @@ private fun Module.ratingsBindings() {
         HardcoverRatingOnOpen(
             lastTried = { bookId -> ratings.attemptedAt(bookId, ExternalRatingSource.HARDCOVER) },
             fetch = { bookId ->
-                fetcher.fetch(
-                    bookId = bookId,
-                    locale = ratings.localeFor(bookId.value),
-                    refresh = false,
-                    sources = setOf(ExternalRatingSource.HARDCOVER),
-                )
+                val _ =
+                    fetcher.fetch(
+                        bookId = bookId,
+                        locale = ratings.localeFor(bookId.value),
+                        refresh = false,
+                        sources = setOf(ExternalRatingSource.HARDCOVER),
+                    )
             },
             scope = get<CoroutineScope>(),
             canRun = { ExternalRatingSource.HARDCOVER in fetcher.runnableSources() },

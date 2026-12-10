@@ -147,7 +147,7 @@ internal class MoodServiceImpl(
 
         // softDelete is idempotent via the substrate — returns Failure(NotFound) if
         // already tombstoned, which we treat as success (caller's intent is satisfied).
-        bookMoodRepository.softDelete(bookId = bookId.value, moodId = moodId.value)
+        val _ = bookMoodRepository.softDelete(bookId = bookId.value, moodId = moodId.value)
         return AppResult.Success(Unit)
     }
 

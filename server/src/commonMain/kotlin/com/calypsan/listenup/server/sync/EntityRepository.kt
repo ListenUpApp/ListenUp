@@ -132,37 +132,39 @@ class EntityRepository(
         existed: Boolean,
     ) {
         if (existed) {
-            db.entitiesQueries.update(
-                kind = value.kind.storageName(),
-                name = value.name,
-                descriptor = value.descriptor,
-                parent_id = value.parentId,
-                home_series_id = value.homeSeriesId,
-                home_book_id = value.homeBookId,
-                image_ref = value.imageRef,
-                updated_by = value.updatedBy,
-                updated_at = now,
-                revision = rev,
-                client_op_id = clientOpId,
-                id = value.id,
-            )
+            val _ =
+                db.entitiesQueries.update(
+                    kind = value.kind.storageName(),
+                    name = value.name,
+                    descriptor = value.descriptor,
+                    parent_id = value.parentId,
+                    home_series_id = value.homeSeriesId,
+                    home_book_id = value.homeBookId,
+                    image_ref = value.imageRef,
+                    updated_by = value.updatedBy,
+                    updated_at = now,
+                    revision = rev,
+                    client_op_id = clientOpId,
+                    id = value.id,
+                )
         } else {
-            db.entitiesQueries.insert(
-                id = value.id,
-                kind = value.kind.storageName(),
-                name = value.name,
-                descriptor = value.descriptor,
-                parent_id = value.parentId,
-                home_series_id = value.homeSeriesId,
-                home_book_id = value.homeBookId,
-                image_ref = value.imageRef,
-                created_by = value.createdBy,
-                updated_by = value.updatedBy,
-                created_at = now,
-                updated_at = now,
-                revision = rev,
-                client_op_id = clientOpId,
-            )
+            val _ =
+                db.entitiesQueries.insert(
+                    id = value.id,
+                    kind = value.kind.storageName(),
+                    name = value.name,
+                    descriptor = value.descriptor,
+                    parent_id = value.parentId,
+                    home_series_id = value.homeSeriesId,
+                    home_book_id = value.homeBookId,
+                    image_ref = value.imageRef,
+                    created_by = value.createdBy,
+                    updated_by = value.updatedBy,
+                    created_at = now,
+                    updated_at = now,
+                    revision = rev,
+                    client_op_id = clientOpId,
+                )
         }
     }
 
@@ -236,15 +238,16 @@ class EntityRepository(
             parentProblem(resolved)?.let { return@suspendTransaction AppResult.Failure(it) }
             val (saved, event) = upsertEventInOpenTransaction(resolved, ctx.suppressed, revision = rev)
             if (!ctx.suppressed) captureAfterCommit(ctx.capture, event)
-            history.record(
-                entityId = saved.id,
-                op = if (before == null) StoryWorldOp.CREATE else StoryWorldOp.UPDATE,
-                actor = actor,
-                occurredAt = event.occurredAt,
-                revision = event.revision,
-                before = before,
-                after = saved,
-            )
+            val _ =
+                history.record(
+                    entityId = saved.id,
+                    op = if (before == null) StoryWorldOp.CREATE else StoryWorldOp.UPDATE,
+                    actor = actor,
+                    occurredAt = event.occurredAt,
+                    revision = event.revision,
+                    before = before,
+                    after = saved,
+                )
             AppResult.Success(saved)
         }
     }
@@ -372,6 +375,7 @@ class EntityRepository(
     // write transaction then re-reads, so a write that overtakes the check is still seen.
 
     /** Tombstones every live entity homed on [bookId] (DELETE, no actor). Returns how many. */
+    @IgnorableReturnValue
     suspend fun softDeleteAllForBook(bookId: String): Int {
         if (!suspendTransaction(db) { db.entitiesQueries.hasLiveForBook(bookId).executeAsOne() }) return 0
         val ctx = writeContext()
@@ -397,6 +401,7 @@ class EntityRepository(
      * decides — a re-delete of an already-removed book re-stamps the book's `deleted_at`, and a curator's
      * later revert or delete is a newer row with an actor, so a deliberate delete stays deleted.
      */
+    @IgnorableReturnValue
     suspend fun reviveAllForBooks(bookIds: List<String>): Int {
         if (bookIds.isEmpty()) return 0
         if (suspendTransaction(db) { cascadeDeletedFor(bookIds) }.isEmpty()) return 0
@@ -429,17 +434,21 @@ class EntityRepository(
     /**
      * Records [source]'s live entities against [receiptId], then re-homes each to [target] (UPDATE, no
      * actor: a cascade of the series merge). Their parent links move with them — a parent always shares
-     * its child's home, so the whole tree moves at once. Returns how many moved.
+     * its child's home, so the whole tree moves at once.
      */
     suspend fun rehomeForSeriesMerge(
         receiptId: String,
         source: SeriesId,
         target: SeriesId,
-    ): Int {
+    ) {
         val ctx = writeContext()
-        return suspendTransaction(db) {
+        suspendTransaction(db) {
             val lease = RevisionLease(nextRevision())
-            db.seriesMergeReceiptsQueries.snapshotSourceEntities(receipt_id = receiptId, source_id = source.value)
+            val _ =
+                db.seriesMergeReceiptsQueries.snapshotSourceEntities(
+                    receipt_id = receiptId,
+                    source_id = source.value,
+                )
             val moving = db.seriesMergeReceiptsQueries.selectReceiptEntityIds(receiptId).executeAsList()
             moving.forEach { id ->
                 val before = checkNotNull(readPayload(id))
@@ -453,7 +462,6 @@ class EntityRepository(
                     revision = lease.take(),
                 )
             }
-            moving.size
         }
     }
 
@@ -477,14 +485,14 @@ class EntityRepository(
          * A parent link may not span two homes (it would leak visibility), and the tree may have been
          * rearranged since the merge: a returning entity whose parent stays in [target] loses that parent,
          * and an entity staying in [target] whose parent returns to [source] loses its parent too (UPDATE
-         * each). Returns how many moved back.
+         * each).
          */
         fun restore(
             transaction: TransactionWithReturn<*>,
             receiptId: String,
             source: SeriesId,
             target: SeriesId,
-        ): Int =
+        ) {
             with(transaction) {
                 val lease = RevisionLease(nextRevision())
                 val returning =
@@ -523,8 +531,8 @@ class EntityRepository(
                         revision = lease.take(),
                     )
                 }
-                returning.size
             }
+        }
     }
 
     // ── Targeted pull ──
@@ -639,6 +647,7 @@ class EntityRepository(
      * Writes [after] over [before], records [op], mirrors the frame; returns the recorded entry. [revision] is
      * one the caller already took (see [upsertEntity]), or null to take a fresh one.
      */
+    @IgnorableReturnValue
     private fun TransactionWithReturn<*>.rewrite(
         before: EntitySyncPayload,
         after: EntitySyncPayload,
@@ -664,6 +673,7 @@ class EntityRepository(
      * Tombstones [before], records [op] with the tombstone as `after`; returns the recorded entry. [revision]
      * is one the caller already took, or null to take a fresh one.
      */
+    @IgnorableReturnValue
     private fun TransactionWithReturn<*>.tombstone(
         before: EntitySyncPayload,
         op: StoryWorldOp,

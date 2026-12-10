@@ -201,7 +201,7 @@ internal class WebGainStage(
         if (ctx.state != RUNNING) {
             attachFailed = true
             // Nothing was routed, so closing costs nothing and releases the hardware.
-            runCatching { ctx.close() }
+            val _ = runCatching { ctx.close() }
             context = null
             return
         }

@@ -154,29 +154,31 @@ class ShelfRepository(
         existed: Boolean,
     ) {
         if (existed) {
-            db.shelvesQueries.update(
-                name = value.name,
-                description = value.description,
-                is_private = value.isPrivate.toDbLong(),
-                revision = rev,
-                updated_at = now,
-                deleted_at = null,
-                client_op_id = clientOpId,
-                id = value.id,
-            )
+            val _ =
+                db.shelvesQueries.update(
+                    name = value.name,
+                    description = value.description,
+                    is_private = value.isPrivate.toDbLong(),
+                    revision = rev,
+                    updated_at = now,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                    id = value.id,
+                )
         } else {
-            db.shelvesQueries.insert(
-                id = value.id,
-                user_id = requireNotNull(userId) { "ShelfRepository.writePayload requires a userId" },
-                name = value.name,
-                description = value.description,
-                is_private = value.isPrivate.toDbLong(),
-                created_at = now,
-                updated_at = now,
-                revision = rev,
-                deleted_at = null,
-                client_op_id = clientOpId,
-            )
+            val _ =
+                db.shelvesQueries.insert(
+                    id = value.id,
+                    user_id = requireNotNull(userId) { "ShelfRepository.writePayload requires a userId" },
+                    name = value.name,
+                    description = value.description,
+                    is_private = value.isPrivate.toDbLong(),
+                    created_at = now,
+                    updated_at = now,
+                    revision = rev,
+                    deleted_at = null,
+                    client_op_id = clientOpId,
+                )
         }
     }
 
@@ -227,7 +229,9 @@ class ShelfRepository(
     suspend fun createStarterShelf(userId: String): AppResult<ShelfSyncPayload> {
         val created = createPublicShelf(userId, name = "To Read")
         if (created is AppResult.Success) {
-            suspendTransaction(db) { db.usersQueries.setStarterShelf(starter_shelf_id = created.data.id, id = userId) }
+            suspendTransaction(
+                db,
+            ) { val _ = db.usersQueries.setStarterShelf(starter_shelf_id = created.data.id, id = userId) }
         }
         return created
     }

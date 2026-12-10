@@ -102,7 +102,7 @@ private fun inflateAndUnfilter(
     val zlibHeader = ByteArray(ZLIB_HEADER_BYTES)
     return try {
         if (compressed.size < ZLIB_HEADER_BYTES) return null
-        compressed.readAtMostTo(zlibHeader, 0, ZLIB_HEADER_BYTES)
+        val _ = compressed.readAtMostTo(zlibHeader, 0, ZLIB_HEADER_BYTES)
         if (zlibHeader[0].toInt() and ZLIB_METHOD_MASK != ZLIB_DEFLATE_METHOD) return null
 
         // Long arithmetic from header-declared values: an Int product here could wrap to a small

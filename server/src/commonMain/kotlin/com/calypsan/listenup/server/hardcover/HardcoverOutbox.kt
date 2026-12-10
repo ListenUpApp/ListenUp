@@ -119,15 +119,16 @@ class HardcoverOutbox(
                         book_id = bookId,
                     ).value
             if (folded == 0L) {
-                queries.insertOp(
-                    user_id = userId,
-                    book_id = bookId,
-                    listen_through_started_at = listenThrough,
-                    op = OP_PROGRESS,
-                    payload = payload,
-                    created_at = createdAt,
-                    next_attempt_at = maxOf(notBefore, createdAt),
-                )
+                val _ =
+                    queries.insertOp(
+                        user_id = userId,
+                        book_id = bookId,
+                        listen_through_started_at = listenThrough,
+                        op = OP_PROGRESS,
+                        payload = payload,
+                        created_at = createdAt,
+                        next_attempt_at = maxOf(notBefore, createdAt),
+                    )
             }
         }
     }
@@ -146,16 +147,17 @@ class HardcoverOutbox(
         val at = now()
         suspendTransaction<Unit>(sql) {
             if (!connected(userId)) return@suspendTransaction
-            queries.deletePendingProgress(user_id = userId, book_id = bookId)
-            queries.insertOp(
-                user_id = userId,
-                book_id = bookId,
-                listen_through_started_at = listenThrough,
-                op = OP_FINISH,
-                payload = encode(HardcoverPushPayload.Finish(finishedAt, startedAt)),
-                created_at = at,
-                next_attempt_at = at,
-            )
+            val _ = queries.deletePendingProgress(user_id = userId, book_id = bookId)
+            val _ =
+                queries.insertOp(
+                    user_id = userId,
+                    book_id = bookId,
+                    listen_through_started_at = listenThrough,
+                    op = OP_FINISH,
+                    payload = encode(HardcoverPushPayload.Finish(finishedAt, startedAt)),
+                    created_at = at,
+                    next_attempt_at = at,
+                )
         }
     }
 
@@ -187,7 +189,7 @@ class HardcoverOutbox(
 
     /** Row [id] reached Hardcover. */
     suspend fun complete(id: Long) {
-        suspendTransaction(sql) { queries.deleteById(id) }
+        suspendTransaction(sql) { val _ = queries.deleteById(id) }
     }
 
     /** Row [id] failed; try again at [nextAttemptAt]. */
@@ -198,12 +200,13 @@ class HardcoverOutbox(
         lastError: String,
     ) {
         suspendTransaction(sql) {
-            queries.reschedule(
-                attempts = attempts.toLong(),
-                next_attempt_at = nextAttemptAt,
-                last_error = lastError,
-                id = id,
-            )
+            val _ =
+                queries.reschedule(
+                    attempts = attempts.toLong(),
+                    next_attempt_at = nextAttemptAt,
+                    last_error = lastError,
+                    id = id,
+                )
         }
     }
 
@@ -214,7 +217,12 @@ class HardcoverOutbox(
         listenThrough: Long,
     ) {
         suspendTransaction(sql) {
-            queries.deleteListenThrough(user_id = userId, book_id = bookId, listen_through_started_at = listenThrough)
+            val _ =
+                queries.deleteListenThrough(
+                    user_id = userId,
+                    book_id = bookId,
+                    listen_through_started_at = listenThrough,
+                )
         }
     }
 
@@ -223,7 +231,7 @@ class HardcoverOutbox(
         userId: String,
         bookId: String,
     ) {
-        suspendTransaction(sql) { queries.unpark(now = now(), user_id = userId, book_id = bookId) }
+        suspendTransaction(sql) { val _ = queries.unpark(now = now(), user_id = userId, book_id = bookId) }
     }
 
     /** Every user with at least one queued row — the lanes to start at boot. */
@@ -252,15 +260,16 @@ class HardcoverOutbox(
     ) {
         suspendTransaction<Unit>(sql) {
             if (!connected(userId)) return@suspendTransaction
-            queries.insertOp(
-                user_id = userId,
-                book_id = bookId,
-                listen_through_started_at = listenThrough,
-                op = payload.op(),
-                payload = encode(payload),
-                created_at = dueAt,
-                next_attempt_at = dueAt,
-            )
+            val _ =
+                queries.insertOp(
+                    user_id = userId,
+                    book_id = bookId,
+                    listen_through_started_at = listenThrough,
+                    op = payload.op(),
+                    payload = encode(payload),
+                    created_at = dueAt,
+                    next_attempt_at = dueAt,
+                )
         }
     }
 
@@ -308,13 +317,14 @@ internal fun ListenUpDatabase.insertHistoryRow(
     read: HardcoverHistoryRead,
     at: Long,
 ) {
-    hardcoverOutboxQueries.insertHistoryOp(
-        user_id = userId,
-        book_id = read.bookId,
-        listen_through_started_at = read.startedAt ?: read.finishedAt,
-        payload = encodePushPayload(HardcoverPushPayload.History(read.startedAt, read.finishedAt, read.readId)),
-        created_at = at,
-        next_attempt_at = at,
-        history_read_id = read.readId,
-    )
+    val _ =
+        hardcoverOutboxQueries.insertHistoryOp(
+            user_id = userId,
+            book_id = read.bookId,
+            listen_through_started_at = read.startedAt ?: read.finishedAt,
+            payload = encodePushPayload(HardcoverPushPayload.History(read.startedAt, read.finishedAt, read.readId)),
+            created_at = at,
+            next_attempt_at = at,
+            history_read_id = read.readId,
+        )
 }

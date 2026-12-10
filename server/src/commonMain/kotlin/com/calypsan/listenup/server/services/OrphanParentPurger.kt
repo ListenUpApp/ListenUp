@@ -76,7 +76,7 @@ class OrphanParentPurger(
     suspend fun purgeOrphaned(parents: LinkedParents) {
         for (id in parents.contributorIds) {
             if (liveBookCount { bookContributorsQueries.liveBookCountForContributor(id).executeAsOne() } == 0L) {
-                contributorRepository.softDelete(ContributorId(id))
+                val _ = contributorRepository.softDelete(ContributorId(id))
             }
         }
         for (id in parents.seriesIds) {
@@ -85,25 +85,25 @@ class OrphanParentPurger(
             val bookless =
                 liveBookCount { bookSeriesMembershipsQueries.liveBookCountForSeries(id).executeAsOne() } == 0L
             if (bookless && !seriesRepository.hasLiveChildren(SeriesId(id))) {
-                seriesRepository.softDelete(SeriesId(id))
+                val _ = seriesRepository.softDelete(SeriesId(id))
             }
         }
         for (id in parents.genreIds) {
             if (liveBookCount { bookGenresQueries.liveBookCountForGenre(id).executeAsOne() } == 0L) {
-                genreRepository.softDelete(GenreId(id))
+                val _ = genreRepository.softDelete(GenreId(id))
             }
         }
         tagRepository?.let { repo ->
             for (id in parents.tagIds) {
                 if (liveBookCount { bookTagsQueries.liveBookCountForTag(id).executeAsOne() } == 0L) {
-                    repo.softDelete(id)
+                    val _ = repo.softDelete(id)
                 }
             }
         }
         moodRepository?.let { repo ->
             for (id in parents.moodIds) {
                 if (liveBookCount { bookMoodsQueries.liveBookCountForMood(id).executeAsOne() } == 0L) {
-                    repo.softDelete(id)
+                    val _ = repo.softDelete(id)
                 }
             }
         }

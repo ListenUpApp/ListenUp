@@ -20,15 +20,16 @@ internal fun ListenUpDatabase.replaceExternalRefs(
     entityId: String,
     refs: List<ExternalRef>,
 ) {
-    externalRefsQueries.deleteForEntity(entity_kind = kind.column, entity_id = entityId)
+    val _ = externalRefsQueries.deleteForEntity(entity_kind = kind.column, entity_id = entityId)
     refs.forEach { ref ->
-        externalRefsQueries.insert(
-            entity_kind = kind.column,
-            entity_id = entityId,
-            provider = ref.provider,
-            external_id = ref.id,
-            region = ref.region,
-        )
+        val _ =
+            externalRefsQueries.insert(
+                entity_kind = kind.column,
+                entity_id = entityId,
+                provider = ref.provider,
+                external_id = ref.id,
+                region = ref.region,
+            )
     }
 }
 

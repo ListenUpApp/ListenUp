@@ -68,7 +68,7 @@ internal fun Module.matchDetailsBindings(imageHome: Path) {
         val ratings = get<ExternalRatingsFetcher>()
         val receipts = get<MatchReceiptStore>()
         val ratingsRefresh: suspend (BookId, MetadataLocale) -> Unit =
-            { id, locale -> ratings.fetch(id, locale, refresh = true) }
+            { id, locale -> val _ = ratings.fetch(id, locale, refresh = true) }
         MatchDetails(
             reviewer = get<BookReviewer>(),
             applier =

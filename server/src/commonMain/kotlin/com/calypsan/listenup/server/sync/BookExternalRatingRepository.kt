@@ -148,33 +148,35 @@ class BookExternalRatingRepository(
             }
         val enabled = if (value.enabled) 1L else 0L
         if (existed) {
-            db.bookExternalRatingsQueries.update(
-                average = value.average,
-                count = value.count.toLong(),
-                enabled = enabled,
-                region = extras.region,
-                fetched_at = extras.fetchedAt,
-                updated_at = now,
-                revision = rev,
-                client_op_id = clientOpId,
-                book_id = value.bookId,
-                source = value.source.name,
-            )
+            val _ =
+                db.bookExternalRatingsQueries.update(
+                    average = value.average,
+                    count = value.count.toLong(),
+                    enabled = enabled,
+                    region = extras.region,
+                    fetched_at = extras.fetchedAt,
+                    updated_at = now,
+                    revision = rev,
+                    client_op_id = clientOpId,
+                    book_id = value.bookId,
+                    source = value.source.name,
+                )
         } else {
-            db.bookExternalRatingsQueries.insert(
-                id = idAsString(BookExternalRatingId(value.bookId, value.source, value.id)),
-                book_id = value.bookId,
-                source = value.source.name,
-                average = value.average,
-                count = value.count.toLong(),
-                enabled = enabled,
-                region = extras.region,
-                fetched_at = extras.fetchedAt,
-                created_at = now,
-                updated_at = now,
-                revision = rev,
-                client_op_id = clientOpId,
-            )
+            val _ =
+                db.bookExternalRatingsQueries.insert(
+                    id = idAsString(BookExternalRatingId(value.bookId, value.source, value.id)),
+                    book_id = value.bookId,
+                    source = value.source.name,
+                    average = value.average,
+                    count = value.count.toLong(),
+                    enabled = enabled,
+                    region = extras.region,
+                    fetched_at = extras.fetchedAt,
+                    created_at = now,
+                    updated_at = now,
+                    revision = rev,
+                    client_op_id = clientOpId,
+                )
         }
     }
 
@@ -222,6 +224,7 @@ class BookExternalRatingRepository(
      * `Updated` event, the way [BookRatingRepository.softDeleteAllForUser] loops. Returns the number
      * of rows flipped.
      */
+    @IgnorableReturnValue
     suspend fun setSourceEnabled(
         source: ExternalRatingSource,
         enabled: Boolean,
@@ -231,12 +234,13 @@ class BookExternalRatingRepository(
             for (id in live) {
                 val rev = nextRevision()
                 val now = clock.now().toEpochMilliseconds()
-                db.bookExternalRatingsQueries.setEnabledById(
-                    enabled = if (enabled) 1L else 0L,
-                    revision = rev,
-                    updated_at = now,
-                    id = id,
-                )
+                val _ =
+                    db.bookExternalRatingsQueries.setEnabledById(
+                        enabled = if (enabled) 1L else 0L,
+                        revision = rev,
+                        updated_at = now,
+                        id = id,
+                    )
                 val payload =
                     readPayload(id)
                         ?: error("readPayload returned null immediately after setEnabledById for $id")
@@ -279,9 +283,15 @@ class BookExternalRatingRepository(
         bookId: String,
         source: ExternalRatingSource,
         at: Long,
-    ) = suspendTransaction(db) {
-        db.externalRatingAttemptsQueries.recordAttempt(book_id = bookId, source = source.name, attempted_at = at)
-    }
+    ): Unit =
+        suspendTransaction(db) {
+            val _ =
+                db.externalRatingAttemptsQueries.recordAttempt(
+                    book_id = bookId,
+                    source = source.name,
+                    attempted_at = at,
+                )
+        }
 
     /** Every source that has ever attempted [bookId]. */
     suspend fun attemptedSources(bookId: String): Set<ExternalRatingSource> =

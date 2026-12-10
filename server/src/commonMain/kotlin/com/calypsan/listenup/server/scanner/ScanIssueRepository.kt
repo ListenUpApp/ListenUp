@@ -51,21 +51,23 @@ class ScanIssueRepository(
     ) {
         val now = clock.now().toEpochMilliseconds()
         suspendTransaction(db) {
-            db.scanIssuesQueries.insertIfAbsent(
-                id = Uuid.random().toString(),
-                library_id = libraryId.value,
-                root_rel_path = rootRelPath,
-                reason = reason.name,
-                detail = detail,
-                seen_at = now,
-            )
-            db.scanIssuesQueries.refresh(
-                reason = reason.name,
-                detail = detail,
-                seen_at = now,
-                library_id = libraryId.value,
-                root_rel_path = rootRelPath,
-            )
+            val _ =
+                db.scanIssuesQueries.insertIfAbsent(
+                    id = Uuid.random().toString(),
+                    library_id = libraryId.value,
+                    root_rel_path = rootRelPath,
+                    reason = reason.name,
+                    detail = detail,
+                    seen_at = now,
+                )
+            val _ =
+                db.scanIssuesQueries.refresh(
+                    reason = reason.name,
+                    detail = detail,
+                    seen_at = now,
+                    library_id = libraryId.value,
+                    root_rel_path = rootRelPath,
+                )
         }
     }
 
@@ -80,7 +82,7 @@ class ScanIssueRepository(
         rootRelPath: String,
     ) {
         suspendTransaction(db) {
-            db.scanIssuesQueries.deleteByPath(library_id = libraryId.value, root_rel_path = rootRelPath)
+            val _ = db.scanIssuesQueries.deleteByPath(library_id = libraryId.value, root_rel_path = rootRelPath)
         }
     }
 
@@ -112,10 +114,11 @@ class ScanIssueRepository(
 
     override suspend fun dismiss(issueId: String) {
         suspendTransaction(db) {
-            db.scanIssuesQueries.dismissById(
-                dismissed_at = clock.now().toEpochMilliseconds(),
-                id = issueId,
-            )
+            val _ =
+                db.scanIssuesQueries.dismissById(
+                    dismissed_at = clock.now().toEpochMilliseconds(),
+                    id = issueId,
+                )
         }
     }
 }

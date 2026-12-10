@@ -199,42 +199,46 @@ private fun startLifecycleHooks(
     koin: Koin,
     scope: CoroutineScope,
 ) {
-    // The disposer is deliberately discarded: this scope lives as long as the tab does.
-    flushPositionWhenHidden(
-        playhead = {
-            // Resolved per event, not at boot: `koin.get<PlaybackManager>()` would build the
-            // whole playback graph before anyone had asked to play anything.
-            val manager = koin.get<PlaybackManager>()
-            manager.currentBookId.value?.let {
-                Playhead(it, manager.currentPositionMs.value, manager.totalDurationMs.value)
-            }
-        },
-        flush = { koin.get<ProgressTracker>().savePositionNow(it.bookId, it.positionMs, it.durationMs) },
-        isHidden = { document.visibilityState == "hidden" },
-        scope = scope,
-    )
-    recoverSyncOnReturn(
-        recover = { koin.get<SyncRepository>().recoverRealtime() },
-        isVisible = { document.visibilityState == "visible" },
-        scope = scope,
-    )
+    // The disposers are deliberately discarded: these hooks live as long as the tab does.
+    val _ =
+        flushPositionWhenHidden(
+            playhead = {
+                // Resolved per event, not at boot: `koin.get<PlaybackManager>()` would build the
+                // whole playback graph before anyone had asked to play anything.
+                val manager = koin.get<PlaybackManager>()
+                manager.currentBookId.value?.let {
+                    Playhead(it, manager.currentPositionMs.value, manager.totalDurationMs.value)
+                }
+            },
+            flush = { koin.get<ProgressTracker>().savePositionNow(it.bookId, it.positionMs, it.durationMs) },
+            isHidden = { document.visibilityState == "hidden" },
+            scope = scope,
+        )
+    val _ =
+        recoverSyncOnReturn(
+            recover = { koin.get<SyncRepository>().recoverRealtime() },
+            isVisible = { document.visibilityState == "visible" },
+            scope = scope,
+        )
     // Another tab signing out of the shared session ends this tab's view of it at once.
-    lapseWhenAnotherTabSignsOut(
-        isSignedIn = { koin.get<AuthSession>().authState.value is AuthState.Authenticated },
-        lapse = { koin.get<AuthSession>().clearSessionCredentials() },
-        scope = scope,
-    )
+    val _ =
+        lapseWhenAnotherTabSignsOut(
+            isSignedIn = { koin.get<AuthSession>().authState.value is AuthState.Authenticated },
+            lapse = { koin.get<AuthSession>().clearSessionCredentials() },
+            scope = scope,
+        )
     // Covers authenticate with a cookie the DOM sends on its own; keep its token usable while
     // the tab is on screen (and only then). See keepCoverCookieFreshWhileVisible.
-    keepCoverCookieFreshWhileVisible(
-        ensureFresh = {
-            if (koin.get<AuthSession>().authState.value is AuthState.Authenticated) {
-                koin.get<AudioTokenProvider>().prepareForPlayback()
-            }
-        },
-        isVisible = { document.visibilityState == "visible" },
-        scope = scope,
-    )
+    val _ =
+        keepCoverCookieFreshWhileVisible(
+            ensureFresh = {
+                if (koin.get<AuthSession>().authState.value is AuthState.Authenticated) {
+                    koin.get<AudioTokenProvider>().prepareForPlayback()
+                }
+            },
+            isVisible = { document.visibilityState == "visible" },
+            scope = scope,
+        )
 }
 
 /**

@@ -115,7 +115,7 @@ class StatsRecorder(
             val base = userStatsRepo.getForUser(event.userId) ?: emptyStatsFor(event.userId)
             val derived =
                 deriveUserStats(sql = sql, userId = event.userId, nowMs = clock.now().toEpochMilliseconds(), tz = tz)
-            userStatsRepo.upsert(derived, clientOpId = null, userId = event.userId)
+            val _ = userStatsRepo.upsert(derived, clientOpId = null, userId = event.userId)
             publicProfileMaintainer.refresh(event.userId, tz)
             emitMilestoneCrossings(userId = event.userId, base = base, derived = derived, tz = tz)
         }
@@ -151,18 +151,20 @@ class StatsRecorder(
             suspendTransaction(sql) {
                 // Seeds the row on a genuine first restart (a no-op if one already exists), then
                 // resets an existing row only when this restart is genuinely new (see ListenThroughs.sq).
-                sql.listenThroughsQueries.beginListenThrough(
-                    user_id = event.userId,
-                    book_id = event.bookId,
-                    started_at = startedAtMs,
-                    is_reread = rereadFlag,
-                )
-                sql.listenThroughsQueries.resetListenThroughIfChanged(
-                    started_at = startedAtMs,
-                    is_reread = rereadFlag,
-                    user_id = event.userId,
-                    book_id = event.bookId,
-                )
+                val _ =
+                    sql.listenThroughsQueries.beginListenThrough(
+                        user_id = event.userId,
+                        book_id = event.bookId,
+                        started_at = startedAtMs,
+                        is_reread = rereadFlag,
+                    )
+                val _ =
+                    sql.listenThroughsQueries.resetListenThroughIfChanged(
+                        started_at = startedAtMs,
+                        is_reread = rereadFlag,
+                        user_id = event.userId,
+                        book_id = event.bookId,
+                    )
             }
             if (announceRealStartIfCrossed(event.userId, event.bookId)) reconcileSittings(event.userId, event.bookId)
         }.onFailure {
@@ -198,7 +200,7 @@ class StatsRecorder(
             val base = userStatsRepo.getForUser(userId) ?: emptyStatsFor(userId)
             val derived =
                 deriveUserStats(sql = sql, userId = userId, nowMs = clock.now().toEpochMilliseconds(), tz = tz)
-            userStatsRepo.upsert(derived, clientOpId = null, userId = userId)
+            val _ = userStatsRepo.upsert(derived, clientOpId = null, userId = userId)
             publicProfileMaintainer.refresh(userId, tz)
             // Milestones fire once per forward crossing; the per-user lock in [record] makes
             // base→derived windows non-overlapping.

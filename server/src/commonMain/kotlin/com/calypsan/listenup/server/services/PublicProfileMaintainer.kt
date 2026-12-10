@@ -45,7 +45,7 @@ class PublicProfileMaintainer(
         tz: TimeZone? = null,
     ) {
         val payload = buildPayload(userId, tz) ?: return
-        publicProfileRepo.upsert(payload, clientOpId = null, userId = null)
+        val _ = publicProfileRepo.upsert(payload, clientOpId = null, userId = null)
     }
 
     /**
@@ -63,7 +63,7 @@ class PublicProfileMaintainer(
         val payload = buildPayload(userId, tz) ?: return false
         val stored = publicProfileRepo.getById(userId)
         if (stored != null && stored.copy(revision = 0, updatedAt = 0, createdAt = 0) == payload) return false
-        publicProfileRepo.upsert(payload, clientOpId = null, userId = null)
+        val _ = publicProfileRepo.upsert(payload, clientOpId = null, userId = null)
         return true
     }
 
@@ -153,7 +153,7 @@ class PublicProfileMaintainer(
 
     /** Soft-delete the projection row for a removed user, so clients prune it. */
     suspend fun tombstone(userId: String) {
-        publicProfileRepo.softDelete(userId, clientOpId = null, userId = null)
+        val _ = publicProfileRepo.softDelete(userId, clientOpId = null, userId = null)
     }
 
     /**

@@ -111,14 +111,15 @@ class HardcoverShelfEntryStore(
         seenAt: Long,
     ) {
         suspendTransaction(sql) {
-            queries.putOnShelf(
-                user_id = userId,
-                book_id = bookId,
-                shelf_id = shelfId,
-                hc_user_book_id = hcUserBookId,
-                seen_at = seenAt,
-                updated_at = clock.now().toEpochMilliseconds(),
-            )
+            val _ =
+                queries.putOnShelf(
+                    user_id = userId,
+                    book_id = bookId,
+                    shelf_id = shelfId,
+                    hc_user_book_id = hcUserBookId,
+                    seen_at = seenAt,
+                    updated_at = clock.now().toEpochMilliseconds(),
+                )
         }
     }
 
@@ -130,7 +131,13 @@ class HardcoverShelfEntryStore(
         seenAt: Long,
     ) {
         suspendTransaction(sql) {
-            queries.markSeen(hc_user_book_id = hcUserBookId, seen_at = seenAt, user_id = userId, book_id = bookId)
+            val _ =
+                queries.markSeen(
+                    hc_user_book_id = hcUserBookId,
+                    seen_at = seenAt,
+                    user_id = userId,
+                    book_id = bookId,
+                )
         }
     }
 
@@ -145,12 +152,13 @@ class HardcoverShelfEntryStore(
         bookId: String,
     ) {
         suspendTransaction(sql) {
-            queries.markRemovedByHand(
-                updated_at = clock.now().toEpochMilliseconds(),
-                user_id = userId,
-                shelf_id = shelfId,
-                book_id = bookId,
-            )
+            val _ =
+                queries.markRemovedByHand(
+                    updated_at = clock.now().toEpochMilliseconds(),
+                    user_id = userId,
+                    shelf_id = shelfId,
+                    book_id = bookId,
+                )
         }
     }
 
@@ -159,12 +167,12 @@ class HardcoverShelfEntryStore(
         userId: String,
         bookId: String,
     ) {
-        suspendTransaction(sql) { queries.deleteForBook(userId, bookId) }
+        suspendTransaction(sql) { val _ = queries.deleteForBook(userId, bookId) }
     }
 
     /** Drops every record of [userId]. */
     suspend fun forgetAll(userId: String) {
-        suspendTransaction(sql) { queries.deleteForUser(userId) }
+        suspendTransaction(sql) { val _ = queries.deleteForUser(userId) }
     }
 
     /** [userId]'s two Want to Read shelves, or null when there is no such user. */
@@ -177,7 +185,9 @@ class HardcoverShelfEntryStore(
         userId: String,
         shelfId: String,
     ) {
-        suspendTransaction(sql) { sql.usersQueries.setHardcoverShelf(hardcover_shelf_id = shelfId, id = userId) }
+        suspendTransaction(
+            sql,
+        ) { val _ = sql.usersQueries.setHardcoverShelf(hardcover_shelf_id = shelfId, id = userId) }
     }
 
     private fun liveOn(

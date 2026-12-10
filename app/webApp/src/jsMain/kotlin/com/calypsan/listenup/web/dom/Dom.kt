@@ -162,7 +162,7 @@ private external interface FontLoadingDocument {
 
 /** Runs [block] once the document's web fonts have loaded; does nothing where the API is missing. */
 internal fun Document.whenFontsLoaded(block: () -> Unit) {
-    unsafeCast<FontLoadingDocument>().fonts?.ready?.then { block() }
+    val _ = unsafeCast<FontLoadingDocument>().fonts?.ready?.then { block() }
 }
 
 private external interface DirectoryPickedFile {

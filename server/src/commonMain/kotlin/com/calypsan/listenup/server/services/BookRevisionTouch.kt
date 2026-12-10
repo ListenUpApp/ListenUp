@@ -23,7 +23,9 @@ interface BookRevisionTouch {
      * source-compatible; [BookRepository] overrides it with the batched, single-transaction form.
      */
     suspend fun touchRevisions(ids: List<BookId>): AppResult<Unit> {
-        for (id in ids) touchRevision(id)
+        for (id in ids) {
+            val _ = touchRevision(id)
+        }
         return AppResult.Success(Unit)
     }
 }

@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.data.sync
 
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.api.result.onFailure
 import com.calypsan.listenup.core.currentEpochMilliseconds
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.async
@@ -180,7 +181,9 @@ internal class SyncReconciler(
             }
         } else {
             logger.info { "Digest drift on ${handler.domainName}; re-pulling from 0" }
-            catchUp.catchUpFromZero(handler)
+            catchUp.catchUpFromZero(handler).onFailure { error ->
+                logger.warn { "Re-pull failed for ${handler.domainName}: ${error.code}" }
+            }
         }
     }
 }
