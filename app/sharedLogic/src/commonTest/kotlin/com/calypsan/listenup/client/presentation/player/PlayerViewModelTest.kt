@@ -174,11 +174,13 @@ class PlayerViewModelTest :
                 val rig = PlayerViewModelRig(this, storedBookId = "b1")
                 try {
                     rig.s.withBook("b1")
-                    rig.s.positions.setPosition(
-                        positionFor("b1", positionMs = 300_000, isFinished = true, finishedAtMs = 2_000, startedAtMs = 1_000),
-                    )
                     rig.vm.uiState.test {
                         runCurrent() // starts the subscription's upstream; moves no virtual time
+                        // Finished during the session: a launch never restores a finished book, so it is reached here.
+                        rig.s.positions.setPosition(
+                            positionFor("b1", positionMs = 300_000, isFinished = true, finishedAtMs = 2_000, startedAtMs = 1_000),
+                        )
+                        runCurrent()
                         val loaded = expectMostRecentLoaded()
                         loaded.phase shouldBe PlayerPhase.Finished
                         loaded.primary shouldBe PrimaryControl.ListenAgain
