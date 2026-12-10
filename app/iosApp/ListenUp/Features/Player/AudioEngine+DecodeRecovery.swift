@@ -121,7 +121,6 @@ extension AudioEngine {
     /// refused; the coordinator reports each as could-not-start. The player stays muted throughout.
     func startDecoding(at positionMs: Int64) async -> Bool {
         decodeRecovery.begin(atMs: positionMs)
-        pendingStartFailure = nil
         var target = positionMs
         while true {
             guard await awaitCurrentItemReady() else {
@@ -131,8 +130,6 @@ extension AudioEngine {
             }
             guard let index = currentSegmentIndex, let item = player.currentItem else { return false }
             let withinSegmentMs = max(0, target - segments[index].offsetMs)
-            // At the very start of the file the preroll is already playing from there: nothing to seek or confirm.
-            guard withinSegmentMs > 0 else { return true }
             switch await seekAndConfirmDecoding(item, toWithinSegmentMs: withinSegmentMs) {
             case nil, .abandoned?:
                 return false
@@ -165,7 +162,11 @@ extension AudioEngine {
         _ item: AVPlayerItem, toWithinSegmentMs withinMs: Int64
     ) async -> StartVerdict? {
         let itemId = ObjectIdentifier(item)
-        pendingStartFailure = nil
+        // The item can fail between becoming ready and this point. AVFoundation has then dropped it, and reports
+        // nothing more: missing it here leaves the book "loading" with no audio coming.
+        if let failure = takeStartFailure(of: itemId) { return .failed(failure) }
+        // At the very start of the file the preroll is already playing from there: nothing to seek or confirm.
+        guard withinMs > 0 else { return .decoded }
         let target = CMTime(value: withinMs, timescale: 1000)
         let landed = await awaitCompletion(within: Self.resumeSeekTimeout) { done in
             player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero, completionHandler: done)
@@ -177,15 +178,19 @@ extension AudioEngine {
         }
         player.pause()
         // The refusal can beat the verdict's arming: it was kept for this check.
-        if let early = pendingStartFailure, early.itemId == itemId {
-            pendingStartFailure = nil
-            return .failed(early.failure)
-        }
+        if let failure = takeStartFailure(of: itemId) { return .failed(failure) }
         let verdict: StartVerdict? = await awaitCompletion(within: Self.startRefusalWindow) { done in
             startVerdict = (itemId, done)
         }
         endStartVerdict()
         return verdict ?? .decoded
+    }
+
+    /// A failure of this item kept by `settleStartVerdict`, taken so it is answered once.
+    private func takeStartFailure(of itemId: ObjectIdentifier) -> PlaybackItemFailure? {
+        guard let early = pendingStartFailure, early.itemId == itemId else { return nil }
+        pendingStartFailure = nil
+        return early.failure
     }
 
     /// Drop the pending start verdict, if any. `abandon` answers a still-waiting `load` (on `unload`).

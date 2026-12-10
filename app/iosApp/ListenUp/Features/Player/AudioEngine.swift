@@ -150,6 +150,7 @@ actor AudioEngine: PlaybackEngine {
         }
         self.segments = segments
         isPlayRequested = false
+        pendingStartFailure = nil
         guard await prepareSession() else { return false }
         gainBypass = GainStageBypass()
         continuation.yield(.volumeBoostAvailable(true))

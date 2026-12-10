@@ -139,6 +139,20 @@ struct AudioEngineStartRecoveryTests {
         await engine.release()
     }
 
+    /// An item that fails just after becoming ready used to be forgotten: the book sat loading with no error.
+    @Test(arguments: [0, 2_000] as [Int64])
+    func aFailureBeforeTheSeekIsNotForgotten(startMs: Int64) async throws {
+        let segment = try silentSegment()
+        defer { try? FileManager.default.removeItem(at: segment.url) }
+        let engine = AudioEngine()
+        try #require(await engine.load(segments: [segment], startPositionMs: startMs))
+
+        #expect(await engine.startAfterTheItemFailed(GainStageBypassTests.unknown, at: startMs))
+
+        #expect(await engine.hasTap == false)
+        await engine.release()
+    }
+
     @Test func theNextLoadTriesTheTapAgain() async throws {
         let segment = try silentSegment()
         defer { try? FileManager.default.removeItem(at: segment.url) }
@@ -188,6 +202,13 @@ private extension AudioEngineEvent {
 }
 
 private extension AudioEngine {
+    /// Start again as `load` does, with the current item ready and its failure already in.
+    func startAfterTheItemFailed(_ failure: PlaybackItemFailure, at positionMs: Int64) async -> Bool {
+        guard let itemId = currentItemId else { return false }
+        pendingStartFailure = (itemId, failure)
+        return await startDecoding(at: positionMs)
+    }
+
     var currentItemId: ObjectIdentifier? { player.currentItem.map(ObjectIdentifier.init) }
     var hasTap: Bool? { player.currentItem.map { $0.audioMix != nil } }
 }
