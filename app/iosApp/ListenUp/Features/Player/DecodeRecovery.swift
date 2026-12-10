@@ -1,18 +1,26 @@
 import AVFoundation
 
-/// An item's playback failure reduced to the `Sendable` facts the engine acts on: the error's domain and code.
+/// An item's playback failure reduced to the `Sendable` facts the engine acts on: the error's domain and code,
+/// plus its underlying causes for the log.
 nonisolated struct PlaybackItemFailure: Sendable, Equatable {
     let domain: String
     let code: Int
+    /// The error's chain of causes ([ErrorCauses.detail]), or nil when it has none to add. Only the log reads it.
+    let causes: String?
 
-    init(domain: String, code: Int) {
+    init(domain: String, code: Int, causes: String? = nil) {
         self.domain = domain
         self.code = code
+        self.causes = causes
     }
 
     /// The failure an `AVPlayerItem` posted with `failedToPlayToEndTimeNotification`; `nil` when it carried no error.
     init(_ error: NSError?) {
-        self.init(domain: error?.domain ?? "unknown", code: error?.code ?? 0)
+        self.init(
+            domain: error?.domain ?? "unknown",
+            code: error?.code ?? 0,
+            causes: error.flatMap(ErrorCauses.detail(of:))
+        )
     }
 
     /// AVFoundation's "Cannot Decode" (-11821). On iOS 27 the xHE-AAC decoder refuses to begin at certain exact
@@ -28,6 +36,9 @@ nonisolated struct PlaybackItemFailure: Sendable, Equatable {
 
     /// `"<domain> <code>"`, the form every engine failure detail carries into the log.
     var detail: String { "\(domain) \(code)" }
+
+    /// [detail], followed by the causes beneath it when there are any.
+    var logDescription: String { causes.map { "\(detail) [\($0)]" } ?? detail }
 }
 
 /// What the engine does about an item that failed to play.
