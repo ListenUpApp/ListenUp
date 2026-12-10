@@ -1,5 +1,6 @@
 package com.calypsan.listenup.server.routes
 
+import com.calypsan.listenup.server.testing.shouldSucceed
 import io.ktor.server.testing.ApplicationTestBuilder
 
 import com.calypsan.listenup.server.testing.publicAuthService
@@ -39,7 +40,7 @@ class AdminUserServiceRpcTest :
     FunSpec({
 
         suspend fun ApplicationTestBuilder.mintRootToken(): String {
-            publicAuthService().setupRoot(RegisterRequest("root@rpc-admin.example", "x".repeat(8), "Root"))
+            publicAuthService().setupRoot(RegisterRequest("root@rpc-admin.example", "x".repeat(8), "Root")).shouldSucceed()
             return publicAuthService()
                 .login(LoginRequest("root@rpc-admin.example", "x".repeat(8)))
                 .shouldBeInstanceOf<AppResult.Success<AuthSession>>()

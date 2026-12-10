@@ -142,7 +142,7 @@ internal fun withCollectionSyncEngineAgainstServer(block: suspend CollectionSync
         val tmp = Files.createTempFile("listenup-collections-e2e-", ".db").toFile().apply { deleteOnExit() }
         // DatabaseFactory.init runs the migrations; the repos read/write through a SQLDelight driver
         // opened over that same already-migrated file.
-        DatabaseFactory.init(DatabaseConfig(jdbcUrl = "jdbc:sqlite:${tmp.absolutePath}"))
+        val _ = DatabaseFactory.init(DatabaseConfig(jdbcUrl = "jdbc:sqlite:${tmp.absolutePath}"))
         val serverDriver = DriverFactory().createDriver(tmp.absolutePath)
         val serverSqlDb = ServerSqlDatabase(serverDriver)
         val bus = ChangeBus()

@@ -240,26 +240,27 @@ class AuthServiceImplTest :
                     override fun now(): Instant {
                         if (armed) {
                             armed = false
-                            db.usersQueries.insert(
-                                id = "rival",
-                                email = "alice@x",
-                                email_normalized = "alice@x",
-                                password_hash = "phc",
-                                role = "MEMBER",
-                                display_name = "Rival",
-                                status = "ACTIVE",
-                                created_at = 1L,
-                                updated_at = 1L,
-                                last_login_at = null,
-                                can_edit = 1L,
-                                approved_by = null,
-                                approved_at = null,
-                                deleted_at = null,
-                                invited_by = null,
-                                tagline = null,
-                                avatar_type = "auto",
-                                timezone = "UTC",
-                            )
+                            val _ =
+                                db.usersQueries.insert(
+                                    id = "rival",
+                                    email = "alice@x",
+                                    email_normalized = "alice@x",
+                                    password_hash = "phc",
+                                    role = "MEMBER",
+                                    display_name = "Rival",
+                                    status = "ACTIVE",
+                                    created_at = 1L,
+                                    updated_at = 1L,
+                                    last_login_at = null,
+                                    can_edit = 1L,
+                                    approved_by = null,
+                                    approved_at = null,
+                                    deleted_at = null,
+                                    invited_by = null,
+                                    tagline = null,
+                                    avatar_type = "auto",
+                                    timezone = "UTC",
+                                )
                         }
                         return clock.now()
                     }

@@ -106,7 +106,9 @@ internal class PullRig(
             .value
 
     suspend fun pullAll() {
-        while (pull() == PullProgress.MORE_PAGES) Unit
+        do {
+            val progress = pull()
+        } while (progress == PullProgress.MORE_PAGES)
     }
 
     fun lastAfter(): String =

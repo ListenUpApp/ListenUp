@@ -103,7 +103,7 @@ class RpcReconnectE2ETest :
         /** Seed a fresh server SQLite with one library + folder + ROOT user; return (db, driver, service). */
         fun seedServer(): Triple<ServerSqlDatabase, SqlDriver, CollectionService> {
             val tmp = Files.createTempFile("listenup-reconnect-e2e-", ".db").toFile().apply { deleteOnExit() }
-            DatabaseFactory.init(DatabaseConfig(jdbcUrl = "jdbc:sqlite:${tmp.absolutePath}"))
+            val _ = DatabaseFactory.init(DatabaseConfig(jdbcUrl = "jdbc:sqlite:${tmp.absolutePath}"))
             val driver = DriverFactory().createDriver(tmp.absolutePath)
             val db = ServerSqlDatabase(driver)
             val now = System.currentTimeMillis()
@@ -370,7 +370,7 @@ private class TcpRelay private constructor(
                 val downstream = runCatching { listener.accept() }.getOrNull() ?: break
                 val upstream = runCatching { Socket(targetHost, targetPort) }.getOrNull()
                 if (upstream == null) {
-                    runCatching { downstream.close() }
+                    val _ = runCatching { downstream.close() }
                     continue
                 }
                 liveConnections.add(downstream)
@@ -386,10 +386,11 @@ private class TcpRelay private constructor(
         to: Socket,
     ) {
         thread(isDaemon = true, name = "relay-pump") {
-            runCatching {
-                from.getInputStream().copyTo(to.getOutputStream())
-                to.getOutputStream().flush()
-            }
+            val _ =
+                runCatching {
+                    from.getInputStream().copyTo(to.getOutputStream())
+                    to.getOutputStream().flush()
+                }
         }
     }
 
@@ -397,14 +398,14 @@ private class TcpRelay private constructor(
     fun cut() {
         val snapshot = liveConnections.toList()
         liveConnections.clear()
-        snapshot.forEach { runCatching { it.close() } }
+        snapshot.forEach { val _ = runCatching { it.close() } }
     }
 
     /** Full teardown — stop accepting and close everything. */
     fun shutdown() {
         accepting = false
         cut()
-        runCatching { listener.close() }
+        val _ = runCatching { listener.close() }
     }
 
     companion object {

@@ -27,6 +27,7 @@ import com.calypsan.listenup.server.testing.SqlTestDatabases
 import com.calypsan.listenup.server.testing.bookPayloadFixture
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
 import com.calypsan.listenup.server.testing.seedTestUser
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import com.calypsan.listenup.api.dto.FacetStats
 import io.kotest.core.spec.style.FunSpec
@@ -84,15 +85,15 @@ class MoodServiceImplReadAccessTest :
 
         /** Two books with the same mood: one the member can reach, one only a stranger can. */
         suspend fun MoodReadAccessFixture.seedPublicAndPrivate() {
-            bookRepo.upsert(bookPayloadFixture("public-book", "Public"))
-            bookRepo.upsert(bookPayloadFixture("private-book", "Private"))
-            moodRepo.upsert(moodPayload("m-cosy", "cosy"))
-            bookMoodRepo.upsert(junction("bm-public", "public-book", "m-cosy"))
-            bookMoodRepo.upsert(junction("bm-private", "private-book", "m-cosy"))
-            collectionRepo.upsert(privateCollection("owned-col", owner = "member"))
-            collectionBookRepo.upsert(membership("owned-col", "public-book"))
-            collectionRepo.upsert(privateCollection("stranger-col", owner = "stranger"))
-            collectionBookRepo.upsert(membership("stranger-col", "private-book"))
+            bookRepo.upsert(bookPayloadFixture("public-book", "Public")).shouldSucceed()
+            bookRepo.upsert(bookPayloadFixture("private-book", "Private")).shouldSucceed()
+            moodRepo.upsert(moodPayload("m-cosy", "cosy")).shouldSucceed()
+            bookMoodRepo.upsert(junction("bm-public", "public-book", "m-cosy")).shouldSucceed()
+            bookMoodRepo.upsert(junction("bm-private", "private-book", "m-cosy")).shouldSucceed()
+            collectionRepo.upsert(privateCollection("owned-col", owner = "member")).shouldSucceed()
+            collectionBookRepo.upsert(membership("owned-col", "public-book")).shouldSucceed()
+            collectionRepo.upsert(privateCollection("stranger-col", owner = "stranger")).shouldSucceed()
+            collectionBookRepo.upsert(membership("stranger-col", "private-book")).shouldSucceed()
         }
 
         // An unscoped service is a wiring bug. It must deny rather than fall open — the same

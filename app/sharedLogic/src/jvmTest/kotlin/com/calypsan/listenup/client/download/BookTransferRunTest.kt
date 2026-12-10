@@ -320,7 +320,7 @@ class BookTransferRunTest :
                         awaitCancellation()
                     }
 
-                    val job = launch { run.run("b1", RecordingHost(StopCause(DownloadStopReason.QUOTA, code = 10))) }
+                    val job = launch { val _ = run.run("b1", RecordingHost(StopCause(DownloadStopReason.QUOTA, code = 10))) }
                     started.await()
                     job.cancelAndJoin()
 
@@ -352,7 +352,7 @@ class BookTransferRunTest :
                         awaitCancellation()
                     }
 
-                    val job = launch { run.run("b1", RecordingHost(StopCause(DownloadStopReason.CANCELLED_BY_APP, code = 1))) }
+                    val job = launch { val _ = run.run("b1", RecordingHost(StopCause(DownloadStopReason.CANCELLED_BY_APP, code = 1))) }
                     started.await()
                     registry.expectStop("b1", DownloadStopReason.USER_PAUSED)
                     dao.pauseBookForUser("b1")
@@ -574,7 +574,7 @@ class BookTransferRunTest :
 
                     val first = async { run.run("b1", RecordingHost()) }
                     firstStarted.await()
-                    val second = launch { run.run("b2", secondHost) }
+                    val second = launch { val _ = run.run("b2", secondHost) }
                     runCurrent()
                     second.cancelAndJoin()
                     releaseFirst.complete(Unit)
@@ -598,7 +598,7 @@ class BookTransferRunTest :
                         awaitCancellation()
                     }
                     val platformHost = RecordingHost()
-                    val platform = launch { run.run("b1", platformHost) }
+                    val platform = launch { val _ = run.run("b1", platformHost) }
                     started.await()
                     val before = currentTime
                     platform.cancelAndJoin()
@@ -611,7 +611,7 @@ class BookTransferRunTest :
                         awaitCancellation()
                     }
                     val cancelledHost = RecordingHost()
-                    val cancelled = launch { run.run("b1", cancelledHost) }
+                    val cancelled = launch { val _ = run.run("b1", cancelledHost) }
                     restarted.await()
                     registry.expectStop("b1", DownloadStopReason.USER_CANCELLED)
                     val cancelledAt = currentTime

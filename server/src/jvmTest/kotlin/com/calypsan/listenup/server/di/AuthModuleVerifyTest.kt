@@ -15,6 +15,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.ktor.server.config.MapApplicationConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.test.verify.verify
 import java.nio.file.Files
 
@@ -28,6 +29,7 @@ import java.nio.file.Files
  * [passwordResetModule]'s bindings — including `PasswordResetService`, which resolves
  * `AuthServiceImpl`/`AdminUserServiceImpl`'s `passwordResetService` parameter.
  */
+@OptIn(KoinExperimentalAPI::class) // Module.verify
 class AuthModuleVerifyTest :
     FunSpec({
         test("authModule's dependency graph is internally consistent") {

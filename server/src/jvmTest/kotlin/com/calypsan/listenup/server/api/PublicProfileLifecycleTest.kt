@@ -98,26 +98,27 @@ class PublicProfileLifecycleTest :
 
         /** Seeds a PENDING_APPROVAL user directly via SQLDelight. */
         fun ListenUpDatabase.seedPendingUser(userId: String) {
-            usersQueries.insert(
-                id = userId,
-                email = "$userId@example.com",
-                email_normalized = "$userId@example.com",
-                password_hash = "phc",
-                role = UserRoleColumn.MEMBER.name,
-                display_name = userId,
-                status = UserStatusColumn.PENDING_APPROVAL.name,
-                created_at = 1L,
-                updated_at = 1L,
-                last_login_at = null,
-                can_edit = 1L,
-                approved_by = null,
-                approved_at = null,
-                deleted_at = null,
-                invited_by = null,
-                tagline = null,
-                avatar_type = "auto",
-                timezone = "UTC",
-            )
+            val _ =
+                usersQueries.insert(
+                    id = userId,
+                    email = "$userId@example.com",
+                    email_normalized = "$userId@example.com",
+                    password_hash = "phc",
+                    role = UserRoleColumn.MEMBER.name,
+                    display_name = userId,
+                    status = UserStatusColumn.PENDING_APPROVAL.name,
+                    created_at = 1L,
+                    updated_at = 1L,
+                    last_login_at = null,
+                    can_edit = 1L,
+                    approved_by = null,
+                    approved_at = null,
+                    deleted_at = null,
+                    invited_by = null,
+                    tagline = null,
+                    avatar_type = "auto",
+                    timezone = "UTC",
+                )
         }
 
         // ── Case 1: updateMyProfile triggers a refresh ────────────────────────────

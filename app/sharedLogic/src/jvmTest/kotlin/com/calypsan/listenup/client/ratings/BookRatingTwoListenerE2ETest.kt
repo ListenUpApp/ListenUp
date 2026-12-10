@@ -182,7 +182,7 @@ private class TwoListenerScope(
 private fun withTwoListenersAgainstServer(block: suspend TwoListenerScope.() -> Unit) {
     testApplication {
         val tmp = Files.createTempFile("listenup-ratings-e2e-", ".db").toFile().apply { deleteOnExit() }
-        DatabaseFactory.init(DatabaseConfig(jdbcUrl = "jdbc:sqlite:${tmp.absolutePath}"))
+        val _ = DatabaseFactory.init(DatabaseConfig(jdbcUrl = "jdbc:sqlite:${tmp.absolutePath}"))
         val serverDriver = DriverFactory().createDriver(tmp.absolutePath)
         val serverSqlDb = ServerSqlDatabase(serverDriver)
         val bus = ChangeBus()

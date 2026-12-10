@@ -15,6 +15,7 @@ import com.calypsan.listenup.server.services.BookRepository
 import com.calypsan.listenup.server.testing.filesystemCoverBook
 import com.calypsan.listenup.server.testing.publicAuthService
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.useIsolatedTestConfig
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.ints.shouldBeLessThan
@@ -51,7 +52,7 @@ class CoverWidthTest :
     FunSpec({
 
         suspend fun ApplicationTestBuilder.mintAccessToken(): String {
-            publicAuthService().setupRoot(RegisterRequest("root@x", "x".repeat(8), "Root"))
+            publicAuthService().setupRoot(RegisterRequest("root@x", "x".repeat(8), "Root")).shouldSucceed()
             return publicAuthService()
                 .login(LoginRequest("root@x", "x".repeat(8)))
                 .shouldBeInstanceOf<AppResult.Success<AuthSession>>()
@@ -87,7 +88,7 @@ class CoverWidthTest :
                     Files.write(bookDir.resolve("cover.jpg"), coverBytes)
 
                     val repo by application.inject<BookRepository>()
-                    repo.upsert(filesystemCoverBook(id = "b1", hash = HASH))
+                    repo.upsert(filesystemCoverBook(id = "b1", hash = HASH)).shouldSucceed()
 
                     assertions(
                         client.get("/api/v1/books/b1/cover$query") {

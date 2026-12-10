@@ -164,7 +164,7 @@ internal fun withTestApplication(
         val path = tmp.absolutePath
         // DatabaseFactory.init runs the migrations against the file; the SQLDelight
         // driver opened next reads that already-migrated schema (it never calls Schema.create).
-        DatabaseFactory.init(DatabaseConfig(jdbcUrl = "jdbc:sqlite:$path"))
+        val _ = DatabaseFactory.init(DatabaseConfig(jdbcUrl = "jdbc:sqlite:$path"))
         val driver = newTestSqlDriver(path)
         val sqlDb = ListenUpDatabase(driver)
         val bus = ChangeBus()

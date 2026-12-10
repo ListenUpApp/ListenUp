@@ -99,11 +99,12 @@ private fun withConnectedReader(block: suspend ApplicationTestBuilder.(PickedSta
                 seedTestLibraryAndFolder()
                 seedTestBook("book-1", asin = "B08G9RZBTT")
             }
-            app.koinGet<HardcoverConnectionStore>().save(
-                session.user.id.value,
-                HardcoverMe(42, "simon"),
-                HardcoverTokens("hc_at_e2e", "hc_rt_e2e", 604_800, HARDCOVER_SCOPES),
-            )
+            val _ =
+                app.koinGet<HardcoverConnectionStore>().save(
+                    session.user.id.value,
+                    HardcoverMe(42, "simon"),
+                    HardcoverTokens("hc_at_e2e", "hc_rt_e2e", 604_800, HARDCOVER_SCOPES),
+                )
             block(PickedStartRig(hardcover, authedService<PlaybackService>(session.accessToken.value)))
         }
     } finally {

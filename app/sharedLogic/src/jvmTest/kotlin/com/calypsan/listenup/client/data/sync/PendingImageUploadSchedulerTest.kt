@@ -14,6 +14,7 @@ import com.calypsan.listenup.client.data.repository.PendingImageUploadsImpl
 import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import com.calypsan.listenup.client.domain.repository.PendingImageKind
+import com.calypsan.listenup.client.shouldSucceed
 import com.calypsan.listenup.client.test.db.closeAfterCancelling
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
@@ -123,8 +124,8 @@ class PendingImageUploadSchedulerTest :
                 )
 
             suspend fun savedAndPending() {
-                storage.saveCover(BookId("b1"), byteArrayOf(1, 2, 3))
-                uploads.record(PendingImageKind.BookCover, "b1")
+                storage.saveCover(BookId("b1"), byteArrayOf(1, 2, 3)).shouldSucceed()
+                val _ = uploads.record(PendingImageKind.BookCover, "b1")
             }
 
             suspend fun close() {

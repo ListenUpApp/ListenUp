@@ -26,6 +26,7 @@ import com.calypsan.listenup.client.data.sync.domains.collectionSharesDomain
 import com.calypsan.listenup.client.data.sync.domains.collectionsDomain
 import com.calypsan.listenup.client.data.sync.domains.presenceDomain
 import com.calypsan.listenup.client.data.sync.domains.toHandler
+import com.calypsan.listenup.client.shouldSucceed
 import com.calypsan.listenup.client.test.db.closeAfterCancelling
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.client.test.stubImageStorage
@@ -788,7 +789,7 @@ private class FakeReconcileCatchUp : CatchUp {
             val returnedIds = mutableSetOf<String>()
             for (payload in payloads) {
                 val isTomb = (payload as? Tombstoned)?.deletedAt != null
-                typed.onCatchUpItem(payload, isTomb)
+                typed.onCatchUpItem(payload, isTomb).shouldSucceed()
                 if (!isTomb) returnedIds += typed.syncId(payload)
             }
             return AppResult.Success(returnedIds)
@@ -843,15 +844,16 @@ private fun withReconcileEngine(
         // Register the four access-gated handlers under one shared registry.
         val registry = ClientSyncDomainRegistry()
         val txn = RoomTransactionRunner(db)
-        booksDomain(
-            database = db,
-            mapper = BookEntityMapper(),
-            imageStorage = stubImageStorage(),
-        ).toHandler(transactionRunner = txn, registry = registry)
-        collectionsDomain(db).toHandler(txn, registry)
-        collectionBooksDomain(db).toHandler(txn, registry)
-        collectionSharesDomain(db).toHandler(txn, registry)
-        activitiesDomain(db).toHandler(txn, registry)
+        val _ =
+            booksDomain(
+                database = db,
+                mapper = BookEntityMapper(),
+                imageStorage = stubImageStorage(),
+            ).toHandler(transactionRunner = txn, registry = registry)
+        val _ = collectionsDomain(db).toHandler(txn, registry)
+        val _ = collectionBooksDomain(db).toHandler(txn, registry)
+        val _ = collectionSharesDomain(db).toHandler(txn, registry)
+        val _ = activitiesDomain(db).toHandler(txn, registry)
 
         val store = SyncCursorStore(db.syncCursorDao())
         val state = SyncEngineState()

@@ -10,6 +10,7 @@ import com.calypsan.listenup.server.api.BookAccessPolicy
 import com.calypsan.listenup.server.auth.PrincipalProvider
 import com.calypsan.listenup.server.testing.memberPrincipal
 import com.calypsan.listenup.server.testing.rootPrincipal
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.kotest.core.spec.style.FunSpec
@@ -80,7 +81,7 @@ class FirehoseProbeCostTest :
                                         SyncEvent.Created(id = "book-$i", revision = i + 1L, occurredAt = 0L, payload = "book-$i"),
                                     )
                                 }
-                                tags.upsert(Tag("sentinel", "sentinel", "sentinel", 0, 0))
+                                tags.upsert(Tag("sentinel", "sentinel", "sentinel", 0, 0)).shouldSucceed()
                                 members.awaitAll() to admin.await()
                             }
                         }

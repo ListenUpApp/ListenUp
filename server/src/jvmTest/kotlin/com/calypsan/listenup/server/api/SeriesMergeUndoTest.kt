@@ -27,6 +27,7 @@ import com.calypsan.listenup.server.testing.memberPrincipal
 import com.calypsan.listenup.server.testing.rootPrincipal
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
 import com.calypsan.listenup.server.testing.seedTestUser
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -480,7 +481,7 @@ private class SeriesUndoFixture(
         id: String,
         vararg memberships: BookSeriesPayload,
     ) {
-        books.upsert(bookPayloadFixture(id = id, title = id, series = memberships.toList()))
+        books.upsert(bookPayloadFixture(id = id, title = id, series = memberships.toList())).shouldSucceed()
     }
 
     /** `(seriesId, sequence)` for every membership [bookId] holds, in stored order. */

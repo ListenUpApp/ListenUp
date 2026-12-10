@@ -14,6 +14,7 @@ import com.calypsan.listenup.server.settings.ServerSettingsRepository
 import com.calypsan.listenup.server.sync.ChangeBus
 import com.calypsan.listenup.server.sync.SyncRegistry
 import com.calypsan.listenup.server.testing.FixedClock
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.assertions.nondeterministic.continually
 import io.kotest.assertions.nondeterministic.eventually
@@ -92,7 +93,7 @@ class OrphanImageCleanupTaskTest :
                     deletedAt = null,
                     imagePath = imagePath,
                 ),
-            )
+            ).shouldSucceed()
         }
 
         /** A series row whose `coverPath` points at [coverPath] (relative to the image home). */
@@ -111,7 +112,7 @@ class OrphanImageCleanupTaskTest :
                     deletedAt = null,
                     coverPath = coverPath,
                 ),
-            )
+            ).shouldSucceed()
         }
 
         test("a contributor photo named by its content hash survives when the row references it") {

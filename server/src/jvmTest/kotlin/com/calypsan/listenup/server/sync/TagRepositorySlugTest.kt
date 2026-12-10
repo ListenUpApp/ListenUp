@@ -18,7 +18,7 @@ class TagRepositorySlugTest :
                 runTest {
                     val result = repo.upsert(Tag(id = "t1", name = "Sci-Fi", slug = "sci-fi", revision = 0, updatedAt = 0))
                     result.shouldBeInstanceOf<AppResult.Success<Tag>>()
-                    val saved = (result as AppResult.Success).data
+                    val saved = result.data
                     saved.slug shouldBe "sci-fi"
                 }
             }
@@ -42,7 +42,7 @@ class TagRepositorySlugTest :
                     repo.upsert(Tag(id = "t1", name = "Sci-Fi", slug = "sci-fi", revision = 0, updatedAt = 0))
                     val updated = repo.upsert(Tag(id = "t1", name = "Science Fiction", slug = "sci-fi", revision = 0, updatedAt = 0))
                     updated.shouldBeInstanceOf<AppResult.Success<Tag>>()
-                    val saved = (updated as AppResult.Success).data
+                    val saved = updated.data
                     saved.name shouldBe "Science Fiction"
                     saved.slug shouldBe "sci-fi"
                 }

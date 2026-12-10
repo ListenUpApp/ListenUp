@@ -262,21 +262,19 @@ abstract class SqlSyncableRepository<T : Any, ID : Any>(
         // hands the originating device its own change back with no per-write threading. Read here in
         // the suspend scope for the same reason [suppressed] is, and honour suppression identically.
         val capture = currentCoroutineContext()[FrameCapture.Key]
-        val result =
+        val committed =
             suspendTransaction(db) {
-                AppResult.Success(
-                    upsertEventInOpenTransaction(
-                        value = value,
-                        suppressed = suppressed,
-                        clientOpId = clientOpId,
-                        userId = userId,
-                    ),
+                upsertEventInOpenTransaction(
+                    value = value,
+                    suppressed = suppressed,
+                    clientOpId = clientOpId,
+                    userId = userId,
                 )
             }
-        if (capture != null && !suppressed && result is AppResult.Success) {
-            capture.add(toSyncFrame(result.data.second))
+        if (capture != null && !suppressed) {
+            capture.add(toSyncFrame(committed.second))
         }
-        return result
+        return AppResult.Success(committed)
     }
 
     /**

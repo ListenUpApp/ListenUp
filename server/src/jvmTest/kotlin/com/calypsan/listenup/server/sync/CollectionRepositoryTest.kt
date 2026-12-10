@@ -73,7 +73,7 @@ class CollectionRepositoryTest :
                     val result = repo.upsert(payload, clientOpId = "op-1")
 
                     result.shouldBeInstanceOf<AppResult.Success<CollectionSyncPayload>>()
-                    val saved = (result as AppResult.Success).data
+                    val saved = result.data
                     saved.id shouldBe "col1"
                     saved.name shouldBe "My Collection"
                     saved.revision shouldBe 1L

@@ -60,7 +60,7 @@ class SyncFrameApplierTest :
                 try {
                     val registry = ClientSyncDomainRegistry()
                     // Register the real production contributors handler — the applier routes to it by name.
-                    contributorsDomain(db, stubImageStorage()).toHandler(RoomTransactionRunner(db), registry)
+                    val _ = contributorsDomain(db, stubImageStorage()).toHandler(RoomTransactionRunner(db), registry)
                     block(SyncFrameApplier(registry), db)
                 } finally {
                     db.close()

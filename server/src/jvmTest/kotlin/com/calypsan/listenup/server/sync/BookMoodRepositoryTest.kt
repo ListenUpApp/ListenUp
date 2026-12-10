@@ -63,7 +63,7 @@ class BookMoodRepositoryTest :
                         )
 
                     result.shouldBeInstanceOf<AppResult.Success<BookMoodSyncPayload>>()
-                    val saved = (result as AppResult.Success).data
+                    val saved = result.data
                     saved.bookId shouldBe "book1"
                     saved.moodId shouldBe "m1"
                     saved.deletedAt shouldBe null
@@ -93,7 +93,7 @@ class BookMoodRepositoryTest :
 
                     val resurrected = bookMoodRepo.upsert(payload)
                     resurrected.shouldBeInstanceOf<AppResult.Success<BookMoodSyncPayload>>()
-                    (resurrected as AppResult.Success).data.deletedAt shouldBe null
+                    resurrected.data.deletedAt shouldBe null
                 }
             }
         }

@@ -62,7 +62,7 @@ class BookTagRepositoryTest :
                         )
 
                     result.shouldBeInstanceOf<AppResult.Success<BookTagSyncPayload>>()
-                    val saved = (result as AppResult.Success).data
+                    val saved = result.data
                     saved.bookId shouldBe "book1"
                     saved.tagId shouldBe "tag1"
                     saved.deletedAt shouldBe null
@@ -92,7 +92,7 @@ class BookTagRepositoryTest :
 
                     val resurrected = bookTagRepo.upsert(payload)
                     resurrected.shouldBeInstanceOf<AppResult.Success<BookTagSyncPayload>>()
-                    (resurrected as AppResult.Success).data.deletedAt shouldBe null
+                    resurrected.data.deletedAt shouldBe null
                 }
             }
         }

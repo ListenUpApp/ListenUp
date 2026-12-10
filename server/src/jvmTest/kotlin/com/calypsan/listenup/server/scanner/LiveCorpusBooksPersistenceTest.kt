@@ -12,6 +12,7 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.sync.BookSyncPayload
 import com.calypsan.listenup.api.sync.SyncPage
 import com.calypsan.listenup.server.module
+import com.calypsan.listenup.server.testing.shouldSucceed
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.ints.shouldBeGreaterThan
@@ -238,7 +239,7 @@ private suspend fun mintAccessToken(
                 rpcConfig { serialization { json(contractJson) } }
             }.withService<AuthServicePublic>()
 
-    authPublic.setupRoot(RegisterRequest("root@listenup.test", "x".repeat(MIN_PASSWORD_LENGTH), "Root"))
+    authPublic.setupRoot(RegisterRequest("root@listenup.test", "x".repeat(MIN_PASSWORD_LENGTH), "Root")).shouldSucceed()
 
     return authPublic
         .login(LoginRequest("root@listenup.test", "x".repeat(MIN_PASSWORD_LENGTH)))

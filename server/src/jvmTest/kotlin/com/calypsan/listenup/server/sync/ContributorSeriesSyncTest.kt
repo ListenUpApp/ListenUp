@@ -120,7 +120,7 @@ class ContributorSeriesSyncTest :
     })
 
 private suspend fun ApplicationTestBuilder.mintAccessToken(): String {
-    publicAuthService().setupRoot(RegisterRequest("root@x", "x".repeat(8), "Root"))
+    publicAuthService().setupRoot(RegisterRequest("root@x", "x".repeat(8), "Root")).shouldSucceed()
     val response =
         publicAuthService().login(LoginRequest("root@x", "x".repeat(8)))
     return response

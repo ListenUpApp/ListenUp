@@ -29,6 +29,7 @@ import com.calypsan.listenup.server.testing.activityRecorder
 import com.calypsan.listenup.server.testing.SqlTestDatabases
 import com.calypsan.listenup.server.testing.noOpPublicProfileMaintainer
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContain
@@ -961,7 +962,7 @@ private suspend fun stageAnalyzedImport(
             libraryRegistry = LibraryRegistry(dbs.sql),
             sql = dbs.sql,
         )
-    analyzer.analyze(importId) {}
+    analyzer.analyze(importId) {}.shouldSucceed()
     return StagedImport(
         paths,
         importId,
@@ -1020,26 +1021,27 @@ private suspend fun confirmSimonMapping(
 private suspend fun seedLibraryUser(dbs: SqlTestDatabases): LibraryId {
     dbs.sql.seedTestLibraryAndFolder()
     val libId = LibraryRegistry(dbs.sql).currentLibrary()
-    dbs.sql.usersQueries.insert(
-        id = LU_USER,
-        email = "simon@x.test",
-        email_normalized = "simon@x.test",
-        password_hash = "phc",
-        role = "MEMBER",
-        display_name = "Simon",
-        status = "ACTIVE",
-        created_at = 1L,
-        updated_at = 1L,
-        last_login_at = null,
-        can_edit = 1L,
-        approved_by = null,
-        approved_at = null,
-        deleted_at = null,
-        invited_by = null,
-        tagline = null,
-        avatar_type = "auto",
-        timezone = "UTC",
-    )
+    val _ =
+        dbs.sql.usersQueries.insert(
+            id = LU_USER,
+            email = "simon@x.test",
+            email_normalized = "simon@x.test",
+            password_hash = "phc",
+            role = "MEMBER",
+            display_name = "Simon",
+            status = "ACTIVE",
+            created_at = 1L,
+            updated_at = 1L,
+            last_login_at = null,
+            can_edit = 1L,
+            approved_by = null,
+            approved_at = null,
+            deleted_at = null,
+            invited_by = null,
+            tagline = null,
+            avatar_type = "auto",
+            timezone = "UTC",
+        )
     return libId
 }
 
@@ -1049,72 +1051,74 @@ private fun seedApplierBooks(
     libraryId: String,
 ) {
     val now = 1_730_000_000_000L
-    sql.booksQueries.insert(
-        id = LU_KINGS,
-        library_id = libraryId,
-        folder_id = "test-folder",
-        title = "The Way of Kings",
-        sort_title = null,
-        subtitle = null,
-        description = null,
-        publish_year = null,
-        normalization_gain_db = null,
-        publisher = null,
-        language = null,
-        isbn = null,
-        asin = "B00ASIN001",
-        abridged = 0L,
-        explicit = 0L,
-        has_scan_warning = 0L,
-        total_duration = 1L,
-        cover_source = null,
-        cover_path = null,
-        cover_hash = null,
-        field_provenance = "{}",
-        root_rel_path = "Sanderson/Way of Kings",
-        inode = null,
-        scanned_at = now,
-        book_tier_label = null,
-        part_tier_label = null,
-        revision = 1L,
-        created_at = now,
-        updated_at = now,
-        deleted_at = null,
-        client_op_id = null,
-    )
-    sql.booksQueries.insert(
-        id = LU_MIST,
-        library_id = libraryId,
-        folder_id = "test-folder",
-        title = "Mistborn",
-        sort_title = null,
-        subtitle = null,
-        description = null,
-        publish_year = null,
-        normalization_gain_db = null,
-        publisher = null,
-        language = null,
-        isbn = null,
-        asin = null,
-        abridged = 0L,
-        explicit = 0L,
-        has_scan_warning = 0L,
-        total_duration = 1L,
-        cover_source = null,
-        cover_path = null,
-        cover_hash = null,
-        field_provenance = "{}",
-        root_rel_path = "Sanderson/Mistborn-listenup",
-        inode = null,
-        scanned_at = now,
-        book_tier_label = null,
-        part_tier_label = null,
-        revision = 1L,
-        created_at = now,
-        updated_at = now,
-        deleted_at = null,
-        client_op_id = null,
-    )
+    val _ =
+        sql.booksQueries.insert(
+            id = LU_KINGS,
+            library_id = libraryId,
+            folder_id = "test-folder",
+            title = "The Way of Kings",
+            sort_title = null,
+            subtitle = null,
+            description = null,
+            publish_year = null,
+            normalization_gain_db = null,
+            publisher = null,
+            language = null,
+            isbn = null,
+            asin = "B00ASIN001",
+            abridged = 0L,
+            explicit = 0L,
+            has_scan_warning = 0L,
+            total_duration = 1L,
+            cover_source = null,
+            cover_path = null,
+            cover_hash = null,
+            field_provenance = "{}",
+            root_rel_path = "Sanderson/Way of Kings",
+            inode = null,
+            scanned_at = now,
+            book_tier_label = null,
+            part_tier_label = null,
+            revision = 1L,
+            created_at = now,
+            updated_at = now,
+            deleted_at = null,
+            client_op_id = null,
+        )
+    val _ =
+        sql.booksQueries.insert(
+            id = LU_MIST,
+            library_id = libraryId,
+            folder_id = "test-folder",
+            title = "Mistborn",
+            sort_title = null,
+            subtitle = null,
+            description = null,
+            publish_year = null,
+            normalization_gain_db = null,
+            publisher = null,
+            language = null,
+            isbn = null,
+            asin = null,
+            abridged = 0L,
+            explicit = 0L,
+            has_scan_warning = 0L,
+            total_duration = 1L,
+            cover_source = null,
+            cover_path = null,
+            cover_hash = null,
+            field_provenance = "{}",
+            root_rel_path = "Sanderson/Mistborn-listenup",
+            inode = null,
+            scanned_at = now,
+            book_tier_label = null,
+            part_tier_label = null,
+            revision = 1L,
+            created_at = now,
+            updated_at = now,
+            deleted_at = null,
+            client_op_id = null,
+        )
 }
 
 /**

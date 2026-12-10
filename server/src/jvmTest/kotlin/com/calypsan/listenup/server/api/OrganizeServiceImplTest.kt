@@ -37,6 +37,7 @@ import com.calypsan.listenup.server.sync.SyncRegistry
 import com.calypsan.listenup.server.testing.SqlTestDatabases
 import com.calypsan.listenup.server.testing.bookPayloadFixture
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
@@ -381,23 +382,24 @@ private fun defaultRegistrationPolicy() = com.calypsan.listenup.api.dto.auth.Reg
 
 private fun seedAuthor(sql: ListenUpDatabase) {
     sql.transaction {
-        sql.contributorsQueries.insert(
-            id = "c1",
-            normalized_name = "brandon sanderson",
-            name = "Brandon Sanderson",
-            sort_name = null,
-            revision = 0L,
-            created_at = 0L,
-            updated_at = 0L,
-            deleted_at = null,
-            client_op_id = null,
-            asin = null,
-            description = null,
-            image_path = null,
-            birth_date = null,
-            death_date = null,
-            website = null,
-        )
+        val _ =
+            sql.contributorsQueries.insert(
+                id = "c1",
+                normalized_name = "brandon sanderson",
+                name = "Brandon Sanderson",
+                sort_name = null,
+                revision = 0L,
+                created_at = 0L,
+                updated_at = 0L,
+                deleted_at = null,
+                client_op_id = null,
+                asin = null,
+                description = null,
+                image_path = null,
+                birth_date = null,
+                death_date = null,
+                website = null,
+            )
     }
 }
 
@@ -421,33 +423,34 @@ private suspend fun seedBook(
             seriesRepository = SeriesRepository(db.sql, bus, registry),
             genreRepository = GenreRepository(db.sql, bus, registry),
         )
-    repo.upsert(
-        bookPayloadFixture(
-            id = id,
-            title = title,
-            rootRelPath = rootRelPath,
-            contributors =
-                listOf(
-                    BookContributorPayload(
-                        id = "c1",
-                        name = "Brandon Sanderson",
-                        sortName = null,
-                        role = "author",
-                        creditedAs = null,
+    repo
+        .upsert(
+            bookPayloadFixture(
+                id = id,
+                title = title,
+                rootRelPath = rootRelPath,
+                contributors =
+                    listOf(
+                        BookContributorPayload(
+                            id = "c1",
+                            name = "Brandon Sanderson",
+                            sortName = null,
+                            role = "author",
+                            creditedAs = null,
+                        ),
                     ),
-                ),
-            audioFiles =
-                listOf(
-                    BookAudioFilePayload(
-                        id = audioFileId,
-                        index = 0,
-                        filename = audioFilename,
-                        format = "m4b",
-                        codec = "aac",
-                        duration = 1_000L,
-                        size = 1_000L,
+                audioFiles =
+                    listOf(
+                        BookAudioFilePayload(
+                            id = audioFileId,
+                            index = 0,
+                            filename = audioFilename,
+                            format = "m4b",
+                            codec = "aac",
+                            duration = 1_000L,
+                            size = 1_000L,
+                        ),
                     ),
-                ),
-        ),
-    )
+            ),
+        ).shouldSucceed()
 }

@@ -261,7 +261,6 @@ class HardcoverPushExecutor(
             val moveToReading =
                 towardReading &&
                     !shelvedJustNow &&
-                    shelf != null &&
                     shelf.openRead == null &&
                     shelf.statusId != HardcoverStatus.READING
             if (moveToReading) {

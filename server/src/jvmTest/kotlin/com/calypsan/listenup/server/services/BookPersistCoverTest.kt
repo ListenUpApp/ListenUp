@@ -24,6 +24,7 @@ import com.calypsan.listenup.server.module
 import com.calypsan.listenup.server.sync.ChangeBus
 import com.calypsan.listenup.server.sync.SyncRegistry
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.useIsolatedTestConfig
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.core.spec.style.FunSpec
@@ -709,7 +710,7 @@ private fun minimalBookWithMp3(
 // --- Auth helper (mirrors BookCoverRouteTest) --------------------------------
 
 private suspend fun ApplicationTestBuilder.mintAccessToken(): String {
-    publicAuthService().setupRoot(RegisterRequest("root@x", "x".repeat(8), "Root"))
+    publicAuthService().setupRoot(RegisterRequest("root@x", "x".repeat(8), "Root")).shouldSucceed()
     return publicAuthService()
         .login(LoginRequest("root@x", "x".repeat(8)))
         .shouldBeInstanceOf<AppResult.Success<AuthSession>>()

@@ -22,6 +22,7 @@ import com.calypsan.listenup.server.testing.record
 import com.calypsan.listenup.server.testing.seedSeriesWithBooks
 import com.calypsan.listenup.server.testing.seedTestBook
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import com.calypsan.listenup.server.testing.worldEventRepository
 import io.kotest.core.spec.style.FunSpec
@@ -52,11 +53,11 @@ private suspend fun SqlTestDatabases.world(): World {
     val saga = seedSeriesWithBooks("Red Rising", "b1", "b2")
     sql.seedTestBook("solo")
     val entities = entityRepository()
-    entities.upsertEntity(entityPayload("darrow", kind = EntityKind.CHARACTER, homeSeriesId = saga.value), ACTOR)
-    entities.upsertEntity(entityPayload("mars", kind = EntityKind.GROUP, homeSeriesId = saga.value), ACTOR)
-    entities.upsertEntity(entityPayload("reds", kind = EntityKind.PEOPLE, homeSeriesId = saga.value), ACTOR)
-    entities.upsertEntity(entityPayload("institute", kind = EntityKind.LOCATION, homeSeriesId = saga.value), ACTOR)
-    entities.upsertEntity(entityPayload("stranger", kind = EntityKind.CHARACTER, homeBookId = "solo"), ACTOR)
+    entities.upsertEntity(entityPayload("darrow", kind = EntityKind.CHARACTER, homeSeriesId = saga.value), ACTOR).shouldSucceed()
+    entities.upsertEntity(entityPayload("mars", kind = EntityKind.GROUP, homeSeriesId = saga.value), ACTOR).shouldSucceed()
+    entities.upsertEntity(entityPayload("reds", kind = EntityKind.PEOPLE, homeSeriesId = saga.value), ACTOR).shouldSucceed()
+    entities.upsertEntity(entityPayload("institute", kind = EntityKind.LOCATION, homeSeriesId = saga.value), ACTOR).shouldSucceed()
+    entities.upsertEntity(entityPayload("stranger", kind = EntityKind.CHARACTER, homeBookId = "solo"), ACTOR).shouldSucceed()
     return World(worldEventRepository(), entities, saga)
 }
 

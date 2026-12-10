@@ -207,30 +207,32 @@ private fun seedBooks(
         deletedAt = 1_730_000_000_001L,
     )
 
-    sql.contributorsQueries.insert(
-        id = "c-sanderson",
-        normalized_name = "brandon sanderson",
-        name = "Brandon Sanderson",
-        sort_name = null,
-        revision = 0L,
-        created_at = 0L,
-        updated_at = 0L,
-        deleted_at = null,
-        client_op_id = null,
-        asin = null,
-        description = null,
-        image_path = null,
-        birth_date = null,
-        death_date = null,
-        website = null,
-    )
-    sql.bookContributorsQueries.insert(
-        book_id = "b-kings",
-        contributor_id = "c-sanderson",
-        role = "author",
-        credited_as = null,
-        ordinal = 0L,
-    )
+    val _ =
+        sql.contributorsQueries.insert(
+            id = "c-sanderson",
+            normalized_name = "brandon sanderson",
+            name = "Brandon Sanderson",
+            sort_name = null,
+            revision = 0L,
+            created_at = 0L,
+            updated_at = 0L,
+            deleted_at = null,
+            client_op_id = null,
+            asin = null,
+            description = null,
+            image_path = null,
+            birth_date = null,
+            death_date = null,
+            website = null,
+        )
+    val _ =
+        sql.bookContributorsQueries.insert(
+            book_id = "b-kings",
+            contributor_id = "c-sanderson",
+            role = "author",
+            credited_as = null,
+            ordinal = 0L,
+        )
 }
 
 private fun insertBook(
@@ -244,39 +246,40 @@ private fun insertBook(
     deletedAt: Long? = null,
 ) {
     val now = 1_730_000_000_000L
-    sql.booksQueries.insert(
-        id = bookId,
-        library_id = libraryId,
-        folder_id = "test-folder",
-        title = title,
-        sort_title = null,
-        subtitle = null,
-        description = null,
-        publish_year = null,
-        normalization_gain_db = null,
-        publisher = null,
-        language = null,
-        isbn = isbn,
-        asin = asin,
-        abridged = 0L,
-        explicit = 0L,
-        has_scan_warning = 0L,
-        total_duration = 1L,
-        cover_source = null,
-        cover_path = null,
-        cover_hash = null,
-        field_provenance = "{}",
-        root_rel_path = relPath,
-        inode = null,
-        scanned_at = now,
-        book_tier_label = null,
-        part_tier_label = null,
-        revision = 1L,
-        created_at = now,
-        updated_at = now,
-        deleted_at = deletedAt,
-        client_op_id = null,
-    )
+    val _ =
+        sql.booksQueries.insert(
+            id = bookId,
+            library_id = libraryId,
+            folder_id = "test-folder",
+            title = title,
+            sort_title = null,
+            subtitle = null,
+            description = null,
+            publish_year = null,
+            normalization_gain_db = null,
+            publisher = null,
+            language = null,
+            isbn = isbn,
+            asin = asin,
+            abridged = 0L,
+            explicit = 0L,
+            has_scan_warning = 0L,
+            total_duration = 1L,
+            cover_source = null,
+            cover_path = null,
+            cover_hash = null,
+            field_provenance = "{}",
+            root_rel_path = relPath,
+            inode = null,
+            scanned_at = now,
+            book_tier_label = null,
+            part_tier_label = null,
+            revision = 1L,
+            created_at = now,
+            updated_at = now,
+            deleted_at = deletedAt,
+            client_op_id = null,
+        )
 }
 
 private fun absItem(

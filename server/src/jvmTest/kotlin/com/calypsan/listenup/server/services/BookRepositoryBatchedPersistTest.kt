@@ -329,15 +329,16 @@ private fun persistThenSnapshot(batched: Boolean): Map<String, BookSnapshot> {
 
             val identityMaps = repo.resolveScanIdentities(books)
             if (batched) {
-                repo.resolveOrInsertAll(
-                    libraryId = TEST_LIBRARY_ID,
-                    folderId = TEST_FOLDER_ID,
-                    books = books,
-                    coversByBook = emptyMap(),
-                    systemCollectionId = null,
-                    identityMaps = identityMaps,
-                    onProgress = { _, _ -> },
-                )
+                val _ =
+                    repo.resolveOrInsertAll(
+                        libraryId = TEST_LIBRARY_ID,
+                        folderId = TEST_FOLDER_ID,
+                        books = books,
+                        coversByBook = emptyMap(),
+                        systemCollectionId = null,
+                        identityMaps = identityMaps,
+                        onProgress = { _, _ -> },
+                    )
             } else {
                 for (b in books) {
                     val r =
@@ -394,30 +395,31 @@ private fun ListenUpDatabase.seedGenre(
     slug: String,
     path: String,
 ) {
-    genresQueries.insert(
-        id = id,
-        name = name,
-        slug = slug,
-        path = path,
-        parent_id = null,
-        depth = 0,
-        sort_order = 0,
-        color = null,
-        description = null,
-        revision = 0L,
-        created_at = 0L,
-        updated_at = 0L,
-        deleted_at = null,
-        client_op_id = null,
-    )
+    val _ =
+        genresQueries.insert(
+            id = id,
+            name = name,
+            slug = slug,
+            path = path,
+            parent_id = null,
+            depth = 0,
+            sort_order = 0,
+            color = null,
+            description = null,
+            revision = 0L,
+            created_at = 0L,
+            updated_at = 0L,
+            deleted_at = null,
+            client_op_id = null,
+        )
 }
 
 private fun ListenUpDatabase.seedAlias(
     rawString: String,
     genreId: String,
 ) {
-    genreAliasesQueries.deleteByRawString(rawString)
-    genreAliasesQueries.insert(raw_string = rawString, genre_id = genreId)
+    val _ = genreAliasesQueries.deleteByRawString(rawString)
+    val _ = genreAliasesQueries.insert(raw_string = rawString, genre_id = genreId)
 }
 
 private fun book(

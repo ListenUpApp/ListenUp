@@ -4,7 +4,6 @@ import com.calypsan.listenup.api.BookService
 import com.calypsan.listenup.api.dto.auth.DeviceInfo
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
-import com.calypsan.listenup.api.result.getOrNull
 import com.calypsan.listenup.api.sync.BookSyncPayload
 import com.calypsan.listenup.client.data.local.db.AudioFileEntity
 import com.calypsan.listenup.client.data.local.db.BookEntity
@@ -23,6 +22,7 @@ import com.calypsan.listenup.client.domain.repository.LocalPreferences
 import com.calypsan.listenup.client.domain.repository.PlaybackPreferences
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.download.DownloadService
+import com.calypsan.listenup.client.shouldSucceed
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.client.test.fake.FakePlaybackBandwidthCoordinator
 import com.calypsan.listenup.client.test.fake.FakePlayer
@@ -171,8 +171,7 @@ private suspend fun TestScope.withPlayingBook(
         var now = 1_000L
         seedBook(db)
         val manager = buildManager(db, managerScope) { now }
-        manager.prepareForPlayback(BookId(BOOK), start = PlaybackStart.Resume).getOrNull()
-            ?: error("prepareForPlayback must succeed")
+        manager.prepareForPlayback(BookId(BOOK), start = PlaybackStart.Resume).shouldSucceed()
         manager.activateBook(BookId(BOOK))
         val player = FakePlayer()
         manager.startPlayback(player = player, resumePositionMs = 0L, resumeSpeed = 1.0f)

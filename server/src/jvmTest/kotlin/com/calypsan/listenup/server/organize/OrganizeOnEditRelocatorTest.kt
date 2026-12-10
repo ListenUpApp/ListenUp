@@ -336,23 +336,24 @@ private fun makeBookRepository(db: SqlTestDatabases): BookRepository {
 
 private fun seedAuthorRow(sql: ListenUpDatabase) {
     sql.transaction {
-        sql.contributorsQueries.insert(
-            id = "c1",
-            normalized_name = "brandon sanderson",
-            name = "Brandon Sanderson",
-            sort_name = null,
-            revision = 0L,
-            created_at = 0L,
-            updated_at = 0L,
-            deleted_at = null,
-            client_op_id = null,
-            asin = null,
-            description = null,
-            image_path = null,
-            birth_date = null,
-            death_date = null,
-            website = null,
-        )
+        val _ =
+            sql.contributorsQueries.insert(
+                id = "c1",
+                normalized_name = "brandon sanderson",
+                name = "Brandon Sanderson",
+                sort_name = null,
+                revision = 0L,
+                created_at = 0L,
+                updated_at = 0L,
+                deleted_at = null,
+                client_op_id = null,
+                asin = null,
+                description = null,
+                image_path = null,
+                birth_date = null,
+                death_date = null,
+                website = null,
+            )
     }
 }
 

@@ -57,26 +57,28 @@ internal fun makeBookAccessible(
             driver = driver,
         )
     runBlocking {
-        collectionRepo.upsert(
-            CollectionSyncPayload(
-                id = allBooksId,
-                libraryId = "test-library",
-                ownerId = "system",
-                name = "All Books",
-                isInbox = false,
-                revision = 0L,
-                updatedAt = 0L,
-            ),
-        )
-        collectionBookRepo.upsert(
-            CollectionBookSyncPayload(
-                id = "$allBooksId:$bookId",
-                collectionId = allBooksId,
-                bookId = bookId,
-                createdAt = 0L,
-                revision = 0L,
-            ),
-        )
+        collectionRepo
+            .upsert(
+                CollectionSyncPayload(
+                    id = allBooksId,
+                    libraryId = "test-library",
+                    ownerId = "system",
+                    name = "All Books",
+                    isInbox = false,
+                    revision = 0L,
+                    updatedAt = 0L,
+                ),
+            ).shouldSucceed()
+        collectionBookRepo
+            .upsert(
+                CollectionBookSyncPayload(
+                    id = "$allBooksId:$bookId",
+                    collectionId = allBooksId,
+                    bookId = bookId,
+                    createdAt = 0L,
+                    revision = 0L,
+                ),
+            ).shouldSucceed()
         grantRepo.upsert(
             CollectionShareSyncPayload(
                 id = grantId,

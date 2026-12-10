@@ -15,6 +15,7 @@ import com.calypsan.listenup.server.testing.SqlTestDatabases
 import com.calypsan.listenup.server.testing.seedTestBook
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
 import com.calypsan.listenup.server.testing.seedTestUser
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContain
@@ -205,7 +206,7 @@ private suspend fun ActivityAclFixture.makePublic(
     bookId: String,
     memberId: String,
 ) {
-    collectionRepo.upsert(aclCollection("all-books", owner = "system"))
-    collectionBookRepo.upsert(aclMembership("all-books", bookId))
-    grantRepo.upsert(aclGrant("grant-$bookId-$memberId", "all-books", memberId))
+    collectionRepo.upsert(aclCollection("all-books", owner = "system")).shouldSucceed()
+    collectionBookRepo.upsert(aclMembership("all-books", bookId)).shouldSucceed()
+    grantRepo.upsert(aclGrant("grant-$bookId-$memberId", "all-books", memberId)).shouldSucceed()
 }

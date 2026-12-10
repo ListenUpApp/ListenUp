@@ -70,26 +70,27 @@ class ActivitySeederTest :
 
 private fun seedDemoUser(sql: ListenUpDatabase) {
     // Use the exact email the ActivitySeeder looks up: UserDomainSeeder.DEMO_EMAIL.
-    sql.usersQueries.insert(
-        id = "demo-user",
-        email = UserDomainSeeder.DEMO_EMAIL,
-        email_normalized = UserDomainSeeder.DEMO_EMAIL,
-        password_hash = "phc",
-        role = UserRoleColumn.ROOT.name,
-        display_name = "Demo",
-        status = UserStatusColumn.ACTIVE.name,
-        created_at = 1L,
-        updated_at = 1L,
-        last_login_at = null,
-        can_edit = 1L,
-        approved_by = null,
-        approved_at = null,
-        deleted_at = null,
-        invited_by = null,
-        tagline = null,
-        avatar_type = "auto",
-        timezone = "UTC",
-    )
+    val _ =
+        sql.usersQueries.insert(
+            id = "demo-user",
+            email = UserDomainSeeder.DEMO_EMAIL,
+            email_normalized = UserDomainSeeder.DEMO_EMAIL,
+            password_hash = "phc",
+            role = UserRoleColumn.ROOT.name,
+            display_name = "Demo",
+            status = UserStatusColumn.ACTIVE.name,
+            created_at = 1L,
+            updated_at = 1L,
+            last_login_at = null,
+            can_edit = 1L,
+            approved_by = null,
+            approved_at = null,
+            deleted_at = null,
+            invited_by = null,
+            tagline = null,
+            avatar_type = "auto",
+            timezone = "UTC",
+        )
 }
 
 private fun activityCount(sql: ListenUpDatabase): Long = sql.activitiesQueries.countAll().executeAsOne()

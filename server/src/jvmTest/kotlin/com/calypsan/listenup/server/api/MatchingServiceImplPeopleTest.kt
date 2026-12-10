@@ -69,9 +69,9 @@ private suspend fun SqlTestDatabases.seedPorter(rig: PeopleServiceRig): Contribu
     sql.seedTestBook("memoir")
     val porter = rig.contributors.resolveOrCreate("Ray Porter", sortName = null)
     sql.transaction {
-        sql.bookContributorsQueries.insert("phm", porter.value, "narrator", null, 0)
-        sql.bookContributorsQueries.insert("hr", porter.value, "narrator", null, 0)
-        sql.bookContributorsQueries.insert("memoir", porter.value, "author", null, 0)
+        val _ = sql.bookContributorsQueries.insert("phm", porter.value, "narrator", null, 0)
+        val _ = sql.bookContributorsQueries.insert("hr", porter.value, "narrator", null, 0)
+        val _ = sql.bookContributorsQueries.insert("memoir", porter.value, "author", null, 0)
         sql.replaceExternalRefs(ExternalRefKind.BOOK, "hr", listOf(ExternalRef("hardcover", "428002")))
     }
     return porter
@@ -82,7 +82,7 @@ private suspend fun SqlTestDatabases.seedTranslator(rig: PeopleServiceRig): Cont
     sql.seedTestLibraryAndFolder()
     sql.seedTestBook("3bp", asin = "B00P0RZ3A8")
     val liu = rig.contributors.resolveOrCreate("Ken Liu", sortName = null)
-    sql.transaction { sql.bookContributorsQueries.insert("3bp", liu.value, "translator", null, 0) }
+    sql.transaction { val _ = sql.bookContributorsQueries.insert("3bp", liu.value, "translator", null, 0) }
     return liu
 }
 

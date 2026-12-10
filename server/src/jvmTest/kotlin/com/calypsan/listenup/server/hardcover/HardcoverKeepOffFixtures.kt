@@ -7,4 +7,6 @@ internal fun ListenUpDatabase.seedExclusion(
     userId: String,
     bookId: String,
     at: Long,
-) = transaction { hardcoverBookExclusionsQueries.insertExclusion(user_id = userId, book_id = bookId, excluded_at = at) }
+) = transaction {
+    val _ = hardcoverBookExclusionsQueries.insertExclusion(user_id = userId, book_id = bookId, excluded_at = at)
+}

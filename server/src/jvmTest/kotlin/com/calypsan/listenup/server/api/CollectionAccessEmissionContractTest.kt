@@ -21,6 +21,7 @@ import com.calypsan.listenup.server.testing.grantAllBooks
 import com.calypsan.listenup.server.testing.seedTestBook
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
 import com.calypsan.listenup.server.testing.seedTestUser
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import com.lemonappdev.konsist.api.Konsist
 import io.kotest.core.spec.style.FunSpec
@@ -77,18 +78,19 @@ class CollectionAccessEmissionContractTest :
             collectionId: String,
             userId: String,
         ) {
-            grantRepo.upsert(
-                CollectionShareSyncPayload(
-                    id = "grant-$collectionId-$userId",
-                    collectionId = collectionId,
-                    sharedWithUserId = userId,
-                    sharedByUserId = "admin",
-                    permission = SharePermission.Read,
-                    revision = 0L,
-                    updatedAt = 0L,
-                    deletedAt = null,
-                ),
-            )
+            grantRepo
+                .upsert(
+                    CollectionShareSyncPayload(
+                        id = "grant-$collectionId-$userId",
+                        collectionId = collectionId,
+                        sharedWithUserId = userId,
+                        sharedByUserId = "admin",
+                        permission = SharePermission.Read,
+                        revision = 0L,
+                        updatedAt = 0L,
+                        deletedAt = null,
+                    ),
+                ).shouldSucceed()
         }
 
         // ── addBookToCollection: target audience + the ALL_BOOKS grant-holders the flip-out reaches ──
@@ -108,7 +110,7 @@ class CollectionAccessEmissionContractTest :
                     h.shareTo(c.value, "s1")
 
                     h.revisionTouch.touched.clear()
-                    val recipients = captureAccessChanged(this, h.bus) { admin.addBookToCollection(c, BookId("B")) }
+                    val recipients = captureAccessChanged(this, h.bus) { admin.addBookToCollection(c, BookId("B")).shouldSucceed() }
 
                     recipients shouldBe setOf("admin", "s1", "m1", "m2")
                     h.revisionTouch.touched shouldContain "B"
@@ -133,7 +135,7 @@ class CollectionAccessEmissionContractTest :
                     admin.addBookToCollection(c, BookId("B")) // B now curated out of ALL_BOOKS
 
                     h.revisionTouch.touched.clear()
-                    val recipients = captureAccessChanged(this, h.bus) { admin.removeBookFromCollection(c, BookId("B")) }
+                    val recipients = captureAccessChanged(this, h.bus) { admin.removeBookFromCollection(c, BookId("B")).shouldSucceed() }
 
                     recipients shouldBe setOf("admin", "s1", "m1", "m2")
                     h.revisionTouch.touched shouldContain "B"
@@ -157,7 +159,7 @@ class CollectionAccessEmissionContractTest :
                     admin.addBookToCollection(c1, BookId("B"))
 
                     h.revisionTouch.touched.clear()
-                    val recipients = captureAccessChanged(this, h.bus) { admin.setBookCollections(BookId("B"), listOf(c2)) }
+                    val recipients = captureAccessChanged(this, h.bus) { admin.setBookCollections(BookId("B"), listOf(c2)).shouldSucceed() }
 
                     recipients shouldBe setOf("admin", "s1", "s2")
                     h.revisionTouch.touched shouldContain "B"
@@ -175,7 +177,8 @@ class CollectionAccessEmissionContractTest :
                     val admin = h.service.actAs("admin", UserRole.ADMIN)
                     val c = admin.newCollection("C")
 
-                    val recipients = captureAccessChanged(this, h.bus) { admin.shareCollection(c, "s3", SharePermission.Read) }
+                    val recipients =
+                        captureAccessChanged(this, h.bus) { admin.shareCollection(c, "s3", SharePermission.Read).shouldSucceed() }
 
                     recipients shouldBe setOf("s3")
                 }
@@ -193,7 +196,7 @@ class CollectionAccessEmissionContractTest :
                     val c = admin.newCollection("C")
                     admin.shareCollection(c, "s5", SharePermission.Read)
 
-                    val recipients = captureAccessChanged(this, h.bus) { admin.revokeShare(c, "s5") }
+                    val recipients = captureAccessChanged(this, h.bus) { admin.revokeShare(c, "s5").shouldSucceed() }
 
                     recipients shouldBe setOf("s5")
                 }
@@ -217,7 +220,7 @@ class CollectionAccessEmissionContractTest :
                     admin.addBookToCollection(c, BookId("B")) // sole membership → will re-home to ALL_BOOKS
 
                     h.revisionTouch.touched.clear()
-                    val recipients = captureAccessChanged(this, h.bus) { admin.deleteCollection(c) }
+                    val recipients = captureAccessChanged(this, h.bus) { admin.deleteCollection(c).shouldSucceed() }
 
                     // s6 is present ONLY because the audience was captured while the grant was still live (S2).
                     recipients shouldBe setOf("admin", "s6", "m1", "m2")
@@ -248,7 +251,9 @@ class CollectionAccessEmissionContractTest :
                     h.revisionTouch.touched.clear()
                     val recipients =
                         captureAccessChanged(this, h.bus) {
-                            admin.releaseBooks(LibraryId("test-library"), mapOf(BookId("B") to listOf(c), BookId("U") to emptyList()))
+                            admin
+                                .releaseBooks(LibraryId("test-library"), mapOf(BookId("B") to listOf(c), BookId("U") to emptyList()))
+                                .shouldSucceed()
                         }
 
                     recipients shouldBe setOf("admin", "s7", "m1", "m2")

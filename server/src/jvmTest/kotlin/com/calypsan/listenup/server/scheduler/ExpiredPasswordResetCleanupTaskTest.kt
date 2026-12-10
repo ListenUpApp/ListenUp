@@ -34,15 +34,18 @@ class ExpiredPasswordResetCleanupTaskTest :
             pending: Boolean = false,
         ) {
             // insert() always writes PENDING; markExpired flips it when the case calls for that.
-            passwordResetRequestsQueries.insert(
-                id = id,
-                user_id = userId,
-                requested_at = expiresAt - 15.minutes.inWholeMilliseconds,
-                expires_at = expiresAt,
-                status = "PENDING",
-                device_claim_hash = "hash",
-            )
-            if (!pending) passwordResetRequestsQueries.markExpired(id)
+            val _ =
+                passwordResetRequestsQueries.insert(
+                    id = id,
+                    user_id = userId,
+                    requested_at = expiresAt - 15.minutes.inWholeMilliseconds,
+                    expires_at = expiresAt,
+                    status = "PENDING",
+                    device_claim_hash = "hash",
+                )
+            if (!pending) {
+                val _ = passwordResetRequestsQueries.markExpired(id)
+            }
         }
 
         test("runOnce deletes rows expired more than a day ago; a recently-expired row survives") {

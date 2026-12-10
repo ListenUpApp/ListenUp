@@ -305,21 +305,22 @@ private fun ListenUpDatabase.seedGenre(
     deletedAt: Long? = null,
 ) {
     transaction {
-        genresQueries.insert(
-            id = id,
-            name = name,
-            slug = slug,
-            path = path,
-            parent_id = parentId,
-            depth = depth.toLong(),
-            sort_order = sortOrder.toLong(),
-            color = null,
-            description = null,
-            revision = 0L,
-            created_at = 0L,
-            updated_at = 0L,
-            deleted_at = deletedAt,
-            client_op_id = null,
-        )
+        val _ =
+            genresQueries.insert(
+                id = id,
+                name = name,
+                slug = slug,
+                path = path,
+                parent_id = parentId,
+                depth = depth.toLong(),
+                sort_order = sortOrder.toLong(),
+                color = null,
+                description = null,
+                revision = 0L,
+                created_at = 0L,
+                updated_at = 0L,
+                deleted_at = deletedAt,
+                client_op_id = null,
+            )
     }
 }

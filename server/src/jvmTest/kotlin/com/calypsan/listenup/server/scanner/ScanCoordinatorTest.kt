@@ -6,6 +6,7 @@ import com.calypsan.listenup.api.dto.scanner.ScanResult
 import com.calypsan.listenup.api.error.ScanError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.core.LibraryId
+import com.calypsan.listenup.server.testing.shouldSucceed
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactly
@@ -240,7 +241,7 @@ class ScanCoordinatorTest :
                         scope = backgroundScope,
                     )
 
-                val job = launch { coordinator.scanFull() }
+                val job = launch { coordinator.scanFull().shouldSucceed() }
                 started.await()
                 job.cancel()
                 job.join()

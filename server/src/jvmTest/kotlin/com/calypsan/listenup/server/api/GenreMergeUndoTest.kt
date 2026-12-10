@@ -320,7 +320,7 @@ class GenreMergeUndoTest :
 
                     val busEvent = republished.await()
                     busEvent.event.shouldBeInstanceOf<SyncEvent.Updated<BookSyncPayload>>()
-                    (busEvent.event as SyncEvent.Updated<BookSyncPayload>).payload.genres.map { it.id } shouldContain "g-s"
+                    busEvent.event.payload.genres.map { it.id } shouldContain "g-s"
 
                     val revisionAfterUndo =
                         f.books
@@ -466,22 +466,23 @@ private fun ListenUpDatabase.seedGenre(
     depth: Int = 0,
 ) {
     transaction {
-        genresQueries.insert(
-            id = id,
-            name = name,
-            slug = slug,
-            path = path,
-            parent_id = parentId,
-            depth = depth.toLong(),
-            sort_order = 0L,
-            color = null,
-            description = null,
-            revision = 0L,
-            created_at = 0L,
-            updated_at = 0L,
-            deleted_at = null,
-            client_op_id = null,
-        )
+        val _ =
+            genresQueries.insert(
+                id = id,
+                name = name,
+                slug = slug,
+                path = path,
+                parent_id = parentId,
+                depth = depth.toLong(),
+                sort_order = 0L,
+                color = null,
+                description = null,
+                revision = 0L,
+                created_at = 0L,
+                updated_at = 0L,
+                deleted_at = null,
+                client_op_id = null,
+            )
     }
 }
 

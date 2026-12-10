@@ -51,26 +51,27 @@ class RelayPushNotifierTest :
             revokedAt: Long? = null,
             expiresAt: Long = fixedNow.toEpochMilliseconds() + 1_000_000L,
         ) {
-            sessionsQueries.insert(
-                id = sessionId,
-                user_id = userId,
-                refresh_token_hash = "hash-$sessionId",
-                family_id = "family-$sessionId",
-                previous_hash = null,
-                label = null,
-                device_type = null,
-                platform = null,
-                platform_version = null,
-                client_name = null,
-                client_version = null,
-                device_name = null,
-                device_model = null,
-                user_agent = null,
-                created_at = 1L,
-                expires_at = expiresAt,
-                last_used_at = 1L,
-                revoked_at = revokedAt,
-            )
+            val _ =
+                sessionsQueries.insert(
+                    id = sessionId,
+                    user_id = userId,
+                    refresh_token_hash = "hash-$sessionId",
+                    family_id = "family-$sessionId",
+                    previous_hash = null,
+                    label = null,
+                    device_type = null,
+                    platform = null,
+                    platform_version = null,
+                    client_name = null,
+                    client_version = null,
+                    device_name = null,
+                    device_model = null,
+                    user_agent = null,
+                    created_at = 1L,
+                    expires_at = expiresAt,
+                    last_used_at = 1L,
+                    revoked_at = revokedAt,
+                )
         }
 
         /** Inserts a `push_tokens` row bound to [sessionId]. */
@@ -80,13 +81,14 @@ class RelayPushNotifierTest :
             sessionId: String,
             userId: String,
         ) {
-            pushTokensQueries.upsert(
-                token = token,
-                platform = platform,
-                session_id = sessionId,
-                user_id = userId,
-                now = fixedNow.toEpochMilliseconds(),
-            )
+            val _ =
+                pushTokensQueries.upsert(
+                    token = token,
+                    platform = platform,
+                    session_id = sessionId,
+                    user_id = userId,
+                    now = fixedNow.toEpochMilliseconds(),
+                )
         }
 
         fun enabledSettings(sql: ListenUpDatabase): ServerSettingsRepository =

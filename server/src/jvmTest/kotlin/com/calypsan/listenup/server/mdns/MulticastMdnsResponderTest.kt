@@ -49,7 +49,7 @@ class MulticastMdnsResponderTest :
                             repeat(20) {
                                 val buf = ByteArray(2048)
                                 val pkt = DatagramPacket(buf, buf.size)
-                                runCatching { listener.receive(pkt) }.getOrNull() ?: return@repeat
+                                if (runCatching { listener.receive(pkt) }.isFailure) return@repeat
                                 val text = String(pkt.data, 0, pkt.length, Charsets.US_ASCII)
                                 if ("egress-check" in text) {
                                     hit = text
@@ -103,7 +103,7 @@ class MulticastMdnsResponderTest :
                             repeat(20) {
                                 val buf = ByteArray(2048)
                                 val pkt = DatagramPacket(buf, buf.size)
-                                runCatching { listener.receive(pkt) }.getOrNull() ?: return@repeat
+                                if (runCatching { listener.receive(pkt) }.isFailure) return@repeat
                                 val text = String(pkt.data, 0, pkt.length, Charsets.US_ASCII)
                                 if ("id=test-id-123" in text && "_listenup" in text) {
                                     hit = text

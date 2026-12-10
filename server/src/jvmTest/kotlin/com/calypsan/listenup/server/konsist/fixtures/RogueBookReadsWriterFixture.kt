@@ -17,12 +17,13 @@ internal class RogueBookReadsWriterFixture(
     private val bookReadsRepo: BookReadsRepository,
 ) {
     suspend fun corruptReads() {
-        bookReadsRepo.recordRead(
-            id = "rogue",
-            userId = "rogue",
-            bookId = "rogue",
-            finishedAt = 0L,
-            source = "rogue",
-        )
+        val _ =
+            bookReadsRepo.recordRead(
+                id = "rogue",
+                userId = "rogue",
+                bookId = "rogue",
+                finishedAt = 0L,
+                source = "rogue",
+            )
     }
 }

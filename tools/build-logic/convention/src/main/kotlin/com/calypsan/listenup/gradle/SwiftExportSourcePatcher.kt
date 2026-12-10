@@ -218,13 +218,9 @@ object SwiftExportSourcePatcher {
                 }
 
                 // More attributes or comments may sit between the annotation and its declaration.
-                armed && !inSignature && line.isBlank() -> {
-                    Unit
-                }
+                armed && !inSignature && line.isBlank() -> {}
 
-                armed && !inSignature && line.trimStart().let { it.startsWith("@") || it.startsWith("//") } -> {
-                    Unit
-                }
+                armed && !inSignature && line.trimStart().let { it.startsWith("@") || it.startsWith("//") } -> {}
 
                 // The annotated declaration is not a function (a property, a typealias): nothing to neutralize,
                 // and the next available function must not inherit the annotation.

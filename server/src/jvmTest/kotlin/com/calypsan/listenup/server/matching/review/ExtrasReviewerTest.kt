@@ -145,7 +145,7 @@ class ExtrasReviewerTest :
                     rows = listOf(ChapterNameChange(0, "Chapter 1", "Opening")),
                     unchangedCount = 2,
                 )
-            (review as ChapterNamesReview.Available).source.label shouldBe "Audible"
+            review.source.label shouldBe "Audible"
             reviewed!!.names shouldBe listOf("Opening", "Chapter 2", null)
         }
 

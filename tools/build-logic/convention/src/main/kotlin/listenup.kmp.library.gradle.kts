@@ -56,8 +56,6 @@ kotlin {
         lint {
             warningsAsErrors = false
             abortOnError = true
-            htmlReport = true
-            xmlReport = true
         }
     }
 

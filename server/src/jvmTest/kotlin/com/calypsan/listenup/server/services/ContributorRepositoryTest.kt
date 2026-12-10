@@ -39,7 +39,7 @@ class ContributorRepositoryTest :
                     val event = busEvent.event
                     event.shouldBeInstanceOf<SyncEvent.Created<ContributorSyncPayload>>()
                     event.id shouldBe id.value
-                    (event as SyncEvent.Created<ContributorSyncPayload>).payload.name shouldBe "Brandon Sanderson"
+                    event.payload.name shouldBe "Brandon Sanderson"
                     event.revision shouldBe 1L
                 }
             }

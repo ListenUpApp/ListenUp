@@ -30,12 +30,13 @@ internal suspend fun SqlTestDatabases.seedSeriesWithBooks(
     val series = SeriesRepository(db = sql, bus = ChangeBus(), registry = SyncRegistry()).resolveOrCreate(name)
     bookIds.forEachIndexed { index, bookId ->
         sql.seedTestBook(bookId)
-        sql.bookSeriesMembershipsQueries.insertIfAbsent(
-            book_id = bookId,
-            series_id = series.value,
-            sequence = (index + 1).toDouble(),
-            ordinal = 0L,
-        )
+        val _ =
+            sql.bookSeriesMembershipsQueries.insertIfAbsent(
+                book_id = bookId,
+                series_id = series.value,
+                sequence = (index + 1).toDouble(),
+                ordinal = 0L,
+            )
     }
     return series
 }

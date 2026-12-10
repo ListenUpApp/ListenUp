@@ -27,6 +27,7 @@ import com.calypsan.listenup.server.testing.record
 import com.calypsan.listenup.server.testing.rootPrincipal
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
 import com.calypsan.listenup.server.testing.seedTestUser
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldBeNull
@@ -48,9 +49,10 @@ private class EventMergeRig(
     ): Pair<SeriesId, SeriesId> {
         val source = seriesRepo.resolveOrCreate(sourceName)
         val target = seriesRepo.resolveOrCreate(targetName)
-        bookRepo.upsert(
-            bookPayloadFixture(id = "b1", title = "b1", series = listOf(BookSeriesPayload(source.value, sourceName, 1.0))),
-        )
+        bookRepo
+            .upsert(
+                bookPayloadFixture(id = "b1", title = "b1", series = listOf(BookSeriesPayload(source.value, sourceName, 1.0))),
+            ).shouldSucceed()
         return source to target
     }
 

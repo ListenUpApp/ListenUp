@@ -22,11 +22,12 @@ class KtorInstanceRpcFactoryTimeoutTest :
             val blackHole = ServerSocket(0)
             val acceptor =
                 Thread {
-                    runCatching {
-                        while (!blackHole.isClosed) {
-                            blackHole.accept() // leak the socket on purpose; never respond
+                    val _ =
+                        runCatching {
+                            while (!blackHole.isClosed) {
+                                blackHole.accept() // leak the socket on purpose; never respond
+                            }
                         }
-                    }
                 }.apply {
                     isDaemon = true
                     start()

@@ -43,7 +43,7 @@ class TagRepositoryUpsertTest :
                     val result = repo.upsert(initial, clientOpId = "op-1")
 
                     result.shouldBeInstanceOf<AppResult.Success<Tag>>()
-                    val saved = (result as AppResult.Success).data
+                    val saved = result.data
                     saved.id shouldBe "t1"
                     saved.name shouldBe "sci-fi"
                     saved.revision shouldBe 1L

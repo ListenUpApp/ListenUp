@@ -14,10 +14,10 @@ internal class RogueStatsTableWriterFixture(
     private val sql: ListenUpDatabase,
 ) {
     fun wipeReads(userId: String) {
-        sql.bookReadsQueries.deletePulledForUser(userId)
+        val _ = sql.bookReadsQueries.deletePulledForUser(userId)
         val reads = sql.bookReadsQueries
-        reads.updateFinishedAtById(finished_at = 0L, id = "rogue")
+        val _ = reads.updateFinishedAtById(finished_at = 0L, id = "rogue")
         // A read is not a write: neither this nor the comment's `bookReadsQueries.insert(` counts.
-        reads.countForUser(userId)
+        val _ = reads.countForUser(userId)
     }
 }

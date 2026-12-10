@@ -39,6 +39,7 @@ import com.calypsan.listenup.server.metadata.spi.MetadataProviderRegistry
 import com.calypsan.listenup.server.metadata.spi.RatingSource
 import com.calypsan.listenup.server.metadata.spi.RatingSourceAvailability
 import com.calypsan.listenup.api.dto.admin.RatingSourceUnavailable
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlin.time.Clock
 import com.calypsan.listenup.server.ratings.RatingSourceSettings
 import com.calypsan.listenup.server.scanner.ScanCoordinator
@@ -839,8 +840,10 @@ private suspend fun seedLibrary(
         libraryRegistry = LibraryRegistry(sql = db.sql),
     ).copyWith(principal)
         .addFolder(dir.absolutePath)
+        .shouldSucceed()
 }
 
+@OptIn(DelicateCoroutinesApi::class) // GlobalScope
 private fun noOpOrchestrator(): ScanOrchestrator =
     ScanOrchestrator(
         scannerFactory = { library ->

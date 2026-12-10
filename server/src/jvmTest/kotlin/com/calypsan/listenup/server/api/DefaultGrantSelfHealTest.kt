@@ -111,11 +111,12 @@ class DefaultGrantSelfHealTest :
             now: Long,
         ) {
             sql.transaction {
-                sql.collectionGrantsQueries.tombstoneGrantForUser(
-                    deleted_at = now,
-                    collection_id = allBooksId,
-                    principal_id = userId,
-                )
+                val _ =
+                    sql.collectionGrantsQueries.tombstoneGrantForUser(
+                        deleted_at = now,
+                        collection_id = allBooksId,
+                        principal_id = userId,
+                    )
             }
         }
 

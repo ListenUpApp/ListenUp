@@ -61,7 +61,7 @@ class CoverContentResolverTest :
         suspend fun embeddedContentTypeFor(declaredMime: String): ContentType? {
             val cache = EmbeddedCoverCache()
             val id = BookId("b1")
-            cache.getOrCompute(id) { EmbeddedArtwork(declaredMime, byteArrayOf(1, 2, 3)) }
+            val _ = cache.getOrCompute(id) { EmbeddedArtwork(declaredMime, byteArrayOf(1, 2, 3)) }
             val resolver =
                 CoverContentResolver(
                     cache = cache,

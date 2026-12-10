@@ -59,16 +59,17 @@ class RestoreRoundTripTest :
 /** Minimal library-row seed via the generated queries (DDL-defaulted columns supplied explicitly). */
 private fun ListenUpDatabase.seedLibrary(id: String) {
     val now = System.currentTimeMillis()
-    librariesQueries.insert(
-        id = id,
-        name = "L",
-        metadata_precedence = "embedded,abs,sidecar",
-        access_mode = "shared",
-        created_by_user_id = null,
-        created_at = now,
-        revision = 0L,
-        updated_at = now,
-        deleted_at = null,
-        client_op_id = null,
-    )
+    val _ =
+        librariesQueries.insert(
+            id = id,
+            name = "L",
+            metadata_precedence = "embedded,abs,sidecar",
+            access_mode = "shared",
+            created_by_user_id = null,
+            created_at = now,
+            revision = 0L,
+            updated_at = now,
+            deleted_at = null,
+            client_op_id = null,
+        )
 }

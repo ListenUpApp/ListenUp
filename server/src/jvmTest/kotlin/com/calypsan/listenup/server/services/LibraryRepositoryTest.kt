@@ -46,7 +46,6 @@ class LibraryRepositoryTest :
                     val result = repo.upsert(payload)
 
                     result.shouldBeInstanceOf<AppResult.Success<LibrarySyncPayload>>()
-                    result as AppResult.Success
                     result.data.id shouldBe "lib1"
                     result.data.name shouldBe "My Library"
                     result.data.metadataPrecedence shouldBe "embedded,abs,sidecar"
@@ -76,7 +75,7 @@ class LibraryRepositoryTest :
 
                     val busEvent = deferred.await()
                     busEvent.event.shouldBeInstanceOf<SyncEvent.Updated<LibrarySyncPayload>>()
-                    (busEvent.event as SyncEvent.Updated<LibrarySyncPayload>).payload.name shouldBe "Updated Name"
+                    busEvent.event.payload.name shouldBe "Updated Name"
                 }
             }
         }

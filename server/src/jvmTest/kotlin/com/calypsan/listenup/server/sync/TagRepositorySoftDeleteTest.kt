@@ -50,9 +50,9 @@ class TagRepositorySoftDeleteTest :
                 runTest {
                     val result = repo.softDelete("does-not-exist")
                     result.shouldBeInstanceOf<AppResult.Failure>()
-                    val err = (result as AppResult.Failure).error
+                    val err = result.error
                     err.shouldBeInstanceOf<SyncError.NotFound>()
-                    (err as SyncError.NotFound).domain shouldBe "tags"
+                    err.domain shouldBe "tags"
                     err.entityId shouldBe "does-not-exist"
                 }
             }
@@ -72,7 +72,7 @@ class TagRepositorySoftDeleteTest :
 
                     val resurrected = repo.upsert(Tag("t1", "sci-fi-resurrected", "sci-fi-resurrected", 0, 0))
                     resurrected.shouldBeInstanceOf<AppResult.Success<Tag>>()
-                    (resurrected as AppResult.Success).data.deletedAt shouldBe null
+                    resurrected.data.deletedAt shouldBe null
 
                     val busEvent = deferredBusEvent.await()
                     busEvent.event.shouldBeInstanceOf<SyncEvent.Updated<Tag>>()

@@ -26,6 +26,7 @@ import com.calypsan.listenup.server.sync.MoodRepository
 import com.calypsan.listenup.server.sync.SyncRegistry
 import com.calypsan.listenup.server.sync.TagRepository
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -196,18 +197,19 @@ private fun AppResult<IngestOutcome>.bookId(): BookId =
 /** Seeds a NORMAL collection `c1` in `test-library` so a membership can be attached. */
 private fun seedCollection(sql: ListenUpDatabase) {
     val now = System.currentTimeMillis()
-    sql.collectionsQueries.insert(
-        id = "c1",
-        library_id = "test-library",
-        owner_id = "owner1",
-        name = "Faves",
-        type = "NORMAL",
-        created_at = now,
-        updated_at = now,
-        revision = 0L,
-        deleted_at = null,
-        client_op_id = null,
-    )
+    val _ =
+        sql.collectionsQueries.insert(
+            id = "c1",
+            library_id = "test-library",
+            owner_id = "owner1",
+            name = "Faves",
+            type = "NORMAL",
+            created_at = now,
+            updated_at = now,
+            revision = 0L,
+            deleted_at = null,
+            client_op_id = null,
+        )
 }
 
 private class RevivalHarness(
@@ -221,13 +223,16 @@ private class RevivalHarness(
 ) {
     suspend fun attachJunctions(bookId: BookId) {
         val id = bookId.value
-        tagRepo.upsert(Tag(id = "t1", name = "Sci-Fi", slug = "sci-fi", revision = 0, updatedAt = 0))
-        bookTagRepo.upsert(BookTagSyncPayload(id = "$id:t1", bookId = id, tagId = "t1", createdAt = 1000L, revision = 0L))
-        moodRepo.upsert(Mood(id = "m1", name = "Tense", slug = "tense", revision = 0, updatedAt = 0))
-        bookMoodRepo.upsert(BookMoodSyncPayload(id = "$id:m1", bookId = id, moodId = "m1", createdAt = 1000L, revision = 0L))
-        collectionBookRepo.upsert(
-            CollectionBookSyncPayload(id = "c1:$id", collectionId = "c1", bookId = id, createdAt = 1000L, revision = 0L),
-        )
+        tagRepo.upsert(Tag(id = "t1", name = "Sci-Fi", slug = "sci-fi", revision = 0, updatedAt = 0)).shouldSucceed()
+        bookTagRepo.upsert(BookTagSyncPayload(id = "$id:t1", bookId = id, tagId = "t1", createdAt = 1000L, revision = 0L)).shouldSucceed()
+        moodRepo.upsert(Mood(id = "m1", name = "Tense", slug = "tense", revision = 0, updatedAt = 0)).shouldSucceed()
+        bookMoodRepo
+            .upsert(BookMoodSyncPayload(id = "$id:m1", bookId = id, moodId = "m1", createdAt = 1000L, revision = 0L))
+            .shouldSucceed()
+        collectionBookRepo
+            .upsert(
+                CollectionBookSyncPayload(id = "c1:$id", collectionId = "c1", bookId = id, createdAt = 1000L, revision = 0L),
+            ).shouldSucceed()
         check(bookTagRepo.findAllForBook(id).size == 1)
         check(bookMoodRepo.findAllForBook(id).size == 1)
         check(collectionBookRepo.findBookIdsForCollection("c1") == listOf(id))

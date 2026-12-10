@@ -420,13 +420,14 @@ class ProfileServiceImplTest :
             frame: ImageFraming? = null,
         ) {
             sql.seedTestUser(userId)
-            sql.usersQueries.updateAvatarTypeAndFrame(
-                avatar_type = "image",
-                avatar_updated_at = at,
-                avatar_frame = frame?.let { contractJson.encodeToString(ImageFraming.serializer(), it) },
-                updated_at = at,
-                id = userId,
-            )
+            val _ =
+                sql.usersQueries.updateAvatarTypeAndFrame(
+                    avatar_type = "image",
+                    avatar_updated_at = at,
+                    avatar_frame = frame?.let { contractJson.encodeToString(ImageFraming.serializer(), it) },
+                    updated_at = at,
+                    id = userId,
+                )
         }
 
         test("a frame for the stored avatar is kept, and the avatar version does not move") {

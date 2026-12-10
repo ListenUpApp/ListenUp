@@ -30,6 +30,7 @@ import com.calypsan.listenup.server.testing.makeBookAccessible
 import com.calypsan.listenup.server.testing.seedSeriesWithBooks
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
 import com.calypsan.listenup.server.testing.seedTestUser
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import com.calypsan.listenup.server.testing.worldEventRepository
 import io.kotest.core.spec.style.FunSpec
@@ -72,10 +73,12 @@ private suspend fun SqlTestDatabases.storyWorld(): EventWorld {
     val redRising = seedSeriesWithBooks("Red Rising", "open", "hidden")
     val sealed = seedSeriesWithBooks("Sealed", "hidden2")
     listOf("member", "nocontrib").forEach { makeBookAccessible(sql, driver, bookId = "open", viewerId = it) }
-    sql.usersQueries.updateStoryWorldPermissionFlags(can_contribute_story_world = 0L, can_curate_story_world = 0L, id = "nocontrib")
+    val _ = sql.usersQueries.updateStoryWorldPermissionFlags(can_contribute_story_world = 0L, can_curate_story_world = 0L, id = "nocontrib")
     val entities = entityRepository()
-    entities.upsertEntity(entityPayload("darrow", kind = EntityKind.CHARACTER, homeSeriesId = redRising.value), UserId("root"))
-    entities.upsertEntity(entityPayload("mars", kind = EntityKind.GROUP, homeSeriesId = redRising.value), UserId("root"))
+    entities
+        .upsertEntity(entityPayload("darrow", kind = EntityKind.CHARACTER, homeSeriesId = redRising.value), UserId("root"))
+        .shouldSucceed()
+    entities.upsertEntity(entityPayload("mars", kind = EntityKind.GROUP, homeSeriesId = redRising.value), UserId("root")).shouldSucceed()
     val service = WorldEventServiceImpl(worldEventRepository(), PermissionPolicy(sql), BookAccessPolicy(sql, driver))
     return EventWorld(service, redRising, sealed)
 }

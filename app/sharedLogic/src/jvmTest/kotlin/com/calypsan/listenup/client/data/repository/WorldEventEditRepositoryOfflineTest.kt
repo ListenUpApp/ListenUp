@@ -318,7 +318,7 @@ private class EventRig(
 
     /** Drains until the queue is idle: per-entity FIFO sends one op per entity per wave. */
     suspend fun drain() {
-        repeat(DRAIN_WAVES) { queue.drain() }
+        repeat(DRAIN_WAVES) { val _ = queue.drain() }
     }
 }
 

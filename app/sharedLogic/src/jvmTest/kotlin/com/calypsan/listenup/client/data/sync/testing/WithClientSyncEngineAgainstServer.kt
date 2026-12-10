@@ -268,7 +268,7 @@ internal fun withClientSyncEngineAgainstServer(block: suspend ClientEngineScope.
         // DatabaseFactory.init runs the migrations on the temp file. The repos then read/write
         // through a SQLDelight driver opened over that same already-migrated file, so the driver
         // never calls Schema.create — it just opens a connection (harmless in WAL mode).
-        DatabaseFactory.init(DatabaseConfig(jdbcUrl = "jdbc:sqlite:${tmp.absolutePath}"))
+        val _ = DatabaseFactory.init(DatabaseConfig(jdbcUrl = "jdbc:sqlite:${tmp.absolutePath}"))
         val serverDriver = DriverFactory().createDriver(tmp.absolutePath)
         val serverSqlDb = ServerSqlDatabase(serverDriver)
         val bus = ChangeBus()

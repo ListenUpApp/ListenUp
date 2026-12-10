@@ -152,9 +152,10 @@ class ProcessRunnerTest :
                         // process — no intermediate shell to confuse the check below.
                         val job =
                             launch {
-                                runner.run(listOf("/bin/sh", "-c", "echo \$\$ 1>&2; exec sleep 30")) {
-                                    childPid.complete(it.trim())
-                                }
+                                val _ =
+                                    runner.run(listOf("/bin/sh", "-c", "echo \$\$ 1>&2; exec sleep 30")) {
+                                        childPid.complete(it.trim())
+                                    }
                             }
                         childPid.await()
                         job.cancelAndJoin()
@@ -361,9 +362,10 @@ class ProcessRunnerTest :
                     coroutineScope {
                         val run =
                             launch {
-                                runner.runPipeline(listOf(FORKING_STAGE, FORKING_STAGE)) { line ->
-                                    if (line == FORK_MARKER) forked.trySend(Unit)
-                                }
+                                val _ =
+                                    runner.runPipeline(listOf(FORKING_STAGE, FORKING_STAGE)) { line ->
+                                        if (line == FORK_MARKER) forked.trySend(Unit)
+                                    }
                             }
                         runner.awaitStarted()
                         repeat(2) { forked.receive() }

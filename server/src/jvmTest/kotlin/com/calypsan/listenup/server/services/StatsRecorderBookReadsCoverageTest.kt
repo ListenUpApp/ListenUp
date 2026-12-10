@@ -180,25 +180,26 @@ private fun ListenUpDatabase.insertFinishedPosition(
     lastPlayedAt: Long,
 ) {
     transaction {
-        playbackPositionsQueries.insert(
-            id = "pos-$userId-$bookId",
-            user_id = userId,
-            book_id = bookId,
-            position_ms = 3_600_000L,
-            last_played_at = lastPlayedAt,
-            finished = 1L,
-            playback_speed = 1.0,
-            volume_boost_db = 0.0,
-            measured_gain_db = null,
-            finished_at = null,
-            has_custom_speed = 0L,
-            has_custom_boost = 0L,
-            current_chapter_id = null,
-            revision = 0L,
-            created_at = 0L,
-            updated_at = 0L,
-            deleted_at = null,
-            client_op_id = null,
-        )
+        val _ =
+            playbackPositionsQueries.insert(
+                id = "pos-$userId-$bookId",
+                user_id = userId,
+                book_id = bookId,
+                position_ms = 3_600_000L,
+                last_played_at = lastPlayedAt,
+                finished = 1L,
+                playback_speed = 1.0,
+                volume_boost_db = 0.0,
+                measured_gain_db = null,
+                finished_at = null,
+                has_custom_speed = 0L,
+                has_custom_boost = 0L,
+                current_chapter_id = null,
+                revision = 0L,
+                created_at = 0L,
+                updated_at = 0L,
+                deleted_at = null,
+                client_op_id = null,
+            )
     }
 }

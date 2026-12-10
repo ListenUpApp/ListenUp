@@ -389,12 +389,13 @@ private fun share(
 private fun SqlTestDatabases.softDeleteBook(bookId: String) {
     val now = System.currentTimeMillis()
     sql.transaction {
-        sql.booksQueries.softDeleteById(
-            revision = now,
-            updated_at = now,
-            deleted_at = now,
-            client_op_id = null,
-            id = bookId,
-        )
+        val _ =
+            sql.booksQueries.softDeleteById(
+                revision = now,
+                updated_at = now,
+                deleted_at = now,
+                client_op_id = null,
+                id = bookId,
+            )
     }
 }

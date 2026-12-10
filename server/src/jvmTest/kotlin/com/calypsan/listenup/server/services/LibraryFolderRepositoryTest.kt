@@ -51,7 +51,6 @@ class LibraryFolderRepositoryTest :
                     val result = repo.upsert(payload)
 
                     result.shouldBeInstanceOf<AppResult.Success<LibraryFolderSyncPayload>>()
-                    result as AppResult.Success
                     result.data.id shouldBe "f1"
                     result.data.libraryId shouldBe "lib1"
                     result.data.rootPath shouldBe "/srv/audio"
@@ -79,7 +78,7 @@ class LibraryFolderRepositoryTest :
 
                     val busEvent = deferred.await()
                     busEvent.event.shouldBeInstanceOf<SyncEvent.Updated<LibraryFolderSyncPayload>>()
-                    (busEvent.event as SyncEvent.Updated<LibraryFolderSyncPayload>).payload.rootPath shouldBe "/new"
+                    busEvent.event.payload.rootPath shouldBe "/new"
                 }
             }
         }

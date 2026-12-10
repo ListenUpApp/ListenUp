@@ -483,7 +483,7 @@ class AudibleClientTest :
                 val result = client.getProductTags(AudibleRegion.CA, "B08G9PRS1K")
 
                 result.shouldBeInstanceOf<AppResult.Failure>()
-                (result as AppResult.Failure).error.shouldBeInstanceOf<MetadataError.ExternalUnavailable>()
+                result.error.shouldBeInstanceOf<MetadataError.ExternalUnavailable>()
             }
         }
     })

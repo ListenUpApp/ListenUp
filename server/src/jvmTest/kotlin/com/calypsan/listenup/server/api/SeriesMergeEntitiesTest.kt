@@ -23,6 +23,7 @@ import com.calypsan.listenup.server.testing.entityPayload
 import com.calypsan.listenup.server.testing.rootPrincipal
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
 import com.calypsan.listenup.server.testing.seedTestUser
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.assertions.throwables.shouldThrowAny
 import io.kotest.core.spec.style.FunSpec
@@ -194,9 +195,10 @@ private class MergeRig(
     ): Pair<SeriesId, SeriesId> {
         val source = seriesRepo.resolveOrCreate(sourceName)
         val target = seriesRepo.resolveOrCreate(targetName)
-        bookRepo.upsert(
-            bookPayloadFixture(id = "b1", title = "b1", series = listOf(BookSeriesPayload(source.value, sourceName, 1.0))),
-        )
+        bookRepo
+            .upsert(
+                bookPayloadFixture(id = "b1", title = "b1", series = listOf(BookSeriesPayload(source.value, sourceName, 1.0))),
+            ).shouldSucceed()
         return source to target
     }
 

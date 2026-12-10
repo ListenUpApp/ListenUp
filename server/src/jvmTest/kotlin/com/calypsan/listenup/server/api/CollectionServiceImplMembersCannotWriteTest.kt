@@ -27,6 +27,7 @@ import com.calypsan.listenup.server.testing.seedTestBook
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
 import com.calypsan.listenup.server.testing.seedTestUser
 import com.calypsan.listenup.server.testing.collectionAccess
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
@@ -76,16 +77,17 @@ class CollectionServiceImplMembersCannotWriteTest :
 
         /** A collection owned by member `u1`, as rows from before this rule exist on real servers. */
         suspend fun SqlTestDatabases.seedMemberOwnedCollection(): CollectionId {
-            CollectionRepository(db = sql, bus = ChangeBus(), registry = SyncRegistry(), driver = driver).upsert(
-                CollectionSyncPayload(
-                    id = "member-col",
-                    libraryId = "test-library",
-                    ownerId = "u1",
-                    name = "Mine",
-                    revision = 0L,
-                    updatedAt = 0L,
-                ),
-            )
+            CollectionRepository(db = sql, bus = ChangeBus(), registry = SyncRegistry(), driver = driver)
+                .upsert(
+                    CollectionSyncPayload(
+                        id = "member-col",
+                        libraryId = "test-library",
+                        ownerId = "u1",
+                        name = "Mine",
+                        revision = 0L,
+                        updatedAt = 0L,
+                    ),
+                ).shouldSucceed()
             return CollectionId("member-col")
         }
 
@@ -94,17 +96,18 @@ class CollectionServiceImplMembersCannotWriteTest :
             userId: String,
             permission: SharePermission,
         ) {
-            CollectionGrantRepository(db = sql, bus = ChangeBus(), registry = SyncRegistry(), driver = driver).upsert(
-                CollectionShareSyncPayload(
-                    id = "share-$userId",
-                    collectionId = collectionId.value,
-                    sharedWithUserId = userId,
-                    sharedByUserId = "admin",
-                    permission = permission,
-                    revision = 0L,
-                    updatedAt = 0L,
-                ),
-            )
+            CollectionGrantRepository(db = sql, bus = ChangeBus(), registry = SyncRegistry(), driver = driver)
+                .upsert(
+                    CollectionShareSyncPayload(
+                        id = "share-$userId",
+                        collectionId = collectionId.value,
+                        sharedWithUserId = userId,
+                        sharedByUserId = "admin",
+                        permission = permission,
+                        revision = 0L,
+                        updatedAt = 0L,
+                    ),
+                ).shouldSucceed()
         }
 
         test("a member cannot create a collection") {

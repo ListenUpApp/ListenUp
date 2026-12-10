@@ -5,6 +5,7 @@ import com.calypsan.listenup.api.sync.CoverSource
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.server.testing.bookPayloadFixture
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import com.calypsan.listenup.server.services.BookRepository
 import com.calypsan.listenup.server.services.ContributorRepository
@@ -53,13 +54,14 @@ class FilesystemCoverContainmentTest :
                         genreRepository = GenreRepository(sql, bus, registry),
                     )
                 runTest {
-                    repo.upsert(
-                        bookPayloadFixture(
-                            id = "b1",
-                            title = "Linked",
-                            cover = CoverPayload(source = CoverSource.FILESYSTEM, hash = "abc"),
-                        ),
-                    )
+                    repo
+                        .upsert(
+                            bookPayloadFixture(
+                                id = "b1",
+                                title = "Linked",
+                                cover = CoverPayload(source = CoverSource.FILESYSTEM, hash = "abc"),
+                            ),
+                        ).shouldSucceed()
                     result = repo.coverInfo(BookId("b1"))
                 }
             }

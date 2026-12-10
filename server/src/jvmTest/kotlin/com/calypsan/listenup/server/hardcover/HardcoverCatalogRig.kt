@@ -51,11 +51,12 @@ class HardcoverCatalogRig(
         role: UserRoleColumn = UserRoleColumn.MEMBER,
     ) {
         sql.seedTestUser(userId, role)
-        connections.save(
-            userId,
-            HardcoverMe(1, "hc-$userId"),
-            HardcoverTokens("at-$userId", "rt-$userId", 604_800, "scope"),
-        )
+        val _ =
+            connections.save(
+                userId,
+                HardcoverMe(1, "hc-$userId"),
+                HardcoverTokens("at-$userId", "rt-$userId", 604_800, "scope"),
+            )
     }
 
     /** Stores [ADMIN_TOKEN] as `simon`'s, as Admin → Hardcover does once `me` accepts it. */

@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.data.repository
 
 import app.cash.turbine.test
 import com.calypsan.listenup.api.SeriesService
+import com.calypsan.listenup.client.shouldSucceed
 import com.calypsan.listenup.api.result.AppResult as WireResult
 import com.calypsan.listenup.api.sync.SeriesSyncPayload
 import com.calypsan.listenup.core.SeriesId
@@ -158,7 +159,7 @@ private suspend fun seedRoom(
     name: String,
 ) {
     val handler = seriesDomain(db).toHandler(RoomTransactionRunner(db), ClientSyncDomainRegistry())
-    handler.onCatchUpItem(payload(id = id, name = name), isTombstone = false)
+    handler.onCatchUpItem(payload(id = id, name = name), isTombstone = false).shouldSucceed()
 }
 
 private fun payload(

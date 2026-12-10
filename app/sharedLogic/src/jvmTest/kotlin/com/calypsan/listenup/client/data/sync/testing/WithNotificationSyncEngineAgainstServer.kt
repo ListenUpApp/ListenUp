@@ -159,7 +159,7 @@ internal fun withNotificationSyncEngineAgainstServer(block: suspend Notification
     testApplication {
         // ---- Server side: temp-file SQLite + the notifications domain ----
         val tmp = Files.createTempFile("listenup-notifications-e2e-", ".db").toFile().apply { deleteOnExit() }
-        DatabaseFactory.init(DatabaseConfig(jdbcUrl = "jdbc:sqlite:${tmp.absolutePath}"))
+        val _ = DatabaseFactory.init(DatabaseConfig(jdbcUrl = "jdbc:sqlite:${tmp.absolutePath}"))
         val serverDriver = DriverFactory().createDriver(tmp.absolutePath)
         val serverSqlDb = ServerSqlDatabase(serverDriver)
         val bus = ChangeBus()

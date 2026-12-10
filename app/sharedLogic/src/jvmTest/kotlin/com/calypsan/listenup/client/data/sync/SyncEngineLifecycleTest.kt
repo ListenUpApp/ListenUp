@@ -335,7 +335,8 @@ private class FakeCatchUp(
         @Suppress("UNCHECKED_CAST")
         val tagHandler = handler as SyncDomainHandler<Tag>
         for (item in items) {
-            tagHandler.onCatchUpItem(item, isTombstone = item.deletedAt != null)
+            val applied = tagHandler.onCatchUpItem(item, isTombstone = item.deletedAt != null)
+            if (applied is AppResult.Failure) return applied
             store.setCursor(handler.domainName, item.revision)
         }
         // As SyncCatchUpClient: a completed pull that left no cursor records one at its start (0).
@@ -350,7 +351,8 @@ private class FakeCatchUp(
             val h = registry.lookup(name) ?: continue
 
             @Suppress("UNCHECKED_CAST")
-            catchUp(h as SyncDomainHandler<Any>)
+            val caughtUp = catchUp(h as SyncDomainHandler<Any>)
+            if (caughtUp is AppResult.Failure) return caughtUp
         }
         return AppResult.Success(Unit)
     }

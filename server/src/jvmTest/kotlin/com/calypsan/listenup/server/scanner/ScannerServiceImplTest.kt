@@ -259,7 +259,7 @@ private suspend fun newService(
         ScanCoordinator(
             libraryId = TEST_LIBRARY_ID,
             runFullScan = { scanner.runFullScan() },
-            runIncremental = { scanner.runIncremental(it) },
+            runIncremental = { val _ = scanner.runIncremental(it) },
             scope = scope.backgroundScope,
         )
     val bundle = ScannerBundle(library, scanner, coordinator)

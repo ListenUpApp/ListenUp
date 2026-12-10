@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.data.repository
 
 import app.cash.turbine.test
 import com.calypsan.listenup.api.sync.BookMoodSyncPayload
+import com.calypsan.listenup.client.shouldSucceed
 import com.calypsan.listenup.api.sync.Mood as WireMood
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
 import com.calypsan.listenup.api.MoodService
@@ -102,7 +103,7 @@ private suspend fun seedMood(
         .onCatchUpItem(
             WireMood(id = id, name = name, slug = slug, revision = 1L, updatedAt = 100L, deletedAt = null),
             isTombstone = false,
-        )
+        ).shouldSucceed()
 }
 
 private suspend fun seedBookMood(
@@ -122,5 +123,5 @@ private suspend fun seedBookMood(
                 deletedAt = null,
             ),
             isTombstone = false,
-        )
+        ).shouldSucceed()
 }

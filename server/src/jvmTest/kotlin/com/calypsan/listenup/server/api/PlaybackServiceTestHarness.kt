@@ -1,6 +1,7 @@
 package com.calypsan.listenup.server.api
 
 import com.calypsan.listenup.server.audio.AudioFileLocator
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.transcode.TranscodePolicy
 import com.calypsan.listenup.server.transcode.TranscodeSettings
 import com.calypsan.listenup.server.transcode.TranscoderAvailability
@@ -151,9 +152,9 @@ internal suspend fun TestDeps.makeReachable(
     bookId: String,
     vararg userIds: String,
 ) {
-    collectionRepo.upsert(playbackCollection("all-books", owner = "system"))
-    collectionBookRepo.upsert(playbackMembership("all-books", bookId))
+    collectionRepo.upsert(playbackCollection("all-books", owner = "system")).shouldSucceed()
+    collectionBookRepo.upsert(playbackMembership("all-books", bookId)).shouldSucceed()
     for (uid in userIds) {
-        grantRepo.upsert(playbackShare("grant-$bookId-$uid", "all-books", uid))
+        grantRepo.upsert(playbackShare("grant-$bookId-$uid", "all-books", uid)).shouldSucceed()
     }
 }

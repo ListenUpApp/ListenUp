@@ -78,7 +78,7 @@ fun withSqlDatabase(block: SqlTestDatabases.() -> Unit) {
     // DatabaseFactory.init runs the migrations against the file (its connection pool is left
     // open for the short test lifetime); the SQLDelight driver opened next reads that already-migrated
     // schema and never calls Schema.create.
-    DatabaseFactory.init(DatabaseConfig(jdbcUrl = "jdbc:sqlite:$path"))
+    val _ = DatabaseFactory.init(DatabaseConfig(jdbcUrl = "jdbc:sqlite:$path"))
     // Test connections enforce foreign_keys + busy_timeout via JDBC connection PROPERTIES rather
     // than a one-time `driver.execute("PRAGMA …")` — JdbcSqliteDriver opens a connection per
     // operation, so a post-open PRAGMA configures only a transient connection and is silently lost
@@ -197,32 +197,34 @@ fun ListenUpDatabase.seedTestLibraryAndFolder(
 ) {
     val now = System.currentTimeMillis()
     transaction {
-        librariesQueries.insert(
-            id = libraryId,
-            name = "Test Library",
-            metadata_precedence = "embedded,abs,sidecar",
-            access_mode = "shared",
-            created_by_user_id = null,
-            created_at = now,
-            revision = 0L,
-            updated_at = now,
-            deleted_at = null,
-            client_op_id = null,
-        )
+        val _ =
+            librariesQueries.insert(
+                id = libraryId,
+                name = "Test Library",
+                metadata_precedence = "embedded,abs,sidecar",
+                access_mode = "shared",
+                created_by_user_id = null,
+                created_at = now,
+                revision = 0L,
+                updated_at = now,
+                deleted_at = null,
+                client_op_id = null,
+            )
         // Bootstrap (LibraryRegistry) may have already inserted a folder at this
         // path. Remove it so we can insert the test-controlled row with the
         // canonical id that book fixtures reference via folderId.
-        libraryFoldersQueries.deleteByRootPath(root_path = folderPath)
-        libraryFoldersQueries.insert(
-            id = folderId,
-            library_id = libraryId,
-            root_path = folderPath,
-            created_at = now,
-            revision = 0L,
-            updated_at = now,
-            deleted_at = null,
-            client_op_id = null,
-        )
+        val _ = libraryFoldersQueries.deleteByRootPath(root_path = folderPath)
+        val _ =
+            libraryFoldersQueries.insert(
+                id = folderId,
+                library_id = libraryId,
+                root_path = folderPath,
+                created_at = now,
+                revision = 0L,
+                updated_at = now,
+                deleted_at = null,
+                client_op_id = null,
+            )
     }
 }
 
@@ -248,39 +250,40 @@ fun ListenUpDatabase.seedTestBook(
 ) {
     val now = System.currentTimeMillis()
     transaction {
-        booksQueries.insert(
-            id = bookId,
-            library_id = libraryId,
-            folder_id = folderId,
-            title = "Test Book $bookId",
-            sort_title = null,
-            subtitle = null,
-            description = null,
-            publish_year = null,
-            normalization_gain_db = null,
-            publisher = null,
-            language = null,
-            isbn = null,
-            asin = asin,
-            abridged = 0L,
-            explicit = 0L,
-            has_scan_warning = 0L,
-            total_duration = 0L,
-            cover_source = null,
-            cover_path = null,
-            cover_hash = null,
-            field_provenance = "{}",
-            root_rel_path = rootRelPath,
-            inode = null,
-            scanned_at = now,
-            book_tier_label = null,
-            part_tier_label = null,
-            revision = 1L,
-            created_at = now,
-            updated_at = now,
-            deleted_at = null,
-            client_op_id = null,
-        )
+        val _ =
+            booksQueries.insert(
+                id = bookId,
+                library_id = libraryId,
+                folder_id = folderId,
+                title = "Test Book $bookId",
+                sort_title = null,
+                subtitle = null,
+                description = null,
+                publish_year = null,
+                normalization_gain_db = null,
+                publisher = null,
+                language = null,
+                isbn = null,
+                asin = asin,
+                abridged = 0L,
+                explicit = 0L,
+                has_scan_warning = 0L,
+                total_duration = 0L,
+                cover_source = null,
+                cover_path = null,
+                cover_hash = null,
+                field_provenance = "{}",
+                root_rel_path = rootRelPath,
+                inode = null,
+                scanned_at = now,
+                book_tier_label = null,
+                part_tier_label = null,
+                revision = 1L,
+                created_at = now,
+                updated_at = now,
+                deleted_at = null,
+                client_op_id = null,
+            )
     }
 }
 
@@ -308,32 +311,36 @@ fun ListenUpDatabase.seedTestUser(
     canMakeReadingOrders: Boolean = true,
 ) {
     transaction {
-        usersQueries.insert(
-            id = userId,
-            email = "$userId@example.com",
-            email_normalized = "$userId@example.com",
-            password_hash = "phc",
-            role = userRole.name,
-            display_name = userId,
-            status = UserStatusColumn.ACTIVE.name,
-            created_at = 1L,
-            updated_at = 1L,
-            last_login_at = null,
-            can_edit = if (canEdit) 1L else 0L,
-            approved_by = null,
-            approved_at = null,
-            deleted_at = deletedAt,
-            invited_by = null,
-            tagline = null,
-            avatar_type = "auto",
-            timezone = timezone,
-        )
-        usersQueries.updatePermissionFlags(
-            can_edit = if (canEdit) 1L else 0L,
-            can_curate_library = if (canCurateLibrary) 1L else 0L,
-            id = userId,
-        )
-        if (!canMakeReadingOrders) usersQueries.setCanMakeReadingOrders(can_make_reading_orders = 0L, id = userId)
+        val _ =
+            usersQueries.insert(
+                id = userId,
+                email = "$userId@example.com",
+                email_normalized = "$userId@example.com",
+                password_hash = "phc",
+                role = userRole.name,
+                display_name = userId,
+                status = UserStatusColumn.ACTIVE.name,
+                created_at = 1L,
+                updated_at = 1L,
+                last_login_at = null,
+                can_edit = if (canEdit) 1L else 0L,
+                approved_by = null,
+                approved_at = null,
+                deleted_at = deletedAt,
+                invited_by = null,
+                tagline = null,
+                avatar_type = "auto",
+                timezone = timezone,
+            )
+        val _ =
+            usersQueries.updatePermissionFlags(
+                can_edit = if (canEdit) 1L else 0L,
+                can_curate_library = if (canCurateLibrary) 1L else 0L,
+                id = userId,
+            )
+        if (!canMakeReadingOrders) {
+            val _ = usersQueries.setCanMakeReadingOrders(can_make_reading_orders = 0L, id = userId)
+        }
     }
 }
 

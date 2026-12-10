@@ -143,18 +143,19 @@ internal suspend fun CollectionAccessHarness.grantAllBooks(
     allBooksId: String,
     userId: String,
 ) {
-    grantRepo.upsert(
-        CollectionShareSyncPayload(
-            id = "grant-$allBooksId-$userId",
-            collectionId = allBooksId,
-            sharedWithUserId = userId,
-            sharedByUserId = "system",
-            permission = SharePermission.Read,
-            revision = 0L,
-            updatedAt = 0L,
-            deletedAt = null,
-        ),
-    )
+    grantRepo
+        .upsert(
+            CollectionShareSyncPayload(
+                id = "grant-$allBooksId-$userId",
+                collectionId = allBooksId,
+                sharedWithUserId = userId,
+                sharedByUserId = "system",
+                permission = SharePermission.Read,
+                revision = 0L,
+                updatedAt = 0L,
+                deletedAt = null,
+            ),
+        ).shouldSucceed()
 }
 
 /**
@@ -175,40 +176,43 @@ internal suspend fun SqlTestDatabases.makeBooksVisibleTo(
     val bus = ChangeBus()
     val registry = SyncRegistry()
     val sharedId = "visible-to-$userId"
-    CollectionRepository(db = sql, bus = bus, registry = registry, driver = driver).upsert(
-        CollectionSyncPayload(
-            id = sharedId,
-            libraryId = "test-library",
-            ownerId = "sharer",
-            name = "Shared with $userId",
-            revision = 0L,
-            updatedAt = 0L,
-        ),
-    )
+    CollectionRepository(db = sql, bus = bus, registry = registry, driver = driver)
+        .upsert(
+            CollectionSyncPayload(
+                id = sharedId,
+                libraryId = "test-library",
+                ownerId = "sharer",
+                name = "Shared with $userId",
+                revision = 0L,
+                updatedAt = 0L,
+            ),
+        ).shouldSucceed()
     val junctions = CollectionBookRepository(db = sql, bus = bus, registry = registry, driver = driver)
     bookIds.forEach { bookId ->
-        junctions.upsert(
-            CollectionBookSyncPayload(
-                id = "$sharedId:$bookId",
-                collectionId = sharedId,
-                bookId = bookId,
-                createdAt = 0L,
-                revision = 0L,
-            ),
-        )
+        junctions
+            .upsert(
+                CollectionBookSyncPayload(
+                    id = "$sharedId:$bookId",
+                    collectionId = sharedId,
+                    bookId = bookId,
+                    createdAt = 0L,
+                    revision = 0L,
+                ),
+            ).shouldSucceed()
     }
-    CollectionGrantRepository(db = sql, bus = bus, registry = registry, driver = driver).upsert(
-        CollectionShareSyncPayload(
-            id = "grant-$sharedId",
-            collectionId = sharedId,
-            sharedWithUserId = userId,
-            sharedByUserId = "sharer",
-            permission = SharePermission.Read,
-            revision = 0L,
-            updatedAt = 0L,
-            deletedAt = null,
-        ),
-    )
+    CollectionGrantRepository(db = sql, bus = bus, registry = registry, driver = driver)
+        .upsert(
+            CollectionShareSyncPayload(
+                id = "grant-$sharedId",
+                collectionId = sharedId,
+                sharedWithUserId = userId,
+                sharedByUserId = "sharer",
+                permission = SharePermission.Read,
+                revision = 0L,
+                updatedAt = 0L,
+                deletedAt = null,
+            ),
+        ).shouldSucceed()
 }
 
 /**

@@ -78,10 +78,8 @@ internal class MatchPreparer(
                 FieldProvenance(FieldSourceKind.ENRICHMENT, provider = provider.value, at = at)
             } +
                 listOfNotNull(
-                    if (cover != null && wanted != null) {
+                    cover?.let {
                         BookField.COVER to FieldProvenance(FieldSourceKind.ENRICHMENT, wanted.provider.value, at)
-                    } else {
-                        null
                     },
                 )
         val updated =

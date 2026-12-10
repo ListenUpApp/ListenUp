@@ -8,6 +8,7 @@ import com.calypsan.listenup.server.sync.PublicProfileRepository
 import com.calypsan.listenup.server.sync.SyncRegistry
 import com.calypsan.listenup.server.testing.FixedClock
 import com.calypsan.listenup.server.testing.seedTestUser
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -53,26 +54,27 @@ class StatsFreshnessTest :
             statsRepo: UserStatsRepository,
             eventRepo: ListeningEventRepository,
         ) {
-            (3..7).forEach { d -> eventRepo.upsert(eventAt("evt-$d", nowMs - d * dayMs), clientOpId = null, userId = "u1") }
-            statsRepo.upsert(
-                UserStatsSyncPayload(
-                    id = "u1",
-                    totalSecondsAllTime = 150L,
-                    totalSecondsLast7Days = 150L,
-                    totalSecondsLast30Days = 150L,
-                    booksStarted = 1,
-                    booksFinished = 0,
-                    currentStreakDays = 5,
-                    longestStreakDays = 5,
-                    lastEventDate = "2026-05-19",
-                    revision = 0L,
-                    updatedAt = 0L,
-                    createdAt = 0L,
-                    deletedAt = null,
-                ),
-                clientOpId = null,
-                userId = "u1",
-            )
+            (3..7).forEach { d -> eventRepo.upsert(eventAt("evt-$d", nowMs - d * dayMs), clientOpId = null, userId = "u1").shouldSucceed() }
+            statsRepo
+                .upsert(
+                    UserStatsSyncPayload(
+                        id = "u1",
+                        totalSecondsAllTime = 150L,
+                        totalSecondsLast7Days = 150L,
+                        totalSecondsLast30Days = 150L,
+                        booksStarted = 1,
+                        booksFinished = 0,
+                        currentStreakDays = 5,
+                        longestStreakDays = 5,
+                        lastEventDate = "2026-05-19",
+                        revision = 0L,
+                        updatedAt = 0L,
+                        createdAt = 0L,
+                        deletedAt = null,
+                    ),
+                    clientOpId = null,
+                    userId = "u1",
+                ).shouldSucceed()
         }
 
         test("lazy pull path decays a lapsed streak in user_stats AND the public_profiles projection") {

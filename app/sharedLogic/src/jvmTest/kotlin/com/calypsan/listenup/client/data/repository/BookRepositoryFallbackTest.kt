@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.data.repository
 
 import app.cash.turbine.test
 import com.calypsan.listenup.api.BookService
+import com.calypsan.listenup.client.shouldSucceed
 import com.calypsan.listenup.api.result.AppResult as WireResult
 import com.calypsan.listenup.api.sync.BookSyncPayload
 import com.calypsan.listenup.core.BookId
@@ -160,7 +161,7 @@ private suspend fun seedRoom(
             mapper = BookEntityMapper(),
             imageStorage = stubImageStorage(),
         ).toHandler(transactionRunner = RoomTransactionRunner(db), registry = ClientSyncDomainRegistry())
-    handler.onCatchUpItem(payload(id = id, title = title), isTombstone = false)
+    handler.onCatchUpItem(payload(id = id, title = title), isTombstone = false).shouldSucceed()
 }
 
 private fun payload(

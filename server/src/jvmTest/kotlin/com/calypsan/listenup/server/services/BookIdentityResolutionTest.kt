@@ -237,15 +237,16 @@ private class ResolutionFixture(
 ) {
     suspend fun ingestAll(vararg books: AnalyzedBook) {
         val batch = books.toList()
-        repo.resolveOrInsertAll(
-            libraryId = LIBRARY,
-            folderId = FOLDER,
-            books = batch,
-            coversByBook = emptyMap(),
-            systemCollectionId = null,
-            identityMaps = repo.resolveScanIdentities(batch),
-            onProgress = { _, _ -> },
-        )
+        val _ =
+            repo.resolveOrInsertAll(
+                libraryId = LIBRARY,
+                folderId = FOLDER,
+                books = batch,
+                coversByBook = emptyMap(),
+                systemCollectionId = null,
+                identityMaps = repo.resolveScanIdentities(batch),
+                onProgress = { _, _ -> },
+            )
     }
 
     suspend fun ingestOne(book: AnalyzedBook): IngestOutcome {
