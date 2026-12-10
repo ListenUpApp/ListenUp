@@ -33,8 +33,7 @@ import org.robolectric.annotation.GraphicsMode
  * rounded shape cut the first glyphs on the arc; the line must draw exactly as the same text does on its own.
  */
 @Config(qualifiers = "w412dp-h915dp-xxhdpi")
-// Native graphics: the comparison is of real glyph pixels.
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@GraphicsMode(GraphicsMode.Mode.NATIVE) // Native graphics: the comparison is of real glyph pixels.
 @RunWith(RobolectricTestRunner::class)
 class ShelfTileCornerTest {
     @get:Rule

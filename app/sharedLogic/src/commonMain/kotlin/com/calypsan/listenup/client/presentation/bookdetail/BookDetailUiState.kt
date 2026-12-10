@@ -209,7 +209,9 @@ sealed interface BookDetailNavAction {
      * @param localPath Absolute path to the cached document file on disk, as returned
      *   by [DocumentRepository.ensureLocal].
      */
-    data class OpenDocumentViewer(val localPath: String) : BookDetailNavAction
+    data class OpenDocumentViewer(
+        val localPath: String,
+    ) : BookDetailNavAction
 
     /**
      * Show a transient snackbar informing the user that a viewer is not yet available

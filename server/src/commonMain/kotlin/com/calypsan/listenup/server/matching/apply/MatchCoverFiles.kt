@@ -27,10 +27,14 @@ internal class MatchCoverFiles(
     ): MatchCoverColumns? {
         val bytes =
             when (val fetched = remoteImageFetcher.downloadBytes(url)) {
-                is AppResult.Success -> fetched.data
+                is AppResult.Success -> {
+                    fetched.data
+                }
 
-                is AppResult.Failure -> return null.also {
-                    log.warn { "Match cover fetch refused: ${fetched.error.code}" }
+                is AppResult.Failure -> {
+                    return null.also {
+                        log.warn { "Match cover fetch refused: ${fetched.error.code}" }
+                    }
                 }
             }
         return try {

@@ -29,7 +29,7 @@ internal data class ParsedTitle(
  *
  * **Compatibility note on narrator splitting.** ABS uses `parseNameString`
  * which understands `&`, ` and `, `;`, and `Last, First` formats. This parser
- * splits on the simple separators (`,`, `;`, `&`, ` and `) and trims;
+ * splits on the simple separators (`, `, `;`, `&`, ` and `) and trims;
  * full ABS parity for `Last, First` recombination is not yet implemented,
  * pending a real name-normalization pass. For the typical
  * `{Michael Kramer; Kate Reading}` form, the simple split is correct.

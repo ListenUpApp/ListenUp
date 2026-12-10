@@ -61,48 +61,53 @@ internal class JmDnsDiscoveryService(
                 logger.info { "Starting JmDNS discovery for service type: '$SERVICE_TYPE'" }
 
                 // Create JmDNS instance
-                jmdns = JmDNS.create().also { dns ->
-                    logger.info { "JmDNS created on ${dns.inetAddress?.hostAddress ?: "unknown"}" }
+                jmdns =
+                    JmDNS.create().also { dns ->
+                        logger.info { "JmDNS created on ${dns.inetAddress?.hostAddress ?: "unknown"}" }
 
-                    // Create service listener
-                    serviceListener = object : ServiceListener {
-                        override fun serviceAdded(event: ServiceEvent) {
-                            logger.info { "Service found: ${event.name}, requesting info..." }
-                            // Request service info to get TXT records
-                            dns.requestServiceInfo(event.type, event.name, true)
-                        }
+                        // Create service listener
+                        serviceListener =
+                            object : ServiceListener {
+                                override fun serviceAdded(event: ServiceEvent) {
+                                    logger.info { "Service found: ${event.name}, requesting info..." }
+                                    // Request service info to get TXT records
+                                    dns.requestServiceInfo(event.type, event.name, true)
+                                }
 
-                        override fun serviceRemoved(event: ServiceEvent) {
-                            logger.info { "Service removed: ${event.name}" }
-                            // Remove by name since we might not have the ID
-                            serversState.update { current ->
-                                val removedId = current.entries
-                                    .firstOrNull { it.value.name == event.name }
-                                    ?.key
-                                if (removedId != null) current - removedId else current
-                            }
-                        }
+                                override fun serviceRemoved(event: ServiceEvent) {
+                                    logger.info { "Service removed: ${event.name}" }
+                                    // Remove by name since we might not have the ID
+                                    serversState.update { current ->
+                                        val removedId =
+                                            current.entries
+                                                .firstOrNull { it.value.name == event.name }
+                                                ?.key
+                                        if (removedId != null) current - removedId else current
+                                    }
+                                }
 
-                        override fun serviceResolved(event: ServiceEvent) {
-                            logger.info {
-                                val host = event.info?.hostAddresses?.firstOrNull() ?: "unknown host"
-                                "Service resolved: ${event.name} at $host:${event.info?.port ?: "unknown port"}"
+                                override fun serviceResolved(event: ServiceEvent) {
+                                    logger.info {
+                                        val host = event.info?.hostAddresses?.firstOrNull() ?: "unknown host"
+                                        "Service resolved: ${event.name} at $host:${event.info?.port ?: "unknown port"}"
+                                    }
+                                    val server = parseDiscoveredServer(event)
+                                    if (server != null) {
+                                        serversState.update { it + (server.id to server) }
+                                        logger.info {
+                                            "Server discovered: ${server.name} (${server.id}) at ${server.localUrl}"
+                                        }
+                                    } else {
+                                        logger.warn { "Failed to parse server info: ${event.name}" }
+                                    }
+                                }
                             }
-                            val server = parseDiscoveredServer(event)
-                            if (server != null) {
-                                serversState.update { it + (server.id to server) }
-                                logger.info { "Server discovered: ${server.name} (${server.id}) at ${server.localUrl}" }
-                            } else {
-                                logger.warn { "Failed to parse server info: ${event.name}" }
-                            }
-                        }
+
+                        // Add listener
+                        dns.addServiceListener(SERVICE_TYPE, serviceListener)
+                        isDiscovering = true
+                        logger.info { "JmDNS discovery started successfully" }
                     }
-
-                    // Add listener
-                    dns.addServiceListener(SERVICE_TYPE, serviceListener)
-                    isDiscovering = true
-                    logger.info { "JmDNS discovery started successfully" }
-                }
             } catch (e: Exception) {
                 logger.error(e) { "Failed to start JmDNS discovery" }
                 isDiscovering = false
@@ -139,7 +144,9 @@ internal class JmDnsDiscoveryService(
         // All resolved addresses, best-first — a multi-homed server resolves to several and the first
         // can be unroutable (a docker-bridge / VPN address). Keep them all for fallback.
         val rawHosts =
-            info.hostAddresses?.toList().orEmpty()
+            info.hostAddresses
+                ?.toList()
+                .orEmpty()
                 .ifEmpty { info.inet4Addresses?.mapNotNull { it?.hostAddress }.orEmpty() }
         val hosts = rankHostAddresses(rawHosts)
         val host = hosts.firstOrNull()

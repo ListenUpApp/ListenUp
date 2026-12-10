@@ -191,10 +191,11 @@ private fun WaitingForReview(
         title = "Waiting for review",
         trailing = {
             Button(
-                kind = ButtonKind.Secondary, size = ButtonSize.Sm,
+                kind = ButtonKind.Secondary,
+                size = ButtonSize.Sm,
                 onClick = { if (state.allSelected) onClearSelection() else onSelectAll() },
                 attrs = {
-                classes("inbox-selall")
+                    classes("inbox-selall")
                 },
             ) { Text(if (state.allSelected) "Deselect all" else "Select all") }
         },
@@ -349,10 +350,11 @@ private fun IssueRow(
             }
         }
         Button(
-            kind = ButtonKind.Secondary, size = ButtonSize.Sm,
+            kind = ButtonKind.Secondary,
+            size = ButtonSize.Sm,
             onClick = { onDismissIssue(issue.id) },
             attrs = {
-            classes("inbox-issue-x")
+                classes("inbox-issue-x")
             },
         ) { Text("Dismiss") }
     }

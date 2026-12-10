@@ -92,10 +92,19 @@ internal fun PersonReviewPane(
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             when (state) {
-                PersonReviewUiState.NoneChosen -> CenteredMessage(stringResource(Res.string.match_none_chosen))
-                is PersonReviewUiState.Loading -> ReviewLoading()
-                is PersonReviewUiState.Failed -> ReviewFailed(state.error, onRetry = { actions.pick(state.candidate.key) })
-                is PersonReviewUiState.Ready ->
+                PersonReviewUiState.NoneChosen -> {
+                    CenteredMessage(stringResource(Res.string.match_none_chosen))
+                }
+
+                is PersonReviewUiState.Loading -> {
+                    ReviewLoading()
+                }
+
+                is PersonReviewUiState.Failed -> {
+                    ReviewFailed(state.error, onRetry = { actions.pick(state.candidate.key) })
+                }
+
+                is PersonReviewUiState.Ready -> {
                     PersonReviewContent(
                         ready = state,
                         contributorId = contributorId,
@@ -103,6 +112,7 @@ internal fun PersonReviewPane(
                         viewerId = viewerId,
                         actions = actions,
                     )
+                }
             }
         }
     }
@@ -167,8 +177,12 @@ private fun PersonReviewHeader(candidate: PersonCandidateUi) {
             )
             Text(
                 text =
-                    candidate.shownRole?.let {
-                        stringResource(Res.string.match_person_header_from, roleName(it), sourcesPhrase(candidate.foundIn))
+                    candidate.shownRole?.let { role ->
+                        stringResource(
+                            Res.string.match_person_header_from,
+                            roleName(role),
+                            sourcesPhrase(candidate.foundIn),
+                        )
                     } ?: stringResource(Res.string.match_person_header_found_in, sourcesPhrase(candidate.foundIn)),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

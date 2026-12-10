@@ -24,7 +24,9 @@ class ContractSpecsLiveInContractRule :
                 srcDir
                     .listFiles { entry -> entry.isDirectory && "test" in entry.name.lowercase() }
                     .orEmpty()
-                    .flatMap { sourceSet -> sourceSet.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList() }
+                    .flatMap { sourceSet ->
+                        sourceSet.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
+                    }
 
             assertScopeNotEmpty(
                 testSources,

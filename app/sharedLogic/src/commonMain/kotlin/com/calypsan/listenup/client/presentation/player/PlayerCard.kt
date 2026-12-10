@@ -89,9 +89,13 @@ object PlayerCards {
     fun of(state: PlayerUiState.Loaded): PlayerCard? =
         when (val phase = state.phase) {
             is PlayerPhase.Failed -> problem(phase.error, isFailure = true, primary = state.primary)
+
             is PlayerPhase.Unavailable -> problem(phase.reason, isFailure = false, primary = state.primary)
+
             PlayerPhase.Finished -> state.finished?.let(::finishedCard)
+
             PlayerPhase.SleepFading -> PlayerCard.SleepFading
+
             PlayerPhase.Playing, PlayerPhase.Paused, PlayerPhase.Restored, PlayerPhase.Preparing,
             PlayerPhase.Buffering, PlayerPhase.Reconnecting,
             -> null
@@ -137,21 +141,42 @@ object PlayerCards {
     ): Pair<PlayerCardAction, PlayerCardAction?> {
         val leaveIt = if (isFailure) PlayerCardAction.Dismiss else PlayerCardAction.CloseBook
         return when (error) {
-            is AuthError.SessionExpired -> PlayerCardAction.SignIn to leaveIt
-            is PlaybackError.NoLongerAvailable -> PlayerCardAction.CloseBook to null
-            is BookError.HeldForReview ->
+            is AuthError.SessionExpired -> {
+                PlayerCardAction.SignIn to leaveIt
+            }
+
+            is PlaybackError.NoLongerAvailable -> {
+                PlayerCardAction.CloseBook to null
+            }
+
+            is BookError.HeldForReview -> {
                 if (primary == PrimaryControl.OpenInbox) {
                     PlayerCardAction.OpenInbox to PlayerCardAction.CloseBook
                 } else {
                     PlayerCardAction.CloseBook to null
                 }
-            is PlaybackError.BlockedInBackground -> PlayerCardAction.Resume to null
-            is PlaybackError.AutoplayBlocked -> PlayerCardAction.TapToPlay to null
+            }
+
+            is PlaybackError.BlockedInBackground -> {
+                PlayerCardAction.Resume to null
+            }
+
+            is PlaybackError.AutoplayBlocked -> {
+                PlayerCardAction.TapToPlay to null
+            }
+
             // Retry changes nothing until the server can convert; it stays second, to pick up a fixed server.
-            is TranscodeError.TranscoderUnavailable -> PlayerCardAction.CloseBook to PlayerCardAction.Retry
-            is PlaybackError.ServerUnreachable, is PlaybackError.OfflineNotDownloaded, is PlaybackError.UnsupportedFormat ->
+            is TranscodeError.TranscoderUnavailable -> {
+                PlayerCardAction.CloseBook to PlayerCardAction.Retry
+            }
+
+            is PlaybackError.ServerUnreachable, is PlaybackError.OfflineNotDownloaded, is PlaybackError.UnsupportedFormat -> {
                 PlayerCardAction.Retry to PlayerCardAction.CloseBook
-            else -> PlayerCardAction.Retry to leaveIt
+            }
+
+            else -> {
+                PlayerCardAction.Retry to leaveIt
+            }
         }
     }
 

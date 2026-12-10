@@ -328,12 +328,18 @@ class PlayerViewModel(
     fun onCardAction(action: PlayerCardAction) {
         when (action) {
             PlayerCardAction.Retry -> retry()
+
             PlayerCardAction.Dismiss -> dismissError()
+
             PlayerCardAction.CloseBook -> closeBook()
+
             // The primary already is Sign in, Open Inbox, Play (Resume) or Tap to play in these states.
             PlayerCardAction.SignIn, PlayerCardAction.OpenInbox, PlayerCardAction.Resume, PlayerCardAction.TapToPlay -> onPrimary()
+
             PlayerCardAction.ListenAgain -> listenAgain()
+
             PlayerCardAction.PlayNextBook -> playNextBook()
+
             PlayerCardAction.KeepListening -> cancelSleepTimer()
         }
     }

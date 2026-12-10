@@ -204,7 +204,9 @@ private fun SourceSwitch(
             )
         } +
             if (field.canKeepYours) {
-                listOf(ButtonGroupChoice<FieldChoice>(FieldChoice.KeepCurrent, stringResource(Res.string.match_keep_yours)))
+                listOf(
+                    ButtonGroupChoice<FieldChoice>(FieldChoice.KeepCurrent, stringResource(Res.string.match_keep_yours)),
+                )
             } else {
                 emptyList()
             }

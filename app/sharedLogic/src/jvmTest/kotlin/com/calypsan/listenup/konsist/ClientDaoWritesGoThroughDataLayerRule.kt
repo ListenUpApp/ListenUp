@@ -129,7 +129,8 @@ class ClientDaoWritesGoThroughDataLayerRule :
         /** Reviewed direct writers, keyed by path suffix. Shrinking this list is welcome; growing it needs a reason. */
         val DIRECT_DAO_WRITE_ALLOWLIST: Map<String, String> =
             mapOf(
-                "/client/download/AppleDownloadService.kt" to "a platform download service that predates the repository seam",
+                "/client/download/AppleDownloadService.kt" to
+                    "a platform download service that predates the repository seam",
                 "/client/download/DownloadManager.kt" to "a platform download service that predates the repository seam",
                 "/client/playback/ListeningEventRecorder.kt" to "writes inside TransactionRunner.atomically",
                 "/client/diagnostics/BrowserStoreProbe.kt" to "a storage self-test, not product data",

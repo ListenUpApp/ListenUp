@@ -127,7 +127,8 @@ class ListeningEventRecorder internal constructor(
     private val setAside = mutableSetOf<String>()
 
     /** The open span: the one row in `tentative_span` that has not been set aside. */
-    private suspend fun currentSpan(): TentativeSpanEntity? = tentativeSpanDao.getAll().firstOrNull { it.id !in setAside }
+    private suspend fun currentSpan(): TentativeSpanEntity? =
+        tentativeSpanDao.getAll().firstOrNull { it.id !in setAside }
 
     /**
      * Opens a new tentative span at [positionMs] with [playbackSpeed], stamped with this

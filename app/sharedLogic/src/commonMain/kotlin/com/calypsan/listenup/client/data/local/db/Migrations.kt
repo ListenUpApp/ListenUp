@@ -286,7 +286,8 @@ internal val MIGRATION_10_11 =
 internal val MIGRATION_11_12 =
     object : Migration(11, 12) {
         override suspend fun migrate(connection: SQLiteConnection) {
-            connection.executeDdl("ALTER TABLE `book_readership` ADD COLUMN `hardcoverFinishesJson` TEXT NOT NULL DEFAULT ''")
+            connection
+                .executeDdl("ALTER TABLE `book_readership` ADD COLUMN `hardcoverFinishesJson` TEXT NOT NULL DEFAULT ''")
         }
     }
 
@@ -428,7 +429,8 @@ internal val MIGRATION_18_19 =
         override suspend fun migrate(connection: SQLiteConnection) {
             connection.executeDdl("ALTER TABLE `users` ADD COLUMN `canCurateLibrary` INTEGER NOT NULL DEFAULT 0")
             connection.executeDdl("UPDATE `users` SET `canCurateLibrary` = `canEdit`")
-            connection.executeDdl("ALTER TABLE `admin_user_roster` ADD COLUMN `canCurateLibrary` INTEGER NOT NULL DEFAULT 0")
+            connection
+                .executeDdl("ALTER TABLE `admin_user_roster` ADD COLUMN `canCurateLibrary` INTEGER NOT NULL DEFAULT 0")
             connection.executeDdl("UPDATE `admin_user_roster` SET `canCurateLibrary` = `canEdit`")
         }
     }
@@ -452,7 +454,8 @@ internal val MIGRATION_19_20 =
                     "`createdBy` TEXT, `updatedBy` TEXT, `revision` INTEGER NOT NULL, `deletedAt` INTEGER, " +
                     "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
             )
-            connection.executeDdl("CREATE INDEX IF NOT EXISTS `index_entities_homeSeriesId` ON `entities` (`homeSeriesId`)")
+            connection
+                .executeDdl("CREATE INDEX IF NOT EXISTS `index_entities_homeSeriesId` ON `entities` (`homeSeriesId`)")
             connection.executeDdl("CREATE INDEX IF NOT EXISTS `index_entities_homeBookId` ON `entities` (`homeBookId`)")
             connection.executeDdl("CREATE INDEX IF NOT EXISTS `index_entities_parentId` ON `entities` (`parentId`)")
             connection.executeDdl("CREATE INDEX IF NOT EXISTS `index_entities_deletedAt` ON `entities` (`deletedAt`)")
@@ -461,8 +464,12 @@ internal val MIGRATION_19_20 =
             connection.executeDdl(
                 "ALTER TABLE `admin_user_roster` ADD COLUMN `canContributeStoryWorld` INTEGER NOT NULL DEFAULT 1",
             )
-            connection.executeDdl("ALTER TABLE `admin_user_roster` ADD COLUMN `canCurateStoryWorld` INTEGER NOT NULL DEFAULT 0")
-            connection.executeDdl("ALTER TABLE `pending_operation` ADD COLUMN `mayHaveLanded` INTEGER NOT NULL DEFAULT 0")
+            connection
+                .executeDdl(
+                    "ALTER TABLE `admin_user_roster` ADD COLUMN `canCurateStoryWorld` INTEGER NOT NULL DEFAULT 0",
+                )
+            connection
+                .executeDdl("ALTER TABLE `pending_operation` ADD COLUMN `mayHaveLanded` INTEGER NOT NULL DEFAULT 0")
         }
     }
 
@@ -549,10 +556,17 @@ internal val MIGRATION_21_22 =
                     "`updatedBy` TEXT, `revision` INTEGER NOT NULL, `deletedAt` INTEGER, `createdAt` INTEGER NOT NULL, " +
                     "`updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
             )
-            connection.executeDdl("CREATE INDEX IF NOT EXISTS `index_world_events_homeSeriesId` ON `world_events` (`homeSeriesId`)")
-            connection.executeDdl("CREATE INDEX IF NOT EXISTS `index_world_events_homeBookId` ON `world_events` (`homeBookId`)")
+            connection
+                .executeDdl(
+                    "CREATE INDEX IF NOT EXISTS `index_world_events_homeSeriesId` ON `world_events` (`homeSeriesId`)",
+                )
+            connection
+                .executeDdl(
+                    "CREATE INDEX IF NOT EXISTS `index_world_events_homeBookId` ON `world_events` (`homeBookId`)",
+                )
             connection.executeDdl("CREATE INDEX IF NOT EXISTS `index_world_events_bookId` ON `world_events` (`bookId`)")
-            connection.executeDdl("CREATE INDEX IF NOT EXISTS `index_world_events_deletedAt` ON `world_events` (`deletedAt`)")
+            connection
+                .executeDdl("CREATE INDEX IF NOT EXISTS `index_world_events_deletedAt` ON `world_events` (`deletedAt`)")
             connection.executeDdl(
                 "CREATE TABLE IF NOT EXISTS `world_event_mentions` (`eventId` TEXT NOT NULL, `entityId` TEXT NOT NULL, " +
                     "PRIMARY KEY(`eventId`, `entityId`))",

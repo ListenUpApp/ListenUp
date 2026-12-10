@@ -145,7 +145,9 @@ internal class MatchRig(
                     contributorId = { contributors.resolveOrCreate(it, sortName = null).value },
                     seriesId = { series.resolveOrCreate(it).value },
                     genreIds = { books.resolveGenreIds(it) },
-                    ladderRungs = { GenreHierarchyFromLadder(db.sql, genres, GenreAutoCreator(genres)).ensureLadder(it) },
+                    ladderRungs = {
+                        GenreHierarchyFromLadder(db.sql, genres, GenreAutoCreator(genres)).ensureLadder(it)
+                    },
                     moodId = { moodWriter.resolveMoodId(it) },
                 ),
             covers = MatchCoverFiles(remoteImageFetcher, coverStore),
@@ -161,24 +163,31 @@ internal class MatchRig(
         val weir = contributors.resolveOrCreate("Andy Weir", null).value
         val other = contributors.resolveOrCreate("Ghost Writer", null).value
         val narrator = contributors.resolveOrCreate("Old Narrator", null).value
-        books.upsert(
-            bookPayloadFixture(
-                id = BOOK,
-                title = "Project Hail Mary",
-                contributors =
-                    listOf(
-                        BookContributorPayload(weir, "Andy Weir", null, ContributorRole.AUTHOR.apiValue, null),
-                        BookContributorPayload(other, "Ghost Writer", null, ContributorRole.AUTHOR.apiValue, null),
-                        BookContributorPayload(narrator, "Old Narrator", null, ContributorRole.NARRATOR.apiValue, null),
-                    ),
-                chapters =
-                    listOf(
-                        BookChapterPayload("c1", "Chapter 1", 1_000, 0),
-                        BookChapterPayload("c2", "Chapter 2", 1_000, 1_000),
-                        BookChapterPayload("c3", "Chapter 3", 1_000, 2_000),
-                    ),
-            ).copy(description = "Old description.", publishYear = 2020, asin = "B0OLD"),
-        ).shouldSucceed()
+        books
+            .upsert(
+                bookPayloadFixture(
+                    id = BOOK,
+                    title = "Project Hail Mary",
+                    contributors =
+                        listOf(
+                            BookContributorPayload(weir, "Andy Weir", null, ContributorRole.AUTHOR.apiValue, null),
+                            BookContributorPayload(other, "Ghost Writer", null, ContributorRole.AUTHOR.apiValue, null),
+                            BookContributorPayload(
+                                narrator,
+                                "Old Narrator",
+                                null,
+                                ContributorRole.NARRATOR.apiValue,
+                                null,
+                            ),
+                        ),
+                    chapters =
+                        listOf(
+                            BookChapterPayload("c1", "Chapter 1", 1_000, 0),
+                            BookChapterPayload("c2", "Chapter 2", 1_000, 1_000),
+                            BookChapterPayload("c3", "Chapter 3", 1_000, 2_000),
+                        ),
+                ).copy(description = "Old description.", publishYear = 2020, asin = "B0OLD"),
+            ).shouldSucceed()
         books.setBookGenres(BookId(BOOK), listOf("Fantasy")).shouldSucceed()
         moodWriter.writeMoods(BookId(BOOK), listOf("Hopeful"))
         BookTagWriter(Clock.System, tags, bookTags).setBookTags(BookId(BOOK), listOf("Heist"))
@@ -198,7 +207,12 @@ internal class MatchRig(
             region = US,
             basedOnRevision = review.basedOnRevision,
             fields = review.fields.map { FieldDecision(it.field, it.defaultChoice) },
-            cover = ImageChoice.Candidate(review.cover.options.first { it.url == coverUrl }.optionId),
+            cover =
+                ImageChoice.Candidate(
+                    review.cover.options
+                        .first { it.url == coverUrl }
+                        .optionId,
+                ),
             genres = LabelSetChange(add = listOf("Science Fiction"), remove = listOf("Fantasy")),
             moods = LabelSetChange(add = listOf("Tense"), remove = listOf("Hopeful")),
             chapterOrdinals = listOf(0, 2),
@@ -222,5 +236,8 @@ internal class MatchRig(
             ratingsRefresh,
         )
 
-    fun coverColumns() = db.sql.booksQueries.selectCoverColumnsById(BOOK).executeAsOne()
+    fun coverColumns() =
+        db.sql.booksQueries
+            .selectCoverColumnsById(BOOK)
+            .executeAsOne()
 }

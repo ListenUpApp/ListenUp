@@ -38,8 +38,7 @@ import org.robolectric.annotation.GraphicsMode
  * narrowest phone at 1.3× text the word still lands whole inside the chart, clear of the bar beside it.
  */
 @Config(qualifiers = "w360dp-h800dp")
-// Native graphics: the fit is a measurement of real glyph widths.
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@GraphicsMode(GraphicsMode.Mode.NATIVE) // Native graphics: the fit is a measurement of real glyph widths.
 @RunWith(RobolectricTestRunner::class)
 class DailyListeningChartTest {
     @get:Rule

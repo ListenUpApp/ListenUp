@@ -191,7 +191,8 @@ internal class DownloadRepositoryImpl(
         val moved =
             transactionRunner.atomically {
                 // Planned again inside the transaction: the rows may have moved since the read above.
-                planRelinks(audioFileDao.getForBook(bookId), downloadDao.getForBook(bookId)).filter { [orphan, target] ->
+                val relinks = planRelinks(audioFileDao.getForBook(bookId), downloadDao.getForBook(bookId))
+                relinks.filter { [orphan, target] ->
                     downloadDao.relinkCompleted(orphan.audioFileId, target.id, target.index) > 0
                 }
             }

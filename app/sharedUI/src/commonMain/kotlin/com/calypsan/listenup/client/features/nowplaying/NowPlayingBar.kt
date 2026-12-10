@@ -381,9 +381,10 @@ private fun PlayerWaveLine(
     val colors = MaterialTheme.colorScheme
     val phase = LocalPlayerMorph.current?.wavePhase ?: rememberScrubberWavePhase(travels = true)
     // The first value is read once, unobserved: a read while composing would recompose this on every tick.
-    val amplitude = remember {
-        Animatable(Snapshot.withoutReadObservation { scrubberWaveAmplitude(progress().chapterFraction) })
-    }
+    val amplitude =
+        remember {
+            Animatable(Snapshot.withoutReadObservation { scrubberWaveAmplitude(progress().chapterFraction) })
+        }
     val amplitudeSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     LaunchedEffect(amplitude) {
         snapshotFlow { scrubberWaveAmplitude(progress().chapterFraction) }

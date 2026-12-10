@@ -251,12 +251,20 @@ fun registerKtlint(
     // The file list goes in on stdin, NUL-delimited: thousands of paths are too many for a command line,
     // and ktlint 2.0.0 does not split on its documented newline default.
     doFirst {
-        report.get().asFile.parentFile.mkdirs()
+        report
+            .get()
+            .asFile.parentFile
+            .mkdirs()
         standardInput = targets.joinToString("\u0000") { it.relativeTo(root).path }.byteInputStream()
     }
     doLast {
         val exit = executionResult.get().exitValue
-        val findings = report.get().asFile.readLines().filter { Regex("""^\S+:\d+:\d+: """).containsMatchIn(it) }
+        val findings =
+            report
+                .get()
+                .asFile
+                .readLines()
+                .filter { Regex("""^\S+:\d+:\d+: """).containsMatchIn(it) }
         val failing = findings.filterNot { it.endsWith("(standard:max-line-length)") }
         failing.forEach { logger.error(it) }
         check(failing.isEmpty()) { "ktlint found ${failing.size} problem(s); run ./gradlew ktlintFormat" }

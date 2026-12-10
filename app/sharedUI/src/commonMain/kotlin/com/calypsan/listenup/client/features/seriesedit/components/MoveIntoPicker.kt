@@ -108,7 +108,8 @@ internal fun MoveIntoPicker(
     val haptics = LocalHaptics.current
     val searching = state.parentQuery.isNotBlank()
     // The picker opens blank (closing it resets the query) and owns the text while it is open.
-    val query = rememberForwardingTextFieldState(state.parentQuery) { onEvent(SeriesEditUiEvent.ParentQueryChanged(it)) }
+    val query =
+        rememberForwardingTextFieldState(state.parentQuery) { onEvent(SeriesEditUiEvent.ParentQueryChanged(it)) }
     val rowStartBase = if (horizontalPadding == 0.dp) 0.dp else Spacing.sm
     Column(modifier = modifier.fillMaxWidth()) {
         if (showTitle) {
@@ -223,7 +224,9 @@ private fun TreeRow(
                         imageVector =
                             if (row.isExpanded) ListenUpIcons.KeyboardArrowDownFilled else ListenUpIcons.KeyboardArrowRightFilled,
                         contentDescription =
-                            "${stringResource(if (row.isExpanded) Res.string.common_collapse else Res.string.common_expand)} ${row.name}",
+                            "${stringResource(
+                                if (row.isExpanded) Res.string.common_collapse else Res.string.common_expand,
+                            )} ${row.name}",
                     )
                 }
             } else {

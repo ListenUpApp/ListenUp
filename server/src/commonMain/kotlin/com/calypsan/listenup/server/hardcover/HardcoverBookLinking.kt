@@ -45,17 +45,25 @@ class HardcoverBookLinking(
         }
         val token =
             when (val lookup = tokens.accessToken(userId)) {
-                is TokenLookup.Valid -> lookup.accessToken
+                is TokenLookup.Valid -> {
+                    lookup.accessToken
+                }
 
-                TokenLookup.NotConnected -> return AppResult.Failure(HardcoverError.NotConnected())
+                TokenLookup.NotConnected -> {
+                    return AppResult.Failure(HardcoverError.NotConnected())
+                }
 
-                is TokenLookup.Broken -> return AppResult.Failure(
-                    HardcoverError.ConnectionBroken(debugInfo = "search: ${lookup.reason}"),
-                )
+                is TokenLookup.Broken -> {
+                    return AppResult.Failure(
+                        HardcoverError.ConnectionBroken(debugInfo = "search: ${lookup.reason}"),
+                    )
+                }
 
-                TokenLookup.Unavailable -> return AppResult.Failure(
-                    HardcoverError.Unavailable(debugInfo = "search: token refresh unavailable"),
-                )
+                TokenLookup.Unavailable -> {
+                    return AppResult.Failure(
+                        HardcoverError.Unavailable(debugInfo = "search: token refresh unavailable"),
+                    )
+                }
             }
         val session = SearchSession(userId, token)
         val hits = session.call { graphQl.searchBooks(it, trimmed) }.valueOr { return it.toFailure("searchBooks") }

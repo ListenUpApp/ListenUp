@@ -28,7 +28,10 @@ import kotlin.time.Instant
  */
 internal class AbsBackupReader {
     /** Thrown when the ABS database cannot be opened or read (malformed, non-ABS, missing tables). */
-    class AbsReadException(message: String, cause: Throwable? = null) : Exception(message, cause)
+    class AbsReadException(
+        message: String,
+        cause: Throwable? = null,
+    ) : Exception(message, cause)
 
     /**
      * Opens the ABS database read-only and returns a [Handle] for typed reads. The caller owns the
@@ -45,7 +48,9 @@ internal class AbsBackupReader {
     }
 
     /** A live read-only session over an ABS database. Reads are blocking; close when done. */
-    class Handle internal constructor(private val conn: SqlAdminConnection) : AutoCloseable {
+    class Handle internal constructor(
+        private val conn: SqlAdminConnection,
+    ) : AutoCloseable {
         /** Non-guest ABS users with their identity fields. */
         fun users(): List<AbsUser> {
             val sql =

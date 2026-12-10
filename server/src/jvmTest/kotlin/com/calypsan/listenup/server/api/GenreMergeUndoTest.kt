@@ -320,7 +320,8 @@ class GenreMergeUndoTest :
 
                     val busEvent = republished.await()
                     busEvent.event.shouldBeInstanceOf<SyncEvent.Updated<BookSyncPayload>>()
-                    busEvent.event.payload.genres.map { it.id } shouldContain "g-s"
+                    busEvent.event.payload.genres
+                        .map { it.id } shouldContain "g-s"
 
                     val revisionAfterUndo =
                         f.books

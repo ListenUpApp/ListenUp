@@ -61,8 +61,9 @@ class EnumWireFieldHasFallbackOrIsStrictRule :
 
         val wireFields =
             contractClasses
-                .filter { klass -> !klass.hasModifier(KoModifier.ENUM) && klass.annotations.any { it.name == "Serializable" } }
-                .flatMap { klass ->
+                .filter { klass ->
+                    !klass.hasModifier(KoModifier.ENUM) && klass.annotations.any { it.name == "Serializable" }
+                }.flatMap { klass ->
                     val packageName = klass.packagee?.name.orEmpty()
                     val owner = (klass.fullyQualifiedName ?: klass.name).removePrefix(packageName).removePrefix(".")
                     val imports = klass.containingFile.imports.map { it.name }
@@ -74,7 +75,13 @@ class EnumWireFieldHasFallbackOrIsStrictRule :
                                 hasOwnSerializer = p.annotations.any { hasCustomSerializer(it.name, it.text) },
                                 named = enumsNamedBy(p.type.text, contractTypes, packageName, imports),
                             )
-                        if (verdict == Verdict.NOT_AN_ENUM_FIELD) null else Triple("$owner.${p.name}", p.type.text, verdict)
+                        if (verdict ==
+                            Verdict.NOT_AN_ENUM_FIELD
+                        ) {
+                            null
+                        } else {
+                            Triple("$owner.${p.name}", p.type.text, verdict)
+                        }
                     }
                 }
 
@@ -93,7 +100,13 @@ class EnumWireFieldHasFallbackOrIsStrictRule :
                                 hasOwnSerializer = false,
                                 named = enumsNamedBy(type, contractTypes, packageName, imports),
                             )
-                        if (verdict == Verdict.NOT_AN_ENUM_FIELD) null else Triple("${service.name}.${function.name}", type, verdict)
+                        if (verdict ==
+                            Verdict.NOT_AN_ENUM_FIELD
+                        ) {
+                            null
+                        } else {
+                            Triple("${service.name}.${function.name}", type, verdict)
+                        }
                     }
                 }
 

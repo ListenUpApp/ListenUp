@@ -137,13 +137,20 @@ class AppleDownloadService internal constructor(
     internal fun attach() {
         if (!attached.compareAndSet(expect = false, update = true)) return
         val created = sessions.all.size
-        logger.info { "download: sessions attached count=$created ids=${identifiers.anyNetwork},${identifiers.unmetered}" }
+        logger.info {
+            "download: sessions attached count=$created ids=${identifiers.anyNetwork},${identifiers.unmetered}"
+        }
         // "Playback preempts downloads": while a stream buffers, hold the transfers back.
         scope.launch { playbackBandwidthCoordinator.shouldYield.collect { setYielding(it) } }
         // A toggle of Wi-Fi only moves every transfer to the session it now selects.
         scope.launch { localPreferences.wifiOnlyDownloads.drop(1).collect { reconcile() } }
         // A network coming back picks up what a lost one paused.
-        scope.launch { networkMonitor.onlineFlow.drop(1).filter { it }.collect { reconcile() } }
+        scope.launch {
+            networkMonitor.onlineFlow
+                .drop(1)
+                .filter { it }
+                .collect { reconcile() }
+        }
         scope.launch { reconcile() }
     }
 
@@ -266,7 +273,9 @@ class AppleDownloadService internal constructor(
             // budget, rather than being re-requested on every foreground forever.
             unstarted.forEach { downloadDao.updateError(it.audioFileId, "Server did not provide a download URL") }
             val started = rows.size - unstarted.size
-            logger.info { "download: enqueued book=${bookId.value} files=${rows.size} started=$started session=$network" }
+            logger.info {
+                "download: enqueued book=${bookId.value} files=${rows.size} started=$started session=$network"
+            }
             AppResult.Success(DownloadOutcome.Started)
         }
     }
@@ -284,7 +293,11 @@ class AppleDownloadService internal constructor(
                     val tag = live.tag ?: return@count false
                     val data = (task as? NSURLSessionDownloadTask)?.cancelKeepingResumeData()
                     data != null &&
-                        resumeData.save(tag.audioFileId, data, signedUrlExpiry(task.originalRequest?.URL?.absoluteString))
+                        resumeData.save(
+                            tag.audioFileId,
+                            data,
+                            signedUrlExpiry(task.originalRequest?.URL?.absoluteString),
+                        )
                 }
             downloadDao
                 .getForBook(bookId.value)
@@ -354,7 +367,8 @@ class AppleDownloadService internal constructor(
         reconcile()
     }
 
-    override fun observeBookStatus(bookId: BookId): Flow<BookDownloadStatus> = downloadRepository.observeBookStatus(bookId)
+    override fun observeBookStatus(bookId: BookId): Flow<BookDownloadStatus> =
+        downloadRepository.observeBookStatus(bookId)
 
     override fun observeAllStatuses(): Flow<Map<String, BookDownloadStatus>> = downloadRepository.observeAllStatuses()
 
@@ -521,7 +535,10 @@ class AppleDownloadService internal constructor(
                     continuation.resume(tasks.orEmpty().filterIsInstance<NSURLSessionTask>())
                 }
             }.map { task ->
-                SessionTask(task, LiveDownloadTask(TaskKey(network, task.taskIdentifier), DownloadTaskTag.parse(task.taskDescription)))
+                SessionTask(
+                    task,
+                    LiveDownloadTask(TaskKey(network, task.taskIdentifier), DownloadTaskTag.parse(task.taskDescription)),
+                )
             }
         }
 
@@ -539,4 +556,5 @@ private suspend fun NSURLSessionDownloadTask.cancelKeepingResumeData(): NSData? 
     }
 
 /** A swipe-away keeps saying so while the file resumes; any other wait is over once it is queued again. */
-private fun DownloadPauseReason?.keptWhileResuming(): DownloadPauseReason? = takeIf { it == DownloadPauseReason.APP_CLOSED }
+private fun DownloadPauseReason?.keptWhileResuming(): DownloadPauseReason? =
+    takeIf { it == DownloadPauseReason.APP_CLOSED }

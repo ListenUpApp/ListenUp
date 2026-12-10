@@ -172,7 +172,10 @@ internal object MatchFixtures {
     val chapterNames =
         ChapterNamesUi.Available(
             source = ATLAS,
-            rows = (1..16).map { ChapterRowUi(ordinal = it, yours = "Chapter $it", theirs = "Named $it", selected = true) },
+            rows =
+                (1..16).map {
+                    ChapterRowUi(ordinal = it, yours = "Chapter $it", theirs = "Named $it", selected = true)
+                },
             unchangedCount = 20,
             included = true,
         )
@@ -194,7 +197,10 @@ internal object MatchFixtures {
                 CoverUi(
                     current = CurrentCover(hash = null, setByHand = false),
                     currentCoverPath = LOCAL_COVER,
-                    options = listOf(CoverCandidate(optionId = "cover-1", source = BEACON, url = "", width = 1000, height = 1000)),
+                    options =
+                        listOf(
+                            CoverCandidate(optionId = "cover-1", source = BEACON, url = "", width = 1000, height = 1000),
+                        ),
                     choice = ImageChoice.Candidate("cover-1"),
                 ),
             changes = listOf(description),

@@ -83,15 +83,20 @@ internal class MatchPreparer(
                     },
                 )
         val updated =
-            book.withTexts(draft.texts).withYear(draft).copy(
-                contributors = roles(book.contributors, draft),
-                series = draft.series?.let { series(it) } ?: book.series,
-                externalRefs =
-                    book.externalRefs.filter { ref -> draft.refs.none { it.provider == ref.provider } } + draft.refs,
-                asin = draft.asin ?: book.asin,
-                cover = cover?.let { CoverPayload(it.source, requireNotNull(it.hash)) } ?: book.cover,
-                fieldProvenance = book.fieldProvenance + stamps,
-            ).withChapterTitles(draft.chapterTitles)
+            book
+                .withTexts(draft.texts)
+                .withYear(draft)
+                .copy(
+                    contributors = roles(book.contributors, draft),
+                    series = draft.series?.let { series(it) } ?: book.series,
+                    externalRefs =
+                        book.externalRefs.filter { ref ->
+                            draft.refs.none { it.provider == ref.provider }
+                        } + draft.refs,
+                    asin = draft.asin ?: book.asin,
+                    cover = cover?.let { CoverPayload(it.source, requireNotNull(it.hash)) } ?: book.cover,
+                    fieldProvenance = book.fieldProvenance + stamps,
+                ).withChapterTitles(draft.chapterTitles)
         val [link, unlink] = moods(draft.moods, currentMoods)
         return AppResult.Success(
             MatchWritePlan(
@@ -123,7 +128,10 @@ internal class MatchPreparer(
         if (titles.isEmpty()) return this
         val ordered = chapters.sortedBy { it.startTime }
         return copy(
-            chapters = ordered.mapIndexed { ordinal, chapter -> titles[ordinal]?.let { chapter.copy(title = it) } ?: chapter },
+            chapters =
+                ordered.mapIndexed { ordinal, chapter ->
+                    titles[ordinal]?.let { chapter.copy(title = it) } ?: chapter
+                },
             chapterSource = ChapterSource.USER,
         )
     }
@@ -134,6 +142,7 @@ internal class MatchPreparer(
         draft: MatchDraft,
     ): List<BookContributorPayload> {
         var merged = current
+
         suspend fun replace(
             role: ContributorRole,
             names: List<String>?,
@@ -176,7 +185,8 @@ internal class MatchPreparer(
             }
 
             is LabelPlan.AddRemove -> {
-                val removed = book.genres.filter { g -> plan.remove.any { ReviewKeys.text(it) == ReviewKeys.text(g.name) } }
+                val removed =
+                    book.genres.filter { g -> plan.remove.any { ReviewKeys.text(it) == ReviewKeys.text(g.name) } }
                 (book.genres.map { it.id } - removed.map { it.id }.toSet() + plan.add.flatMap { catalogs.genreIds(it) })
                     .distinct()
             }
@@ -196,7 +206,11 @@ internal class MatchPreparer(
             is LabelPlan.AddRemove -> {
                 val unlink =
                     current.filter { MoodLabelIdentity.same(it.name, plan.remove) }.map { it.id }
-                val link = plan.add.mapNotNull { catalogs.moodId(it) }.filterNot { it in currentIds }.distinct()
+                val link =
+                    plan.add
+                        .mapNotNull { catalogs.moodId(it) }
+                        .filterNot { it in currentIds }
+                        .distinct()
                 link to unlink
             }
         }
