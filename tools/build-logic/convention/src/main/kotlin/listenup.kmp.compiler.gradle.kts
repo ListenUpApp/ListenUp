@@ -2,6 +2,7 @@ import com.calypsan.listenup.gradle.LISTENUP_FREE_COMPILER_ARGS
 import com.calypsan.listenup.gradle.LISTENUP_MAIN_ONLY_COMPILER_ARGS
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.ReturnValueCheckerMode
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 
 /*
  * How every multiplatform module compiles: the FREE args on every compilation, the MAIN_ONLY args on
@@ -47,3 +48,11 @@ kotlin {
         }
     }
 }
+
+// Swift Export compiles bridge code it generates from our dependencies' APIs (kotlinx-coroutines,
+// Ktor, kotlinx-datetime), and that code warns on things only the generator can change. That one
+// compilation keeps warnings as warnings; everything we write stays strict.
+tasks
+    .withType<KotlinCompilationTask<*>>()
+    .matching { it.name.startsWith("compileSwiftExportMain") }
+    .configureEach { compilerOptions.allWarningsAsErrors.set(false) }
