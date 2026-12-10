@@ -49,7 +49,7 @@ internal class ImageRepositoryImpl(
     }
 
     override fun ensureContributorImageCached(contributorId: String) {
-        appScope.launch { imageDownloader.downloadContributorImage(contributorId) }
+        appScope.launch { val _ = imageDownloader.downloadContributorImage(contributorId) }
     }
 
     override fun ensureSeriesCoverCached(seriesId: String) {
@@ -70,7 +70,7 @@ internal class ImageRepositoryImpl(
     }
 
     override fun ensureUserAvatarCached(userId: String) {
-        appScope.launch { imageDownloader.downloadUserAvatar(userId, forceRefresh = false) }
+        appScope.launch { val _ = imageDownloader.downloadUserAvatar(userId, forceRefresh = false) }
     }
 
     override suspend fun saveBookCoverStaging(

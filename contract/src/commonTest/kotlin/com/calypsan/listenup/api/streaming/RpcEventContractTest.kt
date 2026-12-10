@@ -24,7 +24,7 @@ class RpcEventContractTest :
                     json,
                 )
             decoded.shouldBeInstanceOf<RpcEvent.Data<String>>()
-            (decoded as RpcEvent.Data<String>).value shouldBe "hello"
+            decoded.value shouldBe "hello"
         }
 
         test("Error variant round-trips through JSON with typed AppError payload") {
@@ -41,8 +41,8 @@ class RpcEventContractTest :
                     json,
                 )
             decoded.shouldBeInstanceOf<RpcEvent.Error>()
-            (decoded as RpcEvent.Error).error.shouldBeInstanceOf<InternalError>()
-            (decoded.error as InternalError).correlationId shouldBe "xyz"
+            decoded.error.shouldBeInstanceOf<InternalError>()
+            decoded.error.correlationId shouldBe "xyz"
         }
 
         test("Complete variant round-trips through JSON") {

@@ -18,7 +18,7 @@ class FcmTokenProviderTest :
         test("currentToken is the installation ID FCM registers this device under") {
             runTest {
                 val handoff = FcmRegistrationHandoff(callbackTimeout = 10.seconds)
-                val provider = FcmTokenProvider(handoff) { handoff.offer("fid-1") }
+                val provider = FcmTokenProvider(handoff) { val _ = handoff.offer("fid-1") }
 
                 provider.currentToken() shouldBe "fid-1"
             }

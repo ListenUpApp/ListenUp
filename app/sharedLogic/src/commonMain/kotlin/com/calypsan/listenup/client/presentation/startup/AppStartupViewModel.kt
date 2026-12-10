@@ -413,7 +413,7 @@ class AppStartupViewModel internal constructor(
      * [readiness] — a user with local content is already Ready.
      */
     private fun launchBackgroundUserRefresh() {
-        viewModelScope.launch { userRepository.refreshCurrentUser() }
+        viewModelScope.launch { val _ = userRepository.refreshCurrentUser() }
     }
 
     /**

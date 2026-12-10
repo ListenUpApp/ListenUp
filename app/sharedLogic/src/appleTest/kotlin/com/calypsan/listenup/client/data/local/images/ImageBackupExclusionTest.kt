@@ -41,7 +41,7 @@ class ImageBackupExclusionTest :
                     object : StoragePaths {
                         override val filesDir: Path = Path(root)
                     },
-                markServerRecoverable = { directory -> excludeFromBackup(directory.toString()) },
+                markServerRecoverable = { directory -> val _ = excludeFromBackup(directory.toString()) },
             )
 
         imageDirectories.forEach { directory ->

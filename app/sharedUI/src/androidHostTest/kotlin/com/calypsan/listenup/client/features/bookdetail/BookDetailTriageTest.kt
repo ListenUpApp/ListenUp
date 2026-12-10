@@ -114,7 +114,7 @@ class BookDetailTriageTest {
             val results = mutableListOf<TextLayoutResult>()
             composeRule
                 .onNodeWithText(label, useUnmergedTree = true)
-                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { val _ = it(results) }
             results.single().lineCount shouldBe 1
         }
     }

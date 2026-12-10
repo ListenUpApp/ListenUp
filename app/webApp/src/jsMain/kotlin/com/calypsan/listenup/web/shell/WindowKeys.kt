@@ -89,7 +89,8 @@ fun WindowKeyHandler(
             if (keys != null) {
                 keys.register(priority, forward)
             } else {
-                WindowKeys().apply { register(priority, forward) }.install()
+                // This WindowKeys is the caller's alone: removing its window listener retires the handler with it.
+                WindowKeys().apply { val _ = register(priority, forward) }.install()
             }
         onDispose { remove() }
     }

@@ -96,7 +96,7 @@ class PlaybackSliderTest {
         slider()
         composeRule
             .onNodeWithContentDescription("Chapter position")
-            .performSemanticsAction(SemanticsActions.SetProgress) { it(0.25f) }
+            .performSemanticsAction(SemanticsActions.SetProgress) { val _ = it(0.25f) }
         composeRule.waitForIdle()
         seeks.size shouldBe 1
         seeks.single() shouldBe (0.25f plusOrMinus 0.001f)

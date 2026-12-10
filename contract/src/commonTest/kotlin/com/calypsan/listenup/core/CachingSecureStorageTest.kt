@@ -114,7 +114,7 @@ class CachingSecureStorageTest :
                 val delegate = CountingSecureStorage().apply { store["k"] = "v" }
                 val caching = CachingSecureStorage(delegate)
 
-                val jobs = List(100) { launch { caching.read("k") } }
+                val jobs = List(100) { launch { val _ = caching.read("k") } }
                 jobs.joinAll()
 
                 delegate.readCounts["k"] shouldBe 1

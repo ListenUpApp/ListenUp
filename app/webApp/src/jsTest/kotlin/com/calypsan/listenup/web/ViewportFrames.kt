@@ -3,6 +3,7 @@ package com.calypsan.listenup.web
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Composition
 import com.calypsan.listenup.web.design.WebAppSurface
+import com.calypsan.listenup.web.design.isLaidOut
 import kotlinx.browser.document
 import kotlinx.coroutines.await
 import org.jetbrains.compose.web.renderComposable
@@ -147,7 +148,7 @@ internal class ViewportFrame(
     ): String = style(element).getPropertyValue(property)
 
     /** Rendered and taking up space: not `display:none` anywhere up the tree. */
-    fun isShown(element: HTMLElement): Boolean = element.getClientRects().length > 0
+    fun isShown(element: HTMLElement): Boolean = isLaidOut(element)
 
     fun rect(element: Element): DOMRect = element.getBoundingClientRect()
 

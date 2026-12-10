@@ -103,9 +103,7 @@ internal fun PersonFindPane(
             FailureCard(failure = find.failure, onRetry = session.retry)
         }
 
-        else -> {
-            Unit
-        }
+        else -> {}
     }
 }
 

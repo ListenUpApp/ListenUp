@@ -29,7 +29,7 @@ class AppErrorContractTest :
             val json = contractJson.encodeToString(AppError.serializer(), original)
             val decoded = contractJson.decodeFromString(AppError.serializer(), json)
             decoded.shouldBeInstanceOf<ValidationError>()
-            (decoded as ValidationError).field shouldBe "email"
+            decoded.field shouldBe "email"
             decoded.message shouldBe "Please enter a valid email address"
         }
 
@@ -43,7 +43,7 @@ class AppErrorContractTest :
             val json = contractJson.encodeToString(AppError.serializer(), original)
             val decoded = contractJson.decodeFromString(AppError.serializer(), json)
             decoded.shouldBeInstanceOf<InternalError>()
-            (decoded as InternalError).cause shouldBe "NullPointerException"
+            decoded.cause shouldBe "NullPointerException"
             decoded.correlationId shouldBe "abc-123"
             decoded.debugInfo shouldBe "NPE in foo"
         }

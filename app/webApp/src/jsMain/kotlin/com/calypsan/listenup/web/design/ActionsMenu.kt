@@ -262,9 +262,7 @@ internal fun MenuPanel(
                         onKeyClose(false)
                     }
 
-                    null -> {
-                        Unit
-                    }
+                    null -> {}
                 }
             }
         }

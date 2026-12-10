@@ -239,7 +239,7 @@ class BookDetailSectionOrderTest {
         setScreen(ready(ReadingStage.InProgress, inProgressOrder)) { content ->
             CompositionLocalProvider(LocalNowPlayingInsets provides WindowInsets(bottom = player)) { content() }
         }
-        composeRule.onNode(hasScrollAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 100_000f) }
+        composeRule.onNode(hasScrollAction()).performSemanticsAction(SemanticsActions.ScrollBy) { val _ = it(0f, 100_000f) }
         composeRule.waitForIdle()
         val root = composeRule.onRoot().getUnclippedBoundsInRoot()
         // The last words of each column: the synopsis ends the main one, the publisher the side one.

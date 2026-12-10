@@ -99,7 +99,7 @@ class ListenUpSessionCallbackTest {
         val callback = resumptionCallback(loadedBookId = BookId("loaded"), prepared = prepared)
 
         // The fake refuses every prepare, so the future fails; what matters is which book it asked for.
-        runCatching { callback.resume() }
+        val _ = runCatching { callback.resume() }
 
         prepared shouldBe listOf(BookId("loaded"))
     }
@@ -145,7 +145,7 @@ class ListenUpSessionCallbackTest {
                 onPrepare = { pausesAtPrepare += player.pauseCount },
             )
 
-        runCatching { callback.resume() }
+        val _ = runCatching { callback.resume() }
 
         pausesAtPrepare shouldBe listOf(1)
     }
@@ -161,7 +161,7 @@ class ListenUpSessionCallbackTest {
                 player = player,
             )
 
-        runCatching { callback.resume() }
+        val _ = runCatching { callback.resume() }
 
         player.pauseCount shouldBe 0
     }
@@ -177,7 +177,7 @@ class ListenUpSessionCallbackTest {
                 player = player,
             )
 
-        runCatching { callback.resume() }
+        val _ = runCatching { callback.resume() }
 
         player.pauseCount shouldBe 0
     }

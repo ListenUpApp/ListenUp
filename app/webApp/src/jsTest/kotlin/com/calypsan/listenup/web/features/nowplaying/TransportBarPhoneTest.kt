@@ -23,7 +23,6 @@ import io.kotest.matchers.shouldBe
 import org.jetbrains.compose.web.css.height
 import org.jetbrains.compose.web.css.px
 import org.jetbrains.compose.web.dom.Div
-import org.w3c.dom.HTMLElement
 
 private const val BOOK_MS = 600_000L
 
@@ -208,7 +207,7 @@ class TransportBarPhoneTest :
 
         test("a tablet's bar fits its row as well") {
             val frame = player(width = TABLET)
-            val bar = frame.find(".tport") as HTMLElement
+            val bar = frame.find(".tport")
 
             bar.scrollWidth shouldBeLessThanOrEqual bar.clientWidth
             frame.horizontalOverflow() shouldBe 0

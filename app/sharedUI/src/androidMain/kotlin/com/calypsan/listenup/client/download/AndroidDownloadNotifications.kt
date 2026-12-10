@@ -51,7 +51,7 @@ class AndroidDownloadNotifications(
     init {
         // English serves until the catalog loads; a catalog that cannot load leaves it serving.
         scope.launch {
-            suspendRunCatching { loadDownloadNotificationStrings() }.onSuccess { words = it }
+            val _ = suspendRunCatching { loadDownloadNotificationStrings() }.onSuccess { words = it }
         }
     }
 

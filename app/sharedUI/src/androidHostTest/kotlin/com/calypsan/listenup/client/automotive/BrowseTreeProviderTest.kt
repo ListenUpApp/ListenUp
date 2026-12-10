@@ -130,7 +130,7 @@ class BrowseTreeProviderTest {
         val provider = makeProvider(continueListeningFails = true)
 
         assertThrows(IllegalStateException::class.java) {
-            runBlocking { provider.getChildren(BrowseTree.CONTINUE_LISTENING) }
+            runBlocking { val _ = provider.getChildren(BrowseTree.CONTINUE_LISTENING) }
         }
     }
 

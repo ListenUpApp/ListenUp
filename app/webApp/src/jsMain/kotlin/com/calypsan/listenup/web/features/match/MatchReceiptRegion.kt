@@ -86,9 +86,7 @@ fun MatchReceiptRegion(
         }
     }) {
         when (state) {
-            MatchReceiptUiState.None -> {
-                Unit
-            }
+            MatchReceiptUiState.None -> {}
 
             is MatchReceiptUiState.Shown -> {
                 Shown(

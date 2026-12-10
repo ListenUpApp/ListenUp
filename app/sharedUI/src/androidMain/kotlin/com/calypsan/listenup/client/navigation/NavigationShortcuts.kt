@@ -94,7 +94,9 @@ internal suspend fun handleShortcutAction(
     onOpenSearch: () -> Unit,
     holdsUnsavedWork: () -> Boolean,
 ) {
-    val showLibrary: () -> Unit = { showLibraryUnlessWorkHeld(backStack, onSelectShellDestination, holdsUnsavedWork()) }
+    val showLibrary: () -> Unit = {
+        val _ = showLibraryUnlessWorkHeld(backStack, onSelectShellDestination, holdsUnsavedWork())
+    }
     when (action) {
         is ShortcutAction.Resume -> {
             // Get the most recent book and play it

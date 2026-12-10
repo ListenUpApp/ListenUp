@@ -294,9 +294,7 @@ class MorphController {
                 settle(MorphEnd.Bar)
             }
 
-            isRunning -> {
-                Unit
-            }
+            isRunning -> {}
 
             !wasPlaying && isPlaying -> {
                 // Where a close lands is PlayingReturn's to say, so a history arrival needs no bookkeeping here.
@@ -603,7 +601,7 @@ private fun fontSizeOf(element: Element): Double =
 private fun fontSizeOf(
     shell: HTMLElement,
     selector: String,
-): Double = (shell.querySelector(selector) as? Element)?.let(::fontSizeOf) ?: 1.0
+): Double = shell.querySelector(selector)?.let(::fontSizeOf) ?: 1.0
 
 private fun HTMLElement.morphRect(): MorphRect {
     val box = getBoundingClientRect()

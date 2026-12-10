@@ -149,7 +149,7 @@ private class FocusReturn(
     companion object {
         fun from(dialog: HTMLDialogElement): FocusReturn {
             val document = dialog.ownerDocument
-            val opener = (document?.activeElement as? HTMLElement)?.takeIf { it != document?.body }
+            val opener = (document?.activeElement as? HTMLElement)?.takeIf { it != document.body }
             val heading = opener?.closest("section")?.querySelector("h1, h2, h3") as? HTMLElement
             return FocusReturn(opener, heading)
         }

@@ -219,7 +219,6 @@ fun BookDetailPage(
             is BookDetailUiState.Loading -> {
                 // The header (and with it the cover) is rendered ABOVE this `when`, so nothing to
                 // do here — see the note on [SharedHeader].
-                Unit
             }
 
             is BookDetailUiState.Error -> {
@@ -497,9 +496,7 @@ private fun HeroActions(
                         }
 
                         // The menu asks first and confirms through onDiscardProgress / onRestart.
-                        BookDetailMenuItem.MarkNotStarted, BookDetailMenuItem.Restart -> {
-                            Unit
-                        }
+                        BookDetailMenuItem.MarkNotStarted, BookDetailMenuItem.Restart -> {}
                     }
                 },
                 onDiscardProgress = onDiscardProgress,

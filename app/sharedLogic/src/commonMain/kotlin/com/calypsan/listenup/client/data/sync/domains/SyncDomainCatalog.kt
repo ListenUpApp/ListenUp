@@ -99,12 +99,14 @@ internal class ComposedHandlerRegistrar(
     /** Construct (and thereby self-register) a handler for every declared domain. */
     fun registerAll() {
         catalog.mirrored.forEach { domain ->
-            domain.toHandler(
-                transactionRunner = transactionRunner,
-                registry = registry,
-                inFlightOutbox = inFlightOutbox,
-                hasQueuedOpIn = hasQueuedOpIn,
-            )
+            // The handler registers itself on construction; the registry, not this loop, holds it.
+            val _ =
+                domain.toHandler(
+                    transactionRunner = transactionRunner,
+                    registry = registry,
+                    inFlightOutbox = inFlightOutbox,
+                    hasQueuedOpIn = hasQueuedOpIn,
+                )
         }
     }
 }

@@ -214,9 +214,7 @@ private fun ReadyContent(
     }
 
     when (val open = dialog) {
-        null -> {
-            Unit
-        }
+        null -> {}
 
         is CategoryDialog.Create -> {
             NameDialog(

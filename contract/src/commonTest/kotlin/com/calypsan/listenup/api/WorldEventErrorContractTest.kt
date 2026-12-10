@@ -1,6 +1,5 @@
 package com.calypsan.listenup.api
 
-import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.WorldEventError
 import com.calypsan.listenup.api.result.AppResult
 import io.kotest.core.spec.style.FunSpec
@@ -27,7 +26,7 @@ class WorldEventErrorContractTest :
 
         test("every WorldEventError takes a correlation id, is never retryable, and speaks a sentence") {
             all.forEach { error ->
-                (error.withCorrelationId("c1") as AppError).correlationId shouldBe "c1"
+                error.withCorrelationId("c1").correlationId shouldBe "c1"
                 error.isRetryable shouldBe false
                 error.message shouldEndWith "."
             }

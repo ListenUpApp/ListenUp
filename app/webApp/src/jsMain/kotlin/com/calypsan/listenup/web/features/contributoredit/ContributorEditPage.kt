@@ -261,7 +261,7 @@ private fun PortraitField(
                 onDispose { input = null }
             }
             onChange { event ->
-                val element = event.target as HTMLInputElement
+                val element = event.target
                 element.files?.item(0)?.let { file -> framePickedPhoto(scope, file, framing, onEvent) }
                 // Re-picking the same file must fire change again next time.
                 element.value = ""

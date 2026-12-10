@@ -327,7 +327,7 @@ class ManagedPlayerEngineTest :
                     rig.manager.currentPositionMsFlow.value = 50_000
                     val held = CompletableDeferred<Unit>()
                     rig.manager.prepareForPlaybackSuspension = { held.await() }
-                    val load = scope.launch { rig.engine.load(BookId("b"), PlaybackStart.Resume) }
+                    val load = scope.launch { val _ = rig.engine.load(BookId("b"), PlaybackStart.Resume) }
                     runCurrent()
                     load.cancel()
                     rig.engine.stop()
@@ -353,7 +353,7 @@ class ManagedPlayerEngineTest :
                     rig.manager.stubbedPrepareResult = prepareResultFor("b")
                     val held = CompletableDeferred<Unit>()
                     rig.controller.startPlaybackSuspension = { held.await() }
-                    val load = scope.launch { rig.engine.load(BookId("b"), PlaybackStart.Resume) }
+                    val load = scope.launch { val _ = rig.engine.load(BookId("b"), PlaybackStart.Resume) }
                     runCurrent()
                     rig.manager.currentBookId.value shouldBe BookId("b")
                     load.cancel()

@@ -312,9 +312,7 @@ internal class DownloadSessionDelegate(
         if (tag == null) return
         when {
             // This process stopped it, and recorded why when it did.
-            cancelled && expected -> {
-                Unit
-            }
+            cancelled && expected -> {}
 
             cancelled && cancelReason == NSURLErrorCancelledReasonUserForceQuitApplication -> {
                 keep(tag, task, blob)
@@ -332,9 +330,7 @@ internal class DownloadSessionDelegate(
 
             // A cancellation with no reason that this process did not ask for was asked for by an earlier
             // one, which recorded its own outcome before it ended.
-            cancelled -> {
-                Unit
-            }
+            cancelled -> {}
 
             error.domain == NSURLErrorDomain && error.code in CONNECTIVITY_ERRORS -> {
                 keep(tag, task, blob)

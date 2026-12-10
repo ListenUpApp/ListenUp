@@ -79,7 +79,7 @@ class RecentlyListenedTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("The Way of Kings").assertIsDisplayed()
-        verify { images.bookCoverExists(BookId("b1")) }
+        verify { val _ = images.bookCoverExists(BookId("b1")) }
     }
 
     @Test

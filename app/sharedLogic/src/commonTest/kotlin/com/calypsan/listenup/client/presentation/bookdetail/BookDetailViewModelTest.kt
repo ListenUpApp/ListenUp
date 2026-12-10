@@ -910,7 +910,7 @@ class BookDetailViewModelTest :
                     verifySuspend { fixture.documentRepository.ensureLocal(BookId("book-1"), "doc-1") }
                     val event = navEvents.awaitItem()
                     event.shouldBeInstanceOf<BookDetailNavAction.OpenDocumentViewer>()
-                    (event as BookDetailNavAction.OpenDocumentViewer).localPath shouldBe "/cache/book-1/doc-1.pdf"
+                    event.localPath shouldBe "/cache/book-1/doc-1.pdf"
 
                     states.cancel()
                     navEvents.cancel()

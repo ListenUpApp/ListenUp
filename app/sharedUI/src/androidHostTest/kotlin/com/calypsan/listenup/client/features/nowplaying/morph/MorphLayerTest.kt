@@ -64,7 +64,7 @@ class MorphLayerTest {
     }
 
     @Test
-    fun `halfway the cover is on the arc, the scrim is at 16 %, and the navigation bar has gone`() {
+    fun `halfway the cover is on the arc, the scrim is at 16 percent, and the navigation bar has gone`() {
         rig.show(loadedPlayerState(coverPath = NO_COVER))
         at(0.5f)
         val anchors = rig.morph.anchors

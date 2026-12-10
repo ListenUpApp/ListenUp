@@ -114,7 +114,7 @@ internal class ActiveSessionRepositoryImpl(
      */
     override fun observeListeningNow(currentUserId: String): Flow<List<ActiveSession>> =
         channelFlow {
-            launch { presence.refreshTriggers().collect { refresh() } }
+            launch { presence.refreshTriggers().collect { val _ = refresh() } }
             cachedSessions().collect { rows ->
                 send(rows.filter { it.isLive && it.userId != currentUserId }.sortedByDescending { it.lastActiveAtMs })
             }

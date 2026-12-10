@@ -237,9 +237,7 @@ private fun Everyone(
                 }
             }
 
-            ScoreRow.Absent -> {
-                Unit
-            }
+            ScoreRow.Absent -> {}
         }
         ready.listeners?.let { ListenersRow(it) }
         if (scoreRow == ScoreRow.Absent && ready.showsInlineRefresh) {

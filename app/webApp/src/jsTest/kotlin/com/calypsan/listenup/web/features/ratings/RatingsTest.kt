@@ -359,7 +359,7 @@ class RatingsTest :
 
             host.textContent!!.shouldContainString("“Loved it”")
             button(host, "Edit note").shouldNotBeNull()
-            button(host, "Remove").shouldNotBeNull()!!.click()
+            button(host, "Remove").shouldNotBeNull().click()
 
             cleared shouldBe 1
         }
@@ -397,7 +397,7 @@ class RatingsTest :
             val host = panel(ready(mine = rating(8)))
             awaitFrame()
 
-            button(host, "Add a note").shouldNotBeNull()!!.click()
+            button(host, "Add a note").shouldNotBeNull().click()
             val dialog = awaitPresent(host, "dialog")
 
             dialog.querySelector("[role=slider]")!!.getAttribute("aria-valuenow") shouldBe "4"
@@ -528,7 +528,7 @@ class RatingsTest :
             val admin = panel(ready(canRefresh = true), onRefreshExternal = { refreshes++ })
             awaitFrame()
             admin.textContent!!.shouldContainString("No ratings yet")
-            button(admin, "Refresh ratings").shouldNotBeNull()!!.click()
+            button(admin, "Refresh ratings").shouldNotBeNull().click()
             refreshes shouldBe 1
             mounts.disposeAll()
 
@@ -608,7 +608,7 @@ class RatingsTest :
             dialog.textContent!!.shouldContainString("62%")
             dialog.textContent!!.shouldContainString("Updated 3 days ago")
             dialog.querySelectorAll(".rt-upd").length shouldBe 1
-            button(dialog, "Refresh ratings").shouldNotBeNull()!!.classList.contains("btn-ghost") shouldBe true
+            button(dialog, "Refresh ratings").shouldNotBeNull().classList.contains("btn-ghost") shouldBe true
         }
 
         test("each source row is read as one sentence, not a run of figures") {

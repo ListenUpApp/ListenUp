@@ -205,7 +205,7 @@ private fun UploadButton(
             onDispose { input = null }
         }
         onChange { event ->
-            val element = event.target as HTMLInputElement
+            val element = event.target
             element.files?.item(0)?.let(onPickFile)
             // Re-picking the same file must fire change again next time.
             element.value = ""

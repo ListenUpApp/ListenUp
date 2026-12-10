@@ -153,7 +153,7 @@ class NormalizationClippingTest :
             // The peaky file is held back...
             tightGain floatShouldBeLessThan looseGain
             // ...to exactly the headroom it has, less the inter-sample safety margin.
-            (tightPeak + tightGain).toDouble() shouldBeLessThan -(LoudnessMeter.PEAK_SAFETY_DB - 0.15).toDouble()
+            tightPeak + tightGain shouldBeLessThan -(LoudnessMeter.PEAK_SAFETY_DB - 0.15)
         }
 
         test("no book is clipped by its own normalization gain, at any user boost") {

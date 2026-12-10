@@ -457,7 +457,7 @@ class AuthRepositoryImplTest :
                         timeSource = clock,
                     )
 
-                val leaderJob = launch { repo.refreshAccessToken() }
+                val leaderJob = launch { val _ = repo.refreshAccessToken() }
                 runCurrent() // the rotation is launched on `scope`; this caller awaits it
                 refreshCalls shouldBe 1
 

@@ -149,7 +149,7 @@ private fun IdleStep(onStart: (File) -> Unit) {
                 onDispose { input = null }
             }
             onChange { event ->
-                val element = event.target as HTMLInputElement
+                val element = event.target
                 element.files?.item(0)?.let(onStart)
                 // Re-picking the same file must fire change again next time.
                 element.value = ""

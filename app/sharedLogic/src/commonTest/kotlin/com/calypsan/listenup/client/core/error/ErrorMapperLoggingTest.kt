@@ -43,7 +43,7 @@ class ErrorMapperLoggingTest :
         test("an expected transport failure is not logged at WARN or ERROR") {
             val logged =
                 withRecordingLoggerFactory { recorder ->
-                    ErrorMapper.map(IOException("connection reset"))
+                    val _ = ErrorMapper.map(IOException("connection reset"))
                     recorder.events.atWarnOrAbove()
                 }
 
@@ -53,7 +53,7 @@ class ErrorMapperLoggingTest :
         test("cancellation reaching the catch-all is not logged as a fault") {
             val logged =
                 withRecordingLoggerFactory { recorder ->
-                    ErrorMapper.map(CancellationException("scope left"))
+                    val _ = ErrorMapper.map(CancellationException("scope left"))
                     recorder.events.atWarnOrAbove()
                 }
 

@@ -1,13 +1,11 @@
 package com.calypsan.listenup.domain.embeddedmeta
 
+import com.calypsan.listenup.api.contractJson
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
-import kotlinx.serialization.json.Json
 
 class EmbeddedAudioMetadataTest :
     FunSpec({
-        val json = Json {}
-
         test("full-shape EmbeddedAudioMetadata round-trips") {
             val meta =
                 EmbeddedAudioMetadata(
@@ -40,9 +38,9 @@ class EmbeddedAudioMetadataTest :
                     artwork = EmbeddedArtwork("image/jpeg", byteArrayOf(1, 2, 3)),
                 )
             val decoded =
-                json.decodeFromString(
+                contractJson.decodeFromString(
                     EmbeddedAudioMetadata.serializer(),
-                    json.encodeToString(EmbeddedAudioMetadata.serializer(), meta),
+                    contractJson.encodeToString(EmbeddedAudioMetadata.serializer(), meta),
                 )
             decoded shouldBe meta
         }

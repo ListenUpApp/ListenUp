@@ -194,7 +194,7 @@ class NowPlayingPagePhoneTest :
             frame.find(".np-mob .np-pill").click()
             awaitFrame()
             frame.find("dialog.speed-dlg[open]").shouldNotBeNull()
-            (frame.find("dialog.speed-dlg .dlg-close") as HTMLElement).click()
+            frame.find("dialog.speed-dlg .dlg-close").click()
             awaitFrame()
             frame.host.ownerDocument!!.querySelector("dialog.speed-dlg[open]") shouldBe null
             frame.find(".np-page").shouldNotBeNull()

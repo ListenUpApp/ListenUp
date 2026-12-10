@@ -34,7 +34,8 @@ internal class RotatedTokenPresenter(
         scope.launch {
             try {
                 authedChannel.retire()
-                authedChannel.call(idempotent = true) { it.listSessions() }
+                // Any answer will do: reaching the server is the presentation, so the result is not read.
+                val _ = authedChannel.call(idempotent = true) { it.listSessions() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

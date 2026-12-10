@@ -127,7 +127,6 @@ internal fun RouteContent(
     } else if (page == PLAYING_KEY) {
         // Now Playing draws in its own slot beside this one (NowPlayingSlot), so the player morph can hold it over the
         // page it rose from without remounting either.
-        Unit
     } else if (bookId != null) {
         BookRouteContent(
             bookId = bookId,

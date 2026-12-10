@@ -24,7 +24,7 @@ internal class RestoreCurrentUser(
             .distinctUntilChanged()
             .collect { [signedIn, reach] ->
                 if (signedIn && reach != Reachability.Unreachable && userRepository.getCurrentUser() == null) {
-                    userRepository.refreshCurrentUser()
+                    val _ = userRepository.refreshCurrentUser()
                 }
             }
     }

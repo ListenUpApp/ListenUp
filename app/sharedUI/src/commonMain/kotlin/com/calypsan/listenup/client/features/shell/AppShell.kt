@@ -151,7 +151,7 @@ fun AppShell(
         val isAuthenticated = authSession.getAccessToken() != null
         val lastSyncTime = syncStatusRepository.getLastSyncTime()
         if (isAuthenticated && lastSyncTime == null) {
-            syncRepository.sync()
+            val _ = syncRepository.sync()
         } else if (isAuthenticated) {
             // Already synced before — just reconnect the firehose and delta sync
             syncRepository.connectRealtime()
@@ -165,7 +165,7 @@ fun AppShell(
 
         if (hasTokens && existingUser == null) {
             logger.info { "User data missing but authenticated, fetching from server..." }
-            userRepository.refreshCurrentUser()
+            val _ = userRepository.refreshCurrentUser()
         }
     }
 
@@ -256,7 +256,7 @@ fun AppShell(
             onConfirm = {
                 libraryMismatchToShow = null
                 scope.launch {
-                    syncRepository.resetForNewLibrary(mismatch.actualLibraryId)
+                    val _ = syncRepository.resetForNewLibrary(mismatch.actualLibraryId)
                 }
             },
             dismissText = stringResource(Res.string.common_cancel),

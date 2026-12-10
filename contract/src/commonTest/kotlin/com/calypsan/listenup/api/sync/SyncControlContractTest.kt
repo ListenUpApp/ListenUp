@@ -22,8 +22,8 @@ class SyncControlContractTest :
             val json = contractJson.encodeToString(SyncControl.serializer(), original)
             val decoded = contractJson.decodeFromString(SyncControl.serializer(), json)
             decoded.shouldBeInstanceOf<SyncControl.StreamError>()
-            (decoded as SyncControl.StreamError).error.shouldBeInstanceOf<InternalError>()
-            (decoded.error as InternalError).correlationId shouldBe "cid-xyz"
+            decoded.error.shouldBeInstanceOf<InternalError>()
+            decoded.error.correlationId shouldBe "cid-xyz"
         }
 
         test("AccessChanged (bare, no scope) round-trips to scope=null — coarse") {

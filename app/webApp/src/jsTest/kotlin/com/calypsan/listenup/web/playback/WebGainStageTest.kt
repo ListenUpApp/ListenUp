@@ -59,7 +59,7 @@ private fun decodedBytes(element: HTMLAudioElement): Double {
 
 /** Start the element and wait for the decoder to actually produce something. */
 private suspend fun playUntilDecoding(element: HTMLAudioElement) {
-    element.play().unsafeCast<Promise<Unit>?>()?.catch { Unit }
+    val _ = element.play().unsafeCast<Promise<Unit>?>()?.catch { Unit }
     withTimeout(AWAIT_TIMEOUT_MS) {
         while (decodedBytes(element) <= 0.0) delay(DECODE_POLL_MS)
     }

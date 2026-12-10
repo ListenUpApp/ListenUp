@@ -226,7 +226,7 @@ private fun SubSeriesRow(
             if (canReorder) {
                 attr("draggable", "true")
                 addEventListener("dragstart") { event ->
-                    (event as? DragEvent)?.dataTransfer?.setData("text/plain", child.id.value)
+                    (event.nativeEvent as? DragEvent)?.dataTransfer?.setData("text/plain", child.id.value)
                     onDragStart()
                 }
                 addEventListener("dragend") { onDragEnd() }

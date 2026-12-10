@@ -293,7 +293,7 @@ class ProfileEditRepositoryImplTest :
                 val result = avatarUploaderOf(fakeFactory).upload(ByteArray(4), "image/jpeg", frame = null)
 
                 result.shouldBeInstanceOf<AppResult.Success<AvatarUploadResponse>>()
-                (result as AppResult.Success).data.avatarUpdatedAt shouldBe 4242L
+                result.data.avatarUpdatedAt shouldBe 4242L
             }
         }
 

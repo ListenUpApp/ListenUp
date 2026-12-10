@@ -49,9 +49,7 @@ fun BookHardcoverPanel(
                 onSetSynced = onSetSynced,
             )
             when (state) {
-                BookHardcoverUiState.Hidden -> {
-                    Unit
-                }
+                BookHardcoverUiState.Hidden -> {}
 
                 // Decision 1: a book never matched is the switch, so it can be kept off before its first
                 // listen — and one quiet line, so "on" does not claim a match that isn't there yet.

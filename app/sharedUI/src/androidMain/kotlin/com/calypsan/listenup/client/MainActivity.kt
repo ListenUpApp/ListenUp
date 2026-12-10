@@ -279,7 +279,7 @@ class MainActivity : ComponentActivity() {
             intent.removeExtra(EXTRA_RESUME_DOWNLOAD_BOOK_ID)
             lifecycleScope.launch {
                 logger.info { "download: resume from notification book=$bookId" }
-                get<DownloadManager>().downloadBook(BookId(bookId))
+                val _ = get<DownloadManager>().downloadBook(BookId(bookId))
             }
         }
 

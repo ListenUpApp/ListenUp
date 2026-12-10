@@ -104,7 +104,7 @@ private fun Picker(onFilesPicked: (List<File>) -> Unit) {
                 folderInput = element
                 onDispose { folderInput = null }
             }
-            onChange { event -> pickFrom(event.target as HTMLInputElement, onFilesPicked) }
+            onChange { event -> pickFrom(event.target, onFilesPicked) }
         })
         Input(type = InputType.File, attrs = {
             id("upl-files")
@@ -116,7 +116,7 @@ private fun Picker(onFilesPicked: (List<File>) -> Unit) {
                 fileInput = element
                 onDispose { fileInput = null }
             }
-            onChange { event -> pickFrom(event.target as HTMLInputElement, onFilesPicked) }
+            onChange { event -> pickFrom(event.target, onFilesPicked) }
         })
     }
 }

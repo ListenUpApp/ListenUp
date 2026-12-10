@@ -67,9 +67,7 @@ internal fun LibraryStatus(
             }
         }
 
-        else -> {
-            Unit
-        }
+        else -> {}
     }
 }
 
@@ -85,9 +83,7 @@ internal fun LibraryStripStatus(
     placement: String? = null,
 ) {
     when (strip) {
-        LibraryStatusStrip.Hidden -> {
-            Unit
-        }
+        LibraryStatusStrip.Hidden -> {}
 
         is LibraryStatusStrip.Scanning -> {
             val scan = strip.progress

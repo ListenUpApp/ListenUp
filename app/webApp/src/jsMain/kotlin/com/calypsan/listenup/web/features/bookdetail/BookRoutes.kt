@@ -275,9 +275,7 @@ private fun BookDetailRoute(
     val legacyTab = route.query[LEGACY_TAB_QUERY_KEY]
     LaunchedEffect(legacyTab) {
         when (legacyTab) {
-            null -> {
-                Unit
-            }
+            null -> {}
 
             "chapters" -> {
                 router.replace(
