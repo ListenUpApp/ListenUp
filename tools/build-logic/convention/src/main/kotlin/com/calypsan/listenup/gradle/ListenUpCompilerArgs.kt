@@ -17,6 +17,10 @@ package com.calypsan.listenup.gradle
  *    swallowed error). The checker itself is on by default since Kotlin 2.5.0 and
  *    covers `@MustUseReturnValues` scopes (the `AppResult` repository surface; see
  *    `AppResultSurfaceIsMustUseRule`).
+ *  - `-Xfull-value-classes` is deliberately ABSENT: with it on, Swift Export's generated
+ *    initializer for a value class (`BookId(value:)` from Swift) dereferences null and
+ *    crashes the app. Reproduced and confirmed on Kotlin 2.5.0 / Xcode 27.2; re-test
+ *    before adding it.
  *
  * ON EVERY KOTLIN BUMP, re-validate:
  *  1. `./gradlew :build-logic:convention:test` — `ReturnValueGuardCanaryTest` is the
@@ -33,7 +37,6 @@ val LISTENUP_FREE_COMPILER_ARGS: List<String> =
         "-Xname-based-destructuring=name-mismatch",
         "-Xcollection-literals",
         "-Xcompanion-blocks-and-extensions",
-        "-Xfull-value-classes",
         "-Xstrict-equality-for-structural-classes",
         "-Xexplicit-context-arguments",
         "-Xskip-prerelease-check",
