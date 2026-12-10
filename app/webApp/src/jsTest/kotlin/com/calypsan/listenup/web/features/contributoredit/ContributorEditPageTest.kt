@@ -457,7 +457,7 @@ class ContributorEditPageTest :
             listOf(
                 "Fold into Richard Bachman" to ContributorEditUiEvent.ConfirmMergeOnRename,
                 "Keep separate" to ContributorEditUiEvent.KeepSeparateOnRename,
-            ).forEach { (label, expected) ->
+            ).forEach { [label, expected] ->
                 val seen = mutableListOf<ContributorEditUiEvent>()
                 val host =
                     page(

@@ -191,7 +191,7 @@ private fun AnchoredPanel(
     // again after every pass. It is not placed again: the bar recomposes on every playback tick, and placing is
     // measuring. Placement happens on open, when the window scrolls or resizes, and when the panel's own box resizes.
     SideEffect {
-        node.element?.reopenInTopLayer()
+        val _ = node.element?.reopenInTopLayer()
     }
 }
 

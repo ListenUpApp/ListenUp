@@ -43,7 +43,7 @@ class SyncMetaTest :
                                 .map {
                                     async(Dispatchers.IO) {
                                         sql.transactionWithResult {
-                                            sql.substrateQueries.bumpRevision()
+                                            val _ = sql.substrateQueries.bumpRevision()
                                             sql.substrateQueries.readRevision().executeAsOne()
                                         }
                                     }

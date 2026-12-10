@@ -54,7 +54,7 @@ class PageMotionRouteTest :
         }
 
         test("Back to a large library restores the place and flies the cover into its tile") {
-            val (host, router, composition) =
+            val [host, router, composition] =
                 mountAt(
                     "/library",
                     openLibrary = fakeLibrary(contractLibrary(books = LIBRARY)),

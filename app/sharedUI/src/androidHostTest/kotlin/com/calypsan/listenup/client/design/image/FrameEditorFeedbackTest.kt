@@ -65,12 +65,13 @@ class FrameEditorFeedbackTest {
             }
         }
         repeat(40) { _ ->
-            compose
-                .onNodeWithContentDescription("Photo position")
-                .fetchSemanticsNode()
-                .config[SemanticsActions.CustomActions]
-                .first { it.label == "Show more of the top" }
-                .action()
+            val _ =
+                compose
+                    .onNodeWithContentDescription("Photo position")
+                    .fetchSemanticsNode()
+                    .config[SemanticsActions.CustomActions]
+                    .first { it.label == "Show more of the top" }
+                    .action()
             compose.waitForIdle()
         }
         haptics.ticks shouldBe 1

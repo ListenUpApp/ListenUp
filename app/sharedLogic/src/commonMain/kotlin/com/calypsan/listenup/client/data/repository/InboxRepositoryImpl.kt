@@ -62,7 +62,7 @@ internal class InboxRepositoryImpl(
             channel.call { service ->
                 service.releaseBooks(
                     LibraryId(libraryId),
-                    assignments.entries.associate { (bookId, targets) ->
+                    assignments.entries.associate { [bookId, targets] ->
                         BookId(bookId) to targets.map(::CollectionId)
                     },
                 )
@@ -109,7 +109,7 @@ internal class InboxRepositoryImpl(
             val now = currentEpochMilliseconds()
             transactionRunner.atomically {
                 collectionBookDao.tombstoneHeldRows(assignments.keys.toList(), now)
-                for ((bookId, targets) in assignments) {
+                for ([bookId, targets] in assignments) {
                     for (collectionId in targets) writeMembershipStub(collectionId, bookId, now)
                 }
                 systemMembership.reconcileLocally(assignments.keys, now)

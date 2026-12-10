@@ -177,7 +177,7 @@ class AppErrorStatusPagesTest :
                     ReadingOrderError.ChoiceUnavailable() to HttpStatusCode.BadRequest,
                     ReadingOrderError.InvalidInput() to HttpStatusCode.BadRequest,
                 )
-            cases.forEach { (error, status) -> error.toHttpStatus() shouldBe status }
+            cases.forEach { [error, status] -> error.toHttpStatus() shouldBe status }
         }
 
         test("InviteError.NotFound maps to 404 NotFound") {

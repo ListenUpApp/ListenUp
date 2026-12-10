@@ -146,7 +146,7 @@ internal class DrainReconciler(
      */
     suspend fun reconcileSentEntities(sentEntities: List<SentEntityRef>) {
         if (sentEntities.isEmpty()) return
-        for ((domainName, refs) in sentEntities.groupBy { it.domainName }) {
+        for ([domainName, refs] in sentEntities.groupBy { it.domainName }) {
             val handler = registry.lookup(domainName)
             if (handler == null) {
                 logger.debug {

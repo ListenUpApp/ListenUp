@@ -37,7 +37,7 @@ class PlayerSessionStartBoundTest :
 
         test("a book Swift never starts is Couldn't start once the start bound runs out, and Buffering until then") {
             runTest {
-                val (rig, _) = nativeRig()
+                val [rig, _] = nativeRig()
                 try {
                     rig.withBook("a")
                     runCurrent()
@@ -61,7 +61,7 @@ class PlayerSessionStartBoundTest :
 
         test("a start that reaches playing inside the bound is never failed by it") {
             runTest {
-                val (rig, engine) = nativeRig()
+                val [rig, engine] = nativeRig()
                 try {
                     rig.withBook("a")
                     runCurrent()
@@ -82,7 +82,7 @@ class PlayerSessionStartBoundTest :
         test("Play after a start that never settled prepares the book again and hands Swift a fresh load") {
             runTest {
                 val prepared = mutableListOf<Pair<BookId, PlaybackStart>>()
-                val (rig, engine) = nativeRig(prepared)
+                val [rig, engine] = nativeRig(prepared)
                 try {
                     rig.withBook("a")
                     runCurrent()
@@ -109,7 +109,7 @@ class PlayerSessionStartBoundTest :
         test("tapping the book again after a start that never settled reloads it, never resumes the stuck load") {
             runTest {
                 val prepared = mutableListOf<Pair<BookId, PlaybackStart>>()
-                val (rig, _) = nativeRig(prepared)
+                val [rig, _] = nativeRig(prepared)
                 try {
                     rig.withBook("a")
                     runCurrent()
@@ -152,7 +152,7 @@ class PlayerSessionStartBoundTest :
 
         test("a stall in the middle of a listen is left to the engine's own recovery, not failed as a start") {
             runTest {
-                val (rig, engine) = nativeRig()
+                val [rig, engine] = nativeRig()
                 try {
                     rig.withBook("a")
                     runCurrent()

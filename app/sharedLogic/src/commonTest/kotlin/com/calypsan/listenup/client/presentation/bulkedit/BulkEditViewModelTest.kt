@@ -98,11 +98,11 @@ class BulkEditViewModelTest :
         ): BulkEditViewModel {
             val byId = books.associateBy { it.id.value }
             val repo = mock<BookRepository>(MockMode.autoUnit)
-            everySuspend { repo.getBookDetail(any()) } calls { (id: String) -> byId[id] }
+            everySuspend { repo.getBookDetail(any()) } calls { [id: String] -> byId[id] }
 
             val edits = mock<BookEditRepository>(MockMode.autoUnit)
             val failure = AppResult.Failure(BookError.InvalidInput())
-            everySuspend { edits.updateBook(any(), any()) } calls { (id: BookId, _: Any?) ->
+            everySuspend { edits.updateBook(any(), any()) } calls { [id: BookId, _: Any?] ->
                 if (id == failOn) failure else AppResult.Success(Unit)
             }
             everySuspend { edits.setBookGenres(any(), any()) } returns AppResult.Success(Unit)

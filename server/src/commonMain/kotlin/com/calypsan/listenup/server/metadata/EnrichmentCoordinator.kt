@@ -208,7 +208,7 @@ internal class EnrichmentCoordinator(
             val cores = coreOutcomes.succeededValues()
             val coreFailures =
                 coreOutcomes
-                    .mapNotNull { (id, outcome) -> (outcome as? ProviderOutcome.Failed)?.let { id to it.failure } }
+                    .mapNotNull { [id, outcome] -> (outcome as? ProviderOutcome.Failed)?.let { id to it.failure } }
                     .toMap()
             if (!proceed(coreOutcomes.keys, cores)) {
                 return@coroutineScope ComposedOptions(
@@ -217,7 +217,7 @@ internal class EnrichmentCoordinator(
                     coreFailures = coreFailures,
                 )
             }
-            val (core, _) = mergeCore(cores)
+            val [core, _] = mergeCore(cores)
             val coverIdentity =
                 identity.copy(
                     title = core.title ?: identity.title,
@@ -283,7 +283,7 @@ internal class EnrichmentCoordinator(
         identity: BookIdentity,
         options: ComposedOptions,
     ): ComposedBook {
-        val (core, coreWinners) = mergeCore(options.cores)
+        val [core, coreWinners] = mergeCore(options.cores)
         val genreUnion = unionGenres(options.genres)
         return ComposedBook(
             asin = identity.asin,
@@ -421,7 +421,7 @@ internal class EnrichmentCoordinator(
         locale: MetadataLocale,
         deadline: Duration? = null,
     ): ComposedProfiles {
-        val keys = refs.groupBy { it.provider }.mapValues { (_, same) -> same.first().id }
+        val keys = refs.groupBy { it.provider }.mapValues { [_, same] -> same.first().id }
         val sources = registry.capable<ContributorSource>().filter { it.id.presentedAs().value in keys }
         val outcomes =
             fanOutOutcomes(
@@ -437,7 +437,7 @@ internal class EnrichmentCoordinator(
             asked = outcomes.keys,
             failures =
                 outcomes
-                    .mapNotNull { (id, outcome) -> (outcome as? ProviderOutcome.Failed)?.let { id to it.failure } }
+                    .mapNotNull { [id, outcome] -> (outcome as? ProviderOutcome.Failed)?.let { id to it.failure } }
                     .toMap(),
         )
     }
@@ -676,7 +676,7 @@ internal class EnrichmentCoordinator(
 
     /** The succeeded, non-empty values from an outcome map — failures and honest misses drop out. */
     private fun <T> Map<MetadataProviderId, ProviderOutcome<T>>.succeededValues(): Map<MetadataProviderId, T> =
-        mapNotNull { (id, outcome) -> if (outcome is ProviderOutcome.Value) id to outcome.value else null }.toMap()
+        mapNotNull { [id, outcome] -> if (outcome is ProviderOutcome.Value) id to outcome.value else null }.toMap()
 
     /** The provider's value if it succeeded with data, else `null` (honest miss or failure). */
     private fun <T> ProviderOutcome<T>.valueOrNull(): T? = if (this is ProviderOutcome.Value) value else null

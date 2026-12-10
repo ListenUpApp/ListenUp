@@ -241,7 +241,7 @@ JS export is opt-in (`@JsExport`) — never blanket-export. The macOS CI `Test (
 - **Conventional `type(scope):` for domain clarity.** When the change is in a clear domain, follow the gitmoji with a Conventional Commits prefix: `<gitmoji> <type>(<scope>): <subject>`. The repo has multiple domains — `server`, `shared`, `sharedUI`, `contract`, `androidApp`, `iosApp`, `webApp`, `desktopApp`, `ci`, `quality`, `docs` — and the scope makes it obvious at a glance which one a commit touches.
   - Examples: `📦 chore(server): include :server module in settings.gradle.kts` · `✨ feat(server): GET /healthz endpoint with Kotest contract test` · `🐛 fix(shared): re-enqueue position events on WAITING_FOR_SERVER` · `🚨 chore(quality): extend Detekt source.setFrom to :server` · `👷 ci(server): build and test :server module on every PR`.
   - Common types: `feat`, `fix`, `chore`, `refactor`, `test`, `docs`, `ci`, `perf`, `style`. Pick the one that matches the dominant intent.
-- **Bare gitmoji is fine for cross-cutting trivia** that doesn't belong to a single domain — formatting sweeps, dependency bumps, gitignore tweaks. Example: `🎨 spotless apply across repo`.
+- **Bare gitmoji is fine for cross-cutting trivia** that doesn't belong to a single domain — formatting sweeps, dependency bumps, gitignore tweaks. Example: `🎨 ktlint format across repo`.
 - **Subject line only.** No commit body, no description, no bullet lists of what changed. If a change is so large it needs a description, it is probably two changes.
 - **No AI or agent attributions.** Do not add `Co-Authored-By` or any generated-by footer for Claude, Gemini, Codex, or any other agent to commits or PRs. Commits stand on their own.
 
@@ -255,7 +255,7 @@ CI is organized into three stages — **Lint / Test / Build** — across a Linux
 
 | Stage / job | Lane | Local command |
 |---|---|---|
-| `Lint` (Kotlin) | Linux | `./gradlew spotlessCheck detekt --no-daemon`, then `bash tools/scripts/check-docker-debian-release.test.sh` and `bash tools/scripts/check-docker-debian-release.sh` — the server image's debian builders and distroless runtime must share a Debian release. |
+| `Lint` (Kotlin) | Linux | `./gradlew ktlintCheck detekt --no-daemon`, then `bash tools/scripts/check-docker-debian-release.test.sh` and `bash tools/scripts/check-docker-debian-release.sh` — the server image's debian builders and distroless runtime must share a Debian release. |
 | `Lint` (Swift) | Linux | `swiftlint lint` — run from `app/iosApp/` (`brew install swiftlint` — CI pins `ghcr.io/realm/swiftlint:0.65.1`; match that version locally if results differ). †iOS |
 | `Test (JVM)` | Linux | `./gradlew :app:sharedUI:verifyStrings :app:sharedUI:verifyLicenses :app:sharedUI:verifySwiftStringKeys :app:sharedLogic:compileCommonMainKotlinMetadata :contract:compileKotlinJs :app:sharedLogic:compileKotlinJs :contract:jvmTest :app:sharedLogic:jvmTest :app:sharedLogic:testAndroidHostTest :server:konsistTest :server:jvmTest :app:sharedUI:testAndroidHostTest :tools:rpc-guard-ksp:test :build-logic:convention:test :build-logic:detekt-rules:test --no-daemon` — combined local equivalent of CI's parallel `test-jvm-client`, `test-jvm-sharedui`, `test-jvm-sharedlogic-android`, and 3-shard `test-jvm-server` jobs (localization + license drift gates, web seam check, and the full JVM test set, including server Konsist and the guards' own suites), then `git status --porcelain --untracked-files=all` must print nothing — the build regenerates tracked artifacts (Room schemas, strings, licences) in place, and CI fails if any differ from what is committed or if the build created a new file. |
 | `Test (web browser)` | Linux | `./gradlew :app:webApp:verifyWebLicences :app:webApp:webKotest :app:webApp:webBundle --no-daemon` — needs `pnpm install --frozen-lockfile` and `pnpm exec playwright install chromium` run in `app/webApp/web` first. `webBundle` builds and boot-checks the production bundle the server image ships. |
@@ -280,7 +280,7 @@ CI is organized into three stages — **Lint / Test / Build** — across a Linux
 Rules:
 
 - Every applicable command above must pass before `git push` (iOS gates skipped only when off a Mac).
-- `spotlessApply` is the automatic fixer for Kotlin formatting failures — run it, review the diff, commit as a `🎨` cleanup. `swiftlint --fix` is the Swift equivalent.
+- `ktlintFormat` is the automatic fixer for Kotlin formatting failures — run it, review the diff, commit as a `🎨` cleanup. `swiftlint --fix` is the Swift equivalent.
 - If `Build (Android)` fails remotely after going green in W7 Phase A, treat it as a regression and fix it before continuing.
 - `gradle/actions/setup-gradle` is pinned by commit SHA in `ci.yml`, which was the stated precondition for running the workflow under act. Nobody has re-tested act since; until someone does, the direct-Gradle equivalents in the table above remain the gate.
 

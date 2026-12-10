@@ -190,8 +190,6 @@ private fun SlotContent(
             SlotSkeleton()
         }
 
-        HomeSlot.Absent -> {
-            Unit
-        }
+        HomeSlot.Absent -> {}
     }
 }

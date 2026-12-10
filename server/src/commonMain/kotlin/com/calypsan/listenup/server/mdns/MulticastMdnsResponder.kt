@@ -122,7 +122,7 @@ class MulticastMdnsResponder(
                 val goodbye = sockets.map { it to DnsCodec.encodeResponse(service, it.ipv4, ttlSeconds = 0) }
                 jobs.forEach { it.cancel() }
                 jobs.clear()
-                goodbye.forEach { (socket, payload) -> socket.send(payload) }
+                goodbye.forEach { [socket, payload] -> socket.send(payload) }
                 sockets.forEach { it.leaveAndClose() }
                 sockets.clear()
                 log.info { "mDNS advertisement stopped" }

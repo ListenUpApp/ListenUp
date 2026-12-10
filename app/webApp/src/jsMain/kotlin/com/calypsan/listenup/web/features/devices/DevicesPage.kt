@@ -100,7 +100,9 @@ fun DevicesPage(
                             onClick = { confirming = true },
                             enabled = !state.signingOutOthers,
                         ) {
-                            Text(if (state.signingOutOthers) "Signing out other devices…" else "Sign out all other devices")
+                            Text(
+                                if (state.signingOutOthers) "Signing out other devices…" else "Sign out all other devices",
+                            )
                         }
                     }
                 }

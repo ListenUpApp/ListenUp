@@ -318,7 +318,7 @@ class Mp3ParserTest :
                 }
             val result = Mp3Parser().parse(ByteArraySeekableSource(bytes))
             result.shouldBeInstanceOf<AppResult.Success<EmbeddedAudioMetadata>>()
-            val a = (result as AppResult.Success).data.audioStream
+            val a = result.data.audioStream
             // mpegFrameHeader encodes channel mode 0b00 (stereo) → 2 channels
             a?.codec shouldBe "mp3"
             a?.bitrate shouldBe 64_000

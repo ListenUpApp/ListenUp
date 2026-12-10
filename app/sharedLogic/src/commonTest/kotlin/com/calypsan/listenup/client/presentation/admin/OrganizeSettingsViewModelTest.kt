@@ -71,7 +71,7 @@ class OrganizeSettingsViewModelTest :
 
         test("a sweep with nothing to do reports it and opens no dialog") {
             runTest {
-                val (viewModel, _) = viewModelOver(emptyPreview())
+                val [viewModel, _] = viewModelOver(emptyPreview())
                 advanceUntilIdle()
 
                 viewModel.events.test {
@@ -90,7 +90,7 @@ class OrganizeSettingsViewModelTest :
 
         test("a sweep with real work still opens the consent dialog") {
             runTest {
-                val (viewModel, _) = viewModelOver(previewWithWork())
+                val [viewModel, _] = viewModelOver(previewWithWork())
                 advanceUntilIdle()
 
                 viewModel.organize()
@@ -134,7 +134,7 @@ class OrganizeSettingsViewModelTest :
 
         test("retry once loaded keeps the edited rules and loads nothing") {
             runTest {
-                val (viewModel, repo) = viewModelOver(emptyPreview())
+                val [viewModel, repo] = viewModelOver(emptyPreview())
                 advanceUntilIdle()
                 viewModel.setPreset(OrganizePreset.entries.last())
                 val edited = viewModel.state.value

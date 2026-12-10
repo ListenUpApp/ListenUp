@@ -644,7 +644,7 @@ class WorldEventRepository(
         ctx: WriteContext,
         revision: Long? = null,
     ): WorldEventChange {
-        val (saved, event) = upsertEventInOpenTransaction(after, ctx.suppressed, revision = revision)
+        val [saved, event] = upsertEventInOpenTransaction(after, ctx.suppressed, revision = revision)
         if (!ctx.suppressed) captureAfterCommit(ctx.capture, event)
         return history.record(
             eventId = saved.id,

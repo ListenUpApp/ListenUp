@@ -41,7 +41,7 @@ internal fun decodeJpeg(
 
         allocateCoefficients(frame)
         for (scan in segments.scans) {
-            val _ = decodeScan(bytes, segments, scan) ?: return null
+            if (decodeScan(bytes, segments, scan) == null) return null
         }
         reconstruct(segments, reduction)
     } catch (_: Exception) {
@@ -94,7 +94,7 @@ private fun decodeScan(
             sinceRestart++
 
             if (singleComponent) {
-                val _ =
+                val decoded =
                     decodeBlock(
                         reader = reader,
                         segments = segments,
@@ -102,9 +102,10 @@ private fun decodeScan(
                         component = components[0],
                         blockRow = row,
                         blockColumn = column,
-                    ) ?: return null
+                    )
+                if (decoded == null) return null
             } else {
-                val _ =
+                val decoded =
                     decodeMcu(
                         reader = reader,
                         segments = segments,
@@ -112,7 +113,8 @@ private fun decodeScan(
                         components = components,
                         mcuRow = row,
                         mcuColumn = column,
-                    ) ?: return null
+                    )
+                if (decoded == null) return null
             }
         }
     }
@@ -137,7 +139,7 @@ private fun decodeMcu(
             for (h in 0 until component.horizontalSampling) {
                 val blockRow = mcuRow * component.verticalSampling + v
                 val blockColumn = mcuColumn * component.horizontalSampling + h
-                val _ =
+                val decoded =
                     decodeBlock(
                         reader = reader,
                         segments = segments,
@@ -145,7 +147,8 @@ private fun decodeMcu(
                         component = component,
                         blockRow = blockRow,
                         blockColumn = blockColumn,
-                    ) ?: return null
+                    )
+                if (decoded == null) return null
             }
         }
     }

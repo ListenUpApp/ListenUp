@@ -176,7 +176,7 @@ open class UpdateBookUseCase internal constructor(
             current.contributors
                 .flatMap { editable ->
                     editable.roles.map { role -> editable to role }
-                }.mapIndexed { index, (editable, role) ->
+                }.mapIndexed { index, [editable, role] ->
                     BookContributorInput(
                         id = editable.id?.let { ContributorId(it) },
                         name = editable.name,

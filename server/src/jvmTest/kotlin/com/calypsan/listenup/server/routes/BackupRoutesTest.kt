@@ -56,7 +56,7 @@ class BackupRoutesTest :
                     useIsolatedTestConfig(homeDir = homeDir.toString())
                     application { module() }
                     val client = createClient { install(ContentNegotiation) { json(contractJson) } }
-                    val (token, _) = setupRoot()
+                    val [token, _] = setupRoot()
 
                     // Place a real backup archive in the server's backups dir using a fixture that
                     // shares the same homeDir so BackupPaths.archiveFor resolves it correctly.
@@ -105,7 +105,7 @@ class BackupRoutesTest :
                     useIsolatedTestConfig(homeDir = homeDir.toString())
                     application { module() }
                     val client = createClient { install(ContentNegotiation) { json(contractJson) } }
-                    val (token, _) = setupRoot()
+                    val [token, _] = setupRoot()
 
                     val response =
                         client.get("/api/v1/admin/backups/backup-nonexistent/download") {
@@ -132,7 +132,7 @@ class BackupRoutesTest :
                     useIsolatedTestConfig(homeDir = homeDir.toString())
                     application { module() }
                     val client = createClient { install(ContentNegotiation) { json(contractJson) } }
-                    val (token, _) = setupRoot()
+                    val [token, _] = setupRoot()
 
                     // Build a valid archive in a separate temp home so it's "foreign" to the server.
                     val zipBytes: ByteArray
@@ -200,7 +200,7 @@ class BackupRoutesTest :
                     useIsolatedTestConfig(homeDir = homeDir.toString())
                     application { module() }
                     val client = createClient { install(ContentNegotiation) { json(contractJson) } }
-                    val (token, _) = setupRoot()
+                    val [token, _] = setupRoot()
 
                     val uploadResponse =
                         client.post("/api/v1/admin/backups/upload") {
@@ -237,7 +237,7 @@ class BackupRoutesTest :
                     useIsolatedTestConfig(homeDir = homeDir.toString())
                     application { module() }
                     val client = createClient { install(ContentNegotiation) { json(contractJson) } }
-                    val (_, memberToken) = setupRootAndRegisterMember()
+                    val [_, memberToken] = setupRootAndRegisterMember()
 
                     val response =
                         client.get("/api/v1/admin/backups/backup-any-id/download") {
@@ -265,7 +265,7 @@ class BackupRoutesTest :
                     useIsolatedTestConfig(homeDir = homeDir.toString())
                     application { module() }
                     val client = createClient { install(ContentNegotiation) { json(contractJson) } }
-                    val (token, _) = setupRoot()
+                    val [token, _] = setupRoot()
 
                     // 51 MiB of zeros — exceeds Ktor's default 50 MiB cap but well within
                     // MAX_BACKUP_RESTORE_BYTES (5 GiB). Content is intentionally invalid (not a
@@ -311,7 +311,7 @@ class BackupRoutesTest :
                     useIsolatedTestConfig(homeDir = homeDir.toString())
                     application { module() }
                     val client = createClient { install(ContentNegotiation) { json(contractJson) } }
-                    val (_, memberToken) = setupRootAndRegisterMember()
+                    val [_, memberToken] = setupRootAndRegisterMember()
 
                     val response =
                         client.post("/api/v1/admin/backups/upload") {
@@ -356,7 +356,7 @@ private suspend fun ApplicationTestBuilder.setupRoot(): Pair<String, String> {
  * (rootToken, memberToken). The OPEN registration policy makes the second user ACTIVE immediately.
  */
 private suspend fun ApplicationTestBuilder.setupRootAndRegisterMember(): Pair<String, String> {
-    val (rootToken, _) = setupRoot()
+    val [rootToken, _] = setupRoot()
     val memberSession =
         publicAuthService()
             .register(RegisterRequest("member@x", "x".repeat(8), "Member"))

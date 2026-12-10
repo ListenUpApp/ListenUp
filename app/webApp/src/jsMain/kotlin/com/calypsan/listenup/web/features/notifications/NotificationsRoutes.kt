@@ -53,9 +53,7 @@ internal fun NotificationsRoute(
                     router.navigate(Routes.profile(action.userId))
                 }
 
-                else -> {
-                    Unit
-                }
+                else -> {}
             }
         },
     )

@@ -39,7 +39,7 @@ class AnalyzerOverdriveChaptersTest :
         fun markers(vararg entries: Pair<String, String>) =
             buildString {
                 append("<Markers>")
-                entries.forEach { (n, t) -> append("<Marker><Name>$n</Name><Time>$t</Time></Marker>") }
+                entries.forEach { [n, t] -> append("<Marker><Name>$n</Name><Time>$t</Time></Marker>") }
                 append("</Markers>")
             }
 

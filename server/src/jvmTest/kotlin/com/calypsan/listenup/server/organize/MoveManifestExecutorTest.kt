@@ -554,28 +554,30 @@ private fun seedCollectionMembership(
     bookId: String,
 ) {
     sql.transaction {
-        sql.collectionsQueries.insert(
-            id = collectionId,
-            library_id = "test-library",
-            owner_id = ownerId,
-            name = "Test Collection",
-            type = "CUSTOM",
-            created_at = 1L,
-            updated_at = 1L,
-            revision = 0L,
-            deleted_at = null,
-            client_op_id = null,
-        )
-        sql.collectionBooksQueries.insert(
-            id = "$collectionId:$bookId",
-            collection_id = collectionId,
-            book_id = bookId,
-            created_at = 1L,
-            updated_at = 1L,
-            revision = 0L,
-            deleted_at = null,
-            client_op_id = null,
-        )
+        val _ =
+            sql.collectionsQueries.insert(
+                id = collectionId,
+                library_id = "test-library",
+                owner_id = ownerId,
+                name = "Test Collection",
+                type = "CUSTOM",
+                created_at = 1L,
+                updated_at = 1L,
+                revision = 0L,
+                deleted_at = null,
+                client_op_id = null,
+            )
+        val _ =
+            sql.collectionBooksQueries.insert(
+                id = "$collectionId:$bookId",
+                collection_id = collectionId,
+                book_id = bookId,
+                created_at = 1L,
+                updated_at = 1L,
+                revision = 0L,
+                deleted_at = null,
+                client_op_id = null,
+            )
     }
 }
 
@@ -585,49 +587,51 @@ private fun seedPlaybackPosition(
     bookId: String,
 ) {
     sql.transaction {
-        sql.playbackPositionsQueries.insert(
-            id = "$userId:$bookId",
-            user_id = userId,
-            book_id = bookId,
-            position_ms = 42_000L,
-            last_played_at = 1L,
-            finished = 0L,
-            playback_speed = 1.0,
-            volume_boost_db = 0.0,
-            measured_gain_db = null,
-            finished_at = null,
-            has_custom_speed = 0L,
-            has_custom_boost = 0L,
-            current_chapter_id = null,
-            revision = 0L,
-            created_at = 1L,
-            updated_at = 1L,
-            deleted_at = null,
-            client_op_id = null,
-        )
+        val _ =
+            sql.playbackPositionsQueries.insert(
+                id = "$userId:$bookId",
+                user_id = userId,
+                book_id = bookId,
+                position_ms = 42_000L,
+                last_played_at = 1L,
+                finished = 0L,
+                playback_speed = 1.0,
+                volume_boost_db = 0.0,
+                measured_gain_db = null,
+                finished_at = null,
+                has_custom_speed = 0L,
+                has_custom_boost = 0L,
+                current_chapter_id = null,
+                revision = 0L,
+                created_at = 1L,
+                updated_at = 1L,
+                deleted_at = null,
+                client_op_id = null,
+            )
     }
 }
 
 /** Seeds the `contributors`/`book_series` catalogue rows the junction-row FKs require. */
 private fun seedCatalog(sql: ListenUpDatabase) {
     sql.transaction {
-        sql.contributorsQueries.insert(
-            id = "c1",
-            normalized_name = "brandon sanderson",
-            name = "Brandon Sanderson",
-            sort_name = null,
-            revision = 0L,
-            created_at = 0L,
-            updated_at = 0L,
-            deleted_at = null,
-            client_op_id = null,
-            asin = null,
-            description = null,
-            image_path = null,
-            birth_date = null,
-            death_date = null,
-            website = null,
-        )
+        val _ =
+            sql.contributorsQueries.insert(
+                id = "c1",
+                normalized_name = "brandon sanderson",
+                name = "Brandon Sanderson",
+                sort_name = null,
+                revision = 0L,
+                created_at = 0L,
+                updated_at = 0L,
+                deleted_at = null,
+                client_op_id = null,
+                asin = null,
+                description = null,
+                image_path = null,
+                birth_date = null,
+                death_date = null,
+                website = null,
+            )
     }
 }
 

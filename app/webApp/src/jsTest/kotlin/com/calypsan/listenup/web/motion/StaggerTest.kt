@@ -54,7 +54,7 @@ class StaggerTest :
             val delays = staggerDelays(28)
 
             delays.last() shouldBeLessThanOrEqual 200.0
-            delays.zipWithNext().all { (a, b) -> b > a } shouldBe true
+            delays.zipWithNext().all { [a, b] -> b > a } shouldBe true
         }
 
         test("only the items on screen stagger") {

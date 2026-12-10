@@ -13,7 +13,7 @@ import androidx.compose.ui.text.TextLayoutResult
 internal fun SemanticsNodeInteraction.lineCentresPx(): List<Float> {
     val node = fetchSemanticsNode()
     val layouts = mutableListOf<TextLayoutResult>()
-    node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+    val _ = node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
     val layout = layouts.single()
     val left = node.positionInRoot.x
     return (0 until layout.lineCount).map { line -> left + (layout.getLineLeft(line) + layout.getLineRight(line)) / 2f }

@@ -32,7 +32,7 @@ class IosKoinGraphTest :
             startIosGraph()
             try {
                 val unresolved =
-                    swiftViewModelAccessors.mapNotNull { (name, accessor) ->
+                    swiftViewModelAccessors.mapNotNull { [name, accessor] ->
                         runCatching { accessor() }
                             .onSuccess(KoinHelper::closeViewModel)
                             .exceptionOrNull()

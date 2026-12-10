@@ -51,7 +51,7 @@ class HardcoverTokenRejectionTest :
             withSqlDatabase {
                 sql.seedTestUser("u1")
                 val refreshes = AtomicInteger()
-                val (tokens, store) = rig(sql, HttpStatusCode.OK, ROTATED, refreshes)
+                val [tokens, store] = rig(sql, HttpStatusCode.OK, ROTATED, refreshes)
                 runTest {
                     store.save("u1", HardcoverMe(42, "reader"), HardcoverTokens("hc_at_1", "hc_rt_1", 604_800, HARDCOVER_SCOPES))
                     tokens.refreshAfterRejection("u1", "hc_at_1") shouldBe TokenLookup.Valid("hc_at_2")
@@ -64,7 +64,7 @@ class HardcoverTokenRejectionTest :
         test("a refused refresh breaks the connection as REVOKED") {
             withSqlDatabase {
                 sql.seedTestUser("u1")
-                val (tokens, store) = rig(sql, HttpStatusCode.BadRequest, """{"error":"invalid_grant"}""", AtomicInteger())
+                val [tokens, store] = rig(sql, HttpStatusCode.BadRequest, """{"error":"invalid_grant"}""", AtomicInteger())
                 runTest {
                     store.save("u1", HardcoverMe(42, "reader"), HardcoverTokens("hc_at_1", "hc_rt_1", 604_800, HARDCOVER_SCOPES))
                     tokens.refreshAfterRejection("u1", "hc_at_1") shouldBe TokenLookup.Broken(HardcoverBrokenReason.REVOKED)
@@ -76,7 +76,7 @@ class HardcoverTokenRejectionTest :
         test("an unreachable Hardcover leaves a rejected token unusable, not falsely valid") {
             withSqlDatabase {
                 sql.seedTestUser("u1")
-                val (tokens, store) = rig(sql, HttpStatusCode.ServiceUnavailable, "{}", AtomicInteger())
+                val [tokens, store] = rig(sql, HttpStatusCode.ServiceUnavailable, "{}", AtomicInteger())
                 runTest {
                     store.save("u1", HardcoverMe(42, "reader"), HardcoverTokens("hc_at_1", "hc_rt_1", 604_800, HARDCOVER_SCOPES))
                     tokens.refreshAfterRejection("u1", "hc_at_1") shouldBe TokenLookup.Unavailable

@@ -1,13 +1,11 @@
 package com.calypsan.listenup.domain.embeddedmeta
 
+import com.calypsan.listenup.api.contractJson
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
-import kotlinx.serialization.json.Json
 
 class AudioTagsRoundTripTest :
     FunSpec({
-        val json = Json {}
-
         test("AudioTags with all fields round-trips") {
             val tags =
                 AudioTags(
@@ -27,17 +25,17 @@ class AudioTagsRoundTripTest :
                     discNumber = 1,
                     custom = mapOf("MOOD" to "Epic"),
                 )
-            val encoded = json.encodeToString(AudioTags.serializer(), tags)
-            val decoded = json.decodeFromString(AudioTags.serializer(), encoded)
+            val encoded = contractJson.encodeToString(AudioTags.serializer(), tags)
+            val decoded = contractJson.decodeFromString(AudioTags.serializer(), encoded)
             decoded shouldBe tags
         }
 
         test("Chapter round-trips") {
             val chapter = Chapter(index = 1, title = "Prologue", startMs = 0, endMs = 12_345)
             val decoded =
-                json.decodeFromString(
+                contractJson.decodeFromString(
                     Chapter.serializer(),
-                    json.encodeToString(Chapter.serializer(), chapter),
+                    contractJson.encodeToString(Chapter.serializer(), chapter),
                 )
             decoded shouldBe chapter
         }
@@ -54,9 +52,9 @@ class AudioTagsRoundTripTest :
                 )
             sources.forEach { source ->
                 val decoded =
-                    json.decodeFromString(
+                    contractJson.decodeFromString(
                         ChapterSource.serializer(),
-                        json.encodeToString(ChapterSource.serializer(), source),
+                        contractJson.encodeToString(ChapterSource.serializer(), source),
                     )
                 decoded shouldBe source
             }

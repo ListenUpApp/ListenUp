@@ -384,9 +384,7 @@ private fun CardCover(
                     }) { Icon(WebIcon.Check, size = DONE_ICON) }
                 }
 
-                else -> {
-                    Unit
-                }
+                else -> {}
             }
             RestrictedMarker(book.id.value, shifted = selecting)
         },

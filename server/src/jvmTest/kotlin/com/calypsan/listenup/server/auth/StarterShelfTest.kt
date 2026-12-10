@@ -55,7 +55,7 @@ class StarterShelfTest :
         }
 
         test("register creates a To Read shelf for the new member") {
-            val (authSvc, shelfRepo) = newComponents()
+            val [authSvc, shelfRepo] = newComponents()
             runTest {
                 // First user must be the root (setup), then we register a normal user.
                 val rootResult = authSvc.setupRoot(RegisterRequest("root@x", "x".repeat(8), "Root"))
@@ -76,7 +76,7 @@ class StarterShelfTest :
         }
 
         test("setupRoot creates a To Read shelf for the root user") {
-            val (authSvc, shelfRepo) = newComponents()
+            val [authSvc, shelfRepo] = newComponents()
             runTest {
                 val rootResult = authSvc.setupRoot(RegisterRequest("root@x", "x".repeat(8), "Root"))
                 val rootSession = (rootResult as AppResult.Success).data

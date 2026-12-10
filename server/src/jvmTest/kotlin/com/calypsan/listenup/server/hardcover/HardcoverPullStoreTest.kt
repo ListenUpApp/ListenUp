@@ -61,7 +61,7 @@ private fun book(
     bookId: String,
     vararg reads: Pair<Long, Long>,
     newLink: HardcoverMatch? = null,
-) = PulledBook(bookId, reads.map { (id, at) -> PulledRead(id, at) }, newLink)
+) = PulledBook(bookId, reads.map { [id, at] -> PulledRead(id, at) }, newLink)
 
 /** The pull's persistence: one transaction per page, idempotent rows, and deletions only of pulled rows. */
 class HardcoverPullStoreTest :

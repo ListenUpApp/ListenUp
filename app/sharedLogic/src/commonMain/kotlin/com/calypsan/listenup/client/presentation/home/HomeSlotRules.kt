@@ -142,7 +142,7 @@ internal fun justFinishedBookId(
 ): String? =
     positions
         .mapNotNull { position -> finishOf(position)?.let { finishedAt -> position to finishedAt } }
-        .filter { (position, finishedAt) ->
+        .filter { [position, finishedAt] ->
             position.bookId !in heldBookIds &&
                 nowMs - finishedAt <= JUST_FINISHED_WINDOW_MS &&
                 (position.finishedCardDismissedAtMs ?: Long.MIN_VALUE) < finishedAt &&
@@ -153,8 +153,8 @@ internal fun justFinishedBookId(
                     positions = positions,
                     freshLoad = freshLoad,
                 )
-        }.map { (position, finishedAt) -> position.bookId to finishedAt }
-        .maxByOrNull { (_, finishedAt) -> finishedAt }
+        }.map { [position, finishedAt] -> position.bookId to finishedAt }
+        .maxByOrNull { [_, finishedAt] -> finishedAt }
         ?.first
 
 /** When [position]'s book was finished, or null when it is not finished. */
@@ -222,7 +222,7 @@ internal fun everythingInProgressOf(
     loaded: LoadedKey,
 ): List<ContinueListeningItem> {
     val loadedId = (loaded as? LoadedKey.Loaded)?.bookId ?: return continueListening
-    val (front, rest) = continueListening.partition { it.bookId == loadedId }
+    val [front, rest] = continueListening.partition { it.bookId == loadedId }
     return front + rest
 }
 

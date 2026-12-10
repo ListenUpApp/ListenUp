@@ -17,7 +17,7 @@ class ShippedMigrationChecksumTest :
 
             val bundled = MigrationCatalog.all.associate { it.version to it }
             val drifted =
-                manifest.mapNotNull { (version, shippedChecksum) ->
+                manifest.mapNotNull { [version, shippedChecksum] ->
                     val migration = bundled[version]
                     when {
                         migration == null -> {
@@ -42,7 +42,7 @@ class ShippedMigrationChecksumTest :
         // A pin that relies on someone remembering to append it is no pin: V92, V93 and V96 shipped
         // unpinned. Requiring every bundled migration makes a new migration's PR carry its own line.
         test("every bundled migration is pinned") {
-            val pinned = shippedManifest().map { (version, _) -> version }.toSet()
+            val pinned = shippedManifest().map { [version, _] -> version }.toSet()
 
             MigrationCatalog.all
                 .filterNot { it.version in pinned }
@@ -58,5 +58,5 @@ private fun shippedManifest(): List<Pair<Int, String>> =
         .lineSequence()
         .map(String::trim)
         .filter { it.isNotEmpty() && !it.startsWith("#") }
-        .map { line -> line.split(' ').let { (version, checksum) -> version.toInt() to checksum } }
+        .map { line -> line.split(' ').let { [version, checksum] -> version.toInt() to checksum } }
         .toList()

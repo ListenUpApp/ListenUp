@@ -16,7 +16,7 @@ import java.util.zip.ZipInputStream
 private fun writeArchive(entries: List<Triple<String, ZipMethod, ByteArray>>): ByteArray {
     val out = Buffer()
     ZipWriter(out).use { zw ->
-        for ((name, method, content) in entries) {
+        for ([name, method, content] in entries) {
             zw.putEntry(name, method).buffered().use { it.write(Buffer().apply { write(content) }, content.size.toLong()) }
         }
     }
@@ -53,7 +53,7 @@ class ZipWriterTest :
                     Triple("covers/book-1/cover.jpg", ZipMethod.DEFLATE, ByteArray(5000) { (it * 13).toByte() }),
                 )
             val read = readWithJdk(writeArchive(entries))
-            for ((name, _, content) in entries) read[name] shouldBe content
+            for ([name, _, content] in entries) read[name] shouldBe content
             read.size shouldBe entries.size
         }
 
@@ -67,7 +67,7 @@ class ZipWriterTest :
             val path = writeTempArchive(entries)
             try {
                 ZipFile(File(path.toString())).use { zf ->
-                    for ((name, _, content) in entries) {
+                    for ([name, _, content] in entries) {
                         val entry = zf.getEntry(name) ?: error("missing entry $name")
                         zf.getInputStream(entry).use { it.readBytes() } shouldBe content
                     }

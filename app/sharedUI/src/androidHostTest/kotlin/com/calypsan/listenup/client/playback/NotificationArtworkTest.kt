@@ -25,8 +25,8 @@ class NotificationArtworkTest :
                 Triple(513, 100, 512) to 2,
             )
 
-        cases.forEach { (input, expected) ->
-            val (width, height, cap) = input
+        cases.forEach { [input, expected] ->
+            val [width, height, cap] = input
             test("a ${width}x$height image capped at $cap samples by $expected") {
                 computeInSampleSize(width, height, cap) shouldBe expected
             }

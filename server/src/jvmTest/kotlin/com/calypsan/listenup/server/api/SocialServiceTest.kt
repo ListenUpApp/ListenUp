@@ -35,6 +35,7 @@ import com.calypsan.listenup.server.testing.makeBookAccessible
 import com.calypsan.listenup.server.testing.seedTestBook
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
 import com.calypsan.listenup.server.testing.seedTestUser
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import app.cash.sqldelight.db.SqlDriver
 import io.kotest.core.spec.style.FunSpec
@@ -116,7 +117,7 @@ class SocialServiceTest :
             // A test that pins "now" shares it with the reconciler, which dates no sitting after it; one that
             // does not is not about time, and its fixtures are in the past by the real clock.
             val reconciler = SittingReconciler(db = sql, sittings = sittings, bus = bus, clock = pinned ?: Clock.System)
-            SittingsBackfill(db = sql, reconciler = reconciler).run()
+            val _ = SittingsBackfill(db = sql, reconciler = reconciler).run()
             return SocialServiceImpl(
                 activeSessions = ActiveSessionRepository(db = sql, bus = ChangeBus()),
                 bookAccessPolicy = BookAccessPolicy(sql, driver),
@@ -137,7 +138,7 @@ class SocialServiceTest :
             bookId: String,
             totalDuration: Long,
         ) {
-            sql.booksQueries.updateTotalDuration(total_duration = totalDuration, id = bookId)
+            val _ = sql.booksQueries.updateTotalDuration(total_duration = totalDuration, id = bookId)
         }
 
         /** Inserts a playback position row directly (in-progress unless [finished]). */
@@ -149,26 +150,27 @@ class SocialServiceTest :
             finished: Boolean = false,
             deletedAt: Long? = null,
         ) {
-            playbackPositionsQueries.insert(
-                id = "$userId-$bookId",
-                user_id = userId,
-                book_id = bookId,
-                position_ms = positionMs,
-                last_played_at = lastPlayedAt,
-                finished = if (finished) 1L else 0L,
-                playback_speed = 1.0,
-                volume_boost_db = 0.0,
-                measured_gain_db = null,
-                finished_at = null,
-                has_custom_speed = 0L,
-                has_custom_boost = 0L,
-                current_chapter_id = null,
-                revision = 0L,
-                created_at = 1L,
-                updated_at = 1L,
-                deleted_at = deletedAt,
-                client_op_id = null,
-            )
+            val _ =
+                playbackPositionsQueries.insert(
+                    id = "$userId-$bookId",
+                    user_id = userId,
+                    book_id = bookId,
+                    position_ms = positionMs,
+                    last_played_at = lastPlayedAt,
+                    finished = if (finished) 1L else 0L,
+                    playback_speed = 1.0,
+                    volume_boost_db = 0.0,
+                    measured_gain_db = null,
+                    finished_at = null,
+                    has_custom_speed = 0L,
+                    has_custom_boost = 0L,
+                    current_chapter_id = null,
+                    revision = 0L,
+                    created_at = 1L,
+                    updated_at = 1L,
+                    deleted_at = deletedAt,
+                    client_op_id = null,
+                )
         }
 
         /**
@@ -183,23 +185,24 @@ class SocialServiceTest :
             durationMs: Long = 2 * 60_000L,
             deletedAt: Long? = null,
         ) {
-            listeningEventsQueries.insert(
-                id = "$userId-$bookId-$endedAt",
-                user_id = userId,
-                book_id = bookId,
-                start_position_ms = 0L,
-                end_position_ms = durationMs,
-                started_at = endedAt - durationMs,
-                ended_at = endedAt,
-                playback_speed = 1.0,
-                tz = "UTC",
-                device_label = null,
-                revision = 0L,
-                created_at = endedAt,
-                updated_at = endedAt,
-                deleted_at = deletedAt,
-                client_op_id = null,
-            )
+            val _ =
+                listeningEventsQueries.insert(
+                    id = "$userId-$bookId-$endedAt",
+                    user_id = userId,
+                    book_id = bookId,
+                    start_position_ms = 0L,
+                    end_position_ms = durationMs,
+                    started_at = endedAt - durationMs,
+                    ended_at = endedAt,
+                    playback_speed = 1.0,
+                    tz = "UTC",
+                    device_label = null,
+                    revision = 0L,
+                    created_at = endedAt,
+                    updated_at = endedAt,
+                    deleted_at = deletedAt,
+                    client_op_id = null,
+                )
         }
 
         /** Inserts a live `active_sessions` presence row with an explicit [startedAt] (ordering fixture). */
@@ -209,14 +212,15 @@ class SocialServiceTest :
             startedAt: Long,
             updatedAt: Long = startedAt,
         ) {
-            activeSessionsQueries.insert(
-                session_id = "$userId-$bookId-session",
-                user_id = userId,
-                book_id = bookId,
-                started_at = startedAt,
-                created_at = startedAt,
-                updated_at = updatedAt,
-            )
+            val _ =
+                activeSessionsQueries.insert(
+                    session_id = "$userId-$bookId-session",
+                    user_id = userId,
+                    book_id = bookId,
+                    started_at = startedAt,
+                    created_at = startedAt,
+                    updated_at = updatedAt,
+                )
         }
 
         /** Appends a `book_reads` completion row directly (newest-first ordering is by [finishedAt]). */
@@ -227,14 +231,15 @@ class SocialServiceTest :
             finishedAt: Long,
             source: String = "playback",
         ) {
-            bookReadsQueries.insert(
-                id = id,
-                user_id = userId,
-                book_id = bookId,
-                finished_at = finishedAt,
-                source = source,
-                created_at = finishedAt,
-            )
+            val _ =
+                bookReadsQueries.insert(
+                    id = id,
+                    user_id = userId,
+                    book_id = bookId,
+                    finished_at = finishedAt,
+                    source = source,
+                    created_at = finishedAt,
+                )
         }
 
         fun <T> AppResult<T>.value(): T {
@@ -248,32 +253,33 @@ class SocialServiceTest :
             displayName: String = "Display $userId",
             avatarType: String = "auto",
         ) {
-            publicProfilesQueries.insert(
-                id = userId,
-                display_name = displayName,
-                avatar_type = avatarType,
-                tagline = null,
-                total_seconds_all_time = 0L,
-                total_seconds_last_7_days = 0L,
-                total_seconds_last_30_days = 0L,
-                total_seconds_last_365_days = 0L,
-                books_finished = 0L,
-                current_streak_days = 0L,
-                longest_streak_days = 0L,
-                books_finished_last_7_days = 0L,
-                books_finished_last_30_days = 0L,
-                books_finished_last_365_days = 0L,
-                longest_streak_last_7_days = 0L,
-                longest_streak_last_30_days = 0L,
-                longest_streak_last_365_days = 0L,
-                avatar_updated_at = 0L,
-                avatar_frame = null,
-                revision = 0L,
-                created_at = 1L,
-                updated_at = 1L,
-                deleted_at = null,
-                client_op_id = null,
-            )
+            val _ =
+                publicProfilesQueries.insert(
+                    id = userId,
+                    display_name = displayName,
+                    avatar_type = avatarType,
+                    tagline = null,
+                    total_seconds_all_time = 0L,
+                    total_seconds_last_7_days = 0L,
+                    total_seconds_last_30_days = 0L,
+                    total_seconds_last_365_days = 0L,
+                    books_finished = 0L,
+                    current_streak_days = 0L,
+                    longest_streak_days = 0L,
+                    books_finished_last_7_days = 0L,
+                    books_finished_last_30_days = 0L,
+                    books_finished_last_365_days = 0L,
+                    longest_streak_last_7_days = 0L,
+                    longest_streak_last_30_days = 0L,
+                    longest_streak_last_365_days = 0L,
+                    avatar_updated_at = 0L,
+                    avatar_frame = null,
+                    revision = 0L,
+                    created_at = 1L,
+                    updated_at = 1L,
+                    deleted_at = null,
+                    client_op_id = null,
+                )
         }
 
         // ── 1: currentlyListening excludes the caller; identity from public_profiles ──
@@ -1323,24 +1329,26 @@ private suspend fun makeBookInaccessible(
             registry = registry,
             driver = driver,
         )
-    collectionRepo.upsert(
-        CollectionSyncPayload(
-            id = collectionId,
-            libraryId = "test-library",
-            ownerId = collectionOwner,
-            name = collectionId,
-            isInbox = false,
-            revision = 0L,
-            updatedAt = 0L,
-        ),
-    )
-    collectionBookRepo.upsert(
-        CollectionBookSyncPayload(
-            id = "$collectionId:$bookId",
-            collectionId = collectionId,
-            bookId = bookId,
-            createdAt = 0L,
-            revision = 0L,
-        ),
-    )
+    collectionRepo
+        .upsert(
+            CollectionSyncPayload(
+                id = collectionId,
+                libraryId = "test-library",
+                ownerId = collectionOwner,
+                name = collectionId,
+                isInbox = false,
+                revision = 0L,
+                updatedAt = 0L,
+            ),
+        ).shouldSucceed()
+    collectionBookRepo
+        .upsert(
+            CollectionBookSyncPayload(
+                id = "$collectionId:$bookId",
+                collectionId = collectionId,
+                bookId = bookId,
+                createdAt = 0L,
+                revision = 0L,
+            ),
+        ).shouldSucceed()
 }

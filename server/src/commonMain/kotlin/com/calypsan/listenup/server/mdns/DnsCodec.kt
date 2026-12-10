@@ -124,7 +124,7 @@ object DnsCodec {
                     if (service.txt.isEmpty()) {
                         writeByte(0) // a single empty string per RFC 6763 §6.1 when no keys
                     } else {
-                        for ((k, v) in service.txt) {
+                        for ([k, v] in service.txt) {
                             val kv = "$k=$v".encodeToByteArray()
                             require(kv.size <= MAX_TXT_STRING) { "TXT string too long: $k=$v" }
                             writeByte(kv.size.toByte())

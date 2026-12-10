@@ -14,7 +14,7 @@ data class BookDetailColumns(
 
 /** Splits a stage [order] into the two wide columns. Pure. */
 fun bookDetailColumns(order: List<BookDetailSection>): BookDetailColumns {
-    val (main, side) = order.partition { it.isMainColumn() }
+    val [main, side] = order.partition { it.isMainColumn() }
     return BookDetailColumns(main = main, side = side)
 }
 

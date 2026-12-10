@@ -55,7 +55,7 @@ class HardcoverRoutesTest :
         test("a Sync now that failed is a toast with Try again, which syncs") {
             val toasts = mutableListOf<ShownToast>()
             var syncs = 0
-            val (_, router, composition) =
+            val [_, router, composition] =
                 mountAt(
                     "/settings/hardcover",
                     openHardcover =
@@ -81,7 +81,7 @@ class HardcoverRoutesTest :
 
         test("a stalled push raises no toast: its card says it") {
             val toasts = mutableListOf<String>()
-            val (_, router, composition) =
+            val [_, router, composition] =
                 mountAt(
                     "/settings/hardcover",
                     openHardcover = fixedHardcover(CONNECTED.copy(sync = HardcoverSyncStatus.Problem(HardcoverSyncProblem.PUSH_STALLED))),
@@ -99,7 +99,7 @@ class HardcoverRoutesTest :
 
         test("choosing Only when I finish on the Hardcover page reaches the session") {
             val chosen = mutableListOf<HardcoverShareMode>()
-            val (host, router, composition) =
+            val [host, router, composition] =
                 mountAt("/settings/hardcover", openHardcover = fixedHardcover(CONNECTED, onSetShareMode = { chosen += it }))
 
             try {
@@ -115,7 +115,7 @@ class HardcoverRoutesTest :
         test("Send and Not now on the earlier-books offer reach the session") {
             var sends = 0
             var dismissals = 0
-            val (host, router, composition) =
+            val [host, router, composition] =
                 mountAt(
                     "/settings/hardcover",
                     openHardcover =
@@ -139,7 +139,7 @@ class HardcoverRoutesTest :
         }
 
         test("Find on Hardcover from the Needs a match list opens that book's search") {
-            val (host, router, composition) =
+            val [host, router, composition] =
                 mountAt(
                     "/settings/hardcover",
                     openHardcover =
@@ -165,7 +165,7 @@ class HardcoverRoutesTest :
             val events = MutableSharedFlow<HardcoverMatchEvent>(extraBufferCapacity = 1)
             val toasts = mutableListOf<ShownToast>()
             var undos = 0
-            val (_, router, composition) =
+            val [_, router, composition] =
                 mountAt(
                     "/book/42/hardcover",
                     openHardcoverMatch = fixedHardcoverMatch(HardcoverMatchUiState.BookMissing, events = events, onUndoLink = { undos++ }),
@@ -191,7 +191,7 @@ class HardcoverRoutesTest :
 
         test("a removed match leaves for the book too") {
             val events = MutableSharedFlow<HardcoverMatchEvent>(extraBufferCapacity = 1)
-            val (_, router, composition) =
+            val [_, router, composition] =
                 mountAt(
                     "/book/42/hardcover",
                     openHardcoverMatch = fixedHardcoverMatch(HardcoverMatchUiState.BookMissing, events = events),
@@ -210,7 +210,7 @@ class HardcoverRoutesTest :
 
         test("Book Detail's panel changes the match on the find page, and removes it in place") {
             var removes = 0
-            val (host, router, composition) =
+            val [host, router, composition] =
                 mountAt(
                     "/book/42",
                     openBookHardcover =
@@ -232,7 +232,7 @@ class HardcoverRoutesTest :
 
         test("Book Detail's Sync with Hardcover reaches the book's session") {
             val synced = mutableListOf<Boolean>()
-            val (host, router, composition) =
+            val [host, router, composition] =
                 mountAt(
                     "/book/42",
                     openBookHardcover = fixedBookHardcover(BookHardcoverUiState.KeptOff(), onSetSynced = { synced += it }),
@@ -249,7 +249,7 @@ class HardcoverRoutesTest :
         }
 
         test("the kept-off row on the Hardcover page opens the kept-off page") {
-            val (host, router, composition) =
+            val [host, router, composition] =
                 mountAt("/settings/hardcover", openHardcover = fixedHardcover(CONNECTED.copy(keptOffBookCount = 2)))
 
             try {
@@ -267,7 +267,7 @@ class HardcoverRoutesTest :
             val toasts = mutableListOf<String>()
             val synced = mutableListOf<String>()
             val events = MutableSharedFlow<KeptOffBooksEvent>(extraBufferCapacity = 4)
-            val (host, router, composition) =
+            val [host, router, composition] =
                 mountAt(
                     "/settings/hardcover/kept-off",
                     openHardcover =
@@ -299,7 +299,7 @@ class HardcoverRoutesTest :
             val toasts = mutableListOf<String>()
             val events = MutableSharedFlow<KeptOffBooksEvent>(extraBufferCapacity = 4)
             val error = TransportError.NetworkUnavailable()
-            val (_, router, composition) =
+            val [_, router, composition] =
                 mountAt(
                     "/settings/hardcover/kept-off",
                     openHardcover =
@@ -324,7 +324,7 @@ class HardcoverRoutesTest :
         }
 
         test("reached with nothing kept off, the kept-off page returns to the Hardcover page") {
-            val (_, router, composition) =
+            val [_, router, composition] =
                 mountAt(
                     "/settings/hardcover/kept-off",
                     openHardcover = fixedHardcover(CONNECTED, keptOff = KeptOffBooksUiState.Loaded(emptyList())),

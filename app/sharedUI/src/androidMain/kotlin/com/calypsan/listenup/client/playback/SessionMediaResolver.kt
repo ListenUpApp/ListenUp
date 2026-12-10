@@ -107,7 +107,7 @@ internal class SessionMediaResolver(
             val searchQuery = item.requestMetadata.searchQuery
             if (searchQuery != null) {
                 logger.info { "Voice search detected: query='$searchQuery'" }
-                val (voiceItems, voicePrepareResult) = handleVoiceSearch(item)
+                val [voiceItems, voicePrepareResult] = handleVoiceSearch(item)
                 resolvedItems.addAll(voiceItems)
                 if (voicePrepareResult != null) lastPrepareResult = voicePrepareResult
                 continue

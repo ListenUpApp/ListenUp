@@ -268,11 +268,25 @@ internal fun LibraryLoadedContent(
                     onAddToShelf = selectionState.shelveOneOrNull(multiSelect)?.let { shelve -> { shelve(id) } },
                     onShare =
                         onShareBook?.let { share ->
-                            { share(id, state.books.firstOrNull { it.id.value == id }?.title.orEmpty()) }
+                            {
+                                share(
+                                    id,
+                                    state.books
+                                        .firstOrNull { it.id.value == id }
+                                        ?.title
+                                        .orEmpty(),
+                                )
+                            }
                         },
                     onSelect = { multiSelect.enterSelectionMode(id) },
                     onAddToCollection =
-                        if (isAdmin) selectionState.collectOneOrNull(multiSelect)?.let { collect -> { collect(id) } } else null,
+                        if (isAdmin) {
+                            selectionState.collectOneOrNull(multiSelect)?.let { collect ->
+                                { collect(id) }
+                            }
+                        } else {
+                            null
+                        },
                     onEditDetails = if (isAdmin) onEditBook?.let { edit -> { edit(id) } } else null,
                 )
             },
@@ -378,8 +392,11 @@ internal fun LibraryLoadedContent(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 when (selectedSection) {
-                    LibrarySection.Books -> booksGrid()
-                    LibrarySection.Series ->
+                    LibrarySection.Books -> {
+                        booksGrid()
+                    }
+
+                    LibrarySection.Series -> {
                         SeriesContent(
                             series = state.series,
                             seriesProgress = state.seriesProgress,
@@ -391,8 +408,9 @@ internal fun LibraryLoadedContent(
                             onToggleIgnoreArticles = { onEvent(LibraryUiEvent.ToggleIgnoreTitleArticles) },
                             onSeriesClick = onSeriesClick,
                         )
+                    }
 
-                    LibrarySection.Authors ->
+                    LibrarySection.Authors -> {
                         AuthorsContent(
                             authors = state.authors,
                             sortState = state.authorsSortState,
@@ -402,8 +420,9 @@ internal fun LibraryLoadedContent(
                             onAuthorClick = onAuthorClick,
                             showCovers = isExpanded,
                         )
+                    }
 
-                    LibrarySection.Narrators ->
+                    LibrarySection.Narrators -> {
                         NarratorsContent(
                             narrators = state.narrators,
                             sortState = state.narratorsSortState,
@@ -413,6 +432,7 @@ internal fun LibraryLoadedContent(
                             onNarratorClick = onNarratorClick,
                             showCovers = isExpanded,
                         )
+                    }
                 }
             }
         }

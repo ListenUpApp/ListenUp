@@ -23,19 +23,19 @@ class FannedDeckMotionTest {
 
     @Test
     fun `the deck advances on its own by default`() {
-        val (before, after) = frontBeforeAndAfterSeveralCycles(reduceMotion = false, touchExploration = false)
+        val [before, after] = frontBeforeAndAfterSeveralCycles(reduceMotion = false, touchExploration = false)
         after shouldNotBe before
     }
 
     @Test
     fun `the deck holds still when animations are removed`() {
-        val (before, after) = frontBeforeAndAfterSeveralCycles(reduceMotion = true, touchExploration = false)
+        val [before, after] = frontBeforeAndAfterSeveralCycles(reduceMotion = true, touchExploration = false)
         after shouldBe before
     }
 
     @Test
     fun `the deck holds still while TalkBack explores by touch`() {
-        val (before, after) = frontBeforeAndAfterSeveralCycles(reduceMotion = false, touchExploration = true)
+        val [before, after] = frontBeforeAndAfterSeveralCycles(reduceMotion = false, touchExploration = true)
         after shouldBe before
     }
 

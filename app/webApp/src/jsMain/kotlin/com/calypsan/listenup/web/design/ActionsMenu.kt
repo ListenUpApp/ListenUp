@@ -262,9 +262,7 @@ internal fun MenuPanel(
                         onKeyClose(false)
                     }
 
-                    null -> {
-                        Unit
-                    }
+                    null -> {}
                 }
             }
         }
@@ -307,7 +305,7 @@ internal fun MenuPanel(
             val group = run.first().value.group
             val danger = run.all { it.value.destructive }
             if (group == null && !danger) {
-                run.forEach { (index, item) -> MenuItem(item, index, items.size, menuNode, onChosen) }
+                run.forEach { [index, item] -> MenuItem(item, index, items.size, menuNode, onChosen) }
             } else {
                 Div(attrs = {
                     attr("role", "group")
@@ -322,7 +320,7 @@ internal fun MenuPanel(
                             attr("aria-hidden", "true")
                         }) { Text(group) }
                     }
-                    run.forEach { (index, item) -> MenuItem(item, index, items.size, menuNode, onChosen) }
+                    run.forEach { [index, item] -> MenuItem(item, index, items.size, menuNode, onChosen) }
                 }
             }
         }

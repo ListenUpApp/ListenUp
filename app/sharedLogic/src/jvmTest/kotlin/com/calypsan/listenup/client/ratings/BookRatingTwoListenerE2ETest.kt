@@ -182,7 +182,7 @@ private class TwoListenerScope(
 private fun withTwoListenersAgainstServer(block: suspend TwoListenerScope.() -> Unit) {
     testApplication {
         val tmp = Files.createTempFile("listenup-ratings-e2e-", ".db").toFile().apply { deleteOnExit() }
-        DatabaseFactory.init(DatabaseConfig(jdbcUrl = "jdbc:sqlite:${tmp.absolutePath}"))
+        val _ = DatabaseFactory.init(DatabaseConfig(jdbcUrl = "jdbc:sqlite:${tmp.absolutePath}"))
         val serverDriver = DriverFactory().createDriver(tmp.absolutePath)
         val serverSqlDb = ServerSqlDatabase(serverDriver)
         val bus = ChangeBus()
@@ -394,7 +394,7 @@ private fun seedRatingE2ERows(driver: SqlDriver) {
             "created_at, updated_at) VALUES ('$BOOK', 'lib', 'The Book', 0, '$BOOK', $now, 0, $now, $now)",
         0,
     )
-    for ((id, name) in listOf(ALICE to "Alice", BOB to "Bob")) {
+    for ([id, name] in listOf(ALICE to "Alice", BOB to "Bob")) {
         driver.execute(
             null,
             "INSERT INTO users(id, email, email_normalized, password_hash, role, display_name, status, " +

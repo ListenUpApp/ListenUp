@@ -200,7 +200,7 @@ internal class Scanner(
         val previousStripped = previousBooks // already stripped from previous scan
         val booksStripped = allBooks.map { it.withoutArtwork() }
         unread.failedBooks += allFailedPaths
-        val (changes, withheld) =
+        val [changes, withheld] =
             diffVouched(
                 correlationId = correlationId,
                 current = booksStripped,
@@ -361,7 +361,7 @@ internal class Scanner(
         // This pass's own failures only — never the previous full scan's.
         val failedPaths = pass.failedPaths.map { FailedScanPath(folderRootPath, it) }
 
-        val (previousAffected, previousUntouched) =
+        val [previousAffected, previousUntouched] =
             partitionBooksUnder(
                 bookRoot = bookRoot,
                 folderRoot = folderRoot,
@@ -372,7 +372,7 @@ internal class Scanner(
         // artwork bytes (previousAffected is already stripped; strip books to match).
         val booksStripped = books.map { it.withoutArtwork() }
         unread.failedBooks += failedPaths
-        val (changes, withheld) =
+        val [changes, withheld] =
             diffVouched(
                 correlationId = correlationId,
                 current = booksStripped,
@@ -552,7 +552,7 @@ internal class Scanner(
         previous: List<AnalyzedBook>,
         unread: UnreadPaths,
     ): Pair<List<ChangeEventDto>, List<AnalyzedBook>> {
-        val (changes, withheld) = vouchedChanges(Differ().diff(current.asFlow(), previous).toList(), previous, unread)
+        val [changes, withheld] = vouchedChanges(Differ().diff(current.asFlow(), previous).toList(), previous, unread)
         changes.forEach { eventBus.emit(ScanEvent.Change(correlationId, library.id, it)) }
         return changes to withheld
     }
@@ -568,7 +568,7 @@ internal class Scanner(
                 .map { it.folderRootPath to it.rootRelPath }
                 .filterTo(
                     mutableSetOf(),
-                ) { (folderRootPath, rootRelPath) -> unread.covers(folderRootPath, rootRelPath) }
+                ) { [folderRootPath, rootRelPath] -> unread.covers(folderRootPath, rootRelPath) }
         if (withheldKeys.isEmpty()) return changes to emptyList()
         logger.warn {
             "scan: withholding ${withheldKeys.size} removal(s) this pass could not confirm (unreadable or failed " +
@@ -624,7 +624,7 @@ internal class Scanner(
         var lastEmit = clock()
 
         // Partition candidates into cache hits (fingerprint unchanged) and misses (must re-analyze).
-        val (cacheHits, toAnalyze) =
+        val [cacheHits, toAnalyze] =
             candidates.partition { candidate ->
                 val previous = previousByPath[candidate.rootRelPath] ?: return@partition false
                 fingerprintMatches(candidate, previous.candidate)
@@ -748,7 +748,7 @@ internal class Scanner(
         val currentFiles = current.files
         val previousFiles = previous.files
         if (currentFiles.size != previousFiles.size) return false
-        return currentFiles.zip(previousFiles).all { (c, p) ->
+        return currentFiles.zip(previousFiles).all { [c, p] ->
             c.relPath == p.relPath &&
                 c.mtimeMs == p.mtimeMs &&
                 c.size == p.size &&
@@ -862,7 +862,7 @@ private class UnreadPaths {
     ): Boolean =
         folderRootPath in roots ||
             (folderRootPath != null && FailedScanPath(folderRootPath, rootRelPath) in failedBooks) ||
-            paths.any { (root, unreadRel) -> root == folderRootPath && overlaps(unreadRel, rootRelPath) }
+            paths.any { [root, unreadRel] -> root == folderRootPath && overlaps(unreadRel, rootRelPath) }
 
     private fun overlaps(
         a: String,
@@ -933,7 +933,7 @@ internal fun List<AnalyzedBook>.toEmbeddedScanCounters(): EmbeddedScanCounters {
         parseErrors = parseErrors,
         withChapters = withChapters,
         withArtwork = withArtwork,
-        unsupportedFormats = perFormat.entries.map { (f, c) -> UnsupportedFormatCount(format = f, count = c) },
+        unsupportedFormats = perFormat.entries.map { [f, c] -> UnsupportedFormatCount(format = f, count = c) },
         unrecognisedMagic = unrecognisedMagic,
     )
 }

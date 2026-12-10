@@ -54,7 +54,7 @@ class PlaybackProgressReporterAutoRewindTest :
 
         test("pausing three minutes then resuming applies the short-break rung") {
             var now = 0L
-            val (reporter, _) = buildReporter(nowMillis = { now })
+            val [reporter, _] = buildReporter(nowMillis = { now })
             var seekedMs: Long? = null
             reporter.onAutoRewindSeek = { seekedMs = it }
 
@@ -67,7 +67,7 @@ class PlaybackProgressReporterAutoRewindTest :
 
         test("pausing two seconds then resuming does not rewind") {
             var now = 0L
-            val (reporter, _) = buildReporter(nowMillis = { now })
+            val [reporter, _] = buildReporter(nowMillis = { now })
             var seekedMs: Long? = null
             reporter.onAutoRewindSeek = { seekedMs = it }
 
@@ -80,7 +80,7 @@ class PlaybackProgressReporterAutoRewindTest :
 
         test("auto-rewind disabled never seeks, however long the pause") {
             var now = 0L
-            val (reporter, _) = buildReporter(autoRewindEnabled = false, nowMillis = { now })
+            val [reporter, _] = buildReporter(autoRewindEnabled = false, nowMillis = { now })
             var seekedMs: Long? = null
             reporter.onAutoRewindSeek = { seekedMs = it }
 
@@ -93,7 +93,7 @@ class PlaybackProgressReporterAutoRewindTest :
 
         test("resuming without ever pausing does not seek") {
             val now = 0L
-            val (reporter, _) = buildReporter(nowMillis = { now })
+            val [reporter, _] = buildReporter(nowMillis = { now })
             var seeks = 0
             reporter.onAutoRewindSeek = { seeks++ }
 
@@ -106,7 +106,7 @@ class PlaybackProgressReporterAutoRewindTest :
 
         test("resetAutoRewindWindow suppresses a stale pause from a previous book/session") {
             var now = 0L
-            val (reporter, _) = buildReporter(nowMillis = { now })
+            val [reporter, _] = buildReporter(nowMillis = { now })
             var seeks = 0
             reporter.onAutoRewindSeek = { seeks++ }
 
@@ -124,7 +124,7 @@ class PlaybackProgressReporterAutoRewindTest :
 
         test("repeated pause/resume cycles apply the ladder independently, never compounding") {
             var now = 0L
-            val (reporter, _) = buildReporter(nowMillis = { now })
+            val [reporter, _] = buildReporter(nowMillis = { now })
             val seeks = mutableListOf<Long>()
             reporter.onAutoRewindSeek = { seeks += it }
 
@@ -147,7 +147,7 @@ class PlaybackProgressReporterAutoRewindTest :
 
         test("the transition rewind never flows into position or listening-event persistence") {
             var now = 0L
-            val (reporter, tracker) = buildReporter(nowMillis = { now })
+            val [reporter, tracker] = buildReporter(nowMillis = { now })
             reporter.onAutoRewindSeek = { }
 
             reporter.notePlaybackPaused()
@@ -160,7 +160,7 @@ class PlaybackProgressReporterAutoRewindTest :
 
         test("a computed rewind with no actuator registered is a silent no-op") {
             var now = 0L
-            val (reporter, _) = buildReporter(nowMillis = { now })
+            val [reporter, _] = buildReporter(nowMillis = { now })
             // onAutoRewindSeek left null (default) — must not throw.
             reporter.notePlaybackPaused()
             now += 2 * 86_400_000L

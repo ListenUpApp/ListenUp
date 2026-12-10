@@ -198,7 +198,7 @@ class BookChaptersGroupedTest :
         test("a divider reads as a clear break: space above and a rule, except at the top of the card") {
             for (wide in listOf(false, true)) {
                 val root = mount(currentIndex = 7, wide = wide)
-                val (first, second) = dividers(root)
+                val [first, second] = dividers(root)
 
                 window.getComputedStyle(first).borderTopWidth shouldBe "0px"
                 window.getComputedStyle(first).marginTop shouldBe "0px"

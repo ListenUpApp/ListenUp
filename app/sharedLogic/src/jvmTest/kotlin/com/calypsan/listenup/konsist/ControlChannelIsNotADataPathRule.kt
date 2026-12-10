@@ -64,7 +64,7 @@ class ControlChannelIsNotADataPathRule :
             val sourcesByFileName =
                 serverCommonMainFiles()
                     .groupBy { it.path.substringAfterLast('/') }
-                    .mapValues { (_, files) -> files.joinToString("\n") { it.text } }
+                    .mapValues { [_, files] -> files.joinToString("\n") { it.text } }
 
             val offenders =
                 ControlChannelDetector.unusedAllowlistEntries(
@@ -181,7 +181,7 @@ internal object ControlChannelDetector {
         sourcesByFileName: Map<String, String>,
         allowlist: Map<String, Set<String>>,
     ): List<String> =
-        allowlist.flatMap { (fileName, frames) ->
+        allowlist.flatMap { [fileName, frames] ->
             val emitted =
                 sourcesByFileName[fileName]
                     ?.let { source ->

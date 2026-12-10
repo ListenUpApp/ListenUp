@@ -40,7 +40,7 @@ class ApplicationBootstrapTest :
 
         test("bootstrap ensures exactly one path-less library when no env paths") {
             withSqlDatabase {
-                val (service, orchestrator, _) = makeServiceAndOrchestrator(this)
+                val (service, orchestrator) = makeServiceAndOrchestrator(this)
                 val registry = LibraryRegistry(sql = sql)
                 runTest {
                     bootstrapLibraries(
@@ -62,7 +62,7 @@ class ApplicationBootstrapTest :
             withSqlDatabase {
                 val dir1 = Files.createTempDirectory("bootstrap-seed1-")
                 val dir2 = Files.createTempDirectory("bootstrap-seed2-")
-                val (service, orchestrator, _) = makeServiceAndOrchestrator(this)
+                val (service, orchestrator) = makeServiceAndOrchestrator(this)
                 val registry = LibraryRegistry(sql = sql)
                 runTest {
                     bootstrapLibraries(
@@ -86,7 +86,7 @@ class ApplicationBootstrapTest :
             withSqlDatabase {
                 val realDir = Files.createTempDirectory("bootstrap-realdir-")
                 val nonDir = Files.createTempFile("bootstrap-notadir-", ".tmp")
-                val (service, orchestrator, _) = makeServiceAndOrchestrator(this)
+                val (service, orchestrator) = makeServiceAndOrchestrator(this)
                 val registry = LibraryRegistry(sql = sql)
                 runTest {
                     // addFolder rejects non-directories via LibraryError.InvalidPath
@@ -111,7 +111,7 @@ class ApplicationBootstrapTest :
             withSqlDatabase {
                 val dir = Files.createTempDirectory("bootstrap-idempotent-")
                 val registry = LibraryRegistry(sql = sql)
-                val (service, orchestrator, _) = makeServiceAndOrchestrator(this)
+                val (service, orchestrator) = makeServiceAndOrchestrator(this)
                 runTest {
                     // First boot: seeds the folder
                     bootstrapLibraries(
@@ -122,7 +122,7 @@ class ApplicationBootstrapTest :
                         rescanOnStartup = false,
                     )
                     // Second boot with same path — DuplicateFolder is skipped, not crash
-                    val (service2, orchestrator2, _) = makeServiceAndOrchestrator(this@withSqlDatabase)
+                    val (service2 = service, orchestrator2 = orchestrator) = makeServiceAndOrchestrator(this@withSqlDatabase)
                     val registry2 = LibraryRegistry(sql = sql)
                     bootstrapLibraries(
                         libraryAdminService = service2,

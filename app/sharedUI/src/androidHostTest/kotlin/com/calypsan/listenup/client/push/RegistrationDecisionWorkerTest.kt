@@ -100,7 +100,7 @@ class RegistrationDecisionWorkerTest {
 
             runWorker(repo, approve = true).shouldBeInstanceOf<ListenableWorker.Result.Success>()
 
-            verifySuspend { repo.approveUser("pending-1") }
+            verifySuspend { val _ = repo.approveUser("pending-1") }
         }
 
     @Test
@@ -110,7 +110,7 @@ class RegistrationDecisionWorkerTest {
 
             runWorker(repo, approve = false).shouldBeInstanceOf<ListenableWorker.Result.Success>()
 
-            verifySuspend { repo.denyUser("pending-1") }
+            verifySuspend { val _ = repo.denyUser("pending-1") }
         }
 
     // ⛔ The reason this is work at all rather than an inline call in the receiver. The admin has

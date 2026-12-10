@@ -1,5 +1,6 @@
 package com.calypsan.listenup.server.routes
 
+import com.calypsan.listenup.server.testing.shouldSucceed
 import io.ktor.server.testing.ApplicationTestBuilder
 
 import com.calypsan.listenup.server.testing.publicAuthService
@@ -46,7 +47,7 @@ class DocumentRoutesTest :
     FunSpec({
 
         suspend fun ApplicationTestBuilder.mintAccessToken(): String {
-            publicAuthService().setupRoot(RegisterRequest("root@x", "x".repeat(8), "Root"))
+            publicAuthService().setupRoot(RegisterRequest("root@x", "x".repeat(8), "Root")).shouldSucceed()
             return publicAuthService()
                 .login(LoginRequest("root@x", "x".repeat(8)))
                 .shouldBeInstanceOf<AppResult.Success<AuthSession>>()

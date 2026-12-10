@@ -165,7 +165,7 @@ private class Harness(
 
     /** Drain the refused op, then heal exactly as the engine's heal-drain collector does. */
     suspend fun drainAndHeal() {
-        queue.drain()
+        val _ = queue.drain()
         reconciler.healOwed()
     }
 }

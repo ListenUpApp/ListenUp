@@ -58,7 +58,7 @@ internal fun isLocalNetworkHost(host: String): Boolean {
 private fun isLocalIpv4(address: String): Boolean {
     val octets = address.split('.').map { it.toIntOrNull() ?: return false }
     if (octets.size != IPV4_OCTETS || octets.any { it !in 0..OCTET_MAX }) return false
-    val (first, second) = octets
+    val [first, second] = octets
     return first == PRIVATE_10 ||
         (first == PRIVATE_172 && second in PRIVATE_172_SECOND_MIN..PRIVATE_172_SECOND_MAX) ||
         (first == PRIVATE_192 && second == PRIVATE_192_SECOND) ||

@@ -148,7 +148,7 @@ private suspend fun assertEverySegmentAsDeclared(
                     AdtsFrames.countFrames(java.io.File(cache.segmentPath(BOOK_ID, FILE_ID, index).toString()).readBytes())
                 }
             withClue("run from segment $fromSegment: frames $frames, expected ${(fromSegment..last).map(plan::expectedFrames)}") {
-                frames.all { (index, count) -> count != null && count in plan.expectedFrames(index) } shouldBe true
+                frames.all { [index, count] -> count != null && count in plan.expectedFrames(index) } shouldBe true
             }
         }
     }

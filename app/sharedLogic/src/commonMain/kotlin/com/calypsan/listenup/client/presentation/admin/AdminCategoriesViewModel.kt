@@ -51,7 +51,7 @@ class AdminCategoriesViewModel(
                 permissionsRepository.observeCan(Permission.EDIT_METADATA),
                 permissionsRepository.observeCan(Permission.CURATE_LIBRARY),
             ) { canEdit, canCurate -> canEdit to canCurate }
-                .collect { (canEdit, canCurate) ->
+                .collect { [canEdit, canCurate] ->
                     latestCanEditMetadata = canEdit
                     latestCanCurateLibrary = canCurate
                     updateReady { it.copy(canEditMetadata = canEdit, canCurateLibrary = canCurate) }

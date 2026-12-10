@@ -79,7 +79,7 @@ private class GroupingAccumulator(
             return
         }
 
-        val (bookRoot, discFolder) = bookRootAndDisc(parentSegments)
+        val [bookRoot, discFolder] = bookRootAndDisc(parentSegments)
         filesByRoot.getOrPut(bookRoot) { mutableListOf() } += entry
         if (discFolder != null) {
             discsByRoot.getOrPut(bookRoot) { linkedSetOf() } += discFolder
@@ -104,14 +104,14 @@ private class GroupingAccumulator(
         // up into the nearest such ancestor (M8).
         val audioRoots = filesByRoot.filterValues { files -> files.any { it.fileType == FileType.AUDIO } }.keys
         val rolledUp = mutableSetOf<String>()
-        for ((root, files) in filesByRoot) {
+        for ([root, files] in filesByRoot) {
             if (root in audioRoots) continue
             val ancestor = nearestAudioAncestor(root, audioRoots) ?: continue
             filesByRoot.getValue(ancestor) += files
             rolledUp += root
         }
 
-        filesByRoot.forEach { (root, files) ->
+        filesByRoot.forEach { [root, files] ->
             if (root in rolledUp) return@forEach // its files now live under an audio ancestor
             emit(
                 CandidateBook(

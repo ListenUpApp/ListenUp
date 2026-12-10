@@ -333,7 +333,7 @@ class DiscoverViewModel(
                 val userShelves =
                     result.data
                         .groupBy { it.ownerId }
-                        .map { (ownerId, ownerShelves) ->
+                        .map { [ownerId, ownerShelves] ->
                             DiscoverUserShelves(
                                 user =
                                     DiscoverShelfOwner(

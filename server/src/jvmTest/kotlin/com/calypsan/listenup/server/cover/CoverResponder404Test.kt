@@ -12,6 +12,7 @@ import com.calypsan.listenup.server.services.BookRepository
 import com.calypsan.listenup.server.testing.filesystemCoverBook
 import com.calypsan.listenup.server.testing.publicAuthService
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.useIsolatedTestConfig
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldBeNull
@@ -43,7 +44,7 @@ class CoverResponder404Test :
     FunSpec({
 
         suspend fun ApplicationTestBuilder.mintAccessToken(): String {
-            publicAuthService().setupRoot(RegisterRequest("root@x", "x".repeat(8), "Root"))
+            publicAuthService().setupRoot(RegisterRequest("root@x", "x".repeat(8), "Root")).shouldSucceed()
             return publicAuthService()
                 .login(LoginRequest("root@x", "x".repeat(8)))
                 .shouldBeInstanceOf<AppResult.Success<AuthSession>>()

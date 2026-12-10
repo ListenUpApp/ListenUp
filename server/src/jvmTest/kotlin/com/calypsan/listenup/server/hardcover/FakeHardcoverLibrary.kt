@@ -221,7 +221,7 @@ class FakeHardcoverLibrary(
     ): Shelf =
         synchronized(lock) {
             Shelf(nextId++, hcBookId, statusId, editionId).also { shelf ->
-                reads.forEach { (started, finished) -> shelf.reads += Read(nextId++, started, finished, null) }
+                reads.forEach { [started, finished] -> shelf.reads += Read(nextId++, started, finished, null) }
                 touch(shelf)
                 shelves += shelf
             }
@@ -317,7 +317,7 @@ class FakeHardcoverLibrary(
                             reply.status,
                             Headers.build {
                                 append(HttpHeaders.ContentType, "application/json")
-                                reply.headers.forEach { (name, value) -> append(name, value) }
+                                reply.headers.forEach { [name, value] -> append(name, value) }
                             },
                         )
                     },

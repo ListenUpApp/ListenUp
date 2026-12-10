@@ -219,7 +219,6 @@ fun BookDetailPage(
             is BookDetailUiState.Loading -> {
                 // The header (and with it the cover) is rendered ABOVE this `when`, so nothing to
                 // do here — see the note on [SharedHeader].
-                Unit
             }
 
             is BookDetailUiState.Error -> {
@@ -497,9 +496,7 @@ private fun HeroActions(
                         }
 
                         // The menu asks first and confirms through onDiscardProgress / onRestart.
-                        BookDetailMenuItem.MarkNotStarted, BookDetailMenuItem.Restart -> {
-                            Unit
-                        }
+                        BookDetailMenuItem.MarkNotStarted, BookDetailMenuItem.Restart -> {}
                     }
                 },
                 onDiscardProgress = onDiscardProgress,
@@ -779,7 +776,7 @@ private fun DetailsRows(
 ) {
     var showingCredits by remember(state.book.id) { mutableStateOf(false) }
     val bookId = state.book.id.value
-    val (links, facts) = bookDetailRows(state, panes.documents).partition { it.isLink() }
+    val [links, facts] = bookDetailRows(state, panes.documents).partition { it.isLink() }
     Dl(attrs = { classes("bd-details") }) {
         facts.forEach { row ->
             Div(attrs = { classes("meta-r") }) {

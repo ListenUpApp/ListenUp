@@ -320,7 +320,7 @@ class AccessChangedEmissionTest :
                 sql.seedTestUser("admin", UserRoleColumn.ADMIN)
                 sql.seedTestBook("book1")
                 runTest {
-                    val (service, _) = makeHarness(this@withSqlDatabase)
+                    val (service) = makeHarness(this@withSqlDatabase)
                     val admin = service.actAs("admin", UserRole.ADMIN)
                     service.addToInbox("book1", "test-library") shouldBe AppResult.Success(Unit)
 

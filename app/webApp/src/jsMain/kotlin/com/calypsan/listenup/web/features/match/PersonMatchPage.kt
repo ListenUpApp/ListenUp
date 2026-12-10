@@ -16,6 +16,7 @@ import com.calypsan.listenup.web.design.Breadcrumb
 import com.calypsan.listenup.web.design.FocusHold
 import com.calypsan.listenup.web.design.PageHeader
 import com.calypsan.listenup.web.design.focusAsLanding
+import com.calypsan.listenup.web.design.isLaidOut
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.Section
 import org.jetbrains.compose.web.dom.Text
@@ -80,7 +81,7 @@ fun PersonMatchPage(
     LaunchedEffect(pendingFocus, find, review) {
         val id = pendingFocus ?: return@LaunchedEffect
         val target = root?.ownerDocument?.getElementById(id) as? HTMLElement ?: return@LaunchedEffect
-        if (target.getClientRects().length == 0) return@LaunchedEffect
+        if (!isLaidOut(target)) return@LaunchedEffect
         focusAsLanding(target)
         pendingFocus = null
     }

@@ -43,9 +43,9 @@ class SeriesTree(
     private val childIds: Map<String, List<String>> =
         nodes
             .mapNotNull { node -> node.parentId?.let { parentId -> parentId to node } }
-            .filter { (parentId, node) -> parentId in byId && parentId != node.id }
+            .filter { [parentId, node] -> parentId in byId && parentId != node.id }
             .groupBy(keySelector = { it.first }, valueTransform = { it.second })
-            .mapValues { (_, children) ->
+            .mapValues { [_, children] ->
                 children
                     .sortedWith(compareBy<SeriesNode> { it.parentPosition ?: Int.MAX_VALUE }.thenBy { it.id })
                     .map { it.id }

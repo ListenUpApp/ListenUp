@@ -18,6 +18,7 @@ import com.calypsan.listenup.server.sync.SyncRegistry
 import com.calypsan.listenup.server.sync.TagRepository
 import com.calypsan.listenup.server.testing.seedTestBook
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.assertions.throwables.shouldThrowAny
 import io.kotest.core.spec.style.FunSpec
@@ -105,33 +106,39 @@ class BookSoftDeleteCascadeResumeTest :
             collectionId: String,
         ) {
             val now = System.currentTimeMillis()
-            sql.collectionsQueries.insert(
-                id = collectionId,
-                library_id = "test-library",
-                owner_id = "owner1",
-                name = "Faves-$collectionId",
-                type = "NORMAL",
-                created_at = now,
-                updated_at = now,
-                revision = 0L,
-                deleted_at = null,
-                client_op_id = null,
-            )
-            tagRepo.upsert(Tag(id = tagId, name = tagId, slug = tagId, revision = 0, updatedAt = 0))
-            moodRepo.upsert(Mood(id = moodId, name = moodId, slug = moodId, revision = 0, updatedAt = 0))
-            bookTagRepo.upsert(BookTagSyncPayload(id = "$bookId:$tagId", bookId = bookId, tagId = tagId, createdAt = 1000L, revision = 0L))
-            bookMoodRepo.upsert(
-                BookMoodSyncPayload(id = "$bookId:$moodId", bookId = bookId, moodId = moodId, createdAt = 1000L, revision = 0L),
-            )
-            collectionBookRepo.upsert(
-                CollectionBookSyncPayload(
-                    id = "$collectionId:$bookId",
-                    collectionId = collectionId,
-                    bookId = bookId,
-                    createdAt = 1000L,
+            val _ =
+                sql.collectionsQueries.insert(
+                    id = collectionId,
+                    library_id = "test-library",
+                    owner_id = "owner1",
+                    name = "Faves-$collectionId",
+                    type = "NORMAL",
+                    created_at = now,
+                    updated_at = now,
                     revision = 0L,
-                ),
-            )
+                    deleted_at = null,
+                    client_op_id = null,
+                )
+            tagRepo.upsert(Tag(id = tagId, name = tagId, slug = tagId, revision = 0, updatedAt = 0)).shouldSucceed()
+            moodRepo.upsert(Mood(id = moodId, name = moodId, slug = moodId, revision = 0, updatedAt = 0)).shouldSucceed()
+            bookTagRepo
+                .upsert(
+                    BookTagSyncPayload(id = "$bookId:$tagId", bookId = bookId, tagId = tagId, createdAt = 1000L, revision = 0L),
+                ).shouldSucceed()
+            bookMoodRepo
+                .upsert(
+                    BookMoodSyncPayload(id = "$bookId:$moodId", bookId = bookId, moodId = moodId, createdAt = 1000L, revision = 0L),
+                ).shouldSucceed()
+            collectionBookRepo
+                .upsert(
+                    CollectionBookSyncPayload(
+                        id = "$collectionId:$bookId",
+                        collectionId = collectionId,
+                        bookId = bookId,
+                        createdAt = 1000L,
+                        revision = 0L,
+                    ),
+                ).shouldSucceed()
         }
 
         test("boundary 2: crash after book tombstone, before any cascade, leaves junctions and parents live") {

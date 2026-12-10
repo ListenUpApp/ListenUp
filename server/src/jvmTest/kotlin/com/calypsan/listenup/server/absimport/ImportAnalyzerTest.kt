@@ -30,7 +30,7 @@ class ImportAnalyzerTest :
         test("analyze matches items with listening history, persists matches.json, and emits events") {
             withSqlDatabase {
                 val dbs = this
-                val (paths, importId) = stageImport()
+                val [paths, importId] = stageImport()
                 val analyzer = analyzerFor(dbs, paths)
 
                 runTest {
@@ -83,7 +83,7 @@ class ImportAnalyzerTest :
         test("Matching events carry currentItem title and running booksMatched tally") {
             withSqlDatabase {
                 val dbs = this
-                val (paths, importId) = stageImport()
+                val [paths, importId] = stageImport()
                 val analyzer = analyzerFor(dbs, paths)
 
                 runTest {
@@ -121,7 +121,7 @@ class ImportAnalyzerTest :
         test("a book whose progress was reset but whose sessions remain is matched, and its sessions are importable") {
             withSqlDatabase {
                 val dbs = this
-                val (paths, importId) = stageImport()
+                val [paths, importId] = stageImport()
                 addSessionOnlyBook(
                     java.nio.file.Path
                         .of(paths.absDbFor(importId.value).toString()),
@@ -150,7 +150,7 @@ class ImportAnalyzerTest :
         test("a backup holding a deleted user's sessions analyzes, and those sessions are not importable") {
             withSqlDatabase {
                 val dbs = this
-                val (paths, importId) = stageImport()
+                val [paths, importId] = stageImport()
                 val analyzer = analyzerFor(dbs, paths)
 
                 runTest {
@@ -245,120 +245,125 @@ private fun seedAnalyzerBooks(
     libraryId: String,
 ) {
     val now = 1_730_000_000_000L
-    sql.booksQueries.insert(
-        id = "lu-kings",
-        library_id = libraryId,
-        folder_id = "test-folder",
-        title = "The Way of Kings",
-        sort_title = null,
-        subtitle = null,
-        description = null,
-        publish_year = null,
-        normalization_gain_db = null,
-        publisher = null,
-        language = null,
-        isbn = null,
-        asin = "B00ASIN001",
-        abridged = 0L,
-        explicit = 0L,
-        has_scan_warning = 0L,
-        total_duration = 1L,
-        cover_source = null,
-        cover_path = null,
-        cover_hash = null,
-        field_provenance = "{}",
-        root_rel_path = "Sanderson/Way of Kings",
-        inode = null,
-        scanned_at = now,
-        book_tier_label = null,
-        part_tier_label = null,
-        revision = 1L,
-        created_at = now,
-        updated_at = now,
-        deleted_at = null,
-        client_op_id = null,
-    )
-    sql.booksQueries.insert(
-        id = "lu-mist",
-        library_id = libraryId,
-        folder_id = "test-folder",
-        title = "Mistborn",
-        sort_title = null,
-        subtitle = null,
-        description = null,
-        publish_year = null,
-        normalization_gain_db = null,
-        publisher = null,
-        language = null,
-        isbn = null,
-        asin = null,
-        abridged = 0L,
-        explicit = 0L,
-        has_scan_warning = 0L,
-        total_duration = 1L,
-        cover_source = null,
-        cover_path = null,
-        cover_hash = null,
-        field_provenance = "{}",
-        root_rel_path = "Sanderson/Mistborn-listenup",
-        inode = null,
-        scanned_at = now,
-        book_tier_label = null,
-        part_tier_label = null,
-        revision = 1L,
-        created_at = now,
-        updated_at = now,
-        deleted_at = null,
-        client_op_id = null,
-    )
-    sql.contributorsQueries.insert(
-        id = "lu-c-sanderson",
-        normalized_name = "brandon sanderson",
-        name = "Brandon Sanderson",
-        sort_name = null,
-        revision = 0L,
-        created_at = 0L,
-        updated_at = 0L,
-        deleted_at = null,
-        client_op_id = null,
-        asin = null,
-        description = null,
-        image_path = null,
-        birth_date = null,
-        death_date = null,
-        website = null,
-    )
+    val _ =
+        sql.booksQueries.insert(
+            id = "lu-kings",
+            library_id = libraryId,
+            folder_id = "test-folder",
+            title = "The Way of Kings",
+            sort_title = null,
+            subtitle = null,
+            description = null,
+            publish_year = null,
+            normalization_gain_db = null,
+            publisher = null,
+            language = null,
+            isbn = null,
+            asin = "B00ASIN001",
+            abridged = 0L,
+            explicit = 0L,
+            has_scan_warning = 0L,
+            total_duration = 1L,
+            cover_source = null,
+            cover_path = null,
+            cover_hash = null,
+            field_provenance = "{}",
+            root_rel_path = "Sanderson/Way of Kings",
+            inode = null,
+            scanned_at = now,
+            book_tier_label = null,
+            part_tier_label = null,
+            revision = 1L,
+            created_at = now,
+            updated_at = now,
+            deleted_at = null,
+            client_op_id = null,
+        )
+    val _ =
+        sql.booksQueries.insert(
+            id = "lu-mist",
+            library_id = libraryId,
+            folder_id = "test-folder",
+            title = "Mistborn",
+            sort_title = null,
+            subtitle = null,
+            description = null,
+            publish_year = null,
+            normalization_gain_db = null,
+            publisher = null,
+            language = null,
+            isbn = null,
+            asin = null,
+            abridged = 0L,
+            explicit = 0L,
+            has_scan_warning = 0L,
+            total_duration = 1L,
+            cover_source = null,
+            cover_path = null,
+            cover_hash = null,
+            field_provenance = "{}",
+            root_rel_path = "Sanderson/Mistborn-listenup",
+            inode = null,
+            scanned_at = now,
+            book_tier_label = null,
+            part_tier_label = null,
+            revision = 1L,
+            created_at = now,
+            updated_at = now,
+            deleted_at = null,
+            client_op_id = null,
+        )
+    val _ =
+        sql.contributorsQueries.insert(
+            id = "lu-c-sanderson",
+            normalized_name = "brandon sanderson",
+            name = "Brandon Sanderson",
+            sort_name = null,
+            revision = 0L,
+            created_at = 0L,
+            updated_at = 0L,
+            deleted_at = null,
+            client_op_id = null,
+            asin = null,
+            description = null,
+            image_path = null,
+            birth_date = null,
+            death_date = null,
+            website = null,
+        )
     // ABS book-2 ("Mistborn") carries no author in the fixture, so title alone resolves lu-mist.
     // We still credit lu-kings' author for completeness of the ASIN-matched book.
-    sql.bookContributorsQueries.insert(
-        book_id = "lu-kings",
-        contributor_id = "lu-c-sanderson",
-        role = "author",
-        credited_as = null,
-        ordinal = 0L,
-    )
+    val _ =
+        sql.bookContributorsQueries.insert(
+            book_id = "lu-kings",
+            contributor_id = "lu-c-sanderson",
+            role = "author",
+            credited_as = null,
+            ordinal = 0L,
+        )
 }
 
 /** Seeds a ListenUp user whose email matches the ABS fixture user "simon" (simon@x.test). */
 private fun seedAnalyzerUser(sql: ListenUpDatabase) {
-    sql.usersQueries.insert(
-        id = "lu-simon",
-        email = "simon@x.test",
-        email_normalized = "simon@x.test",
-        password_hash = "phc",
-        role = "MEMBER",
-        display_name = "Simon",
-        status = "ACTIVE",
-        created_at = 1L,
-        updated_at = 1L,
-        last_login_at = null,
-        can_edit = 1L,
-        approved_by = null,
-        approved_at = null,
-        deleted_at = null,
-        invited_by = null,
-        tagline = null,
-        avatar_type = "auto",
-        timezone = "UTC",
-    )
+    val _ =
+        sql.usersQueries.insert(
+            id = "lu-simon",
+            email = "simon@x.test",
+            email_normalized = "simon@x.test",
+            password_hash = "phc",
+            role = "MEMBER",
+            display_name = "Simon",
+            status = "ACTIVE",
+            created_at = 1L,
+            updated_at = 1L,
+            last_login_at = null,
+            can_edit = 1L,
+            approved_by = null,
+            approved_at = null,
+            deleted_at = null,
+            invited_by = null,
+            tagline = null,
+            avatar_type = "auto",
+            timezone = "UTC",
+        )
 }

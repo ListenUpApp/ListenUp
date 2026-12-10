@@ -153,23 +153,24 @@ internal fun ListenUpDatabase.insertSpan(
     bookId: String = "b1",
 ) {
     transaction {
-        listeningEventsQueries.insert(
-            id = id,
-            user_id = userId,
-            book_id = bookId,
-            start_position_ms = 0L,
-            end_position_ms = endedAt - startedAt,
-            started_at = startedAt,
-            ended_at = endedAt,
-            playback_speed = 1.0,
-            tz = "UTC",
-            device_label = null,
-            revision = 0L,
-            created_at = 0L,
-            updated_at = 0L,
-            deleted_at = null,
-            client_op_id = null,
-        )
+        val _ =
+            listeningEventsQueries.insert(
+                id = id,
+                user_id = userId,
+                book_id = bookId,
+                start_position_ms = 0L,
+                end_position_ms = endedAt - startedAt,
+                started_at = startedAt,
+                ended_at = endedAt,
+                playback_speed = 1.0,
+                tz = "UTC",
+                device_label = null,
+                revision = 0L,
+                created_at = 0L,
+                updated_at = 0L,
+                deleted_at = null,
+                client_op_id = null,
+            )
     }
 }
 
@@ -180,13 +181,14 @@ internal fun ListenUpDatabase.insertRead(
     userId: String = "u1",
 ) {
     transaction {
-        bookReadsQueries.insert(
-            id = id,
-            user_id = userId,
-            book_id = bookId,
-            finished_at = finishedAt,
-            source = BookReadSource.RECONCILE,
-            created_at = finishedAt,
-        )
+        val _ =
+            bookReadsQueries.insert(
+                id = id,
+                user_id = userId,
+                book_id = bookId,
+                finished_at = finishedAt,
+                source = BookReadSource.RECONCILE,
+                created_at = finishedAt,
+            )
     }
 }

@@ -127,7 +127,7 @@ class NowPlayingWideA11yTest :
                 )
         }
 
-        listOf(false to LIGHT_COVER_WASHES, true to DARK_COVER_WASHES).forEach { (dark, covers) ->
+        listOf(false to LIGHT_COVER_WASHES, true to DARK_COVER_WASHES).forEach { [dark, covers] ->
             val theme = if (dark) "dark" else "light"
 
             test("$theme: the list's words read at 4.5:1 on its ground over the neutral and every cover wash") {
@@ -186,7 +186,7 @@ class NowPlayingWideA11yTest :
             frame.rect(frame.find(".np-back-current")).height shouldBeGreaterThanOrEqual MIN_TARGET
         }
 
-        listOf(DESKTOP_WIDTH to DESKTOP_HEIGHT, SMALL_DESKTOP_WIDTH to SMALL_DESKTOP_HEIGHT).forEach { (width, height) ->
+        listOf(DESKTOP_WIDTH to DESKTOP_HEIGHT, SMALL_DESKTOP_WIDTH to SMALL_DESKTOP_HEIGHT).forEach { [width, height] ->
             test("at 200% text and ${width}px the list scrolls, the page never scrolls sideways, and the bar stays in its row") {
                 val frame = page(width, height)
                 frame.host.ownerDocument!!

@@ -234,7 +234,7 @@ private fun sweepOverDisk(block: suspend (BookRepository, Path) -> Unit) {
     try {
         withSqlDatabase {
             sql.seedTestLibraryAndFolder(folderId = TEST_FOLDER_ID.value, folderPath = root.toString())
-            val (repo, _) = repository(sql, driver, ChangeBus())
+            val (repo) = repository(sql, driver, ChangeBus())
             runTest { block(repo, root) }
         }
     } finally {

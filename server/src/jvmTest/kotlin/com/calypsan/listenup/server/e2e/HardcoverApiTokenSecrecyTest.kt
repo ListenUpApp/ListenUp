@@ -58,7 +58,7 @@ class HardcoverApiTokenSecrecyTest :
                                 call.request.headers[HttpHeaders.Authorization]
                                     .orEmpty()
                                     .removePrefix("Bearer ")
-                            val (status, body) = hardcover.handle(call.receiveText(), bearer)
+                            val [status, body] = hardcover.handle(call.receiveText(), bearer)
                             call.respondText(body, ContentType.Application.Json, status)
                         }
                     }

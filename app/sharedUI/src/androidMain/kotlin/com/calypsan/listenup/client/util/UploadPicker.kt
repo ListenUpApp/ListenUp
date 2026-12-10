@@ -80,7 +80,7 @@ fun rememberUploadFolderPicker(onPicked: (List<UploadCandidate>) -> Unit): () ->
 
 /** One flat-picked file: `relPath` is the display name, so it lands at the session root. */
 private fun ContentResolver.candidateForFlatFile(uri: Uri): UploadCandidate? {
-    val (name, size) = openableMetadata(uri) ?: return null
+    val [name, size] = openableMetadata(uri) ?: return null
     return UploadCandidate(
         relPath = name,
         source = AndroidFileSource(contentResolver = this, uri = uri, filename = name, size = size),
@@ -121,7 +121,7 @@ private fun ContentResolver.candidatesUnderTree(treeUri: Uri): List<UploadCandid
     val visited = mutableSetOf(rootId)
 
     while (queue.isNotEmpty()) {
-        val (documentId, prefix) = queue.removeFirst()
+        val [documentId, prefix] = queue.removeFirst()
         for (child in childrenOf(treeUri, documentId)) {
             val relPath = "$prefix/${child.name}"
             if (child.isDirectory) {

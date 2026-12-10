@@ -23,9 +23,9 @@ class HeroInkContrastTest :
                 "tertiary" to { s -> s.onTertiaryContainer to s.tertiaryContainer },
             )
 
-        schemes.forEach { (schemeName, scheme) ->
-            containers.forEach { (containerName, pick) ->
-                val (ink, container) = pick(scheme)
+        schemes.forEach { [schemeName, scheme] ->
+            containers.forEach { [containerName, pick] ->
+                val [ink, container] = pick(scheme)
 
                 test("$schemeName $containerName: muted ink clears AA for text") {
                     val muted = HeroInk.muted(ink, container)
@@ -58,7 +58,7 @@ class HeroInkContrastTest :
             }
         }
 
-        schemes.forEach { (schemeName, scheme) ->
+        schemes.forEach { [schemeName, scheme] ->
             test("$schemeName primary hero keeps the preferred quiet alphas") {
                 val ink = scheme.onPrimaryContainer
                 val container = scheme.primaryContainer

@@ -12,6 +12,7 @@ import com.calypsan.listenup.server.services.SeriesRepository
 import com.calypsan.listenup.server.sync.ChangeBus
 import com.calypsan.listenup.server.sync.SyncRegistry
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldBeNull
@@ -97,17 +98,18 @@ class DocumentFileLocatorTest :
                             genreRepository = GenreRepository(sql, bus, registry),
                         )
                     runTest {
-                        repo.upsert(
-                            locatorFixture(
-                                bookId = "b1",
-                                docId = "doc1",
-                                rootRelPath = "Author/Book",
-                                filename = "map.pdf",
-                                format = "pdf",
-                                size = 1L,
-                                hash = "h",
-                            ),
-                        )
+                        repo
+                            .upsert(
+                                locatorFixture(
+                                    bookId = "b1",
+                                    docId = "doc1",
+                                    rootRelPath = "Author/Book",
+                                    filename = "map.pdf",
+                                    format = "pdf",
+                                    size = 1L,
+                                    hash = "h",
+                                ),
+                            ).shouldSucceed()
                         located = DocumentFileLocator(sql).locate("b1", "doc1")
                     }
                 }

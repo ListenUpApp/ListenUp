@@ -95,7 +95,7 @@ class MorphDragHidesPageTest {
                 "title" to pageTitle,
                 "scrubber" to sliderBounds(),
             )
-        parts.forEach { (name, page) ->
+        parts.forEach { [name, page] ->
             withClue("$name at $page, sheet top $sheetTop, flying $flying") {
                 val colours = pixels.sample(page, below = sheetTop, outside = flying)
                 colours.size shouldBeGreaterThan MIN_SAMPLES

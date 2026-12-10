@@ -87,7 +87,7 @@ class WebSessionCoversItsViewModelRule :
                     }
 
             val offenders =
-                factoryFiles.flatMap { (file, code) ->
+                factoryFiles.flatMap { [file, code] ->
                     actionCoverage(code, viewModelFunctions)
                         .filterNot { it.isWired }
                         .filterNot { it.qualifiedName in EXCUSED }
@@ -319,7 +319,7 @@ private val EXCUSED =
  * Code with comments removed, so prose about an action cannot pass for wiring it.
  *
  * Deliberately crude — block comments then line comments. It runs over Kotlin this repo formats
- * with spotless, and the cost of the edge it misses (a `//` inside a string literal) is a name
+ * with ktlint, and the cost of the edge it misses (a `//` inside a string literal) is a name
  * that stays matched, which is the pre-existing behaviour rather than a new hole.
  */
 private fun String.withoutComments(): String =

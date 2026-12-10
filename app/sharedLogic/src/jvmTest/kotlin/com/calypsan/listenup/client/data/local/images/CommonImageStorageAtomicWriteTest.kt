@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.data.local.images
 
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.shouldSucceed
 import com.calypsan.listenup.core.BookId
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactly
@@ -52,7 +53,7 @@ class CommonImageStorageAtomicWriteTest :
 
             val seen =
                 SystemFileSystem.source(coverFile).buffered().use { reader ->
-                    storage.saveCover(book, newCover)
+                    storage.saveCover(book, newCover).shouldSucceed()
                     reader.readByteArray()
                 }
 

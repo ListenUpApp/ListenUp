@@ -52,7 +52,7 @@ internal object PeopleRanker {
                         .thenByDescending { it.first.similarity },
                 )
         val best = ranked.firstOrNull { it.first.tier == MatchTier.STRONG }
-        return ranked.map { (rankedPerson, reasons) ->
+        return ranked.map { [rankedPerson, reasons] ->
             val person = rankedPerson.person
             PersonCandidate(
                 key = PersonCandidateKey(person.refs),
@@ -82,7 +82,7 @@ internal object PeopleRanker {
             .flatMap { it.roles }
             .groupingBy { it }
             .eachCount()
-            .map { (role, count) -> LibraryCredit(role, count) }
+            .map { [role, count] -> LibraryCredit(role, count) }
             .sortedWith(compareByDescending<LibraryCredit> { it.bookCount }.thenBy { it.role.ordinal })
 
     private data class Ranked(

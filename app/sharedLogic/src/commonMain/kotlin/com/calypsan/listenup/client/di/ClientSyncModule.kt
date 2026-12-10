@@ -373,7 +373,7 @@ internal val clientSyncModule =
                 syncEngineState = get(),
                 errorBus = get(),
                 scope = get(qualifier = named(APP_SCOPE)),
-            ).apply { start() }
+            ).apply { val _ = start() } // the watch job lives as long as the app scope
         }
 
         single(createdAtStart = true) {

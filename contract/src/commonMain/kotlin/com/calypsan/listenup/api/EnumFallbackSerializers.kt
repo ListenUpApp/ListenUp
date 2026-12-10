@@ -58,12 +58,12 @@ internal class EnumKeyedMapSerializer<E : Enum<E>, V>(
         encoder: Encoder,
         value: Map<E, V>,
     ) {
-        delegate.serialize(encoder, value.mapKeys { (key, _) -> key.name })
+        delegate.serialize(encoder, value.mapKeys { (key) -> key.name })
     }
 
     override fun deserialize(decoder: Decoder): Map<E, V> =
         delegate
             .deserialize(decoder)
-            .mapNotNull { (name, value) -> byName[name]?.let { it to value } }
+            .mapNotNull { [name, value] -> byName[name]?.let { it to value } }
             .toMap()
 }

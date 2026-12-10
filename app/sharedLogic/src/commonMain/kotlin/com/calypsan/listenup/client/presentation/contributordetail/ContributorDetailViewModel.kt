@@ -103,7 +103,7 @@ class ContributorDetailViewModel(
             contributorRepository.observeById(contributorId),
             contributorRepository.observeRolesWithCountForContributor(contributorId),
         ) { contributor, rolesWithCount -> contributor to rolesWithCount }
-            .flatMapLatest { (contributor, rolesWithCount) ->
+            .flatMapLatest { [contributor, rolesWithCount] ->
                 if (contributor == null) {
                     settleIntoNotFound()
                 } else {

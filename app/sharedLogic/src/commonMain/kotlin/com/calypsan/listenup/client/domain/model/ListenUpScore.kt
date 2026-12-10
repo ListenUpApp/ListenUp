@@ -99,7 +99,7 @@ internal class SourceCalibration private constructor(
                     outsideSamples +
                         (ScoreSource.Listeners to listenerSamples)
                 }
-            return SourceCalibration(samples.mapValues { (source, averages) -> blend(averages, priorOf(source)) })
+            return SourceCalibration(samples.mapValues { [source, averages] -> blend(averages, priorOf(source)) })
         }
 
         private fun blend(

@@ -34,7 +34,7 @@ class RpcSurfaceSerializersTest :
                     service.declaredMemberFunctions.flatMap { method ->
                         val types =
                             method.valueParameters.map { it.name.orEmpty() to it.type } + ("result" to method.returnType)
-                        types.mapNotNull { (name, type) ->
+                        types.mapNotNull { [name, type] ->
                             problemWith(type.unwrapFlow())?.let { "${service.simpleName.orEmpty()}.${method.name}($name): $it" }
                         }
                     }

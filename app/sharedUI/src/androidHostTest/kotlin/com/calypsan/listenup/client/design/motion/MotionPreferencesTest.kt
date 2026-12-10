@@ -25,7 +25,7 @@ class MotionPreferencesTest {
 
     @Test
     fun `motion is allowed with the default animator scale and no screen reader`() {
-        val (reduceMotion, touchExploration) = providedPreferences()
+        val [reduceMotion, touchExploration] = providedPreferences()
         reduceMotion shouldBe false
         touchExploration shouldBe false
     }

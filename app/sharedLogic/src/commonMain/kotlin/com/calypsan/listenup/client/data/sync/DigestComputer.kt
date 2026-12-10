@@ -16,7 +16,7 @@ internal object DigestComputer {
     ): DomainDigest {
         if (rows.isEmpty()) return DomainDigest(cursor = cursor, count = 0, hash = "")
         val joined =
-            rows.sortedBy { it.first }.joinToString(separator = "\n") { (id, rev) -> "$id|$rev" } + "\n"
+            rows.sortedBy { it.first }.joinToString(separator = "\n") { [id, rev] -> "$id|$rev" } + "\n"
         val hex =
             SHA256().digest(joined.encodeToByteArray()).joinToString("") { b ->
                 val v = b.toInt() and 0xFF

@@ -100,7 +100,7 @@ class ExternalRatingsFetcherTest :
                     audibleRow.average shouldBe 4.5
                     audibleRow.count shouldBe 200
 
-                    val (_, error) = settings.health(ExternalRatingSource.HARDCOVER)
+                    val [_, error] = settings.health(ExternalRatingSource.HARDCOVER)
                     error shouldBe "Couldn't reach the external metadata service. Try again later."
                 }
             }
@@ -255,7 +255,7 @@ class ExternalRatingsFetcherTest :
                     val outcome = fetcher.fetch(BookId("book1"), MetadataLocale.DEFAULT, refresh = false)
 
                     outcome shouldBe ExternalRatingsFetcher.Outcome(tried = 1, answered = 0)
-                    val (_, error) = settings.health(ExternalRatingSource.AUDIBLE)
+                    val [_, error] = settings.health(ExternalRatingSource.AUDIBLE)
                     error shouldBe "boom"
                 }
             }
@@ -292,7 +292,7 @@ class ExternalRatingsFetcherTest :
 
                     fetcher.fetch(BookId("book1"), MetadataLocale.DEFAULT, refresh = false)
 
-                    val (fetchedAt, error) = settings.health(ExternalRatingSource.AUDIBLE)
+                    val [fetchedAt, error] = settings.health(ExternalRatingSource.AUDIBLE)
                     fetchedAt shouldBe null
                     error shouldBe "Couldn't reach the external metadata service. Try again later."
                 }
@@ -393,7 +393,7 @@ class ExternalRatingsFetcherTest :
                     val outcome = fetcher.fetch(BookId("book1"), MetadataLocale.DEFAULT, refresh = false)
 
                     outcome shouldBe ExternalRatingsFetcher.Outcome(tried = 1, answered = 1)
-                    val (fetchedAt, error) = settings.health(ExternalRatingSource.AUDIBLE)
+                    val [fetchedAt, error] = settings.health(ExternalRatingSource.AUDIBLE)
                     fetchedAt shouldBe now.toEpochMilliseconds()
                     error shouldBe null
                 }

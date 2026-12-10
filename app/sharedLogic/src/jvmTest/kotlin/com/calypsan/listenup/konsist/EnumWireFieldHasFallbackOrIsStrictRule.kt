@@ -61,8 +61,9 @@ class EnumWireFieldHasFallbackOrIsStrictRule :
 
         val wireFields =
             contractClasses
-                .filter { klass -> !klass.hasModifier(KoModifier.ENUM) && klass.annotations.any { it.name == "Serializable" } }
-                .flatMap { klass ->
+                .filter { klass ->
+                    !klass.hasModifier(KoModifier.ENUM) && klass.annotations.any { it.name == "Serializable" }
+                }.flatMap { klass ->
                     val packageName = klass.packagee?.name.orEmpty()
                     val owner = (klass.fullyQualifiedName ?: klass.name).removePrefix(packageName).removePrefix(".")
                     val imports = klass.containingFile.imports.map { it.name }
@@ -74,7 +75,13 @@ class EnumWireFieldHasFallbackOrIsStrictRule :
                                 hasOwnSerializer = p.annotations.any { hasCustomSerializer(it.name, it.text) },
                                 named = enumsNamedBy(p.type.text, contractTypes, packageName, imports),
                             )
-                        if (verdict == Verdict.NOT_AN_ENUM_FIELD) null else Triple("$owner.${p.name}", p.type.text, verdict)
+                        if (verdict ==
+                            Verdict.NOT_AN_ENUM_FIELD
+                        ) {
+                            null
+                        } else {
+                            Triple("$owner.${p.name}", p.type.text, verdict)
+                        }
                     }
                 }
 
@@ -93,7 +100,13 @@ class EnumWireFieldHasFallbackOrIsStrictRule :
                                 hasOwnSerializer = false,
                                 named = enumsNamedBy(type, contractTypes, packageName, imports),
                             )
-                        if (verdict == Verdict.NOT_AN_ENUM_FIELD) null else Triple("${service.name}.${function.name}", type, verdict)
+                        if (verdict ==
+                            Verdict.NOT_AN_ENUM_FIELD
+                        ) {
+                            null
+                        } else {
+                            Triple("${service.name}.${function.name}", type, verdict)
+                        }
                     }
                 }
 
@@ -119,7 +132,7 @@ class EnumWireFieldHasFallbackOrIsStrictRule :
                 why = "enum-typed wire properties — the population this rule polices",
             )
             assertScopeNotEmpty(
-                wireFields.filter { (_, _, verdict) -> verdict == Verdict.HAS_FALLBACK },
+                wireFields.filter { [_, _, verdict] -> verdict == Verdict.HAS_FALLBACK },
                 expectedMin = 30,
                 why = "enum-typed wire properties recognised as having a fallback — zero means the matcher rejects everything",
             )
@@ -131,8 +144,8 @@ class EnumWireFieldHasFallbackOrIsStrictRule :
 
             val offenders =
                 (wireFields + rpcReturns)
-                    .filter { (name, _, verdict) -> verdict == Verdict.NEEDS_DECISION && name !in STRICT_BY_DECISION }
-                    .map { (name, type, _) ->
+                    .filter { [name, _, verdict] -> verdict == Verdict.NEEDS_DECISION && name !in STRICT_BY_DECISION }
+                    .map { [name, type, _] ->
                         "$name: $type — give it a default plus @EncodeDefault, a lenient serializer, or a " +
                             "STRICT_BY_DECISION entry saying why an unknown value should fail the call"
                     }.sorted()
@@ -149,8 +162,8 @@ class EnumWireFieldHasFallbackOrIsStrictRule :
 
             val stillStrict =
                 (wireFields + rpcReturns)
-                    .filter { (_, _, verdict) -> verdict == Verdict.NEEDS_DECISION }
-                    .map { (name, _, _) -> name }
+                    .filter { [_, _, verdict] -> verdict == Verdict.NEEDS_DECISION }
+                    .map { [name, _, _] -> name }
                     .toSet()
             val stale =
                 STRICT_BY_DECISION.keys

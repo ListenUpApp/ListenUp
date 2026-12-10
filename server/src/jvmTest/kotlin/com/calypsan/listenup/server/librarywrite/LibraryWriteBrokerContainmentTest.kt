@@ -46,7 +46,7 @@ class LibraryWriteBrokerContainmentTest :
 
         test("CONTROL — the same broker, same fixture, writes happily INSIDE the library root") {
             runTest {
-                val (root, _, _) = escapeFixture()
+                val [root, _, _] = escapeFixture()
                 val broker = testBroker(roots = listOf(root))
                 SystemFileSystem.createDirectories(Path(root, "Book"))
                 val legitimate = Path(Path(root, "Book"), "listenup.json")
@@ -64,7 +64,7 @@ class LibraryWriteBrokerContainmentTest :
 
         test("writeFile must refuse a target that escapes the library root via ..") {
             runTest {
-                val (root, _, victim) = escapeFixture()
+                val [root, _, victim] = escapeFixture()
                 val broker = testBroker(roots = listOf(root))
                 // The book directory must really exist. With a missing intermediate segment the
                 // kernel rejects the path for its own reasons (ENOENT) and the broker *looks*
@@ -87,7 +87,7 @@ class LibraryWriteBrokerContainmentTest :
 
         test("a manifest WriteFile op must refuse a target that escapes the library root via ..") {
             runTest {
-                val (root, _, victim) = escapeFixture()
+                val [root, _, victim] = escapeFixture()
                 val journal = WriteJournal(tempJournalDir())
                 val broker = testBroker(journal = journal, roots = listOf(root))
                 val escaping = Path(root, "..", "outside", "precious.txt")
@@ -104,7 +104,7 @@ class LibraryWriteBrokerContainmentTest :
 
         test("a manifest DeleteFile op must refuse a target that escapes the library root via ..") {
             runTest {
-                val (root, _, victim) = escapeFixture()
+                val [root, _, victim] = escapeFixture()
                 val broker = testBroker(roots = listOf(root))
                 val escaping = Path(root, "..", "outside", "precious.txt")
 
@@ -123,7 +123,7 @@ class LibraryWriteBrokerContainmentTest :
 
         test("a manifest DeleteDirIfEmpty op must refuse a directory that escapes the library root via ..") {
             runTest {
-                val (root, outside, _) = escapeFixture()
+                val [root, outside, _] = escapeFixture()
                 val broker = testBroker(roots = listOf(root))
                 // Deliberately EMPTY. A non-empty directory survives via the op's own
                 // leave-it-alone branch, which would make this pass with no containment at all —
@@ -148,7 +148,7 @@ class LibraryWriteBrokerContainmentTest :
         test("writeFile must not follow a symlinked book directory out of the library root") {
             if (!isPosix()) return@test
             runTest {
-                val (root, outside, _) = escapeFixture()
+                val [root, outside, _] = escapeFixture()
                 val realBook =
                     java.nio.file.Path
                         .of(outside.toString(), "RealBook")
@@ -175,7 +175,7 @@ class LibraryWriteBrokerContainmentTest :
         test("a manifest DeleteFile op must not follow a symlinked book directory out of the library root") {
             if (!isPosix()) return@test
             runTest {
-                val (root, outside, _) = escapeFixture()
+                val [root, outside, _] = escapeFixture()
                 val realBook =
                     java.nio.file.Path
                         .of(outside.toString(), "RealBook")

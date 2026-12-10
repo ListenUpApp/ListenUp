@@ -149,7 +149,7 @@ class ImportApplier internal constructor(
                 store.markApplying(importId)
 
                 val effectiveBooks = liveOnly(effectiveBookMap(resolved.itemMatches, mapping.bookOverrides))
-                val (progress, sessions) =
+                val [progress, sessions] =
                     reader
                         .open(canonicalize(paths.absDbFor(importId.value)).toString())
                         .use { handle ->
@@ -174,7 +174,7 @@ class ImportApplier internal constructor(
                     sessions
                         .filter { it.startedAtMs > 0L }
                         .groupBy({ it.userId to it.itemId }, { it.startedAtMs })
-                        .mapValues { (_, starts) -> starts.min() }
+                        .mapValues { [_, starts] -> starts.min() }
                 // Bulk import: suppress the live firehose so the burst can't overflow the lossy
                 // tail, and defer the per-row stats cascade so the importer doesn't refresh
                 // user_stats/public_profiles once per row. Source rows still commit + bump the
@@ -270,7 +270,7 @@ class ImportApplier internal constructor(
         bookOverrides: Map<AbsItemId, BookId?>,
     ): Map<AbsItemId, BookId> {
         val effective = itemMatches.toMutableMap()
-        bookOverrides.forEach { (itemId, override) ->
+        bookOverrides.forEach { [itemId, override] ->
             if (override == null) effective.remove(itemId) else effective[itemId] = override
         }
         return effective

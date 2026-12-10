@@ -73,7 +73,7 @@ class BookRatingBlockUndoTest {
         composeRule.onNodeWithText("Undo").performClick()
         composeRule.waitForIdle()
 
-        verifySuspend { ratings.clear("b1") }
-        verifySuspend { ratings.rate("b1", 8, "Loved it") }
+        verifySuspend { val _ = ratings.clear("b1") }
+        verifySuspend { val _ = ratings.rate("b1", 8, "Loved it") }
     }
 }

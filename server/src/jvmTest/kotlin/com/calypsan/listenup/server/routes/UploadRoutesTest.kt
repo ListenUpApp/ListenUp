@@ -113,7 +113,7 @@ class UploadRoutesTest :
             "an empty segment" to "book//pwned.m4b",
             "a lone dot segment" to "book/./pwned.m4b",
             "a NUL byte" to "book/\u0000pwned.m4b",
-        ).forEach { (label, relPath) ->
+        ).forEach { [label, relPath] ->
             test("$label in relPath is refused before any file is opened") {
                 withUploadServer { client, token, homeDir ->
                     val session = client.createSession(token).body<UploadSessionSummary>()

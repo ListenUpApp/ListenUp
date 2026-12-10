@@ -25,7 +25,7 @@ internal fun outboxSender(bindings: Map<OutboxChannel<*>, PendingOperationSender
     }
     return DomainPendingOperationSender(
         byDomain =
-            bindings.entries.associate { (channel, sender) ->
+            bindings.entries.associate { [channel, sender] ->
                 channel.name to
                     sender
             },

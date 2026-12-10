@@ -98,26 +98,27 @@ class PublicProfileLifecycleTest :
 
         /** Seeds a PENDING_APPROVAL user directly via SQLDelight. */
         fun ListenUpDatabase.seedPendingUser(userId: String) {
-            usersQueries.insert(
-                id = userId,
-                email = "$userId@example.com",
-                email_normalized = "$userId@example.com",
-                password_hash = "phc",
-                role = UserRoleColumn.MEMBER.name,
-                display_name = userId,
-                status = UserStatusColumn.PENDING_APPROVAL.name,
-                created_at = 1L,
-                updated_at = 1L,
-                last_login_at = null,
-                can_edit = 1L,
-                approved_by = null,
-                approved_at = null,
-                deleted_at = null,
-                invited_by = null,
-                tagline = null,
-                avatar_type = "auto",
-                timezone = "UTC",
-            )
+            val _ =
+                usersQueries.insert(
+                    id = userId,
+                    email = "$userId@example.com",
+                    email_normalized = "$userId@example.com",
+                    password_hash = "phc",
+                    role = UserRoleColumn.MEMBER.name,
+                    display_name = userId,
+                    status = UserStatusColumn.PENDING_APPROVAL.name,
+                    created_at = 1L,
+                    updated_at = 1L,
+                    last_login_at = null,
+                    can_edit = 1L,
+                    approved_by = null,
+                    approved_at = null,
+                    deleted_at = null,
+                    invited_by = null,
+                    tagline = null,
+                    avatar_type = "auto",
+                    timezone = "UTC",
+                )
         }
 
         // ── Case 1: updateMyProfile triggers a refresh ────────────────────────────
@@ -125,7 +126,7 @@ class PublicProfileLifecycleTest :
         test("updateMyProfile refreshes the public_profiles projection with the new displayName") {
             withSqlDatabase {
                 sql.seedTestUser("u1")
-                val (maintainer, repo) = sql.buildMaintainerAndRepo()
+                val [maintainer, repo] = sql.buildMaintainerAndRepo()
 
                 // Seed an initial projection row so we can verify it changes.
                 runTest {
@@ -156,7 +157,7 @@ class PublicProfileLifecycleTest :
             withSqlDatabase {
                 sql.seedTestUser("root1", UserRoleColumn.ROOT)
                 sql.seedPendingUser("p1")
-                val (maintainer, repo) = sql.buildMaintainerAndRepo()
+                val [maintainer, repo] = sql.buildMaintainerAndRepo()
 
                 runTest {
                     val svc =
@@ -182,7 +183,7 @@ class PublicProfileLifecycleTest :
             withSqlDatabase {
                 sql.seedTestUser("root1", UserRoleColumn.ROOT)
                 sql.seedTestUser("m1", UserRoleColumn.MEMBER)
-                val (maintainer, repo) = sql.buildMaintainerAndRepo()
+                val [maintainer, repo] = sql.buildMaintainerAndRepo()
 
                 runTest {
                     // Seed the projection row before deletion.
@@ -214,7 +215,7 @@ class PublicProfileLifecycleTest :
                 sql.seedTestUser("root1", UserRoleColumn.ROOT)
                 sql.seedTestUser("m1", UserRoleColumn.MEMBER)
                 makeBookAccessible(sql, driver, bookId = "b1", viewerId = "m1")
-                val (maintainer, _) = sql.buildMaintainerAndRepo()
+                val [maintainer, _] = sql.buildMaintainerAndRepo()
                 val ratingRepo = BookRatingRepository(db = sql, bus = ChangeBus(), registry = SyncRegistry(), driver = driver)
 
                 runTest {

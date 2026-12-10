@@ -1,5 +1,6 @@
 package com.calypsan.listenup.api.sync
 
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
@@ -72,6 +73,7 @@ public object SeriesSequenceSerializer : KSerializer<Double?> {
     override val descriptor: SerialDescriptor =
         PrimitiveSerialDescriptor("com.calypsan.listenup.api.sync.SeriesSequence", PrimitiveKind.DOUBLE).nullable
 
+    @OptIn(ExperimentalSerializationApi::class) // encodeNull: a nullable serializer writes the null itself
     override fun serialize(
         encoder: Encoder,
         value: Double?,

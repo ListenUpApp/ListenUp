@@ -32,7 +32,7 @@ class VerifyLocalParityTest {
         // vacuously passing on an empty set.
         assertTrue(":server:konsistTest" in ciTasks, "ci.yml parser drift — expected anchor task missing: $ciTasks")
         assertTrue(":server:jvmTest" in ciTasks, "ci.yml parser drift — expected anchor task missing: $ciTasks")
-        assertTrue("spotlessCheck" in ciTasks, "ci.yml parser drift — expected anchor task missing: $ciTasks")
+        assertTrue("ktlintCheck" in ciTasks, "ci.yml parser drift — expected anchor task missing: $ciTasks")
 
         val missing = ciTasks - verifyLocalTasks()
         assertEquals(

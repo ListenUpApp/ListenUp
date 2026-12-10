@@ -51,8 +51,8 @@ class NoSymbolDerivedLoggerNamesRule :
                             .findAll(strippedText)
                             .map { file to it.groupValues[1] }
                             .toList()
-                    }.filterNot { (_, name) -> name.startsWith("com.calypsan.listenup.server") }
-                    .map { (file, name) -> "${file.path}: \"$name\"" }
+                    }.filterNot { [_, name] -> name.startsWith("com.calypsan.listenup.server") }
+                    .map { [file, name] -> "${file.path}: \"$name\"" }
                     .toList()
 
             offenders.shouldBeEmpty()

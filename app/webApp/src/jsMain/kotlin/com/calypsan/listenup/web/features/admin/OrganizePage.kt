@@ -185,7 +185,7 @@ private fun PreviewDialog(
  */
 @Composable
 private fun PreviewRow(entry: OrganizePreviewEntryDto) {
-    val (before, after) = rowText(entry)
+    val [before, after] = rowText(entry)
     Div(attrs = { classes("org-row") }) {
         Span(attrs = { classes("org-from") }) { Text(before) }
         Span(attrs = { classes("org-arrow") }) { Icon(WebIcon.ArrowRight, size = ORGANIZE_ARROW_SIZE) }

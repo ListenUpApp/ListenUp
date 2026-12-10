@@ -237,7 +237,7 @@ class PlaybackManagerBoostTest :
                     val positionRepository =
                         positionRepositoryWith(measuredGainDb = -2f, hasCustomBoost = true, volumeBoostDb = 6f)
 
-                    val (manager, _) =
+                    val [manager, _] =
                         createPlaybackManagerWithScope(db = db, positionRepository = positionRepository)
 
                     val result = manager.prepareForPlayback(BookId("book-1"), start = PlaybackStart.Resume).getOrNull().shouldNotBeNull()
@@ -259,7 +259,7 @@ class PlaybackManagerBoostTest :
                     val positionRepository =
                         positionRepositoryWith(measuredGainDb = -2f, hasCustomBoost = true, volumeBoostDb = 6f)
 
-                    val (manager, _) =
+                    val [manager, _] =
                         createPlaybackManagerWithScope(db = db, positionRepository = positionRepository)
 
                     manager.prepareForPlayback(BookId("book-1"), start = PlaybackStart.Resume).getOrNull().shouldNotBeNull()
@@ -279,7 +279,7 @@ class PlaybackManagerBoostTest :
 
                     // Default position repository returns no saved row (measured = null) and the
                     // default playback preferences resolve boost to 0f (no custom boost saved).
-                    val (manager, _) = createPlaybackManagerWithScope(db = db)
+                    val [manager, _] = createPlaybackManagerWithScope(db = db)
 
                     manager.prepareForPlayback(BookId("book-1"), start = PlaybackStart.Resume).getOrNull().shouldNotBeNull()
 
@@ -302,7 +302,7 @@ class PlaybackManagerBoostTest :
                     val positionRepository =
                         positionRepositoryWith(measuredGainDb = -2f, hasCustomBoost = true, volumeBoostDb = 6f)
 
-                    val (manager, repo) =
+                    val [manager, repo] =
                         createPlaybackManagerWithScope(db = db, positionRepository = positionRepository)
 
                     manager.prepareForPlayback(BookId("book-1"), start = PlaybackStart.Resume).getOrNull().shouldNotBeNull()
@@ -335,7 +335,7 @@ class PlaybackManagerBoostTest :
                     val positionRepository =
                         positionRepositoryWith(measuredGainDb = -2f, hasCustomBoost = true, volumeBoostDb = 6f)
 
-                    val (manager, repo) =
+                    val [manager, repo] =
                         createPlaybackManagerWithScope(db = db, positionRepository = positionRepository)
 
                     manager.prepareForPlayback(BookId("book-1"), start = PlaybackStart.Resume).getOrNull().shouldNotBeNull()
@@ -368,7 +368,7 @@ class PlaybackManagerBoostTest :
                     val positionRepository =
                         positionRepositoryWith(measuredGainDb = -2f, hasCustomBoost = true, volumeBoostDb = 6f)
 
-                    val (manager, _) =
+                    val [manager, _] =
                         createPlaybackManagerWithScope(db = db, positionRepository = positionRepository)
 
                     manager.prepareForPlayback(BookId("book-1"), start = PlaybackStart.Resume).getOrNull().shouldNotBeNull()

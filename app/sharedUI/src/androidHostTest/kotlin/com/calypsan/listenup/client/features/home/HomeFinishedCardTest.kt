@@ -96,7 +96,7 @@ class HomeFinishedCardTest {
         composeRule
             .onNodeWithContentDescription("Rating")
             .performScrollTo()
-            .performSemanticsAction(SemanticsActions.SetProgress) { it(8f) }
+            .performSemanticsAction(SemanticsActions.SetProgress) { val _ = it(8f) }
         rated shouldBe ("wok" to 8)
     }
 

@@ -45,7 +45,7 @@ class CoroutineScopeInstallsExceptionHandlerRule :
                     .files
                     .filter { it.path.contains("/sharedLogic/") || it.path.contains("/contract/") }
                     .map { it.path to stripComments(it.text) }
-                    .filter { (_, code) -> code.contains("CoroutineScope(") }
+                    .filter { [_, code] -> code.contains("CoroutineScope(") }
 
             // Vacuity guard: a module-path rename would otherwise leave this matching nothing and
             // passing green — the failure mode that hollowed out the sync-substrate rules.
@@ -53,8 +53,8 @@ class CoroutineScopeInstallsExceptionHandlerRule :
 
             val offenders =
                 scopeFiles
-                    .filterNot { (_, code) -> code.contains("appCoroutineExceptionHandler") }
-                    .map { (path, _) -> path }
+                    .filterNot { [_, code] -> code.contains("appCoroutineExceptionHandler") }
+                    .map { [path, _] -> path }
 
             offenders.shouldBeEmpty()
         }

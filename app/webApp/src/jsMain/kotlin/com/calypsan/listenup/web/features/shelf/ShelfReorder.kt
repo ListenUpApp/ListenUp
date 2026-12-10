@@ -91,7 +91,7 @@ private fun MoveButton(
 }
 
 /** Hands this element to [register] while it is in the DOM, and takes it back when it leaves. */
-internal fun AttrsScope<out HTMLElement>.registerAs(
+internal fun AttrsScope<HTMLElement>.registerAs(
     control: ShelfControl,
     register: (ShelfControl, HTMLElement?) -> Unit,
 ) {
@@ -215,7 +215,7 @@ internal fun rememberShelfReorder(
  * landed. `dragover` must call `preventDefault()` or the browser refuses the drop: the default for a
  * dragged-over element is "not a drop target", and there is no declarative way to say otherwise.
  */
-internal fun AttrsScope<out HTMLElement>.shelfRowDrag(
+internal fun AttrsScope<HTMLElement>.shelfRowDrag(
     index: Int,
     reorder: ShelfReorder,
 ) {
@@ -247,7 +247,7 @@ internal fun AttrsScope<out HTMLElement>.shelfRowDrag(
  * lifting (a drop, at the row under the finger), or by `pointercancel` / `lostpointercapture` — the
  * browser taking the gesture back — which drops nothing.
  */
-internal fun AttrsScope<out HTMLElement>.touchDragOn(
+internal fun AttrsScope<HTMLElement>.touchDragOn(
     index: Int,
     reorder: ShelfReorder,
 ) {
@@ -283,7 +283,6 @@ private fun capture(press: PointerEvent) {
     try {
         (press.currentTarget as? Element)?.setPointerCapture(press.pointerId)
     } catch (_: Throwable) {
-        Unit
     }
 }
 

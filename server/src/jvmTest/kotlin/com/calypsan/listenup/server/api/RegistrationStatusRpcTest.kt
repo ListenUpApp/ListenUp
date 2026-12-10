@@ -11,6 +11,7 @@ import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.streaming.RpcEvent
 import com.calypsan.listenup.server.module
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.useIsolatedTestConfig
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
@@ -138,4 +139,5 @@ private suspend fun ApplicationTestBuilder.approve(
 ) {
     authedService<AdminUserService>(rootToken)
         .decidePendingRegistration(PendingRegistrationDecision(UserId(userId), approved = true))
+        .shouldSucceed()
 }

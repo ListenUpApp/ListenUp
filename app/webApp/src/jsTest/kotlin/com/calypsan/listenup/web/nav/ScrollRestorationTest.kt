@@ -51,7 +51,7 @@ class ScrollRestorationTest :
         suspend fun settle() = repeat(SETTLE_FRAMES) { awaitFrame() }
 
         test("a new page opens at the top") {
-            val (host, router, composition) = mountAt("/", beforeRouteChange = ::readLeavingPage)
+            val [host, router, composition] = mountAt("/", beforeRouteChange = ::readLeavingPage)
             try {
                 val main = host.querySelector(".shell-main") as HTMLElement
                 main.makeScrollable()
@@ -69,7 +69,7 @@ class ScrollRestorationTest :
         }
 
         test("Back returns to where you were") {
-            val (host, router, composition) = mountAt("/", beforeRouteChange = ::readLeavingPage)
+            val [host, router, composition] = mountAt("/", beforeRouteChange = ::readLeavingPage)
             try {
                 val main = host.querySelector(".shell-main") as HTMLElement
                 main.makeScrollable()

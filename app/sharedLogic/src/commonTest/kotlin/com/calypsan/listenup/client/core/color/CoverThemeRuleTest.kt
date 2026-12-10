@@ -91,9 +91,9 @@ class CoverThemeRuleTest :
 
         test("the progress fill reads on its track at 3:1, on both platforms, in both appearances") {
             listOf(WAY_OF_KINGS, GREEN).forEach { cover ->
-                mapOf("iOS" to IOS_STYLE, "web" to WEB_STYLE).forEach { (platform, style) ->
+                mapOf("iOS" to IOS_STYLE, "web" to WEB_STYLE).forEach { [platform, style] ->
                     val themes = themes(cover, style).shouldNotBeNull()
-                    mapOf("light" to themes.light, "dark" to themes.dark).forEach { (appearance, theme) ->
+                    mapOf("light" to themes.light, "dark" to themes.dark).forEach { [appearance, theme] ->
                         withClue("$platform $appearance fill ${cssLike(theme.actionArgb)} on ${cssLike(theme.trackArgb)}") {
                             contrastRatio(theme.actionArgb, theme.trackArgb) shouldBeGreaterThanOrEqual 3.0
                         }
@@ -118,11 +118,11 @@ class CoverThemeRuleTest :
 
         test("every pair a reader sees clears 4.5:1, on both platforms, in both appearances") {
             listOf(WAY_OF_KINGS, GREEN).forEach { cover ->
-                mapOf("iOS" to IOS_STYLE, "web" to WEB_STYLE).forEach { (platform, style) ->
+                mapOf("iOS" to IOS_STYLE, "web" to WEB_STYLE).forEach { [platform, style] ->
                     val themes = themes(cover, style).shouldNotBeNull()
                     listOf("light" to (themes.light to style.light), "dark" to (themes.dark to style.dark))
-                        .forEach { (appearance, pair) ->
-                            val (theme: CoverTheme, tokens: CoverThemeTokens) = pair
+                        .forEach { [appearance, pair] ->
+                            val [theme: CoverTheme, tokens: CoverThemeTokens] = pair
                             withClue("$platform $appearance ink on wash") {
                                 contrastRatio(tokens.inkArgb, theme.washArgb) shouldBeGreaterThanOrEqual 4.5
                             }

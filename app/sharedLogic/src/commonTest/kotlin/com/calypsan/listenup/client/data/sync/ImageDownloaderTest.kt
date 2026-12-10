@@ -279,8 +279,8 @@ class ImageDownloaderTest :
                 }
                 val imageDownloader = fixture.build()
 
-                val first = launch { imageDownloader.downloadCover(bookId) }
-                val second = launch { imageDownloader.downloadCover(bookId) }
+                val first = launch { val _ = imageDownloader.downloadCover(bookId) }
+                val second = launch { val _ = imageDownloader.downloadCover(bookId) }
                 runCurrent()
                 gate.complete(Unit)
                 joinAll(first, second)
@@ -318,8 +318,8 @@ class ImageDownloaderTest :
                 val imageDownloader = fixture.build()
 
                 // When - launch both, let them reach their suspension points, then release.
-                val first = launch { imageDownloader.downloadUserAvatar(userId, forceRefresh = false) }
-                val second = launch { imageDownloader.downloadUserAvatar(userId, forceRefresh = false) }
+                val first = launch { val _ = imageDownloader.downloadUserAvatar(userId, forceRefresh = false) }
+                val second = launch { val _ = imageDownloader.downloadUserAvatar(userId, forceRefresh = false) }
                 runCurrent()
                 gate.complete(Unit)
                 joinAll(first, second)

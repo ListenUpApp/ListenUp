@@ -45,7 +45,7 @@ class FrameStageAccessibilityTest {
 
     private fun runAction(label: String) {
         val node = compose.onNodeWithContentDescription("Photo position").fetchSemanticsNode()
-        node.config[SemanticsActions.CustomActions].first { it.label == label }.action()
+        val _ = node.config[SemanticsActions.CustomActions].first { it.label == label }.action()
         compose.waitForIdle()
     }
 

@@ -22,7 +22,7 @@ class SeriesSuffixMatcherTest :
                 "The Hunger Games (The Hunger Games, Book One)" to "The Hunger Games",
                 "Some Title (Some Series #4)" to "Some Title",
                 "Wheel of Time, Volume 14" to "Wheel of Time",
-            ).forEach { (input, expected) ->
+            ).forEach { [input, expected] ->
                 test("'$input' -> '$expected'") {
                     SeriesSuffixMatcher.stripTrailingSeriesSuffix(input) shouldBe expected
                 }
@@ -60,7 +60,7 @@ class SeriesSuffixMatcherTest :
                 "An Essential Guide to Contemplative Spirituality" to false,
                 // `Part` is excluded, so a "…, Part N" subtitle is not mistaken for a series reference.
                 "A Memoir, Part Two" to false,
-            ).forEach { (input, expected) ->
+            ).forEach { [input, expected] ->
                 test("isSeriesReference('$input') == $expected") {
                     SeriesSuffixMatcher.isSeriesReference(input) shouldBe expected
                 }

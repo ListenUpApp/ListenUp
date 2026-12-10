@@ -39,7 +39,7 @@ class WebClicksReachTheKeyboardRule :
 
             val offenders =
                 webFiles
-                    .flatMap { (path, text) -> clickableNonControls(text).map { it.describe(path) } }
+                    .flatMap { [path, text] -> clickableNonControls(text).map { it.describe(path) } }
                     .filterNot { it.key in ALLOWED }
                     .map { it.message }
 
@@ -50,7 +50,7 @@ class WebClicksReachTheKeyboardRule :
             // An entry that matches nothing reads like a live exception and hides the next real one.
             val found =
                 webSourceFiles()
-                    .flatMap { (path, text) -> clickableNonControls(text).map { it.describe(path).key } }
+                    .flatMap { [path, text] -> clickableNonControls(text).map { it.describe(path).key } }
                     .toSet()
 
             val stale = ALLOWED.keys.filterNot { it in found }

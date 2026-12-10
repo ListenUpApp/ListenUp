@@ -52,7 +52,6 @@ import com.calypsan.listenup.api.BookService
 import com.calypsan.listenup.api.SyncStreamService
 import com.calypsan.listenup.server.testing.authedService
 import com.calypsan.listenup.server.testing.rows
-import com.calypsan.listenup.server.testing.shouldSucceed
 import io.kotest.matchers.types.shouldBeInstanceOf
 
 /**
@@ -327,13 +326,14 @@ private fun ListenUpDatabase.setHoldNewBooksForReview(
     libraryId: String,
     enabled: Boolean,
 ) {
-    librariesQueries.setHoldNewBooksForReview(
-        hold_new_books_for_review = if (enabled) 1L else 0L,
-        revision = 1L,
-        updated_at = System.currentTimeMillis(),
-        client_op_id = null,
-        id = libraryId,
-    )
+    val _ =
+        librariesQueries.setHoldNewBooksForReview(
+            hold_new_books_for_review = if (enabled) 1L else 0L,
+            revision = 1L,
+            updated_at = System.currentTimeMillis(),
+            client_op_id = null,
+            id = libraryId,
+        )
 }
 
 // ── Multi-user token setup (mirrors SeamLeakE2ETest) ──
@@ -376,7 +376,7 @@ private suspend fun ApplicationTestBuilder.findBookIdByTitle(
     val rows =
         authedService<SyncStreamService>(adminToken)
             .pullDomain("books", since = 0, limit = 1000)
-            .shouldSucceed()
+            .requireSuccess()
             .rows(BookSyncPayload.serializer())
     return rows.first { it.title == title }.id
 }

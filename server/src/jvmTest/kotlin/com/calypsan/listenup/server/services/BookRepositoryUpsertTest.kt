@@ -437,7 +437,7 @@ class BookRepositoryUpsertTest :
                         )
                     second.shouldBeInstanceOf<AppResult.Success<BookSyncPayload>>()
 
-                    val (kept, added) = second.data.audioFiles
+                    val [kept, added] = second.data.audioFiles
                     kept.filename shouldBe "01.m4b"
                     kept.id shouldBe keptId
                     added.filename shouldBe "02.m4b"
@@ -481,23 +481,24 @@ private fun ListenUpDatabase.seedContributor(
     id: String,
     name: String,
 ) {
-    contributorsQueries.insert(
-        id = id,
-        normalized_name = name.lowercase().trim(),
-        name = name,
-        sort_name = null,
-        revision = 0L,
-        created_at = 0L,
-        updated_at = 0L,
-        deleted_at = null,
-        client_op_id = null,
-        asin = null,
-        description = null,
-        image_path = null,
-        birth_date = null,
-        death_date = null,
-        website = null,
-    )
+    val _ =
+        contributorsQueries.insert(
+            id = id,
+            normalized_name = name.lowercase().trim(),
+            name = name,
+            sort_name = null,
+            revision = 0L,
+            created_at = 0L,
+            updated_at = 0L,
+            deleted_at = null,
+            client_op_id = null,
+            asin = null,
+            description = null,
+            image_path = null,
+            birth_date = null,
+            death_date = null,
+            website = null,
+        )
 }
 
 /** Seeds one `book_series` row directly — see [seedContributor]. */
@@ -505,20 +506,21 @@ private fun ListenUpDatabase.seedSeries(
     id: String,
     name: String,
 ) {
-    seriesQueries.insert(
-        id = id,
-        normalized_name = name.lowercase().trim(),
-        name = name,
-        sort_name = null,
-        revision = 0L,
-        created_at = 0L,
-        updated_at = 0L,
-        deleted_at = null,
-        client_op_id = null,
-        asin = null,
-        description = null,
-        cover_path = null,
-    )
+    val _ =
+        seriesQueries.insert(
+            id = id,
+            normalized_name = name.lowercase().trim(),
+            name = name,
+            sort_name = null,
+            revision = 0L,
+            created_at = 0L,
+            updated_at = 0L,
+            deleted_at = null,
+            client_op_id = null,
+            asin = null,
+            description = null,
+            cover_path = null,
+        )
 }
 
 /**

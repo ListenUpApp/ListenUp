@@ -71,12 +71,12 @@ object ContributorParser {
         val trimmed = raw.trim()
         if (trimmed.isEmpty()) return emptyList()
 
-        val (segments, explicitSplit) = splitPersons(trimmed)
+        val [segments, explicitSplit] = splitPersons(trimmed)
         val result = mutableListOf<ParsedContributor>()
         for (segment in segments) {
             // Peel the role suffix before resolving the name so a "Last, First - Role" entry
             // keeps its role while the name still normalizes correctly.
-            val (namePart, role) = peelRole(segment, defaultRole)
+            val [namePart, role] = peelRole(segment, defaultRole)
             val names =
                 if (explicitSplit) {
                     listOfNotNull(normalizeLastFirst(namePart).ifBlank { null })
@@ -127,7 +127,7 @@ object ContributorParser {
         if (chunks.isEmpty()) return emptyList()
         return if (!chunks[0].contains(' ')) {
             val usable = if (chunks.size % 2 != 0) chunks.dropLast(1) else chunks
-            usable.chunked(2).map { (last, first) -> "$first $last" }
+            usable.chunked(2).map { [last, first] -> "$first $last" }
         } else {
             chunks
         }

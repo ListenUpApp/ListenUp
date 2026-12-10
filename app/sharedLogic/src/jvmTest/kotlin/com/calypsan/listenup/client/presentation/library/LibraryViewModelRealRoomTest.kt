@@ -5,6 +5,7 @@ package com.calypsan.listenup.client.presentation.library
 import com.calypsan.listenup.api.sync.BookSyncPayload
 import com.calypsan.listenup.api.sync.ContributorSyncPayload
 import com.calypsan.listenup.api.sync.SeriesSyncPayload
+import com.calypsan.listenup.client.shouldSucceed
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.FolderId
 import com.calypsan.listenup.core.LibraryId
@@ -167,38 +168,39 @@ private suspend fun seedBook(
             mapper = BookEntityMapper(),
             imageStorage = stubImageStorage(),
         ).toHandler(transactionRunner = RoomTransactionRunner(db), registry = ClientSyncDomainRegistry())
-    handler.onCatchUpItem(
-        BookSyncPayload(
-            id = id,
-            libraryId = LibraryId("test-library"),
-            folderId = FolderId("test-folder"),
-            title = "Book $id",
-            sortTitle = "Book $id",
-            subtitle = null,
-            description = null,
-            publishYear = null,
-            publisher = null,
-            language = null,
-            isbn = null,
-            asin = null,
-            abridged = false,
-            explicit = false,
-            totalDuration = 3_600_000L,
-            cover = null,
-            rootRelPath = "books/$id",
-            inode = null,
-            scannedAt = 1L,
-            contributors = emptyList(),
-            series = emptyList(),
-            audioFiles = emptyList(),
-            chapters = emptyList(),
-            revision = 0L,
-            updatedAt = 0L,
-            createdAt = 0L,
-            deletedAt = null,
-        ),
-        isTombstone = false,
-    )
+    handler
+        .onCatchUpItem(
+            BookSyncPayload(
+                id = id,
+                libraryId = LibraryId("test-library"),
+                folderId = FolderId("test-folder"),
+                title = "Book $id",
+                sortTitle = "Book $id",
+                subtitle = null,
+                description = null,
+                publishYear = null,
+                publisher = null,
+                language = null,
+                isbn = null,
+                asin = null,
+                abridged = false,
+                explicit = false,
+                totalDuration = 3_600_000L,
+                cover = null,
+                rootRelPath = "books/$id",
+                inode = null,
+                scannedAt = 1L,
+                contributors = emptyList(),
+                series = emptyList(),
+                audioFiles = emptyList(),
+                chapters = emptyList(),
+                revision = 0L,
+                updatedAt = 0L,
+                createdAt = 0L,
+                deletedAt = null,
+            ),
+            isTombstone = false,
+        ).shouldSucceed()
 }
 
 private fun bookRepositoryWith(

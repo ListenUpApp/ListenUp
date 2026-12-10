@@ -14,6 +14,7 @@ import com.calypsan.listenup.server.testing.SqlTestDatabases
 import com.calypsan.listenup.server.testing.seedTestBook
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
 import com.calypsan.listenup.server.testing.seedTestUser
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContain
@@ -74,26 +75,26 @@ class SystemCollectionSyncExclusionTest :
             dbs.sql.seedTestBook("book-in-normal")
 
             // System ALL_BOOKS collection — type is stamped server-side via setType
-            collections.upsert(systemCollectionFixture("all-books-col", isInbox = false))
+            collections.upsert(systemCollectionFixture("all-books-col", isInbox = false)).shouldSucceed()
             collections.setType("all-books-col", SYSTEM_TYPE_ALL_BOOKS)
 
             // System INBOX collection — type stamped
-            collections.upsert(systemCollectionFixture("inbox-col", isInbox = true))
+            collections.upsert(systemCollectionFixture("inbox-col", isInbox = true)).shouldSucceed()
             collections.setType("inbox-col", SYSTEM_TYPE_INBOX)
 
             // Member's default ALL_BOOKS grant (issued at registration)
-            grants.upsert(grantFixture("default-all-books-grant", "all-books-col", sharedWith = "member"))
+            grants.upsert(grantFixture("default-all-books-grant", "all-books-col", sharedWith = "member")).shouldSucceed()
 
             // A normal collection owned by the member
-            collections.upsert(normalCollectionFixture("normal-owned-col", owner = "member"))
+            collections.upsert(normalCollectionFixture("normal-owned-col", owner = "member")).shouldSucceed()
 
             // A stranger's collection; member has a normal grant on it
-            collections.upsert(normalCollectionFixture("stranger-col", owner = "stranger"))
-            grants.upsert(grantFixture("normal-grant", "stranger-col", sharedWith = "member"))
+            collections.upsert(normalCollectionFixture("stranger-col", owner = "stranger")).shouldSucceed()
+            grants.upsert(grantFixture("normal-grant", "stranger-col", sharedWith = "member")).shouldSucceed()
 
             // Book memberships
-            memberships.upsert(membershipFixture("all-books-col", "book-in-all-books"))
-            memberships.upsert(membershipFixture("normal-owned-col", "book-in-normal"))
+            memberships.upsert(membershipFixture("all-books-col", "book-in-all-books")).shouldSucceed()
+            memberships.upsert(membershipFixture("normal-owned-col", "book-in-normal")).shouldSucceed()
 
             return FixtureIds(
                 allBooksId = "all-books-col",
@@ -111,7 +112,7 @@ class SystemCollectionSyncExclusionTest :
 
         test("accessibleCollectionIdsSql excludes ALL_BOOKS and INBOX for member") {
             withSqlDatabase {
-                val (collections, grants, memberships) = makeRepos(this)
+                val [collections, grants, memberships] = makeRepos(this)
                 runTest {
                     val ids = seedFixture(this@withSqlDatabase, collections, grants, memberships)
 
@@ -133,7 +134,7 @@ class SystemCollectionSyncExclusionTest :
 
         test("accessibleCollectionBookIdsSql excludes ALL_BOOKS and INBOX membership rows for member") {
             withSqlDatabase {
-                val (collections, grants, memberships) = makeRepos(this)
+                val [collections, grants, memberships] = makeRepos(this)
                 runTest {
                     val ids = seedFixture(this@withSqlDatabase, collections, grants, memberships)
 
@@ -154,7 +155,7 @@ class SystemCollectionSyncExclusionTest :
 
         test("visibleCollectionGrantIdsSql excludes the member's default ALL_BOOKS grant") {
             withSqlDatabase {
-                val (collections, grants, memberships) = makeRepos(this)
+                val [collections, grants, memberships] = makeRepos(this)
                 runTest {
                     val ids = seedFixture(this@withSqlDatabase, collections, grants, memberships)
 
@@ -174,7 +175,7 @@ class SystemCollectionSyncExclusionTest :
 
         test("accessibleBookIdsSql STILL returns book in ALL_BOOKS (book-level visibility unchanged)") {
             withSqlDatabase {
-                val (collections, grants, memberships) = makeRepos(this)
+                val [collections, grants, memberships] = makeRepos(this)
                 runTest {
                     val ids = seedFixture(this@withSqlDatabase, collections, grants, memberships)
 

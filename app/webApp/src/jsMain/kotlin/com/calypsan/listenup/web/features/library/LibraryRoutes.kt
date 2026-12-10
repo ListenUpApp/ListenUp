@@ -286,9 +286,7 @@ internal fun BookSelectionScaffold(
     }
 
     when (picking) {
-        null -> {
-            Unit
-        }
+        null -> {}
 
         // Not a picker: the editor is a page, because forty books' worth of fields and a
         // "what will change" panel do not belong in a dialog over the grid.

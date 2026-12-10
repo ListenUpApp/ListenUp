@@ -101,7 +101,7 @@ internal object FieldReviewer {
             val html = field == BookField.DESCRIPTION
             val best = reviewed.first()
             val edit = book.fieldProvenance[field]?.takeIf { it.kind == FieldSourceKind.USER }
-            val (state, choice) =
+            val [state, choice] =
                 when {
                     current == null -> {
                         FieldState.FILLS_GAP to FieldChoice.Option(best.option.optionId)
@@ -142,11 +142,11 @@ internal object FieldReviewer {
         val html = field == BookField.DESCRIPTION
         val proposals =
             routes.orderFor(field).mapNotNull { provider ->
-                proposal(field, provider, options)?.let { (value, write) -> Triple(provider, value, write) }
+                proposal(field, provider, options)?.let { [value, write] -> Triple(provider, value, write) }
             }
         return proposals
-            .groupBy { (_, value, _) -> ReviewKeys.keyOf(value, html) }
-            .map { (key, group) ->
+            .groupBy { [_, value, _] -> ReviewKeys.keyOf(value, html) }
+            .map { [key, group] ->
                 val providers = group.map { it.first }
                 val write =
                     group.first().third.let { first ->

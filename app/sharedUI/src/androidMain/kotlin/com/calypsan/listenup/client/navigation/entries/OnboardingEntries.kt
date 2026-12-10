@@ -29,7 +29,7 @@ internal fun EntryProviderScope<NavKey>.librarySetupEntry(
                 // Trigger sync to pull newly scanned books
                 scope.launch {
                     logger.info { "Library setup complete, triggering sync" }
-                    syncRepository.sync()
+                    val _ = syncRepository.sync()
                 }
                 // Navigate to main app, clearing library setup from back stack
                 backStack.clear()

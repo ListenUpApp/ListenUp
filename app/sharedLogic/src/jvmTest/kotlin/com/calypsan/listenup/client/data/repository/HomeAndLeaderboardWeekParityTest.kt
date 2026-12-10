@@ -160,26 +160,27 @@ private fun ServerSqlDatabase.seedUser(
     timeZone: String,
 ) {
     transaction {
-        usersQueries.insert(
-            id = id,
-            email = "$id@example.com",
-            email_normalized = "$id@example.com",
-            password_hash = "phc",
-            role = "MEMBER",
-            display_name = id,
-            status = "ACTIVE",
-            created_at = 1L,
-            updated_at = 1L,
-            last_login_at = null,
-            can_edit = 1L,
-            approved_by = null,
-            approved_at = null,
-            deleted_at = null,
-            invited_by = null,
-            tagline = null,
-            avatar_type = "auto",
-            timezone = timeZone,
-        )
+        val _ =
+            usersQueries.insert(
+                id = id,
+                email = "$id@example.com",
+                email_normalized = "$id@example.com",
+                password_hash = "phc",
+                role = "MEMBER",
+                display_name = id,
+                status = "ACTIVE",
+                created_at = 1L,
+                updated_at = 1L,
+                last_login_at = null,
+                can_edit = 1L,
+                approved_by = null,
+                approved_at = null,
+                deleted_at = null,
+                invited_by = null,
+                tagline = null,
+                avatar_type = "auto",
+                timezone = timeZone,
+            )
     }
 }
 
@@ -189,22 +190,23 @@ private fun ServerSqlDatabase.insertSpan(
     endedAt: Long,
 ) {
     transaction {
-        listeningEventsQueries.insert(
-            id = id,
-            user_id = "u1",
-            book_id = "b1",
-            start_position_ms = 0L,
-            end_position_ms = endedAt - startedAt,
-            started_at = startedAt,
-            ended_at = endedAt,
-            playback_speed = 1.0,
-            tz = "UTC",
-            device_label = null,
-            revision = 0L,
-            created_at = 0L,
-            updated_at = 0L,
-            deleted_at = null,
-            client_op_id = null,
-        )
+        val _ =
+            listeningEventsQueries.insert(
+                id = id,
+                user_id = "u1",
+                book_id = "b1",
+                start_position_ms = 0L,
+                end_position_ms = endedAt - startedAt,
+                started_at = startedAt,
+                ended_at = endedAt,
+                playback_speed = 1.0,
+                tz = "UTC",
+                device_label = null,
+                revision = 0L,
+                created_at = 0L,
+                updated_at = 0L,
+                deleted_at = null,
+                client_op_id = null,
+            )
     }
 }

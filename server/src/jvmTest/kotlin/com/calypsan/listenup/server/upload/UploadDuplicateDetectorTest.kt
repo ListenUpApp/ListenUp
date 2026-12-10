@@ -47,7 +47,7 @@ class UploadDuplicateDetectorTest :
 
                 // Same chapters, but each 900 ms longer — a re-encode, well inside the 5s bucket.
                 val reencoded =
-                    CHAPTERS.mapIndexed { index, (chapterTitle, durationMs) ->
+                    CHAPTERS.mapIndexed { index, [chapterTitle, durationMs] ->
                         Chapter(
                             index = index + 1,
                             title = chapterTitle,
@@ -132,50 +132,52 @@ private fun ListenUpDatabase.seedBookWithChapters(
 ): String {
     val bookId = Uuid.random().toString()
     transaction {
-        booksQueries.insert(
-            id = bookId,
-            library_id = "test-library",
-            folder_id = "test-folder",
-            title = title,
-            sort_title = title,
-            subtitle = null,
-            description = null,
-            publish_year = null,
-            normalization_gain_db = null,
-            publisher = null,
-            language = null,
-            isbn = null,
-            asin = asin,
-            abridged = 0L,
-            explicit = 0L,
-            has_scan_warning = 0L,
-            total_duration = 0L,
-            cover_source = null,
-            cover_path = null,
-            cover_hash = null,
-            field_provenance = "{}",
-            root_rel_path = "seed/$bookId",
-            inode = null,
-            scanned_at = 1L,
-            book_tier_label = null,
-            part_tier_label = null,
-            revision = 1L,
-            created_at = 1L,
-            updated_at = 1L,
-            deleted_at = null,
-            client_op_id = null,
-        )
-        chapters.forEachIndexed { index, (chapterTitle, durationMs) ->
-            bookChaptersQueries.insert(
-                book_id = bookId,
-                ordinal = index.toLong(),
-                id = Uuid.random().toString(),
-                title = chapterTitle,
-                duration = durationMs,
-                start_time = 0L,
-                part_title = null,
-                book_title = null,
+        val _ =
+            booksQueries.insert(
+                id = bookId,
+                library_id = "test-library",
+                folder_id = "test-folder",
+                title = title,
+                sort_title = title,
+                subtitle = null,
+                description = null,
+                publish_year = null,
+                normalization_gain_db = null,
+                publisher = null,
+                language = null,
+                isbn = null,
+                asin = asin,
+                abridged = 0L,
+                explicit = 0L,
+                has_scan_warning = 0L,
+                total_duration = 0L,
+                cover_source = null,
+                cover_path = null,
+                cover_hash = null,
+                field_provenance = "{}",
+                root_rel_path = "seed/$bookId",
+                inode = null,
+                scanned_at = 1L,
+                book_tier_label = null,
+                part_tier_label = null,
+                revision = 1L,
+                created_at = 1L,
+                updated_at = 1L,
+                deleted_at = null,
+                client_op_id = null,
             )
+        chapters.forEachIndexed { index, [chapterTitle, durationMs] ->
+            val _ =
+                bookChaptersQueries.insert(
+                    book_id = bookId,
+                    ordinal = index.toLong(),
+                    id = Uuid.random().toString(),
+                    title = chapterTitle,
+                    duration = durationMs,
+                    start_time = 0L,
+                    part_title = null,
+                    book_title = null,
+                )
         }
     }
     return bookId

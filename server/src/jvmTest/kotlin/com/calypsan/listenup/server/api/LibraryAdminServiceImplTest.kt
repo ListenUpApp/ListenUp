@@ -47,6 +47,8 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.DelicateCoroutinesApi
+import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.test.runTest
 import java.nio.file.Files
 import kotlin.time.Clock
@@ -69,7 +71,7 @@ class LibraryAdminServiceImplTest :
 
                     val result = service.getLibrary()
                     result.shouldBeInstanceOf<AppResult.Success<Library>>()
-                    val library = (result as AppResult.Success).data
+                    val library = result.data
                     library.folders shouldHaveSize 1
                     library.folders.first().rootPath shouldBe dir.absolutePath
                 }
@@ -88,15 +90,15 @@ class LibraryAdminServiceImplTest :
                     // getLibrary succeeds (library has no folders but that's valid).
                     val result = service.getLibrary()
                     result.shouldBeInstanceOf<AppResult.Success<Library>>()
-                    (result as AppResult.Success).data.folders shouldHaveSize 0
+                    result.data.folders shouldHaveSize 0
                 }
             }
         }
 
         test("getLibrary redacts folder rootPath for a member but exposes it to an admin") {
             withSqlDatabase {
-                val (admin) = makeService(db = this, role = UserRole.ADMIN)
-                val (member) = makeService(db = this, role = UserRole.MEMBER)
+                val (admin = service) = makeService(db = this, role = UserRole.ADMIN)
+                val (member = service) = makeService(db = this, role = UserRole.MEMBER)
                 runTest {
                     val dir = createTempDir()
                     admin.addFolder(dir.absolutePath)
@@ -122,7 +124,7 @@ class LibraryAdminServiceImplTest :
                 runTest {
                     val result = service.getSetupStatus()
                     result.shouldBeInstanceOf<AppResult.Success<SetupStatus>>()
-                    val status = (result as AppResult.Success).data
+                    val status = result.data
                     status.needsSetup shouldBe true
                     status.isScanning shouldBe false
                 }
@@ -138,7 +140,7 @@ class LibraryAdminServiceImplTest :
 
                     val result = service.getSetupStatus()
                     result.shouldBeInstanceOf<AppResult.Success<SetupStatus>>()
-                    val status = (result as AppResult.Success).data
+                    val status = result.data
                     status.needsSetup shouldBe false
                     status.isScanning shouldBe false
                 }
@@ -207,7 +209,7 @@ class LibraryAdminServiceImplTest :
 
                     val result = service.browseFilesystem(parent.absolutePath)
                     result.shouldBeInstanceOf<AppResult.Failure>()
-                    (result as AppResult.Failure).error.shouldBeInstanceOf<LibraryError.BrowseTimedOut>()
+                    result.error.shouldBeInstanceOf<LibraryError.BrowseTimedOut>()
                 }
             }
         }
@@ -273,7 +275,7 @@ class LibraryAdminServiceImplTest :
                 runTest {
                     val result = service.browseFilesystem("/no/such/path/9999999")
                     result.shouldBeInstanceOf<AppResult.Failure>()
-                    (result as AppResult.Failure).error.shouldBeInstanceOf<LibraryError.InvalidPath>()
+                    result.error.shouldBeInstanceOf<LibraryError.InvalidPath>()
                 }
             }
         }
@@ -287,7 +289,7 @@ class LibraryAdminServiceImplTest :
                     val dir = createTempDir()
                     val result = service.addFolder(dir.absolutePath)
                     result.shouldBeInstanceOf<AppResult.Success<LibraryFolder>>()
-                    val folder = (result as AppResult.Success).data
+                    val folder = result.data
                     folder.rootPath shouldBe dir.absolutePath
                 }
             }
@@ -313,7 +315,7 @@ class LibraryAdminServiceImplTest :
 
                     val result = service.addFolder(dir.absolutePath)
                     result.shouldBeInstanceOf<AppResult.Failure>()
-                    (result as AppResult.Failure).error.shouldBeInstanceOf<LibraryError.DuplicateFolder>()
+                    result.error.shouldBeInstanceOf<LibraryError.DuplicateFolder>()
                 }
             }
         }
@@ -324,7 +326,7 @@ class LibraryAdminServiceImplTest :
                 runTest {
                     val result = service.addFolder("/no/such/path/xyz")
                     result.shouldBeInstanceOf<AppResult.Failure>()
-                    (result as AppResult.Failure).error.shouldBeInstanceOf<LibraryError.InvalidPath>()
+                    result.error.shouldBeInstanceOf<LibraryError.InvalidPath>()
                 }
             }
         }
@@ -350,7 +352,7 @@ class LibraryAdminServiceImplTest :
 
         test("removeFolder cascade-soft-deletes folder") {
             withSqlDatabase {
-                val (service, _, folderRepo) = makeService(db = this)
+                val (service, folderRepo) = makeService(db = this)
                 runTest {
                     val dir1 = createTempDir()
                     val dir2 = createTempDir()
@@ -429,7 +431,7 @@ class LibraryAdminServiceImplTest :
                 runTest {
                     val result = service.removeFolder(FolderId("no-such"))
                     result.shouldBeInstanceOf<AppResult.Failure>()
-                    (result as AppResult.Failure).error.shouldBeInstanceOf<LibraryError.FolderNotFound>()
+                    result.error.shouldBeInstanceOf<LibraryError.FolderNotFound>()
                 }
             }
         }
@@ -475,7 +477,7 @@ class LibraryAdminServiceImplTest :
                 runTest {
                     val result = service.scanFolder(FolderId("no-such"))
                     result.shouldBeInstanceOf<AppResult.Failure>()
-                    (result as AppResult.Failure).error.shouldBeInstanceOf<LibraryError.FolderNotFound>()
+                    result.error.shouldBeInstanceOf<LibraryError.FolderNotFound>()
                 }
             }
         }
@@ -512,15 +514,15 @@ class LibraryAdminServiceImplTest :
 
         test("getLibrary by a MEMBER is allowed (member library browsing stays open)") {
             withSqlDatabase {
-                val (memberService) = makeService(db = this, role = UserRole.MEMBER)
-                val (adminService) = makeService(db = this)
+                val (memberService = service) = makeService(db = this, role = UserRole.MEMBER)
+                val (adminService = service) = makeService(db = this)
                 runTest {
                     val dir = createTempDir()
                     adminService.addFolder(dir.absolutePath)
 
                     val result = memberService.getLibrary()
                     result.shouldBeInstanceOf<AppResult.Success<Library>>()
-                    (result as AppResult.Success).data.folders shouldHaveSize 1
+                    result.data.folders shouldHaveSize 1
                 }
             }
         }
@@ -657,9 +659,10 @@ private fun fakeBundle(
 }
 
 /** A no-op [ScanOrchestrator] for tests that don't care about orchestrator interactions. */
+@OptIn(DelicateCoroutinesApi::class) // GlobalScope
 private fun noOpOrchestrator(): ScanOrchestrator =
     ScanOrchestrator(
-        scannerFactory = { library -> fakeBundle(library, kotlinx.coroutines.GlobalScope) },
+        scannerFactory = { library -> fakeBundle(library, GlobalScope) },
         watcherSupervisor = fakeWatcher(),
     )
 

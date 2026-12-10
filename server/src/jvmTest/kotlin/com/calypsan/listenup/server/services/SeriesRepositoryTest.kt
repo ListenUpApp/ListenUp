@@ -37,7 +37,7 @@ class SeriesRepositoryTest :
                     val event = busEvent.event
                     event.shouldBeInstanceOf<SyncEvent.Created<SeriesSyncPayload>>()
                     event.id shouldBe id.value
-                    (event as SyncEvent.Created<SeriesSyncPayload>).payload.name shouldBe "The Stormlight Archive"
+                    event.payload.name shouldBe "The Stormlight Archive"
                 }
             }
         }

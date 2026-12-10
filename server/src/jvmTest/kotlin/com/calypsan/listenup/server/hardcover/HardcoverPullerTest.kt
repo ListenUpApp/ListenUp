@@ -106,7 +106,9 @@ internal class PullRig(
             .value
 
     suspend fun pullAll() {
-        while (pull() == PullProgress.MORE_PAGES) Unit
+        do {
+            val progress = pull()
+        } while (progress == PullProgress.MORE_PAGES)
     }
 
     fun lastAfter(): String =
@@ -232,7 +234,7 @@ class HardcoverPullerTest :
                         "2026-05-22" to "2026-05-23",
                         editionId = 9_001L,
                     )
-                val (yesterday, today, _) = shelf.reads.map { it.id }
+                val [yesterday, today, _] = shelf.reads.map { it.id }
 
                 pull() shouldBe PullProgress.CAUGHT_UP
 

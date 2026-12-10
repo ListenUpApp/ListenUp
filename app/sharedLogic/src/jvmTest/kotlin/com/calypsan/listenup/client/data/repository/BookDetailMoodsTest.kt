@@ -4,6 +4,7 @@ import app.cash.turbine.test
 import com.calypsan.listenup.api.BookService
 import com.calypsan.listenup.api.sync.BookMoodSyncPayload
 import com.calypsan.listenup.api.sync.BookSyncPayload
+import com.calypsan.listenup.client.shouldSucceed
 import com.calypsan.listenup.api.sync.Mood as WireMood
 import com.calypsan.listenup.client.data.local.db.BookEntityMapper
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
@@ -132,38 +133,39 @@ private suspend fun seedBook(
         database = db,
         mapper = BookEntityMapper(),
         imageStorage = stubImageStorage(),
-    ).toHandler(transactionRunner = RoomTransactionRunner(db), registry = ClientSyncDomainRegistry()).onCatchUpItem(
-        BookSyncPayload(
-            id = id,
-            libraryId = LibraryId("test-library"),
-            folderId = FolderId("test-folder"),
-            title = title,
-            sortTitle = title,
-            subtitle = null,
-            description = null,
-            publishYear = null,
-            publisher = null,
-            language = null,
-            isbn = null,
-            asin = null,
-            abridged = false,
-            explicit = false,
-            totalDuration = 3_600_000L,
-            cover = null,
-            rootRelPath = "books/$id",
-            inode = null,
-            scannedAt = 1L,
-            contributors = emptyList(),
-            series = emptyList(),
-            audioFiles = emptyList(),
-            chapters = emptyList(),
-            revision = 1L,
-            updatedAt = 100L,
-            createdAt = 1L,
-            deletedAt = null,
-        ),
-        isTombstone = false,
-    )
+    ).toHandler(transactionRunner = RoomTransactionRunner(db), registry = ClientSyncDomainRegistry())
+        .onCatchUpItem(
+            BookSyncPayload(
+                id = id,
+                libraryId = LibraryId("test-library"),
+                folderId = FolderId("test-folder"),
+                title = title,
+                sortTitle = title,
+                subtitle = null,
+                description = null,
+                publishYear = null,
+                publisher = null,
+                language = null,
+                isbn = null,
+                asin = null,
+                abridged = false,
+                explicit = false,
+                totalDuration = 3_600_000L,
+                cover = null,
+                rootRelPath = "books/$id",
+                inode = null,
+                scannedAt = 1L,
+                contributors = emptyList(),
+                series = emptyList(),
+                audioFiles = emptyList(),
+                chapters = emptyList(),
+                revision = 1L,
+                updatedAt = 100L,
+                createdAt = 1L,
+                deletedAt = null,
+            ),
+            isTombstone = false,
+        ).shouldSucceed()
 }
 
 private suspend fun seedMood(
@@ -177,7 +179,7 @@ private suspend fun seedMood(
         .onCatchUpItem(
             WireMood(id = id, name = name, slug = slug, revision = 1L, updatedAt = 100L, deletedAt = null),
             isTombstone = false,
-        )
+        ).shouldSucceed()
 }
 
 private suspend fun seedBookMood(
@@ -197,5 +199,5 @@ private suspend fun seedBookMood(
                 deletedAt = null,
             ),
             isTombstone = false,
-        )
+        ).shouldSucceed()
 }

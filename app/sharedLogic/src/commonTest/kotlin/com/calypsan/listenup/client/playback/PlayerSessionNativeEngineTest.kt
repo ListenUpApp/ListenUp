@@ -36,7 +36,7 @@ class PlayerSessionNativeEngineTest :
 
         test("a late failure from the book being left does not fail the book being opened") {
             runTest {
-                val (rig, engine) = nativeRig()
+                val [rig, engine] = nativeRig()
                 try {
                     rig.withBook("a")
                     rig.withBook("b")
@@ -60,7 +60,7 @@ class PlayerSessionNativeEngineTest :
         test("a mid-play failure dismissed to Paused plays again through a fresh prepare") {
             runTest {
                 val prepared = mutableListOf<Pair<BookId, PlaybackStart>>()
-                val (rig, engine) = nativeRig(prepared)
+                val [rig, engine] = nativeRig(prepared)
                 try {
                     rig.withBook("a")
                     runCurrent()
@@ -90,7 +90,7 @@ class PlayerSessionNativeEngineTest :
         test("a failed switch to a never-played book shows and retries from that book's place, never the last book's") {
             runTest {
                 val prepared = mutableListOf<Pair<BookId, PlaybackStart>>()
-                val (rig, engine) = nativeRig(prepared)
+                val [rig, engine] = nativeRig(prepared)
                 try {
                     rig.withBook("a")
                     rig.withBook("b")
@@ -195,7 +195,7 @@ class PlayerSessionNativeEngineTest :
         test("Retry on a mid-play failure re-prepares through the session") {
             runTest {
                 val prepared = mutableListOf<Pair<BookId, PlaybackStart>>()
-                val (rig, engine) = nativeRig(prepared)
+                val [rig, engine] = nativeRig(prepared)
                 try {
                     rig.withBook("a")
                     runCurrent()

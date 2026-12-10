@@ -222,7 +222,7 @@ fun AlphabetScrollbar(
         var bestIndex = 0
         var bestDistance = Float.MAX_VALUE
 
-        letterCenterYs.forEach { (index, centerY) ->
+        letterCenterYs.forEach { [index, centerY] ->
             val distance = abs(touchY - centerY)
             if (distance < bestDistance) {
                 bestDistance = distance
@@ -242,7 +242,7 @@ fun AlphabetScrollbar(
         y: Float,
         isInitialTouch: Boolean = false,
     ) {
-        findLetterAtY(y)?.let { (letter, index, centerY) ->
+        findLetterAtY(y)?.let { [letter, index, centerY] ->
             if (letter != selectedLetter) {
                 selectedLetter = letter
                 selectedLetterIndex = index

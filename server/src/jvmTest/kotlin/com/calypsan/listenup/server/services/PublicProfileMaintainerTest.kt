@@ -275,7 +275,7 @@ class PublicProfileMaintainerTest :
                         Triple("br2", "A", nowMs - 1 * day),
                         Triple("br3", "B", nowMs - 10 * day),
                         Triple("br4", "C", nowMs - 100 * day),
-                    ).forEach { (rid, book, at) ->
+                    ).forEach { [rid, book, at] ->
                         sql.bookReadsQueries.insert(
                             id = rid,
                             user_id = "uw",

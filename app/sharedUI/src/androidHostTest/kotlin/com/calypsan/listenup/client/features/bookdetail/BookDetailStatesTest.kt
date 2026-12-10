@@ -174,7 +174,7 @@ class BookDetailStatesTest {
                     koinConfiguration {
                         modules(
                             module {
-                                viewModel { (bookId: String) -> bookReadersViewModel(readers, bookId) }
+                                viewModel { [bookId: String] -> bookReadersViewModel(readers, bookId) }
                             },
                         )
                     },

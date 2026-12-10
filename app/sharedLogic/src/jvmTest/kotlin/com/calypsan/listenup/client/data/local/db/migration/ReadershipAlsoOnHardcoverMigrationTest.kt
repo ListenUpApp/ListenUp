@@ -24,7 +24,7 @@ class ReadershipAlsoOnHardcoverMigrationTest :
                     "u2" to "300,100",
                     "u3" to "",
                     "u4" to "5:hardcover,4:hardcover,3",
-                ).forEach { (userId, finishes) ->
+                ).forEach { [userId, finishes] ->
                     v14.execSQL(
                         "INSERT INTO book_readership " +
                             "(bookId, userId, displayName, avatarType, currentProgressPct, finishesJson, observedAt, " +
@@ -45,7 +45,7 @@ class ReadershipAlsoOnHardcoverMigrationTest :
                         Triple("u2", "300,100", ""),
                         Triple("u3", "", ""),
                         Triple("u4", "5,4,3", "5,4"),
-                    ).forEach { (userId, finishes, alsoOnHardcover) ->
+                    ).forEach { [userId, finishes, alsoOnHardcover] ->
                         statement.step() shouldBe true
                         statement.getText(0) shouldBe userId
                         statement.getText(1) shouldBe finishes

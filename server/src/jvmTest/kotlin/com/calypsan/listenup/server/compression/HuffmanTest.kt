@@ -12,7 +12,7 @@ class HuffmanTest :
         test("canonical codes from RFC §3.2.2 example lengths") {
             // RFC §3.2.2 example: 8 symbols A..H with lengths 3,3,3,3,3,2,4,4 → known canonical codes.
             val lengths = intArrayOf(3, 3, 3, 3, 3, 2, 4, 4)
-            val (codes, codeLens) = canonicalCodes(lengths)
+            val [codes, codeLens] = canonicalCodes(lengths)
             codeLens[5] shouldBe 2 // 'F' length 2 → code 00
             codes[5] shouldBe 0b00
             codes[0] shouldBe 0b010 // 'A' length 3 → 010
@@ -21,7 +21,7 @@ class HuffmanTest :
 
         test("decode is the inverse of encode for every symbol") {
             val lengths = intArrayOf(3, 3, 3, 3, 3, 2, 4, 4)
-            val (codes, codeLens) = canonicalCodes(lengths)
+            val [codes, codeLens] = canonicalCodes(lengths)
             val decoder = HuffmanDecoder(lengths)
             for (sym in lengths.indices) {
                 val out = Buffer()

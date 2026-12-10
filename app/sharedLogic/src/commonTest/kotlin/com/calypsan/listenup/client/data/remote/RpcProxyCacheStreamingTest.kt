@@ -88,7 +88,7 @@ class RpcProxyCacheStreamingTest :
 
         test("a pre-first-event transport fault reconnects, resubscribes once, and delivers") {
             runTest {
-                val (cache, connects) =
+                val [cache, connects] =
                     scriptedStreamCache(
                         ArrayDeque(
                             listOf(
@@ -106,7 +106,7 @@ class RpcProxyCacheStreamingTest :
         test("a pre-first-event handshake 401 refreshes the token and resubscribes") {
             runTest {
                 val recovery = CountingAuthRecovery()
-                val (cache, connects) =
+                val [cache, connects] =
                     scriptedStreamCache(
                         ArrayDeque(
                             listOf(
@@ -137,7 +137,7 @@ class RpcProxyCacheStreamingTest :
                             return AuthRecoveryOutcome.SessionInvalid
                         }
                     }
-                val (cache, connects) =
+                val [cache, connects] =
                     scriptedStreamCache(
                         ArrayDeque(
                             listOf(
@@ -157,7 +157,7 @@ class RpcProxyCacheStreamingTest :
 
         test("a mid-stream drop after the first event surfaces without auto-resubscribing (the emitted guard)") {
             runTest {
-                val (cache, connects) =
+                val [cache, connects] =
                     scriptedStreamCache(
                         ArrayDeque(
                             listOf(
@@ -182,7 +182,7 @@ class RpcProxyCacheStreamingTest :
 
         test("A2: a downstream truncation does NOT invalidate the generation nor surface OutcomeUnknown") {
             runTest {
-                val (cache, connects) =
+                val [cache, connects] =
                     scriptedStreamCache(
                         ArrayDeque(
                             listOf(
@@ -213,7 +213,7 @@ class RpcProxyCacheStreamingTest :
             runTest {
                 // A vararg element cannot be a trailing lambda; the braces are required.
                 @Suppress("UnnecessaryBracesAroundTrailingLambda")
-                    val (cache, connects) =
+                    val [cache, connects] =
                     scriptedStreamCache(
                         ArrayDeque(
                             listOf(

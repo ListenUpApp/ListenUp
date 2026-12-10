@@ -2,10 +2,11 @@ import com.calypsan.listenup.gradle.LISTENUP_FREE_COMPILER_ARGS
 import com.calypsan.listenup.gradle.LISTENUP_MAIN_ONLY_COMPILER_ARGS
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.ReturnValueCheckerMode
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 
 /*
  * How every multiplatform module compiles: the FREE args on every compilation, the MAIN_ONLY args on
- * production compilations, and the return-value checker. Applied by listenup.kmp.library,
+ * production compilations, the return-value checker, and no warnings. Applied by listenup.kmp.library,
  * listenup.kmp.server, and directly by :app:webApp, which is an application and takes neither.
  */
 plugins {
@@ -13,6 +14,15 @@ plugins {
 }
 
 kotlin {
+    // A warning is either fixed or the code says why it stands; none accumulate.
+    compilerOptions { allWarningsAsErrors.set(true) }
+
+    // Tests drive time with kotlinx-coroutines-test, whose dispatchers are still experimental API.
+    // Production code opts in where it uses an experimental API, so a reader sees it there.
+    sourceSets.configureEach {
+        if (name.endsWith("Test")) languageSettings.optIn("kotlinx.coroutines.ExperimentalCoroutinesApi")
+    }
+
     // Production code treats every call's result as must-use; a value it means to drop says so with
     // `val _ =` or `@IgnorableReturnValue`. Tests stay on Check: Kotest's assertion DSL returns values
     // that a test reads for their side effect.
@@ -38,3 +48,11 @@ kotlin {
         }
     }
 }
+
+// Swift Export compiles bridge code it generates from our dependencies' APIs (kotlinx-coroutines,
+// Ktor, kotlinx-datetime), and that code warns on things only the generator can change. That one
+// compilation keeps warnings as warnings; everything we write stays strict.
+tasks
+    .withType<KotlinCompilationTask<*>>()
+    .matching { it.name.startsWith("compileSwiftExportMain") }
+    .configureEach { compilerOptions.allWarningsAsErrors.set(false) }

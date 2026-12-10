@@ -17,6 +17,7 @@ import com.calypsan.listenup.server.sync.CollectionRepository
 import com.calypsan.listenup.server.testing.FfmpegTestSupport
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
 import com.calypsan.listenup.server.testing.seedTestUser
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.useIsolatedTestConfig
 import com.calypsan.listenup.server.transcode.AdtsFixtures
 import com.calypsan.listenup.server.transcode.SegmentCache
@@ -313,15 +314,15 @@ private suspend fun withHlsFixture(
             }
 
             val repo by application.inject<BookRepository>()
-            repo.upsert(hlsFixture(codecProfile))
+            repo.upsert(hlsFixture(codecProfile)).shouldSucceed()
 
             // Reachable the simplest pure-union way: a collection user1 owns.
             val sql by application.inject<ListenUpDatabase>()
             sql.seedTestUser("user1")
             val collectionRepo by application.inject<CollectionRepository>()
             val collectionBookRepo by application.inject<CollectionBookRepository>()
-            collectionRepo.upsert(privateCollection("owned-col", owner = "user1"))
-            collectionBookRepo.upsert(membership("owned-col", "b1"))
+            collectionRepo.upsert(privateCollection("owned-col", owner = "user1")).shouldSucceed()
+            collectionBookRepo.upsert(membership("owned-col", "b1")).shouldSucceed()
 
             val availability by application.inject<TranscoderAvailability>()
             availability.publish(

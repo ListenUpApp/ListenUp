@@ -58,7 +58,7 @@ internal fun mergeByProvenance(
     val mergedProvenance =
         buildMap {
             putAll(incoming.fieldProvenance)
-            existing.fieldProvenance.forEach { (field, prov) -> if (prov.tier > 0) put(field, prov) }
+            existing.fieldProvenance.forEach { [field, prov] -> if (prov.tier > 0) put(field, prov) }
         }
 
     val merged =
@@ -113,7 +113,7 @@ internal fun BookSyncPayload.withSidecarCuration(curation: SidecarCuration?): Bo
     val merged =
         buildMap {
             putAll(fieldProvenance)
-            curation.fieldProvenance.forEach { (field, prov) ->
+            curation.fieldProvenance.forEach { [field, prov] ->
                 val stored = this[field]
                 if (stored == null || prov.tier > stored.tier) put(field, prov)
             }

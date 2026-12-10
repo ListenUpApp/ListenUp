@@ -22,7 +22,7 @@ internal object ChapterNamesReviewer {
         yours: List<BookChapterPayload>,
         composed: Pair<MetadataProviderId, ChapterListMeta>?,
     ): Pair<ChapterNamesReview, ReviewedChapters?> {
-        val (provider, list) = composed ?: return ChapterNamesReview.Unavailable to null
+        val [provider, list] = composed ?: return ChapterNamesReview.Unavailable to null
         val source = provider.toMetadataSource()
         val local = yours.sortedBy { it.startTime }
         val remote = list.chapters.sortedBy { it.startMs }

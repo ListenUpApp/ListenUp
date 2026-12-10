@@ -146,7 +146,7 @@ class SittingReconcilerTest :
                 listen("e1", from = 0, to = 10)
                 listen("e2", from = 100, to = 110)
                 reconcile()
-                val (earlier, later) = sittings()
+                val [earlier, later] = sittings()
 
                 listen("offline", from = 50, to = 60) // synced hours later, fills the gap
                 reconcile()
@@ -249,23 +249,24 @@ private class SittingsFixture(
         toMs: Long,
         bookId: String = BOOK,
     ) {
-        sql.listeningEventsQueries.insert(
-            id = id,
-            user_id = USER,
-            book_id = bookId,
-            start_position_ms = 0L,
-            end_position_ms = 0L,
-            started_at = fromMs,
-            ended_at = toMs,
-            playback_speed = 1.0,
-            tz = "UTC",
-            device_label = null,
-            revision = 1L,
-            created_at = 1L,
-            updated_at = 1L,
-            deleted_at = null,
-            client_op_id = null,
-        )
+        val _ =
+            sql.listeningEventsQueries.insert(
+                id = id,
+                user_id = USER,
+                book_id = bookId,
+                start_position_ms = 0L,
+                end_position_ms = 0L,
+                started_at = fromMs,
+                ended_at = toMs,
+                playback_speed = 1.0,
+                tz = "UTC",
+                device_label = null,
+                revision = 1L,
+                created_at = 1L,
+                updated_at = 1L,
+                deleted_at = null,
+                client_op_id = null,
+            )
     }
 
     fun announce(
@@ -273,20 +274,21 @@ private class SittingsFixture(
         atMinute: Long,
         isReread: Boolean = false,
     ) {
-        sql.activitiesQueries.insert(
-            id = "$type-$atMinute",
-            user_id = USER,
-            type = type,
-            created_at = atMinute * MINUTE,
-            occurred_at = atMinute * MINUTE,
-            book_id = BOOK,
-            is_reread = if (isReread) 1L else 0L,
-            duration_ms = 0L,
-            milestone_value = 0L,
-            milestone_unit = null,
-            shelf_id = null,
-            shelf_name = null,
-        )
+        val _ =
+            sql.activitiesQueries.insert(
+                id = "$type-$atMinute",
+                user_id = USER,
+                type = type,
+                created_at = atMinute * MINUTE,
+                occurred_at = atMinute * MINUTE,
+                book_id = BOOK,
+                is_reread = if (isReread) 1L else 0L,
+                duration_ms = 0L,
+                milestone_value = 0L,
+                milestone_unit = null,
+                shelf_id = null,
+                shelf_name = null,
+            )
     }
 
     suspend fun reconcile(bookId: String = BOOK): Int = reconciler.rebuildBook(USER, bookId)

@@ -371,7 +371,7 @@ internal class CollectionServiceImpl(
 
         val libraryIdValue = libraryId.value
         val targetsByBookId =
-            assignments.entries.associate { (bookId, targets) ->
+            assignments.entries.associate { [bookId, targets] ->
                 bookId.value to
                     targets.map(CollectionId::value)
             }
@@ -393,7 +393,7 @@ internal class CollectionServiceImpl(
         val releasedBookIds = mutableListOf<String>()
         val releasedTargetIds = mutableSetOf<String>()
         val failedBookIds = mutableListOf<String>()
-        for ((bookId, targetCollectionIds) in targetsByBookId) {
+        for ([bookId, targetCollectionIds] in targetsByBookId) {
             val resolvedTargets = targetCollectionIds.ifEmpty { listOfNotNull(allBooksId) }
             when (
                 collectionBookRepo.releaseHeldBook(

@@ -67,7 +67,7 @@ internal class DownloadRepositoryImpl(
         downloadDao.observeAll().map { downloads ->
             downloads
                 .groupBy { it.bookId }
-                .mapValues { (bookId, files) -> aggregate(bookId, files) }
+                .mapValues { [bookId, files] -> aggregate(bookId, files) }
         }
 
     /**
@@ -100,8 +100,8 @@ internal class DownloadRepositoryImpl(
     private fun completedFilesByBook(downloads: List<DownloadEntity>): Map<String, CompletedFiles> =
         downloads
             .groupBy { it.bookId }
-            .filter { (bookId, files) -> aggregateBookDownloadStatus(bookId, files) is BookDownloadStatus.Completed }
-            .mapValues { (_, files) ->
+            .filter { [bookId, files] -> aggregateBookDownloadStatus(bookId, files) is BookDownloadStatus.Completed }
+            .mapValues { [_, files] ->
                 val finished = files.filter { it.state == DownloadState.COMPLETED }
                 CompletedFiles(count = finished.size, bytes = finished.sumOf { it.downloadedBytes })
             }
@@ -112,7 +112,7 @@ internal class DownloadRepositoryImpl(
     ): List<DownloadedBookSummary> {
         val booksById = books.associateBy { it.id.value }
         return completedByBook
-            .mapNotNull { (bookId, files) ->
+            .mapNotNull { [bookId, files] ->
                 val book = booksById[bookId] ?: return@mapNotNull null
                 DownloadedBookSummary(
                     bookId = bookId,
@@ -143,7 +143,7 @@ internal class DownloadRepositoryImpl(
             .map { unfinished ->
                 if (unfinished.isEmpty()) return@map emptyList()
                 val books = bookRepository.getBookListItems(unfinished.keys.toList()).associateBy { it.id.value }
-                unfinished.mapNotNull { (bookId, status) ->
+                unfinished.mapNotNull { [bookId, status] ->
                     books[bookId]?.let { book ->
                         InProgressBookSummary(
                             bookId = bookId,
@@ -191,12 +191,13 @@ internal class DownloadRepositoryImpl(
         val moved =
             transactionRunner.atomically {
                 // Planned again inside the transaction: the rows may have moved since the read above.
-                planRelinks(audioFileDao.getForBook(bookId), downloadDao.getForBook(bookId)).filter { (orphan, target) ->
+                val relinks = planRelinks(audioFileDao.getForBook(bookId), downloadDao.getForBook(bookId))
+                relinks.filter { [orphan, target] ->
                     downloadDao.relinkCompleted(orphan.audioFileId, target.id, target.index) > 0
                 }
             }
         // Logged once committed, so a rolled-back move never reads as done.
-        moved.forEach { (orphan, target) ->
+        moved.forEach { [orphan, target] ->
             logger.info {
                 "Relinked download of ${orphan.filename} in book $bookId from audio file ${orphan.audioFileId} to ${target.id}"
             }

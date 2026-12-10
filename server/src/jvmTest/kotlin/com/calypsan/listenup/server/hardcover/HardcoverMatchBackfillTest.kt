@@ -74,7 +74,7 @@ class HardcoverMatchBackfillTest :
                         "book-a" to BookIdentity(asin = "B08G9RZBTT", title = "Project Hail Mary"),
                         "book-b" to BookIdentity(title = "Unheard Of", primaryAuthor = "Nobody"),
                     )
-                val (backfill, connections) = backfillFor(this, hardcover) { identities[it] }
+                val [backfill, connections] = backfillFor(this, hardcover) { identities[it] }
                 val links = HardcoverBookLinkStore(sql)
                 runTest {
                     connections.save(USER, HardcoverMe(42, "reader"), HardcoverTokens("hc_at_1", "hc_rt_1", 604_800, HARDCOVER_SCOPES))
@@ -97,7 +97,7 @@ class HardcoverMatchBackfillTest :
                 hardcover.addEdition(
                     FakeHardcoverLibrary.Edition(9_001L, 427_578L, "Project Hail Mary", listOf("Andy Weir"), asin = "B08G9RZBTT"),
                 )
-                val (backfill, connections) =
+                val [backfill, connections] =
                     backfillFor(this, hardcover) { BookIdentity(asin = "B08G9RZBTT", title = "Project Hail Mary") }
                 runTest {
                     connections.save(USER, HardcoverMe(42, "reader"), HardcoverTokens("hc_at_1", "hc_rt_1", 604_800, HARDCOVER_SCOPES))
@@ -115,7 +115,7 @@ class HardcoverMatchBackfillTest :
                 hardcover.addEdition(
                     FakeHardcoverLibrary.Edition(9_001L, 427_578L, "Project Hail Mary", listOf("Andy Weir"), asin = "B08G9RZBTT"),
                 )
-                val (backfill, connections) =
+                val [backfill, connections] =
                     backfillFor(this, hardcover) { bookId ->
                         if (bookId ==
                             "book-b"
@@ -140,7 +140,7 @@ class HardcoverMatchBackfillTest :
                 seedStarted(this, "book-a")
                 val hardcover = FakeHardcoverLibrary()
                 hardcover.failNext(FakeReply(HttpStatusCode.ServiceUnavailable))
-                val (backfill, connections) =
+                val [backfill, connections] =
                     backfillFor(this, hardcover) { BookIdentity(asin = "B08G9RZBTT", title = "Project Hail Mary") }
                 runTest {
                     connections.save(USER, HardcoverMe(42, "reader"), HardcoverTokens("hc_at_1", "hc_rt_1", 604_800, HARDCOVER_SCOPES))
@@ -154,7 +154,7 @@ class HardcoverMatchBackfillTest :
             withSqlDatabase {
                 seedStarted(this, "book-a")
                 val hardcover = FakeHardcoverLibrary()
-                val (backfill, _) = backfillFor(this, hardcover) { BookIdentity(asin = "B08G9RZBTT", title = "Project Hail Mary") }
+                val [backfill, _] = backfillFor(this, hardcover) { BookIdentity(asin = "B08G9RZBTT", title = "Project Hail Mary") }
                 runTest {
                     backfill.run(USER)
                     hardcover.operations shouldBe emptyList()

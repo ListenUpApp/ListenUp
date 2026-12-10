@@ -291,22 +291,23 @@ private fun ListenUpDatabase.seedGenre(
     deletedAt: Long? = null,
 ) {
     transaction {
-        genresQueries.insert(
-            id = id,
-            name = name,
-            slug = slug,
-            path = path,
-            parent_id = parentId,
-            depth = depth.toLong(),
-            sort_order = sortOrder.toLong(),
-            color = null,
-            description = null,
-            revision = 0L,
-            created_at = 0L,
-            updated_at = 0L,
-            deleted_at = deletedAt,
-            client_op_id = null,
-        )
+        val _ =
+            genresQueries.insert(
+                id = id,
+                name = name,
+                slug = slug,
+                path = path,
+                parent_id = parentId,
+                depth = depth.toLong(),
+                sort_order = sortOrder.toLong(),
+                color = null,
+                description = null,
+                revision = 0L,
+                created_at = 0L,
+                updated_at = 0L,
+                deleted_at = deletedAt,
+                client_op_id = null,
+            )
     }
 }
 
@@ -314,24 +315,25 @@ private fun ListenUpDatabase.linkGenre(
     bookId: String,
     genreId: String,
 ) {
-    transaction { bookGenresQueries.insertIfAbsent(book_id = bookId, genre_id = genreId) }
+    transaction { val _ = bookGenresQueries.insertIfAbsent(book_id = bookId, genre_id = genreId) }
 }
 
 private fun ListenUpDatabase.setDuration(
     bookId: String,
     durationMs: Long,
 ) {
-    transaction { booksQueries.updateTotalDuration(total_duration = durationMs, id = bookId) }
+    transaction { val _ = booksQueries.updateTotalDuration(total_duration = durationMs, id = bookId) }
 }
 
 private fun ListenUpDatabase.softDeleteBook(bookId: String) {
     transaction {
-        booksQueries.softDeleteById(
-            revision = 2L,
-            updated_at = 1_700_000_000_000L,
-            deleted_at = 1_700_000_000_000L,
-            client_op_id = null,
-            id = bookId,
-        )
+        val _ =
+            booksQueries.softDeleteById(
+                revision = 2L,
+                updated_at = 1_700_000_000_000L,
+                deleted_at = 1_700_000_000_000L,
+                client_op_id = null,
+                id = bookId,
+            )
     }
 }

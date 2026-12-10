@@ -11,7 +11,7 @@ internal fun hex(rgb: String): Int = (0xFF000000L or rgb.removePrefix("#").toLon
 
 /** A cover made of [parts] (colour, pixel count), one row of pixels. */
 internal fun coverOf(vararg parts: Pair<String, Int>): IntArray =
-    parts.flatMap { (rgb, count) -> List(count) { hex(rgb) } }.toIntArray()
+    parts.flatMap { [rgb, count] -> List(count) { hex(rgb) } }.toIntArray()
 
 internal fun swatchesOf(vararg parts: Pair<String, Int>): CoverSwatches {
     val pixels = coverOf(*parts)

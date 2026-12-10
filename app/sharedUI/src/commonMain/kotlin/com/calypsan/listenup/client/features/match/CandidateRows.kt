@@ -77,7 +77,7 @@ internal fun LazyListScope.candidateGroups(
     listOf(
         "strong" to results.strong,
         "maybe" to results.maybe,
-    ).filter { it.second.isNotEmpty() }.forEach { (key, candidates) ->
+    ).filter { it.second.isNotEmpty() }.forEach { [key, candidates] ->
         item(key = key, contentType = "candidate-group") {
             SectionGroup(
                 label =

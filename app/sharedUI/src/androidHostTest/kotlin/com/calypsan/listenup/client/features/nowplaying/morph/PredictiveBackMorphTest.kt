@@ -89,7 +89,7 @@ class PredictiveBackMorphTest {
         val flying = bounds(MORPH_COVER_TAG)
         // Within a few pixels of the shrunken cover: at most a frame along the arc, never the 10–25px jump.
         withClue("flying $flying, shrunken $shrunken, progress ${rig.morph.progress}") {
-            flying.zip(shrunken).forEach { (a, b) -> a shouldBe (b plusOrMinus 3f) }
+            flying.zip(shrunken).forEach { [a, b] -> a shouldBe (b plusOrMinus 3f) }
         }
     }
 
@@ -109,7 +109,7 @@ class PredictiveBackMorphTest {
         composeRule.runOnIdle { dispatcher.dispatchOnBackCancelled() }
         composeRule.waitForIdle()
         rig.morph.backPreview shouldBe BackPreviewWeight.None
-        bounds(PLAYER_COVER_TAG).zip(atRest).forEach { (a, b) -> a shouldBe (b plusOrMinus 0.5f) }
+        bounds(PLAYER_COVER_TAG).zip(atRest).forEach { [a, b] -> a shouldBe (b plusOrMinus 0.5f) }
         rig.morph.progress shouldBe 1f
         rig.sheet.expanded.value shouldBe true
         composeRule.runOnIdle {

@@ -76,7 +76,7 @@ class OneFramePerCallBlockRule :
             }
 
             val offenders =
-                blocksByPath.flatMap { (path, fileBlocks) ->
+                blocksByPath.flatMap { [path, fileBlocks] ->
                     fileBlocks
                         .filter { it.frames > MAX_FRAMES_PER_CALL_BLOCK }
                         .map { "a ${it.token} { } block issuing ${it.frames} RPC frames in $path" }

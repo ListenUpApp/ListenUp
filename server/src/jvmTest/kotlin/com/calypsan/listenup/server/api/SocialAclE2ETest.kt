@@ -2,6 +2,7 @@ package com.calypsan.listenup.server.api
 
 import com.calypsan.listenup.server.testing.publicAuthService
 
+import com.calypsan.listenup.server.testing.shouldSucceed
 import io.ktor.server.testing.ApplicationTestBuilder
 
 import com.calypsan.listenup.api.SocialService
@@ -129,26 +130,28 @@ class SocialAclE2ETest :
             collectionId: String,
             ownerId: String,
         ) {
-            collections.upsert(
-                CollectionSyncPayload(
-                    id = collectionId,
-                    libraryId = "test-library",
-                    ownerId = ownerId,
-                    name = collectionId,
-                    isInbox = false,
-                    revision = 0L,
-                    updatedAt = 0L,
-                ),
-            )
-            collectionBooks.upsert(
-                CollectionBookSyncPayload(
-                    id = "$collectionId:$bookId",
-                    collectionId = collectionId,
-                    bookId = bookId,
-                    createdAt = 0L,
-                    revision = 0L,
-                ),
-            )
+            collections
+                .upsert(
+                    CollectionSyncPayload(
+                        id = collectionId,
+                        libraryId = "test-library",
+                        ownerId = ownerId,
+                        name = collectionId,
+                        isInbox = false,
+                        revision = 0L,
+                        updatedAt = 0L,
+                    ),
+                ).shouldSucceed()
+            collectionBooks
+                .upsert(
+                    CollectionBookSyncPayload(
+                        id = "$collectionId:$bookId",
+                        collectionId = collectionId,
+                        bookId = bookId,
+                        createdAt = 0L,
+                        revision = 0L,
+                    ),
+                ).shouldSucceed()
         }
 
         test("crown jewel: viewer sees the accessible-book session over RPC and never the private one") {

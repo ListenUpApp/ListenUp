@@ -294,9 +294,9 @@ internal class ShelfServiceImpl(
             if (kept.size == safeLimit) break
         }
 
-        val ownerNames = readAssembler.displayNamesFor(kept.map { (owned, _) -> owned.ownerId })
+        val ownerNames = readAssembler.displayNamesFor(kept.map { [owned, _] -> owned.ownerId })
         val discovered =
-            kept.map { (owned, visible) ->
+            kept.map { [owned, visible] ->
                 DiscoveredShelf(
                     shelf = owned.shelf.toSummary(bookCount = visible.size),
                     ownerId = owned.ownerId,

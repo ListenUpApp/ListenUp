@@ -36,7 +36,7 @@ class ScannerTest :
                     book("Author/Title-A") { tracks(count = 2) }
                     book("Author/Title-B") { tracks(count = 1) }
                 }.use { fixture ->
-                    val (scanner, eventBus) = newScanner(fixture)
+                    val [scanner, eventBus] = newScanner(fixture)
 
                     val result = scanner.runFullScan()
                     result.books.size shouldBe 2
@@ -58,7 +58,7 @@ class ScannerTest :
                 audioLibrary {
                     book("Author/Title") { tracks(count = 2) }
                 }.use { fixture ->
-                    val (scanner, eventBus) = newScanner(fixture)
+                    val [scanner, eventBus] = newScanner(fixture)
                     scanner.runFullScan() // first scan: 1 Added
                     eventBus.resetReplayCache()
 
@@ -74,7 +74,7 @@ class ScannerTest :
                 audioLibrary {
                     book("Author/Title") { tracks(count = 1) }
                 }.use { fixture ->
-                    val (scanner, _) = newScanner(fixture)
+                    val [scanner, _] = newScanner(fixture)
                     scanner.lastResult() shouldBe null
 
                     scanner.runFullScan()
@@ -89,7 +89,7 @@ class ScannerTest :
             runTest {
                 audioLibrary { book("Author/Title") { tracks(count = 1) } }.use { fixture ->
                     val counter = AtomicLong(0)
-                    val (scanner, _) =
+                    val [scanner, _] =
                         newScanner(
                             fixture,
                             correlationIdFactory = { "scan-${counter.incrementAndGet()}" },
@@ -106,7 +106,7 @@ class ScannerTest :
                     book("Author/Stays") { tracks(count = 1) }
                     book("Author/Updated") { tracks(count = 1) }
                 }.use { fixture ->
-                    val (scanner, eventBus) = newScanner(fixture)
+                    val [scanner, eventBus] = newScanner(fixture)
                     scanner.runFullScan()
                     eventBus.resetReplayCache()
 
@@ -136,7 +136,7 @@ class ScannerTest :
                     book("Author/Stays") { tracks(count = 1) }
                     book("Author/Goes Away") { tracks(count = 1) }
                 }.use { fixture ->
-                    val (scanner, eventBus) = newScanner(fixture)
+                    val [scanner, eventBus] = newScanner(fixture)
                     scanner.runFullScan()
                     eventBus.resetReplayCache()
 
@@ -165,7 +165,7 @@ class ScannerTest :
                     book("Author/A") { tracks(count = 1) }
                     book("Author/B") { tracks(count = 1) }
                 }.use { fixture ->
-                    val (scanner, _) = newScanner(fixture)
+                    val [scanner, _] = newScanner(fixture)
                     val first = scanner.runFullScan()
                     val summary = first.toSummary()
                     summary.added shouldBe 2
@@ -183,7 +183,7 @@ class ScannerTest :
                 audioLibrary {
                     book("Author/Title") { tracks(count = 1) }
                 }.use { fixture ->
-                    val (scanner, eventBus) = newScanner(fixture)
+                    val [scanner, eventBus] = newScanner(fixture)
                     scanner.runFullScan()
 
                     // ANALYZING now ticks more than once (initial seed + throttled mid-loop
@@ -211,7 +211,7 @@ class ScannerTest :
                     book("Author/Title") { tracks(count = 1) }
                 }.use { fixture ->
                     val bus = MutableSharedFlow<ScanResult>(replay = 1)
-                    val (scanner, _) = newScanner(fixture, scanResultBus = bus)
+                    val [scanner, _] = newScanner(fixture, scanResultBus = bus)
 
                     scanner.runFullScan()
 
@@ -227,7 +227,7 @@ class ScannerTest :
                     book("Author/Title") { tracks(count = 1) }
                 }.use { fixture ->
                     val bus = MutableSharedFlow<ScanResult>(replay = 1)
-                    val (scanner, _) = newScanner(fixture, scanResultBus = bus)
+                    val [scanner, _] = newScanner(fixture, scanResultBus = bus)
 
                     // The bundle was rebuilt under this scanner (a folder was added): a scan that was
                     // already in flight walked a stale folder set. Its Full result must be dropped, or
@@ -250,7 +250,7 @@ class ScannerTest :
                     // Image-only folder — yields a candidate with zero audio tracks.
                     book("Author/Coverless") { cover() }
                 }.use { fixture ->
-                    val (scanner, _) = newScanner(fixture)
+                    val [scanner, _] = newScanner(fixture)
 
                     val result = scanner.runFullScan()
 
@@ -273,7 +273,7 @@ class ScannerTest :
                     // but no magic matches, so the parser rejects it as unsupported.
                     book("Author/Damaged") { audio("01.mp3", sizeBytes = 64) }
                 }.use { fixture ->
-                    val (scanner, _) = newScanner(fixture)
+                    val [scanner, _] = newScanner(fixture)
 
                     val result = scanner.runFullScan()
 
@@ -292,7 +292,7 @@ class ScannerTest :
                     // Image-only folder — fails analysis, must not abort the scan.
                     book("Author/Bad") { cover() }
                 }.use { fixture ->
-                    val (scanner, _) = newScanner(fixture)
+                    val [scanner, _] = newScanner(fixture)
 
                     // the scan completes and reports the failure as an error, never throwing.
                     val result = scanner.runFullScan()
@@ -310,7 +310,7 @@ class ScannerTest :
                     book("Author/Title") { tracks(count = 1) }
                 }.use { fixture ->
                     val bus = MutableSharedFlow<ScanResult>(replay = 1)
-                    val (scanner, _) = newScanner(fixture, scanResultBus = bus)
+                    val [scanner, _] = newScanner(fixture, scanResultBus = bus)
                     scanner.runFullScan() // populate lastResult
 
                     scanner.runIncremental(Path(fixture.root.resolve("Author/Title").toString()))
@@ -329,7 +329,7 @@ class ScannerTest :
                 }.use { fixture ->
                     val bus = MutableSharedFlow<ScanResult>(replay = 1)
                     val counter = AtomicLong(0)
-                    val (scanner, _) =
+                    val [scanner, _] =
                         newScanner(
                             fixture,
                             correlationIdFactory = { "scan-${counter.incrementAndGet()}" },

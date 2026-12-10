@@ -21,7 +21,7 @@ class SafePathSegmentTest :
             "a\\b" to "a_b",
             "a\u0000b" to "a_b",
             "Disc 1/track.mp3" to "Disc 1_track.mp3",
-        ).forEach { (raw, expected) ->
+        ).forEach { [raw, expected] ->
             test("safePathSegment(${raw.replace("\u0000", "<NUL>")}) is $expected") {
                 safePathSegment(raw) shouldBe expected
             }

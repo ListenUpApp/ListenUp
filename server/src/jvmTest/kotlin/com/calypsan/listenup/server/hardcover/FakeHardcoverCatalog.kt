@@ -106,7 +106,7 @@ class FakeHardcoverCatalog {
                     MockEngine { request ->
                         val body = (request.body as OutgoingContent.ByteArrayContent).bytes().decodeToString()
                         val token = request.headers[HttpHeaders.Authorization].orEmpty().removePrefix("Bearer ")
-                        val (status, reply) = handle(body, token)
+                        val [status, reply] = handle(body, token)
                         val retryAfter = throttleAfterMs?.takeIf { status == HttpStatusCode.TooManyRequests }
                         val headers =
                             if (retryAfter == null) {
@@ -512,7 +512,7 @@ class FakeHardcoverCatalog {
 
     private fun tagsJson(tags: List<Pair<String, Int>>): JsonArray =
         buildJsonArray {
-            tags.forEach { (label, votes) ->
+            tags.forEach { [label, votes] ->
                 addJsonObject {
                     put("tag", label)
                     put("count", votes)

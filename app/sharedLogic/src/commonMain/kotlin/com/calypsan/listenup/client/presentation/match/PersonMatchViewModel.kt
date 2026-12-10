@@ -121,7 +121,7 @@ class PersonMatchViewModel internal constructor(
             combine(query, controller.state, ::Pair),
             header,
             library,
-        ) { (q, core), h, lib ->
+        ) { [q, core], h, lib ->
             toFindState(typedQuery = q, core = core, header = h, library = lib)
         }.stateIn(
             viewModelScope,

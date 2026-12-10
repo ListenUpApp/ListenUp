@@ -74,17 +74,17 @@ class CommentsCiteOpenableSourcesRule :
             val baseline = parseBaseline(File(root, BASELINE_PATH).readText())
             val counts =
                 files
-                    .associate { (path, text) -> path to citationLineCount(text) }
+                    .associate { [path, text] -> path to citationLineCount(text) }
                     .filterValues { it > 0 }
 
             val grew =
                 counts
-                    .filter { (path, count) -> count > (baseline[path] ?: 0) }
-                    .map { (path, count) -> "$path now cites $count line(s), baseline ${baseline[path] ?: 0}" }
+                    .filter { [path, count] -> count > (baseline[path] ?: 0) }
+                    .map { [path, count] -> "$path now cites $count line(s), baseline ${baseline[path] ?: 0}" }
             val shrank =
                 baseline
-                    .filter { (path, was) -> (counts[path] ?: 0) < was }
-                    .map { (path, was) ->
+                    .filter { [path, was] -> (counts[path] ?: 0) < was }
+                    .map { [path, was] ->
                         "$path now cites ${counts[path] ?: 0} line(s), baseline $was: tighten the baseline"
                     }
 

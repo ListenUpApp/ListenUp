@@ -201,7 +201,7 @@ fun byteProgressLabel(
 ): String {
     val total = totalBytes.coerceAtLeast(0L)
     val done = downloadedBytes.coerceIn(0L, total)
-    val (unit, name) =
+    val [unit, name] =
         when {
             total < BYTES_PER_KIB -> return "$done of $total B"
             total < BYTES_PER_MIB -> return "${done / BYTES_PER_KIB} of ${total / BYTES_PER_KIB} KB"

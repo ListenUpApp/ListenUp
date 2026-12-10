@@ -99,7 +99,7 @@ class RatingStarsTest {
         }
 
         // TalkBack's increment asks for the next step of the 0..10 range: 1.
-        composeRule.onNodeWithTag(TAG).performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
+        composeRule.onNodeWithTag(TAG).performSemanticsAction(SemanticsActions.SetProgress) { val _ = it(1f) }
 
         assertEquals(2, chosen)
     }
@@ -236,7 +236,7 @@ class RatingStarsTest {
             )
         }
 
-        composeRule.onNodeWithTag(TAG).performSemanticsAction(SemanticsActions.SetProgress) { it(8f) }
+        composeRule.onNodeWithTag(TAG).performSemanticsAction(SemanticsActions.SetProgress) { val _ = it(8f) }
 
         assertEquals(listOf(8), commits)
     }

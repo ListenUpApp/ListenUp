@@ -198,7 +198,7 @@ internal fun bindMediaSession(
             launch {
                 combine(loaded, session.progress) { state, progress -> state?.let { it to progress } }
                     .collect { pair ->
-                        pair?.let { (state, progress) ->
+                        pair?.let { [state, progress] ->
                             bridge.setPosition(
                                 progress.chapterDurationMs,
                                 progress.chapterPositionMs,

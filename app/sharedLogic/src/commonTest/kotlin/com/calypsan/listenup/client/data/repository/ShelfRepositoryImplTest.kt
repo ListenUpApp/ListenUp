@@ -77,7 +77,7 @@ class ShelfRepositoryImplTest :
             userDao: UserDao = mock { everySuspend { getCurrentUser() } returns user() },
             service: ShelfService = mock(),
             collectionBookDao: CollectionBookDao = mock { everySuspend { heldBookIds() } returns emptyList() },
-            imageStorage: ImageStorage = mock { every { getCoverPath(any()) } calls { (id: BookId) -> "/covers/${id.value}.jpg" } },
+            imageStorage: ImageStorage = mock { every { getCoverPath(any()) } calls { [id: BookId] -> "/covers/${id.value}.jpg" } },
         ): ShelfRepositoryImpl =
             ShelfRepositoryImpl(
                 shelfDao,

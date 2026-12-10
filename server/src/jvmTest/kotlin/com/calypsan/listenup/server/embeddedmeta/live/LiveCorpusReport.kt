@@ -42,7 +42,7 @@ internal data class LiveCorpusReport(
         buildString {
             appendLine("Live corpus validation report:")
             appendLine("  Total files: $totalFiles")
-            byFormat.forEach { (format, report) ->
+            byFormat.forEach { [format, report] ->
                 appendLine(
                     "  $format: ${report.parsed} parsed, " +
                         "${report.withChapters} with chapters, ${report.withArtwork} with artwork",
@@ -50,17 +50,17 @@ internal data class LiveCorpusReport(
             }
             if (unsupportedByFormat.isNotEmpty()) {
                 appendLine("  Detected-but-deferred (parser not registered):")
-                unsupportedByFormat.forEach { (f, n) -> appendLine("    $f: $n files") }
+                unsupportedByFormat.forEach { [f, n] -> appendLine("    $f: $n files") }
             }
             if (crashed.isNotEmpty()) {
                 appendLine("  CRASHES (${crashed.size}):")
-                crashed.take(LOG_PREVIEW_LIMIT).forEach { (path, t) ->
+                crashed.take(LOG_PREVIEW_LIMIT).forEach { [path, t] ->
                     appendLine("    $path: $t")
                 }
             }
             if (typedErrors.isNotEmpty()) {
                 appendLine("  TYPED ERRORS (${typedErrors.size}):")
-                typedErrors.take(LOG_PREVIEW_LIMIT).forEach { (path, e) -> appendLine("    $path: ${e.code}") }
+                typedErrors.take(LOG_PREVIEW_LIMIT).forEach { [path, e] -> appendLine("    $path: ${e.code}") }
             }
         }
 

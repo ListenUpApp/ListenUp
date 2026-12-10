@@ -153,7 +153,11 @@ internal class PlayerMorphState(
         release(settleTarget(progress, velocityDpPerSec = 0f), velocity = 0f)
     }
 
-    /** Settle at [end] as a tap or Collapse does: the slow spatial spring opens, the default spatial spring closes. */
+    /**
+     * Settle at [end] as a tap or Collapse does: the slow spatial spring opens, the default spatial spring closes.
+     * Returns the settle, for a caller that waits on it.
+     */
+    @IgnorableReturnValue
     fun animateTo(end: MorphEnd): Job {
         val spec =
             when {

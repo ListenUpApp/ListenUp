@@ -736,7 +736,7 @@ private fun ShelfTile(
 ) {
     val scheme = MaterialTheme.colorScheme
     val haptics = LocalHaptics.current
-    val (container, onContainer) =
+    val [container, onContainer] =
         when (colorIndex.mod(3)) {
             0 -> scheme.primaryContainer to scheme.onPrimaryContainer
             1 -> scheme.tertiaryContainer to scheme.onTertiaryContainer

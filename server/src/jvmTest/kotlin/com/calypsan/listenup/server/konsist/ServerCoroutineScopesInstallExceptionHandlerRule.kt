@@ -40,8 +40,8 @@ class ServerCoroutineScopesInstallExceptionHandlerRule :
 
             val offenders =
                 constructions
-                    .filterNot { (_, arguments) -> arguments.contains("appCoroutineExceptionHandler") }
-                    .map { (path, arguments) -> "$path: CoroutineScope($arguments)" }
+                    .filterNot { [_, arguments] -> arguments.contains("appCoroutineExceptionHandler") }
+                    .map { [path, arguments] -> "$path: CoroutineScope($arguments)" }
 
             offenders.shouldBeEmpty()
         }

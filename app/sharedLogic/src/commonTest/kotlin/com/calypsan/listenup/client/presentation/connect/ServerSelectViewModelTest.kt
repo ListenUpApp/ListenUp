@@ -408,7 +408,7 @@ class ServerSelectViewModelTest :
                 f.localNetworkAccess.denied = false
                 vm.onEvent(ServerSelectUiEvent.ServerSelected(createServerWithStatus(createServer(id = "server-2"))))
             },
-        ).forEach { (movedOn, moveOn) ->
+        ).forEach { [movedOn, moveOn] ->
             test("after $movedOn, a grant does not activate the server the permission once blocked") {
                 runTest {
                     val fixture = Fixture()

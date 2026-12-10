@@ -59,9 +59,9 @@ internal fun negotiateEncoding(
     return BundleEncoding.entries
         .filter { it == BundleEncoding.IDENTITY || it in available }
         .map { it to weightOf(it) }
-        .filter { (_, weight) -> weight > 0.0 }
+        .filter { [_, weight] -> weight > 0.0 }
         // maxByOrNull keeps the FIRST of equal maxima, and entries are in preference order.
-        .maxByOrNull { (_, weight) -> weight }
+        .maxByOrNull { [_, weight] -> weight }
         ?.first
         ?: BundleEncoding.IDENTITY
 }

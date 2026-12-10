@@ -115,8 +115,8 @@ private fun DisposableEffectScope.dragGestures(
             "pointercancel" to onEnd,
             "lostpointercapture" to onEnd,
         )
-    listeners.forEach { (type, listener) -> element.addEventListener(type, listener) }
-    return onDispose { listeners.forEach { (type, listener) -> element.removeEventListener(type, listener) } }
+    listeners.forEach { [type, listener] -> element.addEventListener(type, listener) }
+    return onDispose { listeners.forEach { [type, listener] -> element.removeEventListener(type, listener) } }
 }
 
 /** Pointer capture keeps a drag alive past the stars' edge; a synthetic pointer may refuse it. */

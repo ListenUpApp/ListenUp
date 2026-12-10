@@ -49,9 +49,7 @@ fun BookHardcoverPanel(
                 onSetSynced = onSetSynced,
             )
             when (state) {
-                BookHardcoverUiState.Hidden -> {
-                    Unit
-                }
+                BookHardcoverUiState.Hidden -> {}
 
                 // Decision 1: a book never matched is the switch, so it can be kept off before its first
                 // listen — and one quiet line, so "on" does not claim a match that isn't there yet.
@@ -152,7 +150,7 @@ private fun KeepOffRemoves.confirmBody(): String =
 /** Where the match stands, as a polite live region: "Matched just now" first, then its sync state. */
 @Composable
 private fun SyncLine(state: BookHardcoverUiState.Linked) {
-    val (icon, words) =
+    val [icon, words] =
         if (state.justMatched) WebIcon.Check to "Matched just now" else state.sync.icon() to state.sync.words()
     Span(attrs = {
         classes("hc-book-sync")

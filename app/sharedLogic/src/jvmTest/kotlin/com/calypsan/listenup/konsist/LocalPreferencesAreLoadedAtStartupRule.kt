@@ -47,7 +47,7 @@ class LocalPreferencesAreLoadedAtStartupRule :
             val missing =
                 entryPoints
                     .filterKeys { path -> productionScope().files.none { it.path.endsWith(path) } }
-                    .map { (path, platform) -> "$platform: $path" }
+                    .map { [path, platform] -> "$platform: $path" }
 
             missing.shouldBeEmpty()
         }
@@ -60,7 +60,7 @@ class LocalPreferencesAreLoadedAtStartupRule :
                             .files
                             .filter { it.path.endsWith(path) }
                             .none { it.text.contains("initializeLocalPreferences") }
-                    }.map { (path, platform) ->
+                    }.map { [path, platform] ->
                         "$platform does not call initializeLocalPreferences(): $path"
                     }
 

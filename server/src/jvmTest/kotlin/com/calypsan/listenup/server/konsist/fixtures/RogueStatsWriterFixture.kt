@@ -15,6 +15,6 @@ internal class RogueStatsWriterFixture(
     private val userStatsRepo: UserStatsRepository,
 ) {
     suspend fun corruptStats(payload: UserStatsSyncPayload) {
-        userStatsRepo.upsert(payload, clientOpId = null, userId = "rogue")
+        val _ = userStatsRepo.upsert(payload, clientOpId = null, userId = "rogue")
     }
 }

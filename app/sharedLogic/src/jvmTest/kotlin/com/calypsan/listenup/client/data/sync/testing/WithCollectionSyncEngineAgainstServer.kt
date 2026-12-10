@@ -142,7 +142,7 @@ internal fun withCollectionSyncEngineAgainstServer(block: suspend CollectionSync
         val tmp = Files.createTempFile("listenup-collections-e2e-", ".db").toFile().apply { deleteOnExit() }
         // DatabaseFactory.init runs the migrations; the repos read/write through a SQLDelight driver
         // opened over that same already-migrated file.
-        DatabaseFactory.init(DatabaseConfig(jdbcUrl = "jdbc:sqlite:${tmp.absolutePath}"))
+        val _ = DatabaseFactory.init(DatabaseConfig(jdbcUrl = "jdbc:sqlite:${tmp.absolutePath}"))
         val serverDriver = DriverFactory().createDriver(tmp.absolutePath)
         val serverSqlDb = ServerSqlDatabase(serverDriver)
         val bus = ChangeBus()
@@ -414,7 +414,7 @@ private fun seedCollectionE2ERows(serverDriver: SqlDriver) {
             "VALUES ('test-folder', 'test-library', '/tmp/test-library', $now, $now, 0)",
         0,
     )
-    for ((id, role) in listOf(COLLECTION_E2E_ADMIN_ID to "ROOT", COLLECTION_E2E_MEMBER_ID to "MEMBER")) {
+    for ([id, role] in listOf(COLLECTION_E2E_ADMIN_ID to "ROOT", COLLECTION_E2E_MEMBER_ID to "MEMBER")) {
         serverDriver.execute(
             null,
             "INSERT INTO users(id, email, email_normalized, password_hash, role, display_name, status, " +

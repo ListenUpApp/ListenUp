@@ -23,7 +23,7 @@ private val STRONG_RUNS =
 fun tightenMarkdownEmphasis(markdown: String): String =
     STRONG_RUNS.fold(markdown) { text, run ->
         run.replace(text) { match ->
-            val (leading, content, trailing) = match.destructured
+            val [leading, content, trailing] = match.destructured
             val delimiter = match.value.take(2)
             "$leading$delimiter$content$delimiter$trailing"
         }

@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.playback
 
+import androidx.annotation.OptIn
 import com.calypsan.listenup.core.error.ErrorBus
 import android.media.AudioDeviceInfo
 import android.net.Uri
@@ -267,14 +268,15 @@ class PlaybackErrorHandlerTest {
         runTest {
             val tracker = FakeProgressTracker()
 
-            makeHandler(tracker = tracker).handle(
-                error = PlaybackErrorHandler.ClassifiedError.Network("net"),
-                player = FakeExoPlayer(playWhenReady = true),
-                currentBookId = null,
-                bookPositionMs = 0L,
-                bookDurationMs = BOOK_DURATION_MS,
-                onShowError = {},
-            )
+            val _ =
+                makeHandler(tracker = tracker).handle(
+                    error = PlaybackErrorHandler.ClassifiedError.Network("net"),
+                    player = FakeExoPlayer(playWhenReady = true),
+                    currentBookId = null,
+                    bookPositionMs = 0L,
+                    bookDurationMs = BOOK_DURATION_MS,
+                    onShowError = {},
+                )
 
             withClue("No save when bookId is null") { tracker.savePlaybackStateCalls.size shouldBe 0 }
         }
@@ -319,14 +321,15 @@ class PlaybackErrorHandlerTest {
             val errors = mutableListOf<AppError>()
 
             repeat(RECOVERY_ATTEMPT_BUDGET) { _ ->
-                handler.handle(
-                    error = PlaybackErrorHandler.ClassifiedError.Network("net"),
-                    player = player,
-                    currentBookId = BookId("book1"),
-                    bookPositionMs = 1_000L,
-                    bookDurationMs = BOOK_DURATION_MS,
-                    onShowError = { errors += it },
-                )
+                val _ =
+                    handler.handle(
+                        error = PlaybackErrorHandler.ClassifiedError.Network("net"),
+                        player = player,
+                        currentBookId = BookId("book1"),
+                        bookPositionMs = 1_000L,
+                        bookDurationMs = BOOK_DURATION_MS,
+                        onShowError = { errors += it },
+                    )
             }
 
             withClue("Budget spent on recovery, nothing surfaced yet") { errors.isEmpty() shouldBe true }
@@ -486,14 +489,15 @@ class PlaybackErrorHandlerTest {
             // A book that stalls, recovers, and stalls again is failing repeatedly whatever the
             // reported cause — so a mix of the two must not double the effective budget.
             repeat(RECOVERY_ATTEMPT_BUDGET) { _ ->
-                handler.handle(
-                    error = PlaybackErrorHandler.ClassifiedError.Network("net"),
-                    player = player,
-                    currentBookId = BookId("book1"),
-                    bookPositionMs = 1_000L,
-                    bookDurationMs = BOOK_DURATION_MS,
-                    onShowError = { errors += it },
-                )
+                val _ =
+                    handler.handle(
+                        error = PlaybackErrorHandler.ClassifiedError.Network("net"),
+                        player = player,
+                        currentBookId = BookId("book1"),
+                        bookPositionMs = 1_000L,
+                        bookDurationMs = BOOK_DURATION_MS,
+                        onShowError = { errors += it },
+                    )
             }
 
             val stuckAfterNetworkBudget =
@@ -644,14 +648,15 @@ class PlaybackErrorHandlerTest {
             val errors = mutableListOf<AppError>()
 
             repeat(RECOVERY_ATTEMPT_BUDGET) { _ ->
-                handler.handle(
-                    error = PlaybackErrorHandler.ClassifiedError.AuthExpired("401"),
-                    player = player,
-                    currentBookId = BookId("book5"),
-                    bookPositionMs = 7_000L,
-                    bookDurationMs = BOOK_DURATION_MS,
-                    onShowError = { errors += it },
-                )
+                val _ =
+                    handler.handle(
+                        error = PlaybackErrorHandler.ClassifiedError.AuthExpired("401"),
+                        player = player,
+                        currentBookId = BookId("book5"),
+                        bookPositionMs = 7_000L,
+                        bookDurationMs = BOOK_DURATION_MS,
+                        onShowError = { errors += it },
+                    )
             }
             withClue("Budget spent on recovery, nothing surfaced yet") { errors.isEmpty() shouldBe true }
 
@@ -720,14 +725,15 @@ class PlaybackErrorHandlerTest {
         runTest {
             val player = FakeExoPlayer(playWhenReady = true, stubbedPosition = 0L, stubbedMediaItemIndex = 0)
 
-            makeHandler().handle(
-                error = PlaybackErrorHandler.ClassifiedError.Stuck("stuck at zero"),
-                player = player,
-                currentBookId = null,
-                bookPositionMs = 0L,
-                bookDurationMs = BOOK_DURATION_MS,
-                onShowError = {},
-            )
+            val _ =
+                makeHandler().handle(
+                    error = PlaybackErrorHandler.ClassifiedError.Stuck("stuck at zero"),
+                    player = player,
+                    currentBookId = null,
+                    bookPositionMs = 0L,
+                    bookDurationMs = BOOK_DURATION_MS,
+                    onShowError = {},
+                )
 
             withClue("seekTo NOT called when position is 0") { player.seekCalls.size shouldBe 0 }
         }
@@ -787,14 +793,15 @@ class PlaybackErrorHandlerTest {
             // A played and was paused by the switch; B's stream died before its first byte.
             val tracker = FakeProgressTracker(listenedTo = BookId("book-a"))
 
-            makeHandler(tracker = tracker).handle(
-                error = PlaybackErrorHandler.ClassifiedError.Network("net"),
-                player = FakeExoPlayer(playWhenReady = false),
-                currentBookId = BookId("book-b"),
-                bookPositionMs = 0L,
-                bookDurationMs = BOOK_DURATION_MS,
-                onShowError = {},
-            )
+            val _ =
+                makeHandler(tracker = tracker).handle(
+                    error = PlaybackErrorHandler.ClassifiedError.Network("net"),
+                    player = FakeExoPlayer(playWhenReady = false),
+                    currentBookId = BookId("book-b"),
+                    bookPositionMs = 0L,
+                    bookDurationMs = BOOK_DURATION_MS,
+                    onShowError = {},
+                )
 
             withClue("Saving B's untouched start would create a row that syncs as 'started'") {
                 tracker.savePlaybackStateCalls.size shouldBe 0
@@ -807,14 +814,15 @@ class PlaybackErrorHandlerTest {
         runTest {
             val tracker = FakeProgressTracker()
 
-            makeHandler(tracker = tracker).handle(
-                error = PlaybackErrorHandler.ClassifiedError.Codec("codec"),
-                player = FakeExoPlayer(playWhenReady = true),
-                currentBookId = BookId("book-b"),
-                bookPositionMs = 0L,
-                bookDurationMs = BOOK_DURATION_MS,
-                onShowError = {},
-            )
+            val _ =
+                makeHandler(tracker = tracker).handle(
+                    error = PlaybackErrorHandler.ClassifiedError.Codec("codec"),
+                    player = FakeExoPlayer(playWhenReady = true),
+                    currentBookId = BookId("book-b"),
+                    bookPositionMs = 0L,
+                    bookDurationMs = BOOK_DURATION_MS,
+                    onShowError = {},
+                )
 
             tracker.savePlaybackStateCalls.size shouldBe 0
         }
@@ -1315,12 +1323,15 @@ internal class FakeExoPlayer(
 
     override fun getCurrentPeriodIndex(): Int = 0
 
+    @Deprecated("Use getCurrentMediaItemIndex() instead.")
     override fun getCurrentWindowIndex(): Int = 0
 
+    @Deprecated("Use getNextMediaItemIndex() instead.")
     override fun getNextWindowIndex(): Int = -1
 
     override fun getNextMediaItemIndex(): Int = -1
 
+    @Deprecated("Use getPreviousMediaItemIndex() instead.")
     override fun getPreviousWindowIndex(): Int = -1
 
     override fun getPreviousMediaItemIndex(): Int = -1
@@ -1339,16 +1350,19 @@ internal class FakeExoPlayer(
 
     override fun getTotalBufferedDuration(): Long = 0L
 
+    @Deprecated("Use isCurrentMediaItemDynamic() instead.")
     override fun isCurrentWindowDynamic(): Boolean = false
 
     override fun isCurrentMediaItemDynamic(): Boolean = false
 
+    @Deprecated("Use isCurrentMediaItemLive() instead.")
     override fun isCurrentWindowLive(): Boolean = false
 
     override fun isCurrentMediaItemLive(): Boolean = false
 
     override fun getCurrentLiveOffset(): Long = 0L
 
+    @Deprecated("Use isCurrentMediaItemSeekable() instead.")
     override fun isCurrentWindowSeekable(): Boolean = false
 
     override fun isCurrentMediaItemSeekable(): Boolean = false
@@ -1405,6 +1419,7 @@ internal class FakeExoPlayer(
 
     override fun isDeviceMuted(): Boolean = false
 
+    @Deprecated("Use setDeviceVolume(int, int) instead.")
     override fun setDeviceVolume(volume: Int) = Unit
 
     override fun setDeviceVolume(
@@ -1412,14 +1427,17 @@ internal class FakeExoPlayer(
         flags: Int,
     ) = Unit
 
+    @Deprecated("Use increaseDeviceVolume(int) instead.")
     override fun increaseDeviceVolume() = Unit
 
     override fun increaseDeviceVolume(flags: Int) = Unit
 
+    @Deprecated("Use decreaseDeviceVolume(int) instead.")
     override fun decreaseDeviceVolume() = Unit
 
     override fun decreaseDeviceVolume(flags: Int) = Unit
 
+    @Deprecated("Use setDeviceMuted(boolean, int) instead.")
     override fun setDeviceMuted(muted: Boolean) = Unit
 
     override fun setDeviceMuted(
@@ -1453,16 +1471,20 @@ internal class FakeExoPlayer(
 
     override fun getTrackSelector(): TrackSelector? = null
 
+    @Deprecated("Use getCurrentTracks() instead.")
     override fun getCurrentTrackGroups(): TrackGroupArray = TrackGroupArray.EMPTY
 
+    @Deprecated("Use getCurrentTracks() instead.")
     override fun getCurrentTrackSelections(): TrackSelectionArray = TrackSelectionArray()
 
     override fun getPlaybackLooper(): Looper = Looper.getMainLooper()
 
     override fun getClock(): Clock = Clock.DEFAULT
 
+    @Deprecated("Use setMediaSource(MediaSource) and prepare() instead.")
     override fun prepare(mediaSource: MediaSource) = Unit
 
+    @Deprecated("Use setMediaSource(MediaSource, boolean) and prepare() instead.")
     override fun prepare(
         mediaSource: MediaSource,
         resetPosition: Boolean,

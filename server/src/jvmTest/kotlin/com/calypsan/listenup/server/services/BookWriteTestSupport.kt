@@ -27,6 +27,7 @@ import com.calypsan.listenup.server.sync.ChangeBus
 import com.calypsan.listenup.server.sync.SyncRegistry
 import com.calypsan.listenup.server.testing.SqlTestDatabases
 import com.calypsan.listenup.server.testing.bookPayloadFixture
+import com.calypsan.listenup.server.testing.shouldSucceed
 import io.kotest.matchers.types.shouldBeInstanceOf
 import java.nio.file.Files
 import kotlinx.io.files.Path as IoPath
@@ -121,13 +122,14 @@ internal suspend fun seedManagedCover(
     } else {
         val bookId = BookId("b-${source.name.lowercase()}")
         val hash = "hash-${source.name}"
-        repo.upsert(
-            bookPayloadFixture(
-                id = bookId.value,
-                title = "Seed Title",
-                cover = CoverPayload(source = source, hash = hash),
-            ),
-        )
+        repo
+            .upsert(
+                bookPayloadFixture(
+                    id = bookId.value,
+                    title = "Seed Title",
+                    cover = CoverPayload(source = source, hash = hash),
+                ),
+            ).shouldSucceed()
         val relPath = "covers/${bookId.value}/cover.jpg"
         repo
             .setManagedCover(id = bookId, relPath = relPath, hash = hash, source = source)

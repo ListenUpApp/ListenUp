@@ -330,7 +330,7 @@ class PendingImageUploadsTest :
                     f.uploads.record(PendingImageKind.BookCover, "b1")
                     f.api.gate = CompletableDeferred()
 
-                    val draining = launch { f.uploads.drain() }
+                    val draining = launch { val _ = f.uploads.drain() }
                     f.api.started.await()
                     f.storage.saveCover(BookId("b1"), bytesOf(2))
                     f.uploads.record(PendingImageKind.BookCover, "b1")

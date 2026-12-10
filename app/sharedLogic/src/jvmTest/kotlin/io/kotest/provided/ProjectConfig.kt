@@ -171,7 +171,7 @@ private object HeavyweightE2ERetryExtension :
         val overBudget = retriedTestsBySpec.filterValues { it.size > MAX_RETRIED_TESTS_PER_SPEC }
         if (overBudget.isNotEmpty()) {
             val detail =
-                overBudget.entries.joinToString("; ") { (spec, tests) ->
+                overBudget.entries.joinToString("; ") { [spec, tests] ->
                     "$spec retried ${tests.size} distinct tests (budget $MAX_RETRIED_TESTS_PER_SPEC): ${tests.sorted()}"
                 }
             throw AssertionError(

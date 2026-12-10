@@ -40,7 +40,7 @@ class Argon2LimiterTest :
                         verifyFn = { _, _ -> true },
                     )
 
-                val jobs = (1..5).map { launch { limiter.hash("password123") } }
+                val jobs = (1..5).map { launch { val _ = limiter.hash("password123") } }
 
                 // Exactly `permits` callers enter the critical section...
                 entered.receive()

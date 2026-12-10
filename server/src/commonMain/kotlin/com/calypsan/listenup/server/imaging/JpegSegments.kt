@@ -95,28 +95,25 @@ internal fun parseJpegSegments(bytes: ByteArray): JpegSegments? {
         offset += MARKER_BYTES
 
         if (marker == MARKER_EOI) break
-        if (offset + MARKER_BYTES > bytes.size) return null
-        val segmentLength = readUShort(bytes, offset)
-        if (segmentLength < SEGMENT_LENGTH_BYTES || offset + segmentLength > bytes.size) return null
+        val segmentEnd = segmentEndAt(bytes, offset) ?: return null
         val segmentStart = offset + SEGMENT_LENGTH_BYTES
-        val segmentEnd = offset + segmentLength
 
         when (marker) {
             MARKER_DQT -> {
-                val _ =
-                    readQuantTables(bytes = bytes, start = segmentStart, end = segmentEnd, into = quantTables)
-                        ?: return null
+                val tables = readQuantTables(bytes = bytes, start = segmentStart, end = segmentEnd, into = quantTables)
+                if (tables == null) return null
             }
 
             MARKER_DHT -> {
-                val _ =
+                val tables =
                     readHuffmanTables(
                         bytes = bytes,
                         start = segmentStart,
                         end = segmentEnd,
                         dcTables = dcTables,
                         acTables = acTables,
-                    ) ?: return null
+                    )
+                if (tables == null) return null
             }
 
             MARKER_DRI -> {
@@ -160,6 +157,20 @@ internal fun parseJpegSegments(bytes: ByteArray): JpegSegments? {
     val decoded = frame ?: return null
     if (scans.isEmpty()) return null
     return JpegSegments(frame = decoded, quantTables = quantTables, restartInterval = restartInterval, scans = scans)
+}
+
+/**
+ * Index one past the segment whose length field starts at [offset], or null when the length is
+ * missing, shorter than the field itself, or runs past the end of [bytes].
+ */
+private fun segmentEndAt(
+    bytes: ByteArray,
+    offset: Int,
+): Int? {
+    if (offset + MARKER_BYTES > bytes.size) return null
+    val length = readUShort(bytes, offset)
+    val end = offset + length
+    return if (length >= SEGMENT_LENGTH_BYTES && end <= bytes.size) end else null
 }
 
 /** Reads one DQT segment, which may carry several tables back to back. */

@@ -153,7 +153,7 @@ internal class SocialServiceImpl(
                 .filterNot { progressOf(it.positionMs) is BookProgress.Finished }
                 .associateBy { it.userId }
         // Newest-first per user. Hardcover reads travel apart so every client can badge them.
-        val (pulled, listened) =
+        val [pulled, listened] =
             bookReads.finishesForBook(bookId.value).partition { it.source == BookReadSource.HARDCOVER }
         val finishesByUser = listened.groupBy { it.userId }
         val hardcoverByUser = pulled.groupBy { it.userId }

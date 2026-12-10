@@ -38,7 +38,7 @@ class ScannerServiceImplTest :
         test("lastScanResult returns LibraryPathNotConfigured before any scan has run") {
             runTest {
                 audioLibrary {}.use { fixture ->
-                    val (service, _) = newService(fixture, scope = this)
+                    val [service, _] = newService(fixture, scope = this)
                     val result = service.lastScanResult()
                     val failure = result.shouldBeInstanceOf<AppResult.Failure>()
                     failure.error.shouldBeInstanceOf<ScanError.LibraryPathNotConfigured>()
@@ -94,7 +94,7 @@ class ScannerServiceImplTest :
                 audioLibrary {
                     book("Author/Title") { tracks(count = 1) }
                 }.use { fixture ->
-                    val (service, orchestrator) = newService(fixture, scope = this)
+                    val [service, orchestrator] = newService(fixture, scope = this)
                     orchestrator.scanLibrary(TEST_LIBRARY_ID)
 
                     val result = service.copyWith(principalOf(UserRole.ADMIN)).lastScanResult()
@@ -109,7 +109,7 @@ class ScannerServiceImplTest :
                 audioLibrary {
                     book("Author/Title") { tracks(count = 1) }
                 }.use { fixture ->
-                    val (service, orchestrator) = newService(fixture, scope = this)
+                    val [service, orchestrator] = newService(fixture, scope = this)
                     orchestrator.scanLibrary(TEST_LIBRARY_ID)
                     val adminResult =
                         service
@@ -134,7 +134,7 @@ class ScannerServiceImplTest :
                 audioLibrary {
                     book("Author/Title") { tracks(count = 1) }
                 }.use { fixture ->
-                    val (service, orchestrator) = newService(fixture, scope = this)
+                    val [service, orchestrator] = newService(fixture, scope = this)
                     orchestrator.scanLibrary(TEST_LIBRARY_ID)
 
                     val data =
@@ -154,7 +154,7 @@ class ScannerServiceImplTest :
                 audioLibrary {
                     book("Author/Title") { tracks(count = 1) }
                 }.use { fixture ->
-                    val (service, orchestrator) = newService(fixture, scope = this)
+                    val [service, orchestrator] = newService(fixture, scope = this)
                     orchestrator.scanLibrary(TEST_LIBRARY_ID)
                     val adminResult =
                         service
@@ -259,7 +259,7 @@ private suspend fun newService(
         ScanCoordinator(
             libraryId = TEST_LIBRARY_ID,
             runFullScan = { scanner.runFullScan() },
-            runIncremental = { scanner.runIncremental(it) },
+            runIncremental = { val _ = scanner.runIncremental(it) },
             scope = scope.backgroundScope,
         )
     val bundle = ScannerBundle(library, scanner, coordinator)

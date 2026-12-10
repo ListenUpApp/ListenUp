@@ -239,7 +239,7 @@ class PlayerSession(
     }
 
     private suspend fun watchLiveness() {
-        readout.liveness.collect { (_, verdict) ->
+        readout.liveness.collect { [_, verdict] ->
             when (verdict) {
                 Liveness.Live -> Unit
                 Liveness.RowGone -> closeBook()

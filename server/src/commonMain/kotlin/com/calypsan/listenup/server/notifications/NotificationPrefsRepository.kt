@@ -35,7 +35,7 @@ class NotificationPrefsRepository(
             suspendTransaction(db) {
                 db.notificationPrefsQueries.selectForUser(userId).executeAsList()
             }.associateBy { it.type }
-        return NotificationTypes.all.map { (type, descriptor) ->
+        return NotificationTypes.all.map { [type, descriptor] ->
             val stored = overrides[type]
             NotificationPreferenceDto(
                 type = type,

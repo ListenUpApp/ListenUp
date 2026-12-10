@@ -105,7 +105,7 @@ internal class PlaybackServiceImpl(
         // One expiry for every file, so the client is told the one instant its URLs lapse.
         val urlsExpireAt = audioUrlSigner.expiry(validFor = urlLifetime)
         val audioFiles =
-            decisions.map { (file, decision) ->
+            decisions.map { [file, decision] ->
                 val query =
                     audioUrlSigner.signedQuery(
                         userId = userId,
@@ -144,7 +144,7 @@ internal class PlaybackServiceImpl(
         // True when at least one file needs an encoder this server does not have. The client still
         // gets a playable direct URL — it is told honestly that it may not be able to decode it.
         val transcodeUnavailable =
-            decisions.any { (_, decision) -> decision == TranscodeDecision.DirectPlayTranscoderUnavailable }
+            decisions.any { [_, decision] -> decision == TranscodeDecision.DirectPlayTranscoderUnavailable }
 
         val resumePosition = playbackPositionRepository.getPosition(userId, bookId.value)
         // Always mint — the route resolves covers lazily (embedded covers aren't persisted), so

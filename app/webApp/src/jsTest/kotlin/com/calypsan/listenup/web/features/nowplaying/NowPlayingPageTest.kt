@@ -268,7 +268,7 @@ class NowPlayingBylineTest :
         val frames = ViewportFrames()
         afterTest { frames.disposeAll() }
 
-        listOf(PHONE to 844, 1440 to 900).forEach { (width, height) ->
+        listOf(PHONE to 844, 1440 to 900).forEach { [width, height] ->
             test("at ${width}px five narrators fold, and the list shows each person's books as a 44px link") {
                 val frame =
                     frames.mount(width, height) {

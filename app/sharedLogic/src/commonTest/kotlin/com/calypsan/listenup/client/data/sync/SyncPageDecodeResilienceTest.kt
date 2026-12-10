@@ -158,7 +158,7 @@ private class DecodeResilienceCursorDao : SyncCursorDao {
     override fun observeCursor(domainName: String): Flow<Long?> = flowOf(cursors[domainName])
 
     override suspend fun all(): List<SyncCursorEntity> =
-        cursors.map { (domain, rev) ->
+        cursors.map { [domain, rev] ->
             SyncCursorEntity(
                 domainName = domain,
                 revision = rev,

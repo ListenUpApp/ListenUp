@@ -186,7 +186,7 @@ private fun overdriveTrack(
     val xml =
         rawMarkerXml ?: buildString {
             append("<Markers>")
-            markers.forEach { (name, time) -> append("<Marker><Name>$name</Name><Time>$time</Time></Marker>") }
+            markers.forEach { [name, time] -> append("<Marker><Name>$name</Name><Time>$time</Time></Marker>") }
             append("</Markers>")
         }
     return embeddedNoMarkers(durationMs).let {

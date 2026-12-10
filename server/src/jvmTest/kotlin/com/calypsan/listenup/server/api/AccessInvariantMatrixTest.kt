@@ -21,6 +21,7 @@ import com.calypsan.listenup.server.testing.junctionDiagnostic
 import com.calypsan.listenup.server.testing.seedTestBook
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
 import com.calypsan.listenup.server.testing.seedTestUser
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.booleans.shouldBeFalse
@@ -73,16 +74,17 @@ class AccessInvariantMatrixTest :
             name: String,
         ): CollectionId {
             val id = "$ownerId-$name"
-            collectionRepo.upsert(
-                CollectionSyncPayload(
-                    id = id,
-                    libraryId = "test-library",
-                    ownerId = ownerId,
-                    name = name,
-                    revision = 0L,
-                    updatedAt = 0L,
-                ),
-            )
+            collectionRepo
+                .upsert(
+                    CollectionSyncPayload(
+                        id = id,
+                        libraryId = "test-library",
+                        ownerId = ownerId,
+                        name = name,
+                        revision = 0L,
+                        updatedAt = 0L,
+                    ),
+                ).shouldSucceed()
             return CollectionId(id)
         }
 
@@ -396,7 +398,7 @@ class AccessInvariantMatrixTest :
                     require(c1 is AppResult.Success && c2 is AppResult.Success)
                     admin.addBookToCollection(c1.data.id, BookId("B"))
                     admin.addBookToCollection(c2.data.id, BookId("B"))
-                    for ((cid, member) in listOf(c1.data.id.value to "m1", c2.data.id.value to "m2")) {
+                    for ([cid, member] in listOf(c1.data.id.value to "m1", c2.data.id.value to "m2")) {
                         h.grantRepo.upsert(
                             CollectionShareSyncPayload(
                                 id = "grant-$cid-$member",

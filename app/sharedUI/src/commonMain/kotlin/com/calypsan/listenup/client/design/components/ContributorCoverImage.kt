@@ -66,7 +66,7 @@ fun ContributorCoverImage(
     onState: ((AsyncImagePainter.State) -> Unit)? = null,
 ) {
     val context = LocalPlatformContext.current
-    val (constraints, zoomed) = rememberZoomedSizeResolver(frame)
+    val [constraints, zoomed] = rememberZoomedSizeResolver(frame)
 
     // Staging fast path: a picked-but-unsaved local file renders directly, so the edit-screen
     // preview appears before Save. Mirrors [BookCoverImage]'s provided-coverPath fast path.

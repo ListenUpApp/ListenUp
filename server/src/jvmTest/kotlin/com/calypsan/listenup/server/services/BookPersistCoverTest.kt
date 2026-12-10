@@ -24,6 +24,7 @@ import com.calypsan.listenup.server.module
 import com.calypsan.listenup.server.sync.ChangeBus
 import com.calypsan.listenup.server.sync.SyncRegistry
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.useIsolatedTestConfig
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.core.spec.style.FunSpec
@@ -430,7 +431,7 @@ class BookPersistCoverTest :
                         val pendingB = PendingCover(bytes = bytesB, mime = "image/jpeg", source = CoverSource.EMBEDDED)
 
                         // Launch both upserts concurrently and await both results.
-                        val (resultA, resultB) =
+                        val [resultA, resultB] =
                             coroutineScope {
                                 val dA = async { repo.resolveOrInsert(libId, folderId, analyzedA, pendingA) }
                                 val dB = async { repo.resolveOrInsert(libId, folderId, analyzedB, pendingB) }
@@ -709,7 +710,7 @@ private fun minimalBookWithMp3(
 // --- Auth helper (mirrors BookCoverRouteTest) --------------------------------
 
 private suspend fun ApplicationTestBuilder.mintAccessToken(): String {
-    publicAuthService().setupRoot(RegisterRequest("root@x", "x".repeat(8), "Root"))
+    publicAuthService().setupRoot(RegisterRequest("root@x", "x".repeat(8), "Root")).shouldSucceed()
     return publicAuthService()
         .login(LoginRequest("root@x", "x".repeat(8)))
         .shouldBeInstanceOf<AppResult.Success<AuthSession>>()

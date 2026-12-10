@@ -38,7 +38,7 @@ class HardcoverBookMatcherTest :
 
         test("an ASIN finds the exact audiobook edition and stops there") {
             runTest {
-                val (matcher, hardcover) = matcherOver(HAIL_MARY_AUDIO)
+                val [matcher, hardcover] = matcherOver(HAIL_MARY_AUDIO)
                 matcher.match("hc_at_1", BookIdentity(asin = "B08G9RZBTT", isbn = "9780593135204", title = "Project Hail Mary")) shouldBe
                     HardcoverCall.Ok(HardcoverMatch(427_578L, 9_001L, HardcoverMatchMethod.ASIN))
                 hardcover.operations shouldBe listOf("edition_by_asin")
@@ -47,7 +47,7 @@ class HardcoverBookMatcherTest :
 
         test("an ASIN hit keeps its own edition, not the book's default audiobook edition") {
             runTest {
-                val (matcher, _) =
+                val [matcher, _] =
                     matcherOver(HAIL_MARY_AUDIO.copy(id = LIVE_ASIN_EDITION, defaultAudioEditionId = LIVE_DEFAULT_AUDIO_EDITION))
                 matcher.match("hc_at_1", BookIdentity(asin = "B08G9RZBTT", title = "Project Hail Mary")) shouldBe
                     HardcoverCall.Ok(HardcoverMatch(427_578L, LIVE_ASIN_EDITION, HardcoverMatchMethod.ASIN))
@@ -56,7 +56,7 @@ class HardcoverBookMatcherTest :
 
         test("an ISBN of a paperback records the book and prefers its audiobook edition") {
             runTest {
-                val (matcher, _) = matcherOver(HAIL_MARY_PAPERBACK)
+                val [matcher, _] = matcherOver(HAIL_MARY_PAPERBACK)
                 matcher.match("hc_at_1", BookIdentity(asin = "B000UNKNOWN", isbn = "9780593135204", title = "Project Hail Mary")) shouldBe
                     HardcoverCall.Ok(HardcoverMatch(427_578L, 9_001L, HardcoverMatchMethod.ISBN))
             }
@@ -64,7 +64,7 @@ class HardcoverBookMatcherTest :
 
         test("an ISBN of a Listened (format 2) edition keeps that edition") {
             runTest {
-                val (matcher, _) =
+                val [matcher, _] =
                     matcherOver(
                         HAIL_MARY_PAPERBACK.copy(
                             id = LIVE_ISBN_EDITION,
@@ -79,7 +79,7 @@ class HardcoverBookMatcherTest :
 
         test("an ISBN of a Both (format 3) edition is not an audiobook: the book's audiobook edition wins") {
             runTest {
-                val (matcher, _) =
+                val [matcher, _] =
                     matcherOver(
                         HAIL_MARY_PAPERBACK.copy(
                             id = LIVE_ISBN_EDITION,
@@ -94,7 +94,7 @@ class HardcoverBookMatcherTest :
 
         test("an ISBN whose book has no audiobook edition keeps the matched edition") {
             runTest {
-                val (matcher, _) = matcherOver(HAIL_MARY_PAPERBACK.copy(defaultAudioEditionId = null))
+                val [matcher, _] = matcherOver(HAIL_MARY_PAPERBACK.copy(defaultAudioEditionId = null))
                 matcher.match("hc_at_1", BookIdentity(isbn = "9780593135204", title = "Project Hail Mary")) shouldBe
                     HardcoverCall.Ok(HardcoverMatch(427_578L, 31_415L, HardcoverMatchMethod.ISBN))
             }
@@ -102,7 +102,7 @@ class HardcoverBookMatcherTest :
 
         test("a single title-and-author hit is a SEARCH match") {
             runTest {
-                val (matcher, _) = matcherOver(HAIL_MARY_AUDIO.copy(asin = null))
+                val [matcher, _] = matcherOver(HAIL_MARY_AUDIO.copy(asin = null))
                 matcher.match("hc_at_1", BookIdentity(title = "Project Hail Mary", primaryAuthor = "Andy Weir")) shouldBe
                     HardcoverCall.Ok(HardcoverMatch(427_578L, 9_001L, HardcoverMatchMethod.SEARCH))
             }
@@ -112,7 +112,7 @@ class HardcoverBookMatcherTest :
             runTest {
                 val real = HAIL_MARY_AUDIO.copy(asin = null, defaultAudioEditionId = LIVE_DEFAULT_AUDIO_EDITION)
                 val duplicates = (1..4).map { n -> real.copy(id = 70_000L + n, bookId = 80_000L + n, authors = emptyList()) }
-                val (matcher, _) = matcherOver(real, *duplicates.toTypedArray())
+                val [matcher, _] = matcherOver(real, *duplicates.toTypedArray())
                 matcher.match("hc_at_1", BookIdentity(title = "Project Hail Mary", primaryAuthor = "Andy Weir")) shouldBe
                     HardcoverCall.Ok(HardcoverMatch(427_578L, LIVE_DEFAULT_AUDIO_EDITION, HardcoverMatchMethod.SEARCH))
             }
@@ -120,7 +120,7 @@ class HardcoverBookMatcherTest :
 
         test("any credited author may be the one that overlaps") {
             runTest {
-                val (matcher, _) = matcherOver(HAIL_MARY_AUDIO.copy(asin = null, authors = listOf("Ray Porter", "Andy Weir")))
+                val [matcher, _] = matcherOver(HAIL_MARY_AUDIO.copy(asin = null, authors = listOf("Ray Porter", "Andy Weir")))
                 matcher.match("hc_at_1", BookIdentity(title = "Project Hail Mary", primaryAuthor = "Andy Weir")) shouldBe
                     HardcoverCall.Ok(HardcoverMatch(427_578L, 9_001L, HardcoverMatchMethod.SEARCH))
             }
@@ -130,7 +130,7 @@ class HardcoverBookMatcherTest :
             runTest {
                 val first = FakeHardcoverLibrary.Edition(1L, 229_211L, "The Best Christmas Pageant Ever", listOf("Barbara Robinson"))
                 val duplicate = first.copy(id = 2L, bookId = 317_024L)
-                val (matcher, _) = matcherOver(first, duplicate)
+                val [matcher, _] = matcherOver(first, duplicate)
                 matcher.match(
                     "hc_at_1",
                     BookIdentity(title = "The Best Christmas Pageant Ever", primaryAuthor = "Barbara Robinson"),
@@ -153,7 +153,7 @@ class HardcoverBookMatcherTest :
                 val oneReaderDuplicate = real.copy(id = 1L, bookId = 2_664_448L, defaultAudioEditionId = null, usersReadCount = 1)
                 val authorless =
                     (1..3).map { n -> real.copy(id = 10L + n, bookId = 90_000L + n, authors = emptyList(), usersReadCount = 0) }
-                val (matcher, _) = matcherOver(oneReaderDuplicate, real, *authorless.toTypedArray())
+                val [matcher, _] = matcherOver(oneReaderDuplicate, real, *authorless.toTypedArray())
                 matcher.match("hc_at_1", BookIdentity(title = "The Gate of the Feral Gods", primaryAuthor = "Matt Dinniman")) shouldBe
                     HardcoverCall.Ok(HardcoverMatch(446_722L, 31_860_587L, HardcoverMatchMethod.SEARCH))
             }
@@ -163,7 +163,7 @@ class HardcoverBookMatcherTest :
             runTest {
                 val printOnly = HAIL_MARY_AUDIO.copy(asin = null, defaultAudioEditionId = null, usersReadCount = 12)
                 val audio = printOnly.copy(id = 9_002L, bookId = 500_001L, defaultAudioEditionId = 9_002L, usersReadCount = 10)
-                val (matcher, _) = matcherOver(printOnly, audio)
+                val [matcher, _] = matcherOver(printOnly, audio)
                 matcher.match("hc_at_1", BookIdentity(title = "Project Hail Mary", primaryAuthor = "Andy Weir")) shouldBe
                     HardcoverCall.Ok(HardcoverMatch(500_001L, 9_002L, HardcoverMatchMethod.SEARCH))
             }
@@ -173,7 +173,7 @@ class HardcoverBookMatcherTest :
             runTest {
                 val runnerUp = HAIL_MARY_AUDIO.copy(asin = null, usersReadCount = 50)
                 val popular = runnerUp.copy(id = 9_002L, bookId = 500_001L, defaultAudioEditionId = 9_002L, usersReadCount = 1_000)
-                val (matcher, _) = matcherOver(runnerUp, popular)
+                val [matcher, _] = matcherOver(runnerUp, popular)
                 matcher.match("hc_at_1", BookIdentity(title = "Project Hail Mary", primaryAuthor = "Andy Weir")) shouldBe
                     HardcoverCall.Ok(HardcoverMatch(500_001L, 9_002L, HardcoverMatchMethod.SEARCH))
             }
@@ -183,7 +183,7 @@ class HardcoverBookMatcherTest :
             runTest {
                 val first = HAIL_MARY_AUDIO.copy(asin = null, usersReadCount = 400)
                 val second = first.copy(id = 9_002L, bookId = 500_001L, defaultAudioEditionId = 9_002L, usersReadCount = 300)
-                val (matcher, _) = matcherOver(first, second)
+                val [matcher, _] = matcherOver(first, second)
                 matcher.match("hc_at_1", BookIdentity(title = "Project Hail Mary", primaryAuthor = "Andy Weir")) shouldBe
                     HardcoverCall.Ok(null)
             }
@@ -193,7 +193,7 @@ class HardcoverBookMatcherTest :
             runTest {
                 val leader = HAIL_MARY_AUDIO.copy(asin = null, usersReadCount = 40)
                 val trailer = leader.copy(id = 9_002L, bookId = 500_001L, defaultAudioEditionId = 9_002L, usersReadCount = 1)
-                val (matcher, _) = matcherOver(leader, trailer)
+                val [matcher, _] = matcherOver(leader, trailer)
                 matcher.match("hc_at_1", BookIdentity(title = "Project Hail Mary", primaryAuthor = "Andy Weir")) shouldBe
                     HardcoverCall.Ok(null)
             }
@@ -201,7 +201,7 @@ class HardcoverBookMatcherTest :
 
         test("a single confident hit matches with no readers and no audiobook edition") {
             runTest {
-                val (matcher, _) = matcherOver(HAIL_MARY_AUDIO.copy(asin = null, defaultAudioEditionId = null, usersReadCount = 0))
+                val [matcher, _] = matcherOver(HAIL_MARY_AUDIO.copy(asin = null, defaultAudioEditionId = null, usersReadCount = 0))
                 matcher.match("hc_at_1", BookIdentity(title = "Project Hail Mary", primaryAuthor = "Andy Weir")) shouldBe
                     HardcoverCall.Ok(HardcoverMatch(427_578L, null, HardcoverMatchMethod.SEARCH))
             }
@@ -209,7 +209,7 @@ class HardcoverBookMatcherTest :
 
         test("a title hit by a different author is no match") {
             runTest {
-                val (matcher, _) = matcherOver(HAIL_MARY_AUDIO.copy(asin = null, authors = listOf("Someone Else")))
+                val [matcher, _] = matcherOver(HAIL_MARY_AUDIO.copy(asin = null, authors = listOf("Someone Else")))
                 matcher.match("hc_at_1", BookIdentity(title = "Project Hail Mary", primaryAuthor = "Andy Weir")) shouldBe
                     HardcoverCall.Ok(null)
             }
@@ -217,7 +217,7 @@ class HardcoverBookMatcherTest :
 
         test("a book with no author never reaches the title step") {
             runTest {
-                val (matcher, hardcover) = matcherOver(HAIL_MARY_AUDIO.copy(asin = null))
+                val [matcher, hardcover] = matcherOver(HAIL_MARY_AUDIO.copy(asin = null))
                 matcher.match("hc_at_1", BookIdentity(title = "Project Hail Mary")) shouldBe HardcoverCall.Ok(null)
                 hardcover.operations shouldBe emptyList()
             }
@@ -225,7 +225,7 @@ class HardcoverBookMatcherTest :
 
         test("an outage is a failure, not NEEDS_MATCH") {
             runTest {
-                val (matcher, hardcover) = matcherOver(HAIL_MARY_AUDIO)
+                val [matcher, hardcover] = matcherOver(HAIL_MARY_AUDIO)
                 hardcover.failNext(FakeReply(HttpStatusCode.ServiceUnavailable))
                 matcher.match("hc_at_1", BookIdentity(asin = "B08G9RZBTT", title = "Project Hail Mary")) shouldBe
                     HardcoverCall.Throttled(null)

@@ -124,7 +124,7 @@ class AuthServiceImplTest :
         }
 
         test("setupRoot records one user_joined for the new root") {
-            val (svc, activities) = newSvcWithRecorder()
+            val [svc, activities] = newSvcWithRecorder()
             runTest {
                 val s = svc.setupRoot(RegisterRequest("alice@example.com", "x".repeat(8), "Alice")).shouldSucceed()
 
@@ -135,7 +135,7 @@ class AuthServiceImplTest :
         }
 
         test("register on an OPEN instance records one user_joined for the new member") {
-            val (svc, activities) = newSvcWithRecorder()
+            val [svc, activities] = newSvcWithRecorder()
             runTest {
                 val root = svc.setupRoot(RegisterRequest("root@x", "x".repeat(8), "Root")).shouldSucceed()
                 val out = svc.register(RegisterRequest("alice@x", "x".repeat(8), "Alice")).shouldSucceed()
@@ -149,7 +149,7 @@ class AuthServiceImplTest :
         }
 
         test("register on an APPROVAL_QUEUE instance records no user_joined for the pending applicant") {
-            val (svc, activities) = newSvcWithRecorder(policy = RegistrationPolicy.APPROVAL_QUEUE)
+            val [svc, activities] = newSvcWithRecorder(policy = RegistrationPolicy.APPROVAL_QUEUE)
             runTest {
                 svc.setupRoot(RegisterRequest("root@x", "x".repeat(8), "Root")).shouldSucceed()
                 svc.register(RegisterRequest("alice@x", "x".repeat(8), "Alice")).shouldSucceed()
@@ -240,26 +240,27 @@ class AuthServiceImplTest :
                     override fun now(): Instant {
                         if (armed) {
                             armed = false
-                            db.usersQueries.insert(
-                                id = "rival",
-                                email = "alice@x",
-                                email_normalized = "alice@x",
-                                password_hash = "phc",
-                                role = "MEMBER",
-                                display_name = "Rival",
-                                status = "ACTIVE",
-                                created_at = 1L,
-                                updated_at = 1L,
-                                last_login_at = null,
-                                can_edit = 1L,
-                                approved_by = null,
-                                approved_at = null,
-                                deleted_at = null,
-                                invited_by = null,
-                                tagline = null,
-                                avatar_type = "auto",
-                                timezone = "UTC",
-                            )
+                            val _ =
+                                db.usersQueries.insert(
+                                    id = "rival",
+                                    email = "alice@x",
+                                    email_normalized = "alice@x",
+                                    password_hash = "phc",
+                                    role = "MEMBER",
+                                    display_name = "Rival",
+                                    status = "ACTIVE",
+                                    created_at = 1L,
+                                    updated_at = 1L,
+                                    last_login_at = null,
+                                    can_edit = 1L,
+                                    approved_by = null,
+                                    approved_at = null,
+                                    deleted_at = null,
+                                    invited_by = null,
+                                    tagline = null,
+                                    avatar_type = "auto",
+                                    timezone = "UTC",
+                                )
                         }
                         return clock.now()
                     }

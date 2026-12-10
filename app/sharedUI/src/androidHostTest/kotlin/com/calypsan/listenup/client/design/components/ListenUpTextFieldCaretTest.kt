@@ -249,7 +249,7 @@ class ListenUpTextFieldCaretTest {
 
         val layouts = mutableListOf<TextLayoutResult>()
         composeRule.onNodeWithTag(FIELD_TAG).performSemanticsAction(SemanticsActions.GetTextLayoutResult) {
-            it(layouts)
+            val _ = it(layouts)
         }
         layouts.first().lineCount shouldBe 1
     }

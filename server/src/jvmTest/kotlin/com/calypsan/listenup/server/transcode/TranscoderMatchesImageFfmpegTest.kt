@@ -79,7 +79,7 @@ private fun enabledComponents(dockerfile: String): Map<String, Set<String>> =
     Regex("""--enable-(\w+)=([\w,]+)""")
         .findAll(dockerfile)
         .groupBy({ it.groupValues[1] }, { it.groupValues[2].split(',') })
-        .mapValues { (_, lists) -> lists.flatten().toSet() }
+        .mapValues { [_, lists] -> lists.flatten().toSet() }
 
 /**
  * The components [command] needs that [enabled] does not list, as `kind=name` strings.
@@ -93,12 +93,12 @@ private fun missingComponents(
 ): List<String> {
     val lastInput = command.lastIndexOf("-i")
     val filters =
-        command.zipWithNext().filter { (option, _) -> option == "-af" }.flatMap { (_, graph) ->
+        command.zipWithNext().filter { [option, _] -> option == "-af" }.flatMap { [_, graph] ->
             graph.split(',').map { "filter" to it.substringBefore('=') }
         }
     val needed =
-        command.zipWithNext().withIndex().mapNotNull { (index, pair) ->
-            val (option, value) = pair
+        command.zipWithNext().withIndex().mapNotNull { [index, pair] ->
+            val [option, value] = pair
             when {
                 option == "-f" && index < lastInput -> "demuxer" to value
                 option == "-f" || option == "-segment_format" -> "muxer" to value
@@ -108,9 +108,9 @@ private fun missingComponents(
             }
         } + filters + ("protocol" to protocolOf(command.last()))
     return needed
-        .map { (kind, name) -> kind to (CONFIGURE_NAME[name] ?: name) }
-        .filterNot { (kind, name) -> name in enabled[kind].orEmpty() }
-        .map { (kind, name) -> "${command.joinToString(" ")} needs $kind=$name" }
+        .map { [kind, name] -> kind to (CONFIGURE_NAME[name] ?: name) }
+        .filterNot { [kind, name] -> name in enabled[kind].orEmpty() }
+        .map { [kind, name] -> "${command.joinToString(" ")} needs $kind=$name" }
 }
 
 private fun protocolOf(url: String): String = if (url == "-" || url.startsWith("pipe:")) "pipe" else "file"

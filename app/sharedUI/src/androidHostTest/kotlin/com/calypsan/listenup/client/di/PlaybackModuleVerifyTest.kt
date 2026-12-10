@@ -18,6 +18,7 @@ import com.calypsan.listenup.client.playback.PlaybackManager
 import com.calypsan.listenup.client.playbackModule
 import com.calypsan.listenup.core.error.ErrorBus
 import io.kotest.core.spec.style.FunSpec
+import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.test.verify.verify
 
 /**
@@ -33,6 +34,7 @@ import org.koin.test.verify.verify
  * (which depends on `PlaybackStateWriter`, not the full `PlaybackManager`) could
  * not resolve its dependency.
  */
+@OptIn(KoinExperimentalAPI::class) // Module.verify
 class PlaybackModuleVerifyTest :
     FunSpec({
         test("playbackModule resolves every binding's dependencies") {

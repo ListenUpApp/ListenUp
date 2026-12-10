@@ -415,7 +415,7 @@ class PlaybackManagerPositionTransitionTest :
                 runTest {
                     val managerScope = CoroutineScope(coroutineContext + Job())
                     val positionRepository = defaultPositionRepository()
-                    val (_, player) = playingManager(db, managerScope, positionRepository, testScheduler)
+                    val [_, player] = playingManager(db, managerScope, positionRepository, testScheduler)
 
                     player.advancePosition(600_000L)
                     advanceUntilIdle()
@@ -446,7 +446,7 @@ class PlaybackManagerPositionTransitionTest :
                 runTest {
                     val managerScope = CoroutineScope(coroutineContext + Job())
                     val positionRepository = defaultPositionRepository()
-                    val (_, player) = playingManager(db, managerScope, positionRepository, testScheduler)
+                    val [_, player] = playingManager(db, managerScope, positionRepository, testScheduler)
 
                     player.advancePosition(600_000L)
                     advanceUntilIdle()
@@ -481,7 +481,7 @@ class PlaybackManagerPositionTransitionTest :
                 runTest {
                     val managerScope = CoroutineScope(coroutineContext + Job())
                     val positionRepository = defaultPositionRepository()
-                    val (manager, player) = playingManager(db, managerScope, positionRepository, testScheduler)
+                    val [manager, player] = playingManager(db, managerScope, positionRepository, testScheduler)
 
                     // The position moves, and the listener switches book before the collector runs.
                     player.advancePosition(600_000L)

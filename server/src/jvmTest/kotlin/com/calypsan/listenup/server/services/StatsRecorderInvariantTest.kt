@@ -67,7 +67,7 @@ class StatsRecorderInvariantTest :
             val nowMs = 1_700_000_000_000L
             withSqlDatabase {
                 sql.seedTestUser("u1")
-                val (recorder, userStatsRepo, publicProfileRepo) = harness(sql, driver, nowMs)
+                val [recorder, userStatsRepo, publicProfileRepo] = harness(sql, driver, nowMs)
                 val activities = ActivityRepository(db = sql)
 
                 runTest {
@@ -101,7 +101,7 @@ class StatsRecorderInvariantTest :
             val nowMs = 1_700_000_000_000L
             withSqlDatabase {
                 sql.seedTestUser("u1")
-                val (recorder, userStatsRepo, publicProfileRepo) = harness(sql, driver, nowMs)
+                val [recorder, userStatsRepo, publicProfileRepo] = harness(sql, driver, nowMs)
                 val eventRepo = ListeningEventRepository(db = sql, bus = ChangeBus(), registry = SyncRegistry())
 
                 runTest {
@@ -138,7 +138,7 @@ class StatsRecorderInvariantTest :
                 sql.seedTestUser("u1")
                 sql.seedTestLibraryAndFolder()
                 sql.seedTestBook("book-1")
-                val (recorder, userStatsRepo, publicProfileRepo) = harness(sql, driver, nowMs)
+                val [recorder, userStatsRepo, publicProfileRepo] = harness(sql, driver, nowMs)
                 val activities = ActivityRepository(db = sql)
 
                 runTest {
@@ -165,7 +165,7 @@ class StatsRecorderInvariantTest :
             val nowMs = 1_700_000_000_000L
             withSqlDatabase {
                 sql.seedTestUser("u1")
-                val (recorder, userStatsRepo, publicProfileRepo) = harness(sql, driver, nowMs)
+                val [recorder, userStatsRepo, publicProfileRepo] = harness(sql, driver, nowMs)
                 val eventRepo = ListeningEventRepository(db = sql, bus = ChangeBus(), registry = SyncRegistry())
 
                 runTest {

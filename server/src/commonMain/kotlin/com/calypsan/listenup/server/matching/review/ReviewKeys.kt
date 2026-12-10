@@ -74,7 +74,7 @@ internal object ReviewKeys {
     /** Markup becomes spacing (so paragraphs don't run together), and a tag before punctuation leaves no gap. */
     private fun stripHtml(raw: String): String =
         HTML_ENTITIES.entries
-            .fold(raw.replace(HTML_TAG, " ")) { acc, (entity, char) -> acc.replace(entity, char) }
+            .fold(raw.replace(HTML_TAG, " ")) { acc, [entity, char] -> acc.replace(entity, char) }
             .replace(WHITESPACE, " ")
             .replace(SPACE_BEFORE_PUNCTUATION, "$1")
 }

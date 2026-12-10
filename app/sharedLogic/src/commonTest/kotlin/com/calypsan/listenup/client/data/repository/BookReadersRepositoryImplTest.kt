@@ -549,7 +549,7 @@ private class FakeBookReadershipDao : BookReadershipDao {
     override fun observeForBook(bookId: String): Flow<List<BookReadershipEntity>> = flowFor(bookId)
 
     override suspend fun upsertAll(rows: List<BookReadershipEntity>) {
-        rows.groupBy { it.bookId }.forEach { (bookId, bookRows) ->
+        rows.groupBy { it.bookId }.forEach { [bookId, bookRows] ->
             flowFor(bookId).update { existing ->
                 existing.filter { e -> bookRows.none { it.userId == e.userId } } + bookRows
             }

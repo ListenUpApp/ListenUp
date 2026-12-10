@@ -53,7 +53,7 @@ class ButtonTest :
                     }
                 }
 
-            val (cancel, save) = host.querySelectorAll("button").let { it.item(0) as HTMLButtonElement to it.item(1) as HTMLButtonElement }
+            val [cancel, save] = host.querySelectorAll("button").let { it.item(0) as HTMLButtonElement to it.item(1) as HTMLButtonElement }
             cancel.click()
             presses shouldBe 1
             submits shouldBe 0

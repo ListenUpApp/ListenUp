@@ -106,7 +106,7 @@ class UserProfileRepositoryImplTest :
         }
 
         test("observeProfile emits another user's displayName and avatarType from public_profiles") {
-            val (repo, _) = repoWith(publicProfile(id = "other", displayName = "Grace Hopper", avatarType = "image"))
+            val [repo, _] = repoWith(publicProfile(id = "other", displayName = "Grace Hopper", avatarType = "image"))
             repo.observeProfile("other").test {
                 val profile = awaitItem()
                 profile shouldNotBe null
@@ -117,7 +117,7 @@ class UserProfileRepositoryImplTest :
         }
 
         test("observeProfile maps avatarUpdatedAt onto updatedAt (the Coil cache-key version)") {
-            val (repo, _) = repoWith(publicProfile(id = "other", avatarUpdatedAt = 4242L))
+            val [repo, _] = repoWith(publicProfile(id = "other", avatarUpdatedAt = 4242L))
             repo.observeProfile("other").test {
                 awaitItem()!!.updatedAt shouldBe 4242L
                 cancelAndIgnoreRemainingEvents()
@@ -125,7 +125,7 @@ class UserProfileRepositoryImplTest :
         }
 
         test("observeProfile emits null for a tombstoned public profile") {
-            val (repo, _) = repoWith(publicProfile(id = "gone", deletedAt = 99L))
+            val [repo, _] = repoWith(publicProfile(id = "gone", deletedAt = 99L))
             repo.observeProfile("gone").test {
                 awaitItem().shouldBeNull()
                 cancelAndIgnoreRemainingEvents()
@@ -133,7 +133,7 @@ class UserProfileRepositoryImplTest :
         }
 
         test("observeProfile re-emits with a new updatedAt when avatarUpdatedAt bumps") {
-            val (repo, rows) = repoWith(publicProfile(id = "other", avatarUpdatedAt = 100L))
+            val [repo, rows] = repoWith(publicProfile(id = "other", avatarUpdatedAt = 100L))
             repo.observeProfile("other").test {
                 awaitItem()!!.updatedAt shouldBe 100L
                 rows.value = mapOf("other" to publicProfile(id = "other", avatarUpdatedAt = 200L))
@@ -143,21 +143,21 @@ class UserProfileRepositoryImplTest :
         }
 
         test("getById returns the mapped profile for a live row") {
-            val (repo, _) = repoWith(publicProfile(id = "other", displayName = "Ada Lovelace"))
+            val [repo, _] = repoWith(publicProfile(id = "other", displayName = "Ada Lovelace"))
             runTest {
                 repo.getById("other")!!.displayName shouldBe "Ada Lovelace"
             }
         }
 
         test("getById returns null for a tombstoned row") {
-            val (repo, _) = repoWith(publicProfile(id = "gone", deletedAt = 99L))
+            val [repo, _] = repoWith(publicProfile(id = "gone", deletedAt = 99L))
             runTest {
                 repo.getById("gone").shouldBeNull()
             }
         }
 
         test("observeRosterUserIds lists every live profile, and drops a tombstoned one") {
-            val (repo, rows) = repoWith(publicProfile(id = "me"), publicProfile(id = "ada"))
+            val [repo, rows] = repoWith(publicProfile(id = "me"), publicProfile(id = "ada"))
             repo.observeRosterUserIds().test {
                 awaitItem()?.toSet() shouldBe setOf("me", "ada")
                 rows.value = rows.value + ("ada" to publicProfile(id = "ada", deletedAt = 1L))

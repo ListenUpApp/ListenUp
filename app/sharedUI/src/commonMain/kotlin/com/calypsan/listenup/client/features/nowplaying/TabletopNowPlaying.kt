@@ -90,7 +90,7 @@ internal fun TabletopNowPlaying(
     modifier: Modifier = Modifier,
 ) {
     val card = PlayerCards.of(state)
-    val (upperHalfHeight, hingeThickness) =
+    val [upperHalfHeight, hingeThickness] =
         with(LocalDensity.current) {
             hingeBounds.top.coerceAtLeast(0).toDp() to hingeBounds.height.coerceAtLeast(0).toDp()
         }

@@ -75,7 +75,7 @@ class ReconcileOnDrainTest :
                     engine.start(currentUserId = "u1")
 
                     withTimeout(TIMEOUT_SECONDS.seconds) {
-                        fetches.first { (domain, ids) -> domain == "books" && ids.contains("b1") }
+                        fetches.first { [domain, ids] -> domain == "books" && ids.contains("b1") }
                     }
                     // Both ops drained in this wave (books fetch fired only after the wave processed
                     // its whole sentEntities set), so tags was seen-and-skipped, not merely pending.

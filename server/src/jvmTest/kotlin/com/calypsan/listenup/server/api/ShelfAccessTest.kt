@@ -27,6 +27,7 @@ import com.calypsan.listenup.server.testing.SqlTestDatabases
 import com.calypsan.listenup.server.testing.seedTestBook
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
 import com.calypsan.listenup.server.testing.seedTestUser
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactly
@@ -142,7 +143,7 @@ class ShelfAccessTest :
             bookIds: List<String>,
         ): ShelfId {
             val shelf = service(this).actAs(ownerId).createShelf(name = name, isPrivate = isPrivate).value()
-            bookIds.forEach { f.shelfBookRepo.addBook(shelf.id.value, it, userId = ownerId) }
+            bookIds.forEach { f.shelfBookRepo.addBook(shelf.id.value, it, userId = ownerId).shouldSucceed() }
             return shelf.id
         }
 
@@ -151,13 +152,13 @@ class ShelfAccessTest :
          * and A's public shelf S `[pub, priv, glob]` + private shelf P `[pub]`.
          */
         suspend fun SqlTestDatabases.seedBaseFixture(f: Fixtures): Pair<ShelfId, ShelfId> {
-            f.collectionRepo.upsert(collectionFixture("priv-col", owner = "stranger"))
-            f.collectionBookRepo.upsert(membership("priv-col", "priv"))
+            f.collectionRepo.upsert(collectionFixture("priv-col", owner = "stranger")).shouldSucceed()
+            f.collectionBookRepo.upsert(membership("priv-col", "priv")).shouldSucceed()
             // pub + glob are public the new way: members of ALL_BOOKS with B granted on it.
-            f.collectionRepo.upsert(collectionFixture("all-books", owner = "system"))
-            f.collectionBookRepo.upsert(membership("all-books", "pub"))
-            f.collectionBookRepo.upsert(membership("all-books", "glob"))
-            f.grantRepo.upsert(share("all-books-grant-b", "all-books", "b", SharePermission.Read))
+            f.collectionRepo.upsert(collectionFixture("all-books", owner = "system")).shouldSucceed()
+            f.collectionBookRepo.upsert(membership("all-books", "pub")).shouldSucceed()
+            f.collectionBookRepo.upsert(membership("all-books", "glob")).shouldSucceed()
+            f.grantRepo.upsert(share("all-books-grant-b", "all-books", "b", SharePermission.Read)).shouldSucceed()
 
             val shelfS = seedShelf(f, "a", name = "Shared Picks", isPrivate = false, bookIds = listOf("pub", "priv", "glob"))
             val shelfP = seedShelf(f, "a", name = "Secret", isPrivate = true, bookIds = listOf("pub"))
@@ -174,7 +175,7 @@ class ShelfAccessTest :
                 listOf("pub", "priv", "glob").forEach { sql.seedTestBook(it) }
                 val f = fixtures(this)
                 runTest {
-                    val (shelfS, _) = seedBaseFixture(f)
+                    val [shelfS, _] = seedBaseFixture(f)
                     // Sanity: priv really is invisible to B; pub & glob really are visible.
                     f.policy.canAccess("b", UserRole.MEMBER, "priv") shouldBe false
                     f.policy.canAccess("b", UserRole.MEMBER, "pub") shouldBe true
@@ -196,7 +197,7 @@ class ShelfAccessTest :
                 listOf("pub", "priv", "glob").forEach { sql.seedTestBook(it) }
                 val f = fixtures(this)
                 runTest {
-                    val (shelfS, _) = seedBaseFixture(f)
+                    val [shelfS, _] = seedBaseFixture(f)
                     // Owner A is a MEMBER and cannot access priv via collections — owner bypass
                     // means they still see every book on their own shelf.
                     f.policy.canAccess("a", UserRole.MEMBER, "priv") shouldBe false
@@ -217,7 +218,7 @@ class ShelfAccessTest :
                 listOf("pub", "priv", "glob").forEach { sql.seedTestBook(it) }
                 val f = fixtures(this)
                 runTest {
-                    val (shelfS, _) = seedBaseFixture(f)
+                    val [shelfS, _] = seedBaseFixture(f)
 
                     val detail = service(this@withSqlDatabase).actAs("b", UserRole.ADMIN).getShelf(shelfS).value()
                     detail.isOwner shouldBe false
@@ -237,7 +238,7 @@ class ShelfAccessTest :
                 listOf("pub", "priv", "glob").forEach { sql.seedTestBook(it) }
                 val f = fixtures(this)
                 runTest {
-                    val (_, shelfP) = seedBaseFixture(f)
+                    val [_, shelfP] = seedBaseFixture(f)
 
                     val result = service(this@withSqlDatabase).actAs("b").getShelf(shelfP)
                     result.shouldBeInstanceOf<AppResult.Failure>()
@@ -256,7 +257,7 @@ class ShelfAccessTest :
                 listOf("pub", "priv", "glob").forEach { sql.seedTestBook(it) }
                 val f = fixtures(this)
                 runTest {
-                    val (shelfS, _) = seedBaseFixture(f)
+                    val [shelfS, _] = seedBaseFixture(f)
                     // B owns a public shelf of their own — it must be excluded from B's discovery.
                     seedShelf(f, "b", name = "My Own", isPrivate = false, bookIds = listOf("pub"))
 
@@ -431,7 +432,7 @@ class ShelfAccessTest :
                 listOf("pub", "priv", "glob").forEach { sql.seedTestBook(it) }
                 val f = fixtures(this)
                 runTest {
-                    val (shelfS, _) = seedBaseFixture(f)
+                    val [shelfS, _] = seedBaseFixture(f)
                     // Grant B a read-share into priv's collection: B can now see priv.
                     f.grantRepo.upsert(share("share-1", "priv-col", "b", SharePermission.Read))
                     service(this@withSqlDatabase)

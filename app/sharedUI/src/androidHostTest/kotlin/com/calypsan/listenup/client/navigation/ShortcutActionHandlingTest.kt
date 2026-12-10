@@ -125,7 +125,7 @@ class ShortcutActionHandlingTest :
                 ShortcutAction.NavigateToBook(bookId = "b1") to listOf<NavKey>(Shell, BookDetail("b1")),
                 ShortcutAction.NavigateToPendingApprovals(userId = "u1") to null,
                 ShortcutAction.NavigateToUserProfile(userId = "u1") to null,
-            ).forEach { (action, expectedStack) ->
+            ).forEach { [action, expectedStack] ->
                 runTest {
                     val harness = Harness(recentBooks = emptyList())
 

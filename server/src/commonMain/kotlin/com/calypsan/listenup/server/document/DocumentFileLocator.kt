@@ -46,7 +46,7 @@ class DocumentFileLocator(
         bookId: String,
         docId: String,
     ): DocumentLocation? {
-        val (location, roots) = lookup(bookId, docId) ?: return null
+        val [location, roots] = lookup(bookId, docId) ?: return null
         return location.ifServable(roots)
     }
 

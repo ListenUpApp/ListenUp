@@ -49,7 +49,7 @@ private fun isoDayForDisplay(isoDate: String): String? {
 private fun parseDay(raw: String): LocalDate? {
     val parts = raw.trim().split("-")
     if (parts.size != DATE_PARTS) return null
-    val (year, month, day) = parts.map { it.toIntOrNull() ?: return null }
+    val [year, month, day] = parts.map { it.toIntOrNull() ?: return null }
     if (year < 0) return null
     val padded = "${year.pad(YEAR_DIGITS)}-${month.pad(2)}-${day.pad(2)}"
     return LocalDate.Formats.ISO.parseOrNull(padded)

@@ -154,7 +154,7 @@ private fun SettingRowLayout(
     Layout(
         contents = listOf(leading ?: {}, text, trailing ?: {}),
         modifier = modifier,
-    ) { (leadingMeasurables, textMeasurables, trailingMeasurables), constraints ->
+    ) { [leadingMeasurables, textMeasurables, trailingMeasurables], constraints ->
         val gap = ROW_GAP.roundToPx()
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val width = constraints.maxWidth

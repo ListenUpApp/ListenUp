@@ -62,7 +62,7 @@ class RestoreRestampTest :
 
                     val pulled = tags.pullSince(userId = null, cursor = 0, limit = 100).items
                     pulled.map { it.id to it.name } shouldContainExactly listOf("tag-a" to "Fantasy", "tag-b" to "Horror")
-                    val (restoredA, restoredB) = pulled
+                    val [restoredA, restoredB] = pulled
                     restoredA.revision shouldBeGreaterThan seenByClients
                     restoredB.revision shouldBeGreaterThan restoredA.revision
 

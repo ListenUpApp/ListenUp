@@ -174,22 +174,23 @@ private fun seedGenreRow(
     path: String,
 ) {
     sql.transaction {
-        sql.genresQueries.insert(
-            id = id,
-            name = slug,
-            slug = slug,
-            path = path,
-            parent_id = null,
-            depth = 0L,
-            sort_order = 0L,
-            color = null,
-            description = null,
-            revision = 0L,
-            created_at = 0L,
-            updated_at = 0L,
-            deleted_at = null,
-            client_op_id = null,
-        )
+        val _ =
+            sql.genresQueries.insert(
+                id = id,
+                name = slug,
+                slug = slug,
+                path = path,
+                parent_id = null,
+                depth = 0L,
+                sort_order = 0L,
+                color = null,
+                description = null,
+                revision = 0L,
+                created_at = 0L,
+                updated_at = 0L,
+                deleted_at = null,
+                client_op_id = null,
+            )
     }
 }
 

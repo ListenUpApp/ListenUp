@@ -48,7 +48,7 @@ class NotificationEmitterTest :
         test("default preferences mint a row and send a push") {
             withSqlDatabase {
                 val notifier = RecordingPushNotifier()
-                val (emitter, _) = emitterFixture(notifier)
+                val [emitter, _] = emitterFixture(notifier)
                 runTest {
                     val event = NotificationEvent.RegistrationApproval(userId = "u-p")
 
@@ -71,7 +71,7 @@ class NotificationEmitterTest :
         test("a fully muted type mints no row and sends no push") {
             withSqlDatabase {
                 val notifier = RecordingPushNotifier()
-                val (emitter, prefs) = emitterFixture(notifier)
+                val [emitter, prefs] = emitterFixture(notifier)
                 runTest {
                     prefs.update(
                         userId = "admin-1",
@@ -93,7 +93,7 @@ class NotificationEmitterTest :
         test("push-muted but in-app-enabled mints a row and sends no push") {
             withSqlDatabase {
                 val notifier = RecordingPushNotifier()
-                val (emitter, prefs) = emitterFixture(notifier)
+                val [emitter, prefs] = emitterFixture(notifier)
                 runTest {
                     prefs.update(
                         userId = "admin-1",
@@ -115,7 +115,7 @@ class NotificationEmitterTest :
         test("in-app-muted but push-enabled sends the push and mints no row") {
             withSqlDatabase {
                 val notifier = RecordingPushNotifier()
-                val (emitter, prefs) = emitterFixture(notifier)
+                val [emitter, prefs] = emitterFixture(notifier)
                 runTest {
                     prefs.update(
                         userId = "admin-1",
@@ -137,7 +137,7 @@ class NotificationEmitterTest :
         test("the Admins audience fans out to every current admin, and only admins") {
             withSqlDatabase {
                 val notifier = RecordingPushNotifier()
-                val (emitter, _) = emitterFixture(notifier)
+                val [emitter, _] = emitterFixture(notifier)
                 sql.seedTestUser("root-1", userRole = UserRoleColumn.ROOT)
                 sql.seedTestUser("admin-1", userRole = UserRoleColumn.ADMIN)
                 sql.seedTestUser("member-1", userRole = UserRoleColumn.MEMBER)
@@ -159,7 +159,7 @@ class NotificationEmitterTest :
             withSqlDatabase {
                 val clock = MutableClock(Instant.fromEpochMilliseconds(1_000_000L))
                 val notifier = RecordingPushNotifier()
-                val (emitter, _) = emitterFixture(notifier, clock = clock)
+                val [emitter, _] = emitterFixture(notifier, clock = clock)
                 runTest {
                     emitter.emit(
                         NotificationEvent.RegistrationApproval(userId = "u-0"),
@@ -190,7 +190,7 @@ class NotificationEmitterTest :
 
         test("a notifier that throws does not fail the emit — the rows still land") {
             withSqlDatabase {
-                val (emitter, _) = emitterFixture(ThrowingPushNotifier())
+                val [emitter, _] = emitterFixture(ThrowingPushNotifier())
                 runTest {
                     // A 2-user audience: each user is isolated, so the first user's push failure
                     // must not abort the second user's row either.

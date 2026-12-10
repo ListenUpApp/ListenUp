@@ -73,8 +73,8 @@ internal fun mediaButtonUpdates(
     words: SystemStrings,
 ): List<Pair<MediaSession.ControllerInfo, List<CommandButton>>> =
     controllers
-        .filter { (_, trust) -> trust.getsCustomButtons() }
-        .map { (controller, trust) ->
+        .filter { [_, trust] -> trust.getsCustomButtons() }
+        .map { [controller, trust] ->
             controller to
                 mediaButtonsFor(trust = trust, backwardSec = backwardSec, forwardSec = forwardSec, words = words)
         }

@@ -204,7 +204,7 @@ private fun reflectIndexes(
     table: String,
 ): Set<IndexShape> =
     indexNames(conn, table)
-        .map { (name, unique) -> IndexShape(columns = indexedColumns(conn, name), unique = unique) }
+        .map { [name, unique] -> IndexShape(columns = indexedColumns(conn, name), unique = unique) }
         .toSet()
 
 private fun indexNames(

@@ -182,4 +182,4 @@ internal actual val platformDeviceModule: Module =
 fun audioTokenProviderForTests(
     koin: org.koin.core.Koin,
 ): com.calypsan.listenup.client.playback.CachedAudioTokenProvider =
-    koin.scopeRegistry.rootScope.sharedAudioTokenProvider()
+    sharedAudioTokenProvider(authSession = koin.get(), authRepository = koin.get(), presenter = koin.get())

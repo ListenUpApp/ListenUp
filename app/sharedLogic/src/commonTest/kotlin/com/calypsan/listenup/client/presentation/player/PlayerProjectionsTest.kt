@@ -36,7 +36,7 @@ class PlayerProjectionsTest :
                 Triple(PlayerPhase.Unavailable(PlaybackError.NoLongerAvailable()), PrimaryControl.Close, false),
             )
 
-        table.forEach { (phase, primary, skipBack) ->
+        table.forEach { [phase, primary, skipBack] ->
             test("$phase → $primary, back N ${if (skipBack) "shown" else "hidden"}") {
                 primaryControlFor(phase, isAdmin = false) shouldBe primary
                 showsSkipBackFor(phase) shouldBe skipBack

@@ -80,7 +80,7 @@ class FrameLayoutTest :
 
         test("P4: more zoom never draws the image smaller") {
             checkAll(imageSide, imageSide, viewportSide, viewportSide, finite(1.0, 4.0), finite(1.0, 4.0)) { iw, ih, vw, vh, a, b ->
-                val (low, high) = if (a <= b) a to b else b to a
+                val [low, high] = if (a <= b) a to b else b to a
                 frameLayout(iw, ih, vw, vh, ImageFrame(0.5, 0.5, high)).width shouldBeGreaterThanOrEqual
                     frameLayout(iw, ih, vw, vh, ImageFrame(0.5, 0.5, low)).width
             }

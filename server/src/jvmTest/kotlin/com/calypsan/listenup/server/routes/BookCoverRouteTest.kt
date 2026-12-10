@@ -2,6 +2,7 @@ package com.calypsan.listenup.server.routes
 
 import com.calypsan.listenup.server.testing.publicAuthService
 
+import com.calypsan.listenup.server.testing.shouldSucceed
 import io.ktor.server.testing.ApplicationTestBuilder
 
 import com.calypsan.listenup.api.contractJson
@@ -54,7 +55,7 @@ class BookCoverRouteTest :
     FunSpec({
 
         suspend fun ApplicationTestBuilder.mintAccessToken(): String {
-            publicAuthService().setupRoot(RegisterRequest("root@x", "x".repeat(8), "Root"))
+            publicAuthService().setupRoot(RegisterRequest("root@x", "x".repeat(8), "Root")).shouldSucceed()
             return publicAuthService()
                 .login(LoginRequest("root@x", "x".repeat(8)))
                 .shouldBeInstanceOf<AppResult.Success<AuthSession>>()
@@ -230,7 +231,7 @@ class BookCoverRouteTest :
                     application { module() }
                     val client = createClient { install(ContentNegotiation) { json(contractJson) } }
                     mintAccessToken() // first user → ROOT (seeds the instance)
-                    val (memberToken, _) = registerMember("member@x")
+                    val [memberToken, _] = registerMember("member@x")
                     seedTestLibraryAndFolder(folderPath = libraryRoot.toString())
 
                     // b1 has a real, servable filesystem cover — so a 404 can only come
@@ -264,7 +265,7 @@ class BookCoverRouteTest :
                     application { module() }
                     val client = createClient { install(ContentNegotiation) { json(contractJson) } }
                     mintAccessToken()
-                    val (memberToken, memberId) = registerMember("member@x")
+                    val [memberToken, memberId] = registerMember("member@x")
                     seedTestLibraryAndFolder(folderPath = libraryRoot.toString())
 
                     val bookDir = Files.createDirectories(libraryRoot.resolve("books/b1"))
@@ -330,7 +331,7 @@ class BookCoverRouteTest :
                     application { module() }
                     val client = createClient { install(ContentNegotiation) { json(contractJson) } }
                     mintAccessToken()
-                    val (memberToken, _) = registerMember("member@x")
+                    val [memberToken, _] = registerMember("member@x")
                     seedTestLibraryAndFolder(folderPath = libraryRoot.toString())
 
                     val bookDir = Files.createDirectories(libraryRoot.resolve("books/b1"))

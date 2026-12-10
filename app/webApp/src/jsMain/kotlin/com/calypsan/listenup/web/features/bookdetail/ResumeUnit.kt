@@ -21,9 +21,7 @@ import kotlin.time.Duration.Companion.milliseconds
 @Composable
 internal fun ResumeUnit(ready: BookDetailUiState.Ready) {
     when (ready.readingStage) {
-        ReadingStage.NotStarted -> {
-            Unit
-        }
+        ReadingStage.NotStarted -> {}
 
         ReadingStage.Finished -> {
             // A finish with no recorded date still says Finished rather than leaving a gap.

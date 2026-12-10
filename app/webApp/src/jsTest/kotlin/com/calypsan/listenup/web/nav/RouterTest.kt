@@ -237,7 +237,7 @@ class RouterTest :
                 window.location.pathname shouldBe "/book/42/edit"
                 proceed.shouldNotBeNull()
 
-                proceed!!.invoke()
+                proceed()
                 nextPopstate()
 
                 router.current.segments shouldBe listOf("library")

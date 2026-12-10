@@ -174,7 +174,7 @@ class ServerSettingsPageTest :
                     onRemoteUrl = { seen["url"] = it },
                 )
 
-            listOf("srv-name" to "one", "srv-remote-url" to "two").forEach { (id, typed) ->
+            listOf("srv-name" to "one", "srv-remote-url" to "two").forEach { [id, typed] ->
                 val field = input(host, id)
                 field.value = typed
                 field.dispatchEvent(Event("input", EventInit(bubbles = true)))

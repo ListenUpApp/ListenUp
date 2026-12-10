@@ -114,8 +114,8 @@ jobs:
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
-      - name: Lint (Spotless + Detekt)
-        run: ./gradlew spotlessCheck detekt --no-daemon
+      - name: Lint (ktlint + Detekt)
+        run: ./gradlew ktlintCheck detekt --no-daemon
 
       # The server image's debian:N builders and its distroless *-debianN runtime must move together:
       # every library the builders stage is linked against their glibc. Nothing in CI builds the

@@ -330,7 +330,7 @@ class UserPreferencesRepositoryImplTest :
                 UpdateUserPreferencesRequest(defaultSkipBackwardSec = 15),
             ),
             Triple("setDefaultSleepTimerMin", { setDefaultSleepTimerMin(20) }, UpdateUserPreferencesRequest(defaultSleepTimerMin = 20)),
-        ).forEach { (name, call, expectedPatch) ->
+        ).forEach { [name, call, expectedPatch] ->
             test("$name enqueues only its field on the patch and returns Unit") {
                 runTest {
                     // A bare mock: if the repo tried to push the RPC inline, the call would throw.

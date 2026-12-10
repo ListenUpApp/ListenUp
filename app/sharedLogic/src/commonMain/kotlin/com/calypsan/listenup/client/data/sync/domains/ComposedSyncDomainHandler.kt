@@ -121,10 +121,10 @@ internal open class ComposedSyncDomainHandler<T : SyncPayload>(
         val evicted =
             transactionRunner.atomically {
                 val doomed =
-                    digest.rows(pull.throughRevision).filter { (id, revision) ->
+                    digest.rows(pull.throughRevision).filter { [id, revision] ->
                         revision > 0 && id !in pull.liveIds && !inFlightOutbox.isQueued(domainName, id)
                     }
-                doomed.forEach { (id, revision) -> evict(id, now, revision) }
+                doomed.forEach { [id, revision] -> evict(id, now, revision) }
                 doomed.size
             }
         if (evicted > 0) logger.info { "[$domainName] removed $evicted rows the server no longer has" }

@@ -335,7 +335,7 @@ internal class SyncCatchUpClient(
         fetch: TargetedFetch,
     ): AppResult<Set<String>> =
         pullCatching {
-            val (match, values) =
+            val [match, values] =
                 when (fetch) {
                     is TargetedFetch.ByIds -> TargetedMatch.ID to fetch.ids
                     is TargetedFetch.ByCollectionIds -> TargetedMatch.COLLECTION_ID to fetch.collectionIds

@@ -73,7 +73,10 @@ class ToastQueue {
      * three identical lines stacked up tells the reader nothing the first did not. And the stack
      * is capped, because a toast tower is just an error page with worse manners — past
      * [MAX_VISIBLE] the oldest goes, since the newest failure is the one still happening.
+     *
+     * Ignorable: the id is only for a caller that dismisses the toast itself; most let it time out.
      */
+    @IgnorableReturnValue
     fun show(
         text: String,
         tone: ToastTone,

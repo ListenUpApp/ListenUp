@@ -193,7 +193,7 @@ private fun raceFixture(block: suspend (RaceRig) -> Unit) {
                         originalId = originalId,
                     )
                 // The rig's own scanner must know the book, as a long-running server's would.
-                rig.scanner.runFullScan()
+                val _ = rig.scanner.runFullScan()
                 block(rig)
             }
         }
@@ -246,24 +246,25 @@ private fun seedPlaybackPosition(
     sql: ListenUpDatabase,
     bookId: String,
 ) {
-    sql.playbackPositionsQueries.insert(
-        id = "$USER_ID:$bookId",
-        user_id = USER_ID,
-        book_id = bookId,
-        position_ms = POSITION_MS,
-        last_played_at = 1L,
-        finished = 0L,
-        playback_speed = 1.0,
-        volume_boost_db = 0.0,
-        measured_gain_db = null,
-        finished_at = null,
-        has_custom_speed = 0L,
-        has_custom_boost = 0L,
-        current_chapter_id = null,
-        revision = 0L,
-        created_at = 1L,
-        updated_at = 1L,
-        deleted_at = null,
-        client_op_id = null,
-    )
+    val _ =
+        sql.playbackPositionsQueries.insert(
+            id = "$USER_ID:$bookId",
+            user_id = USER_ID,
+            book_id = bookId,
+            position_ms = POSITION_MS,
+            last_played_at = 1L,
+            finished = 0L,
+            playback_speed = 1.0,
+            volume_boost_db = 0.0,
+            measured_gain_db = null,
+            finished_at = null,
+            has_custom_speed = 0L,
+            has_custom_boost = 0L,
+            current_chapter_id = null,
+            revision = 0L,
+            created_at = 1L,
+            updated_at = 1L,
+            deleted_at = null,
+            client_op_id = null,
+        )
 }

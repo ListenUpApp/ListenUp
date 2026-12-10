@@ -269,7 +269,7 @@ private fun DisposableEffectScope.listenTo(
     listeners: Map<String, (Event) -> Unit>,
     options: AddEventListenerOptions? = null,
 ): DisposableEffectResult {
-    listeners.forEach { (type, listener) ->
+    listeners.forEach { [type, listener] ->
         if (options ==
             null
         ) {
@@ -278,7 +278,7 @@ private fun DisposableEffectScope.listenTo(
             element.addEventListener(type, listener, options)
         }
     }
-    return onDispose { listeners.forEach { (type, listener) -> element.removeEventListener(type, listener) } }
+    return onDispose { listeners.forEach { [type, listener] -> element.removeEventListener(type, listener) } }
 }
 
 /** The minimap: press or drag anywhere to centre the lane on that point of the book. */

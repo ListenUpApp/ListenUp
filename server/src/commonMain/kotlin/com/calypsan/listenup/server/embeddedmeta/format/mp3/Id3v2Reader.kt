@@ -155,7 +155,7 @@ internal object Id3v2Reader {
                 }
 
                 frameId == "APIC" -> {
-                    val (artwork, priority) = parseApic(frameData) ?: (null to -1)
+                    val [artwork, priority] = parseApic(frameData) ?: (null to -1)
                     if (artwork != null && priority > bestArtworkPriority) {
                         bestArtwork = artwork
                         bestArtworkPriority = priority
@@ -249,7 +249,7 @@ internal object Id3v2Reader {
         if (data.size < 5) return
         val encoding = data[0]
         val afterLanguage = data.copyOfRange(4, data.size)
-        val (_, text) = splitNullTerminated(afterLanguage, encoding) ?: return
+        val [_, text] = splitNullTerminated(afterLanguage, encoding) ?: return
         val comment = text.trimNulls()
         if (comment.isEmpty()) return
         // First COMM wins; never clobber an explicit comment already seen.
@@ -262,7 +262,7 @@ internal object Id3v2Reader {
     ) {
         if (data.size < 2) return
         val encoding = data[0]
-        val (description, value) = splitNullTerminated(data.copyOfRange(1, data.size), encoding) ?: return
+        val [description, value] = splitNullTerminated(data.copyOfRange(1, data.size), encoding) ?: return
         when (description.lowercase()) {
             "subtitle" -> {
                 builder.subtitle = builder.subtitle ?: value

@@ -107,9 +107,9 @@ internal class AccessReconciler(
                 .mapNotNull { handler ->
                     ((handler as AccessFilteredSyncHandler).deltaPolicy as? AccessDeltaPolicy.Targeted)
                         ?.let { handler to it }
-                }.sortedBy { (_, policy) -> policy.order }
+                }.sortedBy { [_, policy] -> policy.order }
 
-        for ((handler, policy) in targeted) {
+        for ([handler, policy] in targeted) {
             val ids =
                 when (policy.axis) {
                     ScopeAxis.Collections -> scope.collectionIds

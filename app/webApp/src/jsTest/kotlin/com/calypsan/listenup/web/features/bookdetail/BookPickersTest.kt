@@ -112,7 +112,7 @@ class BookPickersTest :
                     ),
                 )
 
-            val (bedtime, commute) = host.querySelectorAll(".sel-target").asList().filterIsInstance<HTMLElement>()
+            val [bedtime, commute] = host.querySelectorAll(".sel-target").asList().filterIsInstance<HTMLElement>()
             bedtime.classList.contains("sel-target-on") shouldBe true
             bedtime.querySelector(".sel-target-ck").shouldNotBeNull()
             bedtime.querySelector(".sr-only")?.textContent shouldBe "Selected"

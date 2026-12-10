@@ -13,7 +13,7 @@ import java.io.File
 private fun writeOurs(entries: List<Triple<String, ZipMethod, ByteArray>>): ByteArray {
     val out = Buffer()
     ZipWriter(out).use { zw ->
-        for ((name, method, content) in entries) {
+        for ([name, method, content] in entries) {
             zw.putEntry(name, method).buffered().use {
                 it.write(Buffer().apply { write(content) }, content.size.toLong())
             }
@@ -46,7 +46,7 @@ class ZipRoundTripTest :
             try {
                 ZipReader(p).use { zr ->
                     zr.entries().map { it.name }.toSet() shouldBe entries.map { it.first }.toSet()
-                    for ((name, _, content) in entries) {
+                    for ([name, _, content] in entries) {
                         zr.openEntry(zr.entry(name)!!).buffered().readByteArray() shouldBe content
                     }
                 }
@@ -94,12 +94,12 @@ class ZipRoundTripTest :
             try {
                 java.util.zip.ZipFile(File(p.toString())).use { jdk ->
                     jdk.size() shouldBe entries.size
-                    for ((name, _, content) in entries) {
+                    for ([name, _, content] in entries) {
                         jdk.getInputStream(jdk.getEntry(name)).use { it.readBytes() } shouldBe content
                     }
                 }
                 ZipReader(p).use { zr ->
-                    for ((name, _, content) in entries) {
+                    for ([name, _, content] in entries) {
                         zr.openEntry(zr.entry(name)!!).buffered().readByteArray() shouldBe content
                     }
                 }

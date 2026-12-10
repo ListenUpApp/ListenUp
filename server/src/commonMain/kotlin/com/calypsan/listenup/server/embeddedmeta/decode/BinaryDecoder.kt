@@ -53,7 +53,7 @@ internal fun Buffer.readSyncSafeInt(): Int {
 internal fun Buffer.readUtf16WithBom(byteCount: Int): String {
     require(byteCount >= 2) { "UTF-16 requires at least 2 bytes" }
     val raw = readByteArray(byteCount)
-    val (offset, bigEndian) =
+    val [offset, bigEndian] =
         when {
             raw.size >= 2 && (raw[0].toInt() and BYTE_MASK) == UTF16_BOM_BE_HI &&
                 (raw[1].toInt() and BYTE_MASK) == UTF16_BOM_BE_LO -> 2 to true

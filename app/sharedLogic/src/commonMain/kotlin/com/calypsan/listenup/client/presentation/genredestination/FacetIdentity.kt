@@ -105,7 +105,7 @@ object FacetIdentity {
     fun icon(name: String): FacetIcon {
         val lowered = name.lowercase()
         return ICON_PATTERNS
-            .firstOrNull { (_, pattern) -> pattern.containsMatchIn(lowered) }
+            .firstOrNull { [_, pattern] -> pattern.containsMatchIn(lowered) }
             ?.first
             ?: FacetIcon.DEFAULT
     }

@@ -41,7 +41,7 @@ class BooksModuleStartupTest :
     FunSpec({
 
         suspend fun ApplicationTestBuilder.seedAndLoginAlice(): AuthSession {
-            publicAuthService().setupRoot(RegisterRequest("root@x", "x".repeat(8), "Root"))
+            publicAuthService().setupRoot(RegisterRequest("root@x", "x".repeat(8), "Root")).shouldSucceed()
             val registered =
                 publicAuthService().register(RegisterRequest("alice@x", "x".repeat(8), "Alice"))
             return registered

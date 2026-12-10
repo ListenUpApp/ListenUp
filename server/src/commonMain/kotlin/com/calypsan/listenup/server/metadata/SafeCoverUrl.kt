@@ -101,7 +101,7 @@ object SafeCoverUrl {
         )
 
     private fun isReservedIPv4(addr: UInt): Boolean =
-        RESERVED_IPV4_BLOCKS.any { (network, bits) ->
+        RESERVED_IPV4_BLOCKS.any { (network, bits = prefixBits) ->
             val mask = if (bits == 0) 0u else 0xFFFFFFFFu shl UInt.SIZE_BITS - bits
             addr and mask == network and mask
         }

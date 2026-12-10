@@ -27,7 +27,7 @@ class PlayerKeysTest :
             )
 
         test("every row of the table maps to its key on the page itself") {
-            table.forEach { (press, key) -> playerKeyFor(press, loaded) shouldBe key }
+            table.forEach { [press, key] -> playerKeyFor(press, loaded) shouldBe key }
         }
 
         test("keys are ignored in an <input>, and in every other field") {

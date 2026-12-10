@@ -22,6 +22,7 @@ import com.calypsan.listenup.server.testing.activityRecorder
 import com.calypsan.listenup.server.testing.seedTestBook
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
 import com.calypsan.listenup.server.testing.seedTestUser
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -51,7 +52,7 @@ private class RecorderRig(
     val nudged = CopyOnWriteArrayList<String>()
     private val events = ListeningEventRepository(db = sql, bus = ChangeBus(), registry = SyncRegistry())
     val reads = BookReadsRepository(db = sql)
-    lateinit var userStats: UserStatsRepository
+    val userStats: UserStatsRepository
     val recorder: StatsRecorder
 
     init {
@@ -117,7 +118,7 @@ private class RecorderRig(
                 createdAt = 0L,
                 deletedAt = null,
             )
-        events.upsert(span, clientOpId = null, userId = USER)
+        events.upsert(span, clientOpId = null, userId = USER).shouldSucceed()
         recorder.record(StatsEvent.ListeningSessionClosed(userId = USER, span = span))
     }
 

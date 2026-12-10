@@ -75,12 +75,12 @@ class CoroutineSafetySuppressionsAreReviewedRule :
 
             val unreviewedOrOver =
                 actual
-                    .filter { (path, count) -> count > (reviewedSuppressions[path] ?: 0) }
-                    .map { (path, count) -> "$path has $count, reviewed allowance ${reviewedSuppressions[path] ?: 0}" }
+                    .filter { [path, count] -> count > (reviewedSuppressions[path] ?: 0) }
+                    .map { [path, count] -> "$path has $count, reviewed allowance ${reviewedSuppressions[path] ?: 0}" }
             val deadEntries =
                 reviewedSuppressions
-                    .filter { (path, allowed) -> (actual[path] ?: 0) < allowed }
-                    .map { (path, allowed) -> "$path is reviewed for $allowed but has ${actual[path] ?: 0}" }
+                    .filter { [path, allowed] -> (actual[path] ?: 0) < allowed }
+                    .map { [path, allowed] -> "$path is reviewed for $allowed but has ${actual[path] ?: 0}" }
 
             val problems = unreviewedOrOver + deadEntries
             problems shouldBe emptyList()

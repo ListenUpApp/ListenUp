@@ -473,7 +473,7 @@ class ActivityFeedViewModelTest :
             runTest {
                 val fixture = createFixture()
                 val asked = mutableListOf<String>()
-                every { fixture.activeSessionRepository.observeListeningNow(any()) } calls { (viewer: String) ->
+                every { fixture.activeSessionRepository.observeListeningNow(any()) } calls { [viewer: String] ->
                     asked += viewer
                     fixture.listeningNowFlow
                 }

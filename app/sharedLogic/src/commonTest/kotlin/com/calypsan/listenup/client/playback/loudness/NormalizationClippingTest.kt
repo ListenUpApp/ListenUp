@@ -100,7 +100,7 @@ class NormalizationClippingTest :
                     "wide-dynamics / self-produced" to narration(fs, 12.0, bed = 0.02, transient = 0.70),
                 )
             val boosts = listOf(0f, 3f, 6f, 12f)
-            for ((label, signal) in cases) {
+            for ([label, signal] in cases) {
                 val meter = LoudnessMeter(sampleRate = fs, channelCount = 1)
                 meter.addFrames(signal, signal.size)
                 val integrated = meter.integratedLufs() ?: error("unmeasurable")
@@ -113,7 +113,7 @@ class NormalizationClippingTest :
                         val linear = VolumeGain.dbToLinear(effective)
                         signal.count { abs(VolumeGain.applySample(it, linear)) >= 1f }
                     }
-                val row = boosts.zip(clippedByBoost).joinToString("  ") { (boost, clipped) -> "+${boost.toInt()}dB:$clipped" }
+                val row = boosts.zip(clippedByBoost).joinToString("  ") { [boost, clipped] -> "+${boost.toInt()}dB:$clipped" }
                 logger.info {
                     """
                     |
@@ -147,13 +147,13 @@ class NormalizationClippingTest :
                 return gain to linearToDbfs(signal.peakLinear())
             }
 
-            val (tightGain, tightPeak) = measure(noRoom)
-            val (looseGain, _) = measure(roomToSpare)
+            val [tightGain, tightPeak] = measure(noRoom)
+            val [looseGain, _] = measure(roomToSpare)
 
             // The peaky file is held back...
             tightGain floatShouldBeLessThan looseGain
             // ...to exactly the headroom it has, less the inter-sample safety margin.
-            (tightPeak + tightGain).toDouble() shouldBeLessThan -(LoudnessMeter.PEAK_SAFETY_DB - 0.15).toDouble()
+            tightPeak + tightGain shouldBeLessThan -(LoudnessMeter.PEAK_SAFETY_DB - 0.15)
         }
 
         test("no book is clipped by its own normalization gain, at any user boost") {

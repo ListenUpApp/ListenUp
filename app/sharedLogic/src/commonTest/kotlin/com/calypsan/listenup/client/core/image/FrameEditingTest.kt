@@ -42,7 +42,7 @@ class FrameEditingTest :
         }
 
         test("P6: a zoom keeps the point under its anchor fixed unless a clamp stopped it") {
-            checkAll(photoSide, photoSide, editorSide, validFrame, finite(0.5, 2.0), anchor) { iw, ih, v, f, factor, (ax, ay) ->
+            checkAll(photoSide, photoSide, editorSide, validFrame, finite(0.5, 2.0), anchor) { iw, ih, v, f, factor, [ax, ay] ->
                 val start = f.canonical(iw, ih)
                 val before = frameLayout(iw, ih, v, v, start)
                 val edit = zoomFrameBy(start, iw, ih, v, factor, ax * v, ay * v)

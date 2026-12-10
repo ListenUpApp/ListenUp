@@ -167,9 +167,7 @@ internal class WebGainStage(
         // A `when` rather than two ifs, so a fourth kind of source cannot be added without a
         // decision being made about whether it may be routed.
         when (sourceEligibility()) {
-            SourceEligibility.OWN -> {
-                Unit
-            }
+            SourceEligibility.OWN -> {}
 
             // Not a refusal — a "not yet". The gain arrives before the audio does on every cold
             // start (`PlaybackManagerImpl` publishes `effectiveGainDb` inside prepare, and the

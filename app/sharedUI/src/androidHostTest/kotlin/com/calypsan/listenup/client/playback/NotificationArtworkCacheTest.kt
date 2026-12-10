@@ -55,7 +55,7 @@ class NotificationArtworkCacheTest {
             val decoded = mutableListOf<Uri>()
             val bitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
             val artwork = artwork(this, bitmap, decodes)
-            artwork.load(cover) { }
+            val _ = artwork.load(cover) { }
             testScheduler.advanceUntilIdle()
 
             artwork.load(cover) { decoded += it } shouldBe bitmap
@@ -71,8 +71,8 @@ class NotificationArtworkCacheTest {
             val decodes = mutableListOf<Uri>()
             val artwork = artwork(this, Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888), decodes)
 
-            artwork.load(cover) { }
-            artwork.load(cover) { }
+            val _ = artwork.load(cover) { }
+            val _ = artwork.load(cover) { }
             testScheduler.advanceUntilIdle()
 
             decodes shouldBe listOf(cover)

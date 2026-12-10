@@ -39,6 +39,7 @@ import com.calypsan.listenup.server.metadata.spi.MetadataProviderRegistry
 import com.calypsan.listenup.server.metadata.spi.RatingSource
 import com.calypsan.listenup.server.metadata.spi.RatingSourceAvailability
 import com.calypsan.listenup.api.dto.admin.RatingSourceUnavailable
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlin.time.Clock
 import com.calypsan.listenup.server.ratings.RatingSourceSettings
 import com.calypsan.listenup.server.scanner.ScanCoordinator
@@ -91,7 +92,7 @@ class AdminSettingsServiceImplTest :
         test("getServerSettings returns default server name and null remoteUrl when unset") {
             withSqlDatabase {
                 runTest {
-                    val (svc, _, _) =
+                    val (svc = service) =
                         makeAdminSettingsService(
                             db = this@withSqlDatabase,
                             principal = principalFor("root1", UserRole.ROOT),
@@ -108,7 +109,7 @@ class AdminSettingsServiceImplTest :
         test("updateServerSettings persists serverName and remoteUrl for ADMIN and fresh read reflects the change") {
             withSqlDatabase {
                 runTest {
-                    val (svc) =
+                    val (svc = service) =
                         makeAdminSettingsService(
                             db = this@withSqlDatabase,
                             principal = principalFor("a1", UserRole.ADMIN),
@@ -134,7 +135,7 @@ class AdminSettingsServiceImplTest :
         test("getServerSettings by a MEMBER is rejected with PermissionDenied") {
             withSqlDatabase {
                 runTest {
-                    val (svc) =
+                    val (svc = service) =
                         makeAdminSettingsService(
                             db = this@withSqlDatabase,
                             principal = principalFor("m1", UserRole.MEMBER),
@@ -148,7 +149,7 @@ class AdminSettingsServiceImplTest :
         test("updateServerSettings with a blank serverName returns InvalidInput") {
             withSqlDatabase {
                 runTest {
-                    val (svc) =
+                    val (svc = service) =
                         makeAdminSettingsService(
                             db = this@withSqlDatabase,
                             principal = principalFor("root1", UserRole.ROOT),
@@ -165,7 +166,7 @@ class AdminSettingsServiceImplTest :
         test("updateServerSettings with empty remoteUrl clears the stored remote URL") {
             withSqlDatabase {
                 runTest {
-                    val (svc) =
+                    val (svc = service) =
                         makeAdminSettingsService(
                             db = this@withSqlDatabase,
                             principal = principalFor("root1", UserRole.ROOT),
@@ -190,7 +191,7 @@ class AdminSettingsServiceImplTest :
             test("updateServerSettings refuses remoteUrl '$bad' and keeps the previous value") {
                 withSqlDatabase {
                     runTest {
-                        val (svc) =
+                        val (svc = service) =
                             makeAdminSettingsService(
                                 db = this@withSqlDatabase,
                                 principal = principalFor("root1", UserRole.ROOT),
@@ -214,7 +215,7 @@ class AdminSettingsServiceImplTest :
         test("updateServerSettings refuses an over-long remoteUrl with a message that names the field") {
             withSqlDatabase {
                 runTest {
-                    val (svc) =
+                    val (svc = service) =
                         makeAdminSettingsService(
                             db = this@withSqlDatabase,
                             principal = principalFor("root1", UserRole.ROOT),
@@ -236,7 +237,7 @@ class AdminSettingsServiceImplTest :
         test("updateServerSettings with a good name and a bad remoteUrl saves neither") {
             withSqlDatabase {
                 runTest {
-                    val (svc) =
+                    val (svc = service) =
                         makeAdminSettingsService(
                             db = this@withSqlDatabase,
                             principal = principalFor("root1", UserRole.ROOT),
@@ -259,7 +260,7 @@ class AdminSettingsServiceImplTest :
         test("updateServerSettings trims whitespace around a valid remoteUrl before storing it") {
             withSqlDatabase {
                 runTest {
-                    val (svc) =
+                    val (svc = service) =
                         makeAdminSettingsService(
                             db = this@withSqlDatabase,
                             principal = principalFor("root1", UserRole.ROOT),
@@ -276,7 +277,7 @@ class AdminSettingsServiceImplTest :
         test("updateServerSettings with a blank remoteUrl clears the stored remote URL") {
             withSqlDatabase {
                 runTest {
-                    val (svc) =
+                    val (svc = service) =
                         makeAdminSettingsService(
                             db = this@withSqlDatabase,
                             principal = principalFor("root1", UserRole.ROOT),
@@ -300,7 +301,7 @@ class AdminSettingsServiceImplTest :
             withSqlDatabase {
                 runTest {
                     val bus = ChangeBus()
-                    val (svc) =
+                    val (svc = service) =
                         makeAdminSettingsService(
                             db = this@withSqlDatabase,
                             bus = bus,
@@ -324,7 +325,7 @@ class AdminSettingsServiceImplTest :
             withSqlDatabase {
                 runTest {
                     val bus = ChangeBus()
-                    val (svc) =
+                    val (svc = service) =
                         makeAdminSettingsService(
                             db = this@withSqlDatabase,
                             bus = bus,
@@ -344,7 +345,7 @@ class AdminSettingsServiceImplTest :
         test("updateServerSettings holdNewBooksForReview persists to the library and round-trips through getServerSettings") {
             withSqlDatabase {
                 runTest {
-                    val (svc, libraryRepository, libraryRegistry) =
+                    val (svc = service, libraryRepository, libraryRegistry) =
                         makeAdminSettingsService(
                             db = this@withSqlDatabase,
                             principal = principalFor("root1", UserRole.ROOT),
@@ -367,7 +368,7 @@ class AdminSettingsServiceImplTest :
         ) {
             withSqlDatabase {
                 runTest {
-                    val (svc) =
+                    val (svc = service) =
                         makeAdminSettingsService(
                             db = this@withSqlDatabase,
                             principal = principalFor("root1", UserRole.ROOT),
@@ -387,7 +388,7 @@ class AdminSettingsServiceImplTest :
             withSqlDatabase {
                 runTest {
                     val bus = ChangeBus()
-                    val (svc) =
+                    val (svc = service) =
                         makeAdminSettingsService(
                             db = this@withSqlDatabase,
                             bus = bus,
@@ -410,7 +411,7 @@ class AdminSettingsServiceImplTest :
         test("updateServerSettings sidecarWritesEnabled defaults true, persists, and round-trips") {
             withSqlDatabase {
                 runTest {
-                    val (svc) =
+                    val (svc = service) =
                         makeAdminSettingsService(
                             db = this@withSqlDatabase,
                             principal = principalFor("root1", UserRole.ROOT),
@@ -434,7 +435,7 @@ class AdminSettingsServiceImplTest :
             withSqlDatabase {
                 runTest {
                     val sourceSettings = RatingSourceSettings(ServerSettingsRepository(sql, RegistrationPolicy.OPEN))
-                    val (svc) =
+                    val (svc = service) =
                         makeAdminSettingsService(
                             db = this@withSqlDatabase,
                             principal = principalFor("root1", UserRole.ROOT),
@@ -461,10 +462,10 @@ class AdminSettingsServiceImplTest :
         test("getRatingSources names the Hardcover account the Hardcover row borrows, and no one else's row") {
             withSqlDatabase {
                 runTest {
-                    val (hardcoverSource, rig) = hardcoverSourceFor(this@withSqlDatabase)
+                    val [hardcoverSource, rig] = hardcoverSourceFor(this@withSqlDatabase)
                     rig.connect("admin1", UserRoleColumn.ADMIN)
                     val sourceSettings = RatingSourceSettings(ServerSettingsRepository(sql, RegistrationPolicy.OPEN))
-                    val (svc) =
+                    val (svc = service) =
                         makeAdminSettingsService(
                             db = this@withSqlDatabase,
                             principal = principalFor("root1", UserRole.ROOT),
@@ -490,7 +491,7 @@ class AdminSettingsServiceImplTest :
                     repeat(5) {
                         sourceSettings.recordFailure(ExternalRatingSource.AUDIBLE, "boom", Clock.System.now().toEpochMilliseconds())
                     }
-                    val (svc) =
+                    val (svc = service) =
                         makeAdminSettingsService(
                             db = this@withSqlDatabase,
                             principal = principalFor("root1", UserRole.ROOT),
@@ -515,7 +516,7 @@ class AdminSettingsServiceImplTest :
         test("getRatingSources by a MEMBER is rejected with PermissionDenied") {
             withSqlDatabase {
                 runTest {
-                    val (svc) =
+                    val (svc = service) =
                         makeAdminSettingsService(
                             db = this@withSqlDatabase,
                             principal = principalFor("m1", UserRole.MEMBER),
@@ -539,7 +540,7 @@ class AdminSettingsServiceImplTest :
                     ratingsRepo.recordFetch("book1", ExternalRatingSource.AUDIBLE, 4.2, 100, "us", fetchedAt = 1_000L)
                     ratingsRepo.recordFetch("book2", ExternalRatingSource.AUDIBLE, 3.9, 40, "us", fetchedAt = 1_000L)
 
-                    val (svc) =
+                    val (svc = service) =
                         makeAdminSettingsService(
                             db = this@withSqlDatabase,
                             principal = principalFor("root1", UserRole.ROOT),
@@ -581,7 +582,7 @@ class AdminSettingsServiceImplTest :
                     val ratingsRepo = BookExternalRatingRepository(sql, ChangeBus(), SyncRegistry(), driver)
                     ratingsRepo.recordFetch("book1", ExternalRatingSource.AUDIBLE, 4.2, 100, "us", fetchedAt = 1_000L)
 
-                    val (svc) =
+                    val (svc = service) =
                         makeAdminSettingsService(
                             db = this@withSqlDatabase,
                             principal = principalFor("m1", UserRole.MEMBER),
@@ -600,8 +601,8 @@ class AdminSettingsServiceImplTest :
         test("an admin stores a Hardcover API token, and the status names its owner and never carries it") {
             withSqlDatabase {
                 runTest {
-                    val (hardcoverSource) = hardcoverSourceFor(this@withSqlDatabase)
-                    val (svc) =
+                    val [hardcoverSource] = hardcoverSourceFor(this@withSqlDatabase)
+                    val (svc = service) =
                         makeAdminSettingsService(
                             db = this@withSqlDatabase,
                             principal = principalFor("admin1", UserRole.ADMIN),
@@ -625,8 +626,8 @@ class AdminSettingsServiceImplTest :
                             accounts = mapOf(ADMIN_TOKEN to "simon")
                             rejected = setOf("hc_unknown_test_token")
                         }
-                    val (hardcoverSource) = hardcoverSourceFor(this@withSqlDatabase, hardcover)
-                    val (svc) =
+                    val [hardcoverSource] = hardcoverSourceFor(this@withSqlDatabase, hardcover)
+                    val (svc = service) =
                         makeAdminSettingsService(
                             db = this@withSqlDatabase,
                             principal = principalFor("root1", UserRole.ROOT),
@@ -642,8 +643,8 @@ class AdminSettingsServiceImplTest :
         test("Remove clears the token, and the metadata switch round-trips") {
             withSqlDatabase {
                 runTest {
-                    val (hardcoverSource) = hardcoverSourceFor(this@withSqlDatabase)
-                    val (svc) =
+                    val [hardcoverSource] = hardcoverSourceFor(this@withSqlDatabase)
+                    val (svc = service) =
                         makeAdminSettingsService(
                             db = this@withSqlDatabase,
                             principal = principalFor("root1", UserRole.ROOT),
@@ -661,8 +662,8 @@ class AdminSettingsServiceImplTest :
         test("a member is denied every Hardcover source call, and nothing changes") {
             withSqlDatabase {
                 runTest {
-                    val (hardcoverSource) = hardcoverSourceFor(this@withSqlDatabase)
-                    val (svc) =
+                    val [hardcoverSource] = hardcoverSourceFor(this@withSqlDatabase)
+                    val (svc = service) =
                         makeAdminSettingsService(
                             db = this@withSqlDatabase,
                             principal = principalFor("member1", UserRole.MEMBER),
@@ -684,7 +685,7 @@ class AdminSettingsServiceImplTest :
         test("the store region defaults to the United States, persists, and reaches clients on the library payload") {
             withSqlDatabase {
                 runTest {
-                    val (svc, libraryRepository, libraryRegistry) =
+                    val (svc = service, libraryRepository, libraryRegistry) =
                         makeAdminSettingsService(
                             db = this@withSqlDatabase,
                             principal = principalFor("root1", UserRole.ROOT),
@@ -706,7 +707,7 @@ class AdminSettingsServiceImplTest :
         test("a store that is not on the list is refused, and nothing changes") {
             withSqlDatabase {
                 runTest {
-                    val (svc) =
+                    val (svc = service) =
                         makeAdminSettingsService(
                             db = this@withSqlDatabase,
                             principal = principalFor("root1", UserRole.ROOT),
@@ -839,8 +840,10 @@ private suspend fun seedLibrary(
         libraryRegistry = LibraryRegistry(sql = db.sql),
     ).copyWith(principal)
         .addFolder(dir.absolutePath)
+        .shouldSucceed()
 }
 
+@OptIn(DelicateCoroutinesApi::class) // GlobalScope
 private fun noOpOrchestrator(): ScanOrchestrator =
     ScanOrchestrator(
         scannerFactory = { library ->

@@ -143,7 +143,7 @@ class BookDetailViewModel(
                 combine(loadedBookRepository.observe(), userRepository.observeCurrentUser()) { loaded, user ->
                     loaded to user?.let { ReaderRef(it.idString, it.displayName) }
                 },
-        ) { isAdmin, canEditMetadata, hierarchy, allTags, (loaded, you) ->
+        ) { isAdmin, canEditMetadata, hierarchy, allTags, [loaded, you] ->
             BookDetailAmbient(
                 isAdmin = isAdmin,
                 canEditMetadata = canEditMetadata,
@@ -251,7 +251,7 @@ class BookDetailViewModel(
             ) { chapters, saved, live ->
                 val position = if (live != null) saved?.copy(positionMs = live) else saved
                 chapters to position
-            }.distinctUntilChangedBy { (chapters, position) ->
+            }.distinctUntilChangedBy { [chapters, position] ->
                 Triple(
                     chapters,
                     position?.copy(positionMs = 0L),
@@ -265,7 +265,7 @@ class BookDetailViewModel(
             flow4 = inboxRepository.observeHeldBookIds(),
             // Null on a member's device; live for an admin (share/membership/hold/roster changes).
             flow5 = bookVisibilityRepository.observeBookVisibility(id),
-        ) { detail, (chapters, position), availability, heldIds, visibility ->
+        ) { detail, [chapters, position], availability, heldIds, visibility ->
             if (detail == null) {
                 BookLoad.Missing(bookId)
             } else {

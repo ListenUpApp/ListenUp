@@ -74,7 +74,7 @@ class BookRemovalOrphanPurgeTest :
                 sql.seedTestBook("book1")
                 sql.seedTestBook("book2")
                 runTest {
-                    val (bookRepo, _, _) = buildRepo(sql, driver)
+                    val [bookRepo, _, _] = buildRepo(sql, driver)
                     val bus = ChangeBus()
                     val registry = SyncRegistry()
                     val contributorRepo = ContributorRepository(sql, bus, registry)
@@ -107,7 +107,7 @@ class BookRemovalOrphanPurgeTest :
                 sql.seedTestLibraryAndFolder()
                 sql.seedTestBook("book1")
                 runTest {
-                    val (bookRepo, tagRepo, bookTagRepo) = buildRepo(sql, driver)
+                    val [bookRepo, tagRepo, bookTagRepo] = buildRepo(sql, driver)
                     tagRepo.upsert(Tag(id = "t1", name = "Sci-Fi", slug = "sci-fi", revision = 0, updatedAt = 0))
                     bookTagRepo.upsert(
                         BookTagSyncPayload(id = "book1:t1", bookId = "book1", tagId = "t1", createdAt = 1000L, revision = 0L),
@@ -129,7 +129,7 @@ class BookRemovalOrphanPurgeTest :
                 sql.seedTestLibraryAndFolder()
                 sql.seedTestBook("book1")
                 runTest {
-                    val (bookRepo, _, _) = buildRepo(sql, driver)
+                    val [bookRepo, _, _] = buildRepo(sql, driver)
                     val seriesRepo = SeriesRepository(sql, ChangeBus(), SyncRegistry())
                     val cosmere = seriesRepo.resolveOrCreate("Cosmere")
                     val mistborn = seriesRepo.resolveOrCreate("Mistborn")
@@ -154,7 +154,7 @@ class BookRemovalOrphanPurgeTest :
                 sql.seedTestLibraryAndFolder()
                 sql.seedTestBook("book1")
                 runTest {
-                    val (bookRepo, _, _) = buildRepo(sql, driver)
+                    val [bookRepo, _, _] = buildRepo(sql, driver)
                     val seriesRepo = SeriesRepository(sql, ChangeBus(), SyncRegistry())
                     val mistborn = seriesRepo.resolveOrCreate("Mistborn")
                     val era1 = seriesRepo.resolveOrCreate("Mistborn Era 1")
@@ -174,7 +174,7 @@ class BookRemovalOrphanPurgeTest :
                 sql.seedTestLibraryAndFolder()
                 sql.seedTestBook("book1")
                 runTest {
-                    val (bookRepo, _, _) = buildRepo(sql, driver)
+                    val [bookRepo, _, _] = buildRepo(sql, driver)
                     val bus = ChangeBus()
                     val registry = SyncRegistry()
                     val contributorRepo = ContributorRepository(sql, bus, registry)

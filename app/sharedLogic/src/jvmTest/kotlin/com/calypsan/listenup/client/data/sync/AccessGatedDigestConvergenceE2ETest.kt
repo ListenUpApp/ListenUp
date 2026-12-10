@@ -255,7 +255,7 @@ private class BooksServerHarness(
 private fun withBooksServerAndClient(block: (BooksServerHarness, ListenUpDatabase) -> Unit) {
     val tmp =
         Files.createTempFile("listenup-f1-convergence-", ".db").toFile().apply { deleteOnExit() }
-    DatabaseFactory.init(DatabaseConfig(jdbcUrl = "jdbc:sqlite:${tmp.absolutePath}"))
+    val _ = DatabaseFactory.init(DatabaseConfig(jdbcUrl = "jdbc:sqlite:${tmp.absolutePath}"))
     val driver = DriverFactory().createDriver(tmp.absolutePath)
     val sqlDb = ServerSqlDatabase(driver)
     val bus = ChangeBus()

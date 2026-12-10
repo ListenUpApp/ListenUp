@@ -164,8 +164,8 @@ internal class GenreServiceImpl(
                                 .genreBookDurationsDirect(genreId.value)
                                 .executeAsList()
                                 .map { it.book_id to it.duration_ms }
-                        }.filter { (bookId, _) -> bookId in accessible }
-                    FacetStats(bookCount = reachable.size, totalDurationMs = reachable.sumOf { (_, ms) -> ms })
+                        }.filter { [bookId, _] -> bookId in accessible }
+                    FacetStats(bookCount = reachable.size, totalDurationMs = reachable.sumOf { [_, ms] -> ms })
                 } else if (includeDescendants) {
                     val row = sqlDb.bookGenresQueries.genreStatsSubtree(genreRow.path).executeAsOne()
                     FacetStats(bookCount = row.book_count.toInt(), totalDurationMs = row.total_ms ?: 0L)

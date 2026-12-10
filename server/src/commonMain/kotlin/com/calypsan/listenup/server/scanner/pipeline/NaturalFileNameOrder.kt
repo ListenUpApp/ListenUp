@@ -12,27 +12,27 @@ package com.calypsan.listenup.server.scanner.pipeline
  */
 internal object NaturalFileNameOrder : Comparator<String> {
     override fun compare(
-        left: String,
-        right: String,
+        a: String,
+        b: String,
     ): Int {
         var i = 0
         var j = 0
-        while (i < left.length && j < right.length) {
-            if (left[i].isDigit() && right[j].isDigit()) {
-                val lEnd = digitRunEnd(left, i)
-                val rEnd = digitRunEnd(right, j)
-                val cmp = compareNumericRun(left.substring(i, lEnd), right.substring(j, rEnd))
+        while (i < a.length && j < b.length) {
+            if (a[i].isDigit() && b[j].isDigit()) {
+                val lEnd = digitRunEnd(a, i)
+                val rEnd = digitRunEnd(b, j)
+                val cmp = compareNumericRun(a.substring(i, lEnd), b.substring(j, rEnd))
                 if (cmp != 0) return cmp
                 i = lEnd
                 j = rEnd
             } else {
-                val cmp = left[i].lowercaseChar().compareTo(right[j].lowercaseChar())
+                val cmp = a[i].lowercaseChar().compareTo(b[j].lowercaseChar())
                 if (cmp != 0) return cmp
                 i++
                 j++
             }
         }
-        return left.length - i - (right.length - j)
+        return a.length - i - (b.length - j)
     }
 
     /** Index one past the maximal digit run starting at [start] in [s]. */

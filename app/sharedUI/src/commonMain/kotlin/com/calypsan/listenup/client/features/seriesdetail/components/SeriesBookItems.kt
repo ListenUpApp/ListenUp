@@ -132,7 +132,12 @@ internal fun SeriesBookRow(
                         modifier = Modifier.weight(1f).height(6.dp).clip(CircleShape),
                     )
                     Text(
-                        text = stringResource(Res.string.series_progress_duration, progress.percent, book.formatDuration()),
+                        text =
+                            stringResource(
+                                Res.string.series_progress_duration,
+                                progress.percent,
+                                book.formatDuration(),
+                            ),
                         style = MaterialTheme.typography.labelMedium,
                         color = subColor,
                         maxLines = 1,

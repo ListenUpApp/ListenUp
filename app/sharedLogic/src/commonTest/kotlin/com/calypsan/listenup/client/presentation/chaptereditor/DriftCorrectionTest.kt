@@ -86,7 +86,7 @@ class DriftCorrectionTest :
                 corrected.map { it.startTime } shouldBe corrected.map { it.startTime }.sorted()
             }
             withClue("each chapter still ends where the next begins") {
-                corrected.zipWithNext().forEach { (a, b) -> a.startTime + a.duration shouldBe b.startTime }
+                corrected.zipWithNext().forEach { [a, b] -> a.startTime + a.duration shouldBe b.startTime }
             }
         }
 

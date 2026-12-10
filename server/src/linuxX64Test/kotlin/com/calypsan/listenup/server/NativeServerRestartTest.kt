@@ -14,7 +14,7 @@ import io.ktor.network.sockets.aSocket
 import io.ktor.network.sockets.openReadChannel
 import io.ktor.network.sockets.openWriteChannel
 import io.ktor.server.cio.CIO
-import io.ktor.utils.io.readUTF8Line
+import io.ktor.utils.io.readLine
 import io.ktor.utils.io.writeStringUtf8
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.response.respondText
@@ -111,7 +111,7 @@ private suspend fun holdOpenConnection(
     val request = listOf("GET /ping HTTP/1.1", "Host: 127.0.0.1", "Connection: keep-alive", "", "")
     output.writeStringUtf8(request.joinToString(CRLF))
     val input = socket.openReadChannel()
-    while (input.readUTF8Line()?.isNotEmpty() == true) {
+    while (input.readLine()?.isNotEmpty() == true) {
         // Read the status line and headers; the connection stays open afterwards.
     }
     return socket

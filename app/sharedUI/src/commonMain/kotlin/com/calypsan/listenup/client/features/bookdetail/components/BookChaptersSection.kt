@@ -84,7 +84,7 @@ internal fun BookChaptersSection(
     val readership = readers.readership.withYou(currentChapter)
     val shown = if (expanded) chapters else preview
     // A chapter's number is its place in the whole book, not in the window: computed once per list.
-    val numberById = remember(chapters) { chapters.withIndex().associate { (i, chapter) -> chapter.id to i + 1 } }
+    val numberById = remember(chapters) { chapters.withIndex().associate { [i, chapter] -> chapter.id to i + 1 } }
     // The same card as About and Readers, so the sections read as one family.
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,

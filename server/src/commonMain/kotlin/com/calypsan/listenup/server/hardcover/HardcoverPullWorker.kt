@@ -103,13 +103,17 @@ class HardcoverPullWorker(
 
     override suspend fun syncNow(userId: String): AppResult<Unit> {
         when (connections.connectionFor(userId)) {
-            null -> return AppResult.Failure(HardcoverError.NotConnected())
+            null -> {
+                return AppResult.Failure(HardcoverError.NotConnected())
+            }
 
-            is StoredConnection.Broken -> return AppResult.Failure(
-                HardcoverError.ConnectionBroken(debugInfo = "syncNow"),
-            )
+            is StoredConnection.Broken -> {
+                return AppResult.Failure(
+                    HardcoverError.ConnectionBroken(debugInfo = "syncNow"),
+                )
+            }
 
-            is StoredConnection.Healthy -> Unit
+            is StoredConnection.Healthy -> {}
         }
         activity.syncRequested(userId)
         requestFullPull(userId)

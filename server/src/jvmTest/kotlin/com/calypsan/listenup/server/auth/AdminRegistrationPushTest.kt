@@ -71,7 +71,7 @@ class AdminRegistrationPushTest :
 
                     // IDs only — the payload names nobody. A push naming everyone who asks to join
                     // a private server would leak exactly what self-hosting exists to protect.
-                    notifier.sent.forEach { (_, payload) ->
+                    notifier.sent.forEach { [_, payload] ->
                         payload.shouldBeInstanceOf<PushPayload.RegistrationApproval>().userId shouldBe
                             pending.userId.value
                     }
@@ -168,7 +168,7 @@ class AdminRegistrationPushTest :
                             .shouldBeInstanceOf<RegisterResult.PendingApproval>()
 
                     notifier.sent.map { it.first } shouldContainExactlyInAnyOrder listOf(root.user.id.value)
-                    notifier.sent.forEach { (_, payload) ->
+                    notifier.sent.forEach { [_, payload] ->
                         payload.shouldBeInstanceOf<PushPayload.RegistrationApproval>().userId shouldBe
                             pending.userId.value
                     }

@@ -25,8 +25,7 @@ import org.robolectric.annotation.GraphicsMode
  * above the floating mini player (top at 712dp, board Home-AndroidTablet). The 96dp navigation rail is a start inset.
  */
 @Config(qualifiers = Windows.TABLET)
-// Native graphics: legacy text shaping inflates every line, which is not the geometry K1/K2 pin.
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@GraphicsMode(GraphicsMode.Mode.NATIVE) // Native graphics: legacy text shaping inflates every line, which is not the geometry K1/K2 pin.
 @RunWith(RobolectricTestRunner::class)
 class HomeTabletGeometryTest {
     @get:Rule

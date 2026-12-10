@@ -9,6 +9,7 @@ import com.calypsan.listenup.api.sync.Mood
 import com.calypsan.listenup.api.sync.Mutated
 import com.calypsan.listenup.api.sync.SyncEvent
 import com.calypsan.listenup.api.sync.Tag
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
@@ -122,12 +123,12 @@ class FrameCaptureTest :
                 runTest {
                     val result =
                         withCapturedFrames {
-                            repo.upsert(Tag(id = "t1", name = "sci-fi", slug = "sci-fi", revision = 0, updatedAt = 0))
+                            repo.upsert(Tag(id = "t1", name = "sci-fi", slug = "sci-fi", revision = 0, updatedAt = 0)).shouldSucceed()
                             AppResult.Success(Unit)
                         }
 
                     result.shouldBeInstanceOf<AppResult.Success<Mutated<Unit>>>()
-                    val mutated = (result as AppResult.Success).data
+                    val mutated = result.data
                     mutated.value shouldBe Unit
                     mutated.frames shouldHaveSize 1
                     mutated.frames.single().domain shouldBe "tags"
@@ -143,7 +144,7 @@ class FrameCaptureTest :
                         withCapturedFrames {
                             // A committed write whose overall operation then fails: the frame rides the
                             // firehose, but the failed response carries no Mutated envelope.
-                            repo.upsert(Tag(id = "t1", name = "sci-fi", slug = "sci-fi", revision = 0, updatedAt = 0))
+                            repo.upsert(Tag(id = "t1", name = "sci-fi", slug = "sci-fi", revision = 0, updatedAt = 0)).shouldSucceed()
                             AppResult.Failure(SyncError.NotFound(domain = "tags", entityId = "x"))
                         }
 
@@ -158,12 +159,12 @@ class FrameCaptureTest :
                 runTest {
                     val first =
                         withCapturedFrames {
-                            repo.upsert(Tag(id = "a", name = "a", slug = "a", revision = 0, updatedAt = 0))
+                            repo.upsert(Tag(id = "a", name = "a", slug = "a", revision = 0, updatedAt = 0)).shouldSucceed()
                             AppResult.Success(Unit)
                         }
                     val second =
                         withCapturedFrames {
-                            repo.upsert(Tag(id = "b", name = "b", slug = "b", revision = 0, updatedAt = 0))
+                            repo.upsert(Tag(id = "b", name = "b", slug = "b", revision = 0, updatedAt = 0)).shouldSucceed()
                             AppResult.Success(Unit)
                         }
 

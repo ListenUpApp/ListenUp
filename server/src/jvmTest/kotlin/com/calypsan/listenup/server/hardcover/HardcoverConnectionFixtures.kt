@@ -8,15 +8,16 @@ import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
  * placeholders, not ciphertext).
  */
 internal fun ListenUpDatabase.seedHardcoverConnectionRow(userId: String) {
-    hardcoverConnectionsQueries.upsertConnection(
-        user_id = userId,
-        hc_user_id = 42L,
-        hc_username = "reader",
-        access_token_enc = "unused",
-        access_expires_at = Long.MAX_VALUE,
-        refresh_token_enc = "unused",
-        refresh_expires_at = Long.MAX_VALUE,
-        scopes = HARDCOVER_SCOPES,
-        connected_at = 0L,
-    )
+    val _ =
+        hardcoverConnectionsQueries.upsertConnection(
+            user_id = userId,
+            hc_user_id = 42L,
+            hc_username = "reader",
+            access_token_enc = "unused",
+            access_expires_at = Long.MAX_VALUE,
+            refresh_token_enc = "unused",
+            refresh_expires_at = Long.MAX_VALUE,
+            scopes = HARDCOVER_SCOPES,
+            connected_at = 0L,
+        )
 }

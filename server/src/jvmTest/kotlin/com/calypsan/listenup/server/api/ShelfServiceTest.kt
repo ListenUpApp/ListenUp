@@ -34,6 +34,7 @@ import com.calypsan.listenup.server.testing.FixedClock
 import com.calypsan.listenup.server.testing.seedTestBook
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
 import com.calypsan.listenup.server.testing.seedTestUser
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import app.cash.sqldelight.db.SqlDriver
 import io.kotest.core.spec.style.FunSpec
@@ -637,28 +638,30 @@ private suspend fun seedOwnedCollection(
 ) {
     val bus = ChangeBus()
     val registry = SyncRegistry()
-    CollectionRepository(db = sql, bus = bus, registry = registry, driver = driver).upsert(
-        CollectionSyncPayload(
-            id = collectionId,
-            libraryId = "test-library",
-            ownerId = "u1",
-            name = "u1 Collection",
-            isInbox = false,
-            revision = 0L,
-            updatedAt = 0L,
-        ),
-    )
+    CollectionRepository(db = sql, bus = bus, registry = registry, driver = driver)
+        .upsert(
+            CollectionSyncPayload(
+                id = collectionId,
+                libraryId = "test-library",
+                ownerId = "u1",
+                name = "u1 Collection",
+                isInbox = false,
+                revision = 0L,
+                updatedAt = 0L,
+            ),
+        ).shouldSucceed()
     val collectionBookRepo = CollectionBookRepository(db = sql, bus = bus, registry = registry, driver = driver)
     for (bookId in bookIds) {
-        collectionBookRepo.upsert(
-            CollectionBookSyncPayload(
-                id = "$collectionId:$bookId",
-                collectionId = collectionId,
-                bookId = bookId,
-                createdAt = 0L,
-                revision = 0L,
-            ),
-        )
+        collectionBookRepo
+            .upsert(
+                CollectionBookSyncPayload(
+                    id = "$collectionId:$bookId",
+                    collectionId = collectionId,
+                    bookId = bookId,
+                    createdAt = 0L,
+                    revision = 0L,
+                ),
+            ).shouldSucceed()
     }
 }
 
@@ -676,30 +679,32 @@ private fun seedAuthor(
     name: String,
 ) {
     sql.transaction {
-        sql.contributorsQueries.insert(
-            id = contributorId,
-            normalized_name = name.lowercase(),
-            name = name,
-            sort_name = name,
-            revision = 0L,
-            created_at = 0L,
-            updated_at = 0L,
-            deleted_at = null,
-            client_op_id = null,
-            asin = null,
-            description = null,
-            image_path = null,
-            birth_date = null,
-            death_date = null,
-            website = null,
-        )
-        sql.bookContributorsQueries.insert(
-            book_id = bookId,
-            contributor_id = contributorId,
-            role = "author",
-            credited_as = null,
-            ordinal = 0,
-        )
+        val _ =
+            sql.contributorsQueries.insert(
+                id = contributorId,
+                normalized_name = name.lowercase(),
+                name = name,
+                sort_name = name,
+                revision = 0L,
+                created_at = 0L,
+                updated_at = 0L,
+                deleted_at = null,
+                client_op_id = null,
+                asin = null,
+                description = null,
+                image_path = null,
+                birth_date = null,
+                death_date = null,
+                website = null,
+            )
+        val _ =
+            sql.bookContributorsQueries.insert(
+                book_id = bookId,
+                contributor_id = contributorId,
+                role = "author",
+                credited_as = null,
+                ordinal = 0,
+            )
     }
 }
 

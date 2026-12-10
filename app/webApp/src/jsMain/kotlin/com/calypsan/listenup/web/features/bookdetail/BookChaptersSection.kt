@@ -52,7 +52,7 @@ internal fun BookChaptersSection(
     var expanded by remember(bookId) { mutableStateOf(false) }
     val shown = if (expanded) chapters else preview
     // A chapter's number is its place in the whole book, not in the window.
-    val numberById = remember(chapters) { chapters.withIndex().associate { (i, chapter) -> chapter.id to i + 1 } }
+    val numberById = remember(chapters) { chapters.withIndex().associate { [i, chapter] -> chapter.id to i + 1 } }
     Section(attrs = {
         id(CHAPTERS_SECTION_ID)
         classes("bd-ch")

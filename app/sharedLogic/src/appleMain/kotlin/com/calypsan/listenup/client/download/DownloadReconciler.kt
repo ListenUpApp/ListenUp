@@ -72,7 +72,7 @@ internal fun reconcileDownloads(
     }
 
     val untransferred = wanted.values.filter { it.audioFileId !in covered }
-    val (resumable, restart) =
+    val [resumable, restart] =
         untransferred.partition { row ->
             row.audioFileId in blobs &&
                 blobs[row.audioFileId].let { it == null || it > nowEpochSeconds + EXPIRY_MARGIN_SECONDS }

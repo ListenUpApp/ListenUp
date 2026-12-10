@@ -44,7 +44,7 @@ private fun databaseBeforeV82(): Pair<String, DataSource> {
 class V82MigrationTest :
     FunSpec({
         test("V82 drops can_share from users and admin_user_roster and keeps every row") {
-            val (path, ds) = databaseBeforeV82()
+            val [path, ds] = databaseBeforeV82()
             ds.columns("users") shouldContain "can_share"
             ds.columns("admin_user_roster") shouldContain "can_share"
             ds.execute(

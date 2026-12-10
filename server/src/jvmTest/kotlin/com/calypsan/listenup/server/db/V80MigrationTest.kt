@@ -58,7 +58,7 @@ private fun databaseBeforeV80(): Pair<String, DataSource> {
 class V80MigrationTest :
     FunSpec({
         test("V80 remembers each user's earliest live To Read shelf, or nothing, and makes the next pull a full one") {
-            val (path, ds) = databaseBeforeV80()
+            val [path, ds] = databaseBeforeV80()
             listOf("u1", "u2", "u3").forEach { ds.user(it) }
             // u1: an older To Read they deleted, an older shelf with another name, then two live To Reads.
             ds.shelf("s-deleted", "u1", "To Read", createdAt = 50, deletedAt = 60)
@@ -84,7 +84,7 @@ class V80MigrationTest :
         }
 
         test("a Hardcover shelf record is one per user and book, ON_SHELF or USER_REMOVED") {
-            val (path, ds) = databaseBeforeV80()
+            val [path, ds] = databaseBeforeV80()
             ds.user("u1")
             ds.execute("INSERT INTO libraries (id, name, created_at, updated_at) VALUES ('lib', 'Library', 0, 0)")
             ds.execute(

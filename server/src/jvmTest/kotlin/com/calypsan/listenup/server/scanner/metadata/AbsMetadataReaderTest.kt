@@ -131,7 +131,7 @@ class AbsMetadataReaderTest :
                     "2010" to 2010,
                     "\"\"" to null,
                     "\"unknown\"" to null,
-                ).forEach { (raw, expected) ->
+                ).forEach { [raw, expected] ->
                     val md = readJson("""{"title":"Kept","publishedYear":$raw}""").shouldNotBeNull()
                     md.title shouldBe "Kept"
                     md.publishedYear shouldBe expected

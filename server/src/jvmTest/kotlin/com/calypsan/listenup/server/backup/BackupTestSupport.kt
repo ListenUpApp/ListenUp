@@ -68,7 +68,7 @@ fun backupTestFixture(
     val paths = BackupPaths(IoPath(resolvedHomeDir.toString()))
 
     if (withImages) {
-        SEEDED_IMAGES.forEach { (rel, bytes) ->
+        SEEDED_IMAGES.forEach { [rel, bytes] ->
             val file = IoPath(resolvedHomeDir.toString(), rel)
             file.parent?.let { SystemFileSystem.createDirectories(it) }
             SystemFileSystem.sink(file).buffered().use { it.write(bytes) }

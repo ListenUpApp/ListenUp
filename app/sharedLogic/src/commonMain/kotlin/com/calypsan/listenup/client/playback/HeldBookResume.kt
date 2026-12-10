@@ -58,7 +58,7 @@ internal class HeldBookResume(
      * a seek). A row that lands far from a paused playhead was written elsewhere and synced in: it is left newer.
      */
     suspend fun accountForOwnPositionWrites() {
-        combine(engineBound, savedPosition) { bound, row -> bound to row }.collect { (bound, row) ->
+        combine(engineBound, savedPosition) { bound, row -> bound to row }.collect { [bound, row] ->
             val own = ownPositionStamp
             ownPositionStamp =
                 when {

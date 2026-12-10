@@ -34,7 +34,7 @@ internal fun bookGridItems(
 ): List<BookGridItem> {
     if (letters.isEmpty()) return books.map(BookGridItem::BookItem)
     val headerBefore =
-        letters.withIndex().associate { (ordinal, section) ->
+        letters.withIndex().associate { [ordinal, section] ->
             section.firstIndex to BookGridItem.Header(section.letter.first(), ordinal)
         }
     return buildList {
@@ -93,7 +93,7 @@ internal fun <T> letteredRows(
     keyOf: (T) -> String,
 ): List<LetteredRow<T>> {
     val headerBefore =
-        letters.withIndex().associate { (ordinal, section) ->
+        letters.withIndex().associate { [ordinal, section] ->
             section.firstIndex to LetteredRow.Header(section.letter.first(), ordinal)
         }
     return buildList {

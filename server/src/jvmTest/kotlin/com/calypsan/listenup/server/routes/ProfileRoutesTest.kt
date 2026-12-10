@@ -54,7 +54,7 @@ class ProfileRoutesTest :
                     useIsolatedTestConfig(homeDir = homeDir.toString())
                     application { module() }
                     val client = createClient { install(ContentNegotiation) { json(contractJson) } }
-                    val (token, _) = setupRoot()
+                    val [token, _] = setupRoot()
 
                     // Ktor route parameter captures the decoded value; a traversal attempt must
                     // not return 200 with bytes — the ImageStore safeResolve rejects it with null
@@ -80,7 +80,7 @@ class ProfileRoutesTest :
                     useIsolatedTestConfig(homeDir = homeDir.toString())
                     application { module() }
                     val client = createClient { install(ContentNegotiation) { json(contractJson) } }
-                    val (token, _) = setupRoot()
+                    val [token, _] = setupRoot()
 
                     // A part whose declared Content-Length exceeds the 5 MiB cap — the handler
                     // should reject before buffering the bytes.
@@ -120,7 +120,7 @@ class ProfileRoutesTest :
                     application { module() }
                     val client = createClient { install(ContentNegotiation) { json(contractJson) } }
 
-                    val (token, userId) = setupRoot()
+                    val [token, userId] = setupRoot()
                     val beforeUpload = System.currentTimeMillis()
 
                     // Upload a valid PNG — expect 200 OK carrying the server avatar version.
@@ -197,7 +197,7 @@ class ProfileRoutesTest :
                     useIsolatedTestConfig(homeDir = homeDir.toString())
                     application { module() }
                     val client = createClient { install(ContentNegotiation) { json(contractJson) } }
-                    val (token, userId) = setupRoot()
+                    val [token, userId] = setupRoot()
 
                     client
                         .post("/api/v1/profile/avatar") {
@@ -239,7 +239,7 @@ class ProfileRoutesTest :
                     useIsolatedTestConfig(homeDir = homeDir.toString())
                     application { module() }
                     val client = createClient { install(ContentNegotiation) { json(contractJson) } }
-                    val (token, userId) = setupRoot()
+                    val [token, userId] = setupRoot()
                     val sql by application.inject<ListenUpDatabase>()
 
                     val response =
@@ -270,7 +270,7 @@ class ProfileRoutesTest :
                     useIsolatedTestConfig(homeDir = homeDir.toString())
                     application { module() }
                     val client = createClient { install(ContentNegotiation) { json(contractJson) } }
-                    val (token, userId) = setupRoot()
+                    val [token, userId] = setupRoot()
                     val sql by application.inject<ListenUpDatabase>()
                     client.post("/api/v1/profile/avatar") {
                         bearerAuth(token)
@@ -307,7 +307,7 @@ class ProfileRoutesTest :
                     useIsolatedTestConfig(homeDir = homeDir.toString())
                     application { module() }
                     val client = createClient { install(ContentNegotiation) { json(contractJson) } }
-                    val (token, userId) = setupRoot()
+                    val [token, userId] = setupRoot()
                     val sql by application.inject<ListenUpDatabase>()
 
                     // 64 KiB: past the 1 KiB frame cap. 6 MiB: past even the avatar file cap, so Ktor's own
@@ -337,7 +337,7 @@ class ProfileRoutesTest :
                     useIsolatedTestConfig(homeDir = homeDir.toString())
                     application { module() }
                     val client = createClient { install(ContentNegotiation) { json(contractJson) } }
-                    val (token, _) = setupRoot()
+                    val [token, _] = setupRoot()
                     val frameJson = """{"focusX":0.5,"focusY":0.3,"zoom":2.0}"""
 
                     val response =
@@ -377,7 +377,7 @@ class ProfileRoutesTest :
                     useIsolatedTestConfig(homeDir = homeDir.toString())
                     application { module() }
                     val client = createClient { install(ContentNegotiation) { json(contractJson) } }
-                    val (token, _) = setupRoot()
+                    val [token, _] = setupRoot()
 
                     client
                         .post("/api/v1/profile/avatar") {

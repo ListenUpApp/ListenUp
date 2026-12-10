@@ -237,7 +237,7 @@ private fun DragHandle(
     register: (ShelfControl, HTMLElement?) -> Unit,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
-    touch: AttrsScope<out HTMLElement>.() -> Unit,
+    touch: AttrsScope<HTMLElement>.() -> Unit,
 ) {
     Button(attrs = {
         classes("shelf-grip")
@@ -259,9 +259,7 @@ private fun DragHandle(
                     onMoveDown()
                 }
 
-                else -> {
-                    Unit
-                }
+                else -> {}
             }
         }
     }) {

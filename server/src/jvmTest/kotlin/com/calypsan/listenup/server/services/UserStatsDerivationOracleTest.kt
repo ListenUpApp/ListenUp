@@ -76,55 +76,58 @@ private fun SqlTestDatabases.seedHistory(
                     // a clock-skewed span that ends before it starts
                     else -> random.nextLong(1_000, 3 * HOUR_MS)
                 }
-            sql.listeningEventsQueries.insert(
-                id = "$user-e$i",
-                user_id = user,
-                book_id = "b${random.nextInt(12)}",
-                start_position_ms = 0,
-                end_position_ms = length,
-                started_at = ended - length,
-                ended_at = ended,
-                playback_speed = 1.0,
-                tz = "UTC",
-                device_label = null,
-                revision = 0,
-                created_at = 0,
-                updated_at = 0,
-                deleted_at = if (random.nextInt(8) == 0) ended else null,
-                client_op_id = null,
-            )
+            val _ =
+                sql.listeningEventsQueries.insert(
+                    id = "$user-e$i",
+                    user_id = user,
+                    book_id = "b${random.nextInt(12)}",
+                    start_position_ms = 0,
+                    end_position_ms = length,
+                    started_at = ended - length,
+                    ended_at = ended,
+                    playback_speed = 1.0,
+                    tz = "UTC",
+                    device_label = null,
+                    revision = 0,
+                    created_at = 0,
+                    updated_at = 0,
+                    deleted_at = if (random.nextInt(8) == 0) ended else null,
+                    client_op_id = null,
+                )
         }
         repeat(random.nextInt(0, 4)) { i ->
-            sql.bookReadsQueries.insert(
-                id = "$user-r$i",
-                user_id = user,
-                book_id = "b$i",
-                finished_at = centre + random.nextLong(-40 * DAY_MS, 3 * DAY_MS),
-                source = "test",
-                created_at = 0,
-            )
+            val _ =
+                sql.bookReadsQueries.insert(
+                    id = "$user-r$i",
+                    user_id = user,
+                    book_id = "b$i",
+                    finished_at = centre + random.nextLong(-40 * DAY_MS, 3 * DAY_MS),
+                    source = "test",
+                    created_at = 0,
+                )
         }
         repeat(random.nextInt(0, 4)) { i ->
-            sql.playbackPositionsQueries.insert(
-                id = "$user-p$i",
-                user_id = user,
-                book_id = "pb$i",
-                position_ms = 1_000,
-                last_played_at = centre + random.nextLong(-40 * DAY_MS, 3 * DAY_MS),
-                finished = 0,
-                playback_speed = 1.0,
-                volume_boost_db = 0.0,
-                measured_gain_db = null,
-                finished_at = null,
-                has_custom_speed = 0,
-                has_custom_boost = 0,
-                current_chapter_id = null,
-                revision = 0,
-                created_at = 0,
-                updated_at = 0,
-                deleted_at = null,
-                client_op_id = null,
-            )
+            val _ =
+                sql.playbackPositionsQueries.insert(
+                    id = "$user-p$i",
+                    user_id = user,
+                    book_id = "pb$i",
+                    position_ms = 1_000,
+                    last_played_at = centre + random.nextLong(-40 * DAY_MS, 3 * DAY_MS),
+                    finished = 0,
+                    playback_speed = 1.0,
+                    volume_boost_db = 0.0,
+                    measured_gain_db = null,
+                    finished_at = null,
+                    has_custom_speed = 0,
+                    has_custom_boost = 0,
+                    current_chapter_id = null,
+                    revision = 0,
+                    created_at = 0,
+                    updated_at = 0,
+                    deleted_at = null,
+                    client_op_id = null,
+                )
         }
     }
 }

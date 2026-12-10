@@ -581,7 +581,7 @@ class PendingOperationQueueTest :
             "NetworkUnavailable" to TransportError.NetworkUnavailable(),
             "Timeout" to TransportError.Timeout(),
             "AuthError" to AuthError.SessionExpired(),
-        ).forEach { (name, error) ->
+        ).forEach { [name, error] ->
             test("cancelUnsent withdraws an op parked by a pre-send $name, which never reached the server") {
                 runTest {
                     val db = createInMemoryTestDatabase()
@@ -607,7 +607,7 @@ class PendingOperationQueueTest :
             "a server-answered 5xx burn" to
                 PendingOperationSender { AppResult.Failure(TransportError.Server5xx(statusCode = 503)) },
             "a sender that throws" to PendingOperationSender { error("socket died mid-send") },
-        ).forEach { (name, sender) ->
+        ).forEach { [name, sender] ->
             test("cancelUnsent leaves an op alone after $name, since it may have landed") {
                 runTest {
                     val db = createInMemoryTestDatabase()

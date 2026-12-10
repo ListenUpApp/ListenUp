@@ -301,7 +301,7 @@ class LibraryWriteBrokerAdversarialTest :
                     ops = listOf(WriteOp.EnsureDir(dest.parent!!), WriteOp.MoveFile(source, dest)),
                 )
 
-                val (resultA, resultB) =
+                val [resultA, resultB] =
                     withContext(Dispatchers.Default) {
                         listOf(
                             async { broker.executeManifest(manifestFor("race-a", destA)) },

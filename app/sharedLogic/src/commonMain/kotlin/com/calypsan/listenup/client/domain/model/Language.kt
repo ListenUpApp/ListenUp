@@ -238,7 +238,7 @@ object Language {
         val remaining =
             codeToName
                 .filterKeys { it !in commonLanguages }
-                .map { (code, name) -> LanguageOption(code, name) }
+                .map { [code, name] -> LanguageOption(code, name) }
                 .sortedBy { it.name } // Sort alphabetically by name
         return common + remaining
     }

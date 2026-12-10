@@ -279,7 +279,7 @@ internal class UploadFinalizer(
             ops =
                 buildList {
                     dirs.sortedBy { it.toString().length }.forEach { add(WriteOp.EnsureDir(it)) }
-                    moves.forEach { (from, to) -> add(WriteOp.ImportFile(from = from, to = to, fromRoot = sessionDir)) }
+                    moves.forEach { [from, to] -> add(WriteOp.ImportFile(from = from, to = to, fromRoot = sessionDir)) }
                 },
         )
     }

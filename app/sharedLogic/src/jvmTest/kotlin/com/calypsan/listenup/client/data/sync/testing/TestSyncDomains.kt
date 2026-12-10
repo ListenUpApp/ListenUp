@@ -50,7 +50,7 @@ internal fun registerTestSyncDomains(
         )
     catalog.mirrored
         .filterNot { it.key.name in exclude }
-        .forEach { it.toHandler(transactionRunner, registry, inFlightOutbox) }
+        .forEach { val _ = it.toHandler(transactionRunner, registry, inFlightOutbox) }
     return catalog
 }
 

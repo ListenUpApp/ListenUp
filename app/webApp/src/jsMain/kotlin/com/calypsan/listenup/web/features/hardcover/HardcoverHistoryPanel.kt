@@ -35,10 +35,21 @@ internal fun HistoryCard(
     onShowNeedsMatch: () -> Unit,
 ) {
     when (history) {
-        is HardcoverHistory.Offer -> Panel { Offer(history.bookCount, onSend, onDismiss) }
-        is HardcoverHistory.Sending -> Panel { Sending(history.sentBooks, history.totalBooks) }
-        is HardcoverHistory.Done -> Panel { Done(history.sentBooks, history.needsMatchBooks, onDismiss, onShowNeedsMatch) }
-        HardcoverHistory.None, is HardcoverHistory.Available -> Unit
+        is HardcoverHistory.Offer -> {
+            Panel { Offer(history.bookCount, onSend, onDismiss) }
+        }
+
+        is HardcoverHistory.Sending -> {
+            Panel { Sending(history.sentBooks, history.totalBooks) }
+        }
+
+        is HardcoverHistory.Done -> {
+            Panel {
+                Done(history.sentBooks, history.needsMatchBooks, onDismiss, onShowNeedsMatch)
+            }
+        }
+
+        HardcoverHistory.None, is HardcoverHistory.Available -> {}
     }
 }
 
@@ -59,7 +70,9 @@ internal fun EarlierBooksRow(
         Span(attrs = { classes("hc-earlier-t") }) {
             Text("Send earlier books")
             Span(attrs = { classes("hc-earlier-d") }) {
-                Text(countedBooks(books, one = "1 finished before you connected") { "$it finished before you connected" })
+                Text(
+                    countedBooks(books, one = "1 finished before you connected") { "$it finished before you connected" },
+                )
             }
         }
         Button(
@@ -87,7 +100,9 @@ private fun Offer(
                 countedBooks(
                     books,
                     one = "You finished 1 book in ListenUp before connecting. Send it to Hardcover as read, $WHEN_YOU_READ",
-                ) { "You finished $it books in ListenUp before connecting. Send them to Hardcover as read, $WHEN_YOU_READ" },
+                ) {
+                    "You finished $it books in ListenUp before connecting. Send them to Hardcover as read, $WHEN_YOU_READ"
+                },
             )
         }
         Div(attrs = { classes("hc-history-acts") }) {

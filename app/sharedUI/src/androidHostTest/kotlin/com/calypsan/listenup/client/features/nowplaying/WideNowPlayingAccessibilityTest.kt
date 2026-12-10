@@ -121,12 +121,12 @@ class WideNowPlayingAccessibilityTest {
                 "title" to composeRule.onNodeWithText("The Way of Kings"),
                 "transport" to composeRule.onNodeWithContentDescription("Pause"),
                 "settings" to composeRule.onNodeWithContentDescription("Sleep timer", substring = true),
-            ).map { (name, node) -> name to ids.indexOf(node.fetchSemanticsNode().id) }
+            ).map { [name, node] -> name to ids.indexOf(node.fetchSemanticsNode().id) }
         val panel =
             listOf(
                 "panel heading" to composeRule.onNode(hasText("Chapters") and isHeading()),
                 "the panel's first row" to composeRule.onNodeWithTag(firstVisibleRowTag()),
-            ).map { (name, node) -> name to ids.indexOf(node.fetchSemanticsNode().id) }
+            ).map { [name, node] -> name to ids.indexOf(node.fetchSemanticsNode().id) }
 
         withClue("player $player, panel $panel, traversal $ids") {
             (player + panel).none { it.second < 0 } shouldBe true
@@ -161,8 +161,8 @@ class WideNowPlayingAccessibilityTest {
                     .fetchSemanticsNodes()
                     .firstOrNull()
                     ?.let { tag to it.boundsInRoot }
-            }.filter { (_, bounds) -> bounds.top >= panelTop && bounds.height > 0f }
-            .minBy { (_, bounds) -> bounds.top }
+            }.filter { [_, bounds] -> bounds.top >= panelTop && bounds.height > 0f }
+            .minBy { [_, bounds] -> bounds.top }
             .first
     }
 }

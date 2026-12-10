@@ -496,7 +496,7 @@ private fun VisibilitySectionGallery() {
                 BookVisibility.Restricted(listOf(CollectionRef("c4", "Drafts")), HiddenFrom.Everyone),
             "Visibility — stranded" to BookVisibility.Stranded,
         )
-    states.forEach { (label, visibility) ->
+    states.forEach { [label, visibility] ->
         GalleryLabel(label)
         BookVisibilitySection(
             visibility = visibility,

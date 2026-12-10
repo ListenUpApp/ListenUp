@@ -137,7 +137,7 @@ class SyncIndicatorViewModel(
             flow3 = pendingOperationRepository.observeFailedOperations(),
             flow4 = syncRepository.syncState,
             flow5 = combine(lastSyncedAtMs, manualSyncRefresh.state, ::Pair),
-        ) { visibleOps, inProgress, failedOps, pullSyncState, (lastSynced, refresh) ->
+        ) { visibleOps, inProgress, failedOps, pullSyncState, [lastSynced, refresh] ->
             val pendingCount =
                 visibleOps.count {
                     it.status == PendingOperationStatus.PENDING

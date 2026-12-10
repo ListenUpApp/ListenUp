@@ -94,7 +94,7 @@ class ContributorBooksViewModel(
             books
                 .mapNotNull { b -> b.seriesName?.let { b to it } }
                 .groupBy({ it.second }) { it.first }
-                .map { (seriesName, seriesBooks) ->
+                .map { [seriesName, seriesBooks] ->
                     SeriesGroup(
                         seriesName = seriesName,
                         books =

@@ -194,23 +194,24 @@ private fun ListenUpDatabase.listen(
     from: Long,
     to: Long,
 ) {
-    listeningEventsQueries.insert(
-        id = id,
-        user_id = userId,
-        book_id = bookId,
-        start_position_ms = 0L,
-        end_position_ms = 0L,
-        started_at = from * MINUTE,
-        ended_at = to * MINUTE,
-        playback_speed = 1.0,
-        tz = "UTC",
-        device_label = null,
-        revision = 1L,
-        created_at = 1L,
-        updated_at = 1L,
-        deleted_at = null,
-        client_op_id = null,
-    )
+    val _ =
+        listeningEventsQueries.insert(
+            id = id,
+            user_id = userId,
+            book_id = bookId,
+            start_position_ms = 0L,
+            end_position_ms = 0L,
+            started_at = from * MINUTE,
+            ended_at = to * MINUTE,
+            playback_speed = 1.0,
+            tz = "UTC",
+            device_label = null,
+            revision = 1L,
+            created_at = 1L,
+            updated_at = 1L,
+            deleted_at = null,
+            client_op_id = null,
+        )
 }
 
 private fun sitting(

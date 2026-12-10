@@ -227,6 +227,7 @@ class PlaybackProgressReporter(
      *
      * @return whether the book was marked finished
      */
+    @IgnorableReturnValue
     fun onBookFinished(
         bookId: BookId,
         positionMs: Long,

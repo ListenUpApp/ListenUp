@@ -186,7 +186,7 @@ class EditProfilePageTest :
                 "pedit-current-password" to "four",
                 "pedit-new-password" to "five",
                 "pedit-confirm-password" to "six",
-            ).forEach { (id, typed) ->
+            ).forEach { [id, typed] ->
                 val field = input(host, id)
                 field.value = typed
                 field.dispatchEvent(Event("input", EventInit(bubbles = true)))
@@ -349,7 +349,7 @@ class EditProfilePageTest :
             awaitFrame()
             buttonLabelled("Done").shouldNotBeNull().click()
 
-            val (_, type, frame) = picked.single()
+            val [_, type, frame] = picked.single()
             type shouldBe "image/png"
             frame.shouldNotBeNull().focusY shouldBeLessThan 0.5
         }

@@ -227,7 +227,7 @@ object SeedLibraryGenerator {
         val c = (1.0 - Math.abs(2.0 * l - 1.0)) * s
         val x = c * (1.0 - Math.abs(hDeg / 60.0 % 2.0 - 1.0))
         val m = l - c / 2.0
-        val (r1, g1, b1) =
+        val [r1, g1, b1] =
             when (hDeg / 60) {
                 0 -> Triple(c, x, 0.0)
                 1 -> Triple(x, c, 0.0)

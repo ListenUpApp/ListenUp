@@ -23,6 +23,7 @@ import com.calypsan.listenup.server.testing.makeBookAccessible
 import com.calypsan.listenup.server.testing.seedTestBook
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
 import com.calypsan.listenup.server.testing.seedTestUser
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import app.cash.sqldelight.db.SqlDriver
 import io.kotest.core.spec.style.FunSpec
@@ -117,17 +118,18 @@ class ShelfServiceUserShelvesTest :
                     driver = driver,
                 )
             kotlinx.coroutines.runBlocking {
-                collectionRepo.upsert(
-                    CollectionSyncPayload(
-                        id = collectionId,
-                        libraryId = "test-library",
-                        ownerId = collectionOwner,
-                        name = collectionId,
-                        isInbox = false,
-                        revision = 0L,
-                        updatedAt = 0L,
-                    ),
-                )
+                collectionRepo
+                    .upsert(
+                        CollectionSyncPayload(
+                            id = collectionId,
+                            libraryId = "test-library",
+                            ownerId = collectionOwner,
+                            name = collectionId,
+                            isInbox = false,
+                            revision = 0L,
+                            updatedAt = 0L,
+                        ),
+                    ).shouldSucceed()
                 collectionBookRepo.upsert(
                     CollectionBookSyncPayload(
                         id = "$collectionId:$bookId",

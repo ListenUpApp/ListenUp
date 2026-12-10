@@ -122,7 +122,8 @@ private fun Dimension.zoomed(zoom: Double?): Dimension =
  * Turns Coil's crossfade off for a framed photo. Coil's crossfade painter applies the image's content
  * scale itself and then the image applies it again: harmless for a plain crop, but for [FramedCrop] it
  * squares the zoom and centres instead of aligning, so a 2x frame drew at 4x around the wrong point.
- * An unframed photo keeps the loader's crossfade.
+ * An unframed photo keeps the loader's crossfade. Returns the builder, so it chains like Coil's own steps.
  */
+@IgnorableReturnValue
 fun ImageRequest.Builder.withoutCrossfadeWhenFramed(frame: ImageFrame?): ImageRequest.Builder =
     apply { if (frame != null) crossfade(false) }

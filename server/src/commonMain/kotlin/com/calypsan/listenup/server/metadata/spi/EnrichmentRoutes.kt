@@ -46,7 +46,7 @@ data class EnrichmentRoutes(
     fun providersFor(domain: MetadataDomain): Set<MetadataProviderId> =
         buildSet {
             addAll(domainOrder.getValue(domain))
-            fieldOverrides.forEach { (field, providers) -> if (field.domain == domain) addAll(providers) }
+            fieldOverrides.forEach { [field, providers] -> if (field.domain == domain) addAll(providers) }
         }
 
     /**
@@ -128,7 +128,7 @@ data class EnrichmentRoutes(
             }
 
             val fieldOverrides = DEFAULT_FIELD_OVERRIDES.toMutableMap()
-            parseClauses(routes).forEach { (key, providers) ->
+            parseClauses(routes).forEach { [key, providers] ->
                 val domain = MetadataDomain.fromToken(key)
                 if (domain != null) {
                     resolved[domain] = providers

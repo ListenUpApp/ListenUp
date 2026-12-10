@@ -38,15 +38,16 @@ class SyncRepositoryImplTest :
                 // Stand in for the import wizard's viewModelScope: a caller we cancel mid-catch-up.
                 val caller =
                     launch(UnconfinedTestDispatcher(testScheduler)) {
-                        refreshListeningHistoryDetached(
-                            scope = appScope,
-                            ensureStarted = { AppResult.Success(Unit) },
-                            recover = {
-                                recoveryStarted.complete(Unit)
-                                releaseRecovery.await()
-                                recoveryCompleted = true
-                            },
-                        )
+                        val _ =
+                            refreshListeningHistoryDetached(
+                                scope = appScope,
+                                ensureStarted = { AppResult.Success(Unit) },
+                                recover = {
+                                    recoveryStarted.complete(Unit)
+                                    releaseRecovery.await()
+                                    recoveryCompleted = true
+                                },
+                            )
                     }
 
                 recoveryStarted.await()

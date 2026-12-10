@@ -43,8 +43,8 @@ internal object LabelReviewer {
         }
         val suggestions =
             grouped.values
-                .filterNot { (label, _) -> identity.same(label, yours) }
-                .map { (label, providers) ->
+                .filterNot { [label, _] -> identity.same(label, yours) }
+                .map { [label, providers] ->
                     ReviewedLabel(
                         LabelSuggestion(label, providers.map { it.toMetadataSource() }.distinctBy { it.id }),
                         providers.toList(),

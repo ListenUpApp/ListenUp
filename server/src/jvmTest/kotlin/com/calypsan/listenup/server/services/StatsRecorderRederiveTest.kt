@@ -121,7 +121,7 @@ class StatsRecorderRederiveTest :
                         "d1" to day0Ms + dayMs,
                     )
                 runTest {
-                    for ((id, ms) in arrival) {
+                    for ([id, ms] in arrival) {
                         val e = eventAt("scr-$id", "book-1", endedAtMs = ms)
                         eventRepo.upsert(e, clientOpId = null, userId = "scr")
                         recorder.record(StatsEvent.ListeningSessionClosed(userId = "scr", span = e))

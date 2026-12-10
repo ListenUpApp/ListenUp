@@ -78,14 +78,14 @@ class RoutesTest :
                 "tag" to Routes.tag(id),
             )
 
-        built.forEach { (name, route) ->
+        built.forEach { [name, route] ->
             test("Routes.$name is a route the shell serves") {
                 route.isServed() shouldBe true
             }
         }
 
         test("a route read back from its own URL is still served") {
-            built.forEach { (name, route) ->
+            built.forEach { [name, route] ->
                 Route.parse(route.toUrl()).isServed() shouldBe true
             }
         }

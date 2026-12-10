@@ -87,7 +87,7 @@ class BookServiceImplUpdateTest :
                 val db = this
                 sql.seedTestLibraryAndFolder()
                 sql.seedTestUser("m1", UserRoleColumn.MEMBER, canEdit = false)
-                val (service, _) = bookServiceFor(db, "m1", UserRole.MEMBER)
+                val [service, _] = bookServiceFor(db, "m1", UserRole.MEMBER)
                 runTest {
                     service
                         .updateBook(BookId("b1"), BookUpdate(title = "Nope"))
@@ -103,7 +103,7 @@ class BookServiceImplUpdateTest :
                 val db = this
                 sql.seedTestLibraryAndFolder()
                 sql.seedTestUser("a1", UserRoleColumn.ADMIN, canEdit = false)
-                val (service, repo) = bookServiceFor(db, "a1", UserRole.ADMIN)
+                val [service, repo] = bookServiceFor(db, "a1", UserRole.ADMIN)
                 runTest {
                     repo.upsert(bookFixture(id = "b1", title = "The Way of Kings"))
 
@@ -120,7 +120,7 @@ class BookServiceImplUpdateTest :
                 val db = this
                 sql.seedTestLibraryAndFolder()
                 sql.seedTestUser("m2", UserRoleColumn.MEMBER, canEdit = true)
-                val (service, repo) = bookServiceFor(db, "m2", UserRole.MEMBER)
+                val [service, repo] = bookServiceFor(db, "m2", UserRole.MEMBER)
                 runTest {
                     repo.upsert(bookFixture(id = "b1", title = "The Way of Kings"))
                     // canEdit is only half the gate: the member must also be able to see the book.
@@ -139,7 +139,7 @@ class BookServiceImplUpdateTest :
                 val db = this
                 sql.seedTestLibraryAndFolder()
                 sql.seedTestUser("m3", UserRoleColumn.MEMBER, canEdit = false)
-                val (service, repo) = bookServiceFor(db, "m3", UserRole.MEMBER)
+                val [service, repo] = bookServiceFor(db, "m3", UserRole.MEMBER)
                 runTest {
                     repo.upsert(bookFixture(id = "b1", title = "The Way of Kings"))
 
@@ -157,7 +157,7 @@ class BookServiceImplUpdateTest :
                 val db = this
                 sql.seedTestLibraryAndFolder()
                 sql.seedTestUser("a2", UserRoleColumn.ADMIN, canEdit = false)
-                val (service, repo) = bookServiceFor(db, "a2", UserRole.ADMIN)
+                val [service, repo] = bookServiceFor(db, "a2", UserRole.ADMIN)
                 runTest {
                     repo.upsert(
                         bookFixture(id = "b1", title = "The Way of Kings")
@@ -278,7 +278,7 @@ class BookServiceImplUpdateTest :
             withSqlDatabase {
                 val db = this
                 sql.seedTestLibraryAndFolder()
-                val (service, repo) = bookServiceFor(db, "admin", UserRole.ROOT)
+                val [service, repo] = bookServiceFor(db, "admin", UserRole.ROOT)
                 runTest {
                     repo.upsert(bookFixture(id = "b1", title = "The Way of Kings"))
                     val newAddedAt = 1_500_000_000_000L
@@ -296,7 +296,7 @@ class BookServiceImplUpdateTest :
             withSqlDatabase {
                 val db = this
                 sql.seedTestLibraryAndFolder()
-                val (service, repo) = bookServiceFor(db, "admin", UserRole.ROOT)
+                val [service, repo] = bookServiceFor(db, "admin", UserRole.ROOT)
                 runTest {
                     repo.upsert(bookFixture(id = "b1", title = "The Way of Kings"))
                     val original = repo.findById(BookId("b1"))?.createdAt
@@ -316,7 +316,7 @@ class BookServiceImplUpdateTest :
             withSqlDatabase {
                 val db = this
                 sql.seedTestLibraryAndFolder()
-                val (service, repo) = bookServiceFor(db, "admin", UserRole.ROOT)
+                val [service, repo] = bookServiceFor(db, "admin", UserRole.ROOT)
                 runTest {
                     repo.upsert(bookFixture(id = "b1", title = "The Way of Kings"))
                     val editedAddedAt = 1_500_000_000_000L
@@ -378,7 +378,7 @@ class BookServiceImplUpdateTest :
                 val db = this
                 sql.seedTestLibraryAndFolder()
                 sql.seedTestUser("a1", UserRoleColumn.ADMIN)
-                val (service, repo) = bookServiceFor(db, "a1", UserRole.ADMIN)
+                val [service, repo] = bookServiceFor(db, "a1", UserRole.ADMIN)
                 runTest {
                     repo.upsert(bookFixture(id = "b1", title = "Project Hail Mary"))
 

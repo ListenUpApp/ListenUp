@@ -423,30 +423,31 @@ private fun ListenUpDatabase.seedGenre(
     path: String,
     deletedAt: Long? = null,
 ) {
-    genresQueries.insert(
-        id = id,
-        name = name,
-        slug = slug,
-        path = path,
-        parent_id = null,
-        depth = 0,
-        sort_order = 0,
-        color = null,
-        description = null,
-        revision = 0L,
-        created_at = 0L,
-        updated_at = 0L,
-        deleted_at = deletedAt,
-        client_op_id = null,
-    )
+    val _ =
+        genresQueries.insert(
+            id = id,
+            name = name,
+            slug = slug,
+            path = path,
+            parent_id = null,
+            depth = 0,
+            sort_order = 0,
+            color = null,
+            description = null,
+            revision = 0L,
+            created_at = 0L,
+            updated_at = 0L,
+            deleted_at = deletedAt,
+            client_op_id = null,
+        )
 }
 
 private fun ListenUpDatabase.seedAlias(
     rawString: String,
     genreId: String,
 ) {
-    genreAliasesQueries.deleteByRawString(rawString)
-    genreAliasesQueries.insert(raw_string = rawString, genre_id = genreId)
+    val _ = genreAliasesQueries.deleteByRawString(rawString)
+    val _ = genreAliasesQueries.insert(raw_string = rawString, genre_id = genreId)
 }
 
 private fun analyzedFixture(

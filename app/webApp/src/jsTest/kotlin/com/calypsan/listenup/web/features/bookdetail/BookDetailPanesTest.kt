@@ -216,7 +216,7 @@ class BookDetailPanesTest :
         }
 
         test("the book is one page: no tabs, and the chapters and the files a link away") {
-            val (host, router) = mountAt("/book/42")
+            val [host, router] = mountAt("/book/42")
 
             try {
                 host.querySelectorAll(".tab").length shouldBe 0
@@ -229,7 +229,7 @@ class BookDetailPanesTest :
         }
 
         test("the files pane lists every file with the numbers an operator came to check") {
-            val (host, router) = mountAt("/book/42/files")
+            val [host, router] = mountAt("/book/42/files")
 
             try {
                 host.querySelectorAll(".bd-main .tbl tbody tr").length shouldBe 3
@@ -242,7 +242,7 @@ class BookDetailPanesTest :
         }
 
         test("the files rail reports the audio specs the primary file carries") {
-            val (host, router) = mountAt("/book/42/files")
+            val [host, router] = mountAt("/book/42/files")
 
             try {
                 val rail = (host.querySelector(".bd-side") as HTMLElement).textContent.orEmpty()
@@ -254,7 +254,7 @@ class BookDetailPanesTest :
         }
 
         test("a book whose files never got scanned says so rather than drawing an empty table") {
-            val (host, router) =
+            val [host, router] =
                 mountAt("/book/42/files", fixedBookDetail(readyBook(audioFiles = emptyList())))
 
             try {
@@ -268,7 +268,7 @@ class BookDetailPanesTest :
         }
 
         test("the files page holds the documents as well as the audio") {
-            val (host, router) =
+            val [host, router] =
                 mountAt("/book/42/files", fixedBookDetail(readyBook(), documents = sampleDocuments()))
 
             try {
@@ -283,7 +283,7 @@ class BookDetailPanesTest :
             // ⛔ The silence this ends. Web's library reads from OPFS, so a book page renders
             // perfectly while the server is gone — nothing looks wrong until Play fails with no
             // explanation. `showServerWarning` has carried the fact all along; web drew nothing.
-            val (host, router) =
+            val [host, router] =
                 mountAt("/book/42", fixedBookDetail(offlineBook()))
 
             try {
@@ -300,7 +300,7 @@ class BookDetailPanesTest :
 
         test("Retry asks the server again") {
             var retried = 0
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/book/42",
                     fixedBookDetail(offlineBook(), onRetryConnection = { retried++ }),
@@ -316,7 +316,7 @@ class BookDetailPanesTest :
         }
 
         test("a reachable server draws no banner at all") {
-            val (host, router) = mountAt("/book/42")
+            val [host, router] = mountAt("/book/42")
 
             try {
                 host.querySelector(".bd-offline") shouldBe null
@@ -328,7 +328,7 @@ class BookDetailPanesTest :
         test("the documents pane lists what shipped beside the audio") {
             // ⛔ The gap this closes. `BookDetailViewModel.documents` has always existed and web
             // read it nowhere, so a PDF the server had found was invisible in the browser.
-            val (host, router) =
+            val [host, router] =
                 mountAt("/book/42/files", fixedBookDetail(readyBook(), documents = sampleDocuments()))
 
             try {
@@ -346,7 +346,7 @@ class BookDetailPanesTest :
         }
 
         test("a PDF is opened in a tab and everything else is handed over") {
-            val (host, router) =
+            val [host, router] =
                 mountAt("/book/42/files", fixedBookDetail(readyBook(), documents = sampleDocuments()))
 
             try {
@@ -376,7 +376,7 @@ class BookDetailPanesTest :
         }
 
         test("a book with no documents draws no documents panel at all") {
-            val (host, router) = mountAt("/book/42/files")
+            val [host, router] = mountAt("/book/42/files")
 
             try {
                 (host.querySelector(".doc-open") == null) shouldBe true
@@ -392,7 +392,7 @@ class BookDetailPanesTest :
             // ⛔ This is why the empty-audio branch is not an early return. A book the scanner has
             // found a PDF for but no audio is exactly when someone opens this tab to ask what the
             // server actually has.
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/book/42/files",
                     fixedBookDetail(readyBook(audioFiles = emptyList()), documents = sampleDocuments()),
@@ -408,7 +408,7 @@ class BookDetailPanesTest :
         }
 
         test("a missing book offers the way back rather than only naming the problem") {
-            val (host, router) =
+            val [host, router] =
                 mountAt("/book/99", fixedBookDetail(BookDetailUiState.Error(BookError.NotFound())))
 
             try {
@@ -423,7 +423,7 @@ class BookDetailPanesTest :
         }
 
         test("the way back out of a missing book actually goes to the library") {
-            val (host, router) =
+            val [host, router] =
                 mountAt("/book/99", fixedBookDetail(BookDetailUiState.Error(BookError.NotFound())))
 
             try {
@@ -442,7 +442,7 @@ class BookDetailPanesTest :
         }
 
         test("no control is offered for a capability this client doesn't have") {
-            val (host, router) = mountAt("/book/42")
+            val [host, router] = mountAt("/book/42")
 
             try {
                 val page = (host.querySelector(".bd") as HTMLElement).textContent.orEmpty()

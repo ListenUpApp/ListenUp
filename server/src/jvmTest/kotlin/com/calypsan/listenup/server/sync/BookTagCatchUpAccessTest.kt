@@ -14,6 +14,7 @@ import com.calypsan.listenup.server.testing.SqlTestDatabases
 import com.calypsan.listenup.server.testing.seedTestBook
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
 import com.calypsan.listenup.server.testing.seedTestUser
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldNotContain
@@ -59,16 +60,16 @@ class BookTagCatchUpAccessTest :
         }
 
         suspend fun JunctionFixture.seed() {
-            tagRepo.upsert(Tag(id = "t-noir", name = "noir", slug = "noir", revision = 0L, updatedAt = 0L))
+            tagRepo.upsert(Tag(id = "t-noir", name = "noir", slug = "noir", revision = 0L, updatedAt = 0L)).shouldSucceed()
             // Visible control.
-            collectionRepo.upsert(col("all-books", owner = "system"))
-            collectionBookRepo.upsert(member("all-books", "public-book"))
-            grantRepo.upsert(readGrant("g-member", "all-books", "member"))
+            collectionRepo.upsert(col("all-books", owner = "system")).shouldSucceed()
+            collectionBookRepo.upsert(member("all-books", "public-book")).shouldSucceed()
+            grantRepo.upsert(readGrant("g-member", "all-books", "member")).shouldSucceed()
             // Hidden: a stranger's private collection.
-            collectionRepo.upsert(col("stranger-col", owner = "stranger"))
-            collectionBookRepo.upsert(member("stranger-col", "private-book"))
-            bookTagRepo.upsert(junction("bt-public", "public-book", "t-noir"))
-            bookTagRepo.upsert(junction("bt-private", "private-book", "t-noir"))
+            collectionRepo.upsert(col("stranger-col", owner = "stranger")).shouldSucceed()
+            collectionBookRepo.upsert(member("stranger-col", "private-book")).shouldSucceed()
+            bookTagRepo.upsert(junction("bt-public", "public-book", "t-noir")).shouldSucceed()
+            bookTagRepo.upsert(junction("bt-private", "private-book", "t-noir")).shouldSucceed()
         }
 
         test("a member's catch-up page omits the junction of a book they cannot see") {

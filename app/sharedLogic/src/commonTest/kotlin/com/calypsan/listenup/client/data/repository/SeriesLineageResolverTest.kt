@@ -38,7 +38,7 @@ class SeriesLineageResolverTest :
             coverPath = null,
             addedAt = Timestamp(0),
             updatedAt = Timestamp(0),
-            series = memberships.map { (seriesId, sequence) -> BookSeries(seriesId, seriesId, sequence) },
+            series = memberships.map { [seriesId, sequence] -> BookSeries(seriesId, seriesId, sequence) },
         )
 
         val all =

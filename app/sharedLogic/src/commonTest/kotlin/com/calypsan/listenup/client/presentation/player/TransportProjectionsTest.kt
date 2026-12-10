@@ -106,7 +106,7 @@ class PlaybackSpeedVocabularyTest :
         }
 
         test("two different rungs are never the same rate") {
-            PlaybackPresets.SPEEDS.zipWithNext().forEach { (lower, upper) ->
+            PlaybackPresets.SPEEDS.zipWithNext().forEach { [lower, upper] ->
                 isSamePlaybackSpeed(lower, upper) shouldBe false
             }
         }

@@ -24,6 +24,7 @@ kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_21)
         freeCompilerArgs.addAll(LISTENUP_FREE_COMPILER_ARGS)
+        allWarningsAsErrors.set(true)
     }
 }
 

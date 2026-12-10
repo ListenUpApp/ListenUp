@@ -125,7 +125,7 @@ class BackupRpcE2ETest :
 
         test("client repository drives backup list/create/delete through the real RPC route") {
             val homeDir = Files.createTempDirectory("backup-rpc-e2e-")
-            val (backupService, handle) = buildBackupService(homeDir)
+            val [backupService, handle] = buildBackupService(homeDir)
 
             try {
                 testApplication {
@@ -200,7 +200,7 @@ class BackupRpcE2ETest :
 
         test("client repository restoreBackup reaches the service and returns a domain-typed result") {
             val homeDir = Files.createTempDirectory("backup-rpc-e2e-restore-")
-            val (backupService, handle) = buildBackupService(homeDir)
+            val [backupService, handle] = buildBackupService(homeDir)
 
             try {
                 testApplication {

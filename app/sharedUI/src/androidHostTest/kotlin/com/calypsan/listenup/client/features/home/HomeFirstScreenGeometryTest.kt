@@ -23,8 +23,7 @@ import org.robolectric.annotation.GraphicsMode
  * arrival. Robolectric reports no system bars, so the status bar is a 24dp top inset here, as on a Pixel.
  */
 @Config(qualifiers = "w412dp-h915dp")
-// Native graphics: legacy text shaping inflates every line, which is not the geometry K1/K2 pin.
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@GraphicsMode(GraphicsMode.Mode.NATIVE) // Native graphics: legacy text shaping inflates every line, which is not the geometry K1/K2 pin.
 @RunWith(RobolectricTestRunner::class)
 class HomeFirstScreenGeometryTest {
     @get:Rule

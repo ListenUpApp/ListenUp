@@ -12,6 +12,7 @@ import com.calypsan.listenup.server.services.SeriesRepository
 import com.calypsan.listenup.server.sync.ChangeBus
 import com.calypsan.listenup.server.sync.SyncRegistry
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldBeNull
@@ -96,16 +97,17 @@ class AudioFileLocatorTest :
                             genreRepository = GenreRepository(sql, bus, registry),
                         )
                     runTest {
-                        repo.upsert(
-                            locatorFixture(
-                                bookId = "b1",
-                                fileId = "af1",
-                                rootRelPath = "Author/Book",
-                                filename = "01.m4b",
-                                format = "m4b",
-                                size = 1L,
-                            ),
-                        )
+                        repo
+                            .upsert(
+                                locatorFixture(
+                                    bookId = "b1",
+                                    fileId = "af1",
+                                    rootRelPath = "Author/Book",
+                                    filename = "01.m4b",
+                                    format = "m4b",
+                                    size = 1L,
+                                ),
+                            ).shouldSucceed()
                         located = AudioFileLocator(sql).locate("b1", "af1")
                     }
                 }

@@ -29,12 +29,12 @@ class AdoptServerUseCaseTest :
                 mock<ServerConfig> {
                     everySuspend { getConnectedServerId() } calls { connectedId }
                     everySuspend { getLibraryServerId() } calls { libraryServerId }
-                    everySuspend { setServerUrl(any()) } calls { (url: ServerUrl) -> events += "url:${url.value}" }
-                    everySuspend { setConnectedServerId(any()) } calls { (id: String?) ->
+                    everySuspend { setServerUrl(any()) } calls { [url: ServerUrl] -> events += "url:${url.value}" }
+                    everySuspend { setConnectedServerId(any()) } calls { [id: String?] ->
                         connectedId = id
                         events += "id:${id ?: "null"}"
                     }
-                    everySuspend { setLibraryServerId(any()) } calls { (id: String) -> libraryServerId = id }
+                    everySuspend { setLibraryServerId(any()) } calls { [id: String] -> libraryServerId = id }
                 }
             val adopt = AdoptServerUseCase(config, localSignOut = { events += "sign-out" })
         }

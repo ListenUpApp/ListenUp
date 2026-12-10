@@ -55,7 +55,7 @@ internal class ConnectionHealthReachability(
         firehoseConnected
             .distinctUntilChanged()
             .withIndex()
-            .filter { (index, connected) -> connected && index > 0 }
+            .filter { [index, connected] -> connected && index > 0 }
             .map { }
 
     override suspend fun retry() = reconnect()

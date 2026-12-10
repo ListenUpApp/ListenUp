@@ -96,7 +96,7 @@ class PublicAuthMethodsAreBucketedRule :
         test("every exemption names a method its public contract still declares") {
             val production = serverAndContractProductionScope()
             val stale =
-                exempt.flatMap { (service, methods) ->
+                exempt.flatMap { [service, methods] ->
                     val declared =
                         production
                             .interfaces()

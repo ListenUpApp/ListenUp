@@ -212,7 +212,7 @@ class BookDetailTest :
         }
 
         test("a book deep link renders the detail page with Library active") {
-            val (host, router) = mountAt("/book/42")
+            val [host, router] = mountAt("/book/42")
 
             try {
                 (host.querySelector(".bd") != null) shouldBe true
@@ -225,7 +225,7 @@ class BookDetailTest :
         }
 
         test("there are no tabs: the page is one page") {
-            val (host, router) = mountAt("/book/42")
+            val [host, router] = mountAt("/book/42")
 
             try {
                 awaitFrame()
@@ -237,7 +237,7 @@ class BookDetailTest :
         }
 
         test("an old ?tab=chapters link lands on the chapter map, keeping the selection") {
-            val (host, router) = mountAt("/book/42?tab=chapters&sel=9,10")
+            val [host, router] = mountAt("/book/42?tab=chapters&sel=9,10")
 
             try {
                 awaitFrame()
@@ -252,7 +252,7 @@ class BookDetailTest :
         }
 
         test("an old ?tab=files link lands on the files view") {
-            val (host, router) = mountAt("/book/42?tab=files")
+            val [host, router] = mountAt("/book/42?tab=files")
 
             try {
                 awaitFrame()
@@ -265,7 +265,7 @@ class BookDetailTest :
         }
 
         test("?tab=overview just drops the parameter") {
-            val (_, router) = mountAt("/book/42?tab=overview")
+            val [_, router] = mountAt("/book/42?tab=overview")
 
             try {
                 awaitFrame()
@@ -278,7 +278,7 @@ class BookDetailTest :
 
         test("the redirect replaces history rather than adding to it") {
             val before = window.history.length
-            val (_, router) = mountAt("/book/42?tab=chapters")
+            val [_, router] = mountAt("/book/42?tab=chapters")
 
             try {
                 awaitFrame()
@@ -290,7 +290,7 @@ class BookDetailTest :
         }
 
         test("the Chapters header links to the chapter map, for every user") {
-            val (host, router) = mountAt("/book/42", fixedBookDetail(readyBook(canEditMetadata = false)))
+            val [host, router] = mountAt("/book/42", fixedBookDetail(readyBook(canEditMetadata = false)))
 
             try {
                 awaitFrame()
@@ -305,7 +305,7 @@ class BookDetailTest :
         }
 
         test("the files view is reachable from Details") {
-            val (host, router) = mountAt("/book/42")
+            val [host, router] = mountAt("/book/42")
 
             try {
                 awaitFrame()
@@ -318,7 +318,7 @@ class BookDetailTest :
         }
 
         test("the chapter map's breadcrumb leads back to the book") {
-            val (host, router) = mountAt("/book/42/map")
+            val [host, router] = mountAt("/book/42/map")
 
             try {
                 awaitFrame()
@@ -331,7 +331,7 @@ class BookDetailTest :
         }
 
         test("the breadcrumb returns to the library") {
-            val (host, router) = mountAt("/book/42")
+            val [host, router] = mountAt("/book/42")
 
             try {
                 (host.querySelector(".crumb a") as HTMLElement).click()
@@ -346,7 +346,7 @@ class BookDetailTest :
 
         test("the page asks the store for the book named in the URL") {
             var asked: String? = null
-            val (_, router) =
+            val [_, router] =
                 mountAt("/book/the-institute") { bookId ->
                     asked = bookId
                     fixedBookDetail(readyBook())(bookId)
@@ -362,7 +362,7 @@ class BookDetailTest :
         test("a book the store doesn't have says so, and still offers the way back") {
             // The honest state for this client today: no sync exists yet, so a deep link into an
             // empty browser store lands here. It must not look like a broken page.
-            val (host, router) =
+            val [host, router] =
                 mountAt("/book/42", fixedBookDetail(BookDetailUiState.Error(BookError.NotFound())))
 
             try {
@@ -377,7 +377,7 @@ class BookDetailTest :
         }
 
         test("a book still loading holds its heading's place instead of showing an empty shell") {
-            val (host, router) = mountAt("/book/42", fixedBookDetail(BookDetailUiState.Loading))
+            val [host, router] = mountAt("/book/42", fixedBookDetail(BookDetailUiState.Loading))
 
             try {
                 // The H1 is there from the first frame — named for a screen reader, drawn as a bar.
@@ -390,7 +390,7 @@ class BookDetailTest :
         }
 
         test("the header renders the book the store returned") {
-            val (host, router) = mountAt("/book/42")
+            val [host, router] = mountAt("/book/42")
 
             try {
                 (host.querySelector(".page-t") as HTMLElement).textContent shouldBe "The Institute"
@@ -403,7 +403,7 @@ class BookDetailTest :
         }
 
         test("a book with no chapter marks says so rather than drawing an empty table") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/book/42/map",
                     fixedBookDetail(readyBook(chapters = emptyList())),
@@ -421,7 +421,7 @@ class BookDetailTest :
         }
 
         test("the overview pane lays out the book's details") {
-            val (host, router) = mountAt("/book/42")
+            val [host, router] = mountAt("/book/42")
 
             try {
                 host.querySelectorAll(".bd .meta-r").length shouldBeGreaterThanOrEqual 4

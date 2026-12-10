@@ -180,7 +180,7 @@ class LibraryWriteBroker(
         manifest: WriteManifest,
         doneFlags: List<Boolean>,
     ): AppResult<Unit> {
-        for ((index, op) in manifest.ops.withIndex()) {
+        for ([index, op] in manifest.ops.withIndex()) {
             if (doneFlags[index]) continue
             val result = applyOp(op)
             if (result is AppResult.Failure) return result
@@ -199,7 +199,7 @@ class LibraryWriteBroker(
         // Ops built on rename(2)/unlink(2) act on a final symbolic link itself, never its target, so
         // they judge it where it sits (InPlace) — as does DeleteDirIfEmpty, which leaves a link
         // alone. EnsureDir and DeleteDir act through it, so they judge it where it points (Follow).
-        val (finalLink, touched) =
+        val [finalLink, touched] =
             when (op) {
                 is WriteOp.EnsureDir -> FinalLink.Follow to listOf(op.dir)
 

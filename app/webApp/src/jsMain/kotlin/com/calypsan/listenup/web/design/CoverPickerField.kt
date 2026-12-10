@@ -117,7 +117,7 @@ fun CoverPickerField(
                 onDispose { fileInput = null }
             }
             onChange { event ->
-                val element = event.target as HTMLInputElement
+                val element = event.target
                 element.files?.item(0)?.let { file -> pickImage(scope, file, onPicked) }
                 // Re-picking the same file must fire change again next time.
                 element.value = ""

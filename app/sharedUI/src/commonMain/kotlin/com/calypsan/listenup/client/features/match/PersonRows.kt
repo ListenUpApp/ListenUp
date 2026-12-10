@@ -68,12 +68,18 @@ internal fun LazyListScope.personGroups(
     }
     listOf("strong" to results.strong, "maybe" to results.maybe)
         .filter { it.second.isNotEmpty() }
-        .forEach { (key, people) ->
+        .forEach { [key, people] ->
             item(key = key, contentType = "person-group") {
                 SectionGroup(
                     label =
                         stringResource(
-                            if (people.first().tier == MatchTier.STRONG) Res.string.match_strong_match else Res.string.match_maybe,
+                            if (people.first().tier ==
+                                MatchTier.STRONG
+                            ) {
+                                Res.string.match_strong_match
+                            } else {
+                                Res.string.match_maybe
+                            },
                         ),
                 ) {
                     people.forEach { person ->
@@ -154,7 +160,11 @@ private fun PersonRow(
                     )
                 }
                 Text(
-                    text = person.foundIn.map { it.label }.distinct().joinToString(DOT),
+                    text =
+                        person.foundIn
+                            .map { it.label }
+                            .distinct()
+                            .joinToString(DOT),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

@@ -31,7 +31,7 @@ internal actual val platformStorageModule: Module =
             CommonImageStorage(
                 storagePaths = get(),
                 // Images are one download from the server; keep them out of the user's backups.
-                markServerRecoverable = { directory -> excludeFromBackup(directory.toString()) },
+                markServerRecoverable = { directory -> val _ = excludeFromBackup(directory.toString()) },
             )
         }
 

@@ -52,7 +52,7 @@ class BookRepositoryCoverPathTest :
                     withCoverStore { coverStore, homeDir ->
                         val repo = makeBookRepo(db, coverStore, homeDir)
                         runTest {
-                            val (bookId, storedPath) = seedManagedCover(repo, db, case.source)
+                            val [bookId, storedPath] = seedManagedCover(repo, db, case.source)
 
                             // The exact operation series/genre/contributor merges perform on every
                             // affected book: read the current aggregate back and upsert it unchanged.
@@ -78,9 +78,9 @@ class BookRepositoryCoverPathTest :
                     val db = this
                     sql.seedTestLibraryAndFolder()
                     withCoverStore { coverStore, homeDir ->
-                        val (service, repo) = makeBookServiceAndRepo(db, coverStore, homeDir)
+                        val [service, repo] = makeBookServiceAndRepo(db, coverStore, homeDir)
                         runTest {
-                            val (bookId, storedPath) = seedManagedCover(repo, db, case.source)
+                            val [bookId, storedPath] = seedManagedCover(repo, db, case.source)
 
                             service
                                 .updateBook(bookId, BookUpdate(title = "Edited Title"))

@@ -270,7 +270,8 @@ class BookMatchViewModel internal constructor(
 
     private fun toFindState(
         params: BookSearchParams,
-        core: MatchCoreState<BookCandidateKey, CandidateUi, BookFindLoaded, RegionContext?, BookMatchReview, ReviewChoices>,
+        core:
+            MatchCoreState<BookCandidateKey, CandidateUi, BookFindLoaded, RegionContext?, BookMatchReview, ReviewChoices>,
         copy: YourCopyUi?,
     ): FindUiState {
         val displayedQuery = params.query ?: copy?.title.orEmpty()
@@ -333,7 +334,8 @@ class BookMatchViewModel internal constructor(
         )
 
     private fun toReviewState(
-        core: MatchCoreState<BookCandidateKey, CandidateUi, BookFindLoaded, RegionContext?, BookMatchReview, ReviewChoices>,
+        core:
+            MatchCoreState<BookCandidateKey, CandidateUi, BookFindLoaded, RegionContext?, BookMatchReview, ReviewChoices>,
         copy: YourCopyUi?,
     ): ReviewUiState =
         when (val review = core.review) {

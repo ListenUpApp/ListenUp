@@ -188,7 +188,7 @@ class ReadingOrderBookRepository(
             arrangement(live.map { it.bookId }).forEachIndexed { position, bookId ->
                 val member = byBook[bookId] ?: return@forEachIndexed
                 if (member.position == position) return@forEachIndexed
-                val (_, event) = upsertEventInOpenTransaction(member.copy(position = position), suppressed)
+                val [_, event] = upsertEventInOpenTransaction(member.copy(position = position), suppressed)
                 if (!suppressed) captureAfterCommit(capture, event)
             }
         }

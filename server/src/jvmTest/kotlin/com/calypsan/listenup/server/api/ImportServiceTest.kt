@@ -97,7 +97,7 @@ class ImportServiceTest :
         test("confirmMapping with two ABS users mapped to one ListenUp user fails MappingInvalid") {
             withSqlDatabase {
                 runTest {
-                    val (service, importId, _) = stageService(this@withSqlDatabase, principal = rootPrincipal())
+                    val (service, importId) = stageService(this@withSqlDatabase, principal = rootPrincipal())
                     service.analyze(importId)
 
                     val confirm =
@@ -118,7 +118,7 @@ class ImportServiceTest :
         test("confirmMapping on an unknown import returns ImportNotFound") {
             withSqlDatabase {
                 runTest {
-                    val (service, _, _) = stageService(this@withSqlDatabase, principal = rootPrincipal())
+                    val (service) = stageService(this@withSqlDatabase, principal = rootPrincipal())
                     val confirm =
                         service.confirmMapping(
                             ImportId("does-not-exist"),
@@ -133,7 +133,7 @@ class ImportServiceTest :
         test("apply on an unknown import returns ImportNotFound") {
             withSqlDatabase {
                 runTest {
-                    val (service, _, _) = stageService(this@withSqlDatabase, principal = rootPrincipal())
+                    val (service) = stageService(this@withSqlDatabase, principal = rootPrincipal())
                     val applied = service.apply(ImportId("does-not-exist"))
                     (applied as AppResult.Failure).error.shouldBeInstanceOf<ImportError.ImportNotFound>()
                 }
@@ -143,7 +143,7 @@ class ImportServiceTest :
         test("every method is denied for a non-admin caller") {
             withSqlDatabase {
                 runTest {
-                    val (service, importId, _) = stageService(this@withSqlDatabase, principal = memberPrincipal())
+                    val (service, importId) = stageService(this@withSqlDatabase, principal = memberPrincipal())
 
                     service.analyze(importId).denied()
                     service.confirmMapping(importId, emptyMap(), emptyMap()).denied()
@@ -157,7 +157,7 @@ class ImportServiceTest :
         test("observeProgress emits nothing for a non-admin caller") {
             withSqlDatabase {
                 runTest {
-                    val (service, importId, _) = stageService(this@withSqlDatabase, principal = memberPrincipal())
+                    val (service, importId) = stageService(this@withSqlDatabase, principal = memberPrincipal())
                     service.observeProgress(importId).toList() shouldHaveSize 0
                 }
             }
@@ -271,70 +271,72 @@ private suspend fun seedLibraryUser(dbs: SqlTestDatabases): LibraryId {
 /** Seeds two ListenUp books matching the synthetic ABS items (kings by ASIN, mist by title). */
 private fun ListenUpDatabase.seedBooks(libraryId: String) {
     val now = 1_730_000_000_000L
-    booksQueries.insert(
-        id = LU_KINGS,
-        library_id = libraryId,
-        folder_id = "PENDING-LIB-C",
-        title = "The Way of Kings",
-        sort_title = null,
-        subtitle = null,
-        description = null,
-        publish_year = null,
-        normalization_gain_db = null,
-        publisher = null,
-        language = null,
-        isbn = null,
-        asin = "B00ASIN001",
-        abridged = 0L,
-        explicit = 0L,
-        has_scan_warning = 0L,
-        total_duration = 1L,
-        cover_source = null,
-        cover_path = null,
-        cover_hash = null,
-        field_provenance = "{}",
-        root_rel_path = "Sanderson/Way of Kings",
-        inode = null,
-        scanned_at = now,
-        book_tier_label = null,
-        part_tier_label = null,
-        revision = 1L,
-        created_at = now,
-        updated_at = now,
-        deleted_at = null,
-        client_op_id = null,
-    )
-    booksQueries.insert(
-        id = LU_MIST,
-        library_id = libraryId,
-        folder_id = "PENDING-LIB-C",
-        title = "Mistborn",
-        sort_title = null,
-        subtitle = null,
-        description = null,
-        publish_year = null,
-        normalization_gain_db = null,
-        publisher = null,
-        language = null,
-        isbn = null,
-        asin = null,
-        abridged = 0L,
-        explicit = 0L,
-        has_scan_warning = 0L,
-        total_duration = 1L,
-        cover_source = null,
-        cover_path = null,
-        cover_hash = null,
-        field_provenance = "{}",
-        root_rel_path = "Sanderson/Mistborn-listenup",
-        inode = null,
-        scanned_at = now,
-        book_tier_label = null,
-        part_tier_label = null,
-        revision = 1L,
-        created_at = now,
-        updated_at = now,
-        deleted_at = null,
-        client_op_id = null,
-    )
+    val _ =
+        booksQueries.insert(
+            id = LU_KINGS,
+            library_id = libraryId,
+            folder_id = "PENDING-LIB-C",
+            title = "The Way of Kings",
+            sort_title = null,
+            subtitle = null,
+            description = null,
+            publish_year = null,
+            normalization_gain_db = null,
+            publisher = null,
+            language = null,
+            isbn = null,
+            asin = "B00ASIN001",
+            abridged = 0L,
+            explicit = 0L,
+            has_scan_warning = 0L,
+            total_duration = 1L,
+            cover_source = null,
+            cover_path = null,
+            cover_hash = null,
+            field_provenance = "{}",
+            root_rel_path = "Sanderson/Way of Kings",
+            inode = null,
+            scanned_at = now,
+            book_tier_label = null,
+            part_tier_label = null,
+            revision = 1L,
+            created_at = now,
+            updated_at = now,
+            deleted_at = null,
+            client_op_id = null,
+        )
+    val _ =
+        booksQueries.insert(
+            id = LU_MIST,
+            library_id = libraryId,
+            folder_id = "PENDING-LIB-C",
+            title = "Mistborn",
+            sort_title = null,
+            subtitle = null,
+            description = null,
+            publish_year = null,
+            normalization_gain_db = null,
+            publisher = null,
+            language = null,
+            isbn = null,
+            asin = null,
+            abridged = 0L,
+            explicit = 0L,
+            has_scan_warning = 0L,
+            total_duration = 1L,
+            cover_source = null,
+            cover_path = null,
+            cover_hash = null,
+            field_provenance = "{}",
+            root_rel_path = "Sanderson/Mistborn-listenup",
+            inode = null,
+            scanned_at = now,
+            book_tier_label = null,
+            part_tier_label = null,
+            revision = 1L,
+            created_at = now,
+            updated_at = now,
+            deleted_at = null,
+            client_op_id = null,
+        )
 }

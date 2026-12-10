@@ -54,26 +54,27 @@ class PushServiceImplTest :
             sessionId: String,
             userId: String,
         ) {
-            sessionsQueries.insert(
-                id = sessionId,
-                user_id = userId,
-                refresh_token_hash = "hash-$sessionId",
-                family_id = "family-$sessionId",
-                previous_hash = null,
-                label = null,
-                device_type = null,
-                platform = null,
-                platform_version = null,
-                client_name = null,
-                client_version = null,
-                device_name = null,
-                device_model = null,
-                user_agent = null,
-                created_at = 1L,
-                expires_at = fixedNow.toEpochMilliseconds() + 1_000_000L,
-                last_used_at = 1L,
-                revoked_at = null,
-            )
+            val _ =
+                sessionsQueries.insert(
+                    id = sessionId,
+                    user_id = userId,
+                    refresh_token_hash = "hash-$sessionId",
+                    family_id = "family-$sessionId",
+                    previous_hash = null,
+                    label = null,
+                    device_type = null,
+                    platform = null,
+                    platform_version = null,
+                    client_name = null,
+                    client_version = null,
+                    device_name = null,
+                    device_model = null,
+                    user_agent = null,
+                    created_at = 1L,
+                    expires_at = fixedNow.toEpochMilliseconds() + 1_000_000L,
+                    last_used_at = 1L,
+                    revoked_at = null,
+                )
         }
 
         fun makeService(
@@ -212,7 +213,7 @@ class PushServiceImplTest :
                         .value()
 
                     notifier.calls shouldHaveSize 1
-                    val (userId, payload) = notifier.calls.first()
+                    val [userId, payload] = notifier.calls.first()
                     userId shouldBe "alice"
                     payload.shouldBeInstanceOf<PushPayload.TestNotification>()
                     payload.sentAtMs shouldBe fixedNow.toEpochMilliseconds()

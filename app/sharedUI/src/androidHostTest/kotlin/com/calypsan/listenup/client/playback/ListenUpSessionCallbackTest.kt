@@ -99,7 +99,7 @@ class ListenUpSessionCallbackTest {
         val callback = resumptionCallback(loadedBookId = BookId("loaded"), prepared = prepared)
 
         // The fake refuses every prepare, so the future fails; what matters is which book it asked for.
-        runCatching { callback.resume() }
+        val _ = runCatching { callback.resume() }
 
         prepared shouldBe listOf(BookId("loaded"))
     }
@@ -145,7 +145,7 @@ class ListenUpSessionCallbackTest {
                 onPrepare = { pausesAtPrepare += player.pauseCount },
             )
 
-        runCatching { callback.resume() }
+        val _ = runCatching { callback.resume() }
 
         pausesAtPrepare shouldBe listOf(1)
     }
@@ -161,7 +161,7 @@ class ListenUpSessionCallbackTest {
                 player = player,
             )
 
-        runCatching { callback.resume() }
+        val _ = runCatching { callback.resume() }
 
         player.pauseCount shouldBe 0
     }
@@ -177,7 +177,7 @@ class ListenUpSessionCallbackTest {
                 player = player,
             )
 
-        runCatching { callback.resume() }
+        val _ = runCatching { callback.resume() }
 
         player.pauseCount shouldBe 0
     }
@@ -536,7 +536,7 @@ class ListenUpSessionCallbackTest {
         // Both halves matter: the grantee must be the *controller's* package (not ours), and
         // the URI must be built from *our* package (not the controller's) — a swap of the two
         // arguments would satisfy neither half correctly while still "granting something".
-        val (grantedPackage, grantedUri) = granter.grants.single()
+        val [grantedPackage, grantedUri] = granter.grants.single()
         grantedPackage shouldBe controllerPackage
         grantedUri shouldBe CoverUri.prefixUri(context.packageName)
     }
@@ -809,7 +809,7 @@ class ListenUpSessionCallbackTest {
         every { playbackManager.chapters } returns MutableStateFlow(chapters)
         every { playbackManager.currentTimeline } returns MutableStateFlow(timeline)
         every { playbackManager.updatePositionFromMediaItem(any(), any()) } calls
-            { (index: Int, positionMs: Long) -> publishedPositions += index to positionMs }
+            { [index: Int, positionMs: Long] -> publishedPositions += index to positionMs }
 
         return ListenUpSessionCallback(
             context = context,
@@ -842,7 +842,7 @@ class ListenUpSessionCallbackTest {
         val playbackManager = mock<PlaybackManager>()
         every { playbackManager.currentBookId } returns MutableStateFlow(playingBookId)
         everySuspend { playbackManager.prepareForPlayback(any(), any()) } calls
-            { (bookId: BookId, _: Long?) ->
+            { [bookId: BookId, _: Long?] ->
                 onPrepare()
                 prepared += bookId
                 AppResult.Failure(PlaybackError.CouldNotStart())

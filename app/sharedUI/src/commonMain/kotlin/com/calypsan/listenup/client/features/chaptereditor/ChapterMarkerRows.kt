@@ -85,7 +85,7 @@ private fun ChapterMarkerHeader(
     modifier: Modifier = Modifier,
 ) {
     val haptics = LocalHaptics.current
-    val (container, content) = tier.headerColors()
+    val [container, content] = tier.headerColors()
     val editLabel = stringResource(Res.string.chapter_editor_marker_edit_named, title)
 
     Row(

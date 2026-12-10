@@ -178,58 +178,58 @@ class AudibleClient(
                 build = {
                     header("Accept", "application/json")
                     header("User-Agent", "ListenUp/1.0")
-                    queryParams.forEach { (k, v) -> parameter(k, v) }
+                    queryParams.forEach { [k, v] -> parameter(k, v) }
                 },
             ) { response ->
-            when (response.status) {
-                HttpStatusCode.OK -> {
-                    try {
-                        val text =
-                            bodyAsTextBounded(response, maxBodyBytes)
-                                ?: return@streamingGet AppResult.Failure(
-                                    MetadataError.Malformed(debugInfo = "response body over $maxBodyBytes bytes"),
-                                )
-                        AppResult.Success(decode(text))
-                    } catch (e: SerializationException) {
-                        AppResult.Failure(MetadataError.Malformed(debugInfo = e.message))
-                    } catch (e: IllegalArgumentException) {
-                        // kotlinx.serialization throws IAE for type mismatches in some cases.
-                        AppResult.Failure(MetadataError.Malformed(debugInfo = e.message))
-                    }
-                }
-
-                HttpStatusCode.NotFound -> {
-                    AppResult.Failure(MetadataError.NotFound())
-                }
-
-                HttpStatusCode.TooManyRequests -> {
-                    logger.warn { "Audible API rate-limited: region=$region path=$path" }
-                    AppResult.Failure(
-                        MetadataError.ExternalRateLimited(
-                            retryAfterSeconds = retryAfterSeconds(response.headers[HttpHeaders.RetryAfter]),
-                        ),
-                    )
-                }
-
-                else -> {
-                    if (response.status.value in 500..599) {
-                        logger.warn {
-                            "Audible API server error: region=$region path=$path status=${response.status.value}"
+                when (response.status) {
+                    HttpStatusCode.OK -> {
+                        try {
+                            val text =
+                                bodyAsTextBounded(response, maxBodyBytes)
+                                    ?: return@streamingGet AppResult.Failure(
+                                        MetadataError.Malformed(debugInfo = "response body over $maxBodyBytes bytes"),
+                                    )
+                            AppResult.Success(decode(text))
+                        } catch (e: SerializationException) {
+                            AppResult.Failure(MetadataError.Malformed(debugInfo = e.message))
+                        } catch (e: IllegalArgumentException) {
+                            // kotlinx.serialization throws IAE for type mismatches in some cases.
+                            AppResult.Failure(MetadataError.Malformed(debugInfo = e.message))
                         }
+                    }
+
+                    HttpStatusCode.NotFound -> {
+                        AppResult.Failure(MetadataError.NotFound())
+                    }
+
+                    HttpStatusCode.TooManyRequests -> {
+                        logger.warn { "Audible API rate-limited: region=$region path=$path" }
                         AppResult.Failure(
-                            MetadataError.ExternalUnavailable(
-                                debugInfo = "HTTP ${response.status.value}",
-                            ),
-                        )
-                    } else {
-                        AppResult.Failure(
-                            MetadataError.ExternalUnavailable(
-                                debugInfo = "HTTP ${response.status.value} (unexpected)",
+                            MetadataError.ExternalRateLimited(
+                                retryAfterSeconds = retryAfterSeconds(response.headers[HttpHeaders.RetryAfter]),
                             ),
                         )
                     }
+
+                    else -> {
+                        if (response.status.value in 500..599) {
+                            logger.warn {
+                                "Audible API server error: region=$region path=$path status=${response.status.value}"
+                            }
+                            AppResult.Failure(
+                                MetadataError.ExternalUnavailable(
+                                    debugInfo = "HTTP ${response.status.value}",
+                                ),
+                            )
+                        } else {
+                            AppResult.Failure(
+                                MetadataError.ExternalUnavailable(
+                                    debugInfo = "HTTP ${response.status.value} (unexpected)",
+                                ),
+                            )
+                        }
+                    }
                 }
-            }
             }
         } catch (e: CancellationException) {
             throw e
@@ -269,50 +269,51 @@ class AudibleClient(
                     header("Cookie", region.localeCookie())
                 },
             ) { response ->
-            when {
-                failOnGeoRedirect && response.geoRedirectedAwayFrom(region) -> {
-                    AppResult.Failure(
-                        MetadataError.ExternalUnavailable(
-                            debugInfo =
-                                "Audible IP-redirected the $region storefront to " +
-                                    "${response.call.request.url.host} — region unavailable from this server's location",
-                        ),
-                    )
-                }
+                when {
+                    failOnGeoRedirect && response.geoRedirectedAwayFrom(region) -> {
+                        AppResult.Failure(
+                            MetadataError.ExternalUnavailable(
+                                debugInfo =
+                                    "Audible IP-redirected the $region storefront to " +
+                                        "${response.call.request.url.host} — region unavailable from this server's location",
+                            ),
+                        )
+                    }
 
-                response.status == HttpStatusCode.OK -> {
-                    val text = bodyAsTextBounded(response, maxBodyBytes)
-                    if (text == null) {
-                        AppResult.Failure(MetadataError.Malformed(debugInfo = "response body over $maxBodyBytes bytes"))
-                    } else {
-                        AppResult.Success(decode(text))
+                    response.status == HttpStatusCode.OK -> {
+                        val text = bodyAsTextBounded(response, maxBodyBytes)
+                        if (text == null) {
+                            AppResult
+                                .Failure(MetadataError.Malformed(debugInfo = "response body over $maxBodyBytes bytes"))
+                        } else {
+                            AppResult.Success(decode(text))
+                        }
+                    }
+
+                    response.status == HttpStatusCode.NotFound -> {
+                        AppResult.Success(null)
+                    }
+
+                    response.status == HttpStatusCode.TooManyRequests -> {
+                        logger.warn { "Audible web request rate-limited: region=$region path=$path" }
+                        AppResult.Failure(
+                            MetadataError.ExternalRateLimited(
+                                retryAfterSeconds = retryAfterSeconds(response.headers[HttpHeaders.RetryAfter]),
+                            ),
+                        )
+                    }
+
+                    else -> {
+                        // The www host is known-degraded (Audible edge bot-blocks datacenter clients with a
+                        // uniform 503 — Finding #18b); log at debug so a per-request 5xx doesn't spam WARN.
+                        logger.debug {
+                            "Audible web request server error: region=$region path=$path status=${response.status.value}"
+                        }
+                        AppResult.Failure(
+                            MetadataError.ExternalUnavailable(debugInfo = "HTTP ${response.status.value}"),
+                        )
                     }
                 }
-
-                response.status == HttpStatusCode.NotFound -> {
-                    AppResult.Success(null)
-                }
-
-                response.status == HttpStatusCode.TooManyRequests -> {
-                    logger.warn { "Audible web request rate-limited: region=$region path=$path" }
-                    AppResult.Failure(
-                        MetadataError.ExternalRateLimited(
-                            retryAfterSeconds = retryAfterSeconds(response.headers[HttpHeaders.RetryAfter]),
-                        ),
-                    )
-                }
-
-                else -> {
-                    // The www host is known-degraded (Audible edge bot-blocks datacenter clients with a
-                    // uniform 503 — Finding #18b); log at debug so a per-request 5xx doesn't spam WARN.
-                    logger.debug {
-                        "Audible web request server error: region=$region path=$path status=${response.status.value}"
-                    }
-                    AppResult.Failure(
-                        MetadataError.ExternalUnavailable(debugInfo = "HTTP ${response.status.value}"),
-                    )
-                }
-            }
             }
         } catch (e: CancellationException) {
             throw e
@@ -355,7 +356,7 @@ class AudibleClient(
 // ─── Raw → Domain mappers ─────────────────────────────────────────────────────
 
 private fun RawProduct.toSearchResult(): AudibleSearchResult {
-    val (authors, narrators) = separateContributors(this.authors, this.narrators)
+    val [authors, narrators] = separateContributors(this.authors, this.narrators)
     return AudibleSearchResult(
         asin = asin,
         title = title,
@@ -370,7 +371,7 @@ private fun RawProduct.toSearchResult(): AudibleSearchResult {
 }
 
 private fun RawProduct.toBook(): AudibleBook {
-    val (authors, narrators) = separateContributors(this.authors, this.narrators)
+    val [authors, narrators] = separateContributors(this.authors, this.narrators)
     val rating = this.rating?.run { overallDistribution.displayAverageRating.value } ?: 0f
     val ratingCount = this.rating?.run { overallDistribution.numRatings } ?: 0
     return AudibleBook(

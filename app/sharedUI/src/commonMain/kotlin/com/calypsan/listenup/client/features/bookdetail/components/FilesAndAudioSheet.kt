@@ -81,7 +81,7 @@ internal fun FilesAndAudioContent(
             format.bitrate?.let { stringResource(Res.string.book_detail_bitrate) to it },
             format.sampleRate?.let { stringResource(Res.string.book_detail_sample_rate) to it },
             format.channels?.let { stringResource(Res.string.book_detail_channels) to it },
-        ).forEach { (label, value) ->
+        ).forEach { [label, value] ->
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 Text(text = value, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 Text(

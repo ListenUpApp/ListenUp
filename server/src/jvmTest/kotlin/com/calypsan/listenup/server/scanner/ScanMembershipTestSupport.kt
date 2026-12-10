@@ -23,13 +23,14 @@ internal fun ListenUpDatabase.setHoldNewBooksForReview(
     libraryId: String,
     enabled: Boolean,
 ) {
-    librariesQueries.setHoldNewBooksForReview(
-        hold_new_books_for_review = if (enabled) 1L else 0L,
-        revision = 1L,
-        updated_at = System.currentTimeMillis(),
-        client_op_id = null,
-        id = libraryId,
-    )
+    val _ =
+        librariesQueries.setHoldNewBooksForReview(
+            hold_new_books_for_review = if (enabled) 1L else 0L,
+            revision = 1L,
+            updated_at = System.currentTimeMillis(),
+            client_op_id = null,
+            id = libraryId,
+        )
 }
 
 internal fun buildAnalyzedBook(

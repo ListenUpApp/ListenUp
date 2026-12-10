@@ -125,7 +125,8 @@ private class ScriptedCatchUp(
     }
 
     override suspend fun catchUpAll(registry: ClientSyncDomainRegistry): AppResult<Unit> {
-        super.catchUpAll(registry)
+        val caughtUp = super.catchUpAll(registry)
+        if (caughtUp is AppResult.Failure) return caughtUp
         registry.registeredDomains().forEach { domain ->
             pull(domain)
             afterPull(domain)

@@ -202,6 +202,7 @@ private fun OverflowMenu(
         }
     }
 }
+
 /**
  * Elevated avatar (140dp) with contributor image or initials.
  *

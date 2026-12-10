@@ -28,6 +28,7 @@ import androidx.core.content.ContextCompat
  * dialog is up), but the returned state is re-read on every composition entry, so a user who grants
  * the permission in system Settings and returns sees the caller update without a restart.
  */
+@IgnorableReturnValue
 @Composable
 actual fun rememberPostNotificationsPermission(): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true

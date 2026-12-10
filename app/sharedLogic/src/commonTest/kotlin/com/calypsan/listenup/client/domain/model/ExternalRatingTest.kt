@@ -223,7 +223,7 @@ class ExternalRatingTest :
 
         test("your listeners weigh in: one is about 20% of the score, three 34%, ten 47%") {
             // 4·ln(1 + n) against Audible's ln(1,008) and Hardcover's ln(59).
-            mapOf(1 to 0.20, 3 to 0.34, 10 to 0.47).forEach { (count, expected) ->
+            mapOf(1 to 0.20, 3 to 0.34, 10 to 0.47).forEach { [count, expected] ->
                 val result = listenUpScore(twoCatalogs, listeners(4.0, count), priors)
 
                 result.shouldNotBeNull()

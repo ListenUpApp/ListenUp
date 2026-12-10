@@ -123,7 +123,7 @@ class RpcProxyCacheCallTest :
             // closes a PENDING (already-sent) request channel — the frame was delivered and may have
             // committed. Retrying would double-apply the mutation. The engine must surface, not retry.
             runTest {
-                val (cache, connects) =
+                val [cache, connects] =
                     scriptedCache(
                         ArrayDeque(
                             listOf(
@@ -146,7 +146,7 @@ class RpcProxyCacheCallTest :
         test("a pre-delivery transport failure waits the backoff before its single retry") {
             val backoff = 300.milliseconds
             runTest {
-                val (cache, connects) =
+                val [cache, connects] =
                     scriptedCache(
                         ArrayDeque(
                             listOf(
@@ -170,7 +170,7 @@ class RpcProxyCacheCallTest :
 
         test("a dead-RpcClient IllegalStateException reconnects and returns the retry result") {
             runTest {
-                val (cache, connects) =
+                val [cache, connects] =
                     scriptedCache(
                         ArrayDeque(
                             listOf(
@@ -189,7 +189,7 @@ class RpcProxyCacheCallTest :
             runTest {
                 // A vararg element cannot be a trailing lambda; the braces are required.
                 @Suppress("UnnecessaryBracesAroundTrailingLambda")
-                    val (cache, connects) = scriptedCache(ArrayDeque(listOf({ awaitCancellation() })))
+                    val [cache, connects] = scriptedCache(ArrayDeque(listOf({ awaitCancellation() })))
 
                 // UNDISPATCHED so the body runs to awaitCancellation (past connect) before we cancel.
                 val job = launch(start = CoroutineStart.UNDISPATCHED) { cache.call { it.work() } }
@@ -207,7 +207,7 @@ class RpcProxyCacheCallTest :
 
         test("a business AppResult.Failure returned by the block passes through — no invalidate, no retry") {
             runTest {
-                val (cache, connects) = scriptedCache(ArrayDeque(listOf({ "healthy" }, { "unused" })))
+                val [cache, connects] = scriptedCache(ArrayDeque(listOf({ "healthy" }, { "unused" })))
 
                 val result: AppResult<String> =
                     cache.call { AppResult.Failure(ValidationError(message = "duplicate")) }
@@ -222,7 +222,7 @@ class RpcProxyCacheCallTest :
         test("a hanging block trips the timeout, invalidates, and never auto-retries") {
             runTest {
                 var calls = 0
-                val (cache, connects) =
+                val [cache, connects] =
                     scriptedCache(
                         ArrayDeque(
                             listOf(
@@ -255,7 +255,7 @@ class RpcProxyCacheCallTest :
         test("a first-attempt post-send timeout folds to a non-retryable OutcomeUnknown (symmetric with the retry leg)") {
             runTest {
                 var calls = 0
-                val (cache, connects) =
+                val [cache, connects] =
                     scriptedCache(
                         ArrayDeque(
                             listOf(
@@ -285,7 +285,7 @@ class RpcProxyCacheCallTest :
         test("a herd failing on the same generation converges on a single reconnect (single-flight)") {
             runTest {
                 val barrier = CompletableDeferred<Unit>()
-                val (cache, connects) =
+                val [cache, connects] =
                     scriptedCache(
                         ArrayDeque(
                             listOf(
@@ -312,7 +312,7 @@ class RpcProxyCacheCallTest :
                 // THE BUG: before this, a browser reader whose session had ended was told
                 // "No internet connection. Check your network." and was never sent to sign in.
                 val recovery = ScriptedAuthRecovery(AuthRecoveryOutcome.SessionInvalid)
-                val (cache, connects) =
+                val [cache, connects] =
                     scriptedCache(
                         ArrayDeque(listOf(statuslessHandshake(), { "must-not-run" })),
                         authRecovery = recovery,
@@ -335,7 +335,7 @@ class RpcProxyCacheCallTest :
                 // The other half of the ambiguity: the refresh could not reach the server either, so
                 // "check your network" is now the honest answer rather than the default one.
                 val recovery = ScriptedAuthRecovery(AuthRecoveryOutcome.Transient)
-                val (cache, _) =
+                val [cache, _] =
                     scriptedCache(
                         ArrayDeque(listOf(statuslessHandshake(), { "must-not-run" })),
                         authRecovery = recovery,
@@ -354,7 +354,7 @@ class RpcProxyCacheCallTest :
         test("a status-less handshake on a merely stale token refreshes and retries, and the call succeeds") {
             runTest {
                 val recovery = ScriptedAuthRecovery(AuthRecoveryOutcome.Refreshed)
-                val (cache, connects) =
+                val [cache, connects] =
                     scriptedCache(
                         ArrayDeque(listOf(statuslessHandshake(), { "healed" })),
                         authRecovery = recovery,
@@ -374,7 +374,7 @@ class RpcProxyCacheCallTest :
                 // The public mount passes RpcAuthRecovery.None, whose refresh is a no-op reporting
                 // SessionInvalid. Routing a pre-auth handshake into it would end a session over a
                 // network fault — so the ambiguity arm must not fire here at all.
-                val (cache, connects) =
+                val [cache, connects] =
                     scriptedCache(
                         ArrayDeque(listOf(statuslessHandshake(), statuslessHandshake())),
                         handshakeStatusVisible = false,
@@ -395,7 +395,7 @@ class RpcProxyCacheCallTest :
                 // Guards the platforms that can read a status: they must keep today's behaviour
                 // exactly, and must not spend a token rotation on every flaky socket.
                 val recovery = ScriptedAuthRecovery(AuthRecoveryOutcome.SessionInvalid)
-                val (cache, connects) =
+                val [cache, connects] =
                     scriptedCache(
                         ArrayDeque(listOf(statuslessHandshake(), statuslessHandshake())),
                         authRecovery = recovery,
@@ -416,7 +416,7 @@ class RpcProxyCacheCallTest :
         test("a handshake 401 refreshes once, retries once, and a second 401 surfaces typed") {
             runTest {
                 val recovery = CountingAuthRecovery()
-                val (cache, connects) =
+                val [cache, connects] =
                     scriptedCache(
                         ArrayDeque(
                             listOf(
@@ -450,7 +450,7 @@ class RpcProxyCacheCallTest :
                             return AuthRecoveryOutcome.SessionInvalid
                         }
                     }
-                val (cache, connects) =
+                val [cache, connects] =
                     scriptedCache(
                         ArrayDeque(
                             listOf(
@@ -484,7 +484,7 @@ class RpcProxyCacheCallTest :
                             return AuthRecoveryOutcome.Transient
                         }
                     }
-                val (cache, connects) =
+                val [cache, connects] =
                     scriptedCache(
                         ArrayDeque(
                             listOf(
@@ -527,7 +527,7 @@ class RpcProxyCacheCallTest :
                             return AuthRecoveryOutcome.Refreshed
                         }
                     }
-                val (cache, connects) =
+                val [cache, connects] =
                     scriptedCache(
                         ArrayDeque(
                             listOf(
@@ -601,7 +601,7 @@ class RpcProxyCacheCallTest :
 
         test("idempotent = true retries once on a from-below (post-delivery) cancellation and returns the retry Success") {
             runTest {
-                val (cache, connects) =
+                val [cache, connects] =
                     scriptedCache(
                         ArrayDeque(
                             listOf(
@@ -619,7 +619,7 @@ class RpcProxyCacheCallTest :
         test("idempotent = true retries once on a first-attempt timeout and returns the retry Success") {
             runTest {
                 var calls = 0
-                val (cache, connects) =
+                val [cache, connects] =
                     scriptedCache(
                         ArrayDeque(
                             listOf(
@@ -640,7 +640,7 @@ class RpcProxyCacheCallTest :
 
         test("idempotent = true is at-most-once: a SECOND from-below cancellation after the retry surfaces OutcomeUnknown") {
             runTest {
-                val (cache, connects) =
+                val [cache, connects] =
                     scriptedCache(
                         ArrayDeque(
                             listOf(
@@ -665,7 +665,7 @@ class RpcProxyCacheCallTest :
         test("idempotent = true is at-most-once: a SECOND timeout after the retry surfaces OutcomeUnknown") {
             runTest {
                 var calls = 0
-                val (cache, connects) =
+                val [cache, connects] =
                     scriptedCache(
                         ArrayDeque(
                             listOf(
@@ -698,7 +698,7 @@ class RpcProxyCacheCallTest :
 
         test("idempotent = false (default) still surfaces OutcomeUnknown with NO retry — the no-double-apply guard is intact") {
             runTest {
-                val (cache, connects) =
+                val [cache, connects] =
                     scriptedCache(
                         ArrayDeque(
                             listOf(

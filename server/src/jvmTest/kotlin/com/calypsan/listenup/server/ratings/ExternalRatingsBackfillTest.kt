@@ -165,7 +165,7 @@ class ExternalRatingsBackfillTest :
             backfillTest(
                 RecordingRatingSource(),
                 RecordingRatingSource(MetadataProviderId("hardcover"), ExternalRatingSource.HARDCOVER),
-            ) { (audible, hardcover), ratings, fetcher, backfill ->
+            ) { [audible, hardcover], ratings, fetcher, backfill ->
                 ratings.recordAttempt("book1", ExternalRatingSource.AUDIBLE, now.toEpochMilliseconds())
 
                 backfill.run()
@@ -184,7 +184,7 @@ class ExternalRatingsBackfillTest :
 
         test("an unavailable Hardcover makes no book a candidate") {
             val hardcover = RecordingRatingSource(MetadataProviderId("hardcover"), ExternalRatingSource.HARDCOVER, available = false)
-            backfillTest(RecordingRatingSource(), hardcover) { (audible), ratings, fetcher, backfill ->
+            backfillTest(RecordingRatingSource(), hardcover) { [audible], ratings, fetcher, backfill ->
                 ratings.recordAttempt("book1", ExternalRatingSource.AUDIBLE, now.toEpochMilliseconds())
                 ratings.recordAttempt("book2", ExternalRatingSource.AUDIBLE, now.toEpochMilliseconds())
 
@@ -199,7 +199,7 @@ class ExternalRatingsBackfillTest :
 
         test("once Hardcover becomes available, the next pass fetches every book it never tried, from it alone") {
             val hardcover = RecordingRatingSource(MetadataProviderId("hardcover"), ExternalRatingSource.HARDCOVER, available = false)
-            backfillTest(RecordingRatingSource(), hardcover) { (audible), _, fetcher, backfill ->
+            backfillTest(RecordingRatingSource(), hardcover) { [audible], _, fetcher, backfill ->
                 backfill.run()
                 audible.calledBooks shouldBe listOf("book1", "book2")
 
@@ -218,7 +218,7 @@ class ExternalRatingsBackfillTest :
         }
 
         test("a pass ends when no source can run") {
-            backfillTest(RecordingRatingSource(available = false)) { (audible), _, _, backfill ->
+            backfillTest(RecordingRatingSource(available = false)) { [audible], _, _, backfill ->
                 // runTest's own real-time timeout fails this if the pass never ends.
                 backfill.run()
 

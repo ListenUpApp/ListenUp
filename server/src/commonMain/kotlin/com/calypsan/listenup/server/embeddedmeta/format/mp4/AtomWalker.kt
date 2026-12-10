@@ -72,7 +72,7 @@ internal object AtomWalker {
         }
         val size32 = readBeInt32(bytes, offset)
         val type = TextDecoding.decodeLatin1(bytes, offset + 4, 4)
-        val (size, extended) =
+        val [size, extended] =
             when (size32) {
                 1 -> {
                     if (offset + 16 > end) {
@@ -212,7 +212,7 @@ internal object AtomWalker {
                     ((headerBytes[2].toLong() and 0xFFL) shl 8) or
                     (headerBytes[3].toLong() and 0xFFL)
             val atomType = TextDecoding.decodeLatin1(headerBytes, 4, 4)
-            val (size, headerSize) =
+            val [size, headerSize] =
                 when (size32) {
                     1L -> {
                         if (offset + 16 > length) return null

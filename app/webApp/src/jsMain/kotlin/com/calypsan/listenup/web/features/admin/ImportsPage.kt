@@ -81,10 +81,11 @@ private fun ReadyContent(
     Div(attrs = { classes("imp-bar") }) {
         Span(attrs = { classes("imp-count") }) { Text(importSummaryLabel(state.imports.size)) }
         Button(
-            kind = ButtonKind.Primary, size = ButtonSize.Sm,
+            kind = ButtonKind.Primary,
+            size = ButtonSize.Sm,
             onClick = { onNewImport() },
             attrs = {
-            classes("imp-new")
+                classes("imp-new")
             },
         ) { Text("New import") }
     }
@@ -141,9 +142,9 @@ private fun ImportRow(
             onClick = { onAskDelete() },
             label = "Delete the import from ${formatWhen(summary.createdAt)}",
             attrs = {
-            classes("imp-del")
-            disabledWhen(false)
-            attr("title", "Delete")
+                classes("imp-del")
+                disabledWhen(false)
+                attr("title", "Delete")
             },
         ) { Icon(WebIcon.Trash, size = SMALL_ICON) }
     }

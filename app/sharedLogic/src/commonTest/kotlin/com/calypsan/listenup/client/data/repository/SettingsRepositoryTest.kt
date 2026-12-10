@@ -252,7 +252,7 @@ class SettingsRepositoryTest :
         // server's data landed on top of the old library.
         test("Change Server records where the library came from before it forgets the connection") {
             runTest {
-                val (storage, repository) = disconnectRig(libraryServerId = null, connectedServerId = "server-a")
+                val [storage, repository] = disconnectRig(libraryServerId = null, connectedServerId = "server-a")
 
                 repository.disconnectFromServer()
 
@@ -263,7 +263,7 @@ class SettingsRepositoryTest :
 
         test("Change Server leaves an already-recorded library origin alone") {
             runTest {
-                val (storage, repository) = disconnectRig(libraryServerId = "server-a", connectedServerId = "server-x")
+                val [storage, repository] = disconnectRig(libraryServerId = "server-a", connectedServerId = "server-x")
 
                 repository.disconnectFromServer()
 

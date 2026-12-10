@@ -34,7 +34,7 @@ data class TestDatabase(
 fun migratedTestDatabase(): TestDatabase {
     val tmp = Files.createTempFile("listenup-test-", ".db").toFile().apply { deleteOnExit() }
     val path = tmp.absolutePath
-    DatabaseFactory.init(DatabaseConfig(jdbcUrl = "jdbc:sqlite:$path"))
+    val _ = DatabaseFactory.init(DatabaseConfig(jdbcUrl = "jdbc:sqlite:$path"))
     val driver =
         JdbcSqliteDriver(
             "jdbc:sqlite:$path",

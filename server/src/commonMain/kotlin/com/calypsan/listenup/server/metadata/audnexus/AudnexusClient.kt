@@ -93,44 +93,47 @@ internal class AudnexusClient(
                     header("Accept", "application/json")
                     header("User-Agent", "ListenUp/1.0")
                     parameter("region", region)
-                    extraParams.forEach { (k, v) -> parameter(k, v) }
+                    extraParams.forEach { [k, v] -> parameter(k, v) }
                 },
             ) { response ->
-            when (response.status) {
-                HttpStatusCode.OK -> {
-                    try {
-                        val text =
-                            bodyAsTextBounded(response, maxBodyBytes)
-                                ?: return@streamingGet AppResult.Failure(
-                                    MetadataError.Malformed(debugInfo = "response body over $maxBodyBytes bytes"),
-                                )
-                        AppResult.Success(decode(text))
-                    } catch (e: SerializationException) {
-                        AppResult.Failure(MetadataError.Malformed(debugInfo = e.message))
-                    } catch (e: IllegalArgumentException) {
-                        // kotlinx.serialization throws IAE for type mismatches in some cases.
-                        AppResult.Failure(MetadataError.Malformed(debugInfo = e.message))
+                when (response.status) {
+                    HttpStatusCode.OK -> {
+                        try {
+                            val text =
+                                bodyAsTextBounded(response, maxBodyBytes)
+                                    ?: return@streamingGet AppResult.Failure(
+                                        MetadataError.Malformed(debugInfo = "response body over $maxBodyBytes bytes"),
+                                    )
+                            AppResult.Success(decode(text))
+                        } catch (e: SerializationException) {
+                            AppResult.Failure(MetadataError.Malformed(debugInfo = e.message))
+                        } catch (e: IllegalArgumentException) {
+                            // kotlinx.serialization throws IAE for type mismatches in some cases.
+                            AppResult.Failure(MetadataError.Malformed(debugInfo = e.message))
+                        }
+                    }
+
+                    HttpStatusCode.NotFound -> {
+                        AppResult.Success(null)
+                    }
+
+                    HttpStatusCode.TooManyRequests -> {
+                        logger.warn { "Audnexus rate-limited: path=$path region=$region" }
+                        AppResult.Failure(
+                            MetadataError.ExternalRateLimited(
+                                retryAfterSeconds = retryAfterSeconds(response.headers[HttpHeaders.RetryAfter]),
+                            ),
+                        )
+                    }
+
+                    else -> {
+                        logger.warn {
+                            "Audnexus request failed: path=$path region=$region status=${response.status.value}"
+                        }
+                        AppResult
+                            .Failure(MetadataError.ExternalUnavailable(debugInfo = "HTTP ${response.status.value}"))
                     }
                 }
-
-                HttpStatusCode.NotFound -> {
-                    AppResult.Success(null)
-                }
-
-                HttpStatusCode.TooManyRequests -> {
-                    logger.warn { "Audnexus rate-limited: path=$path region=$region" }
-                    AppResult.Failure(
-                        MetadataError.ExternalRateLimited(
-                            retryAfterSeconds = retryAfterSeconds(response.headers[HttpHeaders.RetryAfter]),
-                        ),
-                    )
-                }
-
-                else -> {
-                    logger.warn { "Audnexus request failed: path=$path region=$region status=${response.status.value}" }
-                    AppResult.Failure(MetadataError.ExternalUnavailable(debugInfo = "HTTP ${response.status.value}"))
-                }
-            }
             }
         } catch (e: CancellationException) {
             throw e

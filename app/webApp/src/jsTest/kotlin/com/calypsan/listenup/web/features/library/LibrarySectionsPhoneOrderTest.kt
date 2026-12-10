@@ -53,7 +53,7 @@ class LibrarySectionsPhoneOrderTest :
         }
 
         test("Authors and Narrators: the sections come before the count and Sort, and the heading names the role") {
-            listOf(ContributorRole.AUTHOR to "Authors", ContributorRole.NARRATOR to "Narrators").forEach { (role, heading) ->
+            listOf(ContributorRole.AUTHOR to "Authors", ContributorRole.NARRATOR to "Narrators").forEach { [role, heading] ->
                 val frame =
                     phone {
                         testContributorsPage(

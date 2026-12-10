@@ -374,9 +374,7 @@ private fun ChapterNamesSection(
     session: BookMatchSession,
 ) {
     when (names) {
-        ChapterNamesUi.Hidden -> {
-            Unit
-        }
+        ChapterNamesUi.Hidden -> {}
 
         is ChapterNamesUi.CountMismatch -> {
             ReviewSection(SECTION_CHAPTERS, "Chapter names") {

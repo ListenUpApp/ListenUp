@@ -103,9 +103,7 @@ internal fun PersonFindPane(
             FailureCard(failure = find.failure, onRetry = session.retry)
         }
 
-        else -> {
-            Unit
-        }
+        else -> {}
     }
 }
 
@@ -120,7 +118,9 @@ private fun InLibraryStrip(inLibrary: InLibraryUi) {
             }) {
                 inLibrary.covers.forEach { cover ->
                     val hasCover = cover.coverPath != null || cover.coverHash != null
-                    Art(url = if (hasCover) coverUrl(cover.bookId, cover.coverHash, width = LIBRARY_ART_WIDTH) else null)
+                    Art(
+                        url = if (hasCover) coverUrl(cover.bookId, cover.coverHash, width = LIBRARY_ART_WIDTH) else null,
+                    )
                 }
             }
         }

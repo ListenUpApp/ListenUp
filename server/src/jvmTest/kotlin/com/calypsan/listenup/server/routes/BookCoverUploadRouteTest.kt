@@ -124,7 +124,7 @@ class BookCoverUploadRouteTest :
                     val client = createClient { install(ContentNegotiation) { json(contractJson) } }
                     // First user → ROOT (seeds the instance). Then register a member and revoke canEdit.
                     val rootToken = mintRootToken()
-                    val (memberToken, memberId) = registerMember("member@x")
+                    val [memberToken, memberId] = registerMember("member@x")
                     // Revoke canEdit via the admin PATCH endpoint — MEMBERs default to canEdit=true.
                     authedService<AdminUserService>(rootToken)
                         .updateUser(UserId(memberId), AdminUserPatch(permissions = UserPermissionsPatch(canEditMetadata = false)))

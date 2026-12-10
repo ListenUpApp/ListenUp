@@ -101,7 +101,7 @@ class ChapterWindowPlayerSeekTest {
         val fake = seekableFake()
         val transport = TransportOver(fake, bookPositionMs)
 
-        AutoRewindSeeker(transport) { timeline }.seekBack(5_000L)
+        val _ = AutoRewindSeeker(transport) { timeline }.seekBack(5_000L)
 
         assertEquals(listOf(0 to bookPositionMs - 5_000L), fake.seekCalls)
     }

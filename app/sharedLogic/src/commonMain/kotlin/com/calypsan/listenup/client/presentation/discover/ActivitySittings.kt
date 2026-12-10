@@ -38,9 +38,9 @@ internal fun List<ActivityUiModel>.asSittings(): List<ActivityUiModel> {
     val shownInPlaceOf: Map<String, ActivityUiModel?> =
         sittings
             .flatMap { sitting ->
-                val newest = sitting.parts.maxBy { (activity, _) -> activity.occurredAt }.first
+                val newest = sitting.parts.maxBy { [activity, _] -> activity.occurredAt }.first
                 val shown = newest.copy(durationMs = sitting.listenedMs).takeIf { sitting.isRealListen }
-                sitting.parts.map { (activity, _) -> activity.id to shown?.takeIf { activity.id == newest.id } }
+                sitting.parts.map { [activity, _] -> activity.id to shown?.takeIf { activity.id == newest.id } }
             }.toMap()
     return mapNotNull { activity ->
         when {

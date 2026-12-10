@@ -16,7 +16,7 @@ class MatchFoldingTest :
             "İstanbul" to "istanbul",
             "東野 圭吾" to "東野 圭吾",
             "ASCII only" to "ascii only",
-        ).forEach { (input, folded) ->
+        ).forEach { [input, folded] ->
             test("'$input' folds to '$folded'") {
                 input.foldForMatching() shouldBe folded
             }

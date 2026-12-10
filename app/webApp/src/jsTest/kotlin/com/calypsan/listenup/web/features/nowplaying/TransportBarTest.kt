@@ -412,7 +412,7 @@ class TransportBarTest :
                 ".tport-ch" to ("C" to "Chapters (C)"),
                 ".tport-keys" to ("?" to "Keyboard shortcuts (?)"),
                 ".tport-expand" to ("P" to "Open Now Playing (P)"),
-            ).forEach { (selector, expected) ->
+            ).forEach { [selector, expected] ->
                 control(selector).getAttribute("aria-keyshortcuts") shouldBe expected.first
                 control(selector).getAttribute("title") shouldBe expected.second
             }

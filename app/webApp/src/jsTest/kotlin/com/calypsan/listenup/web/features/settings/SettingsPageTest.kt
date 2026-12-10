@@ -317,7 +317,7 @@ class SettingsPageTest :
                 HardcoverRowState.Connected("simon") to "Connected as simon",
                 HardcoverRowState.Connecting to "Waiting for you to approve on Hardcover",
                 HardcoverRowState.NeedsAttention to "Needs reconnecting",
-            ).forEach { (row, subtitle) ->
+            ).forEach { [row, subtitle] ->
                 val host = mounts.mount { page(hardcoverRow = row) }
 
                 val entry = host.querySelector(".set-link").shouldNotBeNull()

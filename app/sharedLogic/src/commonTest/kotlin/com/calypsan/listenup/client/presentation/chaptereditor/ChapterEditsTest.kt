@@ -170,7 +170,7 @@ class ChapterEditsTest :
             c = c.retitled("c2", "Renamed")
 
             withClue("each chapter ends exactly where the next begins") {
-                c.zipWithNext().forEach { (a, b) -> a.startTime + a.duration shouldBe b.startTime }
+                c.zipWithNext().forEach { [a, b] -> a.startTime + a.duration shouldBe b.startTime }
             }
             withClue("and the last ends at the end of the book") {
                 c.last().startTime + c.last().duration shouldBe BOOK_MS

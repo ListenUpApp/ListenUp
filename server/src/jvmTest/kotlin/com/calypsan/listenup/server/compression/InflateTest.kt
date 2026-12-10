@@ -79,8 +79,8 @@ class InflateTest :
             val w = BitWriter(out)
             w.writeBits(1, 1) // BFINAL = 1
             w.writeBits(1, 2) // BTYPE = 01 (fixed)
-            val (litCodes, litLens) = canonicalCodes(FIXED_LITLEN_LENGTHS)
-            val (distCodes, distLens) = canonicalCodes(FIXED_DIST_LENGTHS)
+            val [litCodes, litLens] = canonicalCodes(FIXED_LITLEN_LENGTHS)
+            val [distCodes, distLens] = canonicalCodes(FIXED_DIST_LENGTHS)
             writeHuffmanCode(w, litCodes[257], litLens[257]) // length symbol 257 (len 3, 0 extra)
             writeHuffmanCode(w, distCodes[0], distLens[0]) // distance symbol 0 (distance 1, 0 extra) — but 0 bytes produced
             writeHuffmanCode(w, litCodes[256], litLens[256]) // end-of-block, so the stream parses fully (no truncation)

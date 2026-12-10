@@ -112,7 +112,7 @@ internal fun BackupsRoute(
 
     LaunchedEffect(session) {
         session.downloadSaved.collect {
-            pending?.let { (filename, sink) -> saveToDisk(filename, sink.bytes()) }
+            pending?.let { [filename, sink] -> saveToDisk(filename, sink.bytes()) }
             pending = null
         }
     }

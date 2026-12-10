@@ -241,7 +241,7 @@ internal class AuthSessionStore(
             }
             return DomainAuthState.NeedsLogin(openRegistration = getCachedOpenRegistration())
         }
-        val (hasToken, userId, sessionId) = credentials
+        val (hasToken = hasAccessToken, userId, sessionId) = credentials
 
         if (hasToken && userId != null && sessionId != null) {
             return DomainAuthState.Authenticated(UserId(userId), SessionId(sessionId))

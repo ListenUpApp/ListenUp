@@ -247,7 +247,7 @@ class RestoreOrchestrator(
                 swapFile(rollbackDb, paths.dbFile)
                 deleteDbSidecars()
             }
-            for ((aside, live) in asideDirs) {
+            for ([aside, live] in asideDirs) {
                 if (SystemFileSystem.exists(aside)) swapDir(aside, live)
             }
         } catch (e: CancellationException) {

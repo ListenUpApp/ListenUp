@@ -182,7 +182,7 @@ private fun NotificationRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val (titleRes, bodyRes) = notificationItemCopyRes(notification.event)
+    val [titleRes, bodyRes] = notificationItemCopyRes(notification.event)
     // The dot and the bold title are visual only; TalkBack hears unread as the row's state.
     val unreadState = stringResource(Res.string.notifications_unread)
     ContentRow(

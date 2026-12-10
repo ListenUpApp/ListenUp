@@ -45,12 +45,12 @@ internal class EnumKeyedProvenanceSerializer<E : Enum<E>>(
         encoder: Encoder,
         value: Map<E, FieldProvenance>,
     ) {
-        delegate.serialize(encoder, value.mapKeys { (field, _) -> field.name })
+        delegate.serialize(encoder, value.mapKeys { [field, _] -> field.name })
     }
 
     override fun deserialize(decoder: Decoder): Map<E, FieldProvenance> =
         delegate
             .deserialize(decoder)
-            .mapNotNull { (name, provenance) -> byName[name]?.let { it to provenance } }
+            .mapNotNull { [name, provenance] -> byName[name]?.let { it to provenance } }
             .toMap()
 }

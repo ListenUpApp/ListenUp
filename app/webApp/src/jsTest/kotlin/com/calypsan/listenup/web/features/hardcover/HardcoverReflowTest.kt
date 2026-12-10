@@ -98,7 +98,7 @@ class HardcoverReflowTest :
                     }
                 }.also { if (zoomed) it.zoomTextTo200() }
 
-        listOf(DESKTOP to true, SMALL_PHONE to true, SMALL_PHONE to false).forEach { (width, zoomed) ->
+        listOf(DESKTOP to true, SMALL_PHONE to true, SMALL_PHONE to false).forEach { [width, zoomed] ->
             val text = if (zoomed) "200% text" else "100% text"
 
             test("M-W4: at ${width}px and $text every Needs a match title reads as words, and nothing runs off") {

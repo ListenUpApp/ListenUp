@@ -34,6 +34,7 @@ import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.testing.noOpPublicProfileMaintainer
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
 import com.calypsan.listenup.server.testing.seedTestUser
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import com.calypsan.listenup.server.logging.ListenUpLoggerFactory
 import io.kotest.core.spec.style.FunSpec
@@ -568,7 +569,7 @@ class PlaybackServiceImplTest :
             field: String,
             mutate: (RecordListeningEventRequest) -> RecordListeningEventRequest,
         ) {
-            bookRepo.upsert(bookWithThreeFiles("book-1"))
+            bookRepo.upsert(bookWithThreeFiles("book-1")).shouldSucceed()
             makeReachable("book-1", "u1")
             val startedAt = 1_779_451_200_000L
             val valid =
@@ -628,7 +629,7 @@ class PlaybackServiceImplTest :
                 Triple("has an over-long timezone", "tz") { r -> r.copy(tz = "x".repeat(65)) },
                 Triple("has an over-long device label", "deviceLabel") { r -> r.copy(deviceLabel = "x".repeat(201)) },
             )
-        for ((name, field, mutate) in rejections) {
+        for ([name, field, mutate] in rejections) {
             test("recordListeningEvent refuses an event that $name") {
                 withSqlDatabase {
                     sql.seedTestLibraryAndFolder()

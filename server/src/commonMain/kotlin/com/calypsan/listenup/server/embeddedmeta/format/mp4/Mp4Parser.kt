@@ -240,7 +240,7 @@ internal class Mp4Parser : AudioFormatParser {
         // timescale(4) + duration(8) = 28.
         val fieldsSize = if (version == 1) 28 else 16
         if (p + fieldsSize > mvhd.end) return 0
-        val (timescale, durationUnits) =
+        val [timescale, durationUnits] =
             if (version == 1) {
                 p += 16 // creation(8) + modification(8)
                 val ts = AtomWalker.readBeInt32(bytes, p)

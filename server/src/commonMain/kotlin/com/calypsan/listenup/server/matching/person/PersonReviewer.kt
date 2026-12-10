@@ -109,13 +109,13 @@ internal class PersonReviewer(
 
     private fun photos(profiles: List<Pair<MetadataProviderId, ContributorMeta>>) =
         profiles
-            .mapNotNull { (provider, profile) ->
+            .mapNotNull { [provider, profile] ->
                 profile.imageUrl
                     ?.trim()
                     ?.takeIf { it.isNotEmpty() }
                     ?.let { url -> provider to url }
-            }.distinctBy { (_, url) -> url }
-            .map { (provider, url) ->
+            }.distinctBy { [_, url] -> url }
+            .map { [provider, url] ->
                 ReviewedPhoto(
                     PhotoCandidate(
                         optionId = ReviewKeys.optionId(provider.presentedAs().value, "photo:$url"),
@@ -128,10 +128,10 @@ internal class PersonReviewer(
 
     private fun biographies(profiles: List<Pair<MetadataProviderId, ContributorMeta>>) =
         profiles
-            .mapNotNull { (provider, profile) ->
+            .mapNotNull { [provider, profile] ->
                 profile.description?.takeIf { it.isNotBlank() }?.let { provider to it }
-            }.groupBy { (_, text) -> ReviewKeys.keyOf(FieldValue.Text(text), html = true) }
-            .map { (key, group) ->
+            }.groupBy { [_, text] -> ReviewKeys.keyOf(FieldValue.Text(text), html = true) }
+            .map { [key, group] ->
                 val providers = group.map { it.first }
                 ReviewedBiography(
                     option =
@@ -152,7 +152,7 @@ internal class PersonReviewer(
         val best = biographies.firstOrNull() ?: return null
         val current = contributor.description?.takeIf { it.isNotBlank() }
         val edit = contributor.fieldProvenance[ContributorField.BIOGRAPHY]?.takeIf { it.kind == FieldSourceKind.USER }
-        val (state, choice) =
+        val [state, choice] =
             when {
                 current == null -> {
                     FieldState.FILLS_GAP to FieldChoice.Option(best.option.optionId)

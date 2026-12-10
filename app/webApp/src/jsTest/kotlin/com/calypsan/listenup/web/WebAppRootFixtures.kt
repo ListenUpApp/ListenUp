@@ -395,7 +395,7 @@ internal class MountRegistry {
 
     /** Disposes every composition, then detaches every host. Safe to call twice. */
     fun disposeAll() {
-        mounted.forEach { (host, composition) ->
+        mounted.forEach { [host, composition] ->
             composition.dispose()
             host.remove()
         }

@@ -156,7 +156,7 @@ private fun bootInto(mount: Element) {
         // Read and strip BEFORE the router is built, so it never sees the code: the router
         // reads `window.location` in its constructor, and an entry it captured with the code in
         // it would be restored by the Back button after we had gone to the trouble of removing it.
-        val (inviteCode, withoutInvite) = takeInviteCodeFromLaunchUrl()
+        val [inviteCode, withoutInvite] = takeInviteCodeFromLaunchUrl()
         if (inviteCode != null) {
             window.history.replaceState(null, "", withoutInvite.toUrl())
         }

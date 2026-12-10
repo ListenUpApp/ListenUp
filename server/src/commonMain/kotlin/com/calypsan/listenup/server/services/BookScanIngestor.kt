@@ -175,7 +175,7 @@ internal class BookScanIngestor(
         identityMaps: ScanIdentityMaps,
         onProgress: suspend (processed: Int, failed: Int) -> Unit,
     ): PersistResult {
-        val (prepared, prepareFailed) =
+        val [prepared, prepareFailed] =
             prepareBooks(
                 libraryId = libraryId,
                 folderId = folderId,
@@ -226,7 +226,7 @@ internal class BookScanIngestor(
             succeeded
                 .mapNotNull { book -> book.revivedFromDeletedAt?.let { floor -> floor to book.bookId.value } }
                 .groupBy({ it.first }, { it.second })
-                .forEach { (floor, ids) -> lifecycle.reviveBookJunctions(ids, floor) }
+                .forEach { [floor, ids] -> lifecycle.reviveBookJunctions(ids, floor) }
 
             onProgress(persisted + failed, failed)
         }
@@ -361,7 +361,7 @@ internal class BookScanIngestor(
     ): PreparedBatch {
         // Reject absolute paths up front, contained per book: an absolute rootRelPath is an upstream
         // scanner bug, so the book is counted as failed and dropped — never aborting the batch.
-        val (valid, invalid) = books.partition { !it.candidate.rootRelPath.startsWith("/") }
+        val [valid, invalid] = books.partition { !it.candidate.rootRelPath.startsWith("/") }
         for (book in invalid) {
             log.warn { "rootRelPath must be library-relative, got absolute: ${book.candidate.rootRelPath} — skipping" }
         }
@@ -554,7 +554,7 @@ internal class BookScanIngestor(
                 .flatMap { it.genres }
                 .filter { it.isNotBlank() }
                 .associateBy { it.trim().lowercase() }
-        return distinctRaw.mapValues { (_, raw) -> bookGenreWriter.resolveGenreIds(raw) }
+        return distinctRaw.mapValues { [_, raw] -> bookGenreWriter.resolveGenreIds(raw) }
     }
 
     private fun resolveBookGenreIds(
@@ -575,6 +575,6 @@ internal class BookScanIngestor(
                 .chunked(SQLITE_IN_CHUNK)
                 .flatMap { chunk -> db.bookGenresQueries.genreIdsByBookIds(chunk).executeAsList() }
                 .groupBy({ it.book_id }, { it.genre_id })
-                .mapValues { (_, ids) -> ids.toSet() }
+                .mapValues { [_, ids] -> ids.toSet() }
         }
 }

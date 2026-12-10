@@ -101,7 +101,7 @@ class AdminCollectionDetailViewModel internal constructor(
                         collectionRepository.observeShares(collectionId),
                     ) { collections, bookIds, shares ->
                         Triple(collections.firstOrNull { it.id == collectionId }, bookIds, shares)
-                    }.collect { (collection, bookIds, shares) ->
+                    }.collect { [collection, bookIds, shares] ->
                         if (collection == null) {
                             state.update { current ->
                                 if (current is AdminCollectionDetailUiState.Ready) {

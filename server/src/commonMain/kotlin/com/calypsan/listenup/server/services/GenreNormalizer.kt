@@ -314,7 +314,7 @@ object GenreNormalizer {
 
     private val CANONICAL_ALIASES: Map<String, List<String>> =
         buildMap {
-            RAW_ALIASES.forEach { (rawKey, canonical) ->
+            RAW_ALIASES.forEach { [rawKey, canonical] ->
                 slugify(rawKey)?.let { put(it, canonical) }
             }
         }

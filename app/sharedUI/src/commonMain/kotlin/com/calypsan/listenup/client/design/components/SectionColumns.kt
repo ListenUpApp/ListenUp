@@ -92,7 +92,7 @@ fun SectionColumns(
             }
         val height = (columnHeights.maxOrNull() ?: 0).coerceIn(constraints.minHeight, constraints.maxHeight)
         layout(width, height) {
-            placements.forEach { (placeable, x, y) -> placeable.placeRelative(x, y) }
+            placements.forEach { [placeable, x, y] -> placeable.placeRelative(x, y) }
         }
     }
 }

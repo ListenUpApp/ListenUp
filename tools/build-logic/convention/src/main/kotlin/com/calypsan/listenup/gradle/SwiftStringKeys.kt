@@ -89,9 +89,7 @@ object SwiftStringKeys {
                     inString = !inString
                 }
 
-                inString -> {
-                    Unit
-                }
+                inString -> {}
 
                 ch == '(' -> {
                     depth++

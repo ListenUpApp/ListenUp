@@ -18,7 +18,7 @@ import org.w3c.dom.HTMLElement
 class CardLockSitesTest :
     FunSpec({
         test("a series' book rows: the compact lock on the restricted book only") {
-            val (host, router, composition) =
+            val [host, router, composition] =
                 mountAt(
                     "/series/s-stormlight",
                     openSeriesDetail = fixedSeriesDetail(readySeries()),
@@ -34,7 +34,7 @@ class CardLockSitesTest :
         }
 
         test("an author's tiles: the full-size lock") {
-            val (host, router, composition) =
+            val [host, router, composition] =
                 mountAt(
                     "/contributor/c-king",
                     openContributorDetail = fixedContributorDetail(readyContributor()),
@@ -50,7 +50,7 @@ class CardLockSitesTest :
         }
 
         test("a collection's own book rows: the compact lock") {
-            val (host, router, composition) =
+            val [host, router, composition] =
                 mountAt(
                     "/admin/collections/c7",
                     openCollectionDetail = { fixedCollectionDetail(readyDetail())(it) },

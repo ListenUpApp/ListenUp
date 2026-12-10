@@ -696,7 +696,7 @@ private fun ABSImportSummaryCard(
 
 @Composable
 private fun StatusBadge(status: ImportStatus) {
-    val (containerColor, contentColor, label) =
+    val [containerColor, contentColor, label] =
         when (status) {
             ImportStatus.UPLOADED -> {
                 Triple(

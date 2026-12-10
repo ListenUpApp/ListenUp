@@ -45,7 +45,7 @@ class NowPlayingWashContrastTest :
             return frame
         }
 
-        listOf(false to LIGHT_COVER_WASHES, true to DARK_COVER_WASHES).forEach { (dark, covers) ->
+        listOf(false to LIGHT_COVER_WASHES, true to DARK_COVER_WASHES).forEach { [dark, covers] ->
             val theme = if (dark) "dark" else "light"
             test("$theme: every quiet ink on the page reads at 4.5:1 on the neutral and on every cover wash") {
                 (listOf<String?>(null) + covers).forEach { wash ->

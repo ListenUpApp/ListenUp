@@ -127,7 +127,7 @@ class BookRatingRepositoryImplTest :
                 val op = db.pendingOperationV2Dao().nextDispatchable().single()
                 val decoded = contractJson.decodeFromString<BookRatingMutation>(op.payload)
                 decoded.shouldBeInstanceOf<BookRatingMutation.Set>()
-                (decoded as BookRatingMutation.Set).candidateId shouldBe originalSyncId
+                decoded.candidateId shouldBe originalSyncId
                 db.close()
             }
         }

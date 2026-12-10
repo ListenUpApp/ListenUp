@@ -91,22 +91,23 @@ private fun ListenUpDatabase.insertEvent(
     deletedAt: Long? = null,
 ) {
     transaction {
-        listeningEventsQueries.insert(
-            id = id,
-            user_id = userId,
-            book_id = bookId,
-            start_position_ms = 0L,
-            end_position_ms = endedAt - startedAt,
-            started_at = startedAt,
-            ended_at = endedAt,
-            playback_speed = 1.0,
-            tz = "UTC",
-            device_label = null,
-            revision = 0L,
-            created_at = 0L,
-            updated_at = 0L,
-            deleted_at = deletedAt,
-            client_op_id = null,
-        )
+        val _ =
+            listeningEventsQueries.insert(
+                id = id,
+                user_id = userId,
+                book_id = bookId,
+                start_position_ms = 0L,
+                end_position_ms = endedAt - startedAt,
+                started_at = startedAt,
+                ended_at = endedAt,
+                playback_speed = 1.0,
+                tz = "UTC",
+                device_label = null,
+                revision = 0L,
+                created_at = 0L,
+                updated_at = 0L,
+                deleted_at = deletedAt,
+                client_op_id = null,
+            )
     }
 }

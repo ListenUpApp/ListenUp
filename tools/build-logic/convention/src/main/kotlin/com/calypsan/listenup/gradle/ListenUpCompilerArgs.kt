@@ -34,7 +34,7 @@ package com.calypsan.listenup.gradle
 val LISTENUP_FREE_COMPILER_ARGS: List<String> =
     listOf(
         "-Xexpect-actual-classes",
-        "-Xname-based-destructuring=name-mismatch",
+        "-Xname-based-destructuring=complete",
         "-Xcollection-literals",
         "-Xcompanion-blocks-and-extensions",
         "-Xstrict-equality-for-structural-classes",

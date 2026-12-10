@@ -17,6 +17,7 @@ import com.calypsan.listenup.client.domain.repository.ImageStorage
 import com.calypsan.listenup.client.domain.repository.MoodRepository
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import com.calypsan.listenup.client.domain.repository.TagRepository
+import com.calypsan.listenup.client.shouldSucceed
 import com.calypsan.listenup.client.test.stubImageStorage
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.core.BookId
@@ -149,37 +150,38 @@ private suspend fun seedRoomBook(
             mapper = BookEntityMapper(),
             imageStorage = stubImageStorage(),
         ).toHandler(transactionRunner = RoomTransactionRunner(db), registry = ClientSyncDomainRegistry())
-    handler.onCatchUpItem(
-        BookSyncPayload(
-            id = id,
-            libraryId = LibraryId("test-library"),
-            folderId = FolderId("test-folder"),
-            title = title,
-            sortTitle = title,
-            subtitle = null,
-            description = null,
-            publishYear = null,
-            publisher = null,
-            language = null,
-            isbn = null,
-            asin = null,
-            abridged = false,
-            explicit = false,
-            totalDuration = 3_600_000L,
-            cover = null,
-            rootRelPath = "books/$id",
-            inode = null,
-            scannedAt = 1L,
-            contributors = emptyList(),
-            series = emptyList(),
-            audioFiles = emptyList(),
-            chapters = emptyList(),
-            documents = emptyList(),
-            revision = 1L,
-            updatedAt = 100L,
-            createdAt = 1L,
-            deletedAt = null,
-        ),
-        isTombstone = false,
-    )
+    handler
+        .onCatchUpItem(
+            BookSyncPayload(
+                id = id,
+                libraryId = LibraryId("test-library"),
+                folderId = FolderId("test-folder"),
+                title = title,
+                sortTitle = title,
+                subtitle = null,
+                description = null,
+                publishYear = null,
+                publisher = null,
+                language = null,
+                isbn = null,
+                asin = null,
+                abridged = false,
+                explicit = false,
+                totalDuration = 3_600_000L,
+                cover = null,
+                rootRelPath = "books/$id",
+                inode = null,
+                scannedAt = 1L,
+                contributors = emptyList(),
+                series = emptyList(),
+                audioFiles = emptyList(),
+                chapters = emptyList(),
+                documents = emptyList(),
+                revision = 1L,
+                updatedAt = 100L,
+                createdAt = 1L,
+                deletedAt = null,
+            ),
+            isTombstone = false,
+        ).shouldSucceed()
 }

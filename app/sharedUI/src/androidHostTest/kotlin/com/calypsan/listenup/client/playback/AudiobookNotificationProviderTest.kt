@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.playback
 
 import android.content.Context
 import android.graphics.Bitmap
+import androidx.annotation.OptIn
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.util.UnstableApi
 import com.calypsan.listenup.client.domain.repository.PlaybackPreferences

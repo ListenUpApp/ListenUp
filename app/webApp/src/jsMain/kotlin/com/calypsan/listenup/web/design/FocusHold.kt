@@ -78,6 +78,10 @@ fun focusAsLanding(element: HTMLElement) {
     element.focus()
 }
 
+/** Whether [element] is laid out at all. A hidden (`display: none`) one has no boxes, so it cannot take focus. */
+@OptIn(ExperimentalWasmJsInterop::class) // DOMRectList.length
+internal fun isLaidOut(element: HTMLElement): Boolean = element.getClientRects().length > 0
+
 /** Whether focus is nowhere in [element]'s document — on `<body>`, where a removed control leaves it. */
 internal fun focusIsLost(element: HTMLElement): Boolean {
     val document = element.ownerDocument ?: return false

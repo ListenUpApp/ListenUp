@@ -59,7 +59,7 @@ class AudioFileLocator(
         bookId: String,
         fileId: String,
     ): AudioFileLocation? {
-        val (location, roots) = lookup(bookId, fileId) ?: return null
+        val [location, roots] = lookup(bookId, fileId) ?: return null
         return location.ifServable(roots)
     }
 

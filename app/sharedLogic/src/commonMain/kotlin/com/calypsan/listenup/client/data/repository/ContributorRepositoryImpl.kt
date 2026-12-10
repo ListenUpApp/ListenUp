@@ -224,7 +224,7 @@ internal class ContributorRepositoryImpl(
         limit: Int,
     ): ContributorSearchResponse =
         withContext(IODispatcher) {
-            val (entities, duration) =
+            val [entities, duration] =
                 measureTimedValue {
                     val ftsQuery = QueryUtils.toFtsQuery(query)
                     try {

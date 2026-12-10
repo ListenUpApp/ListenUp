@@ -1,14 +1,12 @@
 package com.calypsan.listenup.domain.embeddedmeta
 
+import com.calypsan.listenup.api.contractJson
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
-import kotlinx.serialization.json.Json
 
 class EmbeddedArtworkTest :
     FunSpec({
-        val json = Json {}
-
         test("two EmbeddedArtwork values with same bytes compare equal") {
             val a = EmbeddedArtwork("image/jpeg", byteArrayOf(1, 2, 3, 4))
             val b = EmbeddedArtwork("image/jpeg", byteArrayOf(1, 2, 3, 4))
@@ -31,9 +29,9 @@ class EmbeddedArtworkTest :
         test("round-trips through JSON") {
             val artwork = EmbeddedArtwork("image/png", byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte()))
             val decoded =
-                json.decodeFromString(
+                contractJson.decodeFromString(
                     EmbeddedArtwork.serializer(),
-                    json.encodeToString(EmbeddedArtwork.serializer(), artwork),
+                    contractJson.encodeToString(EmbeddedArtwork.serializer(), artwork),
                 )
             decoded shouldBe artwork
         }

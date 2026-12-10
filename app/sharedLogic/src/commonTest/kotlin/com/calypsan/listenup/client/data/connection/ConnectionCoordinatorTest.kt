@@ -321,7 +321,7 @@ class ConnectionCoordinatorTest :
                 }
             val instance =
                 mock<InstanceRepository> {
-                    everySuspend { findReachableUrl(any()) } calls { (urls: List<String>) ->
+                    everySuspend { findReachableUrl(any()) } calls { [urls: List<String>] ->
                         if (urls == listOf(newLocal)) newLocal else null
                     }
                 }
@@ -392,7 +392,7 @@ class ConnectionCoordinatorTest :
                 }
             val instance =
                 mock<InstanceRepository> {
-                    everySuspend { findReachableUrl(any()) } calls { (urls: List<String>) ->
+                    everySuspend { findReachableUrl(any()) } calls { [urls: List<String>] ->
                         if (urls == listOf(newLocal)) newLocal else null
                     }
                 }
@@ -437,7 +437,7 @@ class ConnectionCoordinatorTest :
                 }
             val instance =
                 mock<InstanceRepository> {
-                    everySuspend { findReachableUrl(any()) } calls { (urls: List<String>) ->
+                    everySuspend { findReachableUrl(any()) } calls { [urls: List<String>] ->
                         if (urls == listOf(remote)) remote else null
                     }
                 }
@@ -697,7 +697,7 @@ class ConnectionCoordinatorTest :
                 }
             val instance =
                 mock<InstanceRepository> {
-                    everySuspend { findReachableUrl(any()) } calls { (urls: List<String>) ->
+                    everySuspend { findReachableUrl(any()) } calls { [urls: List<String>] ->
                         urls.firstOrNull { it == newLocal || it == remote }
                     }
                 }
@@ -725,7 +725,7 @@ class ConnectionCoordinatorTest :
         }
 
         test("on cellular the LAN is never searched, and the remote address takes over") {
-            val (discovery, config) =
+            val [discovery, config] =
                 reevaluateWithMovedServer(unmetered = false, localNetworkAccess = FakeLocalNetworkAccess())
 
             verify(exactly(0)) { discovery.startDiscovery() }
@@ -733,7 +733,7 @@ class ConnectionCoordinatorTest :
         }
 
         test("without local network access the LAN is never searched, and the remote address takes over") {
-            val (discovery, config) =
+            val [discovery, config] =
                 reevaluateWithMovedServer(
                     unmetered = true,
                     localNetworkAccess = FakeLocalNetworkAccess(allowed = false),
@@ -746,7 +746,7 @@ class ConnectionCoordinatorTest :
         // Home Wi-Fi with its internet down: Android routes over cellular, so the active network is
         // metered, yet the phone is still on the server's LAN, which is the evening self-hosting is for.
         test("on a local network whose active route is metered, the server is still found at its new address") {
-            val (discovery, config) =
+            val [discovery, config] =
                 reevaluateWithMovedServer(
                     unmetered = false,
                     onLocalNetwork = true,
@@ -758,7 +758,7 @@ class ConnectionCoordinatorTest :
         }
 
         test("off every local network the LAN is never searched, even on an unmetered route") {
-            val (discovery, config) =
+            val [discovery, config] =
                 reevaluateWithMovedServer(
                     unmetered = true,
                     onLocalNetwork = false,
@@ -770,7 +770,7 @@ class ConnectionCoordinatorTest :
         }
 
         test("on Wi-Fi with local network access the server is still found at its new address") {
-            val (discovery, config) =
+            val [discovery, config] =
                 reevaluateWithMovedServer(unmetered = true, localNetworkAccess = FakeLocalNetworkAccess())
 
             verify { discovery.startDiscovery() }

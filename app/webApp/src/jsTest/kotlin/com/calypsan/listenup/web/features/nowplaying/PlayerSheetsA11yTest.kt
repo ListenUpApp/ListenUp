@@ -140,7 +140,7 @@ class PlayerSheetsA11yTest :
         ): List<Double> = rgb(css(find(selector), property))
 
         Panel.entries.forEach { panel ->
-            listOf("390 sheet" to true, "1440 popover" to false).forEach { (where, isSheet) ->
+            listOf("390 sheet" to true, "1440 popover" to false).forEach { [where, isSheet] ->
                 test("targets: every control in $panel is at least 44px tall ($where)") {
                     val frame = if (isSheet) sheet(panel) else popover(panel)
                     frame.controls(panel).forEach { control ->
@@ -195,7 +195,7 @@ class PlayerSheetsA11yTest :
                     Panel.SleepRunning to ".sleep-pauses",
                     Panel.Chapters to ".chap-row:not(.on) .chap-dur",
                     Panel.Chapters to ".chap-sum",
-                ).forEach { (panel, selector) ->
+                ).forEach { [panel, selector] ->
                     val frame = sheet(panel)
                     frame.dark(dark)
                     val ratio =

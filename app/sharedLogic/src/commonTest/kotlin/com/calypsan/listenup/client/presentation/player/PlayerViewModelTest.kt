@@ -468,7 +468,7 @@ class PlayerViewModelTest :
                             { rig.vm.showContributorPicker(ContributorPickerType.NARRATORS) } to
                                 PlayerOverlay.ContributorPicker(ContributorPickerType.NARRATORS),
                         )
-                    opens.forEach { (open, overlay) ->
+                    opens.forEach { [open, overlay] ->
                         open()
                         rig.vm.overlay.value shouldBe overlay
                         rig.vm.hideOverlay()

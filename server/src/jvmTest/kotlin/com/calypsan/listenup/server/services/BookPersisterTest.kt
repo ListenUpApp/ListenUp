@@ -1013,16 +1013,17 @@ internal suspend fun SqlTestDatabases.persister(
     // Idempotent-guarded so the multi-folder test (which seeds its own rows) never double-inserts.
     val libId = LibraryRegistry(sql).currentLibrary()
     if (sql.libraryFoldersQueries.selectLiveByRootPath("/lib").executeAsOneOrNull() == null) {
-        sql.libraryFoldersQueries.insert(
-            id = "folder-lib-default",
-            library_id = libId.value,
-            root_path = "/lib",
-            created_at = 0L,
-            revision = 0L,
-            updated_at = 0L,
-            deleted_at = null,
-            client_op_id = null,
-        )
+        val _ =
+            sql.libraryFoldersQueries.insert(
+                id = "folder-lib-default",
+                library_id = libId.value,
+                root_path = "/lib",
+                created_at = 0L,
+                revision = 0L,
+                updated_at = 0L,
+                deleted_at = null,
+                client_op_id = null,
+            )
     }
     return BookPersister(
         ingest = ingest,

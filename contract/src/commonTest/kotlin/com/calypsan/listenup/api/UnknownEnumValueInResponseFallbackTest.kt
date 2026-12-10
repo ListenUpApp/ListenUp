@@ -394,7 +394,7 @@ class UnknownEnumValueInResponseFallbackTest :
             )
 
         // `contractJson` and `appJson` are configured separately, so each is exercised.
-        listOf("contractJson" to contractJson, "appJson" to appJson).forEach { (jsonName, json) ->
+        listOf("contractJson" to contractJson, "appJson" to appJson).forEach { [jsonName, json] ->
             probes.forEach { probe ->
                 test("$jsonName: an unknown ${probe.field} lands on its fallback") { probe.unknownLandsOnFallback(json) }
                 test("$jsonName: a known ${probe.field} still decodes as itself") { probe.knownDecodesAsItself(json) }

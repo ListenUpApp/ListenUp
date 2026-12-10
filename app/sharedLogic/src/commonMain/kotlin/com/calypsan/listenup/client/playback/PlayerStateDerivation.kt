@@ -64,7 +64,7 @@ internal class PlayerStateDerivation(
                     flow2 = positionRepository.observe(id).map { it?.isFinished == true },
                     flow3 = unavailableReason(id),
                     flow4 = sleepTimer.state.map { it is SleepTimerState.FadingOut },
-                ) { (phase, error, engineBook), finished, unavailable, fading ->
+                ) { [phase, error, engineBook], finished, unavailable, fading ->
                     PhaseInputs(
                         forBookId = id,
                         enginePhase = phase,

@@ -35,7 +35,7 @@ private val TITLES = mapOf("b1" to "Zeta", "b2" to "alpha", "b3" to "Mistborn")
 /** The library side: each id is a book titled from [TITLES]. A Mokkery mock, as in the settings tests: one member of twenty. */
 private fun books(): BookRepository =
     mock<BookRepository>().also { repo ->
-        every { repo.observeBookListItems(any<List<String>>()) } calls { (ids: List<String>) ->
+        every { repo.observeBookListItems(any<List<String>>()) } calls { [ids: List<String>] ->
             flowOf(ids.map { TestData.bookListItem(id = it, title = TITLES.getValue(it), authorName = "Author $it") })
         }
     }

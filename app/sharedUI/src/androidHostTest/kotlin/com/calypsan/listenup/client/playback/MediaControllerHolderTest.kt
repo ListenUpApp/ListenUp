@@ -167,7 +167,7 @@ class MediaControllerHolderTest :
 
                 val job =
                     launch {
-                        awaitReady(ready, timeoutMs = 60_000L)
+                        val _ = awaitReady(ready, timeoutMs = 60_000L)
                         completedNormally = true
                     }
 

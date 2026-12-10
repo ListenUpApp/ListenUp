@@ -42,7 +42,7 @@ internal class PeopleSubjectLoader(
                 val roles =
                     credits
                         .groupBy({ it.id }) { ContributorRole.fromApiValue(it.role) }
-                        .mapValues { (_, roles) -> roles.filterNotNull().toSet() }
+                        .mapValues { [_, roles] -> roles.filterNotNull().toSet() }
                 val refs =
                     rows
                         .map { it.id }

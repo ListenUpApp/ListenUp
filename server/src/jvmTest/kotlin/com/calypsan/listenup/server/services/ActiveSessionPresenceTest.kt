@@ -27,14 +27,15 @@ class ActiveSessionPresenceTest :
             startedAt: Long = 1_730_000_000_000L,
             updatedAt: Long = 1_730_000_000_000L,
         ) {
-            activeSessionsQueries.insert(
-                session_id = sessionId,
-                user_id = userId,
-                book_id = bookId,
-                started_at = startedAt,
-                created_at = updatedAt,
-                updated_at = updatedAt,
-            )
+            val _ =
+                activeSessionsQueries.insert(
+                    session_id = sessionId,
+                    user_id = userId,
+                    book_id = bookId,
+                    started_at = startedAt,
+                    created_at = updatedAt,
+                    updated_at = updatedAt,
+                )
         }
 
         fun ListenUpDatabase.updatedAtOf(

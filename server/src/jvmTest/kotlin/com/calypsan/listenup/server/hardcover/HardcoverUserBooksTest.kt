@@ -130,7 +130,7 @@ class HardcoverUserBooksTest :
             runTest {
                 val hardcover = FakeHardcoverLibrary()
                 val shelf = hardcover.seedShelf(HC_BOOK, HardcoverStatus.READ, "2026-04-22" to "2026-05-02", FAKE_TODAY to null)
-                val (kept, stray) = shelf.reads.map { it.id }
+                val [kept, stray] = shelf.reads.map { it.id }
                 val userBooks = HardcoverUserBooks(hardcover.client())
 
                 userBooks.deleteRead("hc_at_1", stray) shouldBe HardcoverCall.Ok(Unit)

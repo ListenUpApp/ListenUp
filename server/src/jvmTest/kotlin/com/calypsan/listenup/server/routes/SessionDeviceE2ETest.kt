@@ -2,6 +2,7 @@ package com.calypsan.listenup.server.routes
 
 import com.calypsan.listenup.server.testing.publicAuthService
 
+import com.calypsan.listenup.server.testing.shouldSucceed
 import io.ktor.server.testing.ApplicationTestBuilder
 
 import com.calypsan.listenup.api.dto.auth.AuthSession
@@ -34,7 +35,7 @@ class SessionDeviceE2ETest :
     FunSpec({
 
         suspend fun ApplicationTestBuilder.seedRoot() {
-            publicAuthService().setupRoot(RegisterRequest("root@x", "x".repeat(8), "Root"))
+            publicAuthService().setupRoot(RegisterRequest("root@x", "x".repeat(8), "Root")).shouldSucceed()
         }
 
         suspend fun ApplicationTestBuilder.loginAs(deviceModel: String): AuthSession =

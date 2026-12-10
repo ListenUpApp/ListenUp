@@ -59,12 +59,12 @@ class MorphLayerTest {
         at(0f)
         val proxy = composeRule.onNodeWithTag(MORPH_COVER_TAG, useUnmergedTree = true).getBoundsInRoot().px()
         val bar = composeRule.onNodeWithTag(MINI_COVER_TAG, useUnmergedTree = true).getBoundsInRoot().px()
-        proxy.zip(bar).forEach { (a, b) -> a shouldBe (b plusOrMinus 1.5f) }
+        proxy.zip(bar).forEach { [a, b] -> a shouldBe (b plusOrMinus 1.5f) }
         layer { revealLayer(rig.morph, MorphElement.Header) }.alpha shouldBe 0f
     }
 
     @Test
-    fun `halfway the cover is on the arc, the scrim is at 16 %, and the navigation bar has gone`() {
+    fun `halfway the cover is on the arc, the scrim is at 16 percent, and the navigation bar has gone`() {
         rig.show(loadedPlayerState(coverPath = NO_COVER))
         at(0.5f)
         val anchors = rig.morph.anchors

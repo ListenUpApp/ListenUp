@@ -8,6 +8,7 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
 import com.calypsan.listenup.server.testing.seedTestUser
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import com.calypsan.listenup.server.transcode.TranscoderAvailability
 import com.calypsan.listenup.server.transcode.TranscoderStatus
@@ -44,7 +45,7 @@ class PreparePurposeTest :
                 sql.seedTestUser("u1")
                 val deps = buildDeps(sql, driver)
                 runTest {
-                    deps.bookRepo.upsert(bookWithThreeFiles("b1"))
+                    deps.bookRepo.upsert(bookWithThreeFiles("b1")).shouldSucceed()
                     deps.makeReachable("b1", "u1")
                     playback =
                         deps

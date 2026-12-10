@@ -59,7 +59,7 @@ private class FakeRatingGraphQl {
                 HttpClient(
                     MockEngine { req ->
                         val query = (req.body as OutgoingContent.ByteArrayContent).bytes().decodeToString()
-                        val (lookup, reply) =
+                        val [lookup, reply] =
                             when {
                                 "asin:{_eq" in query -> "asin" to byAsin
                                 "isbn_13" in query -> "isbn" to byIsbn
@@ -117,7 +117,7 @@ private class RatingRig(
         via: HardcoverConnectionStore = store,
     ) {
         sql.seedTestUser(userId, role)
-        via.save(userId, HardcoverMe(1, "hc-$userId"), HardcoverTokens("at-$userId", "rt-$userId", 604_800, "scope"))
+        val _ = via.save(userId, HardcoverMe(1, "hc-$userId"), HardcoverTokens("at-$userId", "rt-$userId", 604_800, "scope"))
     }
 
     suspend fun rating(book: BookIdentity) = source.getRating(book, LOCALE)

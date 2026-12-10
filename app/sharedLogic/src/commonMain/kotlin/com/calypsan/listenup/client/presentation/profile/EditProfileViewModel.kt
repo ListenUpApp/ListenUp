@@ -169,7 +169,7 @@ class EditProfileViewModel(
             if (pair == null) {
                 EditProfileUiState.Error("No user data available")
             } else {
-                val (user, hasImageAvatar) = pair
+                val [user, hasImageAvatar] = pair
                 // Seed the form exactly once from the first non-null user so that
                 // re-emissions from Room don't overwrite edits already in progress, then
                 // build Ready from the seeded values in the same pass. We must NOT seed and
@@ -177,7 +177,7 @@ class EditProfileViewModel(
                 // seeded FormState equals the initial FormState(), StateFlow conflates the
                 // identical assignment away, no re-emission arrives, and the screen is stuck
                 // on the spinner forever.
-                val (seedFirst, seedLast) = resolveNameFields(user.displayName, user.firstName, user.lastName)
+                val [seedFirst, seedLast] = resolveNameFields(user.displayName, user.firstName, user.lastName)
 
                 val effectiveForm =
                     if (!formInitialized) {
@@ -398,7 +398,7 @@ class EditProfileViewModel(
         user: User,
     ): Boolean {
         val changedTagline = form.tagline.takeIf { it != user.tagline.orEmpty() }
-        val (baselineFirst, baselineLast) = resolveNameFields(user.displayName, user.firstName, user.lastName)
+        val [baselineFirst, baselineLast] = resolveNameFields(user.displayName, user.firstName, user.lastName)
         val nameChanged = form.firstName != baselineFirst || form.lastName != baselineLast
         val passwordChange =
             if (anyPasswordField(form)) {

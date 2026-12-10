@@ -81,8 +81,8 @@ private suspend fun SqlTestDatabases.storyWorld(): World {
     val redRising = seedSeriesWithBooks("Red Rising", "open", "hidden")
     val sealed = seedSeriesWithBooks("Sealed", "hidden2")
     listOf("member", "nocontrib", "curator").forEach { makeBookAccessible(sql, driver, bookId = "open", viewerId = it) }
-    sql.usersQueries.updateStoryWorldPermissionFlags(can_contribute_story_world = 0L, can_curate_story_world = 0L, id = "nocontrib")
-    sql.usersQueries.updateStoryWorldPermissionFlags(can_contribute_story_world = 1L, can_curate_story_world = 1L, id = "curator")
+    val _ = sql.usersQueries.updateStoryWorldPermissionFlags(can_contribute_story_world = 0L, can_curate_story_world = 0L, id = "nocontrib")
+    val _ = sql.usersQueries.updateStoryWorldPermissionFlags(can_contribute_story_world = 1L, can_curate_story_world = 1L, id = "curator")
     val service = EntityServiceImpl(entityRepository(), PermissionPolicy(sql), BookAccessPolicy(sql, driver))
     return World(service, redRising, sealed)
 }

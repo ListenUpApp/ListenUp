@@ -126,7 +126,7 @@ internal class BookLifecycle(
                     .executeAsList()
                     .filterNot { FolderScopedPath(FolderId(it.folder_id), it.root_rel_path) in seen }
             }
-        val (movedSinceWalk, toDelete) =
+        val [movedSinceWalk, toDelete] =
             absentFromWalk.partition { row ->
                 locationManager.movedAfterTheWalk(
                     bookId = row.id,

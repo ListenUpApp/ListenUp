@@ -81,9 +81,6 @@ android {
         warningsAsErrors = false
         abortOnError = true
         checkDependencies = true
-        htmlReport = true
-        xmlReport = true
-        sarifReport = true
     }
 }
 
@@ -96,10 +93,10 @@ android {
 androidComponents {
     val debugConfig = android.signingConfigs.getByName("debug")
     onVariants(selector().withBuildType("nonMinifiedRelease")) { variant ->
-        variant.signingConfig?.setConfig(debugConfig)
+        variant.signingConfig?.from(debugConfig)
     }
     onVariants(selector().withBuildType("benchmarkRelease")) { variant ->
-        variant.signingConfig?.setConfig(debugConfig)
+        variant.signingConfig?.from(debugConfig)
     }
 }
 

@@ -16,7 +16,7 @@ import java.util.zip.ZipOutputStream
 private fun jdkZip(entries: List<Triple<String, Int, ByteArray>>): ByteArray {
     val bos = ByteArrayOutputStream()
     ZipOutputStream(bos).use { zos ->
-        for ((name, method, content) in entries) {
+        for ([name, method, content] in entries) {
             val e = ZipEntry(name)
             e.method = method
             if (method == ZipEntry.STORED) {
@@ -65,7 +65,7 @@ class ZipReaderTest :
             try {
                 ZipReader(path).use { zr ->
                     zr.entries().map { it.name }.toSet() shouldBe entries.map { it.first }.toSet()
-                    for ((name, _, content) in entries) {
+                    for ([name, _, content] in entries) {
                         zr.openEntry(zr.entry(name)!!).buffered().readByteArray() shouldBe content
                     }
                     zr.entry("nope") shouldBe null

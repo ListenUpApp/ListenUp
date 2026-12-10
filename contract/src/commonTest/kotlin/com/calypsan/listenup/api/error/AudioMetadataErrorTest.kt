@@ -1,15 +1,13 @@
 package com.calypsan.listenup.api.error
 
+import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.domain.embeddedmeta.AudioFormat
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
-import kotlinx.serialization.json.Json
 
 class AudioMetadataErrorTest :
     FunSpec({
-        val json = Json {}
-
         test("UnsupportedFormat presentation fields") {
             val err =
                 AudioMetadataError.UnsupportedFormat(
@@ -29,9 +27,9 @@ class AudioMetadataErrorTest :
                     format = AudioFormat.Flac,
                 )
             val decoded =
-                json.decodeFromString(
+                contractJson.decodeFromString(
                     AudioMetadataError.UnsupportedFormat.serializer(),
-                    json.encodeToString(AudioMetadataError.UnsupportedFormat.serializer(), err),
+                    contractJson.encodeToString(AudioMetadataError.UnsupportedFormat.serializer(), err),
                 )
             decoded.format shouldBe AudioFormat.Flac
             decoded.detectedMagic shouldBe "fLaC"
@@ -80,8 +78,8 @@ class AudioMetadataErrorTest :
                     offset = 42,
                     expected = "ID3",
                 )
-            val encoded = json.encodeToString(AppError.serializer(), err)
-            val decoded = json.decodeFromString(AppError.serializer(), encoded)
+            val encoded = contractJson.encodeToString(AppError.serializer(), err)
+            val decoded = contractJson.decodeFromString(AppError.serializer(), encoded)
             decoded.shouldBeInstanceOf<AudioMetadataError.CorruptHeader>()
             decoded.code shouldBe "AUDIO_META_CORRUPT_HEADER"
         }

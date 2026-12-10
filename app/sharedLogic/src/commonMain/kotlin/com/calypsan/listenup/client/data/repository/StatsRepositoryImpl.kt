@@ -146,7 +146,7 @@ internal class StatsRepositoryImpl(
 
         // Streak day-set unions listening-event days with playback progress/finish days so imported
         // listening (positions without a session row) is not invisible to the streak (Finding #20).
-        val (currentStreak, longestStreak) = computeStreaks(allEndedAt + playbackDays, tz, today)
+        val [currentStreak, longestStreak] = computeStreaks(allEndedAt + playbackDays, tz, today)
 
         return WeeklyStats(
             dailyBuckets = buckets,

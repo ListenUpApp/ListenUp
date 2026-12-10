@@ -108,7 +108,7 @@ class FieldProvenanceOnRescanTest :
 
         test("USER contributors survive a rescan that re-derives different contributors") {
             withSqlDatabase {
-                val (repo, registry, contributorRepo) = provenanceRepository(sql, driver)
+                val (repo, registry, contributorRepo = contributors) = provenanceRepository(sql, driver)
                 runTest {
                     val libId = registry.currentLibrary()
                     val path = "Sanderson/Warbreaker"

@@ -124,7 +124,7 @@ class BookDetailViewModelOverlayTest :
             "Mark finished" to { it.markComplete() },
             "Mark not started" to { it.discardProgress() },
             "Restart" to { it.restartBook() },
-        ).forEach { (action, act) ->
+        ).forEach { [action, act] ->
             test("a $action that fails is reported on the error bus") {
                 runTest {
                     val f = BookDetailFixture()

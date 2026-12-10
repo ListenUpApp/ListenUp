@@ -191,7 +191,7 @@ class WebAppRootTest :
             // The entry used to be hardcoded for everyone — a member saw an Admin item whose
             // every destination would refuse them. The sidebar renders it only once the
             // repository says so.
-            val (host, router, composition) = mountAt("/")
+            val [host, router, composition] = mountAt("/")
 
             try {
                 val labels = navLabels(host)
@@ -204,7 +204,7 @@ class WebAppRootTest :
         }
 
         test("an admin gets the Admin entry") {
-            val (host, router, composition) = mountAt("/", isAdmin = flowOf(true))
+            val [host, router, composition] = mountAt("/", isAdmin = flowOf(true))
 
             try {
                 // collectAsState starts false; the flow flips it on the next recomposition.
@@ -218,7 +218,7 @@ class WebAppRootTest :
         }
 
         test("the active sidebar item derives from the URL") {
-            val (host, router, composition) = mountAt("/library")
+            val [host, router, composition] = mountAt("/library")
 
             try {
                 val activeItem = host.querySelector(".nav-i.on") as HTMLElement
@@ -230,7 +230,7 @@ class WebAppRootTest :
         }
 
         test("the root URL is Home") {
-            val (host, router, composition) = mountAt("/")
+            val [host, router, composition] = mountAt("/")
 
             try {
                 val activeItem = host.querySelector(".nav-i.on") as HTMLElement
@@ -242,7 +242,7 @@ class WebAppRootTest :
         }
 
         test("clicking a sidebar item rewrites the URL") {
-            val (host, router, composition) = mountAt("/")
+            val [host, router, composition] = mountAt("/")
 
             try {
                 val items = host.querySelectorAll(".nav-i")
@@ -262,7 +262,7 @@ class WebAppRootTest :
         }
 
         test("/library/contributors renders the contributors page with Authors active") {
-            val (host, router, composition) = mountAt("/library/contributors")
+            val [host, router, composition] = mountAt("/library/contributors")
 
             try {
                 host.querySelectorAll(".lib-header").length shouldBe 1
@@ -275,7 +275,7 @@ class WebAppRootTest :
         }
 
         test("?role=narrator renders the contributors page with Narrators active") {
-            val (host, router, composition) = mountAt("/library/contributors?role=narrator")
+            val [host, router, composition] = mountAt("/library/contributors?role=narrator")
 
             try {
                 facetChip(host, "Narrators").classList.contains("is-active") shouldBe true
@@ -287,7 +287,7 @@ class WebAppRootTest :
         }
 
         test("a junk role falls back to Author, not Narrator, not no chip at all") {
-            val (host, router, composition) = mountAt("/library/contributors?role=banana")
+            val [host, router, composition] = mountAt("/library/contributors?role=banana")
 
             try {
                 facetChip(host, "Authors").classList.contains("is-active") shouldBe true
@@ -302,7 +302,7 @@ class WebAppRootTest :
             // The facet row is part of the Loaded library render — a Loading library shows the
             // "Loading…" placeholder and no chips at all — so this needs a library that has
             // actually answered, unlike the routing-only specs above.
-            val (host, router, composition) = mountAt("/library", openLibrary = fakeLibrary(contractLibrary()))
+            val [host, router, composition] = mountAt("/library", openLibrary = fakeLibrary(contractLibrary()))
 
             try {
                 facetChip(host, "Authors").click()
@@ -326,7 +326,7 @@ class WebAppRootTest :
         // library's two already-loaded lists is rendered rather than opening a session: switching
         // must actually change the people on screen, not just the chip above them.
         test("switching facet role renders the other role's people, not the first role's") {
-            val (host, router, composition) =
+            val [host, router, composition] =
                 mountAt(
                     "/library/contributors",
                     openLibrary =
@@ -356,7 +356,7 @@ class WebAppRootTest :
         // chip rendered the book grid. Every page-level spec stayed green — they mount the page
         // directly and never ask the router to find it.
         test("/library/series renders the series list, not the book grid under a Series chip") {
-            val (host, router, composition) =
+            val [host, router, composition] =
                 mountAt(
                     "/library/series",
                     openLibrary =
@@ -379,7 +379,7 @@ class WebAppRootTest :
         }
 
         test("the Series chip navigates to the series list") {
-            val (host, router, composition) = mountAt("/library", openLibrary = fakeLibrary(contractLibrary()))
+            val [host, router, composition] = mountAt("/library", openLibrary = fakeLibrary(contractLibrary()))
 
             try {
                 facetChip(host, "Series").click()
@@ -393,7 +393,7 @@ class WebAppRootTest :
         }
 
         test("/library still renders the book grid now that a sibling route shares its prefix") {
-            val (host, router, composition) =
+            val [host, router, composition] =
                 mountAt(
                     "/library",
                     openLibrary = fakeLibrary(contractLibrary(books = listOf(contractBook("b1", "The Institute")))),
@@ -411,7 +411,7 @@ class WebAppRootTest :
         // Series joined the row when it got a page to lead to. "In progress" still has none, so it
         // still must not appear — a chip whose only outcome is nothing is a lie.
         test("the facet row offers Series but still no 'In progress' chip") {
-            val (host, router, composition) = mountAt("/library", openLibrary = fakeLibrary(contractLibrary()))
+            val [host, router, composition] = mountAt("/library", openLibrary = fakeLibrary(contractLibrary()))
 
             try {
                 val chips = host.querySelectorAll(".lib-seg-i")
@@ -428,7 +428,7 @@ class WebAppRootTest :
             // the five `/{thing}/{id}/edit`-shaped routes with nothing proving it resolves —
             // sabotage stubbed `editingBookId` to null and every suite stayed green.
             val asked = mutableListOf<String>()
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/book/b-stormlight/edit",
                     openBookEdit =
@@ -452,7 +452,7 @@ class WebAppRootTest :
         test("/search/{type} opens that group alone, uncapped") {
             val asked = mutableListOf<Pair<String, SearchHitType>>()
             val hits = (1..9).map { bookHit("b$it", "Book $it") }
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/search/books?q=dune",
                     openSeeAll =
@@ -476,7 +476,7 @@ class WebAppRootTest :
 
         test("the type in the URL is the one the page opens") {
             val asked = mutableListOf<Pair<String, SearchHitType>>()
-            val (_, router) =
+            val [_, router] =
                 mountAt(
                     "/search/contributors?q=herbert",
                     openSeeAll =
@@ -495,7 +495,7 @@ class WebAppRootTest :
 
         test("a /search/{word} that names no type is still the search page") {
             // An old or hand-typed link must not render a see-all over nothing.
-            val (host, router) = mountAt("/search/wombats?q=dune")
+            val [host, router] = mountAt("/search/wombats?q=dune")
 
             try {
                 host.querySelector(".search-types").shouldNotBeNull()
@@ -511,7 +511,7 @@ class WebAppRootTest :
             // the session's. Wiring the page to a no-op is the shape of every gap this parity work
             // has been closing, so it gets its own spec rather than being assumed from a green page.
             var cleared = 0
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/search?q=dune",
                     openSearch =
@@ -539,7 +539,7 @@ class WebAppRootTest :
 
         test("See all on a capped group opens that group's own page, carrying the query") {
             val hits = (1..9).map { bookHit("b$it", "Book $it") }
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/search?q=dune",
                     openSearch =
@@ -565,7 +565,7 @@ class WebAppRootTest :
 
         test("/book/{id}/readers lists everyone on that book, under the book's own name") {
             val asked = mutableListOf<String>()
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/book/b-stormlight/readers",
                     openBookDetail = fixedBookDetail(readyBook()),
@@ -589,7 +589,7 @@ class WebAppRootTest :
 
         test("the Readers panel on a book leads to the full list") {
             val many = (1..7).map { reader(userId = "u$it", displayName = "Reader $it", progressPct = it) }
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/book/b-stormlight",
                     openBookDetail = fixedBookDetail(readyBook()),
@@ -609,7 +609,7 @@ class WebAppRootTest :
         }
 
         test("clicking a reader opens their profile") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/book/b-stormlight",
                     openBookDetail = fixedBookDetail(readyBook()),
@@ -627,7 +627,7 @@ class WebAppRootTest :
         }
 
         test("/admin/upload renders the picker") {
-            val (host, router) = mountAt("/admin/upload", isAdmin = flowOf(true))
+            val [host, router] = mountAt("/admin/upload", isAdmin = flowOf(true))
 
             try {
                 (host.querySelector(".page-t") as HTMLElement).textContent shouldBe "Upload books"
@@ -638,7 +638,7 @@ class WebAppRootTest :
         }
 
         test("/admin/organize renders the organizer over its loaded rules") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/admin/organize",
                     isAdmin = flowOf(true),
@@ -658,7 +658,7 @@ class WebAppRootTest :
             // reader already dismissed, which is exactly what a StateFlow<Event?> would do.
             val events = Channel<OrganizeSettingsEvent>(Channel.BUFFERED)
             val toasts = mutableListOf<String>()
-            val (_, router) =
+            val [_, router] =
                 mountAt(
                     "/admin/organize",
                     isAdmin = flowOf(true),
@@ -684,7 +684,7 @@ class WebAppRootTest :
         }
 
         test("Upload books and File organization are both reachable from the People page") {
-            val (host, router) = mountAt("/admin", isAdmin = flowOf(true), openAdmin = fixedAdmin(readyAdmin()))
+            val [host, router] = mountAt("/admin", isAdmin = flowOf(true), openAdmin = fixedAdmin(readyAdmin()))
 
             try {
                 val links = host.querySelectorAll(".adm-link").asList().filterIsInstance<HTMLElement>()
@@ -697,7 +697,7 @@ class WebAppRootTest :
         }
 
         test("/admin/invite renders the invite form") {
-            val (host, router) = mountAt("/admin/invite", isAdmin = flowOf(true))
+            val [host, router] = mountAt("/admin/invite", isAdmin = flowOf(true))
 
             try {
                 (host.querySelector(".page-t") as HTMLElement).textContent shouldBe "Invite someone"
@@ -710,7 +710,7 @@ class WebAppRootTest :
 
         test("/admin/user/{id} renders that member's page") {
             val asked = mutableListOf<String>()
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/admin/user/u-ada",
                     isAdmin = flowOf(true),
@@ -731,7 +731,7 @@ class WebAppRootTest :
             // empty id would sit in Loading forever and draw nothing a spec could see missing.
             // What matters is that no session was opened at all.
             val asked = mutableListOf<String>()
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/admin/user",
                     isAdmin = flowOf(true),
@@ -747,7 +747,7 @@ class WebAppRootTest :
         }
 
         test("Invite someone on the People page opens the form") {
-            val (host, router) = mountAt("/admin", isAdmin = flowOf(true), openAdmin = fixedAdmin(readyAdmin()))
+            val [host, router] = mountAt("/admin", isAdmin = flowOf(true), openAdmin = fixedAdmin(readyAdmin()))
 
             try {
                 host
@@ -767,7 +767,7 @@ class WebAppRootTest :
         test("a member's name on the People page opens their page") {
             // ⛔ The name, not the row: the row carries Remove, and a destructive button inside a
             // link is a click away from the wrong outcome.
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/admin",
                     isAdmin = flowOf(true),
@@ -785,7 +785,7 @@ class WebAppRootTest :
         }
 
         test("somebody who has not joined yet has no page to open") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/admin",
                     isAdmin = flowOf(true),
@@ -803,7 +803,7 @@ class WebAppRootTest :
 
         test("/book/{id}/chapters renders the chapter editor, not the book's page") {
             val recorder = RecordingChapterEditor()
-            val (host, router) = mountAt("/book/b-stormlight/chapters", openChapterEditor = recorder.open)
+            val [host, router] = mountAt("/book/b-stormlight/chapters", openChapterEditor = recorder.open)
 
             try {
                 recorder.requestedIds shouldBe listOf("b-stormlight")
@@ -817,7 +817,7 @@ class WebAppRootTest :
         }
 
         test("Edit chapters on a book's chapters pane opens the editor") {
-            val (host, router) =
+            val [host, router] =
                 mountAt("/book/b-stormlight/map", openBookDetail = fixedBookDetail(readyBook()))
 
             try {
@@ -832,7 +832,7 @@ class WebAppRootTest :
 
         test("a saved chapter set lands back on the book it belongs to") {
             val recorder = RecordingChapterEditor(flowOf(ChapterEditorEvent.Saved))
-            val (_, router) = mountAt("/book/b-stormlight/chapters", openChapterEditor = recorder.open)
+            val [_, router] = mountAt("/book/b-stormlight/chapters", openChapterEditor = recorder.open)
 
             try {
                 awaitFrame()
@@ -847,7 +847,7 @@ class WebAppRootTest :
         // rather than a navigation while the draft is dirty.
         test("leaving a dirty chapter draft asks before it is thrown away") {
             val recorder = RecordingChapterEditor(chapters = listOf(chapter("c1", "One", 0L, 1_000L)))
-            val (host, router) = mountAt("/book/b-stormlight/chapters", openChapterEditor = recorder.open)
+            val [host, router] = mountAt("/book/b-stormlight/chapters", openChapterEditor = recorder.open)
 
             try {
                 awaitFrame()
@@ -892,7 +892,7 @@ class WebAppRootTest :
                     events = flowOf(ChapterEditorEvent.Invalid(listOf(ChapterSetProblem.BlankTitle("c2")))),
                     chapters = listOf(chapter("c1", "One", 0L, 1_000L), chapter("c2", "", 1_000L, 1_000L)),
                 )
-            val (host, router) = mountAt("/book/b-stormlight/chapters", openChapterEditor = recorder.open)
+            val [host, router] = mountAt("/book/b-stormlight/chapters", openChapterEditor = recorder.open)
 
             try {
                 awaitFrame()
@@ -906,7 +906,7 @@ class WebAppRootTest :
 
         test("/book/{id}/match opens Match details for that book, and not the book's own page") {
             val opened = mutableListOf<String>()
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/book/b-kings/match",
                     openBookDetail = fixedBookDetail(readyBook()),
@@ -926,7 +926,7 @@ class WebAppRootTest :
 
         test("/book/{id}/match?view=compare is Compare editions over the same session") {
             val opened = mutableListOf<String>()
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/book/b-kings/match?view=compare",
                     matchDetails = fixedMatchDetails(opened = { opened += it }),
@@ -943,7 +943,7 @@ class WebAppRootTest :
         }
 
         test("Match details on a book's page opens Match details") {
-            val (host, router) = mountAt("/book/b-kings", openBookDetail = fixedBookDetail(readyBook()))
+            val [host, router] = mountAt("/book/b-kings", openBookDetail = fixedBookDetail(readyBook()))
 
             try {
                 // In the More menu now (spec §2.7), not a hero icon button.
@@ -968,7 +968,7 @@ class WebAppRootTest :
                 MutableStateFlow<MatchReceiptUiState>(
                     MatchReceiptUiState.Shown(receipt(), undoing = false, undoError = null),
                 )
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/book/b-kings",
                     openBookDetail = fixedBookDetail(readyBook()),
@@ -991,7 +991,7 @@ class WebAppRootTest :
             // as the app losing their place.
             val navActions = Channel<BookDetailNavAction>(Channel.BUFFERED)
             val toasts = mutableListOf<String>()
-            val (_, router) =
+            val [_, router] =
                 mountAt(
                     "/book/b-kings",
                     openBookDetail = fixedBookDetail(readyBook(), navActions = navActions.receiveAsFlow()),
@@ -1015,7 +1015,7 @@ class WebAppRootTest :
         test("an applied match lands back on the book it changed") {
             val applied = Channel<BookMatchEvent>(Channel.BUFFERED)
             applied.trySend(BookMatchEvent.Applied(MatchReceipt("r-1", 0, emptyList(), undoable = true)))
-            val (_, router) =
+            val [_, router] =
                 mountAt(
                     "/book/b-kings/match",
                     openBookDetail = fixedBookDetail(readyBook()),
@@ -1039,7 +1039,7 @@ class WebAppRootTest :
         // MARK: multi-select over the library
 
         test("the bulk bar appears once selection is on, and counts what is picked") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/library",
                     openLibrary = fakeLibrary(contractLibrary(books = listOf(contractBook("b1", "Kings")))),
@@ -1054,7 +1054,7 @@ class WebAppRootTest :
         }
 
         test("no bar while selection is off") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/library",
                     openLibrary = fakeLibrary(contractLibrary(books = listOf(contractBook("b1", "Kings")))),
@@ -1071,7 +1071,7 @@ class WebAppRootTest :
         // ⛔ Nothing selected means no actions, not disabled ones. The bar is already saying
         // "0 selected"; a row of greyed-out verbs under that says nothing the count has not.
         test("an empty selection offers a count and a way out, and no verbs") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/library",
                     openLibrary = fakeLibrary(contractLibrary(books = listOf(contractBook("b1", "Kings")))),
@@ -1128,7 +1128,7 @@ class WebAppRootTest :
 
         test("the shelf picker lists the reader's shelves and reports the one chosen") {
             val picked = mutableListOf<String>()
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/library",
                     openLibrary = fakeLibrary(contractLibrary(books = listOf(contractBook("b1", "Kings")))),
@@ -1165,7 +1165,7 @@ class WebAppRootTest :
         // reason they want a new shelf.
         test("the shelf picker can make a new shelf and add to it in one step") {
             val created = mutableListOf<String>()
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/library",
                     openLibrary = fakeLibrary(contractLibrary(books = listOf(contractBook("b1", "Kings")))),
@@ -1209,7 +1209,7 @@ class WebAppRootTest :
         // ⛔ A blank name cannot create anything. Sabotage proved the earlier spec never exercised
         // this: it typed a name before pressing, so a Create that accepted "" passed it.
         test("creating is refused until the new shelf has a name") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/library",
                     openLibrary = fakeLibrary(contractLibrary(books = listOf(contractBook("b1", "Kings")))),
@@ -1251,7 +1251,7 @@ class WebAppRootTest :
 
         test("a completed bulk action is confirmed with the number the reader cannot see") {
             val said = mutableListOf<String>()
-            val (_, router) =
+            val [_, router] =
                 mountAt(
                     "/library",
                     openLibrary = fakeLibrary(contractLibrary(books = listOf(contractBook("b1", "Kings")))),
@@ -1275,7 +1275,7 @@ class WebAppRootTest :
         // MARK: the bulk editor
 
         test("Edit on the bulk bar carries the selection into the editor's URL") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/library",
                     openLibrary = fakeLibrary(contractLibrary(books = listOf(contractBook("b1", "Kings")))),
@@ -1303,7 +1303,7 @@ class WebAppRootTest :
         }
 
         test("/books/edit?ids=… opens the editor over exactly those books") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/books/edit?ids=b1,b2,b3",
                     openBulkEdit = fixedBulkEdit(editing(bookCount = 3)),
@@ -1323,7 +1323,7 @@ class WebAppRootTest :
         // Loading, which draws a skeleton and no title — so a `.page-t` assertion passed even when
         // the route DID match, which sabotage proved.
         test("/books/edit with no ids is not the editor") {
-            val (host, router) = mountAt("/books/edit")
+            val [host, router] = mountAt("/books/edit")
 
             try {
                 host.querySelector(".bke") shouldBe null
@@ -1334,7 +1334,7 @@ class WebAppRootTest :
 
         test("a finished bulk edit says what it changed and lands back on the library") {
             val said = mutableListOf<String>()
-            val (_, router) =
+            val [_, router] =
                 mountAt(
                     "/books/edit?ids=b1,b2",
                     openBulkEdit =
@@ -1359,7 +1359,7 @@ class WebAppRootTest :
         // committed leaves the reader unable to tell what state their library is in.
         test("a bulk edit that stopped partway says how far it got") {
             val said = mutableListOf<String>()
-            val (_, router) =
+            val [_, router] =
                 mountAt(
                     "/books/edit?ids=b1,b2",
                     openBulkEdit =
@@ -1388,7 +1388,7 @@ class WebAppRootTest :
 
         test("/contributor/{id} renders the detail page for that id") {
             val recorder = RecordingContributorDetail()
-            val (host, router) = mountAt("/contributor/c-king", openContributorDetail = recorder.open)
+            val [host, router] = mountAt("/contributor/c-king", openContributorDetail = recorder.open)
 
             try {
                 recorder.requestedIds shouldBe listOf("c-king")
@@ -1403,7 +1403,7 @@ class WebAppRootTest :
             // handed; only this proves `WebAppRoot` handed it the session's. Wiring a page to a
             // no-op is the shape of every gap this parity work has closed.
             var deleted = 0
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/contributor/c-king",
                     openContributorDetail =
@@ -1436,7 +1436,7 @@ class WebAppRootTest :
             // this the reader is left looking at the remains of a person they just removed.
             val deletedActions = MutableSharedFlow<ContributorDetailNavAction>(replay = 1)
             deletedActions.tryEmit(ContributorDetailNavAction.Deleted)
-            val (_, router) =
+            val [_, router] =
                 mountAt(
                     "/contributor/c-king",
                     openContributorDetail =
@@ -1453,7 +1453,7 @@ class WebAppRootTest :
 
         test("/contributor/{id}/books opens that person's list in the role the query names") {
             val recorder = RecordingContributorBooks()
-            val (host, router) =
+            val [host, router] =
                 mountAt("/contributor/c-king/books?role=narrator", openContributorBooks = recorder.open)
 
             try {
@@ -1466,7 +1466,7 @@ class WebAppRootTest :
 
         test("a books route with no role at all falls back to author rather than rendering nothing") {
             val recorder = RecordingContributorBooks()
-            val (host, router) = mountAt("/contributor/c-king/books", openContributorBooks = recorder.open)
+            val [host, router] = mountAt("/contributor/c-king/books", openContributorBooks = recorder.open)
 
             try {
                 recorder.requested shouldBe listOf("c-king" to "author")
@@ -1481,7 +1481,7 @@ class WebAppRootTest :
         // Author list under an Editor heading.
         test("a books route for a role beyond the two the Contributors list offers keeps that role") {
             val recorder = RecordingContributorBooks()
-            val (_, router) = mountAt("/contributor/c-king/books?role=editor", openContributorBooks = recorder.open)
+            val [_, router] = mountAt("/contributor/c-king/books?role=editor", openContributorBooks = recorder.open)
 
             try {
                 recorder.requested shouldBe listOf("c-king" to "editor")
@@ -1492,7 +1492,7 @@ class WebAppRootTest :
 
         test("a junk role opens the author list rather than a page with no books in it") {
             val recorder = RecordingContributorBooks()
-            val (_, router) = mountAt("/contributor/c-king/books?role=banana", openContributorBooks = recorder.open)
+            val [_, router] = mountAt("/contributor/c-king/books?role=banana", openContributorBooks = recorder.open)
 
             try {
                 recorder.requested shouldBe listOf("c-king" to "author")
@@ -1506,7 +1506,7 @@ class WebAppRootTest :
         test("/contributor/{id} still renders the detail page now that a sub-route shares its prefix") {
             val detail = RecordingContributorDetail()
             val books = RecordingContributorBooks()
-            val (host, router) =
+            val [host, router] =
                 mountAt("/contributor/c-king", openContributorDetail = detail.open, openContributorBooks = books.open)
 
             try {
@@ -1520,7 +1520,7 @@ class WebAppRootTest :
 
         test("View all on a role panel navigates to that role's book list") {
             val books = RecordingContributorBooks()
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/contributor/c-king",
                     openContributorDetail =
@@ -1545,7 +1545,7 @@ class WebAppRootTest :
         // navigation reuses the first session and the reader reads Author books under Narrated By.
         test("switching role on the same person opens a second session, not the first one again") {
             val recorder = RecordingContributorBooks()
-            val (_, router) =
+            val [_, router] =
                 mountAt("/contributor/c-king/books?role=author", openContributorBooks = recorder.open)
 
             try {
@@ -1559,7 +1559,7 @@ class WebAppRootTest :
         }
 
         test("selecting a contributor row on the list navigates to that contributor's page") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/library/contributors",
                     openLibrary = fakeLibrary(contractLibrary(authors = listOf(contributor("c1", "Andy Weir", 3)))),
@@ -1576,7 +1576,7 @@ class WebAppRootTest :
 
         test("/contributor/{id}/match opens Match details for that person, not their page") {
             val opened = mutableListOf<String>()
-            val (host, router) =
+            val [host, router] =
                 mountAt("/contributor/c-king/match", matchDetails = fixedMatchDetails(opened = { opened += it }))
 
             try {
@@ -1593,7 +1593,7 @@ class WebAppRootTest :
         }
 
         test("Match details on a contributor's page opens Match details") {
-            val (host, router) =
+            val [host, router] =
                 mountAt("/contributor/c-king", openContributorDetail = fixedContributorDetail(readyContributor()))
 
             try {
@@ -1609,7 +1609,7 @@ class WebAppRootTest :
         test("an applied person match lands back on the person it changed") {
             val applied = Channel<PersonMatchEvent>(Channel.BUFFERED)
             applied.trySend(PersonMatchEvent.Applied(MatchReceipt("r-p", 0, emptyList(), undoable = true)))
-            val (_, router) =
+            val [_, router] =
                 mountAt(
                     "/contributor/c-king/match",
                     matchDetails =
@@ -1630,7 +1630,7 @@ class WebAppRootTest :
         }
 
         test("Edit by hand, when no source has a profile, opens the person's own form") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/contributor/c-king/match",
                     matchDetails = fixedMatchDetails(person = { fixedPersonMatch(MutableStateFlow(noProfiles())) }),
@@ -1655,7 +1655,7 @@ class WebAppRootTest :
                 )
             val calls = mutableListOf<String>()
             val opened = mutableListOf<String>()
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/contributor/c-king",
                     openContributorDetail = fixedContributorDetail(readyContributor(name = "Ray Porter")),
@@ -1696,7 +1696,7 @@ class WebAppRootTest :
 
         test("/contributor/{id}/edit renders the form over that contributor, not their page") {
             val recorder = RecordingContributorEdit()
-            val (host, router) = mountAt("/contributor/c-king/edit", openContributorEdit = recorder.open)
+            val [host, router] = mountAt("/contributor/c-king/edit", openContributorEdit = recorder.open)
 
             try {
                 recorder.requestedIds shouldBe listOf("c-king")
@@ -1710,7 +1710,7 @@ class WebAppRootTest :
         }
 
         test("the pencil on a contributor's page opens the form over them") {
-            val (host, router) =
+            val [host, router] =
                 mountAt("/contributor/c-king", openContributorDetail = fixedContributorDetail(readyContributor()))
 
             try {
@@ -1725,7 +1725,7 @@ class WebAppRootTest :
 
         test("leaving the form lands back on the contributor it was editing") {
             val recorder = RecordingContributorEdit(flowOf(ContributorEditNavAction.NavigateBack))
-            val (_, router) = mountAt("/contributor/c-king/edit", openContributorEdit = recorder.open)
+            val [_, router] = mountAt("/contributor/c-king/edit", openContributorEdit = recorder.open)
 
             try {
                 awaitFrame()
@@ -1752,7 +1752,7 @@ class WebAppRootTest :
             // the browser caps the stack, so a push stops growing it long before this spec runs.
             window.history.pushState(null, "", MERGE_SENTINEL_PATH)
             window.history.pushState(null, "", MERGE_SENTINEL_PATH)
-            val (_, router) = mountAt("/contributor/c-king/edit", openContributorEdit = recorder.open)
+            val [_, router] = mountAt("/contributor/c-king/edit", openContributorEdit = recorder.open)
 
             try {
                 awaitFrame()
@@ -1774,7 +1774,7 @@ class WebAppRootTest :
             // mattered for Task A2's facet-role session — a bare `remember { }` here would show
             // the first person's page forever, no matter which id the URL named next.
             val recorder = RecordingContributorDetail()
-            val (host, router) = mountAt("/contributor/c1", openContributorDetail = recorder.open)
+            val [host, router] = mountAt("/contributor/c1", openContributorDetail = recorder.open)
 
             try {
                 recorder.requestedIds shouldBe listOf("c1")
@@ -1790,7 +1790,7 @@ class WebAppRootTest :
 
         test("/series/{id} renders the detail page for that id") {
             val recorder = RecordingSeriesDetail()
-            val (host, router) = mountAt("/series/s-cosmere", openSeriesDetail = recorder.open)
+            val [host, router] = mountAt("/series/s-cosmere", openSeriesDetail = recorder.open)
 
             try {
                 recorder.requestedIds shouldBe listOf("s-cosmere")
@@ -1802,7 +1802,7 @@ class WebAppRootTest :
 
         test("/series/{id}/edit renders the form over that series, not its page") {
             val recorder = RecordingSeriesEdit()
-            val (host, router) = mountAt("/series/s-cosmere/edit", openSeriesEdit = recorder.open)
+            val [host, router] = mountAt("/series/s-cosmere/edit", openSeriesEdit = recorder.open)
 
             try {
                 recorder.requestedIds shouldBe listOf("s-cosmere")
@@ -1816,7 +1816,7 @@ class WebAppRootTest :
         }
 
         test("the pencil on a series page opens the form over it") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/series/s-cosmere",
                     openSeriesDetail = fixedSeriesDetail(readySeries(canEditMetadata = true)),
@@ -1834,7 +1834,7 @@ class WebAppRootTest :
 
         test("leaving the series form lands back on the series it was editing") {
             val recorder = RecordingSeriesEdit(flowOf(SeriesEditNavAction.NavigateBack))
-            val (_, router) = mountAt("/series/s-cosmere/edit", openSeriesEdit = recorder.open)
+            val [_, router] = mountAt("/series/s-cosmere/edit", openSeriesEdit = recorder.open)
 
             try {
                 awaitFrame()
@@ -1854,7 +1854,7 @@ class WebAppRootTest :
             val recorder = RecordingSeriesEdit(merged.receiveAsFlow())
             window.history.pushState(null, "", MERGE_SENTINEL_PATH)
             window.history.pushState(null, "", MERGE_SENTINEL_PATH)
-            val (_, router) = mountAt("/series/s-cosmere/edit", openSeriesEdit = recorder.open)
+            val [_, router] = mountAt("/series/s-cosmere/edit", openSeriesEdit = recorder.open)
 
             try {
                 awaitFrame()
@@ -1874,7 +1874,7 @@ class WebAppRootTest :
         // A series is reached FROM the library and belongs to it. Leaving no sidebar entry lit
         // reads as having navigated out of the app entirely.
         test("a series page keeps Library lit in the sidebar") {
-            val (host, router) = mountAt("/series/s-cosmere", openSeriesDetail = fixedSeriesDetail(readySeries()))
+            val [host, router] = mountAt("/series/s-cosmere", openSeriesDetail = fixedSeriesDetail(readySeries()))
 
             try {
                 navItem(host, "Library").classList.contains("on") shouldBe true
@@ -1885,7 +1885,7 @@ class WebAppRootTest :
 
         // My shelves is reached from Home's See all; it belongs to Home, so Home stays lit (the phone bar too).
         test("the My shelves list keeps Home lit") {
-            val (host, router) = mountAt("/shelves")
+            val [host, router] = mountAt("/shelves")
 
             try {
                 navItem(host, "Home").classList.contains("on") shouldBe true
@@ -1896,7 +1896,7 @@ class WebAppRootTest :
 
         // A breadcrumb step pushes the ancestor's page, so Back still returns to the child.
         test("a series path step opens that ancestor's page") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/series/era1",
                     openSeriesDetail =
@@ -1923,7 +1923,7 @@ class WebAppRootTest :
         // The page's actions reach the ViewModel through the session, not just its state.
         test("folding a group on the series page reaches the session") {
             val toggled = mutableListOf<String>()
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/series/cosmere",
                     openSeriesDetail =
@@ -1945,7 +1945,7 @@ class WebAppRootTest :
 
         test("switching series id opens a new session rather than reusing the old one's") {
             val recorder = RecordingSeriesDetail()
-            val (host, router) = mountAt("/series/s1", openSeriesDetail = recorder.open)
+            val [host, router] = mountAt("/series/s1", openSeriesDetail = recorder.open)
 
             try {
                 recorder.requestedIds shouldBe listOf("s1")
@@ -1960,7 +1960,7 @@ class WebAppRootTest :
         }
 
         test("a series name in a book's path opens that series") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/book/42",
                     openBookDetail =
@@ -1981,7 +1981,7 @@ class WebAppRootTest :
         }
 
         test("a series card on a contributor's page opens that series") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/contributor/c-king",
                     openContributorDetail =
@@ -1998,7 +1998,7 @@ class WebAppRootTest :
         }
 
         test("/notifications renders the inbox") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/notifications",
                     openNotifications = fixedNotifications(NotificationsUiState.Data(listOf(notification()))),
@@ -2013,7 +2013,7 @@ class WebAppRootTest :
 
         // The badge is the only thing on the shell that says there is anything to look at.
         test("the sidebar bell carries the unread count") {
-            val (host, router) = mountAt("/", openNotificationBell = fixedNotificationBell(unreadCount = 3))
+            val [host, router] = mountAt("/", openNotificationBell = fixedNotificationBell(unreadCount = 3))
 
             try {
                 (host.querySelector(".nav-badge") as HTMLElement).textContent shouldBe "3"
@@ -2024,7 +2024,7 @@ class WebAppRootTest :
 
         // A zero badge is a red dot claiming something is waiting when nothing is.
         test("a read inbox shows no badge at all") {
-            val (host, router) = mountAt("/", openNotificationBell = fixedNotificationBell(unreadCount = 0))
+            val [host, router] = mountAt("/", openNotificationBell = fixedNotificationBell(unreadCount = 0))
 
             try {
                 host.querySelector(".nav-badge") shouldBe null
@@ -2034,7 +2034,7 @@ class WebAppRootTest :
         }
 
         test("a three-digit count stops being a number and says so") {
-            val (host, router) = mountAt("/", openNotificationBell = fixedNotificationBell(unreadCount = 128))
+            val [host, router] = mountAt("/", openNotificationBell = fixedNotificationBell(unreadCount = 128))
 
             try {
                 (host.querySelector(".nav-badge") as HTMLElement).textContent shouldBe "99+"
@@ -2045,7 +2045,7 @@ class WebAppRootTest :
 
         // The held count rides Library, in amber, for as long as anything waits.
         test("the sidebar Library carries the held count") {
-            val (host, router) = mountAt("/", openInboxBadge = fixedInboxBadge(heldCount = 3))
+            val [host, router] = mountAt("/", openInboxBadge = fixedInboxBadge(heldCount = 3))
 
             try {
                 val badge = host.querySelector(".nav-i[href='/library'] .nav-badge") as HTMLElement
@@ -2057,7 +2057,7 @@ class WebAppRootTest :
         }
 
         test("nothing held, no Library badge") {
-            val (host, router) = mountAt("/", openInboxBadge = fixedInboxBadge(heldCount = 0))
+            val [host, router] = mountAt("/", openInboxBadge = fixedInboxBadge(heldCount = 0))
 
             try {
                 host.querySelector(".nav-i[href='/library'] .nav-badge") shouldBe null
@@ -2068,7 +2068,7 @@ class WebAppRootTest :
 
         test("opening a notification marks it read") {
             val marked = mutableListOf<String>()
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/notifications",
                     openNotifications =
@@ -2091,7 +2091,7 @@ class WebAppRootTest :
         // the phone about where a notification goes. Web's Admin page IS the approvals surface,
         // and the request sits below the fold — so the link names the section, not just the page.
         test("a pending-registration notification lands on Admin's pending requests") {
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/notifications",
                     isAdmin = flowOf(true),
@@ -2116,7 +2116,7 @@ class WebAppRootTest :
         // A notification whose destination has no web surface still acknowledges the press.
         test("a notification with nowhere to go marks read and stays put") {
             val marked = mutableListOf<String>()
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/notifications",
                     openNotifications =
@@ -2144,7 +2144,7 @@ class WebAppRootTest :
         }
 
         test("/search renders the search page") {
-            val (host, router, composition) = mountAt("/search")
+            val [host, router, composition] = mountAt("/search")
 
             try {
                 host.querySelector(".search-page") shouldNotBe null
@@ -2155,7 +2155,7 @@ class WebAppRootTest :
         }
 
         test("/search?q=dune seeds the query into the field from the URL") {
-            val (host, router, composition) = mountAt("/search?q=dune", openSearch = reactiveSearch())
+            val [host, router, composition] = mountAt("/search?q=dune", openSearch = reactiveSearch())
 
             try {
                 withTimeout(RECOMPOSE_TIMEOUT_MS) {
@@ -2168,7 +2168,7 @@ class WebAppRootTest :
         }
 
         test("typing in the search field updates the URL without stacking a history entry") {
-            val (host, router, composition) = mountAt("/search", openSearch = reactiveSearch())
+            val [host, router, composition] = mountAt("/search", openSearch = reactiveSearch())
 
             try {
                 val lengthBeforeTyping = window.history.length
@@ -2197,7 +2197,7 @@ class WebAppRootTest :
                     query = "dune",
                     hits = listOf(bookHit("b1", "Dune"), contributorHit("c1", "Frank Herbert")),
                 )
-            val (host, router, composition) = mountAt("/search", openSearch = hitNavigatingSearch(result))
+            val [host, router, composition] = mountAt("/search", openSearch = hitNavigatingSearch(result))
 
             try {
                 val bookRow =
@@ -2228,7 +2228,7 @@ class WebAppRootTest :
                     query = "herbert",
                     hits = listOf(bookHit("b1", "Dune"), contributorHit("c9", "Frank Herbert")),
                 )
-            val (host, router) = mountAt("/search", openSearch = hitNavigatingSearch(result))
+            val [host, router] = mountAt("/search", openSearch = hitNavigatingSearch(result))
 
             try {
                 val row =
@@ -2250,7 +2250,7 @@ class WebAppRootTest :
             // This row was the last inert one on the page: `/series/{id}` had existed for a while,
             // and search was still rendering series as data shaped like a control.
             val result = searchResult(query = "dune", hits = listOf(seriesHit("s1", "Dune")))
-            val (host, router) = mountAt("/search", openSearch = hitNavigatingSearch(result))
+            val [host, router] = mountAt("/search", openSearch = hitNavigatingSearch(result))
 
             try {
                 val row = host.querySelector(".search-row") as HTMLElement
@@ -2267,7 +2267,7 @@ class WebAppRootTest :
 
         test("clicking a tag hit opens that tag's shelf") {
             val result = searchResult(query = "grim", hits = listOf(tagHit("t1", "Grimdark")))
-            val (host, router) = mountAt("/search", openSearch = hitNavigatingSearch(result))
+            val [host, router] = mountAt("/search", openSearch = hitNavigatingSearch(result))
 
             try {
                 (host.querySelector(".search-row") as HTMLElement).click()
@@ -2284,7 +2284,7 @@ class WebAppRootTest :
             // route that passed Tag for both would render a mood titled "Tag" and nobody would
             // notice from the DOM alone.
             val asked = mutableListOf<Pair<FacetKind, String>>()
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/tag/t-grimdark",
                     openBrowseFacet =
@@ -2301,7 +2301,7 @@ class WebAppRootTest :
             }
 
             val moodAsked = mutableListOf<Pair<FacetKind, String>>()
-            val (_, moodRouter) =
+            val [_, moodRouter] =
                 mountAt(
                     "/mood/m-cosy",
                     openBrowseFacet =
@@ -2319,7 +2319,7 @@ class WebAppRootTest :
 
         test("/genre/{id} opens that genre, and its sub-genre pills lead to siblings") {
             val asked = mutableListOf<String>()
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/genre/g-fantasy",
                     openGenreDestination =
@@ -2346,7 +2346,7 @@ class WebAppRootTest :
             // ⛔ The genre chips were inert text shaped like controls before this — the worst of
             // both, because they look pressable and answer nothing. Tags and moods were not shown
             // at all, so a book's own facets were invisible from the book.
-            val (host, router) =
+            val [host, router] =
                 mountAt(
                     "/book/b1",
                     openBookDetail =
@@ -2377,7 +2377,7 @@ class WebAppRootTest :
         }
 
         test("the sidebar's Search item lands on the real search page, not the placeholder") {
-            val (host, router, composition) = mountAt("/")
+            val [host, router, composition] = mountAt("/")
 
             try {
                 val items = host.querySelectorAll(".nav-i")

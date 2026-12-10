@@ -313,7 +313,7 @@ internal class SeriesRepositoryImpl(
         limit: Int,
     ): SeriesSearchResponse =
         withContext(IODispatcher) {
-            val (entities, duration) =
+            val [entities, duration] =
                 measureTimedValue {
                     val ftsQuery = QueryUtils.toFtsQuery(query)
                     try {

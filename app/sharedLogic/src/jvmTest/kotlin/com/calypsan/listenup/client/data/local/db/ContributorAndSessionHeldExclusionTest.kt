@@ -22,7 +22,7 @@ class ContributorAndSessionHeldExclusionTest :
             HeldBookFixture.seedBook(db, "held")
             HeldBookFixture.publish(db, "visible")
             HeldBookFixture.hold(db, "held")
-            listOf("ann" to "Ann", "hal" to "Hal").forEach { (id, name) ->
+            listOf("ann" to "Ann", "hal" to "Hal").forEach { [id, name] ->
                 db.contributorDao().upsert(
                     ContributorEntity(
                         id = ContributorId(id),
@@ -34,7 +34,7 @@ class ContributorAndSessionHeldExclusionTest :
                     ),
                 )
             }
-            listOf("ann" to "visible", "ann" to "held", "hal" to "held").forEach { (contributor, book) ->
+            listOf("ann" to "visible", "ann" to "held", "hal" to "held").forEach { [contributor, book] ->
                 db.bookContributorDao().insert(
                     BookContributorCrossRef(bookId = BookId(book), contributorId = ContributorId(contributor), role = "author"),
                 )
@@ -108,7 +108,7 @@ class ContributorAndSessionHeldExclusionTest :
                 HeldBookFixture.publish(db, "visible")
                 HeldBookFixture.hold(db, "held")
                 db.cachedActiveSessionDao().upsertAll(
-                    listOf("visible" to "u1", "held" to "u2").map { (book, user) ->
+                    listOf("visible" to "u1", "held" to "u2").map { [book, user] ->
                         CachedActiveSessionEntity(
                             userId = user,
                             displayName = "Listener $user",

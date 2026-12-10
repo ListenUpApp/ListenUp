@@ -278,7 +278,7 @@ class ReadersTest :
                     ),
                 )
 
-            val (grace, you) = rows(host)
+            val [grace, you] = rows(host)
             grace.textContent?.trim() shouldBe "Grace HopperListening · 10%"
             grace.classList.contains("is-live") shouldBe false
             grace.querySelector("svg") shouldBe null
@@ -368,7 +368,7 @@ class ReadersTest :
                     ),
                 )
 
-            val (first, second) = rows(host)
+            val [first, second] = rows(host)
             (first.querySelector("[role=img]") as HTMLElement).getAttribute("aria-label") shouldBe "4 out of 5 stars"
             text(first, ".rdr-note") shouldBe "\u201CA classic\u201D"
             second.querySelector("[role=img]").shouldBeNull()

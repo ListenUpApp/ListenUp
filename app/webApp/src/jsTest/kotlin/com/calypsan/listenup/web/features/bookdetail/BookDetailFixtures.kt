@@ -171,7 +171,7 @@ internal fun sampleChapters(): List<ChapterUiModel> {
                 duration = DurationFormatter.playbackClock(duration.seconds),
                 imageUrl = null,
                 startMs = start * MILLIS_PER_SECOND,
-                durationMs = duration * MILLIS_PER_SECOND.toLong(),
+                durationMs = duration * MILLIS_PER_SECOND,
             )
         start += duration
         chapter

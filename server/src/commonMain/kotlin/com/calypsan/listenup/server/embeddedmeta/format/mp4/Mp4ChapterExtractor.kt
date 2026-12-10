@@ -392,7 +392,7 @@ internal object Mp4ChapterExtractor {
             } else {
                 null
             }
-        val (atom, is64) =
+        val [atom, is64] =
             when {
                 stco != null -> stco to false
                 co64 != null -> co64 to true
@@ -434,7 +434,7 @@ internal object Mp4ChapterExtractor {
     ): List<Chapter> {
         if (starts.isEmpty()) return emptyList()
         val sorted = starts.sortedBy { it.first }
-        return sorted.mapIndexed { i, (startMs, title) ->
+        return sorted.mapIndexed { i, [startMs, title] ->
             val endMs =
                 if (i < sorted.size - 1) {
                     (sorted[i + 1].first - 1).coerceAtLeast(startMs)

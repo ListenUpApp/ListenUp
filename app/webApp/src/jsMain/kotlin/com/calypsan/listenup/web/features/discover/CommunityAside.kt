@@ -386,7 +386,7 @@ internal fun ActivityRow(
     val shelfId = item.shelfId
     val who = if (item.isYou) DiscoverWords.YOU else item.userDisplayName
     val profileHref = Routes.profile(item.userId).toUrl()
-    val (bodyHref, openBody) =
+    val [bodyHref, openBody] =
         when {
             bookId != null -> Routes.Book.detail(bookId).toUrl() to { onOpenBook(bookId) }
             shelfId != null -> Routes.shelf(shelfId).toUrl() to { onOpenShelf(shelfId) }

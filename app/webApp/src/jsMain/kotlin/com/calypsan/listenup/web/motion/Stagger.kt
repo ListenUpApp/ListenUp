@@ -88,7 +88,7 @@ internal fun staggerIn(container: Element) {
             .mapNotNull(::staggerTargetOf)
             .filter { isOnScreen(it) && !isLanding(it) }
     val motions =
-        staggerDelays(targets.size).zip(targets).map { (delay, target) ->
+        staggerDelays(targets.size).zip(targets).map { [delay, target] ->
             animateComposited(
                 target,
                 listOf(Keyframe.opacity(0.0), Keyframe.opacity(1.0)),

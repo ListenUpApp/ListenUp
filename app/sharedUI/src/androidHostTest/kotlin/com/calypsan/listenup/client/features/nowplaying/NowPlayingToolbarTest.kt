@@ -150,7 +150,10 @@ class NowPlayingToolbarTest {
     @Config(qualifiers = "w1280dp-h800dp")
     fun `the scrubber is chapter-scoped and seeks once, on release`() {
         toolbar()
-        composeRule.onNodeWithContentDescription("Chapter position").performSemanticsAction(SemanticsActions.SetProgress) { it(0.5f) }
+        composeRule
+            .onNodeWithContentDescription(
+                "Chapter position",
+            ).performSemanticsAction(SemanticsActions.SetProgress) { val _ = it(0.5f) }
         seeks shouldBe listOf(0.5f)
     }
 

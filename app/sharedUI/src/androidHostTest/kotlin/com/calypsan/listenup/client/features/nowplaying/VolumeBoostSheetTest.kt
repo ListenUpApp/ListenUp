@@ -58,7 +58,7 @@ class VolumeBoostSheetTest {
     fun `the five levels are one connected choice, the current one on`() {
         sheet(boost = 6f)
         composeRule.onNodeWithContentDescription("Boost level").assertExists()
-        listOf("Off" to "Off", "+3" to "+3 dB", "+9" to "+9 dB", "+12" to "+12 dB").forEach { (label, spoken) ->
+        listOf("Off" to "Off", "+3" to "+3 dB", "+9" to "+9 dB", "+12" to "+12 dB").forEach { [label, spoken] ->
             composeRule.onNode(level(label) and hasContentDescription(spoken)).assertIsOff()
         }
         composeRule.onNode(level("+6") and hasContentDescription("+6 dB")).assertIsOn()

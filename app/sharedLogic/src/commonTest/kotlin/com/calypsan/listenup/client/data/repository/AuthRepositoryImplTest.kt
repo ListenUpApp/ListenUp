@@ -181,7 +181,7 @@ class AuthRepositoryImplTest :
             // last, unless the test overrides what is stored.
             var saved = RefreshToken("rt-0")
             val public = mock<AuthServicePublic>()
-            everySuspend { public.refreshSession(any()) } calls { (request: com.calypsan.listenup.api.dto.auth.RefreshRequest) ->
+            everySuspend { public.refreshSession(any()) } calls { [request: com.calypsan.listenup.api.dto.auth.RefreshRequest] ->
                 presented += request.refreshToken
                 answers[(presented.size - 1).coerceAtMost(answers.lastIndex)]
             }
@@ -210,7 +210,7 @@ class AuthRepositoryImplTest :
         test("a refresh moments after a successful one reuses it instead of rotating again") {
             runTest {
                 val clock = kotlin.time.TestTimeSource()
-                val (repo, _, presented) =
+                val [repo, _, presented] =
                     refreshRig(backgroundScope, listOf(AppResult.Success(rotated("rt-1"))), timeSource = clock)
 
                 val first = repo.refreshAccessToken()
@@ -225,7 +225,7 @@ class AuthRepositoryImplTest :
         test("once the moment has passed, a refresh rotates again") {
             runTest {
                 val clock = kotlin.time.TestTimeSource()
-                val (repo, _, presented) =
+                val [repo, _, presented] =
                     refreshRig(backgroundScope, listOf(AppResult.Success(rotated("rt-1"))), timeSource = clock)
 
                 repo.refreshAccessToken()
@@ -239,7 +239,7 @@ class AuthRepositoryImplTest :
         test("a sign-out in between is never bridged by a reused refresh") {
             runTest {
                 var epoch = 7L
-                val (repo, _, presented) =
+                val [repo, _, presented] =
                     refreshRig(backgroundScope, listOf(AppResult.Success(rotated("rt-1"))), epoch = { epoch })
 
                 repo.refreshAccessToken()
@@ -256,7 +256,7 @@ class AuthRepositoryImplTest :
         test("a refresh token replaced since the last refresh is never answered by that refresh") {
             runTest {
                 var stored: RefreshToken? = null
-                val (repo, _, presented) =
+                val [repo, _, presented] =
                     refreshRig(
                         backgroundScope,
                         listOf(AppResult.Success(rotated("rt-1"))),
@@ -277,7 +277,7 @@ class AuthRepositoryImplTest :
             runTest {
                 val reported = mutableListOf<String?>()
                 val public = mock<AuthServicePublic>()
-                everySuspend { public.refreshSession(any()) } calls { (request: com.calypsan.listenup.api.dto.auth.RefreshRequest) ->
+                everySuspend { public.refreshSession(any()) } calls { [request: com.calypsan.listenup.api.dto.auth.RefreshRequest] ->
                     reported += request.clientVersion
                     AppResult.Failure(AuthError.SessionExpired())
                 }
@@ -307,7 +307,7 @@ class AuthRepositoryImplTest :
         // that did is re-issued on the same session.
         test("a refresh whose reply was lost is retried with the same token until it lands") {
             runTest {
-                val (repo, authSession, presented) =
+                val [repo, authSession, presented] =
                     refreshRig(
                         backgroundScope,
                         listOf(
@@ -334,7 +334,7 @@ class AuthRepositoryImplTest :
 
         test("the lost-reply retries stop well inside the server's 30-minute grace window") {
             runTest {
-                val (repo, _, presented) =
+                val [repo, _, presented] =
                     refreshRig(backgroundScope, listOf(AppResult.Failure(TransportError.OutcomeUnknown())))
                 val started = testScheduler.currentTime
 
@@ -347,7 +347,7 @@ class AuthRepositoryImplTest :
 
         test("a rejected refresh token is not retried: the server's answer is final") {
             runTest {
-                val (repo, _, presented) =
+                val [repo, _, presented] =
                     refreshRig(backgroundScope, listOf(AppResult.Failure(AuthError.InvalidRefreshToken(familyRevoked = true))))
 
                 repo.refreshAccessToken().shouldBeInstanceOf<AppResult.Failure>()
@@ -457,7 +457,7 @@ class AuthRepositoryImplTest :
                         timeSource = clock,
                     )
 
-                val leaderJob = launch { repo.refreshAccessToken() }
+                val leaderJob = launch { val _ = repo.refreshAccessToken() }
                 runCurrent() // the rotation is launched on `scope`; this caller awaits it
                 refreshCalls shouldBe 1
 
@@ -499,9 +499,9 @@ class AuthRepositoryImplTest :
         test("a refresh token that can't be read right now fails as retryable CredentialsUnavailable, not SessionExpired") {
             runTest {
                 var unreadable = true
-                val (repo, _, presented) =
+                val [repo, _, presented] =
                     refreshRig(backgroundScope, listOf(AppResult.Success(rotated("rt-1"))))
-                        .also { (_, session, _) ->
+                        .also { [_, session, _] ->
                             everySuspend { session.getRefreshToken() } calls {
                                 if (unreadable) throw SecureStorageUnavailableException("refresh_token")
                                 RefreshToken("rt-0")
@@ -550,9 +550,9 @@ class AuthRepositoryImplTest :
             runTest {
                 val clock = kotlin.time.TestTimeSource()
                 var unreadable = false
-                val (repo, _, _) =
+                val [repo, _, _] =
                     refreshRig(backgroundScope, listOf(AppResult.Success(rotated("rt-1"))), timeSource = clock)
-                        .also { (_, session, _) ->
+                        .also { [_, session, _] ->
                             var saved = RefreshToken("rt-0")
                             everySuspend { session.getRefreshToken() } calls {
                                 if (unreadable) throw SecureStorageUnavailableException("refresh_token")

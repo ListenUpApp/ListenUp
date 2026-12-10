@@ -226,7 +226,7 @@ internal class HomeSlotPresenter(
      * pick over the live positions without resubscribing up to [SERIES_CANDIDATE_WALK] next-in-series flows.
      */
     private fun seriesCandidate(): Flow<NextInSeries?> {
-        val byId = positions.observeAll().map { all -> all.mapKeys { (id, _) -> id.value } }
+        val byId = positions.observeAll().map { all -> all.mapKeys { [id, _] -> id.value } }
         val nexts =
             byId
                 .map { finishedNewestFirst(it.values) }

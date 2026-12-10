@@ -115,7 +115,7 @@ internal class PendingImageUploadsImpl(
             var stillPending = 0
             val refused = mutableListOf<ImageUploadRefusal>()
             val rows = dao.pendingFor(owner)
-            for ((index, row) in rows.withIndex()) {
+            for ([index, row] in rows.withIndex()) {
                 when (val outcome = uploadOne(row)) {
                     UploadOutcome.Uploaded -> {
                         uploaded++

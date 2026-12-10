@@ -20,8 +20,8 @@ class SharedLookGuardTest :
             // not titles: a numeral read at arm's length, and the sign-in panel's brand line.
             val offenders =
                 declarations("font-size")
-                    .filter { (_, value) -> isTitleSized(value) }
-                    .map { (selector, _) -> selector }
+                    .filter { [_, value] -> isTitleSized(value) }
+                    .map { [selector, _] -> selector }
                     .filterNot { it in TITLE_SIZED_ALLOWED }
 
             offenders.joinToString("\n") shouldBe ""
@@ -30,7 +30,7 @@ class SharedLookGuardTest :
         test("no sheet styles a private empty state") {
             val offenders =
                 declarations(property = null)
-                    .map { (selector, _) -> selector }
+                    .map { [selector, _] -> selector }
                     .filter { PRIVATE_EMPTY.containsMatchIn(it) }
                     .filterNot { selector -> PLACEHOLDERS.any { it in selector } }
                     .distinct()

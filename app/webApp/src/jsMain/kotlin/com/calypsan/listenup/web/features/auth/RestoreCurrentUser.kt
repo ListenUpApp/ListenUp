@@ -22,9 +22,9 @@ internal class RestoreCurrentUser(
     ) {
         combine(isSignedIn, reachability) { signedIn, reach -> signedIn to reach }
             .distinctUntilChanged()
-            .collect { (signedIn, reach) ->
+            .collect { [signedIn, reach] ->
                 if (signedIn && reach != Reachability.Unreachable && userRepository.getCurrentUser() == null) {
-                    userRepository.refreshCurrentUser()
+                    val _ = userRepository.refreshCurrentUser()
                 }
             }
     }

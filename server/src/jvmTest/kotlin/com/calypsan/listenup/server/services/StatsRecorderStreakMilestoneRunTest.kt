@@ -9,6 +9,7 @@ import com.calypsan.listenup.server.testing.MutableClock
 import com.calypsan.listenup.server.testing.SqlTestDatabases
 import com.calypsan.listenup.server.testing.activityRecorder
 import com.calypsan.listenup.server.testing.seedTestUser
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldHaveSize
@@ -75,7 +76,7 @@ class StatsRecorderStreakMilestoneRunTest :
         ) {
             /** Commits [event] and runs its cascade as the server would on arrival at [clock]'s now. */
             suspend fun arrive(event: ListeningEventSyncPayload) {
-                eventRepo.upsert(event, clientOpId = null, userId = userId)
+                eventRepo.upsert(event, clientOpId = null, userId = userId).shouldSucceed()
                 recorder.record(StatsEvent.ListeningSessionClosed(userId = userId, span = event))
             }
 
@@ -172,7 +173,7 @@ class StatsRecorderStreakMilestoneRunTest :
                     }
                     // The rows as production holds them: dated at announcement time, mid-run.
                     listOf(7 to LocalDate(2026, 8, 28), 14 to LocalDate(2026, 9, 4), 30 to LocalDate(2026, 9, 20))
-                        .forEach { (value, day) ->
+                        .forEach { [value, day] ->
                             rig.activityRecorder.record(
                                 userId,
                                 ActivityType.STREAK_MILESTONE,

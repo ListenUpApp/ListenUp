@@ -38,7 +38,7 @@ class WebRootResolutionTest :
                 environment {
                     config =
                         MapApplicationConfig().apply {
-                            entries.forEach { (key, value) -> put(key, value) }
+                            entries.forEach { [key, value] -> put(key, value) }
                         }
                 }
                 application { resolved = resolveWebRoot() }

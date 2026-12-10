@@ -338,7 +338,7 @@ internal class BookAggregateWriter(
                 .selectIdsByFilenameForBook(bookId)
                 .executeAsList()
                 .groupBy({ it.filename }, { it.id })
-                .mapValuesTo(mutableMapOf()) { (_, ids) -> ArrayDeque(ids) }
+                .mapValuesTo(mutableMapOf()) { [_, ids] -> ArrayDeque(ids) }
         val _ = db.bookAudioFilesQueries.deleteByBookId(bookId)
         files.forEachIndexed { idx, f ->
             val _ =

@@ -28,6 +28,7 @@ import com.calypsan.listenup.client.domain.repository.SyncRepository
 import com.calypsan.listenup.client.playback.ListeningEventRecorder
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -397,6 +398,7 @@ internal class SyncRepositoryImpl(
      * back to a full rebuild above its delta threshold, so a large burst is bounded). On failure the
      * watermark is NOT advanced, so the same rows retry on the next change instead of being stranded.
      */
+    @OptIn(FlowPreview::class) // debounce: coalesces a firehose burst into one index refresh
     private suspend fun startFtsLiveRefreshObserver() {
         val shouldStart =
             ftsObserverMutex.withLock {
@@ -762,7 +764,7 @@ internal suspend fun refreshListeningHistoryDetached(
 ): AppResult<Unit> =
     when (val started = ensureStarted()) {
         is AppResult.Success -> {
-            scope.launch { suspendRunCatching { recover() } }.join()
+            scope.launch { val _ = suspendRunCatching { recover() } }.join()
             AppResult.Success(Unit)
         }
 

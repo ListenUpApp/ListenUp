@@ -359,39 +359,40 @@ internal fun seedListenUpElantris(
     libraryId: String,
 ) {
     val now = 1_730_000_000_000L
-    sql.booksQueries.insert(
-        id = "lu-elantris",
-        library_id = libraryId,
-        folder_id = "test-folder",
-        title = "Elantris",
-        sort_title = null,
-        subtitle = null,
-        description = null,
-        publish_year = null,
-        normalization_gain_db = null,
-        publisher = null,
-        language = null,
-        isbn = null,
-        asin = null,
-        abridged = 0L,
-        explicit = 0L,
-        has_scan_warning = 0L,
-        total_duration = 1L,
-        cover_source = null,
-        cover_path = null,
-        cover_hash = null,
-        field_provenance = "{}",
-        root_rel_path = "Sanderson/Elantris-listenup",
-        inode = null,
-        scanned_at = now,
-        book_tier_label = null,
-        part_tier_label = null,
-        revision = 1L,
-        created_at = now,
-        updated_at = now,
-        deleted_at = null,
-        client_op_id = null,
-    )
+    val _ =
+        sql.booksQueries.insert(
+            id = "lu-elantris",
+            library_id = libraryId,
+            folder_id = "test-folder",
+            title = "Elantris",
+            sort_title = null,
+            subtitle = null,
+            description = null,
+            publish_year = null,
+            normalization_gain_db = null,
+            publisher = null,
+            language = null,
+            isbn = null,
+            asin = null,
+            abridged = 0L,
+            explicit = 0L,
+            has_scan_warning = 0L,
+            total_duration = 1L,
+            cover_source = null,
+            cover_path = null,
+            cover_hash = null,
+            field_provenance = "{}",
+            root_rel_path = "Sanderson/Elantris-listenup",
+            inode = null,
+            scanned_at = now,
+            book_tier_label = null,
+            part_tier_label = null,
+            revision = 1L,
+            created_at = now,
+            updated_at = now,
+            deleted_at = null,
+            client_op_id = null,
+        )
 }
 
 /**
@@ -414,7 +415,7 @@ internal fun buildSyntheticAbsBackupZip(): ByteArray {
 internal fun zipOf(vararg entries: Pair<String, ByteArray>): ByteArray {
     val out = ByteArrayOutputStream()
     ZipOutputStream(out).use { zip ->
-        entries.forEach { (name, bytes) ->
+        entries.forEach { [name, bytes] ->
             zip.putNextEntry(ZipEntry(name))
             zip.write(bytes)
             zip.closeEntry()

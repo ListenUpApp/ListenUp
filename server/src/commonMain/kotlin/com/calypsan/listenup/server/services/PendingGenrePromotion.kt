@@ -55,7 +55,7 @@ internal class PendingGenrePromotion(
         logger.info { "pending-genre promotion: draining backlog for ${grouped.size} book(s)" }
 
         var promoted = 0
-        for ((bookIdStr, rawStrings) in grouped) {
+        for ([bookIdStr, rawStrings] in grouped) {
             val resolved =
                 runCatchingCancellable {
                     for (raw in rawStrings) {

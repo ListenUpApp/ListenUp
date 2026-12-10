@@ -47,7 +47,7 @@ data class CombinedScore(
     /** Each outside catalog's share of the score: [shares] in a shape Swift can bridge. */
     val outsideShares: List<OutsideShare>
         get() =
-            shares.mapNotNull { (key, share) ->
+            shares.mapNotNull { [key, share] ->
                 (key as? ScoreSource.Outside)?.let { OutsideShare(source = it.source, share = share) }
             }
 

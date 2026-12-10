@@ -19,7 +19,7 @@ private const val FINGERPRINT_DURATION_BUCKET_MS = 5_000L
 internal fun chapterFingerprintOf(chapters: List<Pair<String, Long>>): String? {
     if (chapters.isEmpty()) return null
     val key =
-        chapters.joinToString("|") { (title, durationMs) ->
+        chapters.joinToString("|") { [title, durationMs] ->
             "${title.trim().lowercase()}:${durationMs / FINGERPRINT_DURATION_BUCKET_MS}"
         }
     return hashBytesSha256(key.encodeToByteArray())

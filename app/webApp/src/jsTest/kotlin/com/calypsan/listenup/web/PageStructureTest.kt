@@ -63,7 +63,7 @@ class PageStructureTest :
             "/admin",
         ).forEach { path ->
             test("$path has exactly one H1, and no heading skips a level") {
-                val (host, router, composition) =
+                val [host, router, composition] =
                     mountAt(
                         path,
                         isAdmin = flowOf(true),
@@ -90,7 +90,7 @@ class PageStructureTest :
         // to on navigation, was missing exactly when the reader most needed to know where they were.
         PAGE_STATES.forEach { case ->
             test("${case.name} has exactly one H1, and no heading skips a level") {
-                val (host, router, composition) = case.mount()
+                val [host, router, composition] = case.mount()
 
                 try {
                     awaitFrame()
@@ -115,7 +115,7 @@ class PageStructureTest :
             // drifting between 1.5rem and 2.1rem, and Library's title rendered at 1.17em.
             val looks =
                 listOf("/library", "/search", "/discover", "/settings", "/admin").map { path ->
-                    val (host, router, composition) = mountAt(path, isAdmin = flowOf(true))
+                    val [host, router, composition] = mountAt(path, isAdmin = flowOf(true))
                     try {
                         awaitFrame()
                         val title = host.querySelector(".shell-main h1") as HTMLElement
@@ -132,7 +132,7 @@ class PageStructureTest :
         }
 
         test("the two navigation landmarks are named, so they can be told apart") {
-            val (host, router, composition) = mountAt("/")
+            val [host, router, composition] = mountAt("/")
 
             try {
                 host.querySelectorAll("nav").asList().map { (it as HTMLElement).getAttribute("aria-label") } shouldBe
@@ -144,7 +144,7 @@ class PageStructureTest :
         }
 
         test("the first Tab stop skips to the content, and following it lands focus there") {
-            val (host, router, composition) = mountAt("/settings")
+            val [host, router, composition] = mountAt("/settings")
 
             try {
                 val firstFocusable = host.querySelector("a[href], button, input, [tabindex='0']") as HTMLElement
@@ -170,7 +170,7 @@ class PageStructureTest :
 /** Each place a heading goes more than one level deeper than the one before it, e.g. "h1 → h3". */
 private fun skippedLevels(root: HTMLElement): List<String> {
     val levels = root.querySelectorAll("h1, h2, h3, h4, h5, h6").asList().map { it.nodeName.drop(1).toInt() }
-    return levels.zipWithNext().filter { (from, to) -> to > from + 1 }.map { (from, to) -> "h$from → h$to" }
+    return levels.zipWithNext().filter { [from, to] -> to > from + 1 }.map { [from, to] -> "h$from → h$to" }
 }
 
 /** One route in one state, mounted in the real shell. */

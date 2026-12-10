@@ -22,7 +22,7 @@ import com.calypsan.listenup.client.design.theme.ListenUpTheme
  */
 internal fun SemanticsNodeInteraction.textDirection(): TextDirection {
     val layouts = mutableListOf<TextLayoutResult>()
-    performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+    performSemanticsAction(SemanticsActions.GetTextLayoutResult) { val _ = it(layouts) }
     return layouts
         .first()
         .layoutInput.style.textDirection
@@ -31,7 +31,7 @@ internal fun SemanticsNodeInteraction.textDirection(): TextDirection {
 /** The alignment this text node was laid out with. */
 internal fun SemanticsNodeInteraction.textAlign(): TextAlign {
     val layouts = mutableListOf<TextLayoutResult>()
-    performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+    performSemanticsAction(SemanticsActions.GetTextLayoutResult) { val _ = it(layouts) }
     return layouts
         .first()
         .layoutInput.style.textAlign

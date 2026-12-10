@@ -370,7 +370,7 @@ internal class ListenUpSessionCallback(
         return CallbackToFutureAdapter.getFuture { completer ->
             serviceScope.launch {
                 try {
-                    val (resolvedItems, _) = mediaResolver.resolveMediaItems(mediaItems)
+                    val [resolvedItems, _] = mediaResolver.resolveMediaItems(mediaItems)
                     completer.set(resolvedItems)
                 } catch (e: CancellationException) {
                     throw e
@@ -410,7 +410,7 @@ internal class ListenUpSessionCallback(
         return CallbackToFutureAdapter.getFuture { completer ->
             serviceScope.launch {
                 try {
-                    val (resolvedItems, prepareResult) = mediaResolver.resolveMediaItems(mediaItems)
+                    val [resolvedItems, prepareResult] = mediaResolver.resolveMediaItems(mediaItems)
 
                     // The queue is this book's now. currentBookId is what every progress
                     // write is keyed on, and only the VM used to set it — so a book started
@@ -418,7 +418,7 @@ internal class ListenUpSessionCallback(
                     // whatever the app happened to activate last.
                     prepareResult?.let { playbackManager.activateBook(it.timeline.bookId) }
 
-                    val (resolvedStartIndex, resolvedStartPositionMs) =
+                    val [resolvedStartIndex, resolvedStartPositionMs] =
                         autoStartPosition(
                             requestedStartIndex = startIndex,
                             requestedStartPositionMs = startPositionMs,
