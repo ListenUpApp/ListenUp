@@ -41,6 +41,6 @@ nonisolated enum ErrorCauses {
         guard code > 0, let word = UInt32(exactly: code) else { return nil }
         let bytes = withUnsafeBytes(of: word.bigEndian) { Array($0) }
         guard bytes.allSatisfy({ (0x20...0x7E).contains($0) }) else { return nil }
-        return String(decoding: bytes, as: UTF8.self)
+        return String(bytes: bytes, encoding: .ascii)
     }
 }
