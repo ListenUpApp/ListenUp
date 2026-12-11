@@ -646,10 +646,10 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
-      - name: Select Xcode 27.1
+      - name: Select Xcode 27.2
         uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
         with:
-          xcode-version: '27.1'
+          xcode-version: '27.2'
 
       - name: Set up JDK 25
         uses: actions/setup-java@v6.3.0
@@ -721,7 +721,7 @@ jobs:
           path: |
             ${{ runner.temp }}/swift-export-cache
             app/sharedLogic/build/SPMPackage/iosSimulatorArm64/Debug/Sources/Shared/Shared.swift
-          key: ${{ runner.os }}-${{ runner.arch }}-xcode27.1-swiftexport-v1-${{ hashFiles('VERSION', 'gradle/libs.versions.toml', 'contract/**', 'app/sharedLogic/**', 'tools/build-logic/**') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-xcode27.2-swiftexport-v1-${{ hashFiles('VERSION', 'gradle/libs.versions.toml', 'contract/**', 'app/sharedLogic/**', 'tools/build-logic/**') }}
 
       - name: Restore Swift Export outputs (read-only on PRs)
         if: github.ref != 'refs/heads/main'
@@ -730,25 +730,25 @@ jobs:
           path: |
             ${{ runner.temp }}/swift-export-cache
             app/sharedLogic/build/SPMPackage/iosSimulatorArm64/Debug/Sources/Shared/Shared.swift
-          key: ${{ runner.os }}-${{ runner.arch }}-xcode27.1-swiftexport-v1-${{ hashFiles('VERSION', 'gradle/libs.versions.toml', 'contract/**', 'app/sharedLogic/**', 'tools/build-logic/**') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-xcode27.2-swiftexport-v1-${{ hashFiles('VERSION', 'gradle/libs.versions.toml', 'contract/**', 'app/sharedLogic/**', 'tools/build-logic/**') }}
 
       - name: Cache Xcode compilation cache (CAS)
         if: github.ref == 'refs/heads/main'
         uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/DerivedData/CompilationCache.noindex
-          key: ${{ runner.os }}-${{ runner.arch }}-xcode27.1-cas-v1-${{ hashFiles('app/iosApp/**') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-xcode27.2-cas-v1-${{ hashFiles('app/iosApp/**') }}
           restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-xcode27.1-cas-v1-
+            ${{ runner.os }}-${{ runner.arch }}-xcode27.2-cas-v1-
 
       - name: Restore Xcode compilation cache (CAS, read-only on PRs)
         if: github.ref != 'refs/heads/main'
         uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/DerivedData/CompilationCache.noindex
-          key: ${{ runner.os }}-${{ runner.arch }}-xcode27.1-cas-v1-${{ hashFiles('app/iosApp/**') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-xcode27.2-cas-v1-${{ hashFiles('app/iosApp/**') }}
           restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-xcode27.1-cas-v1-
+            ${{ runner.os }}-${{ runner.arch }}-xcode27.2-cas-v1-
 
       - name: Resolve a simulator destination
         id: sim
@@ -818,10 +818,10 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
-      - name: Select Xcode 27.1
+      - name: Select Xcode 27.2
         uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
         with:
-          xcode-version: '27.1'
+          xcode-version: '27.2'
 
       - name: Set up JDK 25
         uses: actions/setup-java@v6.3.0
@@ -988,10 +988,10 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
-      - name: Select Xcode 27.1
+      - name: Select Xcode 27.2
         uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
         with:
-          xcode-version: '27.1'
+          xcode-version: '27.2'
 
       - name: Set up JDK 25
         uses: actions/setup-java@v6.3.0

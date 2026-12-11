@@ -49,7 +49,7 @@ Operational rules for building the native iOS client (`CLAUDE.md` is symlinked t
 
 ## iOS idiom & tech
 
-7. **iOS 26 minimum. Built with the Swift 6.4 toolchain (Xcode 27.1) in the Swift 6 language
+7. **iOS 26 minimum. Built with the Swift 6.4 toolchain (Xcode 27.2) in the Swift 6 language
    mode, with strict concurrency. Use the newest platform APIs the floor unlocks.**
    Concurrency conventions:
    - `ListenUp`, `ListenUpTests`, and `ListenUpScreenshots` compile with
