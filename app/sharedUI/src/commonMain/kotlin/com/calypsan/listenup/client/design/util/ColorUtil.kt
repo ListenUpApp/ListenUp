@@ -42,7 +42,7 @@ fun stableColorForId(id: String): Color = SharedIdentityPalette[id.hashCode().mo
 
 /** Twelve-color Material 3 palette shared by [stableColorForId] and `UserAvatar`. */
 internal val SharedIdentityPalette =
-    listOf(
+    [
         Color(0xFFE53935L),
         Color(0xFFD81B60L),
         Color(0xFF8E24AAL),
@@ -55,4 +55,4 @@ internal val SharedIdentityPalette =
         Color(0xFF43A047L),
         Color(0xFFFB8C00L),
         Color(0xFF6D4C41L),
-    )
+    ]

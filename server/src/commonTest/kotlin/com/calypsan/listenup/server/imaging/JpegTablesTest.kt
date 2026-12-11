@@ -25,7 +25,7 @@ class JpegTablesTest :
         }
 
         test("quantisation tables are whole blocks of legal 8-bit values") {
-            for ([name, table] in listOf("luma" to BASE_QUANT_LUMA, "chroma" to BASE_QUANT_CHROMA)) {
+            for ([name, table] in ["luma" to BASE_QUANT_LUMA, "chroma" to BASE_QUANT_CHROMA]) {
                 withClue(name) {
                     table.size shouldBe BLOCK_COEFFICIENTS
                     table.min() shouldBeGreaterThan 0
@@ -68,7 +68,7 @@ class JpegTablesTest :
         }
 
         test("quality scaling clamps into the legal range at both extremes") {
-            for (quality in listOf(-100, 0, 1, 50, 92, 100, 1000)) {
+            for (quality in [-100, 0, 1, 50, 92, 100, 1000]) {
                 withClue("quality $quality") {
                     val table = scaleQuantTable(BASE_QUANT_LUMA, quality)
                     table.size shouldBe BLOCK_COEFFICIENTS
@@ -86,9 +86,9 @@ class JpegTablesTest :
     })
 
 private val HUFFMAN_TABLES =
-    listOf(
+    [
         Triple("DC luma", STANDARD_DC_LUMA_COUNTS, STANDARD_DC_LUMA_VALUES),
         Triple("AC luma", STANDARD_AC_LUMA_COUNTS, STANDARD_AC_LUMA_VALUES),
         Triple("DC chroma", STANDARD_DC_CHROMA_COUNTS, STANDARD_DC_CHROMA_VALUES),
         Triple("AC chroma", STANDARD_AC_CHROMA_COUNTS, STANDARD_AC_CHROMA_VALUES),
-    )
+    ]

@@ -44,8 +44,8 @@ class BookPersisterLibraryChangedTest :
 
                     persister.persist(
                         scanResult(
-                            books = listOf(analyzedBook("a"), analyzedBook("b")),
-                            changes = listOf(ChangeEventDto.Added(analyzedBook("a")), ChangeEventDto.Added(analyzedBook("b"))),
+                            books = [analyzedBook("a"), analyzedBook("b")],
+                            changes = [ChangeEventDto.Added(analyzedBook("a")), ChangeEventDto.Added(analyzedBook("b"))],
                             scope = ScanScope.Full,
                         ),
                     )
@@ -98,8 +98,8 @@ class BookPersisterLibraryChangedTest :
 
                     persister.persist(
                         scanResult(
-                            books = listOf(analyzedBook("survivor")),
-                            changes = emptyList(),
+                            books = [analyzedBook("survivor")],
+                            changes = [],
                             scope = ScanScope.Full,
                         ),
                     )
@@ -127,7 +127,7 @@ class BookPersisterLibraryChangedTest :
                     // nudge (the bug), stranding deleted books in every connected client's library.
                     persister.persist(
                         scanResult(
-                            books = emptyList(),
+                            books = [],
                             changes = gone.map { ChangeEventDto.Removed(rootRelPath = it) },
                             scope = ScanScope.Subtree("big/folder"),
                         ),
@@ -152,8 +152,8 @@ class BookPersisterLibraryChangedTest :
                     // A small incremental publishes per-book live deltas — no suppressed gap, so no nudge.
                     persister.persist(
                         scanResult(
-                            books = listOf(analyzedBook("a")),
-                            changes = listOf(ChangeEventDto.Modified(analyzedBook("a"), previousRootRelPath = "a")),
+                            books = [analyzedBook("a")],
+                            changes = [ChangeEventDto.Modified(analyzedBook("a"), previousRootRelPath = "a")],
                             scope = ScanScope.Subtree("some/path"),
                         ),
                     )
@@ -181,12 +181,12 @@ class BookPersisterLibraryChangedTest :
                     shouldThrow<OutOfMemoryError> {
                         persister.persist(
                             scanResult(
-                                books = listOf(analyzedBook("a"), analyzedBook("b")),
+                                books = [analyzedBook("a"), analyzedBook("b")],
                                 changes =
-                                    listOf(
+                                    [
                                         ChangeEventDto.Added(analyzedBook("a")),
                                         ChangeEventDto.Added(analyzedBook("b")),
-                                    ),
+                                    ],
                                 scope = ScanScope.Full,
                             ),
                         )
@@ -212,8 +212,8 @@ class BookPersisterLibraryChangedTest :
                     // rows written above the cursor → nothing to reconcile → no wasteful nudge.
                     persister.persist(
                         scanResult(
-                            books = listOf(analyzedBook("a")),
-                            changes = emptyList(),
+                            books = [analyzedBook("a")],
+                            changes = [],
                             scope = ScanScope.Full,
                         ),
                     )

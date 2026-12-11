@@ -21,12 +21,12 @@ data class LicencedLibrary(
     val artifactVersion: String? = null,
     val description: String? = null,
     val website: String? = null,
-    val licenses: List<String> = emptyList(),
+    val licenses: List<String> = [],
 )
 
 @Serializable
 private data class LicenceManifest(
-    val libraries: List<LicencedLibrary> = emptyList(),
+    val libraries: List<LicencedLibrary> = [],
 )
 
 /** What the Licences page can be showing. */

@@ -95,10 +95,10 @@ class GenreRepositoryOfflineTest :
                 f.db.seedGenreTestBook(BookId("b1"))
                 f.db.seedGenreTestBook(BookId("b2"))
                 f.db.genreDao().insertAllBookGenres(
-                    listOf(
+                    [
                         BookGenreCrossRef(bookId = BookId("b1"), genreId = "g1"),
                         BookGenreCrossRef(bookId = BookId("b2"), genreId = "g1"),
-                    ),
+                    ],
                 )
                 val repo = f.repo(mock())
 

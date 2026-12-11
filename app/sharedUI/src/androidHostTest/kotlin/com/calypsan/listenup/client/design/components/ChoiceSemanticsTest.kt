@@ -93,7 +93,7 @@ class ChoiceSemanticsTest {
             MaterialTheme {
                 LibrarySortCard(
                     state = SortState(SortCategory.TITLE, SortDirection.ASCENDING),
-                    categories = listOf(SortCategory.TITLE, SortCategory.AUTHOR),
+                    categories = [SortCategory.TITLE, SortCategory.AUTHOR],
                     count = 3,
                     unit = "titles",
                     ignoreArticles = true,
@@ -121,7 +121,7 @@ class ChoiceSemanticsTest {
             MaterialTheme {
                 LibrarySortCard(
                     state = SortState(SortCategory.TITLE, SortDirection.ASCENDING),
-                    categories = listOf(SortCategory.TITLE, SortCategory.AUTHOR),
+                    categories = [SortCategory.TITLE, SortCategory.AUTHOR],
                     count = 3,
                     unit = "books",
                     ignoreArticles = true,

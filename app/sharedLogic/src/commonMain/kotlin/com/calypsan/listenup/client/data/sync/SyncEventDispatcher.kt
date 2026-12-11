@@ -31,7 +31,7 @@ internal class SyncEventDispatcher(
     // advanced the cursor past the frozen watermark (see [frozenOptOutDomains]). Defaults to a
     // no-op reader so the freeze never auto-lifts in tests that don't wire it (unchanged behaviour).
     private val cursorOf: suspend (domainName: String) -> Long? = { null },
-    private val refreshedRouter: RefreshedDomainRouter = RefreshedDomainRouter(emptyList()),
+    private val refreshedRouter: RefreshedDomainRouter = RefreshedDomainRouter([]),
     private val onCursorStale: suspend () -> Unit = {},
     private val onAccessChanged: suspend (scope: AccessScope?) -> Unit = {},
     private val onUserDeleted: suspend (reason: String?) -> Unit = {},

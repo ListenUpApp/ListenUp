@@ -30,11 +30,11 @@ class SystemSurfaceChapterWindowTest :
     FunSpec({
 
         val threeChapters =
-            listOf(
+            [
                 chapter("c1", "Chapter One", startTime = 0L, duration = 100_000L),
                 chapter("c2", "Chapter Two", startTime = 100_000L, duration = 150_000L),
                 chapter("c3", "Chapter Three", startTime = 250_000L, duration = 50_000L),
-            )
+            ]
         val totalDurationMs = 300_000L
 
         context("chapterWindowAt") {
@@ -75,14 +75,14 @@ class SystemSurfaceChapterWindowTest :
             }
 
             test("position before the first chapter's start (non-zero first chapter) clamps to window start") {
-                val chapters = listOf(chapter("c1", "Intro skipped", startTime = 5_000L, duration = 95_000L))
+                val chapters = [chapter("c1", "Intro skipped", startTime = 5_000L, duration = 95_000L)]
                 val window = chapterWindowAt(0L, chapters, 100_000L)
                 window.index shouldBe 0
                 window.positionInWindowMs shouldBe 0L
             }
 
             test("chapterless book presents the whole book as a single window") {
-                val window = chapterWindowAt(42_000L, emptyList(), totalDurationMs)
+                val window = chapterWindowAt(42_000L, [], totalDurationMs)
                 window.index shouldBe -1
                 window.startMs shouldBe 0L
                 window.durationMs shouldBe totalDurationMs
@@ -107,7 +107,7 @@ class SystemSurfaceChapterWindowTest :
                     PlaybackTimeline.build(
                         bookId = BookId("book-1"),
                         files =
-                            listOf(
+                            [
                                 TimelineFileInput(
                                     audioFileId = "af-1",
                                     filename = "part1.mp3",
@@ -126,14 +126,14 @@ class SystemSurfaceChapterWindowTest :
                                     localPath = "/tmp/part2.mp3",
                                     streamingUrl = "",
                                 ),
-                            ),
+                            ],
                     )
                 // Chapter 2 spans the file boundary: file 0 ends at 180_000, chapter starts at 150_000.
                 val chapters =
-                    listOf(
+                    [
                         chapter("c1", "Chapter One", startTime = 0L, duration = 150_000L),
                         chapter("c2", "Chapter Two", startTime = 150_000L, duration = 100_000L),
-                    )
+                    ]
 
                 // Currently 20s into chapter 2, which itself started 30s before the file boundary —
                 // so this is 50s into file 1 (index 1).
@@ -190,8 +190,8 @@ class SystemSurfaceChapterWindowTest :
                 val untitled = threeChapters.map { if (it.id == "c2") it.copy(title = " ") else it }
                 window.chapterName(untitled) shouldBe ChapterName.Untitled(2)
 
-                val whole = chapterWindowAt(150_000L, emptyList(), totalDurationMs)
-                whole.chapterName(emptyList()) shouldBe ChapterName.WholeBook
+                val whole = chapterWindowAt(150_000L, [], totalDurationMs)
+                whole.chapterName([]) shouldBe ChapterName.WholeBook
             }
 
             test("the time left is content time, the window's remainder") {

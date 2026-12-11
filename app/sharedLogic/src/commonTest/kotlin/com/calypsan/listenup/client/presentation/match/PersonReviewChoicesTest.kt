@@ -29,7 +29,7 @@ class PersonReviewChoicesTest :
             val bio = ready.biography.shouldNotBeNull()
             bio.state shouldBe FieldState.FILLS_GAP
             bio.isTicked shouldBe true
-            ready.applyBar shouldBe PersonApplySummary(photo = true, biography = true, sources = listOf(HARDCOVER))
+            ready.applyBar shouldBe PersonApplySummary(photo = true, biography = true, sources = [HARDCOVER])
         }
 
         test("unticking the photo leaves the biography ticked, and the request carries each choice separately") {
@@ -37,7 +37,7 @@ class PersonReviewChoicesTest :
             val ready = choices.ready()
             ready.photo?.isTicked shouldBe false
             ready.biography?.isTicked shouldBe true
-            ready.applyBar shouldBe PersonApplySummary(photo = false, biography = true, sources = listOf(HARDCOVER))
+            ready.applyBar shouldBe PersonApplySummary(photo = false, biography = true, sources = [HARDCOVER])
             val request = choices.toApply(personReview())
             request.photo shouldBe ImageChoice.KeepCurrent
             request.biography shouldBe FieldChoice.Option("b-hc")
@@ -95,10 +95,10 @@ class PersonReviewChoicesTest :
             val two =
                 personReview(
                     photoOptions =
-                        listOf(
+                        [
                             PhotoCandidate("p-hc", HARDCOVER, "https://img/hc.jpg"),
                             PhotoCandidate("p-au", AUDIBLE, "https://img/au.jpg"),
-                        ),
+                        ],
                 )
             val choices = PersonReviewChoices().choosePhoto(ImageChoice.Candidate("p-au"))
             choices.toApply(two).photo shouldBe ImageChoice.Candidate("p-au")
@@ -106,7 +106,7 @@ class PersonReviewChoicesTest :
         }
 
         test("no photo options and no biography: nothing to review, nothing to apply") {
-            val review = personReview(photoOptions = emptyList(), photoDefault = ImageChoice.KeepCurrent, biography = null)
+            val review = personReview(photoOptions = [], photoDefault = ImageChoice.KeepCurrent, biography = null)
             val ready = PersonReviewChoices().ready(review)
             ready.photo.shouldBeNull()
             ready.biography.shouldBeNull()

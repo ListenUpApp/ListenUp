@@ -79,7 +79,7 @@ class ReaderRowProgressTest {
         composeRule.setContent {
             WithAvatarDependencies {
                 BookReadersContent(
-                    readers = listOf(row("Maya", 10), row("Priya", 20)),
+                    readers = [row("Maya", 10), row("Priya", 20)],
                     readingCount = 2,
                     totalCount = 2,
                     isCard = true,

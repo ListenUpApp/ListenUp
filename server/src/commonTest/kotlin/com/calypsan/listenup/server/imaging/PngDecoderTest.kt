@@ -26,12 +26,12 @@ class PngDecoderTest :
             x: Int,
             y: Int,
         ): List<Int> =
-            listOf(
+            [
                 (17 * x + 40 * y) % 256,
                 (200 - 13 * x - 29 * y).mod(256),
                 (7 + 61 * x + 11 * y) % 256,
                 255 - (x * 3 + y * 5),
-            )
+            ]
 
         test("decodes dimensions") {
             val image = decodePng(fixture)!!
@@ -46,7 +46,7 @@ class PngDecoderTest :
             for (y in 0 until 5) {
                 for (x in 0 until 4) {
                     val pixel = image.pixels[y * image.width + x]
-                    val actual = listOf(red(pixel), green(pixel), blue(pixel), alpha(pixel))
+                    val actual = [red(pixel), green(pixel), blue(pixel), alpha(pixel)]
                     withClue("pixel ($x,$y) — filter type $y") {
                         actual shouldBe expected(x, y)
                     }

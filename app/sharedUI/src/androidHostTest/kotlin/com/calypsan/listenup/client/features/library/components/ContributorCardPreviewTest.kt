@@ -80,7 +80,7 @@ class ContributorCardPreviewTest {
         ContributorWithBookCount(
             contributor = Contributor(id = ContributorId("ann"), name = "Ann Leckie"),
             bookCount = 3,
-            previewBookIds = listOf("new", "mid"),
+            previewBookIds = ["new", "mid"],
         )
 
     private fun render(
@@ -137,7 +137,7 @@ class ContributorCardPreviewTest {
             .orEmpty()
             .map { it.text } shouldContainExactly
             // The initials stand in until a photo loads; the covers add nothing to what is read.
-            listOf("AL", "Ann Leckie", "3 books")
+            ["AL", "Ann Leckie", "3 books"]
         // No cover is named: the two covers are decoration.
         row.config
             .getOrNull(SemanticsProperties.ContentDescription)

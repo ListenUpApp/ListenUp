@@ -26,9 +26,9 @@ class SegmentedNavTest :
             val nav = frame.find("nav.lib-seg")
             nav.getAttribute("aria-label") shouldBe "Library sections"
             val links = frame.findAll("nav.lib-seg a")
-            links.map { it.textContent } shouldBe listOf("Books", "Series", "Authors", "Narrators")
+            links.map { it.textContent } shouldBe ["Books", "Series", "Authors", "Narrators"]
             links.map { it.getAttribute("href") } shouldBe LibraryFacet.entries.map(::hrefFor)
-            links.map { it.getAttribute("aria-current") } shouldBe listOf(null, "page", null, null)
+            links.map { it.getAttribute("aria-current") } shouldBe [null, "page", null, null]
         }
 
         test("every segment is at least 44px tall under 760px, and the control spans the width") {
@@ -54,12 +54,12 @@ class SegmentedNavTest :
             val plain = MouseEvent("click", MouseEventInit(bubbles = true, cancelable = true, button = 0))
             authors.dispatchEvent(plain)
             plain.defaultPrevented shouldBe true
-            selected shouldBe listOf(LibraryFacet.Authors)
+            selected shouldBe [LibraryFacet.Authors]
 
             val withCtrl = MouseEvent("click", MouseEventInit(bubbles = true, cancelable = true, button = 0, ctrlKey = true))
             withCtrl.preventDefault() // keep the test page where it is; the handler must not claim it
             authors.dispatchEvent(withCtrl)
-            selected shouldBe listOf(LibraryFacet.Authors)
+            selected shouldBe [LibraryFacet.Authors]
         }
     })
 

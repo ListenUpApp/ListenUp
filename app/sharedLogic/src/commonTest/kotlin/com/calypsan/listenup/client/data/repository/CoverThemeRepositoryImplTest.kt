@@ -48,7 +48,7 @@ class CoverThemeRepositoryImplTest :
                     awaitItem().shouldNotBeNull()
                     awaitComplete()
                 }
-                reader.requests shouldBe listOf(Triple(book, "h1", 64))
+                reader.requests shouldBe [Triple(book, "h1", 64)]
             }
         }
 

@@ -375,7 +375,7 @@ class SocialServiceTest :
                     readers shouldHaveSize 2
                     readers.map { it.userId }.toSet() shouldBe setOf("alice", "viewer")
                     readers.first { it.userId == "viewer" }.currentProgressPct shouldBe 20
-                    readers.first { it.userId == "alice" }.finishes shouldBe listOf(500L)
+                    readers.first { it.userId == "alice" }.finishes shouldBe [500L]
                 }
             }
         }
@@ -480,7 +480,7 @@ class SocialServiceTest :
                             .readers
 
                     readers.first { it.userId == "u2" }.currentProgressPct shouldBe 43
-                    readers.first { it.userId == "u1" }.finishes shouldBe listOf(300L, 100L) // newest-first
+                    readers.first { it.userId == "u1" }.finishes shouldBe [300L, 100L] // newest-first
                 }
             }
         }
@@ -538,10 +538,10 @@ class SocialServiceTest :
                             .value()
                             .readers
 
-                    readers.first { it.userId == "u1" }.finishes shouldBe listOf(A_MONTH_LATER)
-                    readers.first { it.userId == "u1" }.hardcoverFinishes shouldBe listOf(100L)
-                    readers.first { it.userId == "u2" }.finishes shouldBe emptyList()
-                    readers.first { it.userId == "u2" }.hardcoverFinishes shouldBe listOf(200L)
+                    readers.first { it.userId == "u1" }.finishes shouldBe [A_MONTH_LATER]
+                    readers.first { it.userId == "u1" }.hardcoverFinishes shouldBe [100L]
+                    readers.first { it.userId == "u2" }.finishes shouldBe []
+                    readers.first { it.userId == "u2" }.hardcoverFinishes shouldBe [200L]
                 }
             }
         }
@@ -581,10 +581,10 @@ class SocialServiceTest :
                     val hardcover = at("2026-09-30T12:00", EDMONTON)
                     val listened = at("2026-10-01T19:59", EDMONTON)
 
-                    val simon = readershipOf(own = listOf(listened), hardcover = listOf(hardcover), timezone = EDMONTON)
+                    val simon = readershipOf(own = [listened], hardcover = [hardcover], timezone = EDMONTON)
 
-                    simon.finishes shouldBe listOf(listened)
-                    simon.finishesAlsoOnHardcover shouldBe listOf(listened)
+                    simon.finishes shouldBe [listened]
+                    simon.finishesAlsoOnHardcover shouldBe [listened]
                     simon.hardcoverFinishes.shouldBeEmpty()
                 }
             }
@@ -597,10 +597,10 @@ class SocialServiceTest :
                     val reread = at("2026-10-01T20:00", "UTC")
                     val hardcover = at("2026-09-30T12:00", "UTC")
 
-                    val simon = readershipOf(own = listOf(first, reread), hardcover = listOf(hardcover))
+                    val simon = readershipOf(own = [first, reread], hardcover = [hardcover])
 
-                    simon.finishes shouldBe listOf(reread, first)
-                    simon.finishesAlsoOnHardcover shouldBe listOf(reread)
+                    simon.finishes shouldBe [reread, first]
+                    simon.finishesAlsoOnHardcover shouldBe [reread]
                     simon.hardcoverFinishes.shouldBeEmpty()
                 }
             }
@@ -613,11 +613,11 @@ class SocialServiceTest :
                     val near = at("2026-10-01T12:00", "UTC")
                     val alsoInWindow = at("2026-09-29T12:00", "UTC")
 
-                    val simon = readershipOf(own = listOf(listened), hardcover = listOf(near, alsoInWindow))
+                    val simon = readershipOf(own = [listened], hardcover = [near, alsoInWindow])
 
-                    simon.finishes shouldBe listOf(listened)
-                    simon.finishesAlsoOnHardcover shouldBe listOf(listened)
-                    simon.hardcoverFinishes shouldBe listOf(alsoInWindow)
+                    simon.finishes shouldBe [listened]
+                    simon.finishesAlsoOnHardcover shouldBe [listened]
+                    simon.hardcoverFinishes shouldBe [alsoInWindow]
                 }
             }
         }
@@ -628,11 +628,11 @@ class SocialServiceTest :
                     val listened = at("2026-10-05T20:00", "UTC")
                     val hardcover = at("2026-10-01T12:00", "UTC")
 
-                    val simon = readershipOf(own = listOf(listened), hardcover = listOf(hardcover))
+                    val simon = readershipOf(own = [listened], hardcover = [hardcover])
 
-                    simon.finishes shouldBe listOf(listened)
+                    simon.finishes shouldBe [listened]
                     simon.finishesAlsoOnHardcover.shouldBeEmpty()
-                    simon.hardcoverFinishes shouldBe listOf(hardcover)
+                    simon.hardcoverFinishes shouldBe [hardcover]
                 }
             }
         }
@@ -644,9 +644,9 @@ class SocialServiceTest :
                     val hardcover = at("2026-09-28T12:00", EDMONTON)
                     val listened = at("2026-10-01T23:30", EDMONTON)
 
-                    val simon = readershipOf(own = listOf(listened), hardcover = listOf(hardcover), timezone = EDMONTON)
+                    val simon = readershipOf(own = [listened], hardcover = [hardcover], timezone = EDMONTON)
 
-                    simon.finishesAlsoOnHardcover shouldBe listOf(listened)
+                    simon.finishesAlsoOnHardcover shouldBe [listened]
                     simon.hardcoverFinishes.shouldBeEmpty()
                 }
             }
@@ -659,10 +659,10 @@ class SocialServiceTest :
                     val hardcover = at("2026-09-28T12:00", "UTC")
                     val listened = at("2026-10-02T01:00", "UTC")
 
-                    val simon = readershipOf(own = listOf(listened), hardcover = listOf(hardcover))
+                    val simon = readershipOf(own = [listened], hardcover = [hardcover])
 
                     simon.finishesAlsoOnHardcover.shouldBeEmpty()
-                    simon.hardcoverFinishes shouldBe listOf(hardcover)
+                    simon.hardcoverFinishes shouldBe [hardcover]
                 }
             }
         }
@@ -703,7 +703,7 @@ class SocialServiceTest :
                             .value()
                             .readers
 
-                    readers.map { it.userId } shouldBe listOf("bob")
+                    readers.map { it.userId } shouldBe ["bob"]
                     readers.single().currentProgressPct shouldBe 20
                 }
             }
@@ -772,7 +772,7 @@ class SocialServiceTest :
                 sql.seedTestBook("book-done")
                 sql.seedPublicProfile("bob", displayName = "Bob")
                 runTest {
-                    listOf("book-old", "book-new", "book-done").forEach {
+                    ["book-old", "book-new", "book-done"].forEach {
                         makeBookAccessible(sql, driver, bookId = it, viewerId = "viewer")
                     }
                     // Bob is not listening now. His newest listen on an UNFINISHED book is book-new;
@@ -894,11 +894,11 @@ class SocialServiceTest :
         test("currentlyListening orders live sessions first, then the recent fill") {
             withSqlDatabase {
                 sql.seedTestLibraryAndFolder()
-                listOf("alice", "carol", "bob", "dave", "viewer").forEach { sql.seedTestUser(it) }
-                listOf("b-alice", "b-carol", "b-bob", "b-dave").forEach { sql.seedTestBook(it) }
-                listOf("alice", "carol", "bob", "dave").forEach { sql.seedPublicProfile(it, displayName = it) }
+                ["alice", "carol", "bob", "dave", "viewer"].forEach { sql.seedTestUser(it) }
+                ["b-alice", "b-carol", "b-bob", "b-dave"].forEach { sql.seedTestBook(it) }
+                ["alice", "carol", "bob", "dave"].forEach { sql.seedPublicProfile(it, displayName = it) }
                 runTest {
-                    listOf("b-alice", "b-carol", "b-bob", "b-dave").forEach {
+                    ["b-alice", "b-carol", "b-bob", "b-dave"].forEach {
                         makeBookAccessible(sql, driver, bookId = it, viewerId = "viewer")
                     }
                     // Two live listeners; carol started more recently than alice.
@@ -911,8 +911,8 @@ class SocialServiceTest :
 
                     val result = makeService(sql, driver, principalFor("viewer")).currentlyListening().value()
 
-                    result.map { it.userId } shouldBe listOf("carol", "alice", "bob", "dave")
-                    result.map { it.isLive } shouldBe listOf(true, true, false, false)
+                    result.map { it.userId } shouldBe ["carol", "alice", "bob", "dave"]
+                    result.map { it.isLive } shouldBe [true, true, false, false]
                 }
             }
         }

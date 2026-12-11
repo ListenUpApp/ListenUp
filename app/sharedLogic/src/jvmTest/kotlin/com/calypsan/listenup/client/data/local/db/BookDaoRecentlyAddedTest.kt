@@ -49,7 +49,7 @@ class BookDaoRecentlyAddedTest :
 
                     bookDao.observeRecentlyAddedWithAuthor(limit = 10).test {
                         val emitted = awaitItem().map { it.id.value }
-                        emitted shouldBe listOf("standalone", "first-in-series", "mid-series")
+                        emitted shouldBe ["standalone", "first-in-series", "mid-series"]
                         cancelAndIgnoreRemainingEvents()
                     }
                 }
@@ -110,12 +110,12 @@ private suspend fun recentlyAddedLinkBookToSeries(
     sequence: Double?,
 ) {
     bookSeriesDao.insertAll(
-        listOf(
+        [
             BookSeriesCrossRef(
                 bookId = BookId(bookId),
                 seriesId = SeriesId(seriesId),
                 sequence = sequence,
             ),
-        ),
+        ],
     )
 }

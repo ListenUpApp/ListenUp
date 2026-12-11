@@ -38,14 +38,14 @@ class RouterTest :
         test("a deep link parses into segments and query") {
             val route = Route.parse("/book/42?tab=chapters&sel=9,10")
 
-            route.segments shouldBe listOf("book", "42")
+            route.segments shouldBe ["book", "42"]
             route.query shouldBe mapOf("tab" to "chapters", "sel" to "9,10")
         }
 
         test("the root path is the empty route") {
             val route = Route.parse("/")
 
-            route.segments shouldBe emptyList()
+            route.segments shouldBe []
             route.query shouldBe emptyMap()
         }
 
@@ -58,14 +58,14 @@ class RouterTest :
         test("commas stay readable in the query string") {
             // The selection contract is literally "?sel=9,10" — an escaped %2C would still work
             // mechanically but the URL is meant to be read and shared by people.
-            val url = Route(listOf("book", "42"), mapOf("sel" to "9,10")).toUrl()
+            val url = Route(["book", "42"], mapOf("sel" to "9,10")).toUrl()
 
             url shouldContain "sel=9,10"
             url shouldNotContain "%2C"
         }
 
         test("reserved characters round-trip through the query") {
-            val route = Route(listOf("search"), mapOf("q" to "war & peace = 100%"))
+            val route = Route(["search"], mapOf("q" to "war & peace = 100%"))
 
             Route.parse(route.toUrl()).query shouldBe mapOf("q" to "war & peace = 100%")
         }
@@ -74,7 +74,7 @@ class RouterTest :
         // can type or hand-edit into a link. Showing the raw text is wrong in a way the reader can
         // see and fix; throwing out of the boot coroutine is a white page.
         test("a malformed percent escape in a path segment survives as raw text") {
-            Route.parse("/book/100%").segments shouldBe listOf("book", "100%")
+            Route.parse("/book/100%").segments shouldBe ["book", "100%"]
         }
 
         test("a malformed percent escape in a query value survives as raw text") {
@@ -95,10 +95,10 @@ class RouterTest :
             val router = Router()
 
             try {
-                router.navigate(Route(listOf("library")))
+                router.navigate(Route(["library"]))
 
                 window.location.pathname shouldBe "/library"
-                router.current.segments shouldBe listOf("library")
+                router.current.segments shouldBe ["library"]
             } finally {
                 router.dispose()
             }
@@ -107,11 +107,11 @@ class RouterTest :
         test("replace changes the route without adding a history entry") {
             // Filter changes use replace so Back leaves the page, not the filter.
             val router = Router()
-            router.navigate(Route(listOf("book", "42"), mapOf("tab" to "chapters")))
+            router.navigate(Route(["book", "42"], mapOf("tab" to "chapters")))
             val depth = window.history.length
 
             try {
-                router.replace(Route(listOf("book", "42"), mapOf("tab" to "chapters", "sel" to "9,10")))
+                router.replace(Route(["book", "42"], mapOf("tab" to "chapters", "sel" to "9,10")))
 
                 window.location.search shouldContain "sel=9,10"
                 window.history.length shouldBe depth
@@ -124,7 +124,7 @@ class RouterTest :
         test("the back button restores the previous route") {
             val router = Router()
             val start = Route.parse(window.location.pathname + window.location.search)
-            router.navigate(Route(listOf("library")))
+            router.navigate(Route(["library"]))
 
             try {
                 window.history.back()
@@ -150,16 +150,16 @@ class RouterTest :
             observed = router
 
             try {
-                router.navigate(Route(listOf("library")))
-                router.replace(Route(listOf("library"), mapOf("sort" to "title")))
-                router.navigate(Route(listOf("book", "42")))
+                router.navigate(Route(["library"]))
+                router.replace(Route(["library"], mapOf("sort" to "title")))
+                router.navigate(Route(["book", "42"]))
                 window.history.back()
                 nextPopstate()
 
                 seen.size shouldBe 4
-                seen[1] shouldBe listOf("library")
-                seen[2] shouldBe listOf("library")
-                seen[3] shouldBe listOf("book", "42")
+                seen[1] shouldBe ["library"]
+                seen[2] shouldBe ["library"]
+                seen[3] shouldBe ["book", "42"]
             } finally {
                 router.dispose()
             }
@@ -173,14 +173,14 @@ class RouterTest :
             val release = router.holdUnsavedWork(heldHold(onAsk = { proceed = it }))
 
             try {
-                router.navigate(Route(listOf("library")))
+                router.navigate(Route(["library"]))
 
                 router.current.segments shouldBe start.segments
                 window.location.pathname shouldBe start.toUrl().substringBefore('?')
 
                 proceed!!.invoke()
 
-                router.current.segments shouldBe listOf("library")
+                router.current.segments shouldBe ["library"]
                 window.location.pathname shouldBe "/library"
             } finally {
                 release()
@@ -194,13 +194,13 @@ class RouterTest :
             val release = router.holdUnsavedWork(heldHold(onAsk = { asked++ }))
 
             try {
-                router.navigate(Route(listOf("library")), force = true)
-                router.current.segments shouldBe listOf("library")
+                router.navigate(Route(["library"]), force = true)
+                router.current.segments shouldBe ["library"]
 
                 release()
-                router.navigate(Route(listOf("book", "42")))
+                router.navigate(Route(["book", "42"]))
 
-                router.current.segments shouldBe listOf("book", "42")
+                router.current.segments shouldBe ["book", "42"]
                 asked shouldBe 0
             } finally {
                 router.dispose()
@@ -212,9 +212,9 @@ class RouterTest :
             val release = router.holdUnsavedWork(UnsavedWorkHold(isHeld = { false }, isAsking = { false }, ask = { error("asked") }))
 
             try {
-                router.navigate(Route(listOf("library")))
+                router.navigate(Route(["library"]))
 
-                router.current.segments shouldBe listOf("library")
+                router.current.segments shouldBe ["library"]
             } finally {
                 release()
                 router.dispose()
@@ -223,8 +223,8 @@ class RouterTest :
 
         test("the browser Back button while unsaved work is held stays on the page and asks") {
             val router = Router()
-            router.navigate(Route(listOf("library")))
-            router.navigate(Route(listOf("book", "42", "edit")))
+            router.navigate(Route(["library"]))
+            router.navigate(Route(["book", "42", "edit"]))
             var proceed: (() -> Unit)? = null
             val release = router.holdUnsavedWork(heldHold(onAsk = { proceed = it }))
 
@@ -233,14 +233,14 @@ class RouterTest :
                 nextPopstate()
                 awaitTurn()
 
-                router.current.segments shouldBe listOf("book", "42", "edit")
+                router.current.segments shouldBe ["book", "42", "edit"]
                 window.location.pathname shouldBe "/book/42/edit"
                 proceed.shouldNotBeNull()
 
                 proceed()
                 nextPopstate()
 
-                router.current.segments shouldBe listOf("library")
+                router.current.segments shouldBe ["library"]
                 window.location.pathname shouldBe "/library"
             } finally {
                 release()
@@ -255,8 +255,8 @@ class RouterTest :
             // never comes.
             val frames = ViewportFrames()
             val router = Router(beforeRouteChange = ::captureScrollBeforeRouteChange)
-            router.navigate(Route(listOf("library")))
-            val editing = Route(listOf("book", "42", "edit"))
+            router.navigate(Route(["library"]))
+            val editing = Route(["book", "42", "edit"])
             router.navigate(editing)
             var asked = 0
             val release = router.holdUnsavedWork(heldHold(onAsk = { asked++ }))
@@ -308,12 +308,12 @@ class RouterTest :
             val router = Router(beforeRouteChange = { changes += it })
 
             try {
-                router.navigate(Route(listOf("library")))
-                router.replace(Route(listOf("library"), mapOf("sort" to "title")))
+                router.navigate(Route(["library"]))
+                router.replace(Route(["library"], mapOf("sort" to "title")))
                 window.history.back()
                 nextPopstate()
 
-                changes shouldBe listOf(RouteChange.PUSH, RouteChange.REPLACE, RouteChange.POP)
+                changes shouldBe [RouteChange.PUSH, RouteChange.REPLACE, RouteChange.POP]
             } finally {
                 router.dispose()
             }
@@ -322,7 +322,7 @@ class RouterTest :
         test("a disposed router stops announcing the outgoing route") {
             var announced = 0
             val router = Router(beforeRouteChange = { announced++ })
-            router.navigate(Route(listOf("library")))
+            router.navigate(Route(["library"]))
             val atDispose = announced
             router.dispose()
 
@@ -334,13 +334,13 @@ class RouterTest :
 
         test("a disposed router stops following history") {
             val router = Router()
-            router.navigate(Route(listOf("library")))
+            router.navigate(Route(["library"]))
             router.dispose()
 
             window.history.back()
             nextPopstate()
 
-            router.current.segments shouldBe listOf("library")
+            router.current.segments shouldBe ["library"]
         }
     })
 

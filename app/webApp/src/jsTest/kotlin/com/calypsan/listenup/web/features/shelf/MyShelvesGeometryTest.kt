@@ -20,13 +20,13 @@ class MyShelvesGeometryTest :
         val frames = ViewportFrames()
         afterTest { frames.disposeAll() }
 
-        listOf(PHONE, DESKTOP).forEach { width ->
+        [PHONE, DESKTOP].forEach { width ->
             test("at $width the first card sits clear of the header and its New shelf button") {
                 val frame =
                     frames.mount(width) {
                         InShell {
                             MyShelvesPage(
-                                MyShelvesUiState.Ready(listOf(shelf("Winter"), shelf("Mood"))),
+                                MyShelvesUiState.Ready([shelf("Winter"), shelf("Mood")]),
                                 onOpenShelf = {},
                                 onCreateShelf = {},
                                 onRetry = {},

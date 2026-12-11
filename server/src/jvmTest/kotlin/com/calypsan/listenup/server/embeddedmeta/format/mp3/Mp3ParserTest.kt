@@ -38,7 +38,7 @@ class Mp3ParserTest :
             require(result is AppResult.Success<EmbeddedAudioMetadata>)
             result.data.format shouldBe AudioFormat.Mp3
             result.data.tags.title shouldBe "The Way of Kings"
-            result.data.tags.authors shouldBe listOf("Brandon Sanderson")
+            result.data.tags.authors shouldBe ["Brandon Sanderson"]
         }
 
         test("ID3v2.4 NUL-separated values become separate authors, narrators and genres, and never leak a NUL") {
@@ -58,9 +58,9 @@ class Mp3ParserTest :
             val result = parser.parse(byteSource(bytes))
             require(result is AppResult.Success<EmbeddedAudioMetadata>)
             val tags = result.data.tags
-            tags.authors shouldBe listOf("Alice", "Bob")
-            tags.narrators shouldBe listOf("Carol", "Dan")
-            tags.genres shouldBe listOf("Fantasy", "Epic")
+            tags.authors shouldBe ["Alice", "Bob"]
+            tags.narrators shouldBe ["Carol", "Dan"]
+            tags.genres shouldBe ["Fantasy", "Epic"]
             tags.title shouldBe "A"
             tags.publisher shouldBe "Tor"
             // The sort string stays aligned with the author list once split on the person separator.
@@ -182,7 +182,7 @@ class Mp3ParserTest :
             val result = parser.parse(byteSource(bytes))
             require(result is AppResult.Success<EmbeddedAudioMetadata>)
             result.data.tags.title shouldBe "Old Title"
-            result.data.tags.authors shouldBe listOf("Old Artist")
+            result.data.tags.authors shouldBe ["Old Artist"]
         }
 
         test("parse computes nonzero durationMs from MPEG frames (CBR)") {
@@ -277,7 +277,7 @@ class Mp3ParserTest :
                 }
             val result = parser.parse(byteSource(bytes))
             require(result is AppResult.Success<EmbeddedAudioMetadata>)
-            result.data.tags.series shouldBe listOf(SeriesEntry("Cosmere", "3"), SeriesEntry("Stormlight", "4"))
+            result.data.tags.series shouldBe [SeriesEntry("Cosmere", "3"), SeriesEntry("Stormlight", "4")]
         }
 
         test("GRP1 grouping is used as series when no dedicated series tag") {
@@ -291,7 +291,7 @@ class Mp3ParserTest :
                 }
             val result = parser.parse(byteSource(bytes))
             require(result is AppResult.Success<EmbeddedAudioMetadata>)
-            result.data.tags.series shouldBe listOf(SeriesEntry("Wheel of Time", "3"))
+            result.data.tags.series shouldBe [SeriesEntry("Wheel of Time", "3")]
         }
 
         test("a dedicated series tag wins over GRP1 grouping") {
@@ -307,7 +307,7 @@ class Mp3ParserTest :
                 }
             val result = parser.parse(byteSource(bytes))
             require(result is AppResult.Success<EmbeddedAudioMetadata>)
-            result.data.tags.series shouldBe listOf(SeriesEntry("Real Series", "2"))
+            result.data.tags.series shouldBe [SeriesEntry("Real Series", "2")]
         }
 
         test("audioStream carries MP3 codec + bitrate/sampleRate/channels") {
@@ -339,7 +339,7 @@ class Mp3ParserTest :
                 }
             val result = parser.parse(byteSource(bytes))
             require(result is AppResult.Success<EmbeddedAudioMetadata>)
-            result.data.tags.series shouldBe listOf(SeriesEntry("Wheel of Time", "3"))
+            result.data.tags.series shouldBe [SeriesEntry("Wheel of Time", "3")]
         }
 
         test("parse falls back to TPE2 (album-artist) for authors when no TPE1 is present") {
@@ -353,7 +353,7 @@ class Mp3ParserTest :
                 }
             val result = parser.parse(byteSource(bytes))
             require(result is AppResult.Success<EmbeddedAudioMetadata>)
-            result.data.tags.authors shouldBe listOf("Brandon Sanderson")
+            result.data.tags.authors shouldBe ["Brandon Sanderson"]
         }
 
         test("parse prefers TPE1 over TPE2 when both are present") {
@@ -368,7 +368,7 @@ class Mp3ParserTest :
                 }
             val result = parser.parse(byteSource(bytes))
             require(result is AppResult.Success<EmbeddedAudioMetadata>)
-            result.data.tags.authors shouldBe listOf("Brandon Sanderson")
+            result.data.tags.authors shouldBe ["Brandon Sanderson"]
         }
 
         test("parse maps TXXX:show to a series name") {
@@ -382,7 +382,7 @@ class Mp3ParserTest :
                 }
             val result = parser.parse(byteSource(bytes))
             require(result is AppResult.Success<EmbeddedAudioMetadata>)
-            result.data.tags.series shouldBe listOf(SeriesEntry("Welcome to Night Vale", null))
+            result.data.tags.series shouldBe [SeriesEntry("Welcome to Night Vale", null)]
         }
 
         test("parse: TXXX:show never overrides an explicit TXXX:series") {
@@ -397,7 +397,7 @@ class Mp3ParserTest :
                 }
             val result = parser.parse(byteSource(bytes))
             require(result is AppResult.Success<EmbeddedAudioMetadata>)
-            result.data.tags.series shouldBe listOf(SeriesEntry("Foundation", null))
+            result.data.tags.series shouldBe [SeriesEntry("Foundation", null)]
         }
 
         test("parse maps TXXX:episode_id and movement aliases to a series part") {
@@ -412,7 +412,7 @@ class Mp3ParserTest :
                 }
             val result = parser.parse(byteSource(bytes))
             require(result is AppResult.Success<EmbeddedAudioMetadata>)
-            result.data.tags.series shouldBe listOf(SeriesEntry("Foundation", "2"))
+            result.data.tags.series shouldBe [SeriesEntry("Foundation", "2")]
 
             val movementBytes =
                 buildMp3File {
@@ -425,7 +425,7 @@ class Mp3ParserTest :
                 }
             val movementResult = parser.parse(byteSource(movementBytes))
             require(movementResult is AppResult.Success<EmbeddedAudioMetadata>)
-            movementResult.data.tags.series shouldBe listOf(SeriesEntry("Foundation", "3"))
+            movementResult.data.tags.series shouldBe [SeriesEntry("Foundation", "3")]
         }
     })
 

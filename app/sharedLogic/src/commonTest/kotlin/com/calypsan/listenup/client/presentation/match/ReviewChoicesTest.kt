@@ -21,10 +21,10 @@ class ReviewChoicesTest :
 
         test("defaults tick changes and gaps, leave the hand edit unticked, and collapse what's already the same") {
             val state = ready()
-            state.changes.map { it.field to it.isTicked } shouldBe listOf(BookField.DESCRIPTION to true)
-            state.fillsGap.map { it.field to it.isTicked } shouldBe listOf(BookField.PUBLISHER to true, BookField.PUBLISH_YEAR to true)
-            state.youEdited.map { it.field to it.isTicked } shouldBe listOf(BookField.TITLE to false)
-            state.alreadySame shouldBe listOf(BookField.SUBTITLE)
+            state.changes.map { it.field to it.isTicked } shouldBe [BookField.DESCRIPTION to true]
+            state.fillsGap.map { it.field to it.isTicked } shouldBe [BookField.PUBLISHER to true, BookField.PUBLISH_YEAR to true]
+            state.youEdited.map { it.field to it.isTicked } shouldBe [BookField.TITLE to false]
+            state.alreadySame shouldBe [BookField.SUBTITLE]
             state.lengthAlreadySame shouldBe true
         }
 
@@ -66,7 +66,7 @@ class ReviewChoicesTest :
 
         test("a chosen option that no longer exists falls back to the server's default") {
             val choices = ReviewChoices().choose(BookField.DESCRIPTION, FieldChoice.Option("hardcover:d2"))
-            val reloaded = review(descriptionOptions = listOf(option("audible:d9", text("New text"), AUDIBLE)))
+            val reloaded = review(descriptionOptions = [option("audible:d9", text("New text"), AUDIBLE)])
             choices.choiceFor(reloaded.fields.first { it.field == BookField.DESCRIPTION }) shouldBe FieldChoice.Option("audible:d9")
         }
 
@@ -86,7 +86,7 @@ class ReviewChoicesTest :
                         )
                     }
             val state = ready(choices)
-            state.genres.removedLabels shouldBe listOf("Space Opera")
+            state.genres.removedLabels shouldBe ["Space Opera"]
             state.moods.changes shouldBe false
             state.applyBar.fieldCount shouldBe 4
         }
@@ -109,16 +109,16 @@ class ReviewChoicesTest :
             apply.candidate shouldBe BEST
             apply.basedOnRevision shouldBe 7L
             apply.fields shouldBe
-                listOf(
+                [
                     FieldDecision(BookField.DESCRIPTION, FieldChoice.Option("audible:d1")),
                     FieldDecision(BookField.PUBLISHER, FieldChoice.Option("audible:p")),
                     FieldDecision(BookField.PUBLISH_YEAR, FieldChoice.Option("audible:y")),
                     FieldDecision(BookField.TITLE, FieldChoice.KeepCurrent),
                     FieldDecision(BookField.SUBTITLE, FieldChoice.KeepCurrent),
-                )
+                ]
             apply.cover shouldBe ImageChoice.Candidate("hardcover:c")
-            apply.genres shouldBe LabelSetChange(add = listOf("Hard Science Fiction", "Thriller"), remove = listOf("Space Opera"))
-            apply.moods shouldBe LabelSetChange(add = listOf("Hopeful"), remove = emptyList())
-            apply.chapterOrdinals shouldBe listOf(1, 2)
+            apply.genres shouldBe LabelSetChange(add = ["Hard Science Fiction", "Thriller"], remove = ["Space Opera"])
+            apply.moods shouldBe LabelSetChange(add = ["Hopeful"], remove = [])
+            apply.chapterOrdinals shouldBe [1, 2]
         }
     })

@@ -141,7 +141,7 @@ class ApplicationBootTest {
                         .exceptionOrNull()
                         ?.let { "${field.name.removeSuffix("\$delegate")}: ${(it.message ?: it.javaClass.name).take(120)}" }
                 }
-        unresolved shouldBe emptyList()
+        unresolved shouldBe []
 
         // Every app-lifetime scope the graph binds catches what its fire-and-forget launches throw. The
         // boot's first shortcut refresh runs on the unbound-name scope and, under Robolectric, dies with

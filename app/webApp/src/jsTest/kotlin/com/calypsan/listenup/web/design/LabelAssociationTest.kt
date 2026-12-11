@@ -48,7 +48,7 @@ class LabelAssociationTest :
                     SelectField(
                         label = "Language",
                         value = null,
-                        options = listOf(SelectOption("en", "English")),
+                        options = [SelectOption("en", "English")],
                         onSelect = {},
                     )
                 },

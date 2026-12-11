@@ -284,7 +284,7 @@ private fun RoleMenu(
             trailingIcon = ListenUpIcons.ArrowDropDown,
         )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            listOf(UserRole.MEMBER, UserRole.ADMIN).forEach { choice ->
+            [UserRole.MEMBER, UserRole.ADMIN].forEach { choice ->
                 DropdownMenuItem(
                     text = { Text(roleName(choice)) },
                     onClick = {

@@ -23,7 +23,7 @@ class DownloadPauseReasonMigrationTest :
                 )
                 v31.close()
 
-                val v32 = helper.runMigrationsAndValidate(version = 32, migrations = listOf(MIGRATION_31_32))
+                val v32 = helper.runMigrationsAndValidate(version = 32, migrations = [MIGRATION_31_32])
 
                 v32.withStatement("SELECT state, downloadedBytes, pauseReason FROM downloads WHERE audioFileId = 'af1'") { s ->
                     s.step() shouldBe true

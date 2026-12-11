@@ -18,7 +18,7 @@ data class BookContributor(
     val id: String,
     val name: String,
     val creditedAs: String? = null,
-    val roles: List<String> = emptyList(),
+    val roles: List<String> = [],
     val imagePath: String? = null,
     val imageFrame: ImageFrame? = null,
 )

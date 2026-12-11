@@ -8,13 +8,13 @@ import io.kotest.matchers.shouldBe
 class EntityErrorContractTest :
     FunSpec({
         val all: List<EntityError> =
-            listOf(
+            [
                 EntityError.NotFound(),
                 EntityError.InvalidParent(),
                 EntityError.CycleDetected(),
                 EntityError.KindMismatchOnMerge(),
                 EntityError.HistoryNotFound(),
-            )
+            ]
 
         test("every EntityError round-trips polymorphically as AppError") {
             all.forEach { error ->

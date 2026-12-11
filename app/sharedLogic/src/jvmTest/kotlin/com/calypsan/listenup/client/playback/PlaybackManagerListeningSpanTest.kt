@@ -84,7 +84,7 @@ class PlaybackManagerListeningSpanTest :
                     player.pause()
                     advanceUntilIdle()
 
-                    db.spans() shouldBe listOf(0L to 900_000L)
+                    db.spans() shouldBe [0L to 900_000L]
                     db.tentativeSpanDao().get().shouldBeNull()
                 }
             }
@@ -108,7 +108,7 @@ class PlaybackManagerListeningSpanTest :
                     player.pause()
                     advanceUntilIdle()
 
-                    db.spans() shouldBe listOf(0L to 120_000L, 1_500_000L to 1_560_000L)
+                    db.spans() shouldBe [0L to 120_000L, 1_500_000L to 1_560_000L]
                 }
             }
         }
@@ -122,7 +122,7 @@ class PlaybackManagerListeningSpanTest :
                     player.emitState(PlaybackState.Error(PlaybackError.ConnectionLost()))
                     advanceUntilIdle()
 
-                    db.spans() shouldBe listOf(0L to 300_000L)
+                    db.spans() shouldBe [0L to 300_000L]
                     db.tentativeSpanDao().get().shouldBeNull()
                 }
             }
@@ -140,7 +140,7 @@ class PlaybackManagerListeningSpanTest :
                     manager.clearPlayback()
                     advanceUntilIdle()
 
-                    db.spans() shouldBe listOf(0L to 300_000L)
+                    db.spans() shouldBe [0L to 300_000L]
                     db.tentativeSpanDao().get().shouldBeNull()
                 }
             }
@@ -282,7 +282,7 @@ private suspend fun seedBook(db: ListenUpDatabase) {
         ),
     )
     db.audioFileDao().upsertAll(
-        listOf(
+        [
             AudioFileEntity(
                 bookId = BookId(BOOK),
                 index = 0,
@@ -293,6 +293,6 @@ private suspend fun seedBook(db: ListenUpDatabase) {
                 duration = FILE_MS,
                 size = 1_000L,
             ),
-        ),
+        ],
     )
 }

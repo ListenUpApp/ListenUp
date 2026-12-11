@@ -165,7 +165,7 @@ fun BookCard(
     libraryStatus: BookCardStatus? = null,
     progressUnderTitle: Boolean = false,
     accessibilityLabel: String? = null,
-    captions: List<String> = emptyList(),
+    captions: List<String> = [],
     unavailableReason: String? = null,
     downloadPhase: DownloadPhase? = null,
 ) {

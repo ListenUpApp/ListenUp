@@ -122,7 +122,7 @@ class FtsPopulatorIncrementalTest :
             seriesId: String,
         ) {
             db.bookSeriesDao().insertAll(
-                listOf(BookSeriesCrossRef(bookId = BookId(bookId), seriesId = SeriesId(seriesId))),
+                [BookSeriesCrossRef(bookId = BookId(bookId), seriesId = SeriesId(seriesId))],
             )
         }
 
@@ -133,7 +133,7 @@ class FtsPopulatorIncrementalTest :
             revision: Long = 0,
         ) {
             db.genreDao().upsertAll(
-                listOf(
+                [
                     GenreEntity(
                         id = id,
                         name = name,
@@ -144,7 +144,7 @@ class FtsPopulatorIncrementalTest :
                         sortOrder = 0,
                         revision = revision,
                     ),
-                ),
+                ],
             )
         }
 
@@ -154,7 +154,7 @@ class FtsPopulatorIncrementalTest :
             genreId: String,
         ) {
             db.genreDao().insertAllBookGenres(
-                listOf(BookGenreCrossRef(bookId = BookId(bookId), genreId = genreId)),
+                [BookGenreCrossRef(bookId = BookId(bookId), genreId = genreId)],
             )
         }
 
@@ -417,11 +417,11 @@ class FtsPopulatorIncrementalTest :
                     val populator = buildPopulator(db)
                     populator.rebuildAll()
 
-                    db.searchDao().liveBookIdsMissingFromIndex() shouldBe emptyList()
+                    db.searchDao().liveBookIdsMissingFromIndex() shouldBe []
 
                     seedBook(db, id = "c", title = "Gamma Book", revision = 40)
 
-                    db.searchDao().liveBookIdsMissingFromIndex() shouldBe listOf("c")
+                    db.searchDao().liveBookIdsMissingFromIndex() shouldBe ["c"]
                 }
             } finally {
                 db.close()

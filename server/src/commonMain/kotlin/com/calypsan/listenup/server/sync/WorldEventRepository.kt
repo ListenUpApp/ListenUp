@@ -79,7 +79,7 @@ class WorldEventRepository(
             detail = null,
             subjectEntityId = null,
             objectEntityId = null,
-            mentionIds = emptyList(),
+            mentionIds = [],
             createdBy = null,
             updatedBy = null,
         )
@@ -122,10 +122,10 @@ class WorldEventRepository(
         db.worldEventsQueries
             .selectById(idStr)
             .executeAsOneOrNull()
-            ?.let { hydrate(listOf(it)).single() }
+            ?.let { hydrate([it]).single() }
 
     override fun readPayloads(idStrs: List<String>): List<WorldEventSyncPayload> {
-        if (idStrs.isEmpty()) return emptyList()
+        if (idStrs.isEmpty()) return []
         val byId =
             hydrate(
                 idStrs
@@ -687,7 +687,7 @@ class WorldEventRepository(
     }
 
     private fun hydrate(rows: List<World_events>): List<WorldEventSyncPayload> {
-        if (rows.isEmpty()) return emptyList()
+        if (rows.isEmpty()) return []
         val mentions =
             rows
                 .map { it.id }

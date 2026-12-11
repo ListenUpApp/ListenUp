@@ -17,12 +17,12 @@ class NoManualStatusBarInsetInFeaturesRule :
     FunSpec({
         test("no sharedUI feature file imports statusBarsPadding/systemBarsPadding outside the allowlist") {
             val banned =
-                listOf(
+                [
                     "androidx.compose.foundation.layout.statusBarsPadding",
                     "androidx.compose.foundation.layout.systemBarsPadding",
-                )
+                ]
             val allowlist =
-                listOf(
+                [
                     "features/auth/PendingApprovalScreen.kt",
                     "features/auth/LoginScreen.kt",
                     "features/auth/components/AuthScaffold.kt",
@@ -30,7 +30,7 @@ class NoManualStatusBarInsetInFeaturesRule :
                     "features/nowplaying/CompactNowPlaying.kt",
                     "features/setup/LibrarySetupScreen.kt",
                     "features/setup/scan/LibraryScanScreen.kt",
-                )
+                ]
             val sharedUiFiles = productionScope().files.filter { it.path.contains("/sharedUI/") }
 
             assertScopeNotEmpty(
@@ -47,6 +47,6 @@ class NoManualStatusBarInsetInFeaturesRule :
                             .filter { imp -> banned.any { imp.name == it } }
                             .map { imp -> "${file.path}: ${imp.name}" }
                     }
-            offenders shouldBe emptyList()
+            offenders shouldBe []
         }
     })

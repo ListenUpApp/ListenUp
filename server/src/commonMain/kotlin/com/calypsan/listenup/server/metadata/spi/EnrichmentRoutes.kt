@@ -74,17 +74,17 @@ data class EnrichmentRoutes(
         val DEFAULT_DOMAIN_ORDER: Map<MetadataDomain, List<MetadataProviderId>> =
             mapOf(
                 MetadataDomain.BOOK_CORE to
-                    listOf(MetadataProviderId.AUDIBLE, MetadataProviderId.AUDNEXUS, MetadataProviderId.HARDCOVER),
+                    [MetadataProviderId.AUDIBLE, MetadataProviderId.AUDNEXUS, MetadataProviderId.HARDCOVER],
                 MetadataDomain.CONTRIBUTORS to
-                    listOf(MetadataProviderId.AUDNEXUS, MetadataProviderId.AUDIBLE, MetadataProviderId.HARDCOVER),
-                MetadataDomain.CHAPTERS to listOf(MetadataProviderId.AUDNEXUS, MetadataProviderId.AUDIBLE),
+                    [MetadataProviderId.AUDNEXUS, MetadataProviderId.AUDIBLE, MetadataProviderId.HARDCOVER],
+                MetadataDomain.CHAPTERS to [MetadataProviderId.AUDNEXUS, MetadataProviderId.AUDIBLE],
                 MetadataDomain.COVER to
-                    listOf(MetadataProviderId.AUDIBLE, MetadataProviderId.ITUNES, MetadataProviderId.HARDCOVER),
+                    [MetadataProviderId.AUDIBLE, MetadataProviderId.ITUNES, MetadataProviderId.HARDCOVER],
                 MetadataDomain.SERIES to
-                    listOf(MetadataProviderId.AUDIBLE, MetadataProviderId.AUDNEXUS, MetadataProviderId.HARDCOVER),
+                    [MetadataProviderId.AUDIBLE, MetadataProviderId.AUDNEXUS, MetadataProviderId.HARDCOVER],
                 MetadataDomain.GENRES to
-                    listOf(MetadataProviderId.AUDIBLE, MetadataProviderId.AUDNEXUS, MetadataProviderId.HARDCOVER),
-                MetadataDomain.CHARACTERS to emptyList(),
+                    [MetadataProviderId.AUDIBLE, MetadataProviderId.AUDNEXUS, MetadataProviderId.HARDCOVER],
+                MetadataDomain.CHARACTERS to [],
             )
 
         /**
@@ -92,7 +92,7 @@ data class EnrichmentRoutes(
          * them. An env `moods=` clause replaces this; a global order leaves it in place.
          */
         val DEFAULT_FIELD_OVERRIDES: Map<BookField, List<MetadataProviderId>> =
-            mapOf(BookField.MOODS to listOf(MetadataProviderId.HARDCOVER))
+            mapOf(BookField.MOODS to [MetadataProviderId.HARDCOVER])
 
         /** The routes with no env configured — code defaults, with the default field routes. */
         val DEFAULT = EnrichmentRoutes(DEFAULT_DOMAIN_ORDER, DEFAULT_FIELD_OVERRIDES)
@@ -171,7 +171,7 @@ data class EnrichmentRoutes(
          * case-insensitive token matching.
          */
         private fun parseClauses(raw: String?): List<Pair<String, List<MetadataProviderId>>> {
-            if (raw.isNullOrBlank()) return emptyList()
+            if (raw.isNullOrBlank()) return []
             return raw.split(";").mapNotNull { clause ->
                 val trimmed = clause.trim()
                 if (trimmed.isEmpty()) return@mapNotNull null

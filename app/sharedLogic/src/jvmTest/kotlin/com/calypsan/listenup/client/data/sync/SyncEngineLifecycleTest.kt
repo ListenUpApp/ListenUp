@@ -61,7 +61,7 @@ class SyncEngineLifecycleTest :
                             return AppResult.Success(Unit)
                         }
 
-                        override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = emptyList()
+                        override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = []
                     }
                 val registry = ClientSyncDomainRegistry()
                 registry.register(handler)
@@ -73,10 +73,10 @@ class SyncEngineLifecycleTest :
                         sender = PendingOperationSender { AppResult.Success(Unit) },
                     )
                 val items =
-                    listOf(
+                    [
                         Tag(id = "a", name = "x", slug = "x", revision = FIRST_REVISION, updatedAt = FIRST_UPDATED_AT),
                         Tag(id = "b", name = "y", slug = "y", revision = SECOND_REVISION, updatedAt = SECOND_UPDATED_AT),
-                    )
+                    ]
                 val fakeCatchUp = FakeCatchUp(items = items, store = store)
                 val fakeSse = FakeSse()
                 val state = SyncEngineState()
@@ -103,7 +103,7 @@ class SyncEngineLifecycleTest :
 
                 engine.start(currentUserId = "u1")
 
-                sequence shouldContainExactly listOf("catchup:a", "catchup:b")
+                sequence shouldContainExactly ["catchup:a", "catchup:b"]
                 fakeSse.connected shouldBe true
                 fakeSse.seededLastEventId shouldBe SECOND_REVISION
 
@@ -124,7 +124,7 @@ class SyncEngineLifecycleTest :
                     )
                 val u1opId = queue.enqueue(tagsChannel, "t1", OpKind.Upsert, "{}", "u1")
                 val state = SyncEngineState()
-                val fakeCatchUp2 = FakeCatchUp(emptyList(), store)
+                val fakeCatchUp2 = FakeCatchUp([], store)
                 val engine =
                     SyncEngine(
                         registry = registry,
@@ -172,7 +172,7 @@ class SyncEngineLifecycleTest :
                             isTombstone: Boolean,
                         ): AppResult<Unit> = AppResult.Success(Unit)
 
-                        override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = emptyList()
+                        override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = []
                     }
                 val registry = ClientSyncDomainRegistry()
                 registry.register(handler)
@@ -185,7 +185,7 @@ class SyncEngineLifecycleTest :
                     )
                 val state = SyncEngineState()
                 val fakeSse = FakeSse()
-                val fakeCatchUp3 = FakeCatchUp(emptyList(), store)
+                val fakeCatchUp3 = FakeCatchUp([], store)
                 val engine =
                     SyncEngine(
                         registry = registry,
@@ -226,7 +226,7 @@ class SyncEngineLifecycleTest :
                 )
                 advanceUntilIdle()
 
-                sequence shouldContainExactly listOf("sse:t3")
+                sequence shouldContainExactly ["sse:t3"]
                 store.highestCursor() shouldBe 3L
 
                 engine.stopAndJoin()
@@ -260,7 +260,7 @@ class SyncEngineLifecycleTest :
                             isTombstone: Boolean,
                         ): AppResult<Unit> = AppResult.Success(Unit)
 
-                        override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = emptyList()
+                        override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = []
                     },
                 )
                 val db = createInMemoryTestDatabase(StandardTestDispatcher(testScheduler))
@@ -272,7 +272,7 @@ class SyncEngineLifecycleTest :
                     )
                 val state = SyncEngineState()
                 val fakeSse = FakeSse()
-                val fakeCatchUp4 = FakeCatchUp(emptyList(), store)
+                val fakeCatchUp4 = FakeCatchUp([], store)
                 val engine =
                     SyncEngine(
                         registry = registry,
@@ -359,7 +359,7 @@ private class FakeCatchUp(
 
     override suspend fun <T : Any> catchUpTransient(handler: SyncDomainHandler<T>): AppResult<Set<String>> = AppResult.Success(emptySet())
 
-    override suspend fun domains(): AppResult<List<String>> = AppResult.Success(emptyList())
+    override suspend fun domains(): AppResult<List<String>> = AppResult.Success([])
 }
 
 private class FakeSse : SyncStreamClient {

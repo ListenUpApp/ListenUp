@@ -74,12 +74,12 @@ class StatsRecorderRealStartTest :
                     f.listen("e2", endedAtMs = rereadAt + 10_000L, wallMs = 10_000L)
 
                     // Only the first listen-through's announcement so far: the re-read has 10s.
-                    f.startedActivities().map { it.isReread } shouldBe listOf(false)
+                    f.startedActivities().map { it.isReread } shouldBe [false]
 
                     f.listen("e3", endedAtMs = rereadAt + 80_000L, wallMs = 70_000L)
 
                     val started = f.startedActivities().sortedBy { it.occurredAt }
-                    started.map { it.isReread } shouldBe listOf(false, true)
+                    started.map { it.isReread } shouldBe [false, true]
                     started.last().occurredAt shouldBe rereadAt
                 }
             }

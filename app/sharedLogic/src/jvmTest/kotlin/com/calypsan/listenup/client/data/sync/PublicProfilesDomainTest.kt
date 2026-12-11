@@ -199,7 +199,7 @@ class PublicProfilesDomainTest :
             withHandler(fakeRepo) { handler, _ ->
                 val p = payload("user-avatar-refresh", avatarType = "image", avatarUpdatedAt = 100L)
                 handler.onEvent(created(p))
-                fakeRepo.forceRefreshCalls shouldBe listOf("user-avatar-refresh")
+                fakeRepo.forceRefreshCalls shouldBe ["user-avatar-refresh"]
             }
         }
 
@@ -221,7 +221,7 @@ class PublicProfilesDomainTest :
                 handler.onEvent(
                     updated(payload("user-advance", avatarType = "image", avatarUpdatedAt = 200L, revision = 2L)),
                 )
-                fakeRepo.forceRefreshCalls shouldBe listOf("user-advance", "user-advance")
+                fakeRepo.forceRefreshCalls shouldBe ["user-advance", "user-advance"]
             }
         }
 

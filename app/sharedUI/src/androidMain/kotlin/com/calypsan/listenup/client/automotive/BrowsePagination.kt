@@ -15,7 +15,7 @@ internal fun <T> paginate(
 ): List<T> {
     if (pageSize <= 0) return items
     val start = page.coerceAtLeast(0).toLong() * pageSize
-    if (start >= items.size) return emptyList()
+    if (start >= items.size) return []
     val end = minOf(start + pageSize, items.size.toLong())
     return items.subList(start.toInt(), end.toInt())
 }

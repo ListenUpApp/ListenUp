@@ -22,7 +22,7 @@ private class SelectionRig(
         sql.seedTestUser(USER)
         sql.seedTestUser(OTHER)
         sql.seedTestLibraryAndFolder()
-        listOf("book-1", "book-2", "book-3").forEach { sql.seedTestBook(it) }
+        ["book-1", "book-2", "book-3"].forEach { sql.seedTestBook(it) }
     }
 
     suspend fun unsent() = sql.unsentHardcoverHistory(USER, connectedAt = T0)
@@ -41,7 +41,7 @@ class HardcoverHistoryStoreTest :
                 sql.seedOwnRead(USER, "book-3", "own-after", finishedAt = T0 + DAY)
                 sql.seedOwnRead(OTHER, "book-1", "someone-else", finishedAt = T0 - 20 * DAY)
 
-                unsent().map { it.readId } shouldBe listOf("own-before")
+                unsent().map { it.readId } shouldBe ["own-before"]
             }
         }
 
@@ -51,7 +51,7 @@ class HardcoverHistoryStoreTest :
                 sql.seedOwnRead(USER, "book-2", "shared", finishedAt = T0 - 10 * DAY)
                 sql.seedExclusion(USER, "book-1", at = T0 - DAY)
 
-                unsent().map { it.readId } shouldBe listOf("shared")
+                unsent().map { it.readId } shouldBe ["shared"]
                 sql.unsentHardcoverHistoryBooks(USER, connectedAt = T0) shouldBe 1
             }
         }
@@ -68,10 +68,10 @@ class HardcoverHistoryStoreTest :
                 sql.seedListeningEvent(USER, "book-1", "e5", startedAt = T0 - 2 * DAY)
 
                 unsent() shouldBe
-                    listOf(
+                    [
                         HardcoverHistoryRead("first", "book-1", startedAt = T0 - 40 * DAY, finishedAt = T0 - 30 * DAY),
                         HardcoverHistoryRead("reread", "book-1", startedAt = T0 - 10 * DAY, finishedAt = T0 - 5 * DAY),
-                    )
+                    ]
             }
         }
 
@@ -92,7 +92,7 @@ class HardcoverHistoryStoreTest :
 
                 sql.recordHardcoverHistoryRead(USER, "other", HardcoverHistoryOutcome.SENT, at = T0)
 
-                unsent().map { it.readId } shouldBe listOf("first", "reread")
+                unsent().map { it.readId } shouldBe ["first", "reread"]
                 sql.unsentHardcoverHistoryBooks(USER, connectedAt = T0) shouldBe 1
             }
         }

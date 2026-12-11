@@ -161,7 +161,7 @@ internal class AppleDiscoveryService : ServerDiscoveryService {
                 // Fallback to hostname if IP extraction fails
                 val normalized = normalizeHostname(rawHostName)
                 logger.warn { "Could not extract IP for $serviceName, falling back to hostname: $normalized" }
-                listOf(normalized)
+                [normalized]
             } else {
                 logger.warn { "Resolved service has no host or addresses: $serviceName" }
                 return
@@ -226,7 +226,7 @@ internal class AppleDiscoveryService : ServerDiscoveryService {
      */
     @Suppress("MagicNumber")
     private fun extractIPv4Addresses(service: NSNetService): List<String> {
-        val addresses = service.addresses ?: return emptyList()
+        val addresses = service.addresses ?: return []
         val result = mutableListOf<String>()
 
         for (i in 0 until addresses.count()) {

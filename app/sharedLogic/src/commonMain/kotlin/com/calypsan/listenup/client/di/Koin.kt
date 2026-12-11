@@ -35,7 +35,7 @@ internal expect val platformDeviceModule: Module
  * (`androidSharedModules()` in androidMain, `jvmSharedModules()` in jvmMain).
  */
 internal val sharedModules =
-    listOf(
+    [
         appCoreModule,
         loggingModule,
         settingsModule,
@@ -72,7 +72,7 @@ internal val sharedModules =
         platformDatabaseModule,
         platformDiscoveryModule,
         platformDeviceModule,
-    ) + allPresentationModules
+    ] + allPresentationModules
 
 /**
  * Platform-specific initialization function.
@@ -85,7 +85,7 @@ internal val sharedModules =
  *
  * @param additionalModules Platform-specific modules to include
  */
-internal expect fun initializeKoin(additionalModules: List<Module> = emptyList())
+internal expect fun initializeKoin(additionalModules: List<Module> = [])
 
 /**
  * Public iOS/app entry point: starts dependency injection.

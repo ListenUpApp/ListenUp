@@ -265,7 +265,7 @@ private fun CreditFields(
     // chip would be a promise the edit cannot keep.
     RelationField(
         label = "Add to series",
-        attached = state.seriesInput?.let { listOf(RelationChip(it.name, it.name)) }.orEmpty(),
+        attached = state.seriesInput?.let { [RelationChip(it.name, it.name)] }.orEmpty(),
         query = seriesQuery,
         results = catalog.seriesMatches.map { RelationChip(it.name, it.name, seriesResultSubtitle(it)) },
         onQueryChange = {

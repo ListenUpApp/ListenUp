@@ -304,7 +304,7 @@ class GenreServiceImplUpdateDeleteTest :
                             .genresForBook("book1")
                             .executeAsList()
                             .map { it.id }
-                    remaining shouldContainExactly listOf("g-scifi")
+                    remaining shouldContainExactly ["g-scifi"]
                     remaining shouldNotContain "g-fant"
                 }
             }

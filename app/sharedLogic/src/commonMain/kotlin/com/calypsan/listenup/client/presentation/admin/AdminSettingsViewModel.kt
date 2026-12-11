@@ -457,7 +457,7 @@ sealed interface AdminSettingsUiState {
         val remoteUrl: String = "",
         val holdNewBooksForReview: Boolean = false,
         val pushNotificationsEnabled: Boolean = true,
-        val ratingSources: List<RatingSourceStatus> = emptyList(),
+        val ratingSources: List<RatingSourceStatus> = [],
         val hardcoverSource: HardcoverSourceStatus? = null,
         val hardcoverTokenSave: HardcoverTokenSave = HardcoverTokenSave.Idle,
         val isDirty: Boolean = false,

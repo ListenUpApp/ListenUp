@@ -14,16 +14,16 @@ object PlaybackPresets {
     private const val SPEED_MATCH_TOLERANCE = 0.01f
 
     /** The speeds every picker offers, slowest first. */
-    val SPEEDS: List<Float> = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 2.5f, 3.0f)
+    val SPEEDS: List<Float> = [0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 2.5f, 3.0f]
 
     /**
      * The skip-forward choices, in seconds. Two lists rather than one because the directions are used differently:
      * going on is a longer jump than catching a missed sentence.
      */
-    val SKIP_FORWARD_SECONDS: List<Int> = listOf(10, 15, 20, 30, 45, 60, 90, 120)
+    val SKIP_FORWARD_SECONDS: List<Int> = [10, 15, 20, 30, 45, 60, 90, 120]
 
     /** The skip-back choices, in seconds. */
-    val SKIP_BACKWARD_SECONDS: List<Int> = listOf(5, 10, 15, 20, 30, 45, 60)
+    val SKIP_BACKWARD_SECONDS: List<Int> = [5, 10, 15, 20, 30, 45, 60]
 
     /** The volume-boost choices in decibels, re-exposed here because `:contract` is not part of the Swift surface. */
     val BOOST_DB: List<Float> = VolumeBoostLimits.PRESETS_DB

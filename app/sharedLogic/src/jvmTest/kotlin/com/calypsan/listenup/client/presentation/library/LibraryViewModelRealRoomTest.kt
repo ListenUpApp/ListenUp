@@ -75,7 +75,7 @@ class LibraryViewModelRealRoomTest :
             try {
                 runBlocking {
                     val books = withTimeout(5.seconds) { realBookRepository(db).observeBookListItems().first() }
-                    books shouldBe emptyList()
+                    books shouldBe []
                 }
             } finally {
                 db.close()
@@ -87,7 +87,7 @@ class LibraryViewModelRealRoomTest :
             try {
                 runBlocking {
                     val series = withTimeout(5.seconds) { realSeriesRepository(db).observeRootSeriesWithBooks().first() }
-                    series shouldBe emptyList()
+                    series shouldBe []
                 }
             } finally {
                 db.close()
@@ -104,7 +104,7 @@ class LibraryViewModelRealRoomTest :
                                 .observeContributorsByRole(ContributorRole.AUTHOR.apiValue)
                                 .first()
                         }
-                    authors shouldBe emptyList()
+                    authors shouldBe []
                 }
             } finally {
                 db.close()
@@ -190,10 +190,10 @@ private suspend fun seedBook(
                 rootRelPath = "books/$id",
                 inode = null,
                 scannedAt = 1L,
-                contributors = emptyList(),
-                series = emptyList(),
-                audioFiles = emptyList(),
-                chapters = emptyList(),
+                contributors = [],
+                series = [],
+                audioFiles = [],
+                chapters = [],
                 revision = 0L,
                 updatedAt = 0L,
                 createdAt = 0L,
@@ -208,14 +208,14 @@ private fun bookRepositoryWith(
     imageStorage: ImageStorage,
 ): BookRepositoryImpl {
     val transactionRunner = RoomTransactionRunner(db)
-    val genreRepository = mock<GenreRepository> { every { observeGenresForBook(any()) } returns MutableStateFlow(emptyList()) }
+    val genreRepository = mock<GenreRepository> { every { observeGenresForBook(any()) } returns MutableStateFlow([]) }
     val tagRepository =
         mock<com.calypsan.listenup.client.domain.repository.TagRepository> {
-            every { observeTagsForBook(any()) } returns MutableStateFlow(emptyList())
+            every { observeTagsForBook(any()) } returns MutableStateFlow([])
         }
     val moodRepository =
         mock<com.calypsan.listenup.client.domain.repository.MoodRepository> {
-            every { observeMoodsForBook(any()) } returns MutableStateFlow(emptyList())
+            every { observeMoodsForBook(any()) } returns MutableStateFlow([])
         }
     return BookRepositoryImpl(
         bookDao = db.bookDao(),
@@ -246,14 +246,14 @@ private fun mockImageStorage(): ImageStorage = mock<ImageStorage> { every { exis
 
 private fun realBookRepository(db: ListenUpDatabase): BookRepositoryImpl {
     val transactionRunner = RoomTransactionRunner(db)
-    val genreRepository = mock<GenreRepository> { every { observeGenresForBook(any()) } returns MutableStateFlow(emptyList()) }
+    val genreRepository = mock<GenreRepository> { every { observeGenresForBook(any()) } returns MutableStateFlow([]) }
     val tagRepository =
         mock<com.calypsan.listenup.client.domain.repository.TagRepository> {
-            every { observeTagsForBook(any()) } returns MutableStateFlow(emptyList())
+            every { observeTagsForBook(any()) } returns MutableStateFlow([])
         }
     val moodRepository =
         mock<com.calypsan.listenup.client.domain.repository.MoodRepository> {
-            every { observeMoodsForBook(any()) } returns MutableStateFlow(emptyList())
+            every { observeMoodsForBook(any()) } returns MutableStateFlow([])
         }
     return BookRepositoryImpl(
         bookDao = db.bookDao(),

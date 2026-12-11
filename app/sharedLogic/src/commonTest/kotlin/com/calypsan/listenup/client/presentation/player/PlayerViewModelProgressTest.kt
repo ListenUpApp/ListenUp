@@ -57,7 +57,7 @@ class PlayerViewModelProgressTest :
                     rig.vm.playBook(BookId("b1"), 0)
                     runCurrent()
                     rig.vm.uiState.test {
-                        listOf(50_000L, 100_000L, 150_000L, 250_000L, 99_999L).forEach { ms ->
+                        [50_000L, 100_000L, 150_000L, 250_000L, 99_999L].forEach { ms ->
                             rig.s.engine.setPosition(ms)
                             runCurrent()
                             // The value, not the next emission: inside one chapter a tick does not re-emit.
@@ -79,7 +79,7 @@ class PlayerViewModelProgressTest :
             runTest {
                 val rig = PlayerViewModelRig(this)
                 try {
-                    rig.s.withBook("b1", chapters = emptyList(), durationMs = 1_000_000)
+                    rig.s.withBook("b1", chapters = [], durationMs = 1_000_000)
                     rig.vm.playBook(BookId("b1"), 250_000)
                     runCurrent()
                     rig.vm.progress.test {

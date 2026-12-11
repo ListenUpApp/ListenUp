@@ -73,7 +73,7 @@ class MergeHistoryTest :
                 history.state.value
                     .shouldBeInstanceOf<MergeHistoryState.Ready>()
                     .receipts
-                    .map { it.sourceName } shouldBe listOf("Stormlight (dup)", "Stormlite")
+                    .map { it.sourceName } shouldBe ["Stormlight (dup)", "Stormlite"]
             }
         }
 

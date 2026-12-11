@@ -262,7 +262,7 @@ class AdminUserServiceDecisionPushTest :
                     advanceUntilIdle()
 
                     withContext(Dispatchers.Default) { withTimeoutOrNull(5.seconds) { sentTokens.await() } } shouldBe
-                        listOf("watch-1")
+                        ["watch-1"]
                     sql.pushWatchTokensQueries.countAll().executeAsOne() shouldBe 0L
                 }
             }

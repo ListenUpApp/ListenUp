@@ -47,7 +47,7 @@ class BookRepositoryImplDocumentsTest :
 
                 // Give b1 a document.
                 db.bookDocumentDao().upsertAll(
-                    listOf(
+                    [
                         BookDocumentEntity(
                             bookId = BookId("b1"),
                             index = 0,
@@ -57,7 +57,7 @@ class BookRepositoryImplDocumentsTest :
                             size = 2048L,
                             hash = "deadbeef",
                         ),
-                    ),
+                    ],
                 )
 
                 repo.observeBookListItems().test {
@@ -96,13 +96,13 @@ private fun withTestRepoForDocuments(block: suspend (BookRepositoryImpl, ListenU
             every { imageStorage.exists(any()) } returns false
 
             val genreRepository: GenreRepository = mock()
-            every { genreRepository.observeGenresForBook(any()) } returns MutableStateFlow(emptyList())
+            every { genreRepository.observeGenresForBook(any()) } returns MutableStateFlow([])
 
             val tagRepository: TagRepository = mock()
-            every { tagRepository.observeTagsForBook(any()) } returns MutableStateFlow(emptyList())
+            every { tagRepository.observeTagsForBook(any()) } returns MutableStateFlow([])
 
             val moodRepository: MoodRepository = mock()
-            every { moodRepository.observeMoodsForBook(any()) } returns MutableStateFlow(emptyList())
+            every { moodRepository.observeMoodsForBook(any()) } returns MutableStateFlow([])
 
             val networkMonitor: NetworkMonitor = mock()
             every { networkMonitor.isOnline() } returns false
@@ -172,11 +172,11 @@ private suspend fun seedRoomBook(
                 rootRelPath = "books/$id",
                 inode = null,
                 scannedAt = 1L,
-                contributors = emptyList(),
-                series = emptyList(),
-                audioFiles = emptyList(),
-                chapters = emptyList(),
-                documents = emptyList(),
+                contributors = [],
+                series = [],
+                audioFiles = [],
+                chapters = [],
+                documents = [],
                 revision = 1L,
                 updatedAt = 100L,
                 createdAt = 1L,

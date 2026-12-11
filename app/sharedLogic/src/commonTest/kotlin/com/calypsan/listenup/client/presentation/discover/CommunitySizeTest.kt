@@ -10,15 +10,15 @@ class CommunitySizeTest :
         }
 
         test("a pulled but empty roster is still unknown: a signed-in reader always has their own row") {
-            communitySizeOf(rosterUserIds = emptyList(), currentUserId = "me") shouldBe CommunitySize.Unknown
+            communitySizeOf(rosterUserIds = [], currentUserId = "me") shouldBe CommunitySize.Unknown
         }
 
         test("a roster of only you is just you") {
-            communitySizeOf(listOf("me"), currentUserId = "me") shouldBe CommunitySize.JustYou
+            communitySizeOf(["me"], currentUserId = "me") shouldBe CommunitySize.JustYou
         }
 
         test("anyone else on the roster means others") {
-            communitySizeOf(listOf("me", "ada"), currentUserId = "me") shouldBe CommunitySize.Others
-            communitySizeOf(listOf("ada"), currentUserId = "me") shouldBe CommunitySize.Others
+            communitySizeOf(["me", "ada"], currentUserId = "me") shouldBe CommunitySize.Others
+            communitySizeOf(["ada"], currentUserId = "me") shouldBe CommunitySize.Others
         }
     })

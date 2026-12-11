@@ -29,8 +29,8 @@ internal fun readyProfile(
     booksFinished: Int = 12,
     currentStreak: Int = 4,
     longestStreak: Int = 19,
-    recentBooks: List<ProfileRecentBook> = listOf(ProfileRecentBook("b1", "The Way of Kings", null)),
-    publicShelves: List<ProfileShelfSummary> = listOf(ProfileShelfSummary("s1", "Comfort reads", SHELF_BOOKS)),
+    recentBooks: List<ProfileRecentBook> = [ProfileRecentBook("b1", "The Way of Kings", null)],
+    publicShelves: List<ProfileShelfSummary> = [ProfileShelfSummary("s1", "Comfort reads", SHELF_BOOKS)],
 ): UserProfileUiState.Ready =
     UserProfileUiState.Ready(
         userId = userId,
@@ -149,13 +149,13 @@ class ProfilePageTest :
             val opened = mutableListOf<String>()
             val host =
                 page(
-                    readyProfile(recentBooks = listOf(ProfileRecentBook("b9", "Elantris", null))),
+                    readyProfile(recentBooks = [ProfileRecentBook("b9", "Elantris", null)]),
                     onOpenBook = { opened += it },
                 )
 
             (host.querySelector(".prof-book") as HTMLElement).click()
 
-            opened shouldBe listOf("b9")
+            opened shouldBe ["b9"]
         }
 
         test("the Recently listened panel lists every book, newest first, under its heading") {
@@ -163,10 +163,10 @@ class ProfilePageTest :
                 page(
                     readyProfile(
                         recentBooks =
-                            listOf(
+                            [
                                 ProfileRecentBook("b1", "The Way of Kings", null),
                                 ProfileRecentBook("b2", "Elantris", null),
-                            ),
+                            ],
                     ),
                 )
 
@@ -180,7 +180,7 @@ class ProfilePageTest :
 
         // A re-covered book must not keep its old art on someone's profile.
         test("a recent book's cover is addressed by its book and busted by its cover hash") {
-            val host = page(readyProfile(recentBooks = listOf(ProfileRecentBook("b9", "Elantris", "h42"))))
+            val host = page(readyProfile(recentBooks = [ProfileRecentBook("b9", "Elantris", "h42")]))
 
             val src = (host.querySelector(".prof-book img") as HTMLImageElement).src
             src shouldContain "/api/v1/books/b9/cover"
@@ -191,25 +191,25 @@ class ProfilePageTest :
             val opened = mutableListOf<String>()
             val host =
                 page(
-                    readyProfile(publicShelves = listOf(ProfileShelfSummary("s4", "Comfort reads", 7))),
+                    readyProfile(publicShelves = [ProfileShelfSummary("s4", "Comfort reads", 7)]),
                     onOpenShelf = { opened += it },
                 )
 
             (host.querySelector(".prof-shelf-c") as HTMLElement).textContent shouldBe "7 books"
             (host.querySelector(".prof-shelf") as HTMLElement).click()
 
-            opened shouldBe listOf("s4")
+            opened shouldBe ["s4"]
         }
 
         test("a one-book shelf reads as '1 book'") {
-            val host = page(readyProfile(publicShelves = listOf(ProfileShelfSummary("s1", "Just one", 1))))
+            val host = page(readyProfile(publicShelves = [ProfileShelfSummary("s1", "Just one", 1)]))
 
             (host.querySelector(".prof-shelf-c") as HTMLElement).textContent shouldBe "1 book"
         }
 
         // A page that stops after the header looks like it failed to finish loading.
         test("a brand-new account says so rather than trailing off after the header") {
-            val host = page(readyProfile(recentBooks = emptyList(), publicShelves = emptyList()))
+            val host = page(readyProfile(recentBooks = [], publicShelves = []))
 
             host.textContent.orEmpty() shouldContain "Nothing shared yet"
         }
@@ -217,7 +217,7 @@ class ProfilePageTest :
         test("your own empty profile is told what would fill it") {
             val host =
                 page(
-                    readyProfile(isOwnProfile = true, recentBooks = emptyList(), publicShelves = emptyList()),
+                    readyProfile(isOwnProfile = true, recentBooks = [], publicShelves = []),
                 )
 
             host.textContent.orEmpty() shouldContain "Nothing here yet"

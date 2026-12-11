@@ -64,7 +64,7 @@ class SessionDeviceE2ETest :
                         .listSessions()
                         .shouldBeInstanceOf<AppResult.Success<List<SessionSummary>>>()
                         .data
-                sessions.mapNotNull { it.deviceInfo?.deviceModel } shouldContainAll listOf("Pixel 10", "iPad")
+                sessions.mapNotNull { it.deviceInfo?.deviceModel } shouldContainAll ["Pixel 10", "iPad"]
 
                 authedService<AuthServiceAuthed>(s1.accessToken.value)
                     .revokeSession(s2.sessionId)
@@ -105,10 +105,10 @@ class SessionDeviceE2ETest :
                         .listSessions()
                         .shouldBeInstanceOf<AppResult.Success<List<SessionSummary>>>()
                         .data
-                remaining.map { it.id } shouldBe listOf(here.sessionId)
+                remaining.map { it.id } shouldBe [here.sessionId]
                 remaining.single().current shouldBe true
 
-                listOf(phone, tablet).forEach { other ->
+                [phone, tablet].forEach { other ->
                     publicAuthService()
                         .refreshSession(RefreshRequest(other.refreshToken))
                         .shouldBeInstanceOf<AppResult.Failure>()

@@ -73,14 +73,14 @@ class ContributorDeleteCascadeE2ETest :
                     bookFixture(
                         id = BOOK_ONE_ID,
                         title = "Cascade Book One",
-                        contributors = listOf(linkedContributor),
+                        contributors = [linkedContributor],
                     ),
                 )
                 serverBookRepository.upsert(
                     bookFixture(
                         id = BOOK_TWO_ID,
                         title = "Cascade Book Two",
-                        contributors = listOf(linkedContributor),
+                        contributors = [linkedContributor],
                     ),
                 )
 
@@ -147,8 +147,8 @@ class ContributorDeleteCascadeE2ETest :
                     .shouldNotBeNull()
                     .deletedAt
                     .shouldNotBeNull()
-                clientDatabase.contributorDao().getByBookId(BOOK_ONE_ID) shouldBe emptyList()
-                clientDatabase.contributorDao().getByBookId(BOOK_TWO_ID) shouldBe emptyList()
+                clientDatabase.contributorDao().getByBookId(BOOK_ONE_ID) shouldBe []
+                clientDatabase.contributorDao().getByBookId(BOOK_TWO_ID) shouldBe []
             }
         }
     })
@@ -179,9 +179,9 @@ private fun bookFixture(
         inode = null,
         scannedAt = 1L,
         contributors = contributors,
-        series = emptyList(),
-        audioFiles = emptyList(),
-        chapters = emptyList(),
+        series = [],
+        audioFiles = [],
+        chapters = [],
         revision = 0L,
         updatedAt = 0L,
         createdAt = 0L,

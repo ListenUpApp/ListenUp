@@ -70,10 +70,10 @@ class ScrubDragTest :
         }
 
         val markers =
-            listOf(
+            [
                 TimelineChapter(id = "a", number = 1, startMs = 10_000L),
                 TimelineChapter(id = "b", number = 2, startMs = 50_000L),
-            )
+            ]
 
         test("a press on a marker grabs it") {
             // 50_000ms sits at x = 500 on this geometry.
@@ -88,17 +88,17 @@ class ScrubDragTest :
             // Documents where the responsibility sits: chapterGrabbedAt answers "what is under the
             // finger", and the caller decides a locked boundary is not draggable. Splitting it the
             // other way would make the hit-test silently lie about what the user touched.
-            val locked = listOf(TimelineChapter(id = "a", number = 1, startMs = 50_000L, locked = true))
+            val locked = [TimelineChapter(id = "a", number = 1, startMs = 50_000L, locked = true)]
 
             chapterGrabbedAt(500f, locked, geometry)?.id shouldBe "a"
         }
 
         test("between two markers the nearer one wins") {
             val close =
-                listOf(
+                [
                     TimelineChapter(id = "a", number = 1, startMs = 50_000L),
                     TimelineChapter(id = "b", number = 2, startMs = 51_000L),
-                )
+                ]
 
             chapterGrabbedAt(508f, close, geometry)?.id shouldBe "b"
         }

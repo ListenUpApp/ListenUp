@@ -13,8 +13,8 @@ import kotlinx.coroutines.flow.emptyFlow
 fun fixedMultiSelect(
     selectionMode: SelectionMode = SelectionMode.None,
     isAdmin: Boolean = false,
-    collections: List<Collection> = emptyList(),
-    myShelves: List<Shelf> = emptyList(),
+    collections: List<Collection> = [],
+    myShelves: List<Shelf> = [],
     isAddingToShelf: Boolean = false,
     isAddingToCollection: Boolean = false,
     events: Flow<BookMultiSelectEvent> = emptyFlow(),

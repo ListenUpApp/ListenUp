@@ -54,16 +54,16 @@ internal fun readyDetail(
     isSystem: Boolean = false,
     editedName: String = name,
     isSaving: Boolean = false,
-    books: List<CollectionBookItem> = listOf(book()),
+    books: List<CollectionBookItem> = [book()],
     removingBookId: String? = null,
     error: String? = null,
-    shares: List<CollectionShareItem> = emptyList(),
+    shares: List<CollectionShareItem> = [],
     showAddMemberSheet: Boolean = false,
-    availableUsers: List<AdminUserInfo> = emptyList(),
+    availableUsers: List<AdminUserInfo> = [],
     isLoadingUsers: Boolean = false,
     showAddBooks: Boolean = false,
     bookQuery: String = "",
-    bookResults: List<SearchHit> = emptyList(),
+    bookResults: List<SearchHit> = [],
     isSearchingBooks: Boolean = false,
 ): AdminCollectionDetailUiState.Ready =
     AdminCollectionDetailUiState.Ready(
@@ -195,7 +195,7 @@ class CollectionDetailPageTest :
             )
             awaitFrame()
 
-            seen shouldContainExactly listOf("Long drives")
+            seen shouldContainExactly ["Long drives"]
         }
 
         // Absent rather than greyed: a permanently disabled Save on a screen you did not come here
@@ -230,7 +230,7 @@ class CollectionDetailPageTest :
         }
 
         test("a system collection offers no way to change its books") {
-            val host = page(readyDetail(isSystem = true, books = listOf(book(title = "Elantris"))))
+            val host = page(readyDetail(isSystem = true, books = [book(title = "Elantris")]))
 
             host.querySelector(".cdet-add").shouldBeNull()
             labelled(host, "Remove Elantris from this collection").shouldBeNull()
@@ -244,21 +244,21 @@ class CollectionDetailPageTest :
         }
 
         test("an ordinary collection can have its books changed") {
-            val host = page(readyDetail(books = listOf(book(title = "Elantris"))))
+            val host = page(readyDetail(books = [book(title = "Elantris")]))
 
             host.querySelector(".cdet-add").shouldNotBeNull()
             labelled(host, "Remove Elantris from this collection").shouldNotBeNull()
         }
 
         test("a book shows its title and who wrote it") {
-            val host = page(readyDetail(books = listOf(book(title = "Elantris", author = "Brandon Sanderson"))))
+            val host = page(readyDetail(books = [book(title = "Elantris", author = "Brandon Sanderson")]))
 
             host.querySelector(".cdet-book-title")?.textContent shouldBe "Elantris"
             host.querySelector(".cdet-book-by")?.textContent shouldBe "Brandon Sanderson"
         }
 
         test("a book with no author shows no byline") {
-            val host = page(readyDetail(books = listOf(book(author = null))))
+            val host = page(readyDetail(books = [book(author = null)]))
 
             host.querySelector(".cdet-book-by").shouldBeNull()
         }
@@ -267,18 +267,18 @@ class CollectionDetailPageTest :
             val removed = mutableListOf<String>()
             val host =
                 page(
-                    readyDetail(books = listOf(book(id = "b7", title = "Elantris"))),
+                    readyDetail(books = [book(id = "b7", title = "Elantris")]),
                     onRemoveBook = { removed += it },
                 )
 
             labelled(host, "Remove Elantris from this collection").shouldNotBeNull().click()
             awaitFrame()
 
-            removed shouldContainExactly listOf("b7")
+            removed shouldContainExactly ["b7"]
         }
 
         test("a removal in flight disables that book's button") {
-            val host = page(readyDetail(books = listOf(book(id = "b7", title = "Elantris")), removingBookId = "b7"))
+            val host = page(readyDetail(books = [book(id = "b7", title = "Elantris")], removingBookId = "b7"))
 
             labelled(host, "Remove Elantris from this collection")
                 .shouldNotBeNull()
@@ -286,7 +286,7 @@ class CollectionDetailPageTest :
         }
 
         test("an empty collection says so") {
-            val host = page(readyDetail(books = emptyList()))
+            val host = page(readyDetail(books = []))
 
             host.textContent.orEmpty() shouldContain "Nothing in this collection yet"
         }
@@ -306,7 +306,7 @@ class CollectionDetailPageTest :
         // Two different nothings: a reader who has typed a title needs to know the search ran.
         test("the search panel tells nothing-typed apart from nothing-found") {
             val idle = page(readyDetail(showAddBooks = true, bookQuery = ""))
-            val empty = page(readyDetail(showAddBooks = true, bookQuery = "zzz", bookResults = emptyList()))
+            val empty = page(readyDetail(showAddBooks = true, bookQuery = "zzz", bookResults = []))
             val busy = page(readyDetail(showAddBooks = true, bookQuery = "zzz", isSearchingBooks = true))
 
             idle.querySelector("dialog.dlg")?.textContent.orEmpty() shouldContain "Type a title or an author"
@@ -326,7 +326,7 @@ class CollectionDetailPageTest :
             )
             awaitFrame()
 
-            seen shouldContainExactly listOf("kings")
+            seen shouldContainExactly ["kings"]
         }
 
         test("picking a result adds that book") {
@@ -336,7 +336,7 @@ class CollectionDetailPageTest :
                     readyDetail(
                         showAddBooks = true,
                         bookQuery = "kings",
-                        bookResults = listOf(SearchHit(id = "b9", type = SearchHitType.BOOK, name = "The Way of Kings")),
+                        bookResults = [SearchHit(id = "b9", type = SearchHitType.BOOK, name = "The Way of Kings")],
                     ),
                     onAddBook = { added += it },
                 )
@@ -344,17 +344,17 @@ class CollectionDetailPageTest :
             (host.querySelector(".cdet-result") as HTMLElement).click()
             awaitFrame()
 
-            added shouldContainExactly listOf("b9")
+            added shouldContainExactly ["b9"]
         }
 
         test("a collection shared with nobody says only that") {
-            val host = page(readyDetail(shares = emptyList()))
+            val host = page(readyDetail(shares = []))
 
             host.textContent.orEmpty() shouldContain "Not shared with anyone yet"
         }
 
         test("a share shows who has it and what they can do") {
-            val host = page(readyDetail(shares = listOf(shareFixture(displayName = "Ada", permission = "READ"))))
+            val host = page(readyDetail(shares = [shareFixture(displayName = "Ada", permission = "READ")]))
 
             host.querySelector(".cdet-share-n")?.textContent shouldBe "Ada"
             host.querySelector(".cdet-share-p")?.textContent shouldBe "read"
@@ -364,14 +364,14 @@ class CollectionDetailPageTest :
             val revoked = mutableListOf<String>()
             val host =
                 page(
-                    readyDetail(shares = listOf(shareFixture(userId = "u9", displayName = "Ada"))),
+                    readyDetail(shares = [shareFixture(userId = "u9", displayName = "Ada")]),
                     onRevokeShare = { revoked += it },
                 )
 
             labelled(host, "Stop sharing with Ada").shouldNotBeNull().click()
             awaitFrame()
 
-            revoked shouldContainExactly listOf("u9")
+            revoked shouldContainExactly ["u9"]
         }
 
         // Offering someone who already has it would produce a duplicate share the server refuses.
@@ -381,25 +381,25 @@ class CollectionDetailPageTest :
                     readyDetail(
                         showAddMemberSheet = true,
                         availableUsers =
-                            listOf(
+                            [
                                 personFixture(id = "u2", displayName = "Ada"),
                                 personFixture(id = "u3", displayName = "Grace"),
-                            ),
-                        shares = listOf(shareFixture(userId = "u2", displayName = "Ada")),
+                            ],
+                        shares = [shareFixture(userId = "u2", displayName = "Ada")],
                     ),
                 )
 
-            text(host, ".cdet-person-n") shouldContainExactly listOf("Grace")
+            text(host, ".cdet-person-n") shouldContainExactly ["Grace"]
         }
 
         test("the picker says which kind of nothing it has") {
-            val nobody = page(readyDetail(showAddMemberSheet = true, availableUsers = emptyList()))
+            val nobody = page(readyDetail(showAddMemberSheet = true, availableUsers = []))
             val allShared =
                 page(
                     readyDetail(
                         showAddMemberSheet = true,
-                        availableUsers = listOf(personFixture(id = "u2")),
-                        shares = listOf(shareFixture(userId = "u2")),
+                        availableUsers = [personFixture(id = "u2")],
+                        shares = [shareFixture(userId = "u2")],
                     ),
                 )
 
@@ -411,14 +411,14 @@ class CollectionDetailPageTest :
             val shared = mutableListOf<String>()
             val host =
                 page(
-                    readyDetail(showAddMemberSheet = true, availableUsers = listOf(personFixture(id = "u9"))),
+                    readyDetail(showAddMemberSheet = true, availableUsers = [personFixture(id = "u9")]),
                     onShare = { shared += it },
                 )
 
             (host.querySelector(".cdet-person") as HTMLElement).click()
             awaitFrame()
 
-            shared shouldContainExactly listOf("u9")
+            shared shouldContainExactly ["u9"]
         }
 
         test("a failure is reported, announced, and can be dismissed") {

@@ -230,7 +230,7 @@ class SleepTimerPickerTest :
             host.buttonSaying("Start")!!.click()
             type("0")
             host.buttonSaying("Start")!!.click()
-            picked shouldBe listOf(SleepTimerMode.Duration(37), SleepTimerMode.Duration(1))
+            picked shouldBe [SleepTimerMode.Duration(37), SleepTimerMode.Duration(1)]
 
             type("ten")
             host.buttonSaying("Start")!!.disabled shouldBe true
@@ -373,7 +373,7 @@ class SleepTimerBarTest :
             val host =
                 mount {
                     testTransportBar(
-                        state = loadedPlayerState(durationMs = SEGMENT_MS, chapters = emptyList()),
+                        state = loadedPlayerState(durationMs = SEGMENT_MS, chapters = []),
                         progress = playerProgress(durationMs = SEGMENT_MS),
                     )
                 }

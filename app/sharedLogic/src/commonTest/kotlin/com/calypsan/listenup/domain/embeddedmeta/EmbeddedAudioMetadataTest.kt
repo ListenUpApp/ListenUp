@@ -15,10 +15,10 @@ class EmbeddedAudioMetadataTest :
                         AudioTags(
                             title = "The Way of Kings",
                             subtitle = null,
-                            authors = listOf("Brandon Sanderson"),
-                            narrators = listOf("Michael Kramer"),
-                            series = listOf(SeriesEntry("Stormlight Archive", "1")),
-                            genres = listOf("Fantasy"),
+                            authors = ["Brandon Sanderson"],
+                            narrators = ["Michael Kramer"],
+                            series = [SeriesEntry("Stormlight Archive", "1")],
+                            genres = ["Fantasy"],
                             description = null,
                             publisher = null,
                             publishedYear = 2010,
@@ -30,10 +30,10 @@ class EmbeddedAudioMetadataTest :
                             custom = emptyMap(),
                         ),
                     chapters =
-                        listOf(
+                        [
                             Chapter(index = 1, title = "Prologue", startMs = 0, endMs = 600_000),
                             Chapter(index = 2, title = "Chapter 1", startMs = 600_000, endMs = 1_800_000),
-                        ),
+                        ],
                     chaptersSource = ChapterSource.Mp4Chpl,
                     artwork = EmbeddedArtwork("image/jpeg", byteArrayOf(1, 2, 3)),
                 )

@@ -68,7 +68,7 @@ fun CategoriesPage(
     parentCrumb: String = "Admin",
 ) {
     Div(attrs = { classes("cat") }) {
-        Breadcrumb(trail = listOf(parentCrumb, "Categories"), onNavigate = { onOpenAdmin() })
+        Breadcrumb(trail = [parentCrumb, "Categories"], onNavigate = { onOpenAdmin() })
 
         PageHeader(title = "Categories")
 

@@ -275,7 +275,7 @@ internal fun MenuPanel(
             // A short drop as it opens; the resting state is the menu's own style (see Motion.kt).
             animateComposited(
                 menu,
-                listOf(Keyframe.transform("translateY(-4px)"), Keyframe.transform("none")),
+                [Keyframe.transform("translateY(-4px)"), Keyframe.transform("none")],
                 MotionToken.ENTER,
             )
 

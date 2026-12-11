@@ -38,23 +38,23 @@ fun BrowseFacetPage(
     Div(attrs = { classes("brw") }) {
         when (state) {
             BrowseFacetUiState.Loading -> {
-                Breadcrumb(trail = listOf(LIBRARY_CRUMB, "…"), onNavigate = { onOpenLibrary() })
+                Breadcrumb(trail = [LIBRARY_CRUMB, "…"], onNavigate = { onOpenLibrary() })
                 PageHeader(title = LIBRARY_CRUMB, pending = true)
                 SkeletonRegion { Div(attrs = { classes("skel", "brw-skel") }) }
             }
 
             is BrowseFacetUiState.NotFound -> {
-                Breadcrumb(trail = listOf(LIBRARY_CRUMB, kindLabel(state.kind)), onNavigate = { onOpenLibrary() })
+                Breadcrumb(trail = [LIBRARY_CRUMB, kindLabel(state.kind)], onNavigate = { onOpenLibrary() })
                 Missing(kindLabel(state.kind), onOpenLibrary)
             }
 
             is BrowseFacetUiState.Ready -> {
-                Breadcrumb(trail = listOf(LIBRARY_CRUMB, state.facetName), onNavigate = { onOpenLibrary() })
+                Breadcrumb(trail = [LIBRARY_CRUMB, state.facetName], onNavigate = { onOpenLibrary() })
                 Hero(
                     icon = if (state.kind == FacetKind.Mood) WebIcon.Sparkles else WebIcon.Hash,
                     eyebrow = kindLabel(state.kind),
                     title = state.facetName,
-                    stats = listOf(bookCountLabel(state.bookCount), hoursLabel(state.totalDurationMs)),
+                    stats = [bookCountLabel(state.bookCount), hoursLabel(state.totalDurationMs)],
                 )
                 BookGrid(state.books, onOpenBook)
             }
@@ -80,13 +80,13 @@ fun GenreDestinationPage(
     Div(attrs = { classes("brw") }) {
         when (state) {
             GenreDestinationUiState.Loading -> {
-                Breadcrumb(trail = listOf(LIBRARY_CRUMB, "…"), onNavigate = { onOpenLibrary() })
+                Breadcrumb(trail = [LIBRARY_CRUMB, "…"], onNavigate = { onOpenLibrary() })
                 PageHeader(title = GENRE, pending = true)
                 SkeletonRegion { Div(attrs = { classes("skel", "brw-skel") }) }
             }
 
             GenreDestinationUiState.NotFound -> {
-                Breadcrumb(trail = listOf(LIBRARY_CRUMB, GENRE), onNavigate = { onOpenLibrary() })
+                Breadcrumb(trail = [LIBRARY_CRUMB, GENRE], onNavigate = { onOpenLibrary() })
                 Missing(GENRE, onOpenLibrary)
             }
 
@@ -94,7 +94,7 @@ fun GenreDestinationPage(
                 // The ancestors are the trail. A genre three levels down is meaningless without
                 // them — "Grimdark" alone does not say it lives under Fantasy.
                 Breadcrumb(
-                    trail = listOf(LIBRARY_CRUMB) + state.breadcrumb.map { it.name } + state.identity.name,
+                    trail = [LIBRARY_CRUMB] + state.breadcrumb.map { it.name } + state.identity.name,
                     onNavigate = { index ->
                         if (index ==
                             0
@@ -109,7 +109,7 @@ fun GenreDestinationPage(
                     icon = WebIcon.Layers,
                     eyebrow = GENRE,
                     title = state.identity.name,
-                    stats = listOf(bookCountLabel(state.stats.bookCount), hoursLabel(state.stats.totalDurationMs)),
+                    stats = [bookCountLabel(state.stats.bookCount), hoursLabel(state.stats.totalDurationMs)],
                     blurb = state.identity.blurb,
                     hue = state.identity.hue,
                 )

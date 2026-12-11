@@ -47,7 +47,7 @@ class BookDetailViewModelReadingTest :
 
                 vm.ready().currentChapter?.number shouldBe 4
                 vm.ready().timeRemainingMs shouldBe 5_400_000L - 2_800_000L
-                vm.ready().chapterPreview.map { it.id } shouldBe listOf("chapter-2", "chapter-3", "chapter-4", "chapter-5", "chapter-6")
+                vm.ready().chapterPreview.map { it.id } shouldBe ["chapter-2", "chapter-3", "chapter-4", "chapter-5", "chapter-6"]
             }
         }
 
@@ -297,14 +297,14 @@ class BookDetailViewModelReadingTest :
                 advanceUntilIdle()
 
                 vm.ready().sectionOrder shouldBe
-                    listOf(
+                    [
                         BookDetailSection.About,
                         BookDetailSection.Ratings,
                         BookDetailSection.Hardcover,
                         BookDetailSection.Readers,
                         BookDetailSection.Chapters,
                         BookDetailSection.Details,
-                    )
+                    ]
             }
         }
 

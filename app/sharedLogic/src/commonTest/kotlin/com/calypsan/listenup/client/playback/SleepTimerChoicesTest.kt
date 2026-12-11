@@ -7,8 +7,8 @@ class SleepTimerChoicesTest :
     FunSpec({
 
         test("the ladder every platform offers, in order") {
-            SleepTimerChoices.DURATION_MINUTES shouldBe listOf(15, 30, 45, 60, 120)
-            SleepTimerChoices.EXTEND_MINUTES shouldBe listOf(5, 10, 15)
+            SleepTimerChoices.DURATION_MINUTES shouldBe [15, 30, 45, 60, 120]
+            SleepTimerChoices.EXTEND_MINUTES shouldBe [5, 10, 15]
         }
 
         test("End of chapter is offered for a chaptered book, never for a whole-book one") {
@@ -50,8 +50,8 @@ class SleepTimerChoicesTest :
         }
 
         test("Settings offers Off, the ladder, and the current value when it is something else") {
-            SleepTimerChoices.defaultChoicesIncluding(null) shouldBe listOf(null, 15, 30, 45, 60, 120)
-            SleepTimerChoices.defaultChoicesIncluding(20) shouldBe listOf(null, 15, 20, 30, 45, 60, 120)
-            SleepTimerChoices.defaultChoicesIncluding(30) shouldBe listOf(null, 15, 30, 45, 60, 120)
+            SleepTimerChoices.defaultChoicesIncluding(null) shouldBe [null, 15, 30, 45, 60, 120]
+            SleepTimerChoices.defaultChoicesIncluding(20) shouldBe [null, 15, 20, 30, 45, 60, 120]
+            SleepTimerChoices.defaultChoicesIncluding(30) shouldBe [null, 15, 30, 45, 60, 120]
         }
     })

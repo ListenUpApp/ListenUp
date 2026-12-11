@@ -38,7 +38,7 @@ class DevicesViewModelMappingTest :
                     )
                 val repo =
                     object : MappingFakeAuthRepository() {
-                        override suspend fun listSessions(): AppResult<List<SessionSummary>> = AppResult.Success(listOf(summary))
+                        override suspend fun listSessions(): AppResult<List<SessionSummary>> = AppResult.Success([summary])
                     }
                 val vm = DevicesViewModel(repo, ErrorBus())
                 vm.uiState.test {
@@ -65,7 +65,7 @@ class DevicesViewModelMappingTest :
                     )
                 val repo =
                     object : MappingFakeAuthRepository() {
-                        override suspend fun listSessions(): AppResult<List<SessionSummary>> = AppResult.Success(listOf(summary))
+                        override suspend fun listSessions(): AppResult<List<SessionSummary>> = AppResult.Success([summary])
                     }
                 val vm = DevicesViewModel(repo, ErrorBus())
                 vm.uiState.test {

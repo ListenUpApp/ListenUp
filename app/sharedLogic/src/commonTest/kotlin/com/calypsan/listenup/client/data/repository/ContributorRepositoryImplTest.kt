@@ -91,7 +91,7 @@ class ContributorRepositoryImplTest :
 
         fun createTestContributorWithAliases(
             entity: ContributorEntity = createTestContributorEntity(),
-            aliases: List<String> = emptyList(),
+            aliases: List<String> = [],
         ): ContributorWithAliases = ContributorWithAliases(contributor = entity, aliases = aliases)
 
         // ========== observeAll Tests ==========
@@ -100,7 +100,7 @@ class ContributorRepositoryImplTest :
             runTest {
                 // Given
                 val dao = createMockDao()
-                every { dao.observeAllWithAliases() } returns flowOf(emptyList())
+                every { dao.observeAllWithAliases() } returns flowOf([])
                 val repository = createRepository(dao)
 
                 // When
@@ -115,7 +115,7 @@ class ContributorRepositoryImplTest :
             runTest {
                 // Given
                 val rows =
-                    listOf(
+                    [
                         createTestContributorWithAliases(
                             entity =
                                 createTestContributorEntity(
@@ -132,7 +132,7 @@ class ContributorRepositoryImplTest :
                                     description = "Audiobook narrator",
                                 ),
                         ),
-                    )
+                    ]
                 val dao = createMockDao()
                 every { dao.observeAllWithAliases() } returns flowOf(rows)
                 val repository = createRepository(dao)
@@ -155,11 +155,11 @@ class ContributorRepositoryImplTest :
             runTest {
                 // Given - entities ordered by name
                 val rows =
-                    listOf(
+                    [
                         createTestContributorWithAliases(entity = createTestContributorEntity(id = "c1", name = "Aaron")),
                         createTestContributorWithAliases(entity = createTestContributorEntity(id = "c2", name = "Brandon")),
                         createTestContributorWithAliases(entity = createTestContributorEntity(id = "c3", name = "Cory")),
-                    )
+                    ]
                 val dao = createMockDao()
                 every { dao.observeAllWithAliases() } returns flowOf(rows)
                 val repository = createRepository(dao)
@@ -178,7 +178,7 @@ class ContributorRepositoryImplTest :
             runTest {
                 // Given
                 val dao = createMockDao()
-                every { dao.observeAllWithAliases() } returns flowOf(emptyList())
+                every { dao.observeAllWithAliases() } returns flowOf([])
                 val repository = createRepository(dao)
 
                 // When
@@ -250,7 +250,7 @@ class ContributorRepositoryImplTest :
                                 birthDate = "1947-09-21",
                                 deathDate = null,
                             ),
-                        aliases = listOf("Richard Bachman", "John Swithen"),
+                        aliases = ["Richard Bachman", "John Swithen"],
                     )
                 val dao = createMockDao()
                 every { dao.observeByIdWithAliases("contrib-42") } returns flowOf(row)
@@ -269,7 +269,7 @@ class ContributorRepositoryImplTest :
                 result.birthDate shouldBe "1947-09-21"
                 result.deathDate shouldBe null
                 // Sorted case-insensitively at the domain boundary
-                result.aliases shouldBe listOf("John Swithen", "Richard Bachman")
+                result.aliases shouldBe ["John Swithen", "Richard Bachman"]
             }
         }
 
@@ -347,7 +347,7 @@ class ContributorRepositoryImplTest :
                                 birthDate = "1960-01-15",
                                 deathDate = "2020-12-31",
                             ),
-                        aliases = listOf("Pen Name Two", "Pen Name One", "Pen Name Three"),
+                        aliases = ["Pen Name Two", "Pen Name One", "Pen Name Three"],
                     )
                 val dao = createMockDao()
                 everySuspend { dao.getByIdWithAliases("complete-contrib") } returns row
@@ -395,7 +395,7 @@ class ContributorRepositoryImplTest :
             runTest {
                 // Given
                 val dao = createMockDao()
-                every { dao.observeByBookId("book-1") } returns flowOf(emptyList())
+                every { dao.observeByBookId("book-1") } returns flowOf([])
                 val repository = createRepository(dao)
 
                 // When
@@ -410,10 +410,10 @@ class ContributorRepositoryImplTest :
             runTest {
                 // Given
                 val entities =
-                    listOf(
+                    [
                         createTestContributorEntity(id = "author-1", name = "Brandon Sanderson"),
                         createTestContributorEntity(id = "narrator-1", name = "Michael Kramer"),
-                    )
+                    ]
                 val dao = createMockDao()
                 every { dao.observeByBookId("book-1") } returns flowOf(entities)
                 val repository = createRepository(dao)
@@ -438,7 +438,7 @@ class ContributorRepositoryImplTest :
                         description = "Narrator",
                     )
                 val dao = createMockDao()
-                every { dao.observeByBookId("book-42") } returns flowOf(listOf(entity))
+                every { dao.observeByBookId("book-42") } returns flowOf([entity])
                 val repository = createRepository(dao)
 
                 // When
@@ -457,7 +457,7 @@ class ContributorRepositoryImplTest :
             runTest {
                 // Given
                 val dao = createMockDao()
-                every { dao.observeByBookId("my-book-id") } returns flowOf(emptyList())
+                every { dao.observeByBookId("my-book-id") } returns flowOf([])
                 val repository = createRepository(dao)
 
                 // When
@@ -474,7 +474,7 @@ class ContributorRepositoryImplTest :
             runTest {
                 // Given
                 val dao = createMockDao()
-                everySuspend { dao.getByBookId("book-1") } returns emptyList()
+                everySuspend { dao.getByBookId("book-1") } returns []
                 val repository = createRepository(dao)
 
                 // When
@@ -489,11 +489,11 @@ class ContributorRepositoryImplTest :
             runTest {
                 // Given
                 val entities =
-                    listOf(
+                    [
                         createTestContributorEntity(id = "c1", name = "Author One"),
                         createTestContributorEntity(id = "c2", name = "Author Two"),
                         createTestContributorEntity(id = "c3", name = "Narrator One"),
-                    )
+                    ]
                 val dao = createMockDao()
                 everySuspend { dao.getByBookId("book-1") } returns entities
                 val repository = createRepository(dao)
@@ -520,7 +520,7 @@ class ContributorRepositoryImplTest :
                         imagePath = "/images/tgr.jpg",
                     )
                 val dao = createMockDao()
-                everySuspend { dao.getByBookId("book-1") } returns listOf(entity)
+                everySuspend { dao.getByBookId("book-1") } returns [entity]
                 val repository = createRepository(dao)
 
                 // When
@@ -539,7 +539,7 @@ class ContributorRepositoryImplTest :
             runTest {
                 // Given
                 val dao = createMockDao()
-                everySuspend { dao.getByBookId("specific-book-id") } returns emptyList()
+                everySuspend { dao.getByBookId("specific-book-id") } returns []
                 val repository = createRepository(dao)
 
                 // When
@@ -556,7 +556,7 @@ class ContributorRepositoryImplTest :
             runTest {
                 // Given
                 val dao = createMockDao()
-                everySuspend { dao.getBookIdsForContributor("contrib-1") } returns emptyList()
+                everySuspend { dao.getBookIdsForContributor("contrib-1") } returns []
                 val repository = createRepository(dao)
 
                 // When
@@ -570,7 +570,7 @@ class ContributorRepositoryImplTest :
         test("getBookIdsForContributor returns book IDs for contributor") {
             runTest {
                 // Given
-                val bookIds = listOf("book-1", "book-2", "book-3")
+                val bookIds = ["book-1", "book-2", "book-3"]
                 val dao = createMockDao()
                 everySuspend { dao.getBookIdsForContributor("contrib-1") } returns bookIds
                 val repository = createRepository(dao)
@@ -590,7 +590,7 @@ class ContributorRepositoryImplTest :
             runTest {
                 // Given
                 val dao = createMockDao()
-                everySuspend { dao.getBookIdsForContributor("specific-contrib-id") } returns emptyList()
+                everySuspend { dao.getBookIdsForContributor("specific-contrib-id") } returns []
                 val repository = createRepository(dao)
 
                 // When
@@ -607,7 +607,7 @@ class ContributorRepositoryImplTest :
             runTest {
                 // Given
                 val dao = createMockDao()
-                every { dao.observeBookIdsForContributor("contrib-1") } returns flowOf(emptyList())
+                every { dao.observeBookIdsForContributor("contrib-1") } returns flowOf([])
                 val repository = createRepository(dao)
 
                 // When
@@ -621,7 +621,7 @@ class ContributorRepositoryImplTest :
         test("observeBookIdsForContributor returns book IDs for contributor") {
             runTest {
                 // Given
-                val bookIds = listOf("book-a", "book-b")
+                val bookIds = ["book-a", "book-b"]
                 val dao = createMockDao()
                 every { dao.observeBookIdsForContributor("contrib-1") } returns flowOf(bookIds)
                 val repository = createRepository(dao)
@@ -640,7 +640,7 @@ class ContributorRepositoryImplTest :
             runTest {
                 // Given
                 val dao = createMockDao()
-                every { dao.observeBookIdsForContributor("target-contrib") } returns flowOf(emptyList())
+                every { dao.observeBookIdsForContributor("target-contrib") } returns flowOf([])
                 val repository = createRepository(dao)
 
                 // When
@@ -668,7 +668,7 @@ class ContributorRepositoryImplTest :
                                 birthDate = "1980-06-15",
                                 deathDate = "2050-12-31",
                             ),
-                        aliases = listOf("Alias Two", "Alias One"),
+                        aliases = ["Alias Two", "Alias One"],
                     )
                 val dao = createMockDao()
                 everySuspend { dao.getByIdWithAliases("conversion-test") } returns row
@@ -707,7 +707,7 @@ class ContributorRepositoryImplTest :
                                 birthDate = null,
                                 deathDate = null,
                             ),
-                        aliases = emptyList(),
+                        aliases = [],
                     )
                 val dao = createMockDao()
                 everySuspend { dao.getByIdWithAliases("minimal-contrib") } returns row
@@ -740,7 +740,7 @@ class ContributorRepositoryImplTest :
                 val row =
                     createTestContributorWithAliases(
                         entity = createTestContributorEntity(),
-                        aliases = listOf("Richard Bachman"),
+                        aliases = ["Richard Bachman"],
                     )
                 val dao = createMockDao()
                 everySuspend { dao.getByIdWithAliases("contrib-1") } returns row
@@ -762,7 +762,7 @@ class ContributorRepositoryImplTest :
                 val row =
                     createTestContributorWithAliases(
                         entity = createTestContributorEntity(),
-                        aliases = listOf("Alias Three", "Alias One", "Alias Two"),
+                        aliases = ["Alias Three", "Alias One", "Alias Two"],
                     )
                 val dao = createMockDao()
                 everySuspend { dao.getByIdWithAliases("contrib-1") } returns row
@@ -786,7 +786,7 @@ class ContributorRepositoryImplTest :
                 val row =
                     createTestContributorWithAliases(
                         entity = createTestContributorEntity(),
-                        aliases = listOf("charlie", "Bravo", "alpha", "Delta"),
+                        aliases = ["charlie", "Bravo", "alpha", "Delta"],
                     )
                 val dao = createMockDao()
                 everySuspend { dao.getByIdWithAliases("contrib-1") } returns row
@@ -797,7 +797,7 @@ class ContributorRepositoryImplTest :
 
                 // Then
                 result.shouldNotBeNull()
-                result.aliases shouldBe listOf("alpha", "Bravo", "charlie", "Delta")
+                result.aliases shouldBe ["alpha", "Bravo", "charlie", "Delta"]
             }
         }
 
@@ -807,7 +807,7 @@ class ContributorRepositoryImplTest :
                 val row =
                     createTestContributorWithAliases(
                         entity = createTestContributorEntity(),
-                        aliases = emptyList(),
+                        aliases = [],
                     )
                 val dao = createMockDao()
                 everySuspend { dao.getByIdWithAliases("contrib-1") } returns row
@@ -899,7 +899,7 @@ class ContributorRepositoryImplTest :
                 val row =
                     createTestContributorWithAliases(
                         entity = createTestContributorEntity(name = "Stephen King"),
-                        aliases = emptyList(),
+                        aliases = [],
                     )
                 val dao = createMockDao()
                 everySuspend { dao.getByIdWithAliases("contrib-1") } returns row
@@ -922,7 +922,7 @@ class ContributorRepositoryImplTest :
                 val row =
                     createTestContributorWithAliases(
                         entity = createTestContributorEntity(name = "Stephen King"),
-                        aliases = listOf("Richard Bachman"),
+                        aliases = ["Richard Bachman"],
                     )
                 val dao = createMockDao()
                 everySuspend { dao.getByIdWithAliases("contrib-1") } returns row
@@ -945,7 +945,7 @@ class ContributorRepositoryImplTest :
                 val row =
                     createTestContributorWithAliases(
                         entity = createTestContributorEntity(name = "Stephen King"),
-                        aliases = listOf("Richard Bachman"),
+                        aliases = ["Richard Bachman"],
                     )
                 val dao = createMockDao()
                 everySuspend { dao.getByIdWithAliases("contrib-1") } returns row
@@ -980,7 +980,7 @@ class ContributorRepositoryImplTest :
                                 createdAt = Timestamp(1000L),
                                 updatedAt = Timestamp(1000L),
                             ),
-                        aliases = emptyList(),
+                        aliases = [],
                     )
                 val dao = createMockDao()
                 everySuspend { dao.getByIdWithAliases("contrib-enriched") } returns row
@@ -1003,7 +1003,7 @@ class ContributorRepositoryImplTest :
                                 id = "contrib-bare",
                                 name = "Bare Author",
                             ),
-                        aliases = emptyList(),
+                        aliases = [],
                     )
                 val dao = createMockDao()
                 everySuspend { dao.getByIdWithAliases("contrib-bare") } returns row
@@ -1035,7 +1035,7 @@ class ContributorRepositoryImplTest :
                         updatedAt = Timestamp(1000L),
                     )
                 val dao = createMockDao()
-                everySuspend { dao.getByBookId("book-1") } returns listOf(entity)
+                everySuspend { dao.getByBookId("book-1") } returns [entity]
                 val repository = createRepository(dao)
 
                 val result = repository.getByBookId("book-1")
@@ -1078,7 +1078,7 @@ class ContributorRepositoryImplTest :
             runTest {
                 val searchDao = mock<SearchDao>(MockMode.autoUnit)
                 everySuspend { searchDao.searchContributors(any(), any()) } returns
-                    listOf(createTestContributorEntity(id = "contrib-1", name = "Abcdef"))
+                    [createTestContributorEntity(id = "contrib-1", name = "Abcdef")]
                 val networkMonitor = mock<NetworkMonitor>()
                 every { networkMonitor.isOnline() } returns false
                 val repository =
@@ -1095,7 +1095,7 @@ class ContributorRepositoryImplTest :
                 val atFloor = "a".repeat(MIN_SEARCH_QUERY_LENGTH)
                 val result = repository.searchContributors(atFloor, limit = 10)
 
-                result.contributors.map { it.id } shouldBe listOf("contrib-1")
+                result.contributors.map { it.id } shouldBe ["contrib-1"]
                 verifySuspend { searchDao.searchContributors(any(), any()) }
             }
         }

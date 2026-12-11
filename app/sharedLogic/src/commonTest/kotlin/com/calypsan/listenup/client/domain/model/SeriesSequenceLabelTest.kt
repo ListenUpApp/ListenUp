@@ -38,9 +38,9 @@ class SeriesSequenceLabelTest :
             // The reason the label is a separate property rather than a replacement: "10" sorts
             // before "9" as text, and a series that jumps from 9 to 10 is not unusual.
             withClue("the label is for reading; ordering must not go through strings") {
-                listOf(membership(10.0), membership(9.0), membership(1.5))
+                [membership(10.0), membership(9.0), membership(1.5)]
                     .sortedBy { it.sequence }
-                    .map { it.sequenceLabel } shouldBe listOf("1.5", "9", "10")
+                    .map { it.sequenceLabel } shouldBe ["1.5", "9", "10"]
             }
         }
 
@@ -48,10 +48,10 @@ class SeriesSequenceLabelTest :
             val book =
                 TestSummary(
                     series =
-                        listOf(
+                        [
                             membership(2.0),
                             membership(7.5),
-                        ),
+                        ],
                 )
 
             book.seriesSequenceLabel shouldBe "2"
@@ -59,16 +59,16 @@ class SeriesSequenceLabelTest :
         }
 
         test("a standalone book has no position label") {
-            TestSummary(series = emptyList()).seriesSequenceLabel.shouldBeNull()
+            TestSummary(series = []).seriesSequenceLabel.shouldBeNull()
         }
 
         test("the full series title uses the label, never the raw number") {
-            TestSummary(series = listOf(membership(1.0))).fullSeriesTitle shouldBe "Mistborn #1"
-            TestSummary(series = listOf(membership(1.5))).fullSeriesTitle shouldBe "Mistborn #1.5"
+            TestSummary(series = [membership(1.0)]).fullSeriesTitle shouldBe "Mistborn #1"
+            TestSummary(series = [membership(1.5)]).fullSeriesTitle shouldBe "Mistborn #1.5"
         }
 
         test("a series title with no position is just the series name") {
-            TestSummary(series = listOf(membership(null))).fullSeriesTitle shouldBe "Mistborn"
+            TestSummary(series = [membership(null)]).fullSeriesTitle shouldBe "Mistborn"
         }
     })
 
@@ -76,7 +76,7 @@ class SeriesSequenceLabelTest :
 private data class TestSummary(
     override val series: List<BookSeries>,
     override val coverPath: String? = null,
-    override val authors: List<BookContributor> = emptyList(),
-    override val narrators: List<BookContributor> = emptyList(),
+    override val authors: List<BookContributor> = [],
+    override val narrators: List<BookContributor> = [],
     override val duration: Long = 0L,
 ) : BookSummaryFields

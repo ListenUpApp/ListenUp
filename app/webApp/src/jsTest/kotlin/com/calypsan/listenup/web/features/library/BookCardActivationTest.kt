@@ -37,14 +37,14 @@ class BookCardActivationTest :
         }
 
         test("a book card is reachable by keyboard") {
-            val root = render(contractLibrary(listOf(contractBook("b1", "Dune"))), onOpenBook = {})
+            val root = render(contractLibrary([contractBook("b1", "Dune")]), onOpenBook = {})
 
             val card = root.querySelector(".lib-card") as HTMLElement
             card.getAttribute("tabindex") shouldBe "0"
         }
 
         test("a book card announces itself as a control, not a decoration") {
-            val root = render(contractLibrary(listOf(contractBook("b1", "Dune"))), onOpenBook = {})
+            val root = render(contractLibrary([contractBook("b1", "Dune")]), onOpenBook = {})
 
             root.querySelector(".lib-card")!!.getAttribute("role") shouldBe "button"
         }
@@ -53,31 +53,31 @@ class BookCardActivationTest :
             val opened = mutableListOf<String>()
             val root =
                 render(
-                    contractLibrary(listOf(contractBook("b1", "Dune"), contractBook("b2", "Ubik"))),
+                    contractLibrary([contractBook("b1", "Dune"), contractBook("b2", "Ubik")]),
                     onOpenBook = { opened += it },
                 )
 
             root.querySelectorAll(".lib-card").item(1)!!.press("Enter")
 
-            opened shouldBe listOf("b2")
+            opened shouldBe ["b2"]
         }
 
         test("Space opens the book too, as a button would") {
             val opened = mutableListOf<String>()
-            val root = render(contractLibrary(listOf(contractBook("b1", "Dune"))), onOpenBook = { opened += it })
+            val root = render(contractLibrary([contractBook("b1", "Dune")]), onOpenBook = { opened += it })
 
             root.querySelector(".lib-card")!!.press(" ")
 
-            opened shouldBe listOf("b1")
+            opened shouldBe ["b1"]
         }
 
         test("a key that is not an activation leaves the card alone") {
             // Arrow keys scroll the grid; swallowing them would trap the reader on one card.
             val opened = mutableListOf<String>()
-            val root = render(contractLibrary(listOf(contractBook("b1", "Dune"))), onOpenBook = { opened += it })
+            val root = render(contractLibrary([contractBook("b1", "Dune")]), onOpenBook = { opened += it })
 
             root.querySelector(".lib-card")!!.press("ArrowDown")
 
-            opened shouldBe emptyList()
+            opened shouldBe []
         }
     })

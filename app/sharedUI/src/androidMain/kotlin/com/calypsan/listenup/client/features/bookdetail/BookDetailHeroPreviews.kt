@@ -41,30 +41,30 @@ private fun PreviewTheme(
     ListenUpTheme(darkTheme = dark, dynamicColor = false, content = content)
 }
 
-private val previewAuthors = listOf(BookContributor(id = "author-1", name = "Brandon Sanderson"))
+private val previewAuthors = [BookContributor(id = "author-1", name = "Brandon Sanderson")]
 private val previewNarrators =
-    listOf(
+    [
         BookContributor(id = "narrator-1", name = "Michael Kramer"),
         BookContributor(id = "narrator-2", name = "Kate Reading"),
-    )
+    ]
 
 // Two series lines + an independent subtitle: a deep path that folds its middle, and a short one.
 private val previewSeries =
-    listOf(
+    [
         BookSeriesPath(
             seriesId = "s1",
             seriesName = "Mistborn Era 1",
             sequence = "1",
             ancestors =
-                listOf(
+                [
                     SeriesCrumb("s0", "The Cosmere"),
                     SeriesCrumb("s2", "Scadrial"),
                     SeriesCrumb("s3", "Mistborn"),
-                ),
+                ],
         ),
         // Fractional on purpose: a regression that renders "#3.0" would show here.
-        BookSeriesPath(seriesId = "s4", seriesName = "Secret Projects", sequence = "3.5", ancestors = emptyList()),
-    )
+        BookSeriesPath(seriesId = "s4", seriesName = "Secret Projects", sequence = "3.5", ancestors = []),
+    ]
 
 @Composable
 private fun CompactHeroPreviewBody() {

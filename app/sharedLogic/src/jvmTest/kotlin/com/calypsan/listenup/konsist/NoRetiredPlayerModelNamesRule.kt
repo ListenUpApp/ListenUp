@@ -16,13 +16,13 @@ import io.kotest.matchers.collections.shouldNotBeEmpty
 class NoRetiredPlayerModelNamesRule :
     FunSpec({
         val retired =
-            listOf(
+            [
                 "NowPlayingViewModel",
                 "NowPlayingState",
                 "NowPlayingScreenState",
                 "TransportState",
                 "PlaybackErrorUiState",
-            )
+            ]
 
         test("no production declaration or reference uses a retired player model name") {
             val files = productionScope().files

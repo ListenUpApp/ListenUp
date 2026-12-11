@@ -52,7 +52,7 @@ internal fun DocumentsPanel(
  * Columns are built per book because the link needs the book id, and a document only knows its own.
  */
 private fun documentColumns(bookId: String): List<TableColumn<BookDocument>> =
-    listOf(
+    [
         TableColumn("name", "Document", mono = true) { doc ->
             Icon(WebIcon.FileText, size = DOC_ICON)
             Text(" ${documentBasename(doc.filename)}")
@@ -66,7 +66,7 @@ private fun documentColumns(bookId: String): List<TableColumn<BookDocument>> =
         TableColumn("open", "", width = 104, align = ColumnAlign.End) { doc ->
             DocumentLink(bookId, doc)
         },
-    )
+    ]
 
 /**
  * A plain anchor, not a button calling `window.open`.

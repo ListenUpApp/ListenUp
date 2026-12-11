@@ -55,7 +55,7 @@ class AuthModuleVerifyTest :
             // booksModule/libraryModule, both loaded at application startup but absent here.
             authModule(config, "https://push.example.com", CoroutineScope(SupervisorJob())).verify(
                 extraTypes =
-                    listOf(
+                    [
                         ByteArray::class,
                         RegistrationPolicy::class,
                         ChangeBus::class,
@@ -77,7 +77,7 @@ class AuthModuleVerifyTest :
                         RatingSourceSettings::class,
                         BookExternalRatingRepository::class,
                         MetadataProviderRegistry::class,
-                    ),
+                    ],
             )
         }
     })

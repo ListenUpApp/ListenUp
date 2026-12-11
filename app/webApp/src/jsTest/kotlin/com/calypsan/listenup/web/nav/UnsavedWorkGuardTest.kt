@@ -53,7 +53,7 @@ class UnsavedWorkGuardTest :
                 val host = mountEdit(router, dirty = true)
                 awaitFrame()
 
-                router.navigate(Route(listOf("library")))
+                router.navigate(Route(["library"]))
                 awaitFrame()
 
                 asksToDiscard(host) shouldBe true
@@ -63,7 +63,7 @@ class UnsavedWorkGuardTest :
                 awaitFrame()
 
                 window.location.pathname shouldBe "/library"
-                router.current.segments shouldBe listOf("library")
+                router.current.segments shouldBe ["library"]
             } finally {
                 router.dispose()
             }
@@ -75,7 +75,7 @@ class UnsavedWorkGuardTest :
                 val host = mountEdit(router, dirty = true)
                 awaitFrame()
 
-                router.navigate(Route(listOf("library")))
+                router.navigate(Route(["library"]))
                 awaitFrame()
                 discardDialogButton(host, "Cancel").shouldNotBeNull().click()
                 awaitFrame()
@@ -93,11 +93,11 @@ class UnsavedWorkGuardTest :
                 val host = mountEdit(router, dirty = false)
                 awaitFrame()
 
-                router.navigate(Route(listOf("library")))
+                router.navigate(Route(["library"]))
                 awaitFrame()
 
                 asksToDiscard(host) shouldBe false
-                router.current.segments shouldBe listOf("library")
+                router.current.segments shouldBe ["library"]
             } finally {
                 router.dispose()
             }
@@ -106,8 +106,8 @@ class UnsavedWorkGuardTest :
         test("the browser's Back while a draft is held asks, and Discard then goes back") {
             val router = Router()
             try {
-                router.navigate(Route(listOf("library")))
-                router.navigate(Route(listOf("book", "b1", "edit")))
+                router.navigate(Route(["library"]))
+                router.navigate(Route(["book", "b1", "edit"]))
                 val host = mountEdit(router, dirty = true)
                 awaitFrame()
 
@@ -116,14 +116,14 @@ class UnsavedWorkGuardTest :
                 awaitFrame()
 
                 asksToDiscard(host) shouldBe true
-                router.current.segments shouldBe listOf("book", "b1", "edit")
+                router.current.segments shouldBe ["book", "b1", "edit"]
                 window.location.pathname shouldBe "/book/b1/edit"
 
                 discardDialogButton(host, "Discard").shouldNotBeNull().click()
                 awaitPopstate()
                 awaitFrame()
 
-                router.current.segments shouldBe listOf("library")
+                router.current.segments shouldBe ["library"]
             } finally {
                 router.dispose()
             }

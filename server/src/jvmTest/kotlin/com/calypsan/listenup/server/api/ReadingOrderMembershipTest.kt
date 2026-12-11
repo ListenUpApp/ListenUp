@@ -35,8 +35,8 @@ class ReadingOrderMembershipTest :
                     svc.addBookToReadingOrder(RO, BookId("tfe"), "m1").shouldBeInstanceOf<AppResult.Success<Unit>>()
                     svc.addBookToReadingOrder(RO, BookId("elantris"), "m2").shouldBeInstanceOf<AppResult.Success<Unit>>()
                     svc.addBookToReadingOrder(RO, BookId("tfe"), "m3").shouldBeInstanceOf<AppResult.Success<Unit>>()
-                    deps.bookIdsOf("ro") shouldContainExactly listOf("tfe", "elantris")
-                    deps.members.liveMembers("ro").map { it.id } shouldContainExactly listOf("m1", "m2")
+                    deps.bookIdsOf("ro") shouldContainExactly ["tfe", "elantris"]
+                    deps.members.liveMembers("ro").map { it.id } shouldContainExactly ["m1", "m2"]
                 }
             }
         }
@@ -98,9 +98,9 @@ class ReadingOrderMembershipTest :
                     svc.removeBookFromReadingOrder(RO, BookId("tfe")).shouldBeInstanceOf<AppResult.Success<Unit>>()
                     svc.removeBookFromReadingOrder(RO, BookId("tfe")).shouldBeInstanceOf<AppResult.Success<Unit>>()
                     svc.removeBookFromReadingOrder(RO, BookId("cog")).shouldBeInstanceOf<AppResult.Success<Unit>>()
-                    deps.bookIdsOf("ro") shouldContainExactly listOf("woa")
+                    deps.bookIdsOf("ro") shouldContainExactly ["woa"]
                     svc.addBookToReadingOrder(RO, BookId("tfe"), "m9").shouldBeInstanceOf<AppResult.Success<Unit>>()
-                    deps.bookIdsOf("ro") shouldContainExactly listOf("woa", "tfe")
+                    deps.bookIdsOf("ro") shouldContainExactly ["woa", "tfe"]
                     deps.members
                         .liveMembers("ro")
                         .last()
@@ -117,11 +117,11 @@ class ReadingOrderMembershipTest :
                     val ids = deps.seedCosmere()
                     val svc = deps.serviceAs("simon", UserRole.ADMIN)
                     svc.createReadingOrder(RO, ids.cosmere, "URO")
-                    listOf("tfe", "woa", "elantris").forEachIndexed { i, b -> svc.addBookToReadingOrder(RO, BookId(b), "m$i") }
+                    ["tfe", "woa", "elantris"].forEachIndexed { i, b -> svc.addBookToReadingOrder(RO, BookId(b), "m$i") }
                     svc
-                        .reorderReadingOrder(RO, listOf("elantris", "ghost", "tfe", "elantris").map(::BookId))
+                        .reorderReadingOrder(RO, ["elantris", "ghost", "tfe", "elantris"].map(::BookId))
                         .shouldBeInstanceOf<AppResult.Success<Unit>>()
-                    deps.bookIdsOf("ro") shouldContainExactly listOf("elantris", "tfe", "woa")
+                    deps.bookIdsOf("ro") shouldContainExactly ["elantris", "tfe", "woa"]
                 }
             }
         }
@@ -138,8 +138,8 @@ class ReadingOrderMembershipTest :
                     svc.addBookToReadingOrder(RO, BookId("woa"), "m2")
                     // Another device adds elantris; this device's queued reorder only knew tfe and woa.
                     svc.addBookToReadingOrder(RO, BookId("elantris"), "m3")
-                    svc.reorderReadingOrder(RO, listOf(BookId("woa"), BookId("tfe"))).shouldBeInstanceOf<AppResult.Success<Unit>>()
-                    deps.bookIdsOf("ro") shouldContainExactly listOf("woa", "tfe", "elantris")
+                    svc.reorderReadingOrder(RO, [BookId("woa"), BookId("tfe")]).shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    deps.bookIdsOf("ro") shouldContainExactly ["woa", "tfe", "elantris"]
                 }
             }
         }
@@ -152,10 +152,10 @@ class ReadingOrderMembershipTest :
                     val ids = deps.seedCosmere()
                     val svc = deps.serviceAs("simon", UserRole.ADMIN)
                     svc.createReadingOrder(RO, ids.cosmere, "URO")
-                    listOf("tfe", "woa", "elantris").forEachIndexed { i, b -> svc.addBookToReadingOrder(RO, BookId(b), "m$i") }
-                    svc.reorderReadingOrder(RO, listOf(BookId("elantris"))).shouldBeInstanceOf<AppResult.Success<Unit>>()
-                    deps.bookIdsOf("ro") shouldContainExactly listOf("elantris", "tfe", "woa")
-                    deps.members.liveMembers("ro").map { it.position } shouldContainExactly listOf(0, 1, 2)
+                    ["tfe", "woa", "elantris"].forEachIndexed { i, b -> svc.addBookToReadingOrder(RO, BookId(b), "m$i") }
+                    svc.reorderReadingOrder(RO, [BookId("elantris")]).shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    deps.bookIdsOf("ro") shouldContainExactly ["elantris", "tfe", "woa"]
+                    deps.members.liveMembers("ro").map { it.position } shouldContainExactly [0, 1, 2]
                 }
             }
         }
@@ -168,9 +168,9 @@ class ReadingOrderMembershipTest :
                     val ids = deps.seedCosmere()
                     val svc = deps.serviceAs("simon", UserRole.ADMIN)
                     svc.createReadingOrder(RO, ids.cosmere, "URO")
-                    listOf("tfe", "woa", "elantris").forEachIndexed { i, b -> svc.addBookToReadingOrder(RO, BookId(b), "m$i") }
+                    ["tfe", "woa", "elantris"].forEachIndexed { i, b -> svc.addBookToReadingOrder(RO, BookId(b), "m$i") }
                     val before = deps.members.liveMembers("ro").associate { it.bookId to it.revision }
-                    svc.reorderReadingOrder(RO, listOf("tfe", "elantris", "woa").map(::BookId))
+                    svc.reorderReadingOrder(RO, ["tfe", "elantris", "woa"].map(::BookId))
                     val after = deps.members.liveMembers("ro").associate { it.bookId to it.revision }
                     after["tfe"] shouldBe before["tfe"]
                     after["woa"] shouldNotBe before["woa"]
@@ -193,15 +193,15 @@ class ReadingOrderMembershipTest :
                         .reorderReadingOrder(RO, List(5_001) { BookId("b$it") })
                         .shouldFailWith<ReadingOrderError.InvalidInput>()
                     svc.reorderReadingOrder(RO, List(5_000) { BookId("b$it") }).shouldBeInstanceOf<AppResult.Success<Unit>>()
-                    deps.bookIdsOf("ro") shouldContainExactly listOf("tfe", "woa")
+                    deps.bookIdsOf("ro") shouldContainExactly ["tfe", "woa"]
                 }
             }
         }
 
         test("tolerantOrder handles an empty request, repeats and all strangers") {
-            tolerantOrder(listOf("a", "b"), emptyList()) shouldContainExactly listOf("a", "b")
-            tolerantOrder(listOf("a", "b", "c"), listOf("c", "c", "a")) shouldContainExactly listOf("c", "a", "b")
-            tolerantOrder(listOf("a", "b"), listOf("x", "y")) shouldContainExactly listOf("a", "b")
-            tolerantOrder(emptyList(), listOf("x")) shouldContainExactly emptyList()
+            tolerantOrder(["a", "b"], []) shouldContainExactly ["a", "b"]
+            tolerantOrder(["a", "b", "c"], ["c", "c", "a"]) shouldContainExactly ["c", "a", "b"]
+            tolerantOrder(["a", "b"], ["x", "y"]) shouldContainExactly ["a", "b"]
+            tolerantOrder([], ["x"]) shouldContainExactly []
         }
     })

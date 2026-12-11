@@ -16,7 +16,7 @@ class GenreHierarchyFromLadderTest :
                 val repo = GenreRepository(db = sql, bus = ChangeBus(), registry = SyncRegistry())
                 val hierarchy = GenreHierarchyFromLadder(sql, repo, GenreAutoCreator(repo))
                 runTest {
-                    val ids = hierarchy.ensureLadder(listOf("Fiction", "Fantasy", "LitRPG"))
+                    val ids = hierarchy.ensureLadder(["Fiction", "Fantasy", "LitRPG"])
 
                     ids.size shouldBe 3
                     val leaf = repo.findById(ids.last())
@@ -56,7 +56,7 @@ class GenreHierarchyFromLadderTest :
                         ),
                     )
 
-                    hierarchy.ensureLadder(listOf("Fiction", "Fantasy", "LitRPG"))
+                    hierarchy.ensureLadder(["Fiction", "Fantasy", "LitRPG"])
 
                     // The arranged node keeps its manual parent — the ladder does not move it.
                     val fantasy = repo.findById(arrangedFantasyId)
@@ -77,7 +77,7 @@ class GenreHierarchyFromLadderTest :
                     // "Fantasy" was created flat by an earlier scan (no parent).
                     val fantasyId = autoCreator.findOrCreateFlatGenreId("Fantasy")
 
-                    hierarchy.ensureLadder(listOf("Fiction", "Fantasy", "LitRPG"))
+                    hierarchy.ensureLadder(["Fiction", "Fantasy", "LitRPG"])
 
                     // An incoming ladder nests the flat genre under its parent.
                     val fantasy = repo.findById(fantasyId)

@@ -72,7 +72,7 @@ class HomeCoverThemeTest :
                 }
             }
             awaitFrame()
-            requested shouldBe emptyList()
+            requested shouldBe []
         }
 
         test("the just-finished card with no source is untouched") {

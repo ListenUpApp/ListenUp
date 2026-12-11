@@ -8,5 +8,5 @@ package com.calypsan.listenup.client.domain.model
 data class ContributorWithBookCount(
     val contributor: Contributor,
     val bookCount: Int,
-    val previewBookIds: List<String> = emptyList(),
+    val previewBookIds: List<String> = [],
 )

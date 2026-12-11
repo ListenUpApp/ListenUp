@@ -146,7 +146,7 @@ class DiscoverViewModelTest :
             id: String = "shelf-1",
             ownerId: String = OTHER_USER_ID,
             ownerDisplayName: String = "Alice",
-            covers: List<ShelfCover> = emptyList(),
+            covers: List<ShelfCover> = [],
         ): Shelf =
             Shelf(
                 id = ShelfId(id),
@@ -189,8 +189,8 @@ class DiscoverViewModelTest :
             val currentUser = MutableStateFlow<User?>(null)
 
             val authStateFlow = MutableStateFlow<AuthState>(AuthState.Initializing)
-            val activeSessionsFlow = MutableStateFlow<List<ActiveSession>>(emptyList())
-            val recentlyAddedFlow = MutableStateFlow<List<DiscoveryBook>>(emptyList())
+            val activeSessionsFlow = MutableStateFlow<List<ActiveSession>>([])
+            val recentlyAddedFlow = MutableStateFlow<List<DiscoveryBook>>([])
             val reachability = MutableStateFlow<Reachability>(Reachability.Reachable)
             val regained = MutableSharedFlow<Unit>()
             val errorBus = ErrorBus()
@@ -217,8 +217,8 @@ class DiscoverViewModelTest :
 
         fun createFixture(
             authState: AuthState = AuthState.Authenticated(userId = UserId(USER_ID), sessionId = SessionId(SESSION_ID)),
-            discoveredShelves: List<Shelf> = emptyList(),
-            randomBooks: List<DiscoveryPick> = emptyList(),
+            discoveredShelves: List<Shelf> = [],
+            randomBooks: List<DiscoveryPick> = [],
         ): TestFixture {
             val fixture = TestFixture()
             fixture.authStateFlow.value = authState
@@ -266,7 +266,7 @@ class DiscoverViewModelTest :
             runTest {
                 // Given
                 val fixture = createFixture()
-                fixture.activeSessionsFlow.value = listOf(createActiveSession(sessionId = "s-1"))
+                fixture.activeSessionsFlow.value = [createActiveSession(sessionId = "s-1")]
 
                 // When
                 val viewModel = fixture.build().also { keepStateHot(it.currentlyListeningState) }
@@ -284,10 +284,10 @@ class DiscoverViewModelTest :
                 // Given — one person listening now, one shown on the book they last played.
                 val fixture = createFixture()
                 fixture.activeSessionsFlow.value =
-                    listOf(
+                    [
                         createActiveSession(sessionId = "s-live", userId = "u-live", isLive = true, lastActiveAtMs = 7_000L),
                         createActiveSession(sessionId = "s-recent", userId = "u-recent", isLive = false, lastActiveAtMs = 3_000L),
-                    )
+                    ]
 
                 // When
                 val viewModel = fixture.build().also { keepStateHot(it.currentlyListeningState) }
@@ -348,7 +348,7 @@ class DiscoverViewModelTest :
                     flow {
                         collections++
                         if (collections == 1) throw SimulatedFailure("transient")
-                        emit(listOf(createActiveSession(sessionId = "s-1")))
+                        emit([createActiveSession(sessionId = "s-1")])
                     }
                 val viewModel = fixture.build().also { keepStateHot(it.currentlyListeningState) }
                 advanceUntilIdle()
@@ -366,11 +366,11 @@ class DiscoverViewModelTest :
             runTest {
                 val fixture = createFixture()
                 fixture.activeSessionsFlow.value =
-                    listOf(
+                    [
                         createActiveSession(sessionId = "a", userId = "u2", isLive = true, observedAtMs = 9_000L),
                         createActiveSession(sessionId = "b", userId = "u3", isLive = false, observedAtMs = 9_000L),
                         createActiveSession(sessionId = "c", userId = "u4", isLive = false, observedAtMs = 9_000L),
-                    )
+                    ]
                 val viewModel = fixture.build().also { keepStateHot(it.currentlyListeningState) }
                 advanceUntilIdle()
 
@@ -385,7 +385,7 @@ class DiscoverViewModelTest :
         test("Listening now is stale exactly while the server is unreachable") {
             runTest {
                 val fixture = createFixture()
-                fixture.activeSessionsFlow.value = listOf(createActiveSession())
+                fixture.activeSessionsFlow.value = [createActiveSession()]
                 val viewModel = fixture.build().also { keepStateHot(it.currentlyListeningState) }
                 advanceUntilIdle()
 
@@ -422,11 +422,11 @@ class DiscoverViewModelTest :
                 advanceUntilIdle()
                 viewModel.communitySize.value shouldBe CommunitySize.Unknown
 
-                fixture.rosterFlow.value = listOf(USER_ID)
+                fixture.rosterFlow.value = [USER_ID]
                 advanceUntilIdle()
                 viewModel.communitySize.value shouldBe CommunitySize.JustYou
 
-                fixture.rosterFlow.value = listOf(USER_ID, OTHER_USER_ID)
+                fixture.rosterFlow.value = [USER_ID, OTHER_USER_ID]
                 advanceUntilIdle()
                 viewModel.communitySize.value shouldBe CommunitySize.Others
             }
@@ -440,7 +440,7 @@ class DiscoverViewModelTest :
                 advanceUntilIdle()
                 viewModel.communitySize.value shouldBe CommunitySize.Unknown
 
-                fixture.rosterFlow.value = listOf(USER_ID)
+                fixture.rosterFlow.value = [USER_ID]
                 advanceUntilIdle()
                 viewModel.communitySize.value shouldBe CommunitySize.JustYou
             }
@@ -466,7 +466,7 @@ class DiscoverViewModelTest :
         test("communitySize stays Unknown while signed out") {
             runTest {
                 val fixture = createFixture(authState = AuthState.Initializing)
-                fixture.rosterFlow.value = listOf(USER_ID, OTHER_USER_ID)
+                fixture.rosterFlow.value = [USER_ID, OTHER_USER_ID]
                 val viewModel = fixture.build().also { keepStateHot(it.communitySize) }
                 advanceUntilIdle()
 
@@ -480,7 +480,7 @@ class DiscoverViewModelTest :
             runTest {
                 // Given
                 val fixture = createFixture()
-                fixture.recentlyAddedFlow.value = listOf(createDiscoveryBook(id = "new-1", title = "New"))
+                fixture.recentlyAddedFlow.value = [createDiscoveryBook(id = "new-1", title = "New")]
 
                 // When
                 val viewModel = fixture.build().also { keepStateHot(it.recentlyAddedState) }
@@ -498,7 +498,7 @@ class DiscoverViewModelTest :
                 // Given - a recently-added book with a non-null coverHash
                 val fixture = createFixture()
                 fixture.recentlyAddedFlow.value =
-                    listOf(createDiscoveryBook(id = "new-1", title = "New", coverHash = "abc123"))
+                    [createDiscoveryBook(id = "new-1", title = "New", coverHash = "abc123")]
 
                 // When
                 val viewModel = fixture.build().also { keepStateHot(it.recentlyAddedState) }
@@ -537,7 +537,7 @@ class DiscoverViewModelTest :
                     flow {
                         collections++
                         if (collections == 1) throw SimulatedFailure("transient")
-                        emit(listOf(createDiscoveryBook(id = "new-1")))
+                        emit([createDiscoveryBook(id = "new-1")])
                     }
                 val viewModel = fixture.build().also { keepStateHot(it.recentlyAddedState) }
                 advanceUntilIdle()
@@ -575,7 +575,7 @@ class DiscoverViewModelTest :
                         if (subscriptions == 1) {
                             throw TypedAppErrorException(TransportError.NetworkUnavailable())
                         }
-                        emit(listOf(createActiveSession(sessionId = "back")))
+                        emit([createActiveSession(sessionId = "back")])
                     }
                 val viewModel = fixture.build().also { keepStateHot(it.currentlyListeningState) }
                 advanceUntilIdle()
@@ -594,13 +594,13 @@ class DiscoverViewModelTest :
 
         test("an empty library that stays empty settles on its empty line and never draws again") {
             runTest {
-                val fixture = createFixture(randomBooks = emptyList())
-                fixture.recentlyAddedFlow.value = emptyList()
+                val fixture = createFixture(randomBooks = [])
+                fixture.recentlyAddedFlow.value = []
                 val viewModel = fixture.build().also { keepStateHot(it.discoverBooksState) }
                 advanceTimeBy(60_000)
                 advanceUntilIdle()
 
-                viewModel.discoverBooksState.value shouldBe DiscoverBooksUiState.Ready(emptyList())
+                viewModel.discoverBooksState.value shouldBe DiscoverBooksUiState.Ready([])
                 verify(VerifyMode.exactly(1)) { fixture.bookRepository.observeRandomUnstartedBooks(any()) }
             }
         }
@@ -612,7 +612,7 @@ class DiscoverViewModelTest :
                 every { fixture.activeSessionRepository.observeActiveSessions(any()) } returns
                     flow {
                         subscriptions++
-                        if (subscriptions == 1) throw SimulatedFailure("transient") else emit(emptyList())
+                        if (subscriptions == 1) throw SimulatedFailure("transient") else emit([])
                     }
                 val viewModel = fixture.build()
                 keepStateHot(viewModel.currentlyListeningState)
@@ -631,13 +631,13 @@ class DiscoverViewModelTest :
 
         test("retrying Recently added restarts only a failed subscription") {
             runTest {
-                val fixture = createFixture(randomBooks = listOf(createDiscoveryPick()))
+                val fixture = createFixture(randomBooks = [createDiscoveryPick()])
                 var collections = 0
                 every { fixture.bookRepository.observeRecentlyAddedBooks(any()) } returns
                     flow {
                         collections++
                         if (collections == 1) throw SimulatedFailure("transient")
-                        emit(listOf(createDiscoveryBook(id = "new-1")))
+                        emit([createDiscoveryBook(id = "new-1")])
                     }
                 val viewModel = fixture.build()
                 keepStateHot(viewModel.recentlyAddedState)
@@ -667,11 +667,11 @@ class DiscoverViewModelTest :
                 val failed = viewModel.discoverShelvesState.value.shouldBeInstanceOf<DiscoverShelvesUiState.Error>()
                 failed.needsConnection shouldBe true
 
-                everySuspend { fixture.shelfRepository.discoverShelves() } returns AppResult.Success(emptyList())
+                everySuspend { fixture.shelfRepository.discoverShelves() } returns AppResult.Success([])
                 viewModel.retryShelvesByOthers()
                 advanceUntilIdle()
 
-                viewModel.discoverShelvesState.value shouldBe DiscoverShelvesUiState.Ready(emptyList())
+                viewModel.discoverShelvesState.value shouldBe DiscoverShelvesUiState.Ready([])
                 verify(VerifyMode.exactly(1)) { fixture.bookRepository.observeRandomUnstartedBooks(any()) }
             }
         }
@@ -690,7 +690,7 @@ class DiscoverViewModelTest :
                 viewModel.discoverShelvesState.value.shouldBeInstanceOf<DiscoverShelvesUiState.Error>()
 
                 everySuspend { fixture.shelfRepository.discoverShelves() } returns
-                    AppResult.Success(listOf(createShelf()))
+                    AppResult.Success([createShelf()])
                 fixture.regained.emit(Unit)
                 advanceUntilIdle()
 
@@ -700,7 +700,7 @@ class DiscoverViewModelTest :
 
         test("a reconnect leaves healthy shelves alone") {
             runTest {
-                val fixture = createFixture(discoveredShelves = listOf(createShelf()))
+                val fixture = createFixture(discoveredShelves = [createShelf()])
                 fixture.build()
                 advanceUntilIdle()
                 fixture.regained.emit(Unit)
@@ -718,7 +718,7 @@ class DiscoverViewModelTest :
                 val gate = CompletableDeferred<Unit>()
                 everySuspend { fixture.shelfRepository.discoverShelves() } calls {
                     gate.await()
-                    AppResult.Success(emptyList())
+                    AppResult.Success([])
                 }
 
                 val pull = launch { viewModel.refreshNow() }
@@ -728,7 +728,7 @@ class DiscoverViewModelTest :
                 gate.complete(Unit)
                 advanceUntilIdle()
                 pull.isCompleted shouldBe true
-                viewModel.discoverShelvesState.value shouldBe DiscoverShelvesUiState.Ready(emptyList())
+                viewModel.discoverShelvesState.value shouldBe DiscoverShelvesUiState.Ready([])
             }
         }
 
@@ -764,7 +764,7 @@ class DiscoverViewModelTest :
                 every { fixture.bookRepository.observeRecentlyAddedBooks(any()) } returns
                     flow {
                         collections++
-                        emit(listOf(createDiscoveryBook(id = "new-1")))
+                        emit([createDiscoveryBook(id = "new-1")])
                     }
                 val viewModel = fixture.build().also { keepStateHot(it.recentlyAddedState) }
                 advanceUntilIdle()
@@ -784,11 +784,11 @@ class DiscoverViewModelTest :
                 val fixture =
                     createFixture(
                         discoveredShelves =
-                            listOf(
+                            [
                                 createShelf(id = "s1", ownerId = "alice", ownerDisplayName = "Alice"),
                                 createShelf(id = "s2", ownerId = "alice", ownerDisplayName = "Alice"),
                                 createShelf(id = "s3", ownerId = "bob", ownerDisplayName = "Bob"),
-                            ),
+                            ],
                     )
 
                 // When
@@ -841,7 +841,7 @@ class DiscoverViewModelTest :
                 advanceUntilIdle()
 
                 // Then - no global snackbar flash; the section degrades to its local Error state
-                emitted shouldBe emptyList()
+                emitted shouldBe []
                 viewModel.discoverShelvesState.value.shouldBeInstanceOf<DiscoverShelvesUiState.Error>()
             }
         }
@@ -862,7 +862,7 @@ class DiscoverViewModelTest :
                 advanceUntilIdle()
 
                 // Then - timeouts are suppressed from the global snackbar too
-                emitted shouldBe emptyList()
+                emitted shouldBe []
             }
         }
 
@@ -883,14 +883,14 @@ class DiscoverViewModelTest :
                 advanceUntilIdle()
 
                 // Then - real errors still surface globally
-                emitted shouldBe listOf(serverError)
+                emitted shouldBe [serverError]
             }
         }
 
         test("a discovered shelf carries its locally resolved covers to the UI") {
             runTest {
                 val cover = ShelfCover(bookId = "b1", coverPath = "/c/b1.jpg", coverHash = "h1")
-                val fixture = createFixture(discoveredShelves = listOf(createShelf(covers = listOf(cover))))
+                val fixture = createFixture(discoveredShelves = [createShelf(covers = [cover])])
                 val viewModel = fixture.build().also { keepStateHot(it.discoverShelvesState) }
                 advanceUntilIdle()
 
@@ -899,7 +899,7 @@ class DiscoverViewModelTest :
                     .single()
                     .shelves
                     .single()
-                    .covers shouldBe listOf(cover)
+                    .covers shouldBe [cover]
             }
         }
 
@@ -908,7 +908,7 @@ class DiscoverViewModelTest :
         test("discoverBooksState becomes Ready with random books on initial load") {
             runTest {
                 // Given
-                val fixture = createFixture(randomBooks = listOf(createDiscoveryPick(id = "r-1")))
+                val fixture = createFixture(randomBooks = [createDiscoveryPick(id = "r-1")])
 
                 // When
                 val viewModel = fixture.build().also { keepStateHot(it.discoverBooksState) }
@@ -924,7 +924,7 @@ class DiscoverViewModelTest :
         test("discoverBooksState reloads when refresh is called") {
             runTest {
                 // Given
-                val fixture = createFixture(randomBooks = listOf(createDiscoveryPick(id = "r-1")))
+                val fixture = createFixture(randomBooks = [createDiscoveryPick(id = "r-1")])
                 val viewModel = fixture.build().also { keepStateHot(it.discoverBooksState) }
                 advanceUntilIdle()
 
@@ -948,13 +948,13 @@ class DiscoverViewModelTest :
             // so the Error it emitted was the flow's last word — every later refresh bumped a trigger
             // nothing was collecting any more, and the section stayed on Error for good.
             runTest {
-                val fixture = createFixture(randomBooks = listOf(createDiscoveryPick(id = "r-1")))
+                val fixture = createFixture(randomBooks = [createDiscoveryPick(id = "r-1")])
                 var collections = 0
                 every { fixture.bookRepository.observeRandomUnstartedBooks(any()) } returns
                     flow {
                         collections++
                         if (collections == 1) throw SimulatedFailure("transient")
-                        emit(listOf(createDiscoveryPick(id = "r-1")))
+                        emit([createDiscoveryPick(id = "r-1")])
                     }
                 val viewModel = fixture.build().also { keepStateHot(it.discoverBooksState) }
                 advanceUntilIdle()
@@ -973,8 +973,8 @@ class DiscoverViewModelTest :
 
         test("an empty draw over a library that has books is AllStarted") {
             runTest {
-                val fixture = createFixture(randomBooks = emptyList())
-                fixture.recentlyAddedFlow.value = listOf(createDiscoveryBook())
+                val fixture = createFixture(randomBooks = [])
+                fixture.recentlyAddedFlow.value = [createDiscoveryBook()]
                 val viewModel = fixture.build().also { keepStateHot(it.discoverBooksState) }
                 advanceUntilIdle()
                 viewModel.discoverBooksState.value shouldBe DiscoverBooksUiState.AllStarted
@@ -988,13 +988,13 @@ class DiscoverViewModelTest :
             runTest {
                 val fixture = createFixture()
                 every { fixture.bookRepository.observeRandomUnstartedBooks(any()) } sequentiallyReturns
-                    listOf(flowOf(emptyList()), flowOf(listOf(createDiscoveryPick(id = "arrived"))))
-                fixture.recentlyAddedFlow.value = emptyList()
+                    [flowOf([]), flowOf([createDiscoveryPick(id = "arrived")])]
+                fixture.recentlyAddedFlow.value = []
                 val viewModel = fixture.build().also { keepStateHot(it.discoverBooksState) }
                 advanceUntilIdle()
-                viewModel.discoverBooksState.value shouldBe DiscoverBooksUiState.Ready(emptyList())
+                viewModel.discoverBooksState.value shouldBe DiscoverBooksUiState.Ready([])
 
-                fixture.recentlyAddedFlow.value = listOf(createDiscoveryBook(id = "arrived"))
+                fixture.recentlyAddedFlow.value = [createDiscoveryBook(id = "arrived")]
                 advanceUntilIdle()
 
                 viewModel.discoverBooksState.value
@@ -1007,11 +1007,11 @@ class DiscoverViewModelTest :
 
         test("an empty draw over an empty library is an empty Ready, never 'you started everything'") {
             runTest {
-                val fixture = createFixture(randomBooks = emptyList())
-                fixture.recentlyAddedFlow.value = emptyList()
+                val fixture = createFixture(randomBooks = [])
+                fixture.recentlyAddedFlow.value = []
                 val viewModel = fixture.build().also { keepStateHot(it.discoverBooksState) }
                 advanceUntilIdle()
-                viewModel.discoverBooksState.value shouldBe DiscoverBooksUiState.Ready(emptyList())
+                viewModel.discoverBooksState.value shouldBe DiscoverBooksUiState.Ready([])
             }
         }
 
@@ -1020,9 +1020,9 @@ class DiscoverViewModelTest :
                 val fixture =
                     createFixture(
                         randomBooks =
-                            listOf(
+                            [
                                 createDiscoveryPick(id = "p1", seriesName = "Mistborn", sequenceLabel = "1", durationMs = 90_000L),
-                            ),
+                            ],
                     )
                 val viewModel = fixture.build().also { keepStateHot(it.discoverBooksState) }
                 advanceUntilIdle()
@@ -1040,7 +1040,7 @@ class DiscoverViewModelTest :
 
         test("shuffle redraws picks and does not refetch shelves") {
             runTest {
-                val fixture = createFixture(randomBooks = listOf(createDiscoveryPick(id = "r-1")))
+                val fixture = createFixture(randomBooks = [createDiscoveryPick(id = "r-1")])
                 val viewModel = fixture.build().also { keepStateHot(it.discoverBooksState) }
                 advanceUntilIdle()
 
@@ -1063,7 +1063,7 @@ class DiscoverViewModelTest :
 
         test("a redraw goes straight from one set of picks to the next, never back through Loading") {
             runTest {
-                val fixture = createFixture(randomBooks = listOf(createDiscoveryPick(id = "r-1")))
+                val fixture = createFixture(randomBooks = [createDiscoveryPick(id = "r-1")])
                 val viewModel = fixture.build()
                 val seen = mutableListOf<DiscoverBooksUiState>()
                 backgroundScope.launch { viewModel.discoverBooksState.collect { seen += it } }
@@ -1114,7 +1114,7 @@ class DiscoverViewModelTest :
                 // Main.immediate runs init's launch synchronously; a shelves read that completes
                 // without suspending writes the shelves state while the constructor is still running.
                 Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
-                val fixture = createFixture(discoveredShelves = listOf(createShelf()))
+                val fixture = createFixture(discoveredShelves = [createShelf()])
 
                 val viewModel = fixture.build()
 

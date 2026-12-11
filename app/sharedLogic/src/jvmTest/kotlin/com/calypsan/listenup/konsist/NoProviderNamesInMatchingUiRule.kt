@@ -17,7 +17,7 @@ import io.kotest.matchers.shouldBe
  */
 class NoProviderNamesInMatchingUiRule :
     FunSpec({
-        val providerNames = listOf("Audible", "Hardcover", "iTunes", "Audnexus")
+        val providerNames = ["Audible", "Hardcover", "iTunes", "Audnexus"]
 
         test("matching UI and presentation code take provider names from MetadataSource.label") {
             val files =
@@ -47,7 +47,7 @@ class NoProviderNamesInMatchingUiRule :
                     "\n",
                 )}",
             ) {
-                offenders shouldBe emptyList()
+                offenders shouldBe []
             }
         }
     })

@@ -91,7 +91,7 @@ fun ContributorDetailPage(
         // The breadcrumb renders in every state, including the ones with no contributor: a page
         // that cannot show who you asked for must still show the way out of it.
         Breadcrumb(
-            trail = listOf("Library", "Contributors", crumb(state)),
+            trail = ["Library", "Contributors", crumb(state)],
             onNavigate = { index -> if (index == 0) onOpenLibrary() else onOpenContributors() },
         )
 

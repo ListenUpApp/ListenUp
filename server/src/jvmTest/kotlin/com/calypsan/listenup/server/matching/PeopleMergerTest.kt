@@ -20,7 +20,7 @@ class PeopleMergerTest :
             val merged =
                 PeopleMerger
                     .merge(
-                        listOf(
+                        [
                             SourcedPerson(AUDIBLE, person("B001", "Andy Weir", setOf(ContributorRole.AUTHOR), setOf("phm"))),
                             SourcedPerson(
                                 HARDCOVER,
@@ -32,10 +32,10 @@ class PeopleMergerTest :
                                     photoUrl = "p",
                                 ),
                             ),
-                        ),
+                        ],
                     ).single()
 
-            merged.refs shouldBe listOf(ExternalRef("audible", "B001"), ExternalRef("hardcover", "123645"))
+            merged.refs shouldBe [ExternalRef("audible", "B001"), ExternalRef("hardcover", "123645")]
             merged.name shouldBe "Andy Weir"
             merged.roles shouldBe setOf(ContributorRole.AUTHOR, ContributorRole.NARRATOR)
             merged.photoUrl shouldBe "p"
@@ -45,30 +45,30 @@ class PeopleMergerTest :
         test("the same name with no book in common stays two people") {
             PeopleMerger
                 .merge(
-                    listOf(
+                    [
                         SourcedPerson(AUDIBLE, person("B001", "Andy Weir", credited = setOf("phm"))),
                         SourcedPerson(HARDCOVER, person("188554", "Andy Weir", credited = emptySet())),
-                    ),
+                    ],
                 ).size shouldBe 2
         }
 
         test("two same-named people at one source never merge") {
             PeopleMerger
                 .merge(
-                    listOf(
+                    [
                         SourcedPerson(HARDCOVER, person("1", credited = setOf("phm"))),
                         SourcedPerson(HARDCOVER, person("2", credited = setOf("phm"))),
-                    ),
+                    ],
                 ).size shouldBe 2
         }
 
         test("a different name on the same book stays apart") {
             PeopleMerger
                 .merge(
-                    listOf(
+                    [
                         SourcedPerson(AUDIBLE, person("B001", "Ray Porter", credited = setOf("phm"))),
                         SourcedPerson(HARDCOVER, person("9", "Ray Porterfield", credited = setOf("phm"))),
-                    ),
+                    ],
                 ).size shouldBe 2
         }
     })

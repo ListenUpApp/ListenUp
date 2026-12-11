@@ -12,7 +12,7 @@ import io.kotest.matchers.shouldBe
 class PhoneTitleTest :
     FunSpec({
         test("every Library section is titled Library") {
-            listOf("/library", "/library/series", "/library/contributors", "/library/contributors?role=narrator")
+            ["/library", "/library/series", "/library/contributors", "/library/contributors?role=narrator"]
                 .map { phoneTitleFor(Route.parse(it)) } shouldBe List(4) { "Library" }
         }
 

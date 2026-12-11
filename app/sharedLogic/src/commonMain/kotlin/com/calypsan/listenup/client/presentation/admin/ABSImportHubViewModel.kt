@@ -33,7 +33,7 @@ sealed interface ABSImportListUiState {
 
     /** List loaded; [error] surfaces a transient refresh/delete failure without clearing the list. */
     data class Ready(
-        val imports: List<ImportSummary> = emptyList(),
+        val imports: List<ImportSummary> = [],
         val error: AppError? = null,
     ) : ABSImportListUiState
 

@@ -43,8 +43,8 @@ private fun nowPlayingShapes(): Map<String, @Composable () -> Unit> =
                 loadedPlayerState(
                     title = "The Way of Kings",
                     bookId = "b1",
-                    authors = listOf(PlayerContributor("c1", "Brandon Sanderson", 1)),
-                    series = listOf(PlayerSeriesRef("s1", "The Stormlight Archive", "1")),
+                    authors = [PlayerContributor("c1", "Brandon Sanderson", 1)],
+                    series = [PlayerSeriesRef("s1", "The Stormlight Archive", "1")],
                     coverHash = "abc",
                     durationMs = 3_600_000,
                     chapters = chapterRows(3),
@@ -64,7 +64,7 @@ private fun nowPlayingShapes(): Map<String, @Composable () -> Unit> =
                         title = "A standalone",
                         phase = PlayerPhase.Failed(PlaybackError.ConnectionLost(correlationId = "req-1")),
                         primary = PrimaryControl.Retry,
-                        authors = emptyList(),
+                        authors = [],
                     ),
                 progress = playerProgress(),
                 actions = nowPlayingActions(),
@@ -133,8 +133,8 @@ private fun playerShapes(): Map<String, @Composable () -> Unit> =
                 loadedPlayerState(
                     title = "The Way of Kings",
                     bookId = "b1",
-                    authors = listOf(PlayerContributor("c1", "Brandon Sanderson", 1)),
-                    series = listOf(PlayerSeriesRef("s1", "The Stormlight Archive", "1")),
+                    authors = [PlayerContributor("c1", "Brandon Sanderson", 1)],
+                    series = [PlayerSeriesRef("s1", "The Stormlight Archive", "1")],
                     coverHash = "abc",
                     durationMs = 3_600_000,
                     chapters = chapterRows(1),
@@ -160,13 +160,13 @@ private fun playerShapes(): Map<String, @Composable () -> Unit> =
             )
             // The bar's other faces: a failure to fix (tinted, Retry), the end (Listen again), an armed sleep
             // timer (the gold countdown), a revoked book (✕ Close) and the sleep fade (Keep listening).
-            listOf(
+            [
                 loadedPlayerState(phase = PlayerPhase.Failed(PlaybackError.ConnectionLost()), primary = PrimaryControl.Retry),
                 loadedPlayerState(phase = PlayerPhase.Finished, primary = PrimaryControl.ListenAgain),
                 loadedPlayerState(sleepTimer = SleepTimerState.Active(SleepTimerMode.Duration(30), 1_380_000, 1_800_000, 0)),
                 loadedPlayerState(phase = PlayerPhase.Unavailable(PlaybackError.NoLongerAvailable()), primary = PrimaryControl.Close),
                 loadedPlayerState(phase = PlayerPhase.SleepFading),
-            ).forEach { face ->
+            ].forEach { face ->
                 testTransportBar(
                     state = face,
                     progress = playerProgress(),

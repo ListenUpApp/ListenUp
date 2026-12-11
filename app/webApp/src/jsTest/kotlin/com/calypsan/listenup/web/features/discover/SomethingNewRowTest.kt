@@ -92,7 +92,7 @@ class SomethingNewRowTest :
         test("the arrows are named buttons a keyboard reaches") {
             val frame = frames.mount(width = 1440, height = 1600) { discoverPage(books = picks(10)) }
             awaitFrame()
-            listOf("Previous books", "Next books").forEach { name ->
+            ["Previous books", "Next books"].forEach { name ->
                 val arrow = frame.find("[aria-label='$name']")
                 arrow.tagName shouldBe "BUTTON"
                 arrow.getAttribute("type") shouldBe "button"

@@ -70,7 +70,7 @@ class DownloadStatusLineTest {
         composeRule.onNodeWithText("Downloading · 212 of 640 MB").assertExists()
         composeRule.onNodeWithContentDescription("Pause download, 33%").performClick()
         composeRule.onNode(hasText("Cancel") and hasClickAction()).performClick()
-        taps shouldBe listOf("pause", "cancel")
+        taps shouldBe ["pause", "cancel"]
     }
 
     @Test
@@ -80,7 +80,7 @@ class DownloadStatusLineTest {
         composeRule.onNodeWithText("Queued · starts after the current download").assertExists()
         composeRule.onNodeWithText("Cancel").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Cancel download, queued").performClick()
-        taps shouldBe listOf("cancel")
+        taps shouldBe ["cancel"]
     }
 
     @Test
@@ -105,7 +105,7 @@ class DownloadStatusLineTest {
 
         composeRule.onNodeWithText("Paused · 212 of 640 MB saved").assertExists()
         composeRule.onNodeWithContentDescription("Resume download, 33%").performClick()
-        taps shouldBe listOf("download")
+        taps shouldBe ["download"]
     }
 
     @Test

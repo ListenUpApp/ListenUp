@@ -46,7 +46,7 @@ class StallRecoveryTest :
         test("the streaming client carries the auth interceptor and authenticator") {
             val client = buildStreamingHttpClient(passThroughInterceptor, giveUpAuthenticator)
 
-            client.interceptors shouldBe listOf(passThroughInterceptor)
+            client.interceptors shouldBe [passThroughInterceptor]
             client.authenticator shouldBe giveUpAuthenticator
         }
 

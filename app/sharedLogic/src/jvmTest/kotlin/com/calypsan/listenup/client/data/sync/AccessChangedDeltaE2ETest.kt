@@ -105,7 +105,7 @@ class AccessChangedDeltaE2ETest :
 
                     // Seed readership + a Continue-Listening position for the scoped book, so the revoke's
                     // afterPrune cascade is observable.
-                    clientDatabase.bookReadershipDao().upsertAll(listOf(readershipRow("book-scoped", "reader")))
+                    clientDatabase.bookReadershipDao().upsertAll([readershipRow("book-scoped", "reader")])
                     clientDatabase.playbackPositionDao().save(positionRow("book-scoped"))
 
                     // Revoke only the scoped collection → the server emits an AccessChanged delta scoped

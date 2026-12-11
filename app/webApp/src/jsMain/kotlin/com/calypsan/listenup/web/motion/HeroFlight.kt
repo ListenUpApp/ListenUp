@@ -145,10 +145,10 @@ private fun fly(
 
     animateComposited(
         element,
-        listOf(
+        [
             Keyframe.transform("translate(${dx}px, ${dy}px) scale($scale)"),
             Keyframe.transform("translate(0px, 0px) scale(1)"),
-        ),
+        ],
         MotionToken.MOVE,
         transformOrigin = "top left",
     )

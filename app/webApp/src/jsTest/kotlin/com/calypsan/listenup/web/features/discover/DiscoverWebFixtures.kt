@@ -207,7 +207,7 @@ internal fun discoverPage(
 /** A [BookSelection] for a spec: idle unless [isSelecting], picking [selected]. */
 internal fun selection(
     isSelecting: Boolean,
-    selected: Set<String> = emptySet(),
+    selected: Set<String> = [],
     onStart: () -> Unit = {},
     onToggle: (String) -> Unit = {},
     onShelveOne: (String) -> Unit = {},

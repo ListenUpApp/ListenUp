@@ -49,11 +49,11 @@ fun activityRowActions(
         }
 
         shelfId != null -> {
-            listOf(ActivityRowAction.OpenShelf(shelfId), ActivityRowAction.OpenProfile(row.userId))
+            [ActivityRowAction.OpenShelf(shelfId), ActivityRowAction.OpenProfile(row.userId)]
         }
 
         else -> {
-            emptyList()
+            []
         }
     }
 }

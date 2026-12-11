@@ -63,7 +63,7 @@ fun rememberUploadFolderPicker(onPicked: (List<UploadCandidate>) -> Unit): () ->
     val launcher =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { treeUri ->
             if (treeUri == null) {
-                onPicked(emptyList())
+                onPicked([])
                 return@rememberLauncherForActivityResult
             }
             // The walk costs one binder round-trip to the DocumentsProvider PER DIRECTORY. A real
@@ -109,12 +109,12 @@ private fun ContentResolver.candidatesUnderTree(treeUri: Uri): List<UploadCandid
     val rootId = DocumentsContract.getTreeDocumentId(treeUri)
     val rootName =
         openableMetadata(DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId))?.first
-            ?: return emptyList()
+            ?: return []
 
     val candidates = mutableListOf<UploadCandidate>()
     // Iterative, not recursive: a directory's cursor is closed before its children are visited,
     // so the walk holds one CursorWindow at a time instead of one per level of depth.
-    val queue = ArrayDeque(listOf(rootId to rootName))
+    val queue = ArrayDeque([rootId to rootName])
     // A DocumentsProvider is free to expose a cyclic tree (symlinked storage, third-party
     // providers). Recursion had no defence and would run until StackOverflow; the file cap in the
     // screen is checked only after the walk returns, so it bounded nothing here.
@@ -164,7 +164,7 @@ private fun ContentResolver.childrenOf(
         } catch (e: SecurityException) {
             logger.warn(e) { "no permission to list $documentId under $treeUri" }
             null
-        } ?: return emptyList()
+        } ?: return []
 
     return cursor.use { rows ->
         buildList {

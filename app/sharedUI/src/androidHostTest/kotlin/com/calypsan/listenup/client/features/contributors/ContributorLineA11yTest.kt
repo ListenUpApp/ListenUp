@@ -29,7 +29,7 @@ class ContributorLineA11yTest {
         composeRule.setContent {
             MaterialTheme {
                 ClickableContributorLine(
-                    contributors = listOf(BookContributor(id = "1", name = "Ursula K. Le Guin")),
+                    contributors = [BookContributor(id = "1", name = "Ursula K. Le Guin")],
                     onContributorClick = {},
                     style = MaterialTheme.typography.bodyMedium,
                     nameColor = Color.Black,

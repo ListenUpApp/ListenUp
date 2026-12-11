@@ -34,14 +34,14 @@ class GenreDaoGetGenresForBooksTest :
 
                     // Book A → scifi
                     genreDao.insertAllBookGenres(
-                        listOf(BookGenreCrossRef(bookId = BookId("A"), genreId = "g-scifi")),
+                        [BookGenreCrossRef(bookId = BookId("A"), genreId = "g-scifi")],
                     )
                     // Book B → scifi + fantasy
                     genreDao.insertAllBookGenres(
-                        listOf(
+                        [
                             BookGenreCrossRef(bookId = BookId("B"), genreId = "g-scifi"),
                             BookGenreCrossRef(bookId = BookId("B"), genreId = "g-fantasy"),
-                        ),
+                        ],
                     )
 
                     val result = genreDao.getGenresForBooks(setOf("A", "B"))
@@ -67,7 +67,7 @@ class GenreDaoGetGenresForBooksTest :
                     seedGenre(genreDao, id = "g-scifi", name = "scifi", path = "/scifi")
 
                     genreDao.insertAllBookGenres(
-                        listOf(BookGenreCrossRef(bookId = BookId("A"), genreId = "g-scifi")),
+                        [BookGenreCrossRef(bookId = BookId("A"), genreId = "g-scifi")],
                     )
                     // Book B has no genres
 
@@ -92,7 +92,7 @@ class GenreDaoGetGenresForBooksTest :
                     seedBook(bookDao, "A")
                     seedGenre(genreDao, id = "g-scifi", name = "scifi", path = "/scifi")
                     genreDao.insertAllBookGenres(
-                        listOf(BookGenreCrossRef(bookId = BookId("A"), genreId = "g-scifi")),
+                        [BookGenreCrossRef(bookId = BookId("A"), genreId = "g-scifi")],
                     )
 
                     val result = genreDao.getGenresForBooks(setOf("A", "UNKNOWN"))

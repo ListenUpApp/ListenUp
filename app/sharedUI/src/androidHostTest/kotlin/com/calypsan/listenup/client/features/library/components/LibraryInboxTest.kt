@@ -78,7 +78,7 @@ class LibraryInboxTest {
         composeRule.setContent {
             MaterialTheme {
                 BooksContent(
-                    books = listOf(book("b1", "Piranesi")),
+                    books = [book("b1", "Piranesi")],
                     hasLoadedBooks = true,
                     syncState = SyncState.Idle,
                     isServerScanning = false,
@@ -103,7 +103,7 @@ class LibraryInboxTest {
         composeRule.setContent {
             MaterialTheme {
                 BooksContent(
-                    books = emptyList(),
+                    books = [],
                     hasLoadedBooks = true,
                     syncState = SyncState.Idle,
                     isServerScanning = false,
@@ -170,8 +170,8 @@ class LibraryInboxTest {
         libraryId = LibraryId("lib"),
         folderId = FolderId("folder"),
         title = title,
-        authors = emptyList(),
-        narrators = emptyList(),
+        authors = [],
+        narrators = [],
         duration = 3_600_000L,
         // A local path keeps BookCoverImage off the Koin-backed async fallback.
         coverPath = "/tmp/cover-$id.webp",

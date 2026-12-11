@@ -41,14 +41,14 @@ class ActionsMenuTest :
 
         // A button that opens an empty sheet promises something to do and then shows nothing.
         test("no items means no button at all, not a button that opens nothing") {
-            val root = menu(emptyList())
+            val root = menu([])
 
             root.querySelectorAll("button").length shouldBe 0
             root.querySelectorAll(".menu-anchor").length shouldBe 0
         }
 
         test("the trigger is closed until pressed, and says so") {
-            val root = menu(listOf(action("Edit")))
+            val root = menu([action("Edit")])
 
             val trigger = root.querySelector(".menu-anchor button") as HTMLElement
             trigger.getAttribute("aria-expanded") shouldBe "false"
@@ -56,19 +56,19 @@ class ActionsMenuTest :
         }
 
         test("pressing the trigger opens the items in the order given") {
-            val root = menu(listOf(action("Edit"), action("Find metadata")))
+            val root = menu([action("Edit"), action("Find metadata")])
 
             (root.querySelector(".menu-anchor button") as HTMLElement).click()
             awaitFrame()
 
             root.querySelectorAll(".menu-i").asList().map { it.textContent?.trim() } shouldContainExactly
-                listOf("Edit", "Find metadata")
+                ["Edit", "Find metadata"]
         }
 
         // ⛔ Real <button role="menuitem">s. A clickable <div> is unreachable by keyboard and
         // announces nothing — the account menu still has that shape and wants this treatment.
         test("every item is a real button that announces itself as a menu item") {
-            val root = menu(listOf(action("Edit")))
+            val root = menu([action("Edit")])
 
             (root.querySelector(".menu-anchor button") as HTMLElement).click()
             awaitFrame()
@@ -79,7 +79,7 @@ class ActionsMenuTest :
         }
 
         test("the trigger says it opens a menu") {
-            val root = menu(listOf(action("Edit")))
+            val root = menu([action("Edit")])
             val trigger = root.querySelector(".menu-anchor button") as HTMLElement
 
             trigger.getAttribute("aria-haspopup") shouldBe "menu"
@@ -89,7 +89,7 @@ class ActionsMenuTest :
         }
 
         test("opening puts focus on the first item, and the arrows, Home and End walk the rest") {
-            val root = menu(listOf(action("Edit"), action("Find metadata"), action("Delete")))
+            val root = menu([action("Edit"), action("Find metadata"), action("Delete")])
 
             (root.querySelector(".menu-anchor button") as HTMLElement).click()
             awaitFrame()
@@ -113,12 +113,12 @@ class ActionsMenuTest :
                 mounts.mount {
                     PopupMenu(
                         items =
-                            listOf(
+                            [
                                 MenuAction("Title", icon = null, onSelect = {}, checked = true, group = "Sort by"),
                                 MenuAction("Author", icon = null, onSelect = {}, checked = false, group = "Sort by"),
                                 MenuAction("A → Z", icon = null, onSelect = {}, checked = true, group = "Direction"),
                                 MenuAction("Z → A", icon = null, onSelect = {}, checked = false, group = "Direction"),
-                            ),
+                            ],
                         label = "Sort",
                         icon = WebIcon.ChevronDown,
                         triggerClasses = arrayOf("t"),
@@ -129,7 +129,7 @@ class ActionsMenuTest :
             awaitFrame()
             val items = root.querySelectorAll("[role^=menuitem]").asList().map { it as HTMLElement }
 
-            items.map { it.textContent } shouldContainExactly listOf("Title", "Author", "A → Z", "Z → A")
+            items.map { it.textContent } shouldContainExactly ["Title", "Author", "A → Z", "Z → A"]
             root.querySelectorAll(".menu [role=group]").length shouldBe 2
             items[1].press("ArrowDown")
             document.activeElement shouldBe items[2]
@@ -145,9 +145,9 @@ class ActionsMenuTest :
                 mounts.mount {
                     PopupMenu(
                         items =
-                            listOf(
+                            [
                                 MenuAction("Ignore", icon = null, onSelect = { runs++ }, checked = true, checkbox = true, keepsOpen = true),
-                            ),
+                            ],
                         label = "Sort",
                         icon = WebIcon.ChevronDown,
                         triggerClasses = arrayOf("t"),
@@ -165,7 +165,7 @@ class ActionsMenuTest :
         }
 
         test("Escape closes the menu and hands focus back to the trigger") {
-            val root = menu(listOf(action("Edit"), action("Delete")))
+            val root = menu([action("Edit"), action("Delete")])
             val trigger = root.querySelector(".menu-anchor button") as HTMLElement
 
             trigger.click()
@@ -181,7 +181,7 @@ class ActionsMenuTest :
         // button. Left alone, a keyboard reader who picks a sort lands on <body>, at the page's top.
         test("choosing an item that closes the menu hands focus back to the trigger") {
             var runs = 0
-            val root = menu(listOf(action("Edit") { runs++ }, action("Delete")))
+            val root = menu([action("Edit") { runs++ }, action("Delete")])
             val trigger = root.querySelector(".menu-anchor button") as HTMLElement
 
             trigger.click()
@@ -195,7 +195,7 @@ class ActionsMenuTest :
         }
 
         test("a press anywhere else closes the menu") {
-            val root = menu(listOf(action("Edit")))
+            val root = menu([action("Edit")])
 
             (root.querySelector(".menu-anchor button") as HTMLElement).click()
             awaitFrame()
@@ -220,7 +220,7 @@ class ActionsMenuTest :
         }
 
         test("a disabled menu cannot be opened") {
-            val root = menu(listOf(action("Edit")), enabled = false)
+            val root = menu([action("Edit")], enabled = false)
 
             val trigger = root.querySelector(".menu-anchor button") as HTMLElement
             trigger.hasAttribute("disabled") shouldBe true
@@ -229,17 +229,17 @@ class ActionsMenuTest :
         test("a destructive run is its own named group with no heading, its items in the danger colour") {
             val root =
                 menu(
-                    listOf(
+                    [
                         MenuAction("Share", WebIcon.Share, onSelect = {}),
                         MenuAction("Restart", WebIcon.ArrowUp, onSelect = {}, group = "Progress"),
                         MenuAction("Delete", WebIcon.Trash, onSelect = {}, destructive = true),
-                    ),
+                    ],
                 )
             (root.querySelector(".menu-anchor button") as HTMLElement).click()
             awaitFrame()
 
             val groups = root.querySelectorAll(".menu [role=group]").asList().map { it as HTMLElement }
-            groups.map { it.getAttribute("aria-label") } shouldContainExactly listOf("Progress", "Delete")
+            groups.map { it.getAttribute("aria-label") } shouldContainExactly ["Progress", "Delete"]
             groups[0].querySelectorAll(".menu-h").length shouldBe 1
             groups[1].querySelectorAll(".menu-h").length shouldBe 0
             groups[1].querySelector(".menu-i")!!.classList.contains("is-danger") shouldBe true
@@ -252,10 +252,10 @@ class ActionsMenuTest :
             var chosen = 0
             val root =
                 menu(
-                    listOf(
+                    [
                         MenuAction("Restart", WebIcon.ArrowUp, onSelect = { chosen++ }, enabled = false),
                         MenuAction("Share", WebIcon.Share, onSelect = {}),
-                    ),
+                    ],
                 )
             (root.querySelector(".menu-anchor button") as HTMLElement).click()
             awaitFrame()
@@ -273,7 +273,7 @@ class ActionsMenuTest :
             val root =
                 mounts.mount {
                     PopupMenu(
-                        items = listOf(action("Edit")),
+                        items = [action("Edit")],
                         label = "More actions",
                         icon = WebIcon.ChevronDown,
                         triggerClasses = arrayOf("t"),

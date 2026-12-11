@@ -106,10 +106,10 @@ class TombstonePayloadMinimizationTest :
                     tomb.title shouldBe ""
                     tomb.description shouldBe null
                     tomb.rootRelPath shouldBe ""
-                    tomb.contributors shouldBe emptyList()
-                    tomb.series shouldBe emptyList()
-                    tomb.chapters shouldBe emptyList()
-                    tomb.audioFiles shouldBe emptyList()
+                    tomb.contributors shouldBe []
+                    tomb.series shouldBe []
+                    tomb.chapters shouldBe []
+                    tomb.audioFiles shouldBe []
                 }
             }
         }
@@ -130,14 +130,14 @@ class TombstonePayloadMinimizationTest :
                         f.bookRepo.pullByIds(
                             userId = "member",
                             matchColumn = "id",
-                            matchValues = listOf("private-book"),
+                            matchValues = ["private-book"],
                             extraWhere = extra,
                         )
 
                     val tomb = page.items.firstOrNull { it.id == "private-book" }.shouldNotBeNull()
                     tomb.deletedAt shouldNotBe null
                     tomb.title shouldBe ""
-                    tomb.contributors shouldBe emptyList()
+                    tomb.contributors shouldBe []
                 }
             }
         }
@@ -285,7 +285,7 @@ class TombstonePayloadMinimizationTest :
                     f.folderRepo.softDelete(FolderId("secret-folder"))
 
                     // Mirrors LIBRARY_FOLDERS_HIDDEN in SyncRoutes (private there): members see no folder rows.
-                    val hidden = SqlFragment(sql = "SELECT id FROM library_folders WHERE 1 = 0", args = emptyList())
+                    val hidden = SqlFragment(sql = "SELECT id FROM library_folders WHERE 1 = 0", args = [])
                     val page = f.folderRepo.pullSince("member", cursor = 0L, limit = 100, extraWhere = hidden)
 
                     val tomb = page.items.firstOrNull { it.id == "secret-folder" }.shouldNotBeNull()
@@ -318,7 +318,7 @@ class TombstonePayloadMinimizationTest :
                     f.rosterRepo.softDelete("doomed-user")
 
                     // Mirrors ADMIN_USER_ROSTER_HIDDEN in SyncRoutes (private there): members see no roster rows.
-                    val hidden = SqlFragment(sql = "SELECT id FROM admin_user_roster WHERE 1 = 0", args = emptyList())
+                    val hidden = SqlFragment(sql = "SELECT id FROM admin_user_roster WHERE 1 = 0", args = [])
                     val page = f.rosterRepo.pullSince("member", cursor = 0L, limit = 100, extraWhere = hidden)
 
                     val tomb = page.items.firstOrNull { it.id == "doomed-user" }.shouldNotBeNull()

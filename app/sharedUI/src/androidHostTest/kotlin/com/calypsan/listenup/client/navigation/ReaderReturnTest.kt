@@ -15,26 +15,26 @@ class ReaderReturnTest :
 
         test("backing out of a reader opened from Now Playing returns to Now Playing") {
             val previous = listOf<NavKey>(Shell, BookDetail("b1"), fromNowPlaying)
-            reexpandsNowPlaying(previous = previous, current = listOf(Shell, BookDetail("b1"))) shouldBe true
+            reexpandsNowPlaying(previous = previous, current = [Shell, BookDetail("b1")]) shouldBe true
         }
 
         test("backing out of a reader opened from Book Detail stays on Book Detail") {
             val previous = listOf<NavKey>(Shell, BookDetail("b1"), fromBookDetail)
-            reexpandsNowPlaying(previous = previous, current = listOf(Shell, BookDetail("b1"))) shouldBe false
+            reexpandsNowPlaying(previous = previous, current = [Shell, BookDetail("b1")]) shouldBe false
         }
 
         test("a screen pushed over the reader does not reopen Now Playing") {
             val previous = listOf<NavKey>(Shell, fromNowPlaying)
-            reexpandsNowPlaying(previous = previous, current = listOf(Shell, fromNowPlaying, Login)) shouldBe false
+            reexpandsNowPlaying(previous = previous, current = [Shell, fromNowPlaying, Login]) shouldBe false
         }
 
         test("leaving any other screen does not reopen Now Playing") {
-            reexpandsNowPlaying(previous = listOf(Shell, BookDetail("b1")), current = listOf(Shell)) shouldBe false
-            reexpandsNowPlaying(previous = emptyList(), current = listOf(Shell)) shouldBe false
+            reexpandsNowPlaying(previous = [Shell, BookDetail("b1")], current = [Shell]) shouldBe false
+            reexpandsNowPlaying(previous = [], current = [Shell]) shouldBe false
         }
 
         test("an outside navigation that clears the stack does not reopen Now Playing") {
             val previous = listOf<NavKey>(Shell, BookDetail("b1"), fromNowPlaying)
-            reexpandsNowPlaying(previous = previous, current = listOf(Shell, BookDetail("b9"))) shouldBe false
+            reexpandsNowPlaying(previous = previous, current = [Shell, BookDetail("b9")]) shouldBe false
         }
     })

@@ -44,7 +44,7 @@ class NativePlayerEngineDropRecoveryTest :
                         advanceTimeBy(1)
                         runCurrent()
                         awaitItem().shouldBeInstanceOf<EngineCommand.Load>().generation shouldBe 2
-                        starts shouldBe listOf(PlaybackStart.Resume, PlaybackStart.Resume)
+                        starts shouldBe [PlaybackStart.Resume, PlaybackStart.Resume]
                         engine.error.value shouldBe null
                         engine.phase.value shouldBe EnginePhase.BUFFERING
                     }

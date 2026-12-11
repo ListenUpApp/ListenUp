@@ -164,10 +164,10 @@ class PendingOperationQueueTest :
                 val c = queue.enqueue(upsertOnlyChannel, "t2", OpKind.Upsert, "{}", "u1")
                 queue.drain()
                 // First wave: t1's earliest + t2's earliest.
-                sent shouldContainExactly listOf(a, c)
+                sent shouldContainExactly [a, c]
                 queue.drain()
                 // Second wave: t1's next op (b), now that a is gone.
-                sent shouldContainExactly listOf(a, c, b)
+                sent shouldContainExactly [a, c, b]
                 db.close()
             }
         }
@@ -231,9 +231,9 @@ class PendingOperationQueueTest :
                 queue.enqueue(updateDeleteChannel, "t1", OpKind.Update, "{}", "u1")
                 queue.enqueue(updateDeleteChannel, "t1", OpKind.Delete, "{}", "u1")
                 queue.drain()
-                sent shouldContainExactly listOf("update")
+                sent shouldContainExactly ["update"]
                 queue.drain()
-                sent shouldContainExactly listOf("update", "delete")
+                sent shouldContainExactly ["update", "delete"]
                 db.close()
             }
         }
@@ -283,10 +283,10 @@ class PendingOperationQueueTest :
                 queue.drain()
                 val healthy = queue.enqueue(upsertOnlyChannel, "t2", OpKind.Upsert, "{}", "u1")
                 val failed = queue.observeFailedOperations().first()
-                failed.map { it.entityId } shouldContainExactly listOf("t1")
+                failed.map { it.entityId } shouldContainExactly ["t1"]
                 failed.single().lastError shouldBe SyncError.NotFound(domain = "tags", entityId = "t1").code
                 val pending = queue.observePendingOperations().first()
-                pending.map { it.clientOpId } shouldContainExactly listOf(healthy)
+                pending.map { it.clientOpId } shouldContainExactly [healthy]
                 db.close()
             }
         }
@@ -311,11 +311,11 @@ class PendingOperationQueueTest :
                     )
                 val opId = queue.enqueue(upsertOnlyChannel, "t1", OpKind.Upsert, "{}", "u1")
                 queue.drain()
-                db.pendingOperationV2Dao().nextDispatchable().map { it.clientOpId } shouldBe emptyList()
+                db.pendingOperationV2Dao().nextDispatchable().map { it.clientOpId } shouldBe []
                 val signalBefore = queue.observeEnqueueSignal().value
                 queue.retryOp(opId)
                 queue.observeEnqueueSignal().value shouldBe signalBefore + 1
-                db.pendingOperationV2Dao().nextDispatchable().map { it.clientOpId } shouldContainExactly listOf(opId)
+                db.pendingOperationV2Dao().nextDispatchable().map { it.clientOpId } shouldContainExactly [opId]
                 shouldFail = false
                 queue.drain()
                 db.pendingOperationV2Dao().get(opId) shouldBe null
@@ -428,7 +428,7 @@ class PendingOperationQueueTest :
                 val outcome = queue.drain()
 
                 outcome.sent shouldBe 0
-                sent shouldBe emptyList()
+                sent shouldBe []
                 db.pendingOperationV2Dao().get(orphan) shouldNotBe null
                 db.close()
             }
@@ -476,7 +476,7 @@ class PendingOperationQueueTest :
                 val outcome = queue.drain()
 
                 outcome.sent shouldBe 1
-                sent shouldContainExactly listOf(opId)
+                sent shouldContainExactly [opId]
                 db.close()
             }
         }
@@ -577,11 +577,11 @@ class PendingOperationQueueTest :
         }
 
         // A pre-send failure never reached the server, so the op is as unsent as one never attempted.
-        listOf(
+        [
             "NetworkUnavailable" to TransportError.NetworkUnavailable(),
             "Timeout" to TransportError.Timeout(),
             "AuthError" to AuthError.SessionExpired(),
-        ).forEach { [name, error] ->
+        ].forEach { [name, error] ->
             test("cancelUnsent withdraws an op parked by a pre-send $name, which never reached the server") {
                 runTest {
                     val db = createInMemoryTestDatabase()
@@ -602,12 +602,12 @@ class PendingOperationQueueTest :
 
         // Each of these handed the op to the server without a verdict that it didn't land. The real `entities`
         // channel, because it is idempotent: an OutcomeUnknown parks there rather than dead-lettering.
-        listOf(
+        [
             "an OutcomeUnknown park" to PendingOperationSender { AppResult.Failure(TransportError.OutcomeUnknown()) },
             "a server-answered 5xx burn" to
                 PendingOperationSender { AppResult.Failure(TransportError.Server5xx(statusCode = 503)) },
             "a sender that throws" to PendingOperationSender { error("socket died mid-send") },
-        ).forEach { [name, sender] ->
+        ].forEach { [name, sender] ->
             test("cancelUnsent leaves an op alone after $name, since it may have landed") {
                 runTest {
                     val db = createInMemoryTestDatabase()
@@ -635,10 +635,10 @@ class PendingOperationQueueTest :
                 try {
                     val replies =
                         ArrayDeque<AppResult<Unit>>(
-                            listOf(
+                            [
                                 AppResult.Failure(TransportError.OutcomeUnknown()),
                                 AppResult.Failure(TransportError.NetworkUnavailable()),
-                            ),
+                            ],
                         )
                     val queue = PendingOperationQueue(db.pendingOperationV2Dao(), sender = { replies.removeFirst() })
                     queue.enqueue(OutboxChannels.Entities, "e1", OpKind.Delete, "{}", "u1")

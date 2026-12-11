@@ -8,7 +8,7 @@ class SlugifyTest :
     FunSpec({
         val limit = 64
 
-        listOf(
+        [
             "Sword & Sorcery" to SlugOutcome.Ok("sword-and-sorcery"),
             "  Hard SF!! " to SlugOutcome.Ok("hard-sf"),
             "Café Noir" to SlugOutcome.Ok("cafe-noir"),
@@ -16,7 +16,7 @@ class SlugifyTest :
             "" to SlugOutcome.Empty,
             "a".repeat(65) to SlugOutcome.TooLong,
             "a".repeat(64) to SlugOutcome.Ok("a".repeat(64)),
-        ).forEach { [raw, expected] ->
+        ].forEach { [raw, expected] ->
             test("slugify of '${raw.take(20)}' (${raw.length} chars) at limit $limit is $expected".take(120)) {
                 slugify(raw, limit) shouldBe expected
             }

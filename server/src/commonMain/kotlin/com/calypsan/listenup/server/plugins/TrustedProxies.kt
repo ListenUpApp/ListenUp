@@ -138,7 +138,7 @@ internal class IpAddress private constructor(
 
         /** The bytes of colon-separated 16-bit groups; a dotted IPv4 tail gives its four. Empty text is none. */
         private fun bytesOf(text: String): List<Byte>? {
-            if (text.isEmpty()) return emptyList()
+            if (text.isEmpty()) return []
             val parts = text.split(':')
             return parts.flatMapIndexed { index, part ->
                 if (index == parts.lastIndex && '.' in part) {
@@ -146,7 +146,7 @@ internal class IpAddress private constructor(
                 } else {
                     if (part.isEmpty() || part.length > MAX_GROUP_DIGITS) return null
                     val group = part.toIntOrNull(HEX_RADIX) ?: return null
-                    listOf((group ushr BITS_PER_BYTE).toByte(), (group and BYTE_MASK).toByte())
+                    [(group ushr BITS_PER_BYTE).toByte(), (group and BYTE_MASK).toByte()]
                 }
             }
         }

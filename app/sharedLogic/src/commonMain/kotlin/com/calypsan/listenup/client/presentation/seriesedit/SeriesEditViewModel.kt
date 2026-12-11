@@ -120,7 +120,7 @@ class SeriesEditViewModel internal constructor(
                 if (permissionsRepository.observeCan(Permission.CURATE_LIBRARY).first()) {
                     seriesEditRepository.listMergeReceipts(SeriesId(form.value?.seriesId.orEmpty()))
                 } else {
-                    AppResult.Success(emptyList())
+                    AppResult.Success([])
                 }
             },
             undo = seriesEditRepository::undoMerge,
@@ -149,7 +149,7 @@ class SeriesEditViewModel internal constructor(
             .distinctUntilChanged()
             .flatMapLatest { pickerVisible ->
                 if (!pickerVisible) {
-                    flowOf(emptyList())
+                    flowOf([])
                 } else {
                     combine(
                         form.flow.map { it?.seriesId to it?.mergeQuery.orEmpty() }.distinctUntilChanged(),
@@ -171,7 +171,7 @@ class SeriesEditViewModel internal constructor(
                             }.toList()
                     }
                 }
-            }.stateIn(viewModelScope, WhileSubscribedForUi, emptyList())
+            }.stateIn(viewModelScope, WhileSubscribedForUi, [])
 
     /** Where the series sits in the hierarchy, the parent picker, and the writes that move it. */
     private val hierarchy =

@@ -28,12 +28,12 @@ internal fun angledGradientBrush(
     val cx = size.width / 2f
     val cy = size.height / 2f
     val corners =
-        listOf(
+        [
             Offset(0f, 0f),
             Offset(size.width, 0f),
             Offset(0f, size.height),
             Offset(size.width, size.height),
-        )
+        ]
     val projections = corners.map { (it.x - cx) * dx + (it.y - cy) * dy }
     val minProjection = projections.min()
     val maxProjection = projections.max()

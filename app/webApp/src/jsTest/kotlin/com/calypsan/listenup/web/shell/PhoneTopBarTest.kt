@@ -19,20 +19,20 @@ import io.kotest.matchers.shouldBe
 private val PRIMARY =
     NavSection(
         entries =
-            listOf(
+            [
                 NavEntry("home", "Home", WebIcon.Home, href = "/"),
                 NavEntry("library", "Library", WebIcon.Book),
                 NavEntry("discover", "Discover", WebIcon.Compass),
                 NavEntry("search", "Search", WebIcon.Search, onPhone = false),
-            ),
+            ],
     )
 
 private val FOOTER =
-    listOf(
+    [
         NavEntry("notifications", "Notifications", WebIcon.Bell, badge = 3),
         NavEntry("admin", "Admin", WebIcon.Shield),
         NavEntry("settings", "Settings", WebIcon.Cog),
-    )
+    ]
 
 private const val PHONE = 390
 private const val DESKTOP = 1280
@@ -60,7 +60,7 @@ class PhoneTopBarTest :
             taps: Taps = Taps(),
         ) = frames.mount(width) {
             Shell(
-                sections = listOf(PRIMARY),
+                sections = [PRIMARY],
                 footer = FOOTER,
                 active = "library",
                 titled = true,
@@ -82,10 +82,10 @@ class PhoneTopBarTest :
                                 onSignOut = {},
                                 account = AccountIdentity(userId = "u1", name = "Simon Hull"),
                                 destinations =
-                                    listOf(
+                                    [
                                         MenuAction("Admin", WebIcon.Shield, { taps.admin++ }),
                                         MenuAction("Settings", WebIcon.Cog, {}),
-                                    ),
+                                    ],
                                 triggerClasses = arrayOf(*buttonClasses(ButtonKind.Icon, ButtonSize.Md), "ptb-b"),
                             )
                         },
@@ -103,7 +103,7 @@ class PhoneTopBarTest :
             frame.find(".ptb-t").textContent shouldBe "Library"
             val buttons = frame.findAll(".ptb .ptb-b").filter(frame::isShown)
             buttons.map { it.getAttribute("aria-label") } shouldBe
-                listOf("Search", "Synced 2 min ago. Refresh", "Notifications, 3 unread", "Account")
+                ["Search", "Synced 2 min ago. Refresh", "Notifications, 3 unread", "Account"]
             buttons.forEach { button ->
                 frame.rect(button).width shouldBeGreaterThanOrEqual MIN_TARGET_PX
                 frame.rect(button).height shouldBeGreaterThanOrEqual MIN_TARGET_PX
@@ -119,7 +119,7 @@ class PhoneTopBarTest :
             awaitFrame()
 
             val buttons = frame.findAll(".ptb .ptb-b").filter(frame::isShown)
-            listOf("border-top-width", "background-color", "border-radius", "width", "height").forEach { property ->
+            ["border-top-width", "background-color", "border-radius", "width", "height"].forEach { property ->
                 buttons.map { frame.css(it, property) }.distinct().size shouldBe 1
             }
             val account = buttons.first { it.getAttribute("aria-label") == "Account" }
@@ -132,7 +132,7 @@ class PhoneTopBarTest :
             val frame = shell(PHONE)
 
             frame.findAll(".sidebar .nav-i").filter(frame::isShown).map { it.textContent.orEmpty().trim() } shouldBe
-                listOf("Home", "Library", "Discover")
+                ["Home", "Library", "Discover"]
         }
 
         test("Search and Notifications route in-app, sync refreshes, and the account holds Admin and Settings") {
@@ -150,7 +150,7 @@ class PhoneTopBarTest :
             frame.findAll(".ptb .ptb-b").first { it.getAttribute("aria-label") == "Account" }.click()
             awaitFrame()
             val items = frame.findAll(".menu .menu-i").map { it.textContent.orEmpty().trim() }
-            items shouldContainAll listOf("Admin", "Settings", "Sign out")
+            items shouldContainAll ["Admin", "Settings", "Sign out"]
             frame.findAll(".menu .menu-i").first { it.textContent.orEmpty().trim() == "Admin" }.click()
             taps.admin shouldBe 1
         }

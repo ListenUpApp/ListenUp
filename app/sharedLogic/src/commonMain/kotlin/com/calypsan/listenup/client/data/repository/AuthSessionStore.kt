@@ -438,7 +438,7 @@ internal class AuthSessionStore(
 
     private companion object {
         /** Waits between cold-start credential reads while the Keystore is unavailable: ~5 s in all. */
-        val CREDENTIAL_READ_RETRY_DELAYS = listOf(250.milliseconds, 1.seconds, 4.seconds)
+        val CREDENTIAL_READ_RETRY_DELAYS = [250.milliseconds, 1.seconds, 4.seconds]
 
         const val KEY_ACCESS_TOKEN = "access_token"
         const val KEY_REFRESH_TOKEN = "refresh_token"

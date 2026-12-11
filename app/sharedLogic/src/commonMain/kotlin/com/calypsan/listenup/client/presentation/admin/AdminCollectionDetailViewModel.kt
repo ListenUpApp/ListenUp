@@ -150,7 +150,7 @@ class AdminCollectionDetailViewModel internal constructor(
         lastHydratedIds = ids
         hydrationJob?.cancel()
         if (ids.isEmpty()) {
-            updateReady { it.copy(books = emptyList()) }
+            updateReady { it.copy(books = []) }
             return
         }
         hydrationJob =
@@ -244,7 +244,7 @@ class AdminCollectionDetailViewModel internal constructor(
             ready.copy(
                 showAddBooks = false,
                 bookQuery = "",
-                bookResults = emptyList(),
+                bookResults = [],
                 isSearchingBooks = false,
             )
         }
@@ -267,7 +267,7 @@ class AdminCollectionDetailViewModel internal constructor(
         updateReady { it.copy(bookQuery = query) }
         bookSearchJob?.cancel()
         if (query.isBlank() || query.length < MIN_SEARCH_QUERY_LENGTH) {
-            updateReady { it.copy(bookResults = emptyList(), isSearchingBooks = false) }
+            updateReady { it.copy(bookResults = [], isSearchingBooks = false) }
             return
         }
         bookSearchJob =
@@ -281,7 +281,7 @@ class AdminCollectionDetailViewModel internal constructor(
                 val hits =
                     try {
                         searchRepository
-                            .search(query = query, types = listOf(SearchHitType.BOOK), limit = BOOK_SEARCH_LIMIT)
+                            .search(query = query, types = [SearchHitType.BOOK], limit = BOOK_SEARCH_LIMIT)
                             .hits
                             .filter { it.id !in memberIds }
                     } catch (e: kotlin.coroutines.cancellation.CancellationException) {
@@ -291,7 +291,7 @@ class AdminCollectionDetailViewModel internal constructor(
                     ) {
                         logger.error { "Book search failed for '$query'" }
                         errorBus.emit(ErrorMapper.map(e))
-                        emptyList()
+                        []
                     }
                 updateReady { it.copy(bookResults = hits, isSearchingBooks = false) }
             }
@@ -441,18 +441,18 @@ sealed interface AdminCollectionDetailUiState {
         val editedName: String,
         val isSaving: Boolean = false,
         val saveSuccess: Boolean = false,
-        val books: List<CollectionBookItem> = emptyList(),
+        val books: List<CollectionBookItem> = [],
         val removingBookId: String? = null,
         val error: String? = null,
-        val shares: List<CollectionShareItem> = emptyList(),
+        val shares: List<CollectionShareItem> = [],
         val showAddMemberSheet: Boolean = false,
         val isSharing: Boolean = false,
         val removingShareUserId: String? = null,
         val isLoadingUsers: Boolean = false,
-        val availableUsers: List<AdminUserInfo> = emptyList(),
+        val availableUsers: List<AdminUserInfo> = [],
         val showAddBooks: Boolean = false,
         val bookQuery: String = "",
-        val bookResults: List<SearchHit> = emptyList(),
+        val bookResults: List<SearchHit> = [],
         val isSearchingBooks: Boolean = false,
     ) : AdminCollectionDetailUiState {
         /** True when [editedName] (trimmed) differs from the collection's canonical name. */

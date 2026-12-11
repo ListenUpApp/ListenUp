@@ -35,9 +35,9 @@ internal data class AudnexusBook(
     val seriesPrimary: AudnexusSeries? = null,
     /** Secondary series placement (a publisher collection), when present. */
     val seriesSecondary: AudnexusSeries? = null,
-    val genres: List<AudnexusGenre> = emptyList(),
-    val authors: List<AudnexusAuthor> = emptyList(),
-    val narrators: List<AudnexusNarrator> = emptyList(),
+    val genres: List<AudnexusGenre> = [],
+    val authors: List<AudnexusAuthor> = [],
+    val narrators: List<AudnexusNarrator> = [],
 )
 
 /** A series placement inside an [AudnexusBook]. */
@@ -84,7 +84,7 @@ internal data class AudnexusChapters(
     /** Whether the markers are catalog-verified rather than heuristic. */
     val isAccurate: Boolean = false,
     val runtimeLengthMs: Long = 0,
-    val chapters: List<AudnexusChapter> = emptyList(),
+    val chapters: List<AudnexusChapter> = [],
 )
 
 /** A single chapter marker inside [AudnexusChapters]. */

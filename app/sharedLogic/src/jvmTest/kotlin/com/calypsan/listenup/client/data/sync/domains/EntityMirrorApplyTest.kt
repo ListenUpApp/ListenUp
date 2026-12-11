@@ -119,7 +119,7 @@ class EntityMirrorApplyTest :
                 db.entityDao().upsert(entity("a", homeBookId = "b1"))
                 db.entityDao().upsert(entity("b", homeBookId = "b2"))
                 db.entityDao().upsert(entity("gone", homeBookId = "b1", deletedAt = 3))
-                db.entityDao().liveIdsTouchingBooks(listOf("b1"), listOf("b1")) shouldBe listOf("a")
+                db.entityDao().liveIdsTouchingBooks(["b1"], ["b1"]) shouldBe ["a"]
                 db.close()
             }
         }
@@ -143,7 +143,7 @@ class EntityMirrorApplyTest :
                 db.entityDao().upsert(entity("other-series", homeSeriesId = "s2"))
                 db.entityDao().upsert(entity("on-b2", homeBookId = "b2"))
 
-                db.entityDao().liveIdsTouchingBooks(listOf("b1"), listOf("b1")) shouldContainExactlyInAnyOrder listOf("in-series")
+                db.entityDao().liveIdsTouchingBooks(["b1"], ["b1"]) shouldContainExactlyInAnyOrder ["in-series"]
                 db.close()
             }
         }

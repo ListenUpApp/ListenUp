@@ -59,7 +59,7 @@ class UserPermissionsViewModelTest :
 
         fun TestScope.open(
             repo: AdminRepository,
-            flags: Set<String> = setOf("canEdit", "canCurateLibrary"),
+            flags: Set<String> = ["canEdit", "canCurateLibrary"],
         ): UserPermissionsViewModel {
             val viewModel = UserPermissionsViewModel("u1", repo, FakeInstanceRepository(flags), ErrorBus())
             backgroundScope.launch { viewModel.state.collect { } }
@@ -77,12 +77,12 @@ class UserPermissionsViewModelTest :
                 val ready = open(repo).ready()
                 ready.preset shouldBe PermissionPreset.CONTRIBUTOR
                 ready.presetsShown shouldBe true
-                ready.sections.map { it.group } shouldContainExactly listOf(PermissionGroup.LIBRARY)
+                ready.sections.map { it.group } shouldContainExactly [PermissionGroup.LIBRARY]
                 ready.sections
                     .single()
                     .rows
                     .map { it.permission } shouldContainExactly
-                    listOf(Permission.EDIT_METADATA, Permission.CURATE_LIBRARY)
+                    [Permission.EDIT_METADATA, Permission.CURATE_LIBRARY]
                 ready.changeCount shouldBe 0
             }
         }
@@ -159,11 +159,11 @@ class UserPermissionsViewModelTest :
                 val ready = viewModel.ready()
                 ready.preset shouldBe PermissionPreset.CONTRIBUTOR
                 ready.sections.map { it.group } shouldContainExactly
-                    listOf(PermissionGroup.LIBRARY, PermissionGroup.READING_ORDERS)
+                    [PermissionGroup.LIBRARY, PermissionGroup.READING_ORDERS]
                 ready.sections
                     .last()
                     .rows
-                    .map { it.permission } shouldContainExactly listOf(Permission.MAKE_READING_ORDERS)
+                    .map { it.permission } shouldContainExactly [Permission.MAKE_READING_ORDERS]
                 viewModel.setPermission(Permission.MAKE_READING_ORDERS, false)
                 advanceUntilIdle()
                 viewModel.ready().preset shouldBe PermissionPreset.CUSTOM
@@ -277,7 +277,7 @@ class UserPermissionsViewModelTest :
                 ready.sections
                     .single()
                     .rows
-                    .map { it.permission } shouldContainExactly listOf(Permission.EDIT_METADATA)
+                    .map { it.permission } shouldContainExactly [Permission.EDIT_METADATA]
             }
         }
 
@@ -299,12 +299,12 @@ class UserPermissionsViewModelTest :
                 val repo: AdminRepository = mock { everySuspend { getUser("u1") } returns AppResult.Success(member()) }
                 val ready = open(repo, flags = everyFlag).ready()
                 ready.sections.map { it.group } shouldContainExactly
-                    listOf(PermissionGroup.LIBRARY, PermissionGroup.STORY_WORLD, PermissionGroup.READING_ORDERS)
+                    [PermissionGroup.LIBRARY, PermissionGroup.STORY_WORLD, PermissionGroup.READING_ORDERS]
                 ready.sections
                     .single { it.group == PermissionGroup.STORY_WORLD }
                     .rows
                     .map { it.permission } shouldContainExactly
-                    listOf(Permission.CONTRIBUTE_STORY_WORLD, Permission.CURATE_STORY_WORLD)
+                    [Permission.CONTRIBUTE_STORY_WORLD, Permission.CURATE_STORY_WORLD]
                 ready.preset shouldBe PermissionPreset.CONTRIBUTOR
             }
         }

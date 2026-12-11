@@ -52,7 +52,7 @@ class Mp4ParserTest :
             require(result is AppResult.Success<EmbeddedAudioMetadata>)
             result.data.format shouldBe AudioFormat.Mp4
             result.data.tags.title shouldBe "The Way of Kings"
-            result.data.tags.authors shouldBe listOf("Brandon Sanderson")
+            result.data.tags.authors shouldBe ["Brandon Sanderson"]
             result.data.tags.custom["album"] shouldBe "The Stormlight Archive"
         }
 
@@ -98,11 +98,11 @@ class Mp4ParserTest :
                             meta { tag("©nam", "Book") }
                             chpl(
                                 chapters =
-                                    listOf(
+                                    [
                                         NeroChapter(startMs = 0, title = "Prologue"),
                                         NeroChapter(startMs = 30_000, title = "Chapter 1"),
                                         NeroChapter(startMs = 60_000, title = "Chapter 2"),
-                                    ),
+                                    ],
                             )
                         }
                         audioTrack()
@@ -192,7 +192,7 @@ class Mp4ParserTest :
                 }
             val result = runBlocking { parser.parse(byteSource(bytes)) }
             require(result is AppResult.Success<EmbeddedAudioMetadata>)
-            result.data.tags.narrators shouldBe listOf("Kate Reading")
+            result.data.tags.narrators shouldBe ["Kate Reading"]
             result.data.tags.asin shouldBe "B00ABCDEF1"
         }
 
@@ -208,10 +208,10 @@ class Mp4ParserTest :
                             trackId = 2,
                             timescale = 1000,
                             chapters =
-                                listOf(
+                                [
                                     TextTrackChapter(startMs = 0, title = "Prologue"),
                                     TextTrackChapter(startMs = 30_000, title = "Chapter 1"),
-                                ),
+                                ],
                         )
                     }
                 }
@@ -235,10 +235,10 @@ class Mp4ParserTest :
                             meta { tag("©nam", "Book") }
                             chpl(
                                 chapters =
-                                    listOf(
+                                    [
                                         NeroChapter(startMs = 0, title = "Nero-A"),
                                         NeroChapter(startMs = 45_000, title = "Nero-B"),
-                                    ),
+                                    ],
                             )
                         }
                         audioTrack(trackId = 1, chapterTrackRef = 2)
@@ -246,17 +246,17 @@ class Mp4ParserTest :
                             trackId = 2,
                             timescale = 1000,
                             chapters =
-                                listOf(
+                                [
                                     TextTrackChapter(startMs = 0, title = "Apple-A"),
                                     TextTrackChapter(startMs = 30_000, title = "Apple-B"),
-                                ),
+                                ],
                         )
                     }
                 }
             val result = runBlocking { parser.parse(byteSource(bytes)) }
             require(result is AppResult.Success<EmbeddedAudioMetadata>)
             result.data.chaptersSource shouldBe ChapterSource.Mp4Chpl
-            result.data.chapters.map { it.title } shouldBe listOf("Nero-A", "Nero-B")
+            result.data.chapters.map { it.title } shouldBe ["Nero-A", "Nero-B"]
         }
 
         test("parse returns Success with empty chapters when neither source present") {
@@ -287,8 +287,8 @@ class Mp4ParserTest :
             val result = runBlocking { parser.parse(byteSource(bytes)) }
             require(result is AppResult.Success<EmbeddedAudioMetadata>)
             result.data.tags.title shouldBe null
-            result.data.tags.authors shouldBe emptyList()
-            result.data.chapters shouldBe emptyList()
+            result.data.tags.authors shouldBe []
+            result.data.chapters shouldBe []
             result.data.artwork shouldBe null
         }
 
@@ -395,7 +395,7 @@ class Mp4ParserTest :
                 }
             val result = runBlocking { parser.parse(byteSource(bytes)) }
             require(result is AppResult.Success<EmbeddedAudioMetadata>)
-            result.data.tags.series shouldBe listOf(SeriesEntry("Cosmere", "3"), SeriesEntry("Stormlight", "4"))
+            result.data.tags.series shouldBe [SeriesEntry("Cosmere", "3"), SeriesEntry("Stormlight", "4")]
         }
 
         test("©grp grouping is used as series when no dedicated series tag") {
@@ -415,7 +415,7 @@ class Mp4ParserTest :
                 }
             val result = runBlocking { parser.parse(byteSource(bytes)) }
             require(result is AppResult.Success<EmbeddedAudioMetadata>)
-            result.data.tags.series shouldBe listOf(SeriesEntry("Wheel of Time", "3"))
+            result.data.tags.series shouldBe [SeriesEntry("Wheel of Time", "3")]
         }
 
         test("a dedicated ©mvn series tag wins over ©grp grouping") {
@@ -437,7 +437,7 @@ class Mp4ParserTest :
                 }
             val result = runBlocking { parser.parse(byteSource(bytes)) }
             require(result is AppResult.Success<EmbeddedAudioMetadata>)
-            result.data.tags.series shouldBe listOf(SeriesEntry("Real Series", "2"))
+            result.data.tags.series shouldBe [SeriesEntry("Real Series", "2")]
         }
 
         test("parse populates audioStream for an ac-4 (Atmos) track") {
@@ -522,7 +522,7 @@ class Mp4ParserTest :
                 }
             val result = runBlocking { parser.parse(byteSource(bytes)) }
             require(result is AppResult.Success<EmbeddedAudioMetadata>)
-            result.data.tags.series shouldBe listOf(SeriesEntry("Welcome to Night Vale", null))
+            result.data.tags.series shouldBe [SeriesEntry("Welcome to Night Vale", null)]
         }
 
         test("parse maps a freeform show name and episode_id to a series with part") {
@@ -543,7 +543,7 @@ class Mp4ParserTest :
                 }
             val result = runBlocking { parser.parse(byteSource(bytes)) }
             require(result is AppResult.Success<EmbeddedAudioMetadata>)
-            result.data.tags.series shouldBe listOf(SeriesEntry("The Sandman", "2"))
+            result.data.tags.series shouldBe [SeriesEntry("The Sandman", "2")]
         }
     })
 

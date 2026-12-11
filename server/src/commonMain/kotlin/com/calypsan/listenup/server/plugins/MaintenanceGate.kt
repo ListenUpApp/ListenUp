@@ -17,7 +17,7 @@ import io.ktor.server.response.respondText
  * so that the progress stream (`observeProgress`) and the restore call itself continue
  * to function while the gate is raised.
  */
-private val ALLOW_DURING_RESTORE = listOf("/api/rpc")
+private val ALLOW_DURING_RESTORE = ["/api/rpc"]
 
 /**
  * Installs a pipeline interceptor that returns HTTP 503 with a typed

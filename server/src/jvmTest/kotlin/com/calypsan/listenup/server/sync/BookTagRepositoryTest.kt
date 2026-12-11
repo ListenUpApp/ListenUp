@@ -332,11 +332,11 @@ class BookTagRepositoryTest :
                     bookTagRepo.softDelete("book1", "folder")
 
                     // Re-add revives only junctions tombstoned at/after the folder-removal floor.
-                    val revived = bookTagRepo.reviveAllForBooks(listOf("book1"), cascadeFloor = folderRemovedAt)
+                    val revived = bookTagRepo.reviveAllForBooks(["book1"], cascadeFloor = folderRemovedAt)
                     revived shouldBe 1
 
                     // The folder-removal tag is live again; the manually-removed tag stays dead.
-                    bookTagRepo.findAllForBook("book1").map { it.tagId } shouldBe listOf("folder")
+                    bookTagRepo.findAllForBook("book1").map { it.tagId } shouldBe ["folder"]
                 }
             }
         }

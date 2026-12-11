@@ -32,7 +32,7 @@ class GenreDaoBookCountLivenessTest :
                     seedBook(bookDao, "A")
                     seedGenre(genreDao, id = "g-scifi", name = "scifi", path = "/scifi")
                     genreDao.insertAllBookGenres(
-                        listOf(BookGenreCrossRef(bookId = BookId("A"), genreId = "g-scifi")),
+                        [BookGenreCrossRef(bookId = BookId("A"), genreId = "g-scifi")],
                     )
 
                     genreDao
@@ -67,10 +67,10 @@ class GenreDaoBookCountLivenessTest :
                     seedBook(bookDao, "B")
                     seedGenre(genreDao, id = "g-scifi", name = "scifi", path = "/scifi")
                     genreDao.insertAllBookGenres(
-                        listOf(
+                        [
                             BookGenreCrossRef(bookId = BookId("A"), genreId = "g-scifi"),
                             BookGenreCrossRef(bookId = BookId("B"), genreId = "g-scifi"),
-                        ),
+                        ],
                     )
 
                     bookDao.softDelete(id = BookId("B"), deletedAt = 2L, revision = 2L)

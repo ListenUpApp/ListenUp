@@ -39,13 +39,13 @@ class ListeningNowRowTest :
 
         test("a live row offers the book, the person and add to a shelf, like a book row") {
             listeningNowRowActions(listener(), canShelve = true) shouldBe
-                listOf(
+                [
                     ActivityRowAction.OpenBook("red-rising"),
                     ActivityRowAction.OpenProfile("kyle"),
                     ActivityRowAction.AddToShelf("red-rising"),
-                )
+                ]
             listeningNowRowActions(listener(), canShelve = false) shouldBe
-                listOf(ActivityRowAction.OpenBook("red-rising"), ActivityRowAction.OpenProfile("kyle"))
+                [ActivityRowAction.OpenBook("red-rising"), ActivityRowAction.OpenProfile("kyle")]
         }
 
         test("one live row per person: its identity is the person") {

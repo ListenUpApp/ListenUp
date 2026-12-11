@@ -78,7 +78,7 @@ class ClientSyncModuleVerifyTest :
         test("clientSyncModule wires up against its declared external dependencies") {
             clientSyncModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         ListenUpDatabase::class,
                         TransactionRunner::class,
                         ApiClientFactory::class,
@@ -104,7 +104,7 @@ class ClientSyncModuleVerifyTest :
                         MirroredDomain::class,
                         com.calypsan.listenup.client.data.remote.RpcAuthRecovery::class,
                         PushRegistrar::class,
-                    ) + RPC_CHANNEL_INLINE_ARGUMENTS,
+                    ] + RPC_CHANNEL_INLINE_ARGUMENTS,
             )
         }
     })

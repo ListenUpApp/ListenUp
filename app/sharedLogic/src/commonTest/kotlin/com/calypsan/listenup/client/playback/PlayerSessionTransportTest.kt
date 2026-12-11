@@ -48,7 +48,7 @@ class PlayerSessionTransportTest :
                     runCurrent()
                     rig.session.playPause()
                     runCurrent()
-                    rig.engine.loads shouldContainExactly listOf(BookId("b1") to PlaybackStart.Resume)
+                    rig.engine.loads shouldContainExactly [BookId("b1") to PlaybackStart.Resume]
                     rig.loaded.phase shouldBe PlayerPhase.Playing
                 } finally {
                     rig.close()
@@ -67,11 +67,11 @@ class PlayerSessionTransportTest :
                     rig.session.skipBack()
                     runCurrent()
                     rig.session.positionMs.value shouldBe 32_000
-                    rig.engine.loads shouldBe emptyList()
+                    rig.engine.loads shouldBe []
                     rig.session.playPause()
                     runCurrent()
                     rig.engine.loads shouldContainExactly
-                        listOf(BookId("b1") to PlaybackStart.Moved(listOf(PlaybackMove.Skip(-10_000))))
+                        [BookId("b1") to PlaybackStart.Moved([PlaybackMove.Skip(-10_000)])]
                     rig.session.positionMs.value shouldBe 32_000
                 } finally {
                     rig.close()
@@ -96,7 +96,7 @@ class PlayerSessionTransportTest :
                     runCurrent()
                     rig.engine.loads
                         .single()
-                        .second shouldBe PlaybackStart.Moved(listOf(PlaybackMove.Skip(-10_000)))
+                        .second shouldBe PlaybackStart.Moved([PlaybackMove.Skip(-10_000)])
                     rig.session.positionMs.value shouldBe 5 * hour - 10_000
                 } finally {
                     rig.close()
@@ -122,7 +122,7 @@ class PlayerSessionTransportTest :
                     rig.engine.loads
                         .last()
                         .second shouldBe
-                        PlaybackStart.Moved(listOf(PlaybackMove.NextChapter, PlaybackMove.PreviousChapter))
+                        PlaybackStart.Moved([PlaybackMove.NextChapter, PlaybackMove.PreviousChapter])
                 } finally {
                     rig.close()
                 }
@@ -270,7 +270,7 @@ class PlayerSessionTransportTest :
             runTest {
                 val rig = PlayerSessionRig(this)
                 try {
-                    rig.withBook("b1", chapters = emptyList(), durationMs = 1_000_000)
+                    rig.withBook("b1", chapters = [], durationMs = 1_000_000)
                     runCurrent()
                     rig.session.playBook(BookId("b1"), null)
                     runCurrent()
@@ -321,7 +321,7 @@ class PlayerSessionTransportTest :
             runTest {
                 val rig = PlayerSessionRig(this)
                 try {
-                    rig.withBook("b1", chapters = emptyList())
+                    rig.withBook("b1", chapters = [])
                     runCurrent()
                     rig.session.playBook(BookId("b1"), null)
                     runCurrent()
@@ -379,7 +379,7 @@ class PlayerSessionTransportTest :
                     rig.session.playPause()
                     runCurrent()
                     rig.session.playPause()
-                    rig.engine.calls.takeLast(2) shouldContainExactly listOf("clearError", "play")
+                    rig.engine.calls.takeLast(2) shouldContainExactly ["clearError", "play"]
                 } finally {
                     rig.close()
                 }

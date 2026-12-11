@@ -140,7 +140,7 @@ class DownloadWorkerLogicTest :
                 PreparedPlayback(
                     bookId = bookId,
                     audioFiles =
-                        listOf(
+                        [
                             PreparedAudioFile(
                                 fileId = audioFileId,
                                 index = 0,
@@ -149,7 +149,7 @@ class DownloadWorkerLogicTest :
                                 durationMs = 1000L,
                                 sizeBytes = 1000L,
                             ),
-                        ),
+                        ],
                     resumePosition = null,
                 ),
             ),
@@ -178,7 +178,7 @@ class DownloadWorkerLogicTest :
             runTest {
                 val tmpRoot = tempDir()
                 try {
-                    val fakeRepo = FakeDownloadRepository(initial = listOf(entity("file-1", totalBytes = 1000L)))
+                    val fakeRepo = FakeDownloadRepository(initial = [entity("file-1", totalBytes = 1000L)])
                     val binaryEngine =
                         MockEngine { _ ->
                             respond(
@@ -217,7 +217,7 @@ class DownloadWorkerLogicTest :
             runTest {
                 val tmpRoot = tempDir()
                 try {
-                    val fakeRepo = FakeDownloadRepository(initial = listOf(entity("file-1", totalBytes = 1000L)))
+                    val fakeRepo = FakeDownloadRepository(initial = [entity("file-1", totalBytes = 1000L)])
                     val fileManager = fileManagerFor(tmpRoot)
 
                     // Pre-write 400 bytes to the temp path so startByte = 400
@@ -265,7 +265,7 @@ class DownloadWorkerLogicTest :
             runTest {
                 val tmpRoot = tempDir()
                 try {
-                    val fakeRepo = FakeDownloadRepository(initial = listOf(entity("file-1", totalBytes = 1000L)))
+                    val fakeRepo = FakeDownloadRepository(initial = [entity("file-1", totalBytes = 1000L)])
                     var attemptCount = 0
 
                     val authEngine =
@@ -324,7 +324,7 @@ class DownloadWorkerLogicTest :
             runTest {
                 val tmpRoot = tempDir()
                 try {
-                    val fakeRepo = FakeDownloadRepository(initial = listOf(entity("file-1")))
+                    val fakeRepo = FakeDownloadRepository(initial = [entity("file-1")])
                     val authEngine =
                         MockEngine { _ ->
                             respond(
@@ -370,7 +370,7 @@ class DownloadWorkerLogicTest :
             runTest {
                 val tmpRoot = tempDir()
                 try {
-                    val fakeRepo = FakeDownloadRepository(initial = listOf(entity("file-1", totalBytes = 1000L)))
+                    val fakeRepo = FakeDownloadRepository(initial = [entity("file-1", totalBytes = 1000L)])
                     var attemptCount = 0
 
                     val retryEngine =
@@ -414,7 +414,7 @@ class DownloadWorkerLogicTest :
             runTest {
                 val tmpRoot = tempDir()
                 try {
-                    val fakeRepo = FakeDownloadRepository(initial = listOf(entity("file-1")))
+                    val fakeRepo = FakeDownloadRepository(initial = [entity("file-1")])
                     var attemptCount = 0
 
                     val retryEngine =
@@ -455,7 +455,7 @@ class DownloadWorkerLogicTest :
             runTest {
                 val tmpRoot = tempDir()
                 try {
-                    val fakeRepo = FakeDownloadRepository(initial = listOf(entity("file-1")))
+                    val fakeRepo = FakeDownloadRepository(initial = [entity("file-1")])
                     // Server claims 1000 bytes but only sends 200 → size mismatch IOException
                     val dropEngine =
                         MockEngine { _ ->
@@ -464,8 +464,8 @@ class DownloadWorkerLogicTest :
                                 status = HttpStatusCode.OK,
                                 headers =
                                     headersOf(
-                                        HttpHeaders.ContentLength to listOf("1000"),
-                                        HttpHeaders.ContentType to listOf(ContentType.Application.OctetStream.toString()),
+                                        HttpHeaders.ContentLength to ["1000"],
+                                        HttpHeaders.ContentType to [ContentType.Application.OctetStream.toString()],
                                     ),
                             )
                         }
@@ -505,7 +505,7 @@ class DownloadWorkerLogicTest :
             runTest {
                 val tmpRoot = tempDir()
                 try {
-                    val fakeRepo = FakeDownloadRepository(initial = listOf(entity("file-1", totalBytes = 1000L)))
+                    val fakeRepo = FakeDownloadRepository(initial = [entity("file-1", totalBytes = 1000L)])
                     val binaryEngine =
                         MockEngine { _ ->
                             respond(
@@ -552,7 +552,7 @@ class DownloadWorkerLogicTest :
             runTest {
                 val tmpRoot = tempDir()
                 try {
-                    val fakeRepo = FakeDownloadRepository(initial = listOf(entity("file-1")))
+                    val fakeRepo = FakeDownloadRepository(initial = [entity("file-1")])
                     val binaryEngine =
                         MockEngine { _ ->
                             respond(
@@ -600,7 +600,7 @@ class DownloadWorkerLogicTest :
                     var progressCallCount = 0
                     val trackingRepo =
                         object : FakeDownloadRepository(
-                            initial = listOf(entity("file-1", totalBytes = bodySize.toLong())),
+                            initial = [entity("file-1", totalBytes = bodySize.toLong())],
                         ) {
                             override suspend fun updateProgress(
                                 audioFileId: String,
@@ -654,7 +654,7 @@ class DownloadWorkerLogicTest :
             runTest {
                 val tmpRoot = tempDir()
                 try {
-                    val fakeRepo = FakeDownloadRepository(initial = listOf(entity("file-1", totalBytes = 1000L)))
+                    val fakeRepo = FakeDownloadRepository(initial = [entity("file-1", totalBytes = 1000L)])
                     val failingRpcFactory =
                         FakePlaybackPrepareRepository(
                             AppResult.Failure(
@@ -697,7 +697,7 @@ class DownloadWorkerLogicTest :
             runTest {
                 val tmpRoot = tempDir()
                 try {
-                    val fakeRepo = FakeDownloadRepository(initial = listOf(entity("file-1", totalBytes = 1000L)))
+                    val fakeRepo = FakeDownloadRepository(initial = [entity("file-1", totalBytes = 1000L)])
                     val signedPath = "/api/v1/audio/book-1/file-1"
                     val signedQuery = "u=&exp=123&sig=abc"
                     val rpcFactory = readyRpcFactory(streamUrl = "$signedPath?$signedQuery")
@@ -751,7 +751,7 @@ class DownloadWorkerLogicTest :
             runTest {
                 val tmpRoot = tempDir()
                 try {
-                    val fakeRepo = FakeDownloadRepository(initial = listOf(entity("file-1")))
+                    val fakeRepo = FakeDownloadRepository(initial = [entity("file-1")])
                     val binaryEngine =
                         MockEngine { _ ->
                             respond(

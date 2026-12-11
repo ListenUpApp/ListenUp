@@ -51,7 +51,7 @@ class PlayerTopBarTest {
     private var collapses = 0
 
     private var source by mutableStateOf<AudioSource>(AudioSource.StreamingTranscoded)
-    private var authors by mutableStateOf(listOf(PlayerContributor("a1", "Brandon Sanderson", 14)))
+    private var authors by mutableStateOf([PlayerContributor("a1", "Brandon Sanderson", 14)])
 
     private fun bar(
         wide: Boolean = false,
@@ -63,7 +63,7 @@ class PlayerTopBarTest {
                     state =
                         loadedPlayerState(
                             source = source,
-                            series = listOf(PlayerSeriesRef("s1", "The Stormlight Archive", "1")),
+                            series = [PlayerSeriesRef("s1", "The Stormlight Archive", "1")],
                             firstPdfDocId = "doc-1",
                             boostDb = 6f,
                             authors = authors,
@@ -90,11 +90,11 @@ class PlayerTopBarTest {
     @Test
     fun `Downloaded, Streaming and downloaded-offline say nothing, from a polite live region that is already there`() {
         bar()
-        listOf(AudioSource.Downloaded, AudioSource.Streaming, AudioSource.DownloadedOffline).forEach { quiet ->
+        [AudioSource.Downloaded, AudioSource.Streaming, AudioSource.DownloadedOffline].forEach { quiet ->
             source = quiet
             composeRule.waitForIdle()
             statusNodes().size shouldBe 1
-            statusWords() shouldBe emptyList()
+            statusWords() shouldBe []
         }
         composeRule.onNodeWithContentDescription("Collapse player").assertExists()
         composeRule.onNodeWithContentDescription("More options").assertExists()
@@ -106,12 +106,12 @@ class PlayerTopBarTest {
         bar()
         val region = statusNodes().single()
         region.config[SemanticsProperties.LiveRegion] shouldBe LiveRegionMode.Polite
-        statusWords() shouldBe emptyList()
+        statusWords() shouldBe []
 
         source = AudioSource.Offline
         composeRule.waitForIdle()
         statusNodes().single().id shouldBe region.id
-        statusWords() shouldBe listOf("Offline")
+        statusWords() shouldBe ["Offline"]
     }
 
     @Test
@@ -131,7 +131,7 @@ class PlayerTopBarTest {
     fun `casting shows no chip`() {
         source = AudioSource.Casting("Living Room")
         bar(castSlot = { CastConnectedButton(deviceName = "Living Room", onOpenRoutes = {}) })
-        statusWords() shouldBe emptyList()
+        statusWords() shouldBe []
         composeRule.onNodeWithText("Playing on Living Room").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Cast. Playing on Living Room. Change output").assertExists()
     }
@@ -173,16 +173,16 @@ class PlayerTopBarTest {
         composeRule.onNodeWithText("Volume boost · +6 dB").assertExists()
         composeRule.onNodeWithText("Go to narrator").assertDoesNotExist()
         composeRule.onNodeWithText("Go to author").performClick()
-        picked shouldBe listOf(PlayerMenuItem.GoToAuthor("a1"))
+        picked shouldBe [PlayerMenuItem.GoToAuthor("a1")]
     }
 
     @Test
     fun `with several authors, Go to author… opens the author picker`() {
-        authors = listOf(PlayerContributor("a1", "Brandon Sanderson", 14), PlayerContributor("a2", "Dan Wells", 6))
+        authors = [PlayerContributor("a1", "Brandon Sanderson", 14), PlayerContributor("a2", "Dan Wells", 6)]
         bar()
         composeRule.onNodeWithContentDescription("More options").performClick()
         composeRule.onNodeWithText("Go to author…").performClick()
-        picked shouldBe listOf(PlayerMenuItem.ChooseAuthor)
+        picked shouldBe [PlayerMenuItem.ChooseAuthor]
     }
 
     @Test

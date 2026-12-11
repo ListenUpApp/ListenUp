@@ -150,7 +150,7 @@ class MulticastMdnsResponderTest :
             // The user's failing host had docker0 (172.17.0.1) + tailscale0 (100.x) advertised
             // alongside the real LAN — both unroutable from a LAN client. These must be excluded.
             val virtual =
-                listOf(
+                [
                     "docker0",
                     "veth1a2b",
                     "virbr0",
@@ -162,12 +162,12 @@ class MulticastMdnsResponderTest :
                     "tap0",
                     "utun3",
                     "wg0",
-                )
-            virtual.filterNot(::isVirtualInterfaceName) shouldBe emptyList()
+                ]
+            virtual.filterNot(::isVirtualInterfaceName) shouldBe []
 
             // Real LAN interfaces — including a Linux host whose LAN is itself a bridge — stay in.
-            val real = listOf("eth0", "enp8s0", "wlan0", "en0", "br0", "br-lan", "bond0")
-            real.filter(::isVirtualInterfaceName) shouldBe emptyList()
+            val real = ["eth0", "enp8s0", "wlan0", "en0", "br0", "br-lan", "bond0"]
+            real.filter(::isVirtualInterfaceName) shouldBe []
         }
 
         test("start resolves the host label from hostLabelProvider so the A record dodges the OS hostname") {

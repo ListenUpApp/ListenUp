@@ -104,7 +104,7 @@ internal fun AudnexusChapter.toChapterMeta(): ChapterMeta =
 
 /** Selects the single Audnexus cover: its [AudnexusBook.image], keyed by ASIN. Empty when absent. */
 internal fun AudnexusBook.toCoverMetas(): List<CoverMeta> =
-    image?.takeIf { it.isNotBlank() }?.let { listOf(CoverMeta(url = it, sourceKey = asin)) }.orEmpty()
+    image?.takeIf { it.isNotBlank() }?.let { [CoverMeta(url = it, sourceKey = asin)] }.orEmpty()
 
 /**
  * Maps an Audnexus book's primary + secondary series placements to neutral [SeriesMeta]s, in that

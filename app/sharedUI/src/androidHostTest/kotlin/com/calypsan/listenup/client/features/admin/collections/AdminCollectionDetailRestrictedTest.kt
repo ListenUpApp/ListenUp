@@ -74,7 +74,7 @@ class AdminCollectionDetailRestrictedTest {
                         isOwner = true,
                     ),
                 editedName = "Kids",
-                books = listOf(book("restricted"), book("open")),
+                books = [book("restricted"), book("open")],
             )
     }
 }

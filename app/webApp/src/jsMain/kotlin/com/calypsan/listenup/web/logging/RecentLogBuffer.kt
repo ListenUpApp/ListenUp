@@ -110,7 +110,7 @@ internal class RecentLogBuffer(
             store.read()?.let { stored -> Json.decodeFromString(lineListSerializer, stored) }.orEmpty()
         } catch (_: Throwable) {
             // Unreadable — blocked storage, or a value from some other build. Start afresh.
-            emptyList()
+            []
         }
 
     private companion object {

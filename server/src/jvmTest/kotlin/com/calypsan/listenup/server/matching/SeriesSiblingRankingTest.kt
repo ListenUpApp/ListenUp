@@ -17,7 +17,7 @@ private val SUBJECT =
     yourCopyOfPhm().copy(
         title = WAY_OF_KINGS,
         primaryAuthor = "Brandon Sanderson",
-        narrators = listOf("Michael Kramer"),
+        narrators = ["Michael Kramer"],
         durationMs = 45 * HOURS_TO_MINUTES * MINUTE_MS,
         chapterCount = null,
         year = null,
@@ -31,20 +31,20 @@ private fun hit(
     title: String,
     hours: Long,
 ) = MergedHits(
-    listOf(
+    [
         SourcedHit(
             MetadataProviderId.AUDIBLE,
             FoundBook(
                 key = key,
                 title = title,
-                authors = listOf("Brandon Sanderson"),
-                narrators = listOf("Michael Kramer"),
+                authors = ["Brandon Sanderson"],
+                narrators = ["Michael Kramer"],
                 durationMs = hours * HOURS_TO_MINUTES * MINUTE_MS,
                 asin = key,
                 region = "us",
             ),
         ),
-    ),
+    ],
 )
 
 private fun rank(vararg groups: MergedHits) = CandidateRanker.rank(SUBJECT, "us", groups.toList())
@@ -103,8 +103,8 @@ class SeriesSiblingRankingTest :
                 candidate.key.refs
                     .single()
                     .id
-            } shouldBe listOf("B1", "B2", "B3")
-            ranked.map { it.isBest } shouldBe listOf(true, false, false)
-            ranked.map { it.tier } shouldBe listOf(MatchTier.STRONG, MatchTier.STRONG, MatchTier.MAYBE)
+            } shouldBe ["B1", "B2", "B3"]
+            ranked.map { it.isBest } shouldBe [true, false, false]
+            ranked.map { it.tier } shouldBe [MatchTier.STRONG, MatchTier.STRONG, MatchTier.MAYBE]
         }
     })

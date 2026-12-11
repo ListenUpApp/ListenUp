@@ -425,8 +425,8 @@ class StatsRecorder(
     }
 
     private companion object {
-        private val STREAK_MILESTONES = listOf(7, 14, 30, 60, 100, 365)
-        private val LISTENING_MILESTONES = listOf(10, 50, 100, 250, 500, 1000)
+        private val STREAK_MILESTONES = [7, 14, 30, 60, 100, 365]
+        private val LISTENING_MILESTONES = [10, 50, 100, 250, 500, 1000]
     }
 
     /** A zero-valued `user_stats` payload for a user with no prior row — moved from [UserStatsUpdater]. */

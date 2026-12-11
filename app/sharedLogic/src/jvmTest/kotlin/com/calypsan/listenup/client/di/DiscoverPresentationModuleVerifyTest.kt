@@ -73,7 +73,7 @@ class DiscoverPresentationModuleVerifyTest :
         test("discoverPresentationModule wires up against its declared external dependencies") {
             discoverPresentationModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         HomeRepository::class,
                         UserRepository::class,
                         ShelfRepository::class,
@@ -95,7 +95,7 @@ class DiscoverPresentationModuleVerifyTest :
                         BookRatingRepository::class,
                         NetworkMonitor::class,
                         Function1::class,
-                    ),
+                    ],
             )
         }
 
@@ -107,10 +107,10 @@ class DiscoverPresentationModuleVerifyTest :
                         discoverPresentationModule,
                         module {
                             single<ActivityRepository> {
-                                mock { every { observeRecent(any()) } returns flowOf(emptyList()) }
+                                mock { every { observeRecent(any()) } returns flowOf([]) }
                             }
                             single<ActiveSessionRepository> {
-                                mock { every { observeListeningNow(any()) } returns flowOf(emptyList()) }
+                                mock { every { observeListeningNow(any()) } returns flowOf([]) }
                             }
                             single<SyncRepository> { mock(MockMode.autoUnit) }
                             single<AuthSession> { FakeAuthSession() }

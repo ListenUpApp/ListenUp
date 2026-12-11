@@ -38,11 +38,11 @@ class NotificationUserScopingTest :
                     repo.upsert(notificationPayload("n-b1"), userId = "uB").shouldSucceed()
 
                     val aPage = repo.pullSince("uA", cursor = 0L, limit = 100, extraWhere = null)
-                    aPage.items.map { it.id } shouldContainExactlyInAnyOrder listOf("n-a1", "n-a2")
+                    aPage.items.map { it.id } shouldContainExactlyInAnyOrder ["n-a1", "n-a2"]
                     aPage.items.map { it.id } shouldNotContain "n-b1"
 
                     val bPage = repo.pullSince("uB", cursor = 0L, limit = 100, extraWhere = null)
-                    bPage.items.map { it.id } shouldContainExactlyInAnyOrder listOf("n-b1")
+                    bPage.items.map { it.id } shouldContainExactlyInAnyOrder ["n-b1"]
                 }
             }
         }
@@ -115,7 +115,7 @@ class NotificationUserScopingTest :
                         repo.pullByIds(
                             userId = "uA",
                             matchColumn = "id",
-                            matchValues = listOf("n-b1", "n-a1"),
+                            matchValues = ["n-b1", "n-a1"],
                             extraWhere = null,
                         )
                     page.items.shouldBeEmpty()

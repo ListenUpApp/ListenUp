@@ -39,7 +39,7 @@ internal fun collection(
     )
 
 internal fun readyCollections(
-    collections: List<Collection> = listOf(collection()),
+    collections: List<Collection> = [collection()],
     isCreating: Boolean = false,
     deletingCollectionId: String? = null,
     error: String? = null,
@@ -113,7 +113,7 @@ class CollectionsPageTest :
         }
 
         test("a collection shows its name and how many books are in it") {
-            val host = page(readyCollections(listOf(collection(name = "Bedtime", bookCount = 4))))
+            val host = page(readyCollections([collection(name = "Bedtime", bookCount = 4)]))
 
             host.querySelector(".coll-name")?.textContent shouldBe "Bedtime"
             host.querySelector(".coll-books")?.textContent shouldBe "4 books"
@@ -130,32 +130,32 @@ class CollectionsPageTest :
         }
 
         test("one book is one book") {
-            val host = page(readyCollections(listOf(collection(bookCount = 1))))
+            val host = page(readyCollections([collection(bookCount = 1)]))
 
             host.querySelector(".coll-books")?.textContent shouldBe "1 book"
         }
 
         test("opening a collection reports which one") {
             val opened = mutableListOf<String>()
-            val host = page(readyCollections(listOf(collection(id = "c7"))), onOpenCollection = { opened += it })
+            val host = page(readyCollections([collection(id = "c7")]), onOpenCollection = { opened += it })
 
             (host.querySelector(".coll-open") as HTMLElement).click()
             awaitFrame()
 
-            opened shouldContainExactly listOf("c7")
+            opened shouldContainExactly ["c7"]
         }
 
         // ⛔ The server refuses to delete its own collections. A padlock says a person decided
         // this; a missing button says the page failed to render.
         test("a system collection is locked rather than deletable") {
-            val host = page(readyCollections(listOf(collection(name = "All books", isSystem = true))))
+            val host = page(readyCollections([collection(name = "All books", isSystem = true)]))
 
             host.querySelector(".coll-lock").shouldNotBeNull()
             labelled(host, "Delete All books").shouldBeNull()
         }
 
         test("an ordinary collection offers a delete") {
-            val host = page(readyCollections(listOf(collection(name = "Bedtime"))))
+            val host = page(readyCollections([collection(name = "Bedtime")]))
 
             host.querySelector(".coll-lock").shouldBeNull()
             labelled(host, "Delete Bedtime").shouldNotBeNull()
@@ -163,7 +163,7 @@ class CollectionsPageTest :
 
         test("deleting asks first, and says the books survive") {
             var deleted = 0
-            val host = page(readyCollections(listOf(collection(name = "Bedtime"))), onDelete = { deleted++ })
+            val host = page(readyCollections([collection(name = "Bedtime")]), onDelete = { deleted++ })
 
             labelled(host, "Delete Bedtime").shouldNotBeNull().click()
             awaitFrame()
@@ -176,14 +176,14 @@ class CollectionsPageTest :
 
         test("confirming deletes the collection that was asked about") {
             val deleted = mutableListOf<String>()
-            val host = page(readyCollections(listOf(collection(id = "c7"))), onDelete = { deleted += it })
+            val host = page(readyCollections([collection(id = "c7")]), onDelete = { deleted += it })
 
             labelled(host, "Delete Bedtime").shouldNotBeNull().click()
             awaitFrame()
             dialogButton(host, "Delete").shouldNotBeNull().click()
             awaitFrame()
 
-            deleted shouldContainExactly listOf("c7")
+            deleted shouldContainExactly ["c7"]
         }
 
         test("cancelling deletes nothing") {
@@ -195,7 +195,7 @@ class CollectionsPageTest :
             dialogButton(host, "Cancel").shouldNotBeNull().click()
             awaitFrame()
 
-            deleted shouldContainExactly emptyList()
+            deleted shouldContainExactly []
         }
 
         test("creating reports the name") {
@@ -211,7 +211,7 @@ class CollectionsPageTest :
             dialogButton(host, "Create").shouldNotBeNull().click()
             awaitFrame()
 
-            created shouldContainExactly listOf("Long drives")
+            created shouldContainExactly ["Long drives"]
         }
 
         test("a create in flight says so and cannot be started again") {
@@ -223,7 +223,7 @@ class CollectionsPageTest :
         }
 
         test("a delete in flight disables that row's button") {
-            val host = page(readyCollections(listOf(collection(id = "c7")), deletingCollectionId = "c7"))
+            val host = page(readyCollections([collection(id = "c7")], deletingCollectionId = "c7"))
 
             labelled(host, "Delete Bedtime").shouldNotBeNull().hasAttribute("disabled") shouldBe true
         }
@@ -240,7 +240,7 @@ class CollectionsPageTest :
         }
 
         test("an empty list says what a collection is for") {
-            val host = page(readyCollections(collections = emptyList()))
+            val host = page(readyCollections(collections = []))
 
             host.querySelector(".empty")?.textContent.orEmpty() shouldContain "group of books"
         }
@@ -261,7 +261,7 @@ class CollectionsPageTest :
 
         test("the breadcrumb names the page under Admin and leads back to it") {
             var back = 0
-            val host = page(readyCollections(listOf(collection())), onOpenAdmin = { back++ })
+            val host = page(readyCollections([collection()]), onOpenAdmin = { back++ })
 
             host
                 .querySelector(".crumb")

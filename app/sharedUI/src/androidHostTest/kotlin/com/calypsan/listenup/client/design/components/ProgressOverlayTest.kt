@@ -54,7 +54,7 @@ class ProgressOverlayTest {
         }
 
         val pill = composeRule.onNodeWithTag(PILL).boundsInRoot()
-        listOf("42%", "5m").forEach { text ->
+        ["42%", "5m"].forEach { text ->
             val node = composeRule.onNodeWithText(text)
             // Height only: Robolectric's legacy text shaping reports near-zero glyph widths, so
             // width overflow is an artefact here. Vertical clipping is the bug being pinned.

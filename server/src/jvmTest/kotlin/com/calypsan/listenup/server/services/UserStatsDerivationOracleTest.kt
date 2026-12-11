@@ -29,7 +29,7 @@ class UserStatsDerivationOracleTest :
         // Europe/London springs forward at 2026-03-29T01:00Z and falls back at 2026-10-25T01:00Z.
         val springForward = 1_774_746_000_000L
         val fallBack = 1_792_890_000_000L
-        val zones = listOf("Europe/London", "Asia/Kolkata", "Asia/Kathmandu", "America/St_Johns", "UTC")
+        val zones = ["Europe/London", "Asia/Kolkata", "Asia/Kathmandu", "America/St_Johns", "UTC"]
 
         zones.forEach { zone ->
             test("aggregate derivation equals the row walk in $zone, across both DST changes") {

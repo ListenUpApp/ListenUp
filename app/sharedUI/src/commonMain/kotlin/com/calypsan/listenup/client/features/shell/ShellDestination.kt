@@ -42,7 +42,7 @@ sealed class ShellDestination(
     companion object {
         // Use lazy to ensure nested objects are initialized before accessing
         val entries: List<ShellDestination> by lazy {
-            listOf(Home, Library, Discover)
+            [Home, Library, Discover]
         }
     }
 }

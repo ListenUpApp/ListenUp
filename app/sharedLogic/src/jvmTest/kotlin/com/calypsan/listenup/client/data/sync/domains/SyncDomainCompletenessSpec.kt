@@ -190,13 +190,13 @@ class SyncDomainCompletenessSpec :
 
                 // Disjoint from the engine/lifecycle controls the dispatcher owns.
                 triggers shouldNotContainAnyOf
-                    listOf(
+                    [
                         SyncControl.CursorStale::class,
                         SyncControl.StreamError::class,
                         SyncControl.AccessChanged::class,
                         SyncControl.UserDeleted::class,
                         SyncControl.LibraryDataChanged::class,
-                    )
+                    ]
             } finally {
                 db.close()
             }
@@ -315,7 +315,7 @@ class SyncDomainCompletenessSpec :
                 // not would keep them, drift on every connect, and be re-pulled forever.
                 catalog.mirrored
                     .filter { it.accessGate == null && it.digest is DigestParticipation.Full && it.evictById == null }
-                    .map { it.key.name } shouldBe emptyList()
+                    .map { it.key.name } shouldBe []
             } finally {
                 db.close()
             }
@@ -365,7 +365,7 @@ class SyncDomainCompletenessSpec :
                         (domain.accessGate!!.delta as? AccessDeltaPolicy.Targeted)?.let { domain.key.name to it.order }
                     }.sortedBy { it.second }
                     .map { it.first } shouldBe
-                    listOf(
+                    [
                         "collections",
                         "collection_books",
                         "books",
@@ -377,12 +377,12 @@ class SyncDomainCompletenessSpec :
                         "entities",
                         "reading_order_books",
                         "world_events",
-                    )
+                    ]
 
                 // The one LiveTailOnly domain — deliberately NOT fetched in the delta.
                 gated
                     .filter { it.accessGate!!.delta is AccessDeltaPolicy.LiveTailOnly }
-                    .map { it.key.name } shouldBe listOf("collection_shares")
+                    .map { it.key.name } shouldBe ["collection_shares"]
             } finally {
                 db.close()
             }

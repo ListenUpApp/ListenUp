@@ -55,7 +55,7 @@ enum class SortCategory(
     companion object {
         /** Categories available for the Books tab. */
         val booksCategories: List<SortCategory> =
-            listOf(
+            [
                 TITLE,
                 AUTHOR,
                 DURATION,
@@ -64,22 +64,22 @@ enum class SortCategory(
                 RATING,
                 LISTENER_RATING,
                 SERIES,
-            )
+            ]
 
         /** Categories available for the Series tab. */
         val seriesCategories: List<SortCategory> =
-            listOf(
+            [
                 NAME,
                 BOOK_COUNT,
                 ADDED,
-            )
+            ]
 
         /** Categories available for Authors/Narrators tabs. */
         val contributorCategories: List<SortCategory> =
-            listOf(
+            [
                 NAME,
                 BOOK_COUNT,
-            )
+            ]
 
         /**
          * [booksCategories] as keys, for iOS: a Swift array of this enum traps when read across the Swift Export

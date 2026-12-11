@@ -20,10 +20,10 @@ class DocumentTitleTest :
                 title = "The Way of Kings",
                 phase = phase,
                 chapters =
-                    listOf(
+                    [
                         PlayerChapterRow(0, 1, "Prelude", 0, 300_000, isCurrent = false),
                         PlayerChapterRow(1, 2, secondTitle, 300_000, 300_000, isCurrent = false),
-                    ),
+                    ],
                 currentChapterIndex = current,
             )
 
@@ -48,7 +48,7 @@ class DocumentTitleTest :
         test("navigating while a book plays changes the title, so each page is told apart (WCAG 2.4.2)") {
             val title = DocumentTitle()
             title.playing = playingTitleFor(wayOfKings(PlayerPhase.Playing))
-            val pages = listOf(null, "Library", "Settings", "The Way of Kings")
+            val pages = [null, "Library", "Settings", "The Way of Kings"]
             val titles =
                 pages.map { page ->
                     title.page = page

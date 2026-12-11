@@ -49,7 +49,7 @@ internal fun forgetPageArrival() {
  * so a long screenful still sweeps evenly rather than arriving in one block at the cap.
  */
 internal fun staggerDelays(count: Int): List<Double> {
-    if (count <= 0) return emptyList()
+    if (count <= 0) return []
     val step = if (count == 1) STEP_MS else minOf(STEP_MS, CAP_MS / (count - 1))
     return List(count) { it * step }
 }
@@ -91,7 +91,7 @@ internal fun staggerIn(container: Element) {
         staggerDelays(targets.size).zip(targets).map { [delay, target] ->
             animateComposited(
                 target,
-                listOf(Keyframe.opacity(0.0), Keyframe.opacity(1.0)),
+                [Keyframe.opacity(0.0), Keyframe.opacity(1.0)],
                 MotionToken.ENTER,
                 delayMs = delay,
                 fill = MotionFill.BACKWARDS,

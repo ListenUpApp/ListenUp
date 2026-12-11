@@ -38,7 +38,7 @@ class MediaModuleVerifyTest :
         test("mediaModule wires up against its declared external dependencies") {
             mediaModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         ImageStorage::class,
                         CoroutineScope::class,
                         DownloadDao::class,
@@ -50,7 +50,7 @@ class MediaModuleVerifyTest :
                         ApiClientFactory::class,
                         ServerConfig::class,
                         DownloadEnqueuer::class,
-                    ),
+                    ],
             )
         }
     })

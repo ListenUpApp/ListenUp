@@ -28,7 +28,7 @@ fun SeeAllPage(
     onRetry: () -> Unit,
 ) {
     Div(attrs = { classes("sall") }) {
-        Breadcrumb(trail = listOf("Search", seeAllTitle(state)), onNavigate = { onOpenSearch() })
+        Breadcrumb(trail = ["Search", seeAllTitle(state)], onNavigate = { onOpenSearch() })
         val results = (state as? SeeAllSearchUiState.Results)?.takeIf { it.hits.isNotEmpty() }
         PageHeader(
             title = seeAllTitle(state),

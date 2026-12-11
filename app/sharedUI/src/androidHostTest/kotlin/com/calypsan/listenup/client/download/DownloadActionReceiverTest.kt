@@ -22,19 +22,19 @@ class DownloadActionReceiverTest :
         test("Pause pauses the book, keeping what it saved") {
             val controls = Recorder()
             handleDownloadAction(DownloadActionReceiver.ACTION_PAUSE, "b1", controls)
-            controls.calls shouldBe listOf("pause b1")
+            controls.calls shouldBe ["pause b1"]
         }
 
         test("Cancel cancels the book without asking") {
             val controls = Recorder()
             handleDownloadAction(DownloadActionReceiver.ACTION_CANCEL, "b1", controls)
-            controls.calls shouldBe listOf("cancel b1")
+            controls.calls shouldBe ["cancel b1"]
         }
 
         test("an unknown action, or one with no book, does nothing") {
             val controls = Recorder()
             handleDownloadAction("com.example.OTHER", "b1", controls)
             handleDownloadAction(DownloadActionReceiver.ACTION_CANCEL, null, controls)
-            controls.calls shouldBe emptyList()
+            controls.calls shouldBe []
         }
     })

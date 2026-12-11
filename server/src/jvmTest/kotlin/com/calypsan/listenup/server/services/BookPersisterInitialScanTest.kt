@@ -37,8 +37,8 @@ class BookPersisterInitialScanTest :
 
                     persister.persist(
                         scanResult(
-                            books = listOf(analyzedBook("a")),
-                            changes = listOf(ChangeEventDto.Added(analyzedBook("a"))),
+                            books = [analyzedBook("a")],
+                            changes = [ChangeEventDto.Added(analyzedBook("a"))],
                             scope = ScanScope.Full,
                         ),
                     )
@@ -54,8 +54,8 @@ class BookPersisterInitialScanTest :
                     // is exactly what keeps the "Building your library" screen from re-appearing.
                     persister.persist(
                         scanResult(
-                            books = listOf(analyzedBook("a")),
-                            changes = emptyList(),
+                            books = [analyzedBook("a")],
+                            changes = [],
                             scope = ScanScope.Full,
                         ),
                     )
@@ -77,13 +77,13 @@ class BookPersisterInitialScanTest :
                     shouldThrow<OutOfMemoryError> {
                         persister.persist(
                             scanResult(
-                                books = listOf(analyzedBook("a"), analyzedBook("b"), analyzedBook("c")),
+                                books = [analyzedBook("a"), analyzedBook("b"), analyzedBook("c")],
                                 changes =
-                                    listOf(
+                                    [
                                         ChangeEventDto.Added(analyzedBook("a")),
                                         ChangeEventDto.Added(analyzedBook("b")),
                                         ChangeEventDto.Added(analyzedBook("c")),
-                                    ),
+                                    ],
                                 scope = ScanScope.Full,
                             ),
                         )

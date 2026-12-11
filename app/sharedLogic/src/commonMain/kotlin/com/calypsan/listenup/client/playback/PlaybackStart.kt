@@ -68,7 +68,7 @@ internal fun PlaybackStart.then(
 ): PlaybackStart =
     when (this) {
         PlaybackStart.Resume -> {
-            PlaybackStart.Moved(listOf(move))
+            PlaybackStart.Moved([move])
         }
 
         is PlaybackStart.Moved -> {
@@ -77,7 +77,7 @@ internal fun PlaybackStart.then(
 
         is PlaybackStart.At -> {
             PlaybackStart.At(
-                landingMs(fromMs = positionMs, moves = listOf(move), chapters = chapters, durationMs = durationMs),
+                landingMs(fromMs = positionMs, moves = [move], chapters = chapters, durationMs = durationMs),
             )
         }
     }

@@ -26,7 +26,7 @@ class LibraryMetadataRegionMigrationTest :
                 v16.execSQL("INSERT INTO sync_cursor (domainName, revision) VALUES ('books', 700)")
                 v16.close()
 
-                val v17 = helper.runMigrationsAndValidate(version = 17, migrations = listOf(MIGRATION_16_17))
+                val v17 = helper.runMigrationsAndValidate(version = 17, migrations = [MIGRATION_16_17])
 
                 v17.withStatement("SELECT id, metadataRegion FROM libraries") { statement ->
                     statement.step() shouldBe true

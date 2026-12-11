@@ -172,18 +172,18 @@ class VoiceIntentResolverTest :
                     testBook(
                         id = "book1",
                         title = "The Fellowship of the Ring",
-                        series = listOf(testBookSeries("series1", "Lord of the Rings", 1.0)),
+                        series = [testBookSeries("series1", "Lord of the Rings", 1.0)],
                     )
                 val book2 =
                     testBook(
                         id = "book2",
                         title = "The Two Towers",
-                        series = listOf(testBookSeries("series1", "Lord of the Rings", 2.0)),
+                        series = [testBookSeries("series1", "Lord of the Rings", 2.0)],
                     )
 
                 bookRepository.addBook(book1)
                 bookRepository.addBook(book2)
-                seriesRepository.addSeries(series, listOf("book1", "book2"))
+                seriesRepository.addSeries(series, ["book1", "book2"])
                 homeRepository.setContinueListening(testContinueListeningBook("book1", "The Fellowship of the Ring"))
 
                 val result = resolver.resolve("next book")
@@ -202,18 +202,18 @@ class VoiceIntentResolverTest :
                     testBook(
                         id = "book1",
                         title = "The Final Empire",
-                        series = listOf(testBookSeries("series1", "Mistborn", 1.0)),
+                        series = [testBookSeries("series1", "Mistborn", 1.0)],
                     )
                 val book2 =
                     testBook(
                         id = "book2",
                         title = "The Well of Ascension",
-                        series = listOf(testBookSeries("series1", "Mistborn", 2.0)),
+                        series = [testBookSeries("series1", "Mistborn", 2.0)],
                     )
 
                 bookRepository.addBook(book1)
                 bookRepository.addBook(book2)
-                seriesRepository.addSeries(series, listOf("book1", "book2"))
+                seriesRepository.addSeries(series, ["book1", "book2"])
                 homeRepository.setContinueListening(testContinueListeningBook("book1", "The Final Empire"))
 
                 val result = resolver.resolve("book 2")
@@ -226,13 +226,13 @@ class VoiceIntentResolverTest :
         /** Series 1, 2 (playing), 3 (held), 4 — a held sequel is skipped, never landed on. */
         fun seedSeriesWithHeldThird() {
             val series = testSeries("series1", "Stormlight")
-            val ids = listOf("book1", "book2", "book3", "book4")
+            val ids = ["book1", "book2", "book3", "book4"]
             ids.forEachIndexed { index, id ->
                 bookRepository.addBook(
                     testBook(
                         id = id,
                         title = "Stormlight ${index + 1}",
-                        series = listOf(testBookSeries("series1", "Stormlight", (index + 1).toDouble())),
+                        series = [testBookSeries("series1", "Stormlight", (index + 1).toDouble())],
                     ),
                 )
             }
@@ -283,18 +283,18 @@ class VoiceIntentResolverTest :
                     testBook(
                         id = "book1",
                         title = "Philosopher's Stone",
-                        series = listOf(testBookSeries("series1", "Harry Potter", 1.0)),
+                        series = [testBookSeries("series1", "Harry Potter", 1.0)],
                     )
                 val book3 =
                     testBook(
                         id = "book3",
                         title = "Prisoner of Azkaban",
-                        series = listOf(testBookSeries("series1", "Harry Potter", 3.0)),
+                        series = [testBookSeries("series1", "Harry Potter", 3.0)],
                     )
 
                 bookRepository.addBook(book1)
                 bookRepository.addBook(book3)
-                seriesRepository.addSeries(series, listOf("book1", "book3"))
+                seriesRepository.addSeries(series, ["book1", "book3"])
                 homeRepository.setContinueListening(testContinueListeningBook("book3", "Prisoner of Azkaban"))
 
                 val result = resolver.resolve("first book")
@@ -417,18 +417,18 @@ class VoiceIntentResolverTest :
                     testBook(
                         id = "book1",
                         title = "Book One",
-                        series = listOf(testBookSeries("series1", "Duology", 1.0)),
+                        series = [testBookSeries("series1", "Duology", 1.0)],
                     )
                 val book2 =
                     testBook(
                         id = "book2",
                         title = "Book Two",
-                        series = listOf(testBookSeries("series1", "Duology", 2.0)),
+                        series = [testBookSeries("series1", "Duology", 2.0)],
                     )
 
                 bookRepository.addBook(book1)
                 bookRepository.addBook(book2)
-                seriesRepository.addSeries(series, listOf("book1", "book2"))
+                seriesRepository.addSeries(series, ["book1", "book2"])
                 // User is on the LAST book
                 homeRepository.setContinueListening(testContinueListeningBook("book2", "Book Two"))
 
@@ -453,11 +453,11 @@ class VoiceIntentResolverTest :
                     testBook(
                         id = "book1",
                         title = "Book One",
-                        series = listOf(testBookSeries("series1", "Trilogy", 1.0)),
+                        series = [testBookSeries("series1", "Trilogy", 1.0)],
                     )
 
                 bookRepository.addBook(book1)
-                seriesRepository.addSeries(series, listOf("book1"))
+                seriesRepository.addSeries(series, ["book1"])
                 homeRepository.setContinueListening(testContinueListeningBook("book1", "Book One"))
 
                 searchRepository.setResults(

@@ -84,9 +84,9 @@ class CollectionRepositoryImplTest :
             runTest {
                 val dao = mock<CollectionDao>()
                 every { dao.observeAllWithBookCount() } returns
-                    flowOf(listOf(CollectionWithBookCount(entity("c1", "Alpha"), bookCount = 5)))
+                    flowOf([CollectionWithBookCount(entity("c1", "Alpha"), bookCount = 5)])
                 val result = repo(collectionDao = dao).observeCollections().first()
-                result.map { it.id } shouldContainExactly listOf("c1")
+                result.map { it.id } shouldContainExactly ["c1"]
                 result.first().bookCount shouldBe 5
             }
         }
@@ -94,8 +94,8 @@ class CollectionRepositoryImplTest :
         test("observeCollectionBooks delegates to the junction DAO") {
             runTest {
                 val bookDao = mock<CollectionBookDao>()
-                every { bookDao.observeBookIds("c1") } returns flowOf(listOf("b1", "b2"))
-                repo(bookDao = bookDao).observeCollectionBooks("c1").first() shouldContainExactly listOf("b1", "b2")
+                every { bookDao.observeBookIds("c1") } returns flowOf(["b1", "b2"])
+                repo(bookDao = bookDao).observeCollectionBooks("c1").first() shouldContainExactly ["b1", "b2"]
             }
         }
 
@@ -104,7 +104,7 @@ class CollectionRepositoryImplTest :
                 val shareDao = mock<CollectionShareDao>()
                 every { shareDao.observeForCollection("c1") } returns
                     flowOf(
-                        listOf(
+                        [
                             CollectionShareEntity(
                                 id = "s1",
                                 collectionId = "c1",
@@ -115,7 +115,7 @@ class CollectionRepositoryImplTest :
                                 deletedAt = null,
                                 updatedAt = 100L,
                             ),
-                        ),
+                        ],
                     )
                 val result = repo(shareDao = shareDao).observeShares("c1").first()
                 result.first().sharedWithUserId shouldBe "u1"

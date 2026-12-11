@@ -21,10 +21,10 @@ class LegacyResolveQueueTest :
 
             queue.enqueue(serverA)
             queue.enqueue(serverB)
-            started shouldBe listOf(serverA)
+            started shouldBe [serverA]
 
             queue.onResolved(serverA)
-            started shouldBe listOf(serverA, serverB)
+            started shouldBe [serverA, serverB]
         }
 
         test("a failed resolve still lets the next one start") {
@@ -35,7 +35,7 @@ class LegacyResolveQueueTest :
             queue.enqueue(serverB)
             queue.onFailed(serverA, internalError)
 
-            started shouldBe listOf(serverA, serverB)
+            started shouldBe [serverA, serverB]
         }
 
         test("an already-active failure is retried once, then given up") {
@@ -44,11 +44,11 @@ class LegacyResolveQueueTest :
 
             queue.enqueue(serverA)
             queue.onFailed(serverA, LegacyResolveQueue.FAILURE_ALREADY_ACTIVE)
-            started shouldBe listOf(serverA, serverA)
+            started shouldBe [serverA, serverA]
 
             queue.onFailed(serverA, LegacyResolveQueue.FAILURE_ALREADY_ACTIVE)
             queue.enqueue(serverB)
-            started shouldBe listOf(serverA, serverA, serverB)
+            started shouldBe [serverA, serverA, serverB]
         }
 
         test("stopping discovery clears the queue, and a late outcome of the old resolve is ignored") {
@@ -59,9 +59,9 @@ class LegacyResolveQueueTest :
             queue.enqueue(serverB)
             queue.clear()
             queue.onResolved(serverA)
-            started shouldBe listOf(serverA)
+            started shouldBe [serverA]
 
             queue.enqueue(serverB)
-            started shouldBe listOf(serverA, serverB)
+            started shouldBe [serverA, serverB]
         }
     })

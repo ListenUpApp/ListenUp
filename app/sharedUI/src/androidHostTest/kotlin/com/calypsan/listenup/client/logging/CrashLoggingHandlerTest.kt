@@ -60,7 +60,7 @@ class CrashLoggingHandlerTest :
             CrashLoggingHandler(previous = previous, flush = { steps += "flush" }, logger = logger)
                 .uncaughtException(thread, crash)
 
-            steps shouldBe listOf("log", "flush", "previous")
+            steps shouldBe ["log", "flush", "previous"]
             logger.level shouldBe Level.ERROR
             logger.cause shouldBeSameInstanceAs crash
             delegatedThread shouldBeSameInstanceAs thread
@@ -77,7 +77,7 @@ class CrashLoggingHandlerTest :
                 logger = StepLogger(steps),
             ).uncaughtException(Thread.currentThread(), IllegalStateException("boom"))
 
-            steps shouldBe listOf("log", "previous")
+            steps shouldBe ["log", "previous"]
         }
 
         test("with no previous handler it logs and flushes without failing") {
@@ -86,6 +86,6 @@ class CrashLoggingHandlerTest :
             CrashLoggingHandler(previous = null, flush = { steps += "flush" }, logger = StepLogger(steps))
                 .uncaughtException(Thread.currentThread(), IllegalStateException("boom"))
 
-            steps shouldBe listOf("log", "flush")
+            steps shouldBe ["log", "flush"]
         }
     })

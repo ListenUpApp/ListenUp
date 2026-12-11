@@ -19,17 +19,17 @@ private fun PreviewFacetChips() {
         ) {
             // Genre — outlined, no icon, larger label.
             FacetChipRow(
-                labels = listOf("Fantasy", "Epic Fantasy", "High Fantasy"),
+                labels = ["Fantasy", "Epic Fantasy", "High Fantasy"],
                 facet = BookFacet.Genre,
             )
             // Tag — filled secondaryContainer with a leading tag glyph.
             FacetChipRow(
-                labels = listOf("Award Winner", "Staff Pick", "Owned"),
+                labels = ["Award Winner", "Staff Pick", "Owned"],
                 facet = BookFacet.Tag,
             )
             // Mood — filled tertiaryContainer with a leading mood glyph.
             FacetChipRow(
-                labels = listOf("Dark", "Epic", "Tense"),
+                labels = ["Dark", "Epic", "Tense"],
                 facet = BookFacet.Mood,
             )
         }

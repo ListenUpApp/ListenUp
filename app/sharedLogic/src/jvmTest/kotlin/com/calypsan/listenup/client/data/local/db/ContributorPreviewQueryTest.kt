@@ -40,22 +40,22 @@ class ContributorPreviewQueryTest :
 
         test("each author's two most recently added books, newest first, ignoring their narrations") {
             withHeldBookDb { db ->
-                listOf("old" to 1_000L, "mid" to 2_000L, "new" to 3_000L, "narrated" to 4_000L).forEach { [id, at] ->
+                ["old" to 1_000L, "mid" to 2_000L, "new" to 3_000L, "narrated" to 4_000L].forEach { [id, at] ->
                     HeldBookFixture.seedBook(db, id, createdAt = at)
                     HeldBookFixture.publish(db, id)
                 }
                 db.contributorDao().upsert(contributor("ann"))
-                listOf("old", "mid", "new").forEach { book -> db.bookContributorDao().insert(credit(book, "ann", "author")) }
+                ["old", "mid", "new"].forEach { book -> db.bookContributorDao().insert(credit(book, "ann", "author")) }
                 db.bookContributorDao().insert(credit("narrated", "ann", "narrator"))
 
-                db.previews("author") shouldContainExactly listOf("ann" to "new", "ann" to "mid")
-                db.previews("narrator") shouldContainExactly listOf("ann" to "narrated")
+                db.previews("author") shouldContainExactly ["ann" to "new", "ann" to "mid"]
+                db.previews("narrator") shouldContainExactly ["ann" to "narrated"]
             }
         }
 
         test("a held book never fronts a contributor, and a deleted one never does") {
             withHeldBookDb { db ->
-                listOf("old" to 1_000L, "mid" to 2_000L, "new" to 3_000L).forEach { [id, at] ->
+                ["old" to 1_000L, "mid" to 2_000L, "new" to 3_000L].forEach { [id, at] ->
                     HeldBookFixture.seedBook(db, id, createdAt = at)
                 }
                 HeldBookFixture.publish(db, "old")
@@ -64,24 +64,24 @@ class ContributorPreviewQueryTest :
                 val mid = db.bookDao().getById(BookId("mid"))!!
                 db.bookDao().upsert(mid.copy(deletedAt = 9_000L))
                 db.contributorDao().upsert(contributor("ann"))
-                listOf("old", "mid", "new").forEach { book -> db.bookContributorDao().insert(credit(book, "ann", "author")) }
+                ["old", "mid", "new"].forEach { book -> db.bookContributorDao().insert(credit(book, "ann", "author")) }
 
-                db.previews("author") shouldContainExactly listOf("ann" to "old")
+                db.previews("author") shouldContainExactly ["ann" to "old"]
             }
         }
 
         test("a contributor with one book has one cover, and each contributor gets their own") {
             withHeldBookDb { db ->
-                listOf("a1" to 1_000L, "b1" to 2_000L, "b2" to 3_000L).forEach { [id, at] ->
+                ["a1" to 1_000L, "b1" to 2_000L, "b2" to 3_000L].forEach { [id, at] ->
                     HeldBookFixture.seedBook(db, id, createdAt = at)
                     HeldBookFixture.publish(db, id)
                 }
-                listOf("ann", "bob").forEach { db.contributorDao().upsert(contributor(it)) }
+                ["ann", "bob"].forEach { db.contributorDao().upsert(contributor(it)) }
                 db.bookContributorDao().insert(credit("a1", "ann", "author"))
                 db.bookContributorDao().insert(credit("b1", "bob", "author"))
                 db.bookContributorDao().insert(credit("b2", "bob", "author"))
 
-                db.previews("author") shouldContainExactly listOf("ann" to "a1", "bob" to "b2", "bob" to "b1")
+                db.previews("author") shouldContainExactly ["ann" to "a1", "bob" to "b2", "bob" to "b1"]
             }
         }
 

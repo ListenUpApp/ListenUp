@@ -31,7 +31,7 @@ import kotlin.time.Instant
 private const val BOOK = "b1"
 private val CONNECTED = HardcoverConnection.Connected("reader", 1L)
 private val LINKED =
-    HardcoverBookMatch.Linked(427_578L, 9_001L, "Project Hail Mary", listOf("Andy Weir"), 2021, true, HardcoverBookSync.WAITING)
+    HardcoverBookMatch.Linked(427_578L, 9_001L, "Project Hail Mary", ["Andy Weir"], 2021, true, HardcoverBookSync.WAITING)
 
 private val NOW = Instant.fromEpochMilliseconds(1_000_000L)
 
@@ -55,10 +55,10 @@ class BookHardcoverViewModelTest :
 
         test("not connected, or broken, shows nothing and asks nothing") {
             runTest {
-                listOf(
+                [
                     HardcoverConnection.NotConnected(),
                     HardcoverConnection.Broken(HardcoverBrokenReason.REVOKED),
-                ).forEach { connection ->
+                ].forEach { connection ->
                     val repo = FakeHardcoverRepository(connection)
                     val vm = bookViewModel(repo)
                     vm.uiState.test {
@@ -72,16 +72,16 @@ class BookHardcoverViewModelTest :
 
         test("each answer maps to its row; a never-matched book is the switch alone, and a failure shows nothing") {
             runTest {
-                listOf(
+                [
                     AppResult.Success(HardcoverBookMatch.Unmatched) to BookHardcoverUiState.Unmatched,
                     AppResult.Success(HardcoverBookMatch.NeedsMatch) to BookHardcoverUiState.NeedsMatch,
                     AppResult.Success(LINKED) to
                         BookHardcoverUiState.Linked(
-                            HardcoverMatchedBook(427_578L, "Project Hail Mary", listOf("Andy Weir"), 2021, true, 9_001L),
+                            HardcoverMatchedBook(427_578L, "Project Hail Mary", ["Andy Weir"], 2021, true, 9_001L),
                             HardcoverBookSync.WAITING,
                         ),
                     AppResult.Failure(HardcoverError.Unavailable()) to BookHardcoverUiState.Hidden,
-                ).forEach { [answer, expected] ->
+                ].forEach { [answer, expected] ->
                     val repo = FakeHardcoverRepository(CONNECTED).apply { bookMatchResult = answer }
                     val vm = bookViewModel(repo)
                     vm.uiState.test {
@@ -133,7 +133,7 @@ class BookHardcoverViewModelTest :
 
         test("a match made long ago, or on another device, never reads just now") {
             runTest {
-                listOf(NOW - 61.seconds, null).forEach { linkedAt ->
+                [NOW - 61.seconds, null].forEach { linkedAt ->
                     val repo =
                         FakeHardcoverRepository(CONNECTED).apply {
                             bookMatchResult = AppResult.Success(LINKED)
@@ -158,7 +158,7 @@ class BookHardcoverViewModelTest :
                         advanceUntilIdle()
                         vm.removeMatch()
                         advanceUntilIdle()
-                        repo.unlinks shouldBe listOf(BookId(BOOK))
+                        repo.unlinks shouldBe [BookId(BOOK)]
                         repo.unlinkResult = AppResult.Failure(HardcoverError.Unavailable())
                         vm.removeMatch()
                         advanceUntilIdle()
@@ -189,7 +189,7 @@ class BookHardcoverViewModelTest :
                     vm.setSynced(false)
                     runCurrent()
                     expectMostRecentItem() shouldBe BookHardcoverUiState.KeptOff()
-                    repo.syncedChoices shouldBe listOf(BookId(BOOK) to false)
+                    repo.syncedChoices shouldBe [BookId(BOOK) to false]
                     gate.complete(Unit)
                     cancelAndIgnoreRemainingEvents()
                 }
@@ -233,7 +233,7 @@ class BookHardcoverViewModelTest :
                     vm.setSynced(false)
                     runCurrent()
                     expectMostRecentItem() shouldBe BookHardcoverUiState.KeptOff()
-                    repo.syncedChoices shouldBe listOf(BookId(BOOK) to false)
+                    repo.syncedChoices shouldBe [BookId(BOOK) to false]
 
                     repo.bookMatchResult = AppResult.Success(HardcoverBookMatch.KeptOff)
                     gate.complete(Unit)
@@ -301,7 +301,7 @@ class BookHardcoverViewModelTest :
                     vm.setSynced(false)
                     vm.setSynced(true)
                     runCurrent()
-                    repo.syncedChoices shouldBe listOf(BookId(BOOK) to false)
+                    repo.syncedChoices shouldBe [BookId(BOOK) to false]
                     gate.complete(Unit)
                     cancelAndIgnoreRemainingEvents()
                 }
@@ -314,7 +314,7 @@ class BookHardcoverViewModelTest :
                     advanceUntilIdle()
                     cancelAndIgnoreRemainingEvents()
                 }
-                notConnected.syncedChoices shouldBe emptyList()
+                notConnected.syncedChoices shouldBe []
             }
         }
     })

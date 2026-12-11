@@ -45,7 +45,7 @@ internal class Mp4Builder {
      */
     fun ftyp(
         brand: String = "M4B ",
-        compatibleBrands: List<String> = listOf("M4B ", "isom"),
+        compatibleBrands: List<String> = ["M4B ", "isom"],
     ) {
         require(brand.length == 4) { "brand must be 4 ASCII chars (got '$brand')" }
         val out = Buffer()
@@ -138,7 +138,7 @@ internal class MoovBuilder {
         val trakChildren = mutableListOf<ByteArray>()
         trakChildren += tkhd(trackId)
         if (chapterTrackRef != null) {
-            val chapAtom = atom("chap", buildBigEndianIntList(listOf(chapterTrackRef)))
+            val chapAtom = atom("chap", buildBigEndianIntList([chapterTrackRef]))
             trakChildren += atom("tref", chapAtom)
         }
         trakChildren +=

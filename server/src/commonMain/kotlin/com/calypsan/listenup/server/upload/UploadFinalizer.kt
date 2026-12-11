@@ -178,7 +178,7 @@ internal class UploadFinalizer(
                 rootPath = sessionDir,
                 metadataReader = metadataReader,
                 embeddedMetadataParser = embeddedMetadataParser,
-                sidecarParsers = listOf(NfoParser(), OpfParser(), ReaderTxtParser(), DescTxtParser()),
+                sidecarParsers = [NfoParser(), OpfParser(), ReaderTxtParser(), DescTxtParser()],
                 listenUpSidecarReader = listenUpSidecarReader,
             )
         return analyzer
@@ -267,7 +267,7 @@ internal class UploadFinalizer(
     ): WriteManifest {
         // Distinct parents, shallowest first: ImportFile writes its temp file beside the
         // destination, so every directory in the book's shape has to exist before the first move.
-        val dirs = (listOf(destDir) + moves.mapNotNull { it.second.parent }).distinctBy { it.toString() }
+        val dirs = ([destDir] + moves.mapNotNull { it.second.parent }).distinctBy { it.toString() }
         return WriteManifest(
             opId = "upload-import-$sessionId-$index",
             // Finalize sweeps the staging directory on the way out, so a manifest that failed and

@@ -7,14 +7,14 @@ import io.kotest.matchers.shouldBe
 class ChapterWindowTest :
     FunSpec({
         val chapters =
-            listOf(
+            [
                 Chapter(id = "c0", title = "Prologue", duration = 60_000, startTime = 0),
                 Chapter(id = "c1", title = "Chapter 1", duration = 60_000, startTime = 60_000),
                 Chapter(id = "c2", title = "Bridge Four", duration = 80_000, startTime = 120_000),
-            )
+            ]
 
         test("no chapters presents the whole book as one window") {
-            val window = chapterWindowAt(positionMs = 5_000, chapters = emptyList(), totalDurationMs = 200_000)
+            val window = chapterWindowAt(positionMs = 5_000, chapters = [], totalDurationMs = 200_000)
             window.index shouldBe -1
             window.startMs shouldBe 0
             window.durationMs shouldBe 200_000
@@ -48,7 +48,7 @@ class ChapterWindowTest :
         }
 
         test("before the first chapter reads as chapter 0 and says so") {
-            val late = listOf(Chapter(id = "a", title = "A", duration = 10, startTime = 30_000))
+            val late = [Chapter(id = "a", title = "A", duration = 10, startTime = 30_000)]
             val window = chapterWindowAt(positionMs = 10_000, chapters = late, totalDurationMs = 100_000)
             window.index shouldBe 0
             window.isBeforeFirstChapter shouldBe true

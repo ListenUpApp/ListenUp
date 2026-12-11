@@ -81,7 +81,7 @@ private val TITLE_SIZED_ALLOWED =
 private val PRIVATE_EMPTY = Regex("""\.[a-z0-9]+(-[a-z0-9]+)*-(none|empty)\b""")
 
 /** Image placeholders and states named `-none`/`-empty` that are not empty states. */
-private val PLACEHOLDERS = listOf("photo-none", "cover-none", "result-none", ".is-empty")
+private val PLACEHOLDERS = ["photo-none", "cover-none", "result-none", ".is-empty"]
 
 /** (selector, value) for [property] in every loaded rule, or every selector when [property] is null. */
 private fun declarations(property: String?): List<Pair<String, String>> {

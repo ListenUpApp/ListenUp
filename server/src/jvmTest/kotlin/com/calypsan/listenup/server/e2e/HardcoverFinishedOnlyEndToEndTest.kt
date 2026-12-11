@@ -69,7 +69,7 @@ class HardcoverFinishedOnlyEndToEndTest :
                     id = 9_001L,
                     bookId = 427_578L,
                     title = "Project Hail Mary",
-                    authors = listOf("Andy Weir"),
+                    authors = ["Andy Weir"],
                     asin = "B08G9RZBTT",
                     readingFormatId = 2,
                     defaultAudioEditionId = 9_001L,
@@ -185,7 +185,7 @@ class HardcoverFinishedOnlyEndToEndTest :
                     read.startedAt shouldBe dayOf(startedAt)
                     read.finishedAt shouldBe dayOf(finishedAt)
                     read.progressSeconds.shouldBeNull()
-                    hardcover.operations.filter { it.startsWith("insert_") } shouldBe listOf("insert_user_book")
+                    hardcover.operations.filter { it.startsWith("insert_") } shouldBe ["insert_user_book"]
                     // Nothing ListenUp sent ever carried a position.
                     hardcover.requests
                         .filter { it.operation == "update_user_book_read" }

@@ -90,7 +90,7 @@ class BookRepositoryScanRevivalCascadeTest :
                         h.repo.resolveOrInsertAll(
                             libraryId = libId,
                             folderId = FOLDER,
-                            books = listOf(analyzed),
+                            books = [analyzed],
                             coversByBook = emptyMap(),
                             systemCollectionId = null,
                             identityMaps = ScanIdentityMaps(),
@@ -105,7 +105,7 @@ class BookRepositoryScanRevivalCascadeTest :
                     h.repo.resolveOrInsertAll(
                         libraryId = libId,
                         folderId = FOLDER,
-                        books = listOf(analyzed),
+                        books = [analyzed],
                         coversByBook = emptyMap(),
                         systemCollectionId = null,
                         identityMaps = ScanIdentityMaps(),
@@ -235,10 +235,10 @@ private class RevivalHarness(
             ).shouldSucceed()
         check(bookTagRepo.findAllForBook(id).size == 1)
         check(bookMoodRepo.findAllForBook(id).size == 1)
-        check(collectionBookRepo.findBookIdsForCollection("c1") == listOf(id))
+        check(collectionBookRepo.findBookIdsForCollection("c1") == [id])
     }
 
-    fun junctionIds(bookId: BookId): List<String> = listOf("${bookId.value}:t1", "${bookId.value}:m1", "c1:${bookId.value}")
+    fun junctionIds(bookId: BookId): List<String> = ["${bookId.value}:t1", "${bookId.value}:m1", "c1:${bookId.value}"]
 
     suspend fun mark(): TailMark {
         val revisions =
@@ -342,10 +342,10 @@ private fun analyzedFor(
             inode = inode,
             fileType = FileType.AUDIO,
         )
-    val candidate = CandidateBook(rootRelPath = rootRelPath, isFile = false, files = listOf(file))
+    val candidate = CandidateBook(rootRelPath = rootRelPath, isFile = false, files = [file])
     return AnalyzedBook(
         candidate = candidate,
         title = rootRelPath.substringAfterLast('/'),
-        tracks = listOf(TrackEntry(file = file)),
+        tracks = [TrackEntry(file = file)],
     )
 }

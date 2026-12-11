@@ -34,7 +34,7 @@ class SeriesContributorTombstoneVisibilityTest :
                     dao.upsert(seriesEntity("s-dead", "Removed Series"))
                     dao.softDelete(SeriesId("s-dead"), deletedAt = 1_000L, revision = 2L)
 
-                    dao.observeAll().first().map { it.id.value } shouldContainExactly listOf("s-live")
+                    dao.observeAll().first().map { it.id.value } shouldContainExactly ["s-live"]
                     // The sync handler's RMW read must still resolve the tombstoned row.
                     dao.getById("s-dead").shouldNotBeNull()
                 } finally {
@@ -52,7 +52,7 @@ class SeriesContributorTombstoneVisibilityTest :
                     dao.upsert(contributorEntity("c-dead", "Removed Author"))
                     dao.softDelete(ContributorId("c-dead"), deletedAt = 1_000L, revision = 2L)
 
-                    dao.observeAll().first().map { it.id.value } shouldContainExactly listOf("c-live")
+                    dao.observeAll().first().map { it.id.value } shouldContainExactly ["c-live"]
                     dao.getById("c-dead").shouldNotBeNull()
                 } finally {
                     db.close()

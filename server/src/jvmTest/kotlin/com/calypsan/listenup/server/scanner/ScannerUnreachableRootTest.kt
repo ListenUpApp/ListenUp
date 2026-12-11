@@ -29,7 +29,7 @@ import kotlinx.coroutines.test.runTest
 class ScannerUnreachableRootTest :
     FunSpec({
 
-        fun noOpParser(): EmbeddedMetadataParser = EmbeddedMetadataParser(detector = AudioFormatDetector(), parsers = emptyList())
+        fun noOpParser(): EmbeddedMetadataParser = EmbeddedMetadataParser(detector = AudioFormatDetector(), parsers = [])
 
         test("a full scan over an unreachable folder root skips it, surfaces a warning, and is non-authoritative") {
             runTest {
@@ -40,7 +40,7 @@ class ScannerUnreachableRootTest :
 
                     val scanner =
                         Scanner(
-                            library = testLibrary(folders = listOf(reachable.root.toString(), missingRoot)),
+                            library = testLibrary(folders = [reachable.root.toString(), missingRoot]),
                             metadataReader = AbsMetadataReader(contractJson),
                             embeddedMetadataParser = noOpParser(),
                             eventBus = MutableSharedFlow(replay = 64, extraBufferCapacity = 64),
@@ -51,7 +51,7 @@ class ScannerUnreachableRootTest :
                     val result = scanner.runFullScan()
 
                     // The reachable folder's book is still scanned.
-                    result.books.map { it.candidate.rootRelPath } shouldContainExactly listOf("Author/Book")
+                    result.books.map { it.candidate.rootRelPath } shouldContainExactly ["Author/Book"]
 
                     // The unreachable root is surfaced as a typed warning naming that exact path
                     // (honest over silent) — not swallowed.
@@ -71,7 +71,7 @@ class ScannerUnreachableRootTest :
                     // No books written — the folder is present and readable but contains nothing.
                     val scanner =
                         Scanner(
-                            library = testLibrary(folders = listOf(empty.root.toString())),
+                            library = testLibrary(folders = [empty.root.toString()]),
                             metadataReader = AbsMetadataReader(contractJson),
                             embeddedMetadataParser = noOpParser(),
                             eventBus = MutableSharedFlow(replay = 64, extraBufferCapacity = 64),

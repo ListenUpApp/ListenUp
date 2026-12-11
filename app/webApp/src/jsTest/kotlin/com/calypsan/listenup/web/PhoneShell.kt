@@ -24,7 +24,7 @@ internal const val MIN_TARGET_PX = 44.0
 @Composable
 internal fun InShell(content: @Composable () -> Unit) {
     Shell(
-        sections = listOf(NavSection(listOf(NavEntry("library", "Library", WebIcon.Book)))),
+        sections = [NavSection([NavEntry("library", "Library", WebIcon.Book)])],
         active = "library",
         onNavigate = {},
     ) { content() }
@@ -46,7 +46,7 @@ internal fun ViewportFrame.pastTheEdge(): List<String> {
     // The content box's right edge: anything past it grows the scrollable area, because a scroller's
     // overflow includes its end padding.
     val edge = rect(main).left + main.clientWidth - css(main, "padding-right").removeSuffix("px").toDouble()
-    return listOf("scroll ${main.scrollWidth} > ${main.clientWidth}") +
+    return ["scroll ${main.scrollWidth} > ${main.clientWidth}"] +
         findAll(".shell-main *")
             .filter { isShown(it) && rect(it).right > edge + 0.5 }
             .map { "${it.tagName.lowercase()}.${it.getAttribute("class").orEmpty()}@${rect(it).right} > $edge" }

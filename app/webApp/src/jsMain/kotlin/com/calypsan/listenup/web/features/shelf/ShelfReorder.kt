@@ -270,7 +270,7 @@ internal fun AttrsScope<HTMLElement>.touchDragOn(
         reorder.touchDrag = null
         reorder.move(drag.from, rowIndexAt(release) ?: drag.over)
     }
-    listOf(POINTER_CANCEL, LOST_CAPTURE).forEach { ending ->
+    [POINTER_CANCEL, LOST_CAPTURE].forEach { ending ->
         addEventListener(ending) { event ->
             val pointer = event.nativeEvent as PointerEvent
             if (reorder.touchDrag?.pointerId == pointer.pointerId) reorder.touchDrag = null

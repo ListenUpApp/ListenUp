@@ -30,7 +30,7 @@ class MentionTokensTest :
 
         context("malformed tokens are literal text") {
             test("unterminated, empty-id and pipeless tokens are neither extracted nor rendered") {
-                listOf("oops [[e:char-1|Darrow never closed", "oops [[e:|Darrow]] empty id", "oops [[e:char-1]] no pipe")
+                ["oops [[e:char-1|Darrow never closed", "oops [[e:|Darrow]] empty id", "oops [[e:char-1]] no pipe"]
                     .forEach { text ->
                         MentionTokens.extractMentionIds(text).shouldBeEmpty()
                         MentionTokens.render(text) { "Reaper" } shouldBe text

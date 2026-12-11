@@ -63,14 +63,14 @@ class V92MigrationTest :
             ds.columns("users") shouldContain "can_curate_library"
             ds.columns("admin_user_roster") shouldContain "can_curate_library"
             ds.rows("SELECT id, can_edit, can_curate_library FROM users ORDER BY id") shouldBe
-                listOf(listOf("u1", 1, 1), listOf("u2", 0, 0))
+                [["u1", 1, 1], ["u2", 0, 0]]
             ds.rows("SELECT id, can_edit, can_curate_library, revision FROM admin_user_roster ORDER BY id") shouldBe
-                listOf(listOf("u1", 1, 1, 7), listOf("u2", 0, 0, 8))
+                [["u1", 1, 1, 7], ["u2", 0, 0, 8]]
 
             ds.execute(
                 "INSERT INTO users (id, email, email_normalized, password_hash, role, display_name, status, " +
                     "created_at, updated_at) VALUES ('u3', 'c@x', 'c@x', 'phc', 'MEMBER', 'Cleo', 'ACTIVE', 5, 6)",
             )
-            ds.rows("SELECT can_edit, can_curate_library FROM users WHERE id = 'u3'") shouldBe listOf(listOf(1, 0))
+            ds.rows("SELECT can_edit, can_curate_library FROM users WHERE id = 'u3'") shouldBe [[1, 0]]
         }
     })

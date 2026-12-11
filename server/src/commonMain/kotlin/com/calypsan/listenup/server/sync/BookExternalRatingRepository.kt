@@ -110,7 +110,7 @@ class BookExternalRatingRepository(
             ?.toPayload()
 
     override fun readPayloads(idStrs: List<String>): List<ExternalRatingSyncPayload> {
-        if (idStrs.isEmpty()) return emptyList()
+        if (idStrs.isEmpty()) return []
         val byId =
             idStrs
                 .chunked(SQLITE_IN_CHUNK)
@@ -323,7 +323,7 @@ class BookExternalRatingRepository(
         after: String,
         limit: Long,
     ): List<String> {
-        if (sources.isEmpty()) return emptyList()
+        if (sources.isEmpty()) return []
         return suspendTransaction(db) {
             db.bookExternalRatingsQueries
                 .selectBooksMissingAttempt(

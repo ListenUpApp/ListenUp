@@ -228,7 +228,7 @@ class LoginUseCaseTest :
 
                 useCase(email = "user@example.com", password = "password123")
 
-                events shouldContainInOrder listOf("saveUser", "saveAuthTokens")
+                events shouldContainInOrder ["saveUser", "saveAuthTokens"]
             }
         }
 
@@ -248,7 +248,7 @@ class LoginUseCaseTest :
 
                 useCase(email = "user@example.com", password = "password123")
 
-                events shouldBe listOf("guard", "saveUser", "saveTokens")
+                events shouldBe ["guard", "saveUser", "saveTokens"]
             }
         }
 

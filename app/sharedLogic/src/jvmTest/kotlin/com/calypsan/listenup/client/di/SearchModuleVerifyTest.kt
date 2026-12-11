@@ -33,7 +33,7 @@ class SearchModuleVerifyTest :
         test("searchModule wires up against its declared external dependencies") {
             searchModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         SearchDao::class,
                         ImageStorage::class,
                         BookDao::class,
@@ -42,7 +42,7 @@ class SearchModuleVerifyTest :
                         ApiClientFactory::class,
                         ServerConfig::class,
                         TransactionRunner::class,
-                    ),
+                    ],
             )
         }
     })

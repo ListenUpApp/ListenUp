@@ -62,17 +62,17 @@ class BookRepositoryUpsertTest :
                             id = "b1",
                             title = "Way of Kings",
                             contributors =
-                                listOf(
+                                [
                                     contributor("c1", "Brandon Sanderson", "author"),
                                     contributor("c2", "Michael Kramer", "narrator"),
-                                ),
-                            series = listOf(series("s1", "Stormlight Archive", 1.0)),
+                                ],
+                            series = [series("s1", "Stormlight Archive", 1.0)],
                             chapters =
-                                listOf(
+                                [
                                     chapter("ch1", "Prologue", 1_200_000L, 0L),
                                     chapter("ch2", "Chapter 1", 1_800_000L, 1_200_000L),
-                                ),
-                            audioFiles = listOf(audioFile("af1", "01.m4b", 162_000_000L, 200_000_000L)),
+                                ],
+                            audioFiles = [audioFile("af1", "01.m4b", 162_000_000L, 200_000_000L)],
                             cover = CoverPayload(source = CoverSource.FILESYSTEM, hash = "deadbeef"),
                         )
 
@@ -114,20 +114,20 @@ class BookRepositoryUpsertTest :
                             id = "b1",
                             title = "Way of Kings",
                             contributors =
-                                listOf(
+                                [
                                     contributor("c1", "Brandon Sanderson", "author"),
                                     contributor("c2", "Michael Kramer", "narrator"),
-                                ),
-                            series = listOf(series("s1", "Stormlight Archive", 1.0)),
+                                ],
+                            series = [series("s1", "Stormlight Archive", 1.0)],
                             chapters =
-                                listOf(
+                                [
                                     chapter("ch1", "Prologue", 1_000L, 0L),
                                     chapter("ch2", "C1", 1_000L, 1_000L),
                                     chapter("ch3", "C2", 1_000L, 2_000L),
                                     chapter("ch4", "C3", 1_000L, 3_000L),
                                     chapter("ch5", "C4", 1_000L, 4_000L),
-                                ),
-                            audioFiles = listOf(audioFile("af1", "01.m4b", 5_000L, 1024L)),
+                                ],
+                            audioFiles = [audioFile("af1", "01.m4b", 5_000L, 1024L)],
                         )
                     repo.upsert(v1)
 
@@ -135,22 +135,22 @@ class BookRepositoryUpsertTest :
                         bookPayloadFixture(
                             id = "b1",
                             title = "Way of Kings",
-                            contributors = listOf(contributor("c1", "Brandon Sanderson", "author")),
-                            series = listOf(series("s1", "Stormlight Archive", 1.0)),
+                            contributors = [contributor("c1", "Brandon Sanderson", "author")],
+                            series = [series("s1", "Stormlight Archive", 1.0)],
                             chapters =
-                                listOf(
+                                [
                                     chapter("nch1", "Prologue", 1_000L, 0L),
                                     chapter("nch2", "C1", 1_000L, 1_000L),
                                     chapter("nch3", "C2", 1_000L, 2_000L),
-                                ),
-                            audioFiles = listOf(audioFile("af1", "01.m4b", 3_000L, 1024L)),
+                                ],
+                            audioFiles = [audioFile("af1", "01.m4b", 3_000L, 1024L)],
                         )
                     val result = repo.upsert(v2)
 
                     result.shouldBeInstanceOf<AppResult.Success<BookSyncPayload>>()
                     val saved = result.data
                     saved.chapters.size shouldBe 3
-                    saved.chapters.map { it.id } shouldBe listOf("nch1", "nch2", "nch3")
+                    saved.chapters.map { it.id } shouldBe ["nch1", "nch2", "nch3"]
                     saved.contributors.size shouldBe 1
                     saved.contributors[0].role shouldBe "author"
                 }
@@ -258,23 +258,23 @@ class BookRepositoryUpsertTest :
                             // Same (id, role) twice — distinctBy collapses to one junction row;
                             // without it the (book_id, contributor_id, role) PK aborts the ingest.
                             contributors =
-                                listOf(
+                                [
                                     contributor("c1", "Brandon Sanderson", "author"),
                                     contributor("c1", "B. Sanderson", "author"),
-                                ),
+                                ],
                             // Same series id twice — distinctBy collapses to one membership.
                             series =
-                                listOf(
+                                [
                                     series("s1", "Stormlight Archive", 1.0),
                                     series("s1", "Stormlight Archive", 2.0),
-                                ),
+                                ],
                             // Multiple audio files — read-back must preserve insertion order via ordinal.
                             audioFiles =
-                                listOf(
+                                [
                                     audioFile("af1", "01.m4b", 1_000L, 1024L),
                                     audioFile("af2", "02.m4b", 2_000L, 2048L),
                                     audioFile("af3", "03.m4b", 3_000L, 3072L),
-                                ),
+                                ],
                         )
 
                     val result = repo.upsert(payload)
@@ -286,13 +286,13 @@ class BookRepositoryUpsertTest :
                     saved.series.size shouldBe 1
                     saved.series[0].id shouldBe "s1"
                     saved.series[0].sequence shouldBe 1.0
-                    saved.audioFiles.map { it.id } shouldBe listOf("af1", "af2", "af3")
+                    saved.audioFiles.map { it.id } shouldBe ["af1", "af2", "af3"]
 
                     // Re-read through the read path to confirm ordinal order is persisted, not just
                     // echoed from the write payload.
                     val reread = repo.findById(BookId("b1"))
                     reread shouldNotBe null
-                    reread!!.audioFiles.map { it.id } shouldBe listOf("af1", "af2", "af3")
+                    reread!!.audioFiles.map { it.id } shouldBe ["af1", "af2", "af3"]
                 }
             }
         }
@@ -546,10 +546,10 @@ private fun analyzedFixture(
             CandidateBook(
                 rootRelPath = rootRelPath,
                 isFile = false,
-                files = listOf(file),
+                files = [file],
             ),
         title = rootRelPath.substringAfterLast('/'),
-        tracks = listOf(TrackEntry(file = file)),
+        tracks = [TrackEntry(file = file)],
         hasScanWarning = hasScanWarning,
     )
 }

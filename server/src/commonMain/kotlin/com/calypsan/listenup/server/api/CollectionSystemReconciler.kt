@@ -287,7 +287,7 @@ internal class CollectionSystemReconciler(
                     deletedAt = null,
                 )
             if (!collectionBookRepo.upsertOrLog("reconcileSystemMembership", payload)) return
-            accessNotifier.notify(listOf(id), listOf(bookId))
+            accessNotifier.notify([id], [bookId])
             val _ = bookRevisionTouch.touchRevision(BookId(bookId))
             return
         }
@@ -299,7 +299,7 @@ internal class CollectionSystemReconciler(
             }.filterNotNull()
         if (toDrop.isEmpty()) return
         toDrop.forEach { val _ = collectionBookRepo.softDelete(collectionId = it, bookId = bookId) }
-        accessNotifier.notify(toDrop, listOf(bookId))
+        accessNotifier.notify(toDrop, [bookId])
         val _ = bookRevisionTouch.touchRevision(BookId(bookId))
     }
 

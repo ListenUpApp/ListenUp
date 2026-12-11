@@ -37,13 +37,13 @@ class ContextMenuTest :
 
         fun mountTarget(
             items: List<MenuAction> =
-                listOf(
+                [
                     MenuAction("Play", WebIcon.Pencil, { chosen += "play" }),
                     MenuAction("Select", null, {
                         chosen +=
                             "select"
                     }),
-                ),
+                ],
         ): HTMLElement {
             val root =
                 mounts.mount {
@@ -70,21 +70,21 @@ class ContextMenuTest :
             awaitFrame()
 
             event.defaultPrevented shouldBe true
-            openItems() shouldContainExactly listOf("Play", "Select")
+            openItems() shouldContainExactly ["Play", "Select"]
         }
 
         test("the ContextMenu key and Shift+F10 open it from the keyboard, focus on the first item") {
-            listOf(
+            [
                 KeyboardEventInit(key = "ContextMenu", bubbles = true, cancelable = true),
                 KeyboardEventInit(key = "F10", shiftKey = true, bubbles = true, cancelable = true),
-            ).forEach { init ->
+            ].forEach { init ->
                 val target = mountTarget()
                 target.focus()
 
                 target.dispatchEvent(KeyboardEvent("keydown", init))
                 awaitFrame()
 
-                openItems() shouldContainExactly listOf("Play", "Select")
+                openItems() shouldContainExactly ["Play", "Select"]
                 (document.activeElement as HTMLElement).textContent?.trim() shouldBe "Play"
                 mounts.disposeAll()
             }
@@ -98,7 +98,7 @@ class ContextMenuTest :
             )
             delay(LONG_PRESS_WAIT_MS)
             awaitFrame()
-            openItems() shouldContainExactly listOf("Play", "Select")
+            openItems() shouldContainExactly ["Play", "Select"]
 
             target.dispatchEvent(PointerEvent("pointerup", PointerEventInit(pointerType = "touch", bubbles = true)))
             target.click()
@@ -145,13 +145,13 @@ class ContextMenuTest :
             (document.querySelectorAll(".menu-i").asList().last() as HTMLElement).click()
             awaitFrame()
 
-            chosen shouldBe listOf("select")
+            chosen shouldBe ["select"]
             openItems().size shouldBe 0
             clicks shouldBe 0
         }
 
         test("no items, no menu") {
-            val target = mountTarget(items = emptyList())
+            val target = mountTarget(items = [])
 
             target.dispatchEvent(MouseEvent("contextmenu", MouseEventInit(bubbles = true, cancelable = true)))
             awaitFrame()

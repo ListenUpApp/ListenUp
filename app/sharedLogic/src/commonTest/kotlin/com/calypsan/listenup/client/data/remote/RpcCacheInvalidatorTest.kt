@@ -55,7 +55,7 @@ class RpcCacheInvalidatorTest :
             runTest {
                 val apiClient = RecordingApiClientFactory()
                 val rpcCache = RecordingRpcCache()
-                val invalidator = DefaultRpcCacheInvalidator(caches = listOf(apiClient, rpcCache))
+                val invalidator = DefaultRpcCacheInvalidator(caches = [apiClient, rpcCache])
 
                 invalidator.invalidateAll()
 
@@ -71,7 +71,7 @@ class RpcCacheInvalidatorTest :
             runTest {
                 val apiClient = RecordingApiClientFactory()
                 val rpcCache = RecordingRpcCache()
-                val invalidator = DefaultRpcCacheInvalidator(caches = listOf(apiClient, rpcCache))
+                val invalidator = DefaultRpcCacheInvalidator(caches = [apiClient, rpcCache])
 
                 invalidator.invalidateRequestCaches()
 

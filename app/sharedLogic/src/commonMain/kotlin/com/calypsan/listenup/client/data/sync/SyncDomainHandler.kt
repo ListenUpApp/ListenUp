@@ -58,7 +58,7 @@ internal interface SyncDomainHandler<T : Any> {
      * a wire id; a domain whose ops are keyed otherwise (a rating by its book, a junction by its pair)
      * translates it, and returns null when no targeted fetch can serve the entity.
      */
-    fun refetchForOutboxKey(outboxKey: String): TargetedFetch? = TargetedFetch.ByIds(listOf(outboxKey))
+    fun refetchForOutboxKey(outboxKey: String): TargetedFetch? = TargetedFetch.ByIds([outboxKey])
 
     /**
      * Undoes the optimistic local write behind an outbox op keyed [outboxKey] that was dead-lettered

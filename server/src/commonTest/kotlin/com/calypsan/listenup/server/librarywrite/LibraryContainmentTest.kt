@@ -46,7 +46,7 @@ class LibraryContainmentTest :
             val outside = Path(base, "outside").also { SystemFileSystem.createDirectories(it) }
             val victim = Path(outside, "precious.txt").also { plant(it, USER_DATA) }
 
-            fun broker(roots: List<Path> = listOf(root)): LibraryWriteBroker =
+            fun broker(roots: List<Path> = [root]): LibraryWriteBroker =
                 LibraryWriteBroker(
                     registry = SelfWriteRegistry { 0L },
                     journal = WriteJournal(Path(base, "journal")),
@@ -316,7 +316,7 @@ class LibraryContainmentTest :
                 val second = Path(f.base, "library-two").also { SystemFileSystem.createDirectories(it) }
                 // Shares `library` as a string prefix with the first root — a raw prefix test says "inside".
                 val lookalike = Path(f.base, "library-extra").also { SystemFileSystem.createDirectories(it) }
-                val broker = f.broker(roots = listOf(f.root, second))
+                val broker = f.broker(roots = [f.root, second])
 
                 val inFirst = Path(f.root, "Book", "01.mp3")
                 broker.writeFile(inFirst, CLOBBER).shouldBeInstanceOf<AppResult.Success<WrittenFile>>()
@@ -343,7 +343,7 @@ class LibraryContainmentTest :
 
                 val failure =
                     f
-                        .broker(roots = listOf(f.root, second))
+                        .broker(roots = [f.root, second])
                         .writeFile(escaping, CLOBBER)
                         .shouldBeInstanceOf<AppResult.Failure>()
 
@@ -356,7 +356,7 @@ class LibraryContainmentTest :
             test("with no library folders configured, nothing is writable") {
                 val f = fixture()
 
-                f.broker(roots = emptyList()).writeFile(Path(f.root, "listenup.json"), CLOBBER).shouldBeOutsideLibrary()
+                f.broker(roots = []).writeFile(Path(f.root, "listenup.json"), CLOBBER).shouldBeOutsideLibrary()
             }
         }
 
@@ -389,7 +389,7 @@ class LibraryContainmentTest :
                 val f = fixture()
                 val alias = Path(f.base, "library-alias")
                 createSymbolicLink(alias, f.root)
-                val broker = f.broker(roots = listOf(alias))
+                val broker = f.broker(roots = [alias])
 
                 broker.writeFile(Path(alias, "Book", "a.json"), CLOBBER).shouldBeInstanceOf<AppResult.Success<WrittenFile>>()
                 broker.writeFile(Path(f.root, "Book", "b.json"), CLOBBER).shouldBeInstanceOf<AppResult.Success<WrittenFile>>()

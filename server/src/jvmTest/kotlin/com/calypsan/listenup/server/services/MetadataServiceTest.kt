@@ -31,7 +31,7 @@ class MetadataServiceTest :
 
         test("search caches the response on first call and serves from cache on second") {
             withSqlDatabase {
-                val audible = FakeAudibleApi(searchResult = AppResult.Success(listOf(searchResult("B001"))))
+                val audible = FakeAudibleApi(searchResult = AppResult.Success([searchResult("B001")]))
                 val service = makeService(audible = audible, db = sql, clock = FixedClock(now))
                 runTest {
                     val first = service.search(AudibleRegion.US, SearchParams(keywords = "sanderson"))
@@ -44,7 +44,7 @@ class MetadataServiceTest :
 
         test("search with refresh = true bypasses the cache") {
             withSqlDatabase {
-                val audible = FakeAudibleApi(searchResult = AppResult.Success(listOf(searchResult("B001"))))
+                val audible = FakeAudibleApi(searchResult = AppResult.Success([searchResult("B001")]))
                 val service = makeService(audible = audible, db = sql, clock = FixedClock(now))
                 runTest {
                     service.search(AudibleRegion.US, SearchParams(keywords = "sanderson"))
@@ -56,7 +56,7 @@ class MetadataServiceTest :
 
         test("search without keywords skips the cache") {
             withSqlDatabase {
-                val audible = FakeAudibleApi(searchResult = AppResult.Success(emptyList()))
+                val audible = FakeAudibleApi(searchResult = AppResult.Success([]))
                 val service = makeService(audible = audible, db = sql, clock = FixedClock(now))
                 runTest {
                     service.search(AudibleRegion.US, SearchParams(title = "Dune", keywords = null))
@@ -84,7 +84,7 @@ class MetadataServiceTest :
 
         test("searchWithFallback returns results from default region when non-empty") {
             withSqlDatabase {
-                val audible = FakeAudibleApi(searchResult = AppResult.Success(listOf(searchResult("B001"))))
+                val audible = FakeAudibleApi(searchResult = AppResult.Success([searchResult("B001")]))
                 val service = makeService(audible = audible, db = sql, defaultRegion = AudibleRegion.UK, clock = FixedClock(now))
                 runTest {
                     val result = service.searchWithFallback(SearchParams(keywords = "tolkien"))
@@ -98,7 +98,7 @@ class MetadataServiceTest :
             withSqlDatabase {
                 var callCount = 0
                 val audible =
-                    object : FakeAudibleApi(searchResult = AppResult.Success(emptyList())) {
+                    object : FakeAudibleApi(searchResult = AppResult.Success([])) {
                         override suspend fun search(
                             region: AudibleRegion,
                             params: SearchParams,
@@ -106,9 +106,9 @@ class MetadataServiceTest :
                             callCount++
                             // Return non-empty only when the fallback (US) is used.
                             return if (region == AudibleRegion.US) {
-                                AppResult.Success(listOf(searchResult("B002")))
+                                AppResult.Success([searchResult("B002")])
                             } else {
-                                AppResult.Success(emptyList())
+                                AppResult.Success([])
                             }
                         }
                     }
@@ -194,7 +194,7 @@ class MetadataServiceTest :
                     regional.shouldNotBeNull()
                     regional.book shouldBe caBook
                     regional.region shouldBe AudibleRegion.CA
-                    audible.bookCallOrder shouldBe listOf(AudibleRegion.US, AudibleRegion.CA)
+                    audible.bookCallOrder shouldBe [AudibleRegion.US, AudibleRegion.CA]
                 }
             }
         }
@@ -209,7 +209,7 @@ class MetadataServiceTest :
                     val regional = (result as AppResult.Success).data
                     regional.shouldNotBeNull()
                     regional.region shouldBe AudibleRegion.CA
-                    audible.bookCallOrder shouldBe listOf(AudibleRegion.CA)
+                    audible.bookCallOrder shouldBe [AudibleRegion.CA]
                 }
             }
         }
@@ -242,7 +242,7 @@ class MetadataServiceTest :
                 runTest {
                     val result = service.getBookInAnyRegion("B01", preferred = AudibleRegion.US)
                     result shouldBe failure
-                    audible.bookCallOrder shouldBe listOf(AudibleRegion.US) // CA never asked
+                    audible.bookCallOrder shouldBe [AudibleRegion.US] // CA never asked
                 }
             }
         }
@@ -251,7 +251,7 @@ class MetadataServiceTest :
 
         test("getBookChapters caches the result; second call does not hit AudibleApi") {
             withSqlDatabase {
-                val audible = FakeAudibleApi(chaptersResult = AppResult.Success(listOf(chapter("Intro"))))
+                val audible = FakeAudibleApi(chaptersResult = AppResult.Success([chapter("Intro")]))
                 val service = makeService(audible = audible, db = sql, clock = FixedClock(now))
                 runTest {
                     service.getBookChapters(AudibleRegion.US, "B001")
@@ -315,15 +315,15 @@ private fun book(asin: String) =
         asin = asin,
         title = "Test Book",
         subtitle = "",
-        authors = emptyList(),
-        narrators = emptyList(),
+        authors = [],
+        narrators = [],
         publisher = "",
         releaseDate = "",
         runtimeMinutes = 0,
         description = "",
         coverUrl = "",
-        series = emptyList(),
-        genres = emptyList(),
+        series = [],
+        genres = [],
         language = "en",
         rating = 0f,
         ratingCount = 0,
@@ -335,8 +335,8 @@ private fun searchResult(asin: String) =
         asin = asin,
         title = "Test Book",
         subtitle = "",
-        authors = emptyList(),
-        narrators = emptyList(),
+        authors = [],
+        narrators = [],
         coverUrl = "",
         runtimeMinutes = 0,
         releaseDate = "",
@@ -348,9 +348,9 @@ private fun chapter(title: String) = AudibleChapter(title = title, startMs = 0L,
 // ─── Hand-rolled fakes ────────────────────────────────────────────────────────
 
 private open class FakeAudibleApi(
-    var searchResult: AppResult<List<AudibleSearchResult>> = AppResult.Success(emptyList()),
+    var searchResult: AppResult<List<AudibleSearchResult>> = AppResult.Success([]),
     var bookResult: AppResult<AudibleBook?> = AppResult.Success(null),
-    var chaptersResult: AppResult<List<AudibleChapter>> = AppResult.Success(emptyList()),
+    var chaptersResult: AppResult<List<AudibleChapter>> = AppResult.Success([]),
 ) : AudibleApi {
     var searchCalls = 0
     var bookCalls = 0
@@ -386,7 +386,7 @@ private open class FakeAudibleApi(
     override suspend fun getProductTags(
         region: AudibleRegion,
         asin: String,
-    ): AppResult<List<ProductTag>> = AppResult.Success(emptyList())
+    ): AppResult<List<ProductTag>> = AppResult.Success([])
 }
 
 /** [AudibleApi] fake whose [getBook] answer varies by region — a store not in [bookResults] is a stub. */
@@ -398,7 +398,7 @@ private class RegionAwareFakeAudibleApi(
     override suspend fun search(
         region: AudibleRegion,
         params: SearchParams,
-    ): AppResult<List<AudibleSearchResult>> = AppResult.Success(emptyList())
+    ): AppResult<List<AudibleSearchResult>> = AppResult.Success([])
 
     override suspend fun getBook(
         region: AudibleRegion,
@@ -411,12 +411,12 @@ private class RegionAwareFakeAudibleApi(
     override suspend fun getChapters(
         region: AudibleRegion,
         asin: String,
-    ): AppResult<List<AudibleChapter>> = AppResult.Success(emptyList())
+    ): AppResult<List<AudibleChapter>> = AppResult.Success([])
 
     override suspend fun getProductTags(
         region: AudibleRegion,
         asin: String,
-    ): AppResult<List<ProductTag>> = AppResult.Success(emptyList())
+    ): AppResult<List<ProductTag>> = AppResult.Success([])
 }
 
 private class FakeITunesApi(
@@ -436,5 +436,5 @@ private class FakeITunesApi(
     override suspend fun searchCovers(
         title: String,
         author: String,
-    ): AppResult<List<ITunesCoverHit>> = AppResult.Success(emptyList())
+    ): AppResult<List<ITunesCoverHit>> = AppResult.Success([])
 }

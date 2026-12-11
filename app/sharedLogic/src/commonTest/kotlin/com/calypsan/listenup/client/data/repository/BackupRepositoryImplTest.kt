@@ -287,7 +287,7 @@ class BackupRepositoryImplTest :
 
         test("listBackups returns Success wrapping the list on wire success") {
             runTest {
-                val summaries = listOf(stubSummary("bk-1"), stubSummary("bk-2"))
+                val summaries = [stubSummary("bk-1"), stubSummary("bk-2")]
                 val svc = mock<BackupService>()
                 everySuspend { svc.listBackups() } returns WireAppResult.Success(summaries)
 
@@ -375,7 +375,7 @@ class BackupRepositoryImplTest :
                 val events = mutableListOf<BackupEvent>()
                 buildRepo(svc).observeProgress().collect { events.add(it) }
 
-                events shouldBe listOf(BackupEvent.DbSnapshotting, BackupEvent.Finalizing)
+                events shouldBe [BackupEvent.DbSnapshotting, BackupEvent.Finalizing]
             }
         }
     })

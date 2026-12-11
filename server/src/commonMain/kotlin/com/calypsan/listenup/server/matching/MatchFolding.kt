@@ -10,7 +10,7 @@ private const val COMBINING_MARKS_END = '\u036F'
  */
 private val PLAIN_SPELLING: Map<Char, String> =
     buildMap {
-        listOf(
+        [
             "àáâãäåāăą" to "a",
             "æ" to "ae",
             "çćĉċč" to "c",
@@ -35,7 +35,7 @@ private val PLAIN_SPELLING: Map<Char, String> =
             "ŵ" to "w",
             "ýÿŷ" to "y",
             "źżž" to "z",
-        ).forEach { [letters, plain] -> letters.forEach { put(it, plain) } }
+        ].forEach { [letters, plain] -> letters.forEach { put(it, plain) } }
     }
 
 /**

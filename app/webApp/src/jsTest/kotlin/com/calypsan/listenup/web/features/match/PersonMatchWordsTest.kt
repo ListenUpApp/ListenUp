@@ -16,11 +16,11 @@ class PersonMatchWordsTest :
         }
 
         test("a credit in a role this build cannot read still counts, in neutral words") {
-            creditsText(listOf(LibraryCredit(ContributorRole.UNKNOWN, bookCount = 2))) shouldBe "Credited on 2 of your books"
+            creditsText([LibraryCredit(ContributorRole.UNKNOWN, bookCount = 2)]) shouldBe "Credited on 2 of your books"
         }
 
         test("a known role keeps its own words") {
             roleLabel(ContributorRole.TRANSLATOR) shouldBe "Translator"
-            creditsText(listOf(LibraryCredit(ContributorRole.NARRATOR, bookCount = 3))) shouldBe "Narrated 3 of your books"
+            creditsText([LibraryCredit(ContributorRole.NARRATOR, bookCount = 3)]) shouldBe "Narrated 3 of your books"
         }
     })

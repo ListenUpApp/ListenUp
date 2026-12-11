@@ -226,7 +226,7 @@ class ClaimInviteViewModelTest :
                 vm.start(serverUrl = "https://example.com", code = INVITE_CODE)
                 testDispatcher.scheduler.advanceUntilIdle()
 
-                events shouldContainInOrder listOf("setServerUrl", "lookupInvite")
+                events shouldContainInOrder ["setServerUrl", "lookupInvite"]
                 vm.state.value.shouldBeInstanceOf<ClaimInviteUiState.Preview>()
             }
         }
@@ -257,7 +257,7 @@ class ClaimInviteViewModelTest :
                 vm.start(serverUrl = null, code = INVITE_CODE)
                 testDispatcher.scheduler.advanceUntilIdle()
 
-                events shouldBe listOf("lookupInvite")
+                events shouldBe ["lookupInvite"]
                 vm.state.value.shouldBeInstanceOf<ClaimInviteUiState.Preview>()
             }
         }
@@ -295,7 +295,7 @@ class ClaimInviteViewModelTest :
                 testDispatcher.scheduler.advanceUntilIdle()
 
                 verifySuspend {
-                    instanceRepository.findReachableUrl(listOf("http://192.168.1.5:8080", "https://remote.example.com"))
+                    instanceRepository.findReachableUrl(["http://192.168.1.5:8080", "https://remote.example.com"])
                 }
                 verifySuspend { serverConfig.setServerUrl(ServerUrl("https://remote.example.com")) }
                 vm.state.value.shouldBeInstanceOf<ClaimInviteUiState.Preview>()
@@ -334,7 +334,7 @@ class ClaimInviteViewModelTest :
                 vm.start(serverUrl = "https://example.com", code = INVITE_CODE)
                 testDispatcher.scheduler.advanceUntilIdle()
 
-                events shouldBe listOf("setServerUrl", "lookupInvite")
+                events shouldBe ["setServerUrl", "lookupInvite"]
                 vm.state.value.shouldBeInstanceOf<ClaimInviteUiState.Preview>()
             }
         }
@@ -416,7 +416,7 @@ class ClaimInviteViewModelTest :
                 vm.onConfirmServer()
                 testDispatcher.scheduler.advanceUntilIdle()
 
-                events shouldBe listOf("setServerUrl", "lookupInvite")
+                events shouldBe ["setServerUrl", "lookupInvite"]
                 verifySuspend { serverConfig.setServerUrl(ServerUrl("https://other.example.com")) }
                 vm.state.value.shouldBeInstanceOf<ClaimInviteUiState.Preview>()
             }
@@ -460,12 +460,12 @@ class ClaimInviteViewModelTest :
 
                 vm.state.value shouldBe
                     ClaimInviteUiState.ConfirmServer(host = "example.com", signedInElsewhere = false)
-                events shouldBe emptyList()
+                events shouldBe []
 
                 vm.onConfirmServer()
                 testDispatcher.scheduler.advanceUntilIdle()
 
-                events shouldBe listOf("setServerUrl", "lookupInvite")
+                events shouldBe ["setServerUrl", "lookupInvite"]
                 vm.state.value.shouldBeInstanceOf<ClaimInviteUiState.Preview>()
             }
         }

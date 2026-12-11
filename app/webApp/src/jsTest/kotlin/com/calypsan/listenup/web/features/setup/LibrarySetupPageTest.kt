@@ -23,9 +23,9 @@ internal fun entry(
 
 internal fun setupState(
     currentPath: String = "/srv",
-    directories: List<DirectoryEntry> = listOf(entry()),
+    directories: List<DirectoryEntry> = [entry()],
     isLoadingDirectories: Boolean = false,
-    selectedPaths: Set<String> = emptySet(),
+    selectedPaths: Set<String> = [],
     isCreatingLibrary: Boolean = false,
     error: AppError? = null,
 ) = LibrarySetupUiState.Browsing(
@@ -82,14 +82,14 @@ class LibrarySetupPageTest :
         }
 
         test("a folder names itself and how much is in it") {
-            val host = page(setupState(directories = listOf(entry(name = "Audiobooks", itemCount = MANY_ITEMS))))
+            val host = page(setupState(directories = [entry(name = "Audiobooks", itemCount = MANY_ITEMS)]))
 
             (host.querySelector(".lsetup-row-n") as HTMLElement).textContent shouldBe "Audiobooks"
             (host.querySelector(".lsetup-row-c") as HTMLElement).textContent shouldBe "248 items"
         }
 
         test("a folder holding one thing reads as '1 item'") {
-            val host = page(setupState(directories = listOf(entry(itemCount = 1))))
+            val host = page(setupState(directories = [entry(itemCount = 1)]))
 
             (host.querySelector(".lsetup-row-c") as HTMLElement).textContent shouldBe "1 item"
         }
@@ -101,15 +101,15 @@ class LibrarySetupPageTest :
             val toggled = mutableListOf<String>()
             val host =
                 page(
-                    setupState(directories = listOf(entry(path = "/srv/Audiobooks"))),
+                    setupState(directories = [entry(path = "/srv/Audiobooks")]),
                     onOpenFolder = { opened += it },
                     onToggleFolder = { toggled += it },
                 )
 
             (host.querySelector(".lsetup-open") as HTMLElement).click()
 
-            opened shouldBe listOf("/srv/Audiobooks")
-            toggled shouldBe emptyList()
+            opened shouldBe ["/srv/Audiobooks"]
+            toggled shouldBe []
         }
 
         test("choosing a folder does not open it") {
@@ -117,15 +117,15 @@ class LibrarySetupPageTest :
             val toggled = mutableListOf<String>()
             val host =
                 page(
-                    setupState(directories = listOf(entry(path = "/srv/Audiobooks"))),
+                    setupState(directories = [entry(path = "/srv/Audiobooks")]),
                     onOpenFolder = { opened += it },
                     onToggleFolder = { toggled += it },
                 )
 
             (host.querySelector(".lsetup-check") as HTMLElement).click()
 
-            toggled shouldBe listOf("/srv/Audiobooks")
-            opened shouldBe emptyList()
+            toggled shouldBe ["/srv/Audiobooks"]
+            opened shouldBe []
         }
 
         test("a chosen folder says so to a screen reader, not only to an eye") {
@@ -139,7 +139,7 @@ class LibrarySetupPageTest :
 
         // A leaf directory full of audiobooks is the common case.
         test("a folder with nothing below it cannot be entered but can still be chosen") {
-            val host = page(setupState(directories = listOf(entry(hasChildren = false))))
+            val host = page(setupState(directories = [entry(hasChildren = false)]))
 
             (host.querySelector(".lsetup-open") as HTMLButtonElement).disabled shouldBe true
             (host.querySelector(".lsetup-check") as HTMLButtonElement).disabled shouldBe false
@@ -191,7 +191,7 @@ class LibrarySetupPageTest :
             use.textContent.orEmpty() shouldContain "Use this folder"
             use.click()
 
-            chosen shouldBe listOf("/srv/Audiobooks")
+            chosen shouldBe ["/srv/Audiobooks"]
         }
 
         test("the folder you are standing in, once chosen, says so instead of offering again") {
@@ -243,13 +243,13 @@ class LibrarySetupPageTest :
         }
 
         test("an empty folder says so rather than showing nothing") {
-            val host = page(setupState(directories = emptyList()))
+            val host = page(setupState(directories = []))
 
             host.textContent.orEmpty() shouldContain "Nothing in this folder"
         }
 
         test("a folder still loading draws a skeleton rather than an empty state") {
-            val host = page(setupState(isLoadingDirectories = true, directories = emptyList()))
+            val host = page(setupState(isLoadingDirectories = true, directories = []))
 
             host.querySelector(".lsetup-skel").shouldNotBeNull()
             host.textContent.orEmpty().contains("Nothing in this folder") shouldBe false

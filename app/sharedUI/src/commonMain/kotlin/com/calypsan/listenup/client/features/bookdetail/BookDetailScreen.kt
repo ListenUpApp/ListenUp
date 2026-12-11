@@ -155,7 +155,7 @@ fun BookDetailScreen(
                 Column(modifier = Modifier.fillMaxSize()) {
                     BookDetailTopBar(
                         onBackClick = onBackClick,
-                        menu = emptyList(),
+                        menu = [],
                         progressBusy = false,
                         onMenuItem = {},
                         isHeld = false,
@@ -225,7 +225,7 @@ private fun BookDetailLoadingFrame(
         // Nothing is offered until the book is known, as on iOS: no ⋮ at all.
         BookDetailTopBar(
             onBackClick = onBackClick,
-            menu = emptyList(),
+            menu = [],
             progressBusy = false,
             onMenuItem = {},
             isHeld = false,
@@ -257,7 +257,7 @@ fun BookDetailContent(
     bookId: String,
     state: BookDetailUiState.Ready,
     actions: BookDetailActions,
-    documents: List<BookDocument> = emptyList(),
+    documents: List<BookDocument> = [],
     isPreparing: Boolean = false,
     /** Book Detail's last-match row ("Details matched … · See what changed · Undo last match"), under the actions. */
     lastMatchRow: @Composable (Modifier) -> Unit = {},

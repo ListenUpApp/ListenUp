@@ -195,7 +195,7 @@ class BookRepositoryReadTest :
                     payload.series[0].sequence shouldBe 1.0
 
                     payload.chapters.size shouldBe 2
-                    payload.chapters.map { it.title } shouldContainExactly listOf("Prologue", "Chapter 1")
+                    payload.chapters.map { it.title } shouldContainExactly ["Prologue", "Chapter 1"]
 
                     payload.audioFiles.size shouldBe 1
                     payload.audioFiles[0].filename shouldBe "01.m4b"

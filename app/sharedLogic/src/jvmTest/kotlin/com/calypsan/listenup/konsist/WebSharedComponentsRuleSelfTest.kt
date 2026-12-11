@@ -17,7 +17,7 @@ class WebSharedComponentsRuleSelfTest :
                 |private const val QUIET = "btn-ghost"
                 """.trimMargin()
 
-            rawButtonClassLines(source) shouldBe listOf(1, 2, 3, 4, 5)
+            rawButtonClassLines(source) shouldBe [1, 2, 3, 4, 5]
         }
 
         test("the shared Button, and classes that merely start with btn, pass") {
@@ -41,7 +41,7 @@ class WebSharedComponentsRuleSelfTest :
                 |val heading = main.querySelector("h1")
                 """.trimMargin()
 
-            pageHeadingLines(source) shouldBe listOf(1, 2)
+            pageHeadingLines(source) shouldBe [1, 2]
         }
 
         test("a hand-drawn empty state is caught, with or without a marker class") {
@@ -53,6 +53,6 @@ class WebSharedComponentsRuleSelfTest :
                 |Div(attrs = { classes("empty-line") }) {}
                 """.trimMargin()
 
-            rawEmptyStateLines(source) shouldBe listOf(1, 2)
+            rawEmptyStateLines(source) shouldBe [1, 2]
         }
     })

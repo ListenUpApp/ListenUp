@@ -29,7 +29,7 @@ class CreateCollectionDialogKeyboardTest {
         composeRule.onNode(hasSetTextAction()).performTextInput("Staff picks")
         composeRule.onNode(hasSetTextAction()).performImeAction()
 
-        created shouldBe listOf("Staff picks")
+        created shouldBe ["Staff picks"]
     }
 
     @Test
@@ -38,7 +38,7 @@ class CreateCollectionDialogKeyboardTest {
 
         composeRule.onNode(hasSetTextAction()).performImeAction()
 
-        created shouldBe emptyList()
+        created shouldBe []
     }
 
     private fun setContent() {

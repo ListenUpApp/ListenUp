@@ -179,7 +179,7 @@ fun SeriesCard(
 /** Two offset layers behind a parent series' deck: this card holds series, not just books. */
 @Composable
 private fun BoxScope.ParentStackHint() {
-    listOf(2, 1).forEach { layer ->
+    [2, 1].forEach { layer ->
         Box(
             modifier =
                 Modifier

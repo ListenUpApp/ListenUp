@@ -31,14 +31,14 @@ class ContributorMatchingFieldsWireTest :
             val legacy =
                 """{"id":"c1","name":"Ray Porter","sortName":null,"revision":1,"updatedAt":0,"createdAt":0,"deletedAt":null}"""
             val decoded = contractJson.decodeFromString(ContributorSyncPayload.serializer(), legacy)
-            decoded.externalRefs shouldBe emptyList()
+            decoded.externalRefs shouldBe []
             decoded.fieldProvenance shouldBe emptyMap()
         }
 
         test("refs and provenance round-trip") {
             val full =
                 PAYLOAD.copy(
-                    externalRefs = listOf(ExternalRef("hardcover", "250716")),
+                    externalRefs = [ExternalRef("hardcover", "250716")],
                     fieldProvenance =
                         mapOf(
                             ContributorField.BIOGRAPHY to FieldProvenance(FieldSourceKind.USER, at = 5, by = "u1"),

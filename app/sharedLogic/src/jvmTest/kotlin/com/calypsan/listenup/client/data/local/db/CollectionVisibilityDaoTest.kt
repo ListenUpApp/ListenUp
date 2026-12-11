@@ -38,7 +38,7 @@ class CollectionVisibilityDaoTest :
                 members.upsert(membership("c1", "b-left", deletedAt = 5L))
                 members.upsert(membership("dead", "b-dead"))
 
-                members.observeRestrictedBookIds().first() shouldContainExactlyInAnyOrder listOf("b-restricted")
+                members.observeRestrictedBookIds().first() shouldContainExactlyInAnyOrder ["b-restricted"]
             }
         }
 
@@ -49,7 +49,7 @@ class CollectionVisibilityDaoTest :
                 members.observeRestrictedBookIds().test {
                     awaitItem().shouldBeEmpty()
                     members.upsert(membership("c1", "b1"))
-                    awaitItem() shouldContainExactly listOf("b1")
+                    awaitItem() shouldContainExactly ["b1"]
                     hold(db, "b1")
                     awaitItem().shouldBeEmpty()
                     cancelAndIgnoreRemainingEvents()
@@ -64,7 +64,7 @@ class CollectionVisibilityDaoTest :
                 hold(db, "b-held")
                 members.upsert(membership(ALL_BOOKS, "b-public"))
 
-                for (id in listOf("b-held", "b-public", "b-never")) {
+                for (id in ["b-held", "b-public", "b-never"]) {
                     val holding = db.collectionDao().observeHoldingCollections(id).first()
                     holding.any { it.isBookHeld } shouldBe (id in members.heldBookIds())
                     holding.forEach { it.isBookHeld shouldBe (id in members.heldBookIds()) }
@@ -73,7 +73,7 @@ class CollectionVisibilityDaoTest :
                     .collectionDao()
                     .observeHoldingCollections("b-held")
                     .first()
-                    .map { it.isBookHeld } shouldBe listOf(true)
+                    .map { it.isBookHeld } shouldBe [true]
             }
         }
 
@@ -92,7 +92,7 @@ class CollectionVisibilityDaoTest :
                     .observeHoldingCollections("b1")
                     .first()
                     .map { it.collection.id } shouldContainExactlyInAnyOrder
-                    listOf(ALL_BOOKS, "c1")
+                    [ALL_BOOKS, "c1"]
             }
         }
 
@@ -106,7 +106,7 @@ class CollectionVisibilityDaoTest :
                 shares.upsert(collectionShare("c2", "carol"))
 
                 shares.observeLive().first().map { it.sharedWithUserId } shouldContainExactlyInAnyOrder
-                    listOf("alice", "carol")
+                    ["alice", "carol"]
             }
         }
     })

@@ -69,29 +69,29 @@ class ObserveChaptersTest :
                 val chapterDao = mock<ChapterDao>(MockMode.autoUnit)
                 every { chapterDao.observeChaptersForBook(BookId("b1")) } returns
                     flowOf(
-                        listOf(
+                        [
                             ChapterEntity(id = ChapterId("c1"), bookId = BookId("b1"), title = "Intro", duration = 1000L, startTime = 0L),
                             ChapterEntity(id = ChapterId("c2"), bookId = BookId("b1"), title = "Two", duration = 1000L, startTime = 1000L),
-                        ),
+                        ],
                     )
                 val repo = createRepository(chapterDao)
 
                 val result = repo.observeChapters("b1").first()
 
-                result.map { it.title } shouldBe listOf("Intro", "Two")
-                result.map { it.id } shouldBe listOf("c1", "c2")
+                result.map { it.title } shouldBe ["Intro", "Two"]
+                result.map { it.id } shouldBe ["c1", "c2"]
             }
         }
 
         test("observeChapters emits empty list when book has no chapters") {
             runTest {
                 val chapterDao = mock<ChapterDao>(MockMode.autoUnit)
-                every { chapterDao.observeChaptersForBook(BookId("b2")) } returns flowOf(emptyList())
+                every { chapterDao.observeChaptersForBook(BookId("b2")) } returns flowOf([])
                 val repo = createRepository(chapterDao)
 
                 val result = repo.observeChapters("b2").first()
 
-                result shouldBe emptyList()
+                result shouldBe []
             }
         }
 
@@ -100,7 +100,7 @@ class ObserveChaptersTest :
                 val chapterDao = mock<ChapterDao>(MockMode.autoUnit)
                 every { chapterDao.observeChaptersForBook(BookId("b4")) } returns
                     flowOf(
-                        listOf(
+                        [
                             ChapterEntity(
                                 id = ChapterId("c1"),
                                 bookId = BookId("b4"),
@@ -117,7 +117,7 @@ class ObserveChaptersTest :
                                 duration = 1000L,
                                 startTime = 1000L,
                             ),
-                        ),
+                        ],
                     )
                 val repo = createRepository(chapterDao)
 
@@ -158,7 +158,7 @@ class ObserveChaptersTest :
                 val chapterDao = mock<ChapterDao>(MockMode.autoUnit)
                 every { chapterDao.observeChaptersForBook(BookId("b3")) } returns
                     flowOf(
-                        listOf(
+                        [
                             ChapterEntity(
                                 id = ChapterId("c99"),
                                 bookId = BookId("b3"),
@@ -166,7 +166,7 @@ class ObserveChaptersTest :
                                 duration = 5000L,
                                 startTime = 9000L,
                             ),
-                        ),
+                        ],
                     )
                 val repo = createRepository(chapterDao)
 

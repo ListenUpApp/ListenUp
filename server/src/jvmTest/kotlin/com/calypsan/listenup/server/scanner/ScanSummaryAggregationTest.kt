@@ -27,7 +27,7 @@ class ScanSummaryAggregationTest :
 
         test("aggregator counts each MetadataStatus variant correctly") {
             val books =
-                listOf(
+                [
                     bookWith(status = MetadataStatus.Available, embedded = embeddedMeta(chapters = chapterList(2), withArtwork = true)),
                     bookWith(status = MetadataStatus.Available, embedded = embeddedMeta(chapters = chapterList(0), withArtwork = true)),
                     bookWith(status = MetadataStatus.Available, embedded = embeddedMeta(chapters = chapterList(3), withArtwork = false)),
@@ -37,7 +37,7 @@ class ScanSummaryAggregationTest :
                     bookWith(status = MetadataStatus.UnsupportedFormat(format = null)),
                     bookWith(status = MetadataStatus.ParseError(corruptHeader())),
                     bookWith(status = null), // candidate with no audio file — excluded from population
-                )
+                ]
 
             val counters = books.toEmbeddedScanCounters()
 
@@ -48,10 +48,10 @@ class ScanSummaryAggregationTest :
             counters.withArtwork shouldBe 2
             counters.unrecognisedMagic shouldBe 1
             counters.unsupportedFormats shouldContainExactlyInAnyOrder
-                listOf(
+                [
                     UnsupportedFormatCount(format = AudioFormat.Flac, count = 2),
                     UnsupportedFormatCount(format = AudioFormat.Opus, count = 1),
-                )
+                ]
         }
 
         test("aggregator returns zeroed counters when no books are present") {
@@ -59,7 +59,7 @@ class ScanSummaryAggregationTest :
             counters.parsed shouldBe 0
             counters.unsupported shouldBe 0
             counters.parseErrors shouldBe 0
-            counters.unsupportedFormats shouldBe emptyList()
+            counters.unsupportedFormats shouldBe []
         }
 
         test("log formatter omits embedded section when no books were embedded-eligible") {
@@ -92,7 +92,7 @@ class ScanSummaryAggregationTest :
                     durationMs = 350,
                     filesWalked = 30,
                     embedded =
-                        listOf(
+                        [
                             bookWith(MetadataStatus.Available, embeddedMeta(chapterList(2), withArtwork = true)),
                             bookWith(MetadataStatus.Available, embeddedMeta(chapterList(0), withArtwork = true)),
                             bookWith(MetadataStatus.Available, embeddedMeta(chapterList(3), withArtwork = false)),
@@ -101,7 +101,7 @@ class ScanSummaryAggregationTest :
                             bookWith(MetadataStatus.UnsupportedFormat(AudioFormat.Opus)),
                             bookWith(MetadataStatus.UnsupportedFormat(format = null)),
                             bookWith(MetadataStatus.ParseError(corruptHeader())),
-                        ).toEmbeddedScanCounters(),
+                        ].toEmbeddedScanCounters(),
                 )
 
             val expected =
@@ -117,7 +117,7 @@ private fun bookWith(
     embedded: EmbeddedAudioMetadata? = null,
 ): AnalyzedBook =
     AnalyzedBook(
-        candidate = CandidateBook(rootRelPath = "Author/Title", isFile = false, files = emptyList()),
+        candidate = CandidateBook(rootRelPath = "Author/Title", isFile = false, files = []),
         title = "Title",
         embedded = embedded,
         embeddedStatus = status,
@@ -140,10 +140,10 @@ private fun emptyTags(): AudioTags =
     AudioTags(
         title = null,
         subtitle = null,
-        authors = emptyList(),
-        narrators = emptyList(),
-        series = emptyList(),
-        genres = emptyList(),
+        authors = [],
+        narrators = [],
+        series = [],
+        genres = [],
         description = null,
         publisher = null,
         publishedYear = null,

@@ -93,7 +93,7 @@ class HardcoverHistoryPushTest :
                 val shelf = shelf()!!
                 shelf.statusId shouldBe HardcoverStatus.READ
                 shelf.editionId shouldBe HC_EDITION
-                dates() shouldBe listOf("2026-04-22" to "2026-05-02")
+                dates() shouldBe ["2026-04-22" to "2026-05-02"]
                 hardcover.operations.count { it == "insert_user_book_read" } shouldBe 0
                 links.isPushedRead(USER, shelf.reads.single().id) shouldBe true
                 links.isLivePushedRead(USER, shelf.reads.single().id) shouldBe false
@@ -107,7 +107,7 @@ class HardcoverHistoryPushTest :
 
                 runHead() shouldBe PushOutcome.Done
 
-                dates() shouldBe listOf("2026-04-22" to "2026-05-02")
+                dates() shouldBe ["2026-04-22" to "2026-05-02"]
             }
         }
 
@@ -117,7 +117,7 @@ class HardcoverHistoryPushTest :
 
                 runHead() shouldBe PushOutcome.Done
 
-                dates() shouldBe listOf("2026-05-02" to "2026-05-02")
+                dates() shouldBe ["2026-05-02" to "2026-05-02"]
             }
         }
 
@@ -129,7 +129,7 @@ class HardcoverHistoryPushTest :
                 runHead() shouldBe PushOutcome.Done
 
                 shelf()!!.statusId shouldBe HardcoverStatus.READ
-                dates() shouldBe listOf("2026-04-22" to "2026-05-02")
+                dates() shouldBe ["2026-04-22" to "2026-05-02"]
                 hardcover.operations.count { it == "insert_user_book_read" } shouldBe 0
                 outcomeOf("r1") shouldBe "SENT"
             }
@@ -142,7 +142,7 @@ class HardcoverHistoryPushTest :
 
                 runHead() shouldBe PushOutcome.Done
 
-                dates() shouldBe listOf("2026-01-05" to "2026-05-02")
+                dates() shouldBe ["2026-01-05" to "2026-05-02"]
             }
         }
 
@@ -154,7 +154,7 @@ class HardcoverHistoryPushTest :
                 runHead() shouldBe PushOutcome.Done
 
                 shelf()!!.statusId shouldBe HardcoverStatus.READ
-                dates() shouldBe listOf("2026-04-22" to "2026-05-02")
+                dates() shouldBe ["2026-04-22" to "2026-05-02"]
                 hardcover.operations.count { it == "insert_user_book_read" } shouldBe 1
             }
         }
@@ -169,7 +169,7 @@ class HardcoverHistoryPushTest :
 
                 val shelf = shelf()!!
                 shelf.statusId shouldBe HardcoverStatus.READ
-                dates() shouldBe listOf("2026-04-22" to "2026-05-02")
+                dates() shouldBe ["2026-04-22" to "2026-05-02"]
                 links.isPushedRead(USER, shelf.reads.single().id) shouldBe true
                 outcomeOf("r1") shouldBe "SENT"
             }
@@ -184,7 +184,7 @@ class HardcoverHistoryPushTest :
 
                 shelf()!!.statusId shouldBe HardcoverStatus.READ
                 shelf()!!.reads.single().id shouldBe open.id
-                dates() shouldBe listOf("2026-04-22" to "2026-05-02")
+                dates() shouldBe ["2026-04-22" to "2026-05-02"]
             }
         }
 
@@ -196,7 +196,7 @@ class HardcoverHistoryPushTest :
                 runHead() shouldBe PushOutcome.Done
 
                 shelf()!!.statusId shouldBe HardcoverStatus.READ
-                dates() shouldBe listOf("2026-04-22" to "2026-05-02")
+                dates() shouldBe ["2026-04-22" to "2026-05-02"]
             }
         }
 
@@ -208,7 +208,7 @@ class HardcoverHistoryPushTest :
                 runHead() shouldBe PushOutcome.Done
 
                 shelf()!!.statusId shouldBe HardcoverStatus.READ
-                dates() shouldBe listOf("2026-04-22" to "2026-05-02")
+                dates() shouldBe ["2026-04-22" to "2026-05-02"]
                 outcomeOf("r1") shouldBe "SENT"
             }
         }
@@ -220,19 +220,19 @@ class HardcoverHistoryPushTest :
                 runHead() shouldBe PushOutcome.Done
 
                 shelf()!!.statusId shouldBe HardcoverStatus.READ
-                dates() shouldBe listOf("2026-04-22" to "2026-05-02")
+                dates() shouldBe ["2026-04-22" to "2026-05-02"]
             }
         }
 
         test("Did Not Finish, Paused, or any status other than Want to Read, Currently Reading and Read: left as Hardcover has it") {
-            listOf(4, 5, 6).forEach { status ->
+            [4, 5, 6].forEach { status ->
                 historyTest {
                     hardcover.seedShelf(HC_BOOK, status)
                     queueHistory("r1", STARTED, FINISHED)
 
                     runHead() shouldBe PushOutcome.Done
 
-                    mutations() shouldBe emptyList()
+                    mutations() shouldBe []
                     shelf()!!.statusId shouldBe status
                     outcomeOf("r1") shouldBe "ALREADY_THERE"
                 }
@@ -240,17 +240,17 @@ class HardcoverHistoryPushTest :
         }
 
         test("already Read, even with another date or with no read at all: skipped, nothing written") {
-            listOf(
+            [
                 listOf<Pair<String?, String?>>("2019-01-01" to "2019-02-01"),
-                emptyList(),
-            ).forEach { reads ->
+                [],
+            ].forEach { reads ->
                 historyTest {
                     hardcover.seedShelf(HC_BOOK, HardcoverStatus.READ, *reads.toTypedArray())
                     queueHistory("r1", STARTED, FINISHED)
 
                     runHead() shouldBe PushOutcome.Done
 
-                    mutations() shouldBe emptyList()
+                    mutations() shouldBe []
                     outcomeOf("r1") shouldBe "ALREADY_THERE"
                 }
             }
@@ -265,7 +265,7 @@ class HardcoverHistoryPushTest :
                 runHead() shouldBe PushOutcome.Done
                 runHead() shouldBe PushOutcome.Done
 
-                dates() shouldBe listOf("2026-04-22" to "2026-05-02", "2026-05-12" to "2026-05-17")
+                dates() shouldBe ["2026-04-22" to "2026-05-02", "2026-05-12" to "2026-05-17"]
                 outcomeOf("r1") shouldBe "ALREADY_THERE"
                 outcomeOf("r2") shouldBe "SENT"
             }
@@ -279,7 +279,7 @@ class HardcoverHistoryPushTest :
 
                 runHead() shouldBe PushOutcome.Done
 
-                dates() shouldBe listOf("2026-05-20" to "2026-05-21", "2026-04-22" to "2026-05-02")
+                dates() shouldBe ["2026-05-20" to "2026-05-21", "2026-04-22" to "2026-05-02"]
                 outcomeOf("r1") shouldBe "SENT"
             }
         }
@@ -294,7 +294,7 @@ class HardcoverHistoryPushTest :
 
                 hardcover.operations.count { it == "insert_user_book" } shouldBe 1
                 shelf()!!.statusId shouldBe HardcoverStatus.READ
-                dates() shouldBe listOf("2026-04-22" to "2026-05-02")
+                dates() shouldBe ["2026-04-22" to "2026-05-02"]
             }
         }
 
@@ -306,7 +306,7 @@ class HardcoverHistoryPushTest :
                 runHead().shouldBeInstanceOf<PushOutcome.Failed>()
                 runHead() shouldBe PushOutcome.Done
 
-                dates() shouldBe listOf("2026-04-22" to "2026-05-02")
+                dates() shouldBe ["2026-04-22" to "2026-05-02"]
                 shelf()!!.statusId shouldBe HardcoverStatus.READ
                 outcomeOf("r1") shouldBe "SENT"
             }
@@ -320,7 +320,7 @@ class HardcoverHistoryPushTest :
                 runHead().shouldBeInstanceOf<PushOutcome.Failed>()
                 runHead() shouldBe PushOutcome.Done
 
-                dates() shouldBe listOf("2026-04-22" to "2026-05-02")
+                dates() shouldBe ["2026-04-22" to "2026-05-02"]
                 shelf()!!.statusId shouldBe HardcoverStatus.READ
                 outcomeOf("r1") shouldBe "SENT"
             }
@@ -334,7 +334,7 @@ class HardcoverHistoryPushTest :
                 runHead().shouldBeInstanceOf<PushOutcome.Failed>()
                 runHead() shouldBe PushOutcome.Done
 
-                dates() shouldBe listOf("2026-04-22" to "2026-05-02")
+                dates() shouldBe ["2026-04-22" to "2026-05-02"]
                 shelf()!!.statusId shouldBe HardcoverStatus.READ
                 outcomeOf("r1") shouldBe "SENT"
             }
@@ -362,7 +362,7 @@ class HardcoverHistoryPushTest :
 
                 runHead() shouldBe PushOutcome.Done
 
-                dates() shouldBe listOf("2026-04-22" to "2026-05-02")
+                dates() shouldBe ["2026-04-22" to "2026-05-02"]
             }
         }
 
@@ -376,7 +376,7 @@ class HardcoverHistoryPushTest :
 
                 outcomeOf("live") shouldBe "SENT"
                 outcomeOf("older").shouldBeNull()
-                sql.unsentHardcoverHistory(USER, connectedAt = T0 + DAY).map { it.readId } shouldBe listOf("older")
+                sql.unsentHardcoverHistory(USER, connectedAt = T0 + DAY).map { it.readId } shouldBe ["older"]
                 links.isLivePushedRead(USER, shelf()!!.reads.single().id) shouldBe true
             }
         }

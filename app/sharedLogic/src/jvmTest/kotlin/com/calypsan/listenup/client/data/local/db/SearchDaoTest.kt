@@ -73,7 +73,7 @@ class SearchDaoTest :
             name: String,
         ) {
             genreDao.upsertAll(
-                listOf(
+                [
                     GenreEntity(
                         id = id,
                         name = name,
@@ -83,7 +83,7 @@ class SearchDaoTest :
                         depth = 0,
                         sortOrder = 0,
                     ),
-                ),
+                ],
             )
         }
 
@@ -101,11 +101,11 @@ class SearchDaoTest :
                     seedGenre(genreDao, id = "g2", name = "Fantasy")
                     seedGenre(genreDao, id = "g3", name = "Adventure")
                     genreDao.insertAllBookGenres(
-                        listOf(
+                        [
                             BookGenreCrossRef(bookId = BookId("b1"), genreId = "g1"),
                             BookGenreCrossRef(bookId = BookId("b1"), genreId = "g2"),
                             BookGenreCrossRef(bookId = BookId("b1"), genreId = "g3"),
-                        ),
+                        ],
                     )
 
                     val result = searchDao.getGenreNamesForBook("b1")
@@ -128,10 +128,10 @@ class SearchDaoTest :
                     seedGenre(genreDao, id = "g1", name = "biography")
                     seedGenre(genreDao, id = "g2", name = "Action")
                     genreDao.insertAllBookGenres(
-                        listOf(
+                        [
                             BookGenreCrossRef(bookId = BookId("b1"), genreId = "g1"),
                             BookGenreCrossRef(bookId = BookId("b1"), genreId = "g2"),
-                        ),
+                        ],
                     )
 
                     val result = searchDao.getGenreNamesForBook("b1")
@@ -174,11 +174,11 @@ class SearchDaoTest :
                     seedSeries(seriesDao, id = "s2", name = "The Cosmere")
                     seedSeries(seriesDao, id = "s3", name = "Mistborn")
                     bookSeriesDao.insertAll(
-                        listOf(
+                        [
                             BookSeriesCrossRef(bookId = BookId("b1"), seriesId = SeriesId("s1")),
                             BookSeriesCrossRef(bookId = BookId("b1"), seriesId = SeriesId("s2")),
                             BookSeriesCrossRef(bookId = BookId("b1"), seriesId = SeriesId("s3")),
-                        ),
+                        ],
                     )
 
                     val result = searchDao.getSeriesNamesForBook("b1")

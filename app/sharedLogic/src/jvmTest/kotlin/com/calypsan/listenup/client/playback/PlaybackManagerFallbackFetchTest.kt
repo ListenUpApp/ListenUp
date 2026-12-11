@@ -105,10 +105,10 @@ class PlaybackManagerFallbackFetchTest :
                 rootRelPath = "books/fallback-test",
                 inode = null,
                 scannedAt = 1L,
-                contributors = emptyList(),
-                series = emptyList(),
+                contributors = [],
+                series = [],
                 audioFiles = audioFiles,
-                chapters = emptyList(),
+                chapters = [],
                 revision = 1L,
                 updatedAt = 1L,
                 createdAt = 1L,
@@ -200,7 +200,7 @@ class PlaybackManagerFallbackFetchTest :
                             bookPayloadWithAudioFiles(
                                 id = "book-1",
                                 audioFiles =
-                                    listOf(
+                                    [
                                         BookAudioFilePayload(
                                             id = "af-1",
                                             index = 0,
@@ -224,7 +224,7 @@ class PlaybackManagerFallbackFetchTest :
                                             duration = 1_800_000L,
                                             size = 45_000_000L,
                                         ),
-                                    ),
+                                    ],
                             ),
                         )
 
@@ -235,8 +235,8 @@ class PlaybackManagerFallbackFetchTest :
                     // After fallback fetch, the junction should be populated...
                     val rows = db.audioFileDao().getForBook("book-1")
                     rows.size shouldBe 2
-                    rows.map { it.id } shouldBe listOf("af-1", "af-2")
-                    rows.map { it.index } shouldBe listOf(0, 1)
+                    rows.map { it.id } shouldBe ["af-1", "af-2"]
+                    rows.map { it.index } shouldBe [0, 1]
 
                     // ...and the audio-stream fields must survive the fallback write.
                     val first = rows.first { it.id == "af-1" }

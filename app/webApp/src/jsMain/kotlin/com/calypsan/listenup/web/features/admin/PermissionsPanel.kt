@@ -170,10 +170,10 @@ private fun RolePicker(
                 label = "Role",
                 value = if (ready.role == UserRole.MEMBER) UserRole.MEMBER.name else UserRole.ADMIN.name,
                 options =
-                    listOf(
+                    [
                         SelectOption(UserRole.MEMBER.name, "Member"),
                         SelectOption(UserRole.ADMIN.name, "Admin"),
-                    ),
+                    ],
                 onSelect = { value ->
                     UserRole.entries.firstOrNull { it.name == value }?.let(onRequestRole)
                 },

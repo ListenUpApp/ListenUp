@@ -56,7 +56,7 @@ internal fun surplusFinishAnnouncements(
     announcements: List<FinishAnnouncement>,
     readFinishes: List<Long>,
 ): List<String> {
-    if (readFinishes.isEmpty() || announcements.size <= readFinishes.size) return emptyList()
+    if (readFinishes.isEmpty() || announcements.size <= readFinishes.size) return []
     val claimedReads = mutableSetOf<Int>()
     val kept = mutableSetOf<String>()
     readFinishes

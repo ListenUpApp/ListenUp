@@ -285,7 +285,7 @@ class SetupUseCaseTest :
                     lastName = "Admin",
                 )
 
-                events shouldContainInOrder listOf("saveUser", "saveAuthTokens")
+                events shouldContainInOrder ["saveUser", "saveAuthTokens"]
             }
         }
 

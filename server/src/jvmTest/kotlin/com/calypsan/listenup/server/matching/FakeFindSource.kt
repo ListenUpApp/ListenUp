@@ -25,7 +25,7 @@ internal open class FakeFindSource(
     var availability: FindAvailability = FindAvailability.Available,
     var answer: (
         FindLookup,
-    ) -> AppResult<FindAnswer> = { AppResult.Success(FindAnswer(emptyList(), setOf(FindStep.TEXT))) },
+    ) -> AppResult<FindAnswer> = { AppResult.Success(FindAnswer([], setOf(FindStep.TEXT))) },
 ) : BookFindSource {
     val asked = mutableListOf<FindLookup>()
 
@@ -48,7 +48,7 @@ internal open class FakeFindSource(
     /** Answers with [books], having run [steps]. */
     fun answers(
         books: List<FoundBook>,
-        steps: Set<FindStep> = setOf(FindStep.TEXT),
+        steps: Set<FindStep> = [FindStep.TEXT],
     ) {
         answer = { AppResult.Success(FindAnswer(books, steps)) }
     }

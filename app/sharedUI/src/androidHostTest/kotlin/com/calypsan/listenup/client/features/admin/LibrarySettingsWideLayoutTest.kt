@@ -57,10 +57,10 @@ class LibrarySettingsWideLayoutTest {
                         id = "lib1",
                         name = "Audiobooks",
                         folders =
-                            listOf(
+                            [
                                 LibraryFolderRef("f1", "/srv/audiobooks"),
                                 LibraryFolderRef("f2", "/mnt/nas/more-audiobooks"),
-                            ),
+                            ],
                         metadataPrecedence = "embedded",
                         accessMode = AccessMode.entries.first(),
                         createdByUserId = null,

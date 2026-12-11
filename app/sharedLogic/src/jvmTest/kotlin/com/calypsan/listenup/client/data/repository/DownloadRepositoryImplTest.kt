@@ -50,7 +50,7 @@ class DownloadRepositoryImplTest :
                         )
 
                     sut.observeDownloadedBooks().test {
-                        awaitItem() shouldBe emptyList()
+                        awaitItem() shouldBe []
                         cancelAndIgnoreRemainingEvents()
                     }
                 }
@@ -75,7 +75,7 @@ class DownloadRepositoryImplTest :
                         )
 
                     bookRepository.books =
-                        listOf(fakeBook(id = "b1", title = "Dune", authors = listOf("Frank Herbert")))
+                        [fakeBook(id = "b1", title = "Dune", authors = ["Frank Herbert"])]
                     downloadDao.insert(
                         makeDownload(id = "f1", bookId = "b1", state = DownloadState.COMPLETED, bytes = 1_000_000L),
                     )
@@ -112,10 +112,10 @@ class DownloadRepositoryImplTest :
                         )
 
                     bookRepository.books =
-                        listOf(
-                            fakeBook(id = "b1", title = "The Art of War", authors = listOf("Sun Tzu"))
+                        [
+                            fakeBook(id = "b1", title = "The Art of War", authors = ["Sun Tzu"])
                                 .copy(coverPath = "/covers/b1.jpg", coverHash = "h1"),
-                        )
+                        ]
                     downloadDao.insert(
                         makeDownload(id = "f1", bookId = "b1", state = DownloadState.COMPLETED, bytes = 1_000L),
                     )
@@ -148,13 +148,13 @@ class DownloadRepositoryImplTest :
                         )
 
                     bookRepository.books =
-                        listOf(fakeBook(id = "b1", title = "Foundation", authors = listOf("Isaac Asimov")))
+                        [fakeBook(id = "b1", title = "Foundation", authors = ["Isaac Asimov"])]
                     downloadDao.insertAll(
-                        listOf(
+                        [
                             makeDownload(id = "f1", bookId = "b1", state = DownloadState.COMPLETED, bytes = 500_000L),
                             makeDownload(id = "f2", bookId = "b1", state = DownloadState.COMPLETED, bytes = 300_000L),
                             makeDownload(id = "f3", bookId = "b1", state = DownloadState.COMPLETED, bytes = 200_000L),
-                        ),
+                        ],
                     )
 
                     sut.observeDownloadedBooks().test {
@@ -187,18 +187,18 @@ class DownloadRepositoryImplTest :
                         )
 
                     bookRepository.books =
-                        listOf(fakeBook(id = "b1", title = "Neverwhere", authors = listOf("Neil Gaiman")))
+                        [fakeBook(id = "b1", title = "Neverwhere", authors = ["Neil Gaiman"])]
                     downloadDao.insertAll(
-                        listOf(
+                        [
                             makeDownload(id = "f1", bookId = "b1", state = DownloadState.QUEUED, bytes = 100_000L),
                             makeDownload(id = "f2", bookId = "b1", state = DownloadState.DOWNLOADING, bytes = 200_000L),
                             makeDownload(id = "f3", bookId = "b1", state = DownloadState.FAILED, bytes = 300_000L),
                             makeDownload(id = "f4", bookId = "b1", state = DownloadState.PAUSED, bytes = 400_000L),
-                        ),
+                        ],
                     )
 
                     sut.observeDownloadedBooks().test {
-                        awaitItem() shouldBe emptyList()
+                        awaitItem() shouldBe []
                         cancelAndIgnoreRemainingEvents()
                     }
                 }
@@ -215,15 +215,15 @@ class DownloadRepositoryImplTest :
                     val bookRepository = FakeBookRepository()
                     val sut = DownloadRepositoryImpl(downloadDao, db.audioFileDao(), bookRepository, FakeDownloadEnqueuer())
                     bookRepository.books =
-                        listOf(
-                            fakeBook(id = "b1", title = "Dune", authors = listOf("Frank Herbert")),
-                            fakeBook(id = "b2", title = "Circe", authors = listOf("Madeline Miller")),
-                        )
+                        [
+                            fakeBook(id = "b1", title = "Dune", authors = ["Frank Herbert"]),
+                            fakeBook(id = "b2", title = "Circe", authors = ["Madeline Miller"]),
+                        ]
                     downloadDao.insertAll(
-                        listOf(
+                        [
                             makeDownload(id = "f1", bookId = "b1", state = DownloadState.QUEUED, bytes = 100L),
                             makeDownload(id = "f2", bookId = "b2", state = DownloadState.COMPLETED, bytes = 100L),
-                        ),
+                        ],
                     )
 
                     sut.observeInProgressBooks().test {
@@ -256,15 +256,15 @@ class DownloadRepositoryImplTest :
                         )
 
                     bookRepository.books =
-                        listOf(
-                            fakeBook(id = "b1", title = "Small Book", authors = listOf("Author A")),
-                            fakeBook(id = "b2", title = "Big Book", authors = listOf("Author B")),
-                        )
+                        [
+                            fakeBook(id = "b1", title = "Small Book", authors = ["Author A"]),
+                            fakeBook(id = "b2", title = "Big Book", authors = ["Author B"]),
+                        ]
                     downloadDao.insertAll(
-                        listOf(
+                        [
                             makeDownload(id = "f1", bookId = "b1", state = DownloadState.COMPLETED, bytes = 100_000L),
                             makeDownload(id = "f2", bookId = "b2", state = DownloadState.COMPLETED, bytes = 900_000L),
-                        ),
+                        ],
                     )
 
                     sut.observeDownloadedBooks().test {
@@ -296,16 +296,16 @@ class DownloadRepositoryImplTest :
                         )
 
                     bookRepository.books =
-                        listOf(
-                            fakeBook(id = "b1", title = "Deleted", authors = listOf("Author A")),
-                            fakeBook(id = "b2", title = "Remaining", authors = listOf("Author B")),
-                        )
+                        [
+                            fakeBook(id = "b1", title = "Deleted", authors = ["Author A"]),
+                            fakeBook(id = "b2", title = "Remaining", authors = ["Author B"]),
+                        ]
                     downloadDao.insertAll(
-                        listOf(
+                        [
                             makeDownload(id = "f1", bookId = "b1", state = DownloadState.COMPLETED, bytes = 100_000L),
                             makeDownload(id = "f2", bookId = "b1", state = DownloadState.QUEUED, bytes = 200_000L),
                             makeDownload(id = "f3", bookId = "b2", state = DownloadState.COMPLETED, bytes = 300_000L),
-                        ),
+                        ],
                     )
 
                     sut.deleteForBook("b1")
@@ -377,10 +377,10 @@ class DownloadRepositoryImplTest :
                             enqueuer = FakeDownloadEnqueuer(),
                         )
                     downloadDao.insertAll(
-                        listOf(
+                        [
                             makeDownload(id = "f1", bookId = "b1", state = DownloadState.COMPLETED, bytes = 1L),
                             makeDownload(id = "f2", bookId = "b1", state = DownloadState.COMPLETED, bytes = 2L),
-                        ),
+                        ],
                     )
 
                     sut.observeBookStatus(BookId("b1")).test {
@@ -406,10 +406,10 @@ class DownloadRepositoryImplTest :
                             enqueuer = FakeDownloadEnqueuer(),
                         )
                     downloadDao.insertAll(
-                        listOf(
+                        [
                             makeDownload(id = "f1", bookId = "b1", state = DownloadState.CANCELLED, bytes = 1L),
                             makeDownload(id = "f2", bookId = "b1", state = DownloadState.CANCELLED, bytes = 2L),
-                        ),
+                        ],
                     )
 
                     sut.observeBookStatus(BookId("b1")).test {
@@ -435,10 +435,10 @@ class DownloadRepositoryImplTest :
                             enqueuer = FakeDownloadEnqueuer(),
                         )
                     downloadDao.insertAll(
-                        listOf(
+                        [
                             makeDownload(id = "f1", bookId = "b1", state = DownloadState.QUEUED, bytes = 1L),
                             makeDownload(id = "f2", bookId = "b1", state = DownloadState.DOWNLOADING, bytes = 2L),
-                        ),
+                        ],
                     )
 
                     sut.observeBookStatus(BookId("b1")).test {
@@ -466,10 +466,10 @@ class DownloadRepositoryImplTest :
                             enqueuer = FakeDownloadEnqueuer(),
                         )
                     downloadDao.insertAll(
-                        listOf(
+                        [
                             makeDownload(id = "f1", bookId = "b1", state = DownloadState.COMPLETED, bytes = 100L),
                             makeDownload(id = "f2", bookId = "b1", state = DownloadState.DELETED, bytes = 200L),
-                        ),
+                        ],
                     )
 
                     sut.deleteDeletedRecordsForBook("b1")
@@ -499,12 +499,12 @@ class DownloadRepositoryImplTest :
                             bookRepository = bookRepository,
                             enqueuer = FakeDownloadEnqueuer(),
                         )
-                    bookRepository.books = listOf(fakeBook(id = "b1", title = "Dune", authors = listOf("Frank Herbert")))
+                    bookRepository.books = [fakeBook(id = "b1", title = "Dune", authors = ["Frank Herbert"])]
                     downloadDao.insert(makeDownload(id = "f1", bookId = "b1", state = DownloadState.COMPLETED, bytes = 1_000L))
                     downloadDao.insert(makeDownload(id = "f2", bookId = "b1", state = DownloadState.DOWNLOADING, bytes = 0L))
 
                     sut.observeDownloadedBooks().test {
-                        awaitItem() shouldBe emptyList()
+                        awaitItem() shouldBe []
 
                         repeat(5) { tick ->
                             downloadDao.updateProgress("f2", downloaded = (tick + 1) * 100L, total = 2_000L)
@@ -529,24 +529,24 @@ class DownloadRepositoryImplTest :
                     val bookRepository = FakeBookRepository()
                     val sut = DownloadRepositoryImpl(downloadDao, db.audioFileDao(), bookRepository, FakeDownloadEnqueuer())
                     bookRepository.books =
-                        listOf(
-                            fakeBook(id = "b1", title = "Dune", authors = listOf("Frank Herbert")),
-                            fakeBook(id = "b2", title = "Circe", authors = listOf("Madeline Miller")),
-                            fakeBook(id = "b3", title = "Emma", authors = listOf("Jane Austen")),
-                        )
+                        [
+                            fakeBook(id = "b1", title = "Dune", authors = ["Frank Herbert"]),
+                            fakeBook(id = "b2", title = "Circe", authors = ["Madeline Miller"]),
+                            fakeBook(id = "b3", title = "Emma", authors = ["Jane Austen"]),
+                        ]
                     downloadDao.insertAll(
-                        listOf(
+                        [
                             makeDownload(id = "a1", bookId = "b1", state = DownloadState.COMPLETED, bytes = 100L),
                             makeDownload(id = "a2", bookId = "b1", state = DownloadState.QUEUED, bytes = 100L),
                             makeDownload(id = "c1", bookId = "b2", state = DownloadState.COMPLETED, bytes = 100L),
                             makeDownload(id = "c2", bookId = "b2", state = DownloadState.PAUSED, bytes = 100L),
                             makeDownload(id = "e1", bookId = "b3", state = DownloadState.COMPLETED, bytes = 100L),
                             makeDownload(id = "e2", bookId = "b3", state = DownloadState.COMPLETED, bytes = 100L),
-                        ),
+                        ],
                     )
 
                     sut.observeDownloadedBooks().test {
-                        awaitItem().map { it.bookId } shouldBe listOf("b3")
+                        awaitItem().map { it.bookId } shouldBe ["b3"]
                         cancelAndIgnoreRemainingEvents()
                     }
                     sut.observeInProgressBooks().test {
@@ -574,14 +574,14 @@ class DownloadRepositoryImplTest :
                             bookRepository = bookRepository,
                             enqueuer = FakeDownloadEnqueuer(),
                         )
-                    bookRepository.books = listOf(fakeBook(id = "b1", title = "Dune", authors = listOf("Frank Herbert")))
+                    bookRepository.books = [fakeBook(id = "b1", title = "Dune", authors = ["Frank Herbert"])]
                     downloadDao.insert(makeDownload(id = "f1", bookId = "b1", state = DownloadState.COMPLETED, bytes = 1_000L))
 
                     sut.observeDownloadedBooks().test {
                         awaitItem().single().title shouldBe "Dune"
 
                         bookRepository.books =
-                            listOf(fakeBook(id = "b1", title = "Dune Messiah", authors = listOf("Frank Herbert")))
+                            [fakeBook(id = "b1", title = "Dune Messiah", authors = ["Frank Herbert"])]
 
                         awaitItem().single().title shouldBe "Dune Messiah"
                         cancelAndIgnoreRemainingEvents()
@@ -607,13 +607,13 @@ class DownloadRepositoryImplTest :
                             enqueuer = enqueuer,
                         )
 
-                    bookRepository.books = emptyList()
+                    bookRepository.books = []
                     downloadDao.insert(
                         makeDownload(id = "f1", bookId = "orphan", state = DownloadState.COMPLETED, bytes = 500_000L),
                     )
 
                     sut.observeDownloadedBooks().test {
-                        awaitItem() shouldBe emptyList()
+                        awaitItem() shouldBe []
                         cancelAndIgnoreRemainingEvents()
                     }
                 }
@@ -699,7 +699,7 @@ private fun fakeBook(
             authors.mapIndexed { index, name ->
                 BookContributor(id = "c$index", name = name)
             },
-        narrators = emptyList(),
+        narrators = [],
         duration = 0L,
         coverPath = null,
         addedAt = Timestamp(0L),
@@ -713,7 +713,7 @@ private class FakeDownloadEnqueuer : DownloadEnqueuer {
 
 private class FakeBookRepository : BookRepository {
     /** Observed like Room: a write to [books] re-emits every [observeBookListItems] collector. */
-    private val booksFlow = MutableStateFlow<List<BookListItem>>(emptyList())
+    private val booksFlow = MutableStateFlow<List<BookListItem>>([])
 
     var books: List<BookListItem>
         get() = booksFlow.value
@@ -723,9 +723,9 @@ private class FakeBookRepository : BookRepository {
 
     override suspend fun refreshBooks(): AppResult<Unit> = AppResult.Success(Unit)
 
-    override suspend fun getChapters(bookId: String): List<Chapter> = emptyList()
+    override suspend fun getChapters(bookId: String): List<Chapter> = []
 
-    override fun observeChapters(bookId: String): Flow<List<Chapter>> = flowOf(emptyList())
+    override fun observeChapters(bookId: String): Flow<List<Chapter>> = flowOf([])
 
     override fun observeBookTierLabels(bookId: String): Flow<TierLabels> = flowOf(TierLabels.None)
 
@@ -733,9 +733,9 @@ private class FakeBookRepository : BookRepository {
 
     override fun observeIsBookLive(id: String): Flow<Boolean> = flowOf(true)
 
-    override fun observeRandomUnstartedBooks(limit: Int): Flow<List<DiscoveryPick>> = flowOf(emptyList())
+    override fun observeRandomUnstartedBooks(limit: Int): Flow<List<DiscoveryPick>> = flowOf([])
 
-    override fun observeRecentlyAddedBooks(limit: Int): Flow<List<DiscoveryBook>> = flowOf(emptyList())
+    override fun observeRecentlyAddedBooks(limit: Int): Flow<List<DiscoveryBook>> = flowOf([])
 
     override fun observeBookListItems(): Flow<List<BookListItem>> = flowOf(books)
 
@@ -754,7 +754,7 @@ private class FakeBookRepository : BookRepository {
 
     override fun observeFirstSeriesId(id: String): Flow<String?> = flowOf(null)
 
-    override fun search(query: String): Flow<List<BookListItem>> = flowOf(emptyList())
+    override fun search(query: String): Flow<List<BookListItem>> = flowOf([])
 
     override suspend fun getBookDetail(id: String): BookDetail? = null
 

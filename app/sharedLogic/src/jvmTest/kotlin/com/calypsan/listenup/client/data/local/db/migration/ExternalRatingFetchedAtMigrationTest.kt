@@ -27,7 +27,7 @@ class ExternalRatingFetchedAtMigrationTest :
                 v13.execSQL("INSERT INTO sync_cursor (domainName, revision) VALUES ('book_ratings', 700)")
                 v13.close()
 
-                val v14 = helper.runMigrationsAndValidate(version = 14, migrations = listOf(MIGRATION_13_14))
+                val v14 = helper.runMigrationsAndValidate(version = 14, migrations = [MIGRATION_13_14])
 
                 v14.withStatement("SELECT source, average, fetchedAt FROM book_external_ratings") { statement ->
                     statement.step() shouldBe true

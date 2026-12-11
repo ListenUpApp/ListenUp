@@ -246,7 +246,7 @@ class PlayerViewModel(
         role: String,
     ): Flow<List<PlayerContributor>> =
         if (people.isEmpty()) {
-            flowOf(emptyList())
+            flowOf([])
         } else {
             combine(
                 people.map { person ->

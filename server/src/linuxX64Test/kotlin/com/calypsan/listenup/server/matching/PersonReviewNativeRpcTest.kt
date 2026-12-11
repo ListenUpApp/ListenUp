@@ -92,12 +92,12 @@ class PersonReviewNativeRpcTest :
                     val review =
                         matching.reviewPersonMatch(
                             contributorId = ContributorId("someone"),
-                            candidate = PersonCandidateKey(listOf(ExternalRef(ExternalRef.AUDIBLE, "B001H6QR1C"))),
+                            candidate = PersonCandidateKey([ExternalRef(ExternalRef.AUDIBLE, "B001H6QR1C")]),
                             role = ContributorRole.NARRATOR,
                         )
 
                     review.shouldBeInstanceOf<AppResult.Failure>().error.shouldBeInstanceOf<MetadataError.NotFound>()
-                    received shouldBe listOf(ContributorRole.NARRATOR)
+                    received shouldBe [ContributorRole.NARRATOR]
                 } finally {
                     client.close()
                 }

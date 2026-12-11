@@ -157,7 +157,7 @@ class ScanStreamIdentitySweepTest :
 
                     repo.connectRealtime()
                     awaitUntil { subscriptions.size == 1 }
-                    subscriptions.toList() shouldBe listOf(0)
+                    subscriptions.toList() shouldBe [0]
 
                     // Logout: the firehose drops, then the identity sweep runs over every channel.
                     state.setConnection(ConnectionState.Disconnected(reason = "logout"))
@@ -167,12 +167,12 @@ class ScanStreamIdentitySweepTest :
                     connectionsClosed[0].isCompleted shouldBe true
                     // …and while nobody is signed in, the observer waits instead of resubscribing.
                     delay(3.seconds)
-                    subscriptions.toList() shouldBe listOf(0)
+                    subscriptions.toList() shouldBe [0]
 
                     // Signed back in: the observer resubscribes, on a fresh connection.
                     state.setConnection(ConnectionState.Connected(lastEventId = null))
                     awaitUntil { subscriptions.size == 2 }
-                    subscriptions.toList() shouldBe listOf(0, 1)
+                    subscriptions.toList() shouldBe [0, 1]
                 } finally {
                     db.closeAfterCancelling(scope)
                 }

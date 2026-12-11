@@ -28,7 +28,7 @@ class LibrarySectionsPhoneOrderTest :
         fun phone(page: @Composable () -> Unit) =
             frames.mount(PHONE_390) {
                 Shell(
-                    sections = listOf(NavSection(listOf(NavEntry("library", "Library", WebIcon.Book)))),
+                    sections = [NavSection([NavEntry("library", "Library", WebIcon.Book)])],
                     active = "library",
                     titled = true,
                 ) {
@@ -41,7 +41,7 @@ class LibrarySectionsPhoneOrderTest :
             val frame =
                 phone {
                     SeriesListPage(
-                        state = contractLibrary(books = listOf(contractBook("b1", "One"))),
+                        state = contractLibrary(books = [contractBook("b1", "One")]),
                         onEvent = {},
                         onOpenSeries = {},
                         onSelectFacet = {},
@@ -53,11 +53,11 @@ class LibrarySectionsPhoneOrderTest :
         }
 
         test("Authors and Narrators: the sections come before the count and Sort, and the heading names the role") {
-            listOf(ContributorRole.AUTHOR to "Authors", ContributorRole.NARRATOR to "Narrators").forEach { [role, heading] ->
+            [ContributorRole.AUTHOR to "Authors", ContributorRole.NARRATOR to "Narrators"].forEach { [role, heading] ->
                 val frame =
                     phone {
                         testContributorsPage(
-                            state = listOf(contributor("c1", "Ann Leckie")),
+                            state = [contributor("c1", "Ann Leckie")],
                             role = role,
                         )
                     }

@@ -21,7 +21,7 @@ import platform.Foundation.NSUUID
 class ImageBackupExclusionTest :
     FunSpec({
 
-        val imageDirectories = listOf("covers", "covers/series", "contributors", "avatars")
+        val imageDirectories = ["covers", "covers/series", "contributors", "avatars"]
 
         fun freshRoot(): String = NSTemporaryDirectory().trimEnd('/') + "/image-backup-${NSUUID().UUIDString}"
 
@@ -32,7 +32,7 @@ class ImageBackupExclusionTest :
         fun isExcludedFromBackup(path: String): Boolean =
             NSURL
                 .fileURLWithPath(path)
-                .resourceValuesForKeys(listOf(NSURLIsExcludedFromBackupKey), error = null)
+                .resourceValuesForKeys([NSURLIsExcludedFromBackupKey], error = null)
                 ?.get(NSURLIsExcludedFromBackupKey) as? Boolean ?: false
 
         fun storageAt(root: String) =

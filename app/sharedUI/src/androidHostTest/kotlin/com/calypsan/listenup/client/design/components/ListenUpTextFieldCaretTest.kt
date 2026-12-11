@@ -161,7 +161,7 @@ class ListenUpTextFieldCaretTest {
         composeRule.waitForIdle()
 
         // Only transformed text ever reaches the screen — never the raw keystrokes.
-        composeRule.runOnIdle { emissions shouldBe listOf("19", "198", "1984") }
+        composeRule.runOnIdle { emissions shouldBe ["19", "198", "1984"] }
         composeRule.onNodeWithTag(FIELD_TAG).assertTextContains("1984")
         composeRule.onNodeWithTag(FIELD_TAG).assertSelection(TextRange(4))
     }

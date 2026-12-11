@@ -46,6 +46,6 @@ class RawProxyConstructionIsChannelOnlyRule :
                     .filterNot { file -> allowlist.any { allowed -> file.path.endsWith("/$allowed") } }
                     .map { it.path }
 
-            offenders shouldBe emptyList()
+            offenders shouldBe []
         }
     })

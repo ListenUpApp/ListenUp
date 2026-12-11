@@ -29,7 +29,7 @@ actual class ProcessRunner {
      * False positive: detekt's type resolution loses private members of an `actual class`; used below.
      */
     @Suppress("UnusedPrivateProperty", "VarCouldBeVal")
-    private var processes: List<Process> = emptyList()
+    private var processes: List<Process> = []
 
     /**
      * Guarded by [lock]. Records a [kill] that arrived before there was a child to kill.
@@ -100,7 +100,7 @@ actual class ProcessRunner {
         // ("overwrite? [y/n]") would sit there waiting for an answer that never comes.
         process.outputStream.close()
 
-        adopt(listOf(process))
+        adopt([process])
         started.complete(Unit)
 
         BufferedReader(InputStreamReader(process.errorStream)).use { reader ->

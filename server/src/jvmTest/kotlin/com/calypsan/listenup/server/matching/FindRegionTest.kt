@@ -18,19 +18,19 @@ class FindRegionTest :
 
         test("an English book missing from the UK store suggests the United States, then Australia") {
             suggestStores(MetadataLocale("uk"), yourCopyOfPhm(), "audible") shouldBe
-                listOf(MetadataLocale("us"), MetadataLocale("au"))
+                [MetadataLocale("us"), MetadataLocale("au")]
         }
 
         test("the store of an existing link comes first, and the current store is never suggested") {
-            val linkedInCanada = yourCopyOfPhm(refs = listOf(ExternalRef("audible", "B1", "ca")))
+            val linkedInCanada = yourCopyOfPhm(refs = [ExternalRef("audible", "B1", "ca")])
             suggestStores(MetadataLocale("us"), linkedInCanada, "audible") shouldBe
-                listOf(MetadataLocale("ca"), MetadataLocale("uk"))
+                [MetadataLocale("ca"), MetadataLocale("uk")]
         }
 
         test("a German book suggests the United States and Germany; an unknown language just the United States") {
             suggestStores(MetadataLocale("uk"), yourCopyOfPhm(language = "de"), "audible") shouldBe
-                listOf(MetadataLocale("us"), MetadataLocale("de"))
+                [MetadataLocale("us"), MetadataLocale("de")]
             suggestStores(MetadataLocale("uk"), yourCopyOfPhm(language = null), "audible") shouldBe
-                listOf(MetadataLocale("us"))
+                [MetadataLocale("us")]
         }
     })

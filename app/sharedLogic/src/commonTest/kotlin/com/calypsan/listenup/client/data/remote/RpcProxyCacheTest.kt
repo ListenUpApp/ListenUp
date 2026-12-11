@@ -48,7 +48,7 @@ class RpcProxyCacheTest :
          */
         fun fixture(
             activeUrl: String? = "http://server.local:8080",
-            connectCalls: MutableList<String> = mutableListOf(),
+            connectCalls: MutableList<String> = [],
         ): Pair<RpcProxyCache<Any>, ApiClientFactory> {
             val serverConfig = mock<ServerConfig>()
             everySuspend { serverConfig.getActiveUrl() } returns activeUrl?.let { ServerUrl(it) }
@@ -128,12 +128,12 @@ class RpcProxyCacheTest :
                 val httpsCalls = mutableListOf<String>()
                 val [httpsCache, _] = fixture(activeUrl = "https://server.local:8080", connectCalls = httpsCalls)
                 httpsCache.call { it }
-                httpsCalls shouldBe listOf("wss://server.local:8080")
+                httpsCalls shouldBe ["wss://server.local:8080"]
 
                 val httpCalls = mutableListOf<String>()
                 val [httpCache, _] = fixture(activeUrl = "http://server.local:8080", connectCalls = httpCalls)
                 httpCache.call { it }
-                httpCalls shouldBe listOf("ws://server.local:8080")
+                httpCalls shouldBe ["ws://server.local:8080"]
             }
         }
 

@@ -25,7 +25,7 @@ class ProcessRunnerForkUnderGcTest :
             val churners =
                 List(CHURNERS) {
                     launch(Dispatchers.Default) {
-                        var garbage: List<ByteArray> = emptyList()
+                        var garbage: List<ByteArray> = []
                         while (isActive) garbage = List(200) { ByteArray(4_096) }
                         check(garbage.isNotEmpty())
                     }
@@ -33,7 +33,7 @@ class ProcessRunnerForkUnderGcTest :
             try {
                 repeat(FORKS) {
                     // A healthy spawn of /bin/true takes milliseconds; a stranded child never returns.
-                    withTimeout(10.seconds) { ProcessRunner().run(listOf("/bin/true"), onStderr = {}) }
+                    withTimeout(10.seconds) { ProcessRunner().run(["/bin/true"], onStderr = {}) }
                 }
             } finally {
                 churners.forEach { it.cancel() }

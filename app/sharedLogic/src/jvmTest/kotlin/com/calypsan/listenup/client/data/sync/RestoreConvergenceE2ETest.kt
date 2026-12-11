@@ -141,13 +141,13 @@ class RestoreConvergenceE2ETest :
                     serverTags.upsert(tag("tag-c", "Mystery"))
                     catchUp.catchUp(tagHandler).shouldBeInstanceOf<AppResult.Success<Unit>>()
                     clientName("tag-a") shouldBe "Epic Fantasy"
-                    clientTags() shouldContainExactlyInAnyOrder listOf("tag-a", "tag-b", "tag-c")
+                    clientTags() shouldContainExactlyInAnyOrder ["tag-a", "tag-b", "tag-c"]
 
                     restorer.restore(BackupId("before-edits")).shouldBeInstanceOf<AppResult.Success<RestoreResult>>()
                     reconciler.reconcileAll()
 
                     clientName("tag-a") shouldBe "Fantasy"
-                    clientTags() shouldContainExactlyInAnyOrder listOf("tag-a", "tag-b")
+                    clientTags() shouldContainExactlyInAnyOrder ["tag-a", "tag-b"]
                     val cursor = checkNotNull(store.highestCursor())
                     val serverDigest =
                         digestClient.fetch("tags", cursor).shouldBeInstanceOf<AppResult.Success<*>>().data

@@ -67,12 +67,12 @@ class AudiobookNotificationProvider(
          * Get custom commands to add to the session.
          */
         fun getCustomCommands(): List<SessionCommand> =
-            listOf(
+            [
                 SessionCommand(COMMAND_SKIP_BACK, Bundle.EMPTY),
                 SessionCommand(COMMAND_SKIP_FORWARD, Bundle.EMPTY),
                 SessionCommand(COMMAND_PREV_CHAPTER, Bundle.EMPTY),
                 SessionCommand(COMMAND_NEXT_CHAPTER, Bundle.EMPTY),
-            )
+            ]
     }
 
     /** Catalog snapshot for this render. Read per call, so a locale change lands on the next tick. */

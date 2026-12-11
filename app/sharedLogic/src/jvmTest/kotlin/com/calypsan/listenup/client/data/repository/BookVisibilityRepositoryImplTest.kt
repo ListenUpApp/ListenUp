@@ -27,15 +27,15 @@ import kotlinx.coroutines.flow.first
  */
 class BookVisibilityRepositoryImplTest :
     FunSpec({
-        fun kids(hiddenFrom: HiddenFrom) = BookVisibility.Restricted(listOf(CollectionRef("c1", "Kids")), hiddenFrom)
+        fun kids(hiddenFrom: HiddenFrom) = BookVisibility.Restricted([CollectionRef("c1", "Kids")], hiddenFrom)
 
         suspend fun seed(db: ListenUpDatabase) {
             db.collectionDao().upsert(normalCollection("c1", "Kids"))
-            listOf(
+            [
                 rosterUser("root", "Root", role = "ROOT"),
                 rosterUser("alice", "Alice"),
                 rosterUser("bob", "bob"),
-            ).forEach { db.adminUserRosterDao().upsert(it) }
+            ].forEach { db.adminUserRosterDao().upsert(it) }
         }
 
         fun repo(
@@ -70,13 +70,13 @@ class BookVisibilityRepositoryImplTest :
                     awaitItemMatching { it == kids(HiddenFrom.Everyone) }
 
                     db.collectionShareDao().upsert(collectionShare("c1", "alice"))
-                    awaitItemMatching { it == kids(HiddenFrom.Members(listOf("bob"))) }
+                    awaitItemMatching { it == kids(HiddenFrom.Members(["bob"])) }
 
                     db.collectionShareDao().upsert(collectionShare("c1", "bob"))
                     awaitItemMatching { it == kids(HiddenFrom.Nobody) }
 
                     db.collectionShareDao().softDelete("c1:alice", deletedAt = 50L, revision = 2L)
-                    awaitItemMatching { it == kids(HiddenFrom.Members(listOf("Alice"))) }
+                    awaitItemMatching { it == kids(HiddenFrom.Members(["Alice"])) }
 
                     cancelAndIgnoreRemainingEvents()
                 }
@@ -150,7 +150,7 @@ class BookVisibilityRepositoryImplTest :
                 members.upsert(membership("c1", "b-held-curated"))
                 members.upsert(membership("c1", "b-left", deletedAt = 5L))
                 members.upsert(membership("dead", "b-dead"))
-                val bookIds = listOf("b-public", "b-restricted", "b-held", "b-held-curated", "b-left", "b-dead", "b-never")
+                val bookIds = ["b-public", "b-restricted", "b-held", "b-held-curated", "b-left", "b-dead", "b-never"]
 
                 val restricted = repo.observeRestrictedBookIds().first()
                 val held = members.observeHeldBookIds().first().toSet()

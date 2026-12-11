@@ -124,14 +124,14 @@ class ScanCoordinatorTest :
                 coordinator.reanalyze(Path("/library/Author/Title"))
                 runCurrent()
                 withClue("worker must not run while full scan holds the mutex") {
-                    incrementalCalls.shouldContainExactly(emptyList())
+                    incrementalCalls.shouldContainExactly([])
                 }
 
                 gate.complete(Unit)
                 full.await()
                 runCurrent()
 
-                incrementalCalls shouldContainExactly listOf(Path("/library/Author/Title"))
+                incrementalCalls shouldContainExactly [Path("/library/Author/Title")]
             }
         }
 
@@ -198,7 +198,7 @@ class ScanCoordinatorTest :
                 coordinator.reanalyze(c)
                 runCurrent()
 
-                seen shouldContainExactly listOf(a, b, c)
+                seen shouldContainExactly [a, b, c]
             }
         }
 
@@ -221,7 +221,7 @@ class ScanCoordinatorTest :
                 coordinator.reanalyze(Path("/after"))
                 runCurrent()
 
-                seen shouldContainExactly listOf(Path("/before"), Path("/after"))
+                seen shouldContainExactly [Path("/before"), Path("/after")]
             }
         }
 
@@ -312,9 +312,9 @@ private fun emptyResult(): ScanResult =
     ScanResult(
         correlationId = "test",
         rootPath = "/library",
-        books = emptyList(),
-        changes = emptyList(),
-        errors = emptyList(),
+        books = [],
+        changes = [],
+        errors = [],
         durationMs = 0,
         filesWalked = 0,
         filesSkipped = 0,

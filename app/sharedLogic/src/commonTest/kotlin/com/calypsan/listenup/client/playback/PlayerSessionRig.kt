@@ -23,11 +23,11 @@ import kotlinx.coroutines.test.TestScope
 
 /** Three 100 s chapters in a 300 s book. */
 internal val threeChapters =
-    listOf(
+    [
         Chapter(id = "c1", title = "One", duration = 100_000, startTime = 0),
         Chapter(id = "c2", title = "Two", duration = 100_000, startTime = 100_000),
         Chapter(id = "c3", title = "Three", duration = 100_000, startTime = 200_000),
-    )
+    ]
 
 /** A [PlayerSession] over fakes, with its own cancellable scope on the test scheduler. */
 internal class PlayerSessionRig(

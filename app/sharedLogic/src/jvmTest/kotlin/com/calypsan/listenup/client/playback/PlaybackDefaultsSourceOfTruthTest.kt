@@ -89,7 +89,7 @@ class PlaybackDefaultsSourceOfTruthTest :
                 ),
             )
             db.audioFileDao().upsertAll(
-                listOf(
+                [
                     AudioFileEntity(
                         bookId = bookId,
                         index = 0,
@@ -100,7 +100,7 @@ class PlaybackDefaultsSourceOfTruthTest :
                         duration = 1_000L,
                         size = 1_000L,
                     ),
-                ),
+                ],
             )
         }
 

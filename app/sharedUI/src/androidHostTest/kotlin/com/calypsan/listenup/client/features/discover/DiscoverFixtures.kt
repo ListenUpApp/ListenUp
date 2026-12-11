@@ -146,14 +146,14 @@ internal fun entry(
 
 internal fun discoverState(
     listening: CurrentlyListeningUiState =
-        CurrentlyListeningUiState.Ready(listOf(listener("u1", "Mistborn", isLive = true)), null, false),
-    picks: DiscoverBooksUiState = DiscoverBooksUiState.Ready(listOf(pick("p1", "Mistborn", "Mistborn", "1"))),
+        CurrentlyListeningUiState.Ready([listener("u1", "Mistborn", isLive = true)], null, false),
+    picks: DiscoverBooksUiState = DiscoverBooksUiState.Ready([pick("p1", "Mistborn", "Mistborn", "1")]),
     leaderboard: LeaderboardUiState =
-        LeaderboardUiState.Data(LeaderboardSnapshot(listOf(entry(1, "u1", "Maya", 51_600)), emptyList(), emptyList())),
+        LeaderboardUiState.Data(LeaderboardSnapshot([entry(1, "u1", "Maya", 51_600)], [], [])),
     selection: LeaderboardSelection = LeaderboardSelection(LeaderboardPeriod.Week, LeaderboardCategory.Time),
-    activity: ActivityFeedUiState = ActivityFeedUiState.Ready(emptyList()),
-    shelves: DiscoverShelvesUiState = DiscoverShelvesUiState.Ready(emptyList()),
-    recentlyAdded: RecentlyAddedUiState = RecentlyAddedUiState.Ready(listOf(recent("r1", "Orbital", NOW_MS))),
+    activity: ActivityFeedUiState = ActivityFeedUiState.Ready([]),
+    shelves: DiscoverShelvesUiState = DiscoverShelvesUiState.Ready([]),
+    recentlyAdded: RecentlyAddedUiState = RecentlyAddedUiState.Ready([recent("r1", "Orbital", NOW_MS)]),
     community: CommunitySize = CommunitySize.Others,
     viewer: DiscoverViewer? = DiscoverViewer("me", "Simon", canInvite = true),
 ) = DiscoverState(listening, picks, leaderboard, selection, activity, shelves, recentlyAdded, community, viewer)

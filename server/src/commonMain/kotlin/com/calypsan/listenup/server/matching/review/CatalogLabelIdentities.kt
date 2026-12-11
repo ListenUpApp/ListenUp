@@ -24,7 +24,7 @@ internal class GenreLabelIdentity(
                 db.genreAliasesQueries
                     .resolve(suggested.trim())
                     .executeAsOneOrNull()
-                    ?.let { listOf(it) }
+                    ?.let { [it] }
                     ?: GenreNormalizer
                         .normalizeToSlugs(suggested)
                         .mapNotNull { slug -> db.genresQueries.findBySlug(slug).executeAsOneOrNull() }

@@ -22,10 +22,10 @@ class ImportContractTest :
         test("ImportAnalysis round-trips") {
             val a =
                 ImportAnalysis(
-                    userMatches = listOf(AbsUserMatch(AbsUserId("u1"), "simon", "simon@x", UserId("lu1"), MatchTier.STRONG)),
+                    userMatches = [AbsUserMatch(AbsUserId("u1"), "simon", "simon@x", UserId("lu1"), MatchTier.STRONG)],
                     bookMatchCounts = mapOf(MatchTier.ASIN to 10, MatchTier.UNMATCHED to 2),
-                    ambiguous = listOf(AbsItemRef(AbsItemId("i9"), "Ambig", null, null, "a/b")),
-                    unmatched = listOf(AbsItemRef(AbsItemId("i7"), "Gone", "B00X", null, null)),
+                    ambiguous = [AbsItemRef(AbsItemId("i9"), "Ambig", null, null, "a/b")],
+                    unmatched = [AbsItemRef(AbsItemId("i7"), "Gone", "B00X", null, null)],
                 )
             contractJson.decodeFromString<ImportAnalysis>(contractJson.encodeToString(a)) shouldBe a
         }
@@ -33,10 +33,10 @@ class ImportContractTest :
         test("ImportAnalysis round-trips with importableSessionCount") {
             val a =
                 ImportAnalysis(
-                    userMatches = emptyList(),
+                    userMatches = [],
                     bookMatchCounts = mapOf(MatchTier.ASIN to 3),
-                    ambiguous = emptyList(),
-                    unmatched = emptyList(),
+                    ambiguous = [],
+                    unmatched = [],
                     importableSessionCount = 17,
                 )
             contractJson.decodeFromString<ImportAnalysis>(contractJson.encodeToString(a)) shouldBe a

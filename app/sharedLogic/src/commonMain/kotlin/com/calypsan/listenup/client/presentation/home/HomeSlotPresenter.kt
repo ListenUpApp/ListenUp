@@ -191,7 +191,7 @@ internal class HomeSlotPresenter(
                 .flatMapLatest { id -> activities.observeOtherFinishers(bookId, excludeUserId = id.orEmpty()) }
                 .map(::alsoFinishedOf)
         return combine(
-            flow = books.observeBookListItems(listOf(bookId)).map { it.firstOrNull() },
+            flow = books.observeBookListItems([bookId]).map { it.firstOrNull() },
             flow2 = positions.observe(BookId(bookId)),
             flow3 = yourHalfStars,
             flow4 = nextInSeries(bookId),
@@ -232,7 +232,7 @@ internal class HomeSlotPresenter(
                 .map { finishedNewestFirst(it.values) }
                 .distinctUntilChanged()
                 .flatMapLatest { walk ->
-                    if (walk.isEmpty()) flowOf(emptyList()) else combine(walk.map(nextInSeries)) { it.toList() }
+                    if (walk.isEmpty()) flowOf([]) else combine(walk.map(nextInSeries)) { it.toList() }
                 }
         return combine(nexts, byId) { walkNexts, positionsById -> seriesCandidateOf(walkNexts, positionsById) }
             .distinctUntilChanged()

@@ -118,7 +118,7 @@ class FtsPopulatorRebuildTest :
             seriesId: String,
         ) {
             db.bookSeriesDao().insertAll(
-                listOf(BookSeriesCrossRef(bookId = BookId(bookId), seriesId = SeriesId(seriesId))),
+                [BookSeriesCrossRef(bookId = BookId(bookId), seriesId = SeriesId(seriesId))],
             )
         }
 
@@ -128,7 +128,7 @@ class FtsPopulatorRebuildTest :
             name: String,
         ) {
             db.genreDao().upsertAll(
-                listOf(
+                [
                     GenreEntity(
                         id = id,
                         name = name,
@@ -138,7 +138,7 @@ class FtsPopulatorRebuildTest :
                         depth = 0,
                         sortOrder = 0,
                     ),
-                ),
+                ],
             )
         }
 
@@ -148,7 +148,7 @@ class FtsPopulatorRebuildTest :
             genreId: String,
         ) {
             db.genreDao().insertAllBookGenres(
-                listOf(BookGenreCrossRef(bookId = BookId(bookId), genreId = genreId)),
+                [BookGenreCrossRef(bookId = BookId(bookId), genreId = genreId)],
             )
         }
 

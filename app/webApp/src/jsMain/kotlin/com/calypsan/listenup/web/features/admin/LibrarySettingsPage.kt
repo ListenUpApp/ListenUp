@@ -55,7 +55,7 @@ fun LibrarySettingsPage(
     onOpenAdmin: () -> Unit,
 ) {
     Div(attrs = { classes("lset") }) {
-        Breadcrumb(trail = listOf("Admin", "Library"), onNavigate = { onOpenAdmin() })
+        Breadcrumb(trail = ["Admin", "Library"], onNavigate = { onOpenAdmin() })
         PageHeader(title = "Library folders")
 
         when (state) {

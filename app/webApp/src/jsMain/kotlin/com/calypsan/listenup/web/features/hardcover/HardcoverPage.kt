@@ -100,7 +100,7 @@ fun HardcoverPage(
     Div(attrs = { classes("hc") }) {
         // Settings has no Account page of its own on web — Account is a section of Settings — so
         // both crumbs lead there. The trail still names the section the entry lives in.
-        Breadcrumb(trail = listOf("Settings", "Account", SCREEN_TITLE), onNavigate = { onOpenSettings() })
+        Breadcrumb(trail = ["Settings", "Account", SCREEN_TITLE], onNavigate = { onOpenSettings() })
 
         when (state) {
             HardcoverSettingsUiState.Loading -> {
@@ -233,10 +233,10 @@ private fun ShareModeChoice(
         }) { Text(SHARE_MODE_LABEL) }
         SegmentedControl(
             items =
-                listOf(
+                [
                     SegmentItem(HardcoverShareMode.AS_I_LISTEN.name, "As I listen"),
                     SegmentItem(HardcoverShareMode.FINISHED_ONLY.name, "Only when I finish"),
-                ),
+                ],
             active = mode.name,
             label = SHARE_MODE_LABEL,
             enabled = !isSaving,

@@ -48,7 +48,7 @@ private class Fixture {
  */
 class WebRootContainmentTest :
     FunSpec({
-        listOf(
+        [
             "/..%2fcanary.txt",
             "/..%2Fcanary.txt",
             "/%2e%2e%2fcanary.txt",
@@ -60,7 +60,7 @@ class WebRootContainmentTest :
             "/assets%2fapp.js",
             "/%2e",
             "/assets/app.js%00.txt",
-        ).forEach { requestPath ->
+        ].forEach { requestPath ->
             test("$requestPath is not found") {
                 testApplication {
                     val fixture = Fixture()
@@ -78,10 +78,10 @@ class WebRootContainmentTest :
             val fixture = Fixture()
             val bundle = WebBundle(fixture.root, SystemWebBundleFiles)
 
-            bundle.lookup(listOf("..", "canary.txt")).shouldBeNull()
-            bundle.lookup(listOf("../canary.txt")).shouldBeNull()
-            bundle.lookup(listOf("assets", "..", "..", "home", "listenup.db")).shouldBeNull()
-            bundle.lookup(listOf("assets", "app.js")).shouldNotBeNull()
+            bundle.lookup(["..", "canary.txt"]).shouldBeNull()
+            bundle.lookup(["../canary.txt"]).shouldBeNull()
+            bundle.lookup(["assets", "..", "..", "home", "listenup.db"]).shouldBeNull()
+            bundle.lookup(["assets", "app.js"]).shouldNotBeNull()
         }
 
         test("a nested asset is still served, with its precompressed variants") {
@@ -106,7 +106,7 @@ class WebRootContainmentTest :
                 val fixture = Fixture()
                 application { routing { webAppRoutes(fixture.root, SystemWebBundleFiles) } }
 
-                for (path in listOf("/", "/library/some-book", "/library/")) {
+                for (path in ["/", "/library/some-book", "/library/"]) {
                     val response = client.get(path)
                     response.status shouldBe HttpStatusCode.OK
                     response.bodyAsText() shouldBe SHELL
@@ -121,7 +121,7 @@ class WebRootContainmentTest :
                 createSymbolicLink(Path(fixture.root, "assets/home"), Path(fixture.base, "home"))
                 application { routing { webAppRoutes(fixture.root, SystemWebBundleFiles) } }
 
-                for (path in listOf("/assets/linked.js", "/assets/home/listenup.db")) {
+                for (path in ["/assets/linked.js", "/assets/home/listenup.db"]) {
                     client.get(path).bodyAsText() shouldBe SHELL
                 }
             }

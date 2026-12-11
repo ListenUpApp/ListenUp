@@ -85,11 +85,11 @@ class WorldEventBookRemovalTest :
                     val rig = eventRemovalRig()
                     rig.events.record(eventUpsert("kept", homeSeriesId = saga.value, bookId = "b1", positionMs = 5L))
                     rig.events.record(eventUpsert("binned", homeSeriesId = saga.value, bookId = "b1", positionMs = 6L))
-                    rig.events.applyBatch(listOf(WorldEventOp.Delete(WorldEventId("binned"))), UserId("u1")) shouldBe
+                    rig.events.applyBatch([WorldEventOp.Delete(WorldEventId("binned"))], UserId("u1")) shouldBe
                         AppResult.Success(Unit)
 
                     rig.books.softDelete(BookId("b1"), clientOpId = null)
-                    rig.books.reviveByIds(listOf(BookId("b1")), cascadeFloor = 0L)
+                    rig.books.reviveByIds([BookId("b1")], cascadeFloor = 0L)
 
                     rig.deletedAt("kept").shouldBeNull()
                     rig.deletedAt("binned").shouldNotBeNull()

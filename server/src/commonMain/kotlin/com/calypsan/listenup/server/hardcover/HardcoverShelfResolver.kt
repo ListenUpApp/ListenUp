@@ -26,7 +26,7 @@ sealed interface ShelfResolution {
 }
 
 /** The reverse match's tiers, most certain first. */
-private val REVERSE_TIERS = listOf(HardcoverMatchMethod.ASIN, HardcoverMatchMethod.ISBN, HardcoverMatchMethod.SEARCH)
+private val REVERSE_TIERS = [HardcoverMatchMethod.ASIN, HardcoverMatchMethod.ISBN, HardcoverMatchMethod.SEARCH]
 
 /**
  * Resolves the pull's shelf entries (spec B3) to the user's library books. A book LINKED to the
@@ -159,7 +159,7 @@ class HardcoverShelfResolver(
             }
 
             HardcoverMatchMethod.MANUAL -> {
-                emptyList()
+                []
             }
         }
 
@@ -168,15 +168,15 @@ class HardcoverShelfResolver(
         entry: HardcoverShelfEntry,
         titles: TitleIndex,
     ): List<String> {
-        val title = entry.title?.let { raw -> normalizeText(raw).takeIf { it.isNotEmpty() } } ?: return emptyList()
+        val title = entry.title?.let { raw -> normalizeText(raw).takeIf { it.isNotEmpty() } } ?: return []
         val contributors =
             entry.authors
                 .map(::normalizeText)
                 .filter { it.isNotEmpty() }
                 .toSet()
-        if (contributors.isEmpty()) return emptyList()
+        if (contributors.isEmpty()) return []
         val ids = titles.idsTitled(title)
-        if (ids.isEmpty()) return emptyList()
+        if (ids.isEmpty()) return []
         val authorsByBook =
             suspendTransaction(sql) { sql.bookContributorsQueries.authorNamesForBooks(ids).executeAsList() }
                 .groupBy({ it.book_id }, { normalizeText(it.name) })

@@ -18,7 +18,7 @@ class NoSuspendExtensionOnRoomEntityRuleSelfTest :
             """.trimMargin()
 
         test("finds @Entity classes, with and without arguments, and nothing else") {
-            roomEntityNames(entities) shouldBe listOf("ShelfEntity", "PlainEntity")
+            roomEntityNames(entities) shouldBe ["ShelfEntity", "PlainEntity"]
         }
 
         test("a suspend extension on an entity is reported by line, even fully qualified") {
@@ -30,7 +30,7 @@ class NoSuspendExtensionOnRoomEntityRuleSelfTest :
                 |}
                 """.trimMargin()
             suspendExtensionsOnEntities(source, setOf("ShelfEntity", "PlainEntity")) shouldBe
-                listOf("2:ShelfEntity.toDomain", "3:PlainEntity.toDomain")
+                ["2:ShelfEntity.toDomain", "3:PlainEntity.toDomain"]
         }
 
         test("the allowed shapes are not reported") {
@@ -41,6 +41,6 @@ class NoSuspendExtensionOnRoomEntityRuleSelfTest :
                 |private suspend fun ShelfWithBookCount.toDomain(): Shelf = TODO()         // receiver is not an entity
                 |private suspend fun <T> List<T>.firstShelf(): ShelfEntity? = TODO()       // generic, non-entity receiver
                 """.trimMargin()
-            suspendExtensionsOnEntities(source, setOf("ShelfEntity")) shouldBe emptyList()
+            suspendExtensionsOnEntities(source, setOf("ShelfEntity")) shouldBe []
         }
     })

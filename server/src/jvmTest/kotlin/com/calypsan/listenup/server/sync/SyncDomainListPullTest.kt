@@ -11,7 +11,7 @@ class SyncDomainListPullTest :
         test("listDomains() returns sorted registered domain names") {
             withTestApplication {
                 val domains = syncService().listDomains().shouldSucceed()
-                domains shouldBe listOf("tags") // only Tags registered in this phase
+                domains shouldBe ["tags"] // only Tags registered in this phase
             }
         }
     })

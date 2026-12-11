@@ -49,7 +49,7 @@ class BookReadersViewModelTest :
             displayName: String = "Bob",
             isYou: Boolean = false,
             currentProgressPct: Int? = null,
-            finishes: List<Long> = emptyList(),
+            finishes: List<Long> = [],
         ) = Reader(
             userId = userId,
             displayName = displayName,
@@ -65,13 +65,13 @@ class BookReadersViewModelTest :
 
         /** Presence for every book: the roster [ActiveSessionRepository] would hand Discover. */
         class FakePresence(
-            val sessions: MutableStateFlow<List<ActiveSession>> = MutableStateFlow(emptyList()),
+            val sessions: MutableStateFlow<List<ActiveSession>> = MutableStateFlow([]),
             val failure: Throwable? = null,
         ) : ActiveSessionRepository {
             override fun observeActiveSessions(currentUserId: String): Flow<List<ActiveSession>> =
                 failure?.let { error -> flow { throw error } } ?: sessions
 
-            override fun observeListeningNow(currentUserId: String): Flow<List<ActiveSession>> = flowOf(emptyList())
+            override fun observeListeningNow(currentUserId: String): Flow<List<ActiveSession>> = flowOf([])
         }
 
         fun session(
@@ -92,7 +92,7 @@ class BookReadersViewModelTest :
         fun viewModel(
             readers: Flow<BookReaders>,
             loadedBooks: FakeLoadedBookRepository = FakeLoadedBookRepository(),
-            chapters: List<Chapter> = emptyList(),
+            chapters: List<Chapter> = [],
             presence: ActiveSessionRepository = FakePresence(),
             reachability: FakeServerReachability = FakeServerReachability(),
         ) = BookReadersViewModel(
@@ -106,14 +106,14 @@ class BookReadersViewModelTest :
         )
 
         val twoChapters =
-            listOf(
+            [
                 Chapter(id = "c1", title = "One", duration = 1_000L, startTime = 0L),
                 Chapter(id = "c2", title = "Two", duration = 1_000L, startTime = 1_000L),
-            )
+            ]
 
         test("initial state is Loading") {
             runTest {
-                val viewModel = viewModel(flowOf(BookReaders(emptyList())))
+                val viewModel = viewModel(flowOf(BookReaders([])))
 
                 viewModel.uiState.test {
                     awaitItem() shouldBe BookReadersUiState.Loading
@@ -124,7 +124,7 @@ class BookReadersViewModelTest :
 
         test("empty readers maps to NoReaders") {
             runTest {
-                val viewModel = viewModel(flowOf(BookReaders(emptyList())))
+                val viewModel = viewModel(flowOf(BookReaders([])))
 
                 viewModel.uiState.test {
                     awaitItem() shouldBe BookReadersUiState.Loading
@@ -136,7 +136,7 @@ class BookReadersViewModelTest :
 
         test("non-empty readers maps to Data") {
             runTest {
-                val readers = BookReaders(listOf(reader(userId = "u2", displayName = "Jake")))
+                val readers = BookReaders([reader(userId = "u2", displayName = "Jake")])
                 val viewModel = viewModel(flowOf(readers))
 
                 viewModel.uiState.test {
@@ -164,7 +164,7 @@ class BookReadersViewModelTest :
 
         test("you are live only while the player is playing this book") {
             runTest {
-                val readers = BookReaders(listOf(reader(userId = "me", isYou = true, currentProgressPct = 40)))
+                val readers = BookReaders([reader(userId = "me", isYou = true, currentProgressPct = 40)])
                 val player = FakeLoadedBookRepository()
                 val viewModel = viewModel(flowOf(readers), loadedBooks = player)
 
@@ -191,14 +191,14 @@ class BookReadersViewModelTest :
             runTest {
                 val readers =
                     BookReaders(
-                        listOf(
+                        [
                             reader(userId = "maya", displayName = "Maya", currentProgressPct = 20),
                             reader(userId = "tom", displayName = "Tom", currentProgressPct = 60),
-                        ),
+                        ],
                     )
                 val presence =
                     FakePresence(
-                        MutableStateFlow(listOf(session("maya"), session("tom", bookId = "other"), session("x", isLive = false))),
+                        MutableStateFlow([session("maya"), session("tom", bookId = "other"), session("x", isLive = false)]),
                     )
                 val reachability = FakeServerReachability().apply { state.value = Reachability.Reachable }
                 val viewModel = viewModel(flowOf(readers), presence = presence, reachability = reachability)
@@ -222,7 +222,7 @@ class BookReadersViewModelTest :
 
         test("presence failing leaves the readers showing, with nobody live") {
             runTest {
-                val readers = BookReaders(listOf(reader(userId = "maya", currentProgressPct = 20)))
+                val readers = BookReaders([reader(userId = "maya", currentProgressPct = 20)])
                 val viewModel =
                     viewModel(flowOf(readers), presence = FakePresence(failure = SimulatedFailure("presence down")))
 
@@ -240,19 +240,19 @@ class BookReadersViewModelTest :
             runTest {
                 val readers =
                     BookReaders(
-                        listOf(
+                        [
                             reader(userId = "me", isYou = true, currentProgressPct = 10),
                             Reader(
                                 userId = "maya",
                                 displayName = "Maya",
                                 isYou = false,
                                 currentProgressPct = 75,
-                                finishes = emptyList(),
+                                finishes = [],
                                 currentPositionMs = 1_500L,
                             ),
-                        ),
+                        ],
                     )
-                val presence = FakePresence(MutableStateFlow(listOf(session("maya"))))
+                val presence = FakePresence(MutableStateFlow([session("maya")]))
                 val viewModel = viewModel(flowOf(readers), chapters = twoChapters, presence = presence)
 
                 viewModel.uiState.test {
@@ -264,7 +264,7 @@ class BookReadersViewModelTest :
                         .onChapter("c2")
                         .shouldNotBeNull()
                         .faces shouldBe
-                        listOf(ChapterReaderFace("maya", "Maya", isLive = true))
+                        [ChapterReaderFace("maya", "Maya", isLive = true)]
                     cancelAndIgnoreRemainingEvents()
                 }
             }

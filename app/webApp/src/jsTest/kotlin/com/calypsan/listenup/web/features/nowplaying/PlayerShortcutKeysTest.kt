@@ -28,12 +28,12 @@ private fun wayOfKings(phase: PlayerPhase = PlayerPhase.Playing): PlayerUiState.
     loadedPlayerState(
         title = "The Way of Kings",
         phase = phase,
-        authors = listOf(PlayerContributor("c1", "Brandon Sanderson", 1)),
+        authors = [PlayerContributor("c1", "Brandon Sanderson", 1)],
         chapters =
-            listOf(
+            [
                 PlayerChapterRow(0, 1, "Prelude", 0, 300_000, isCurrent = false),
                 PlayerChapterRow(1, 2, "Bridge Four", 300_000, 300_000, isCurrent = false),
-            ),
+            ],
         currentChapterIndex = 1,
     )
 
@@ -118,7 +118,7 @@ class PlayerShortcutKeysTest :
                 press(">", shift = true)
 
                 calls shouldBe
-                    listOf(
+                    [
                         "play/pause",
                         "skip back",
                         "skip forward",
@@ -126,7 +126,7 @@ class PlayerShortcutKeysTest :
                         "next chapter",
                         "slower",
                         "faster",
-                    )
+                    ]
             } finally {
                 composition.dispose()
                 router.dispose()
@@ -135,7 +135,7 @@ class PlayerShortcutKeysTest :
 
         test("in a chapterless book Shift+← does nothing, rather than jump to 0:00; ← still skips back") {
             val calls = mutableListOf<String>()
-            val chapterless = loadedPlayerState(title = "Piranesi", authors = listOf(PlayerContributor("c3", "Susanna Clarke", 1)))
+            val chapterless = loadedPlayerState(title = "Piranesi", authors = [PlayerContributor("c3", "Susanna Clarke", 1)])
             val [_, router, composition] = mountAt("/library", openPlayback = recordingPlayback(chapterless, calls))
             try {
                 awaitFrame()
@@ -143,7 +143,7 @@ class PlayerShortcutKeysTest :
                 press("ArrowLeft", shift = true)
                 press("ArrowLeft")
 
-                calls shouldBe listOf("skip back")
+                calls shouldBe ["skip back"]
             } finally {
                 composition.dispose()
                 router.dispose()
@@ -162,7 +162,7 @@ class PlayerShortcutKeysTest :
                 press("t")
                 press("ArrowLeft")
                 awaitFrame()
-                calls shouldBe emptyList()
+                calls shouldBe []
                 host.querySelector(".sleep-dlg").shouldBeNull()
                 field.remove()
 
@@ -170,7 +170,7 @@ class PlayerShortcutKeysTest :
                 (host.querySelector(".tport-scrub") as HTMLElement).focus()
                 press(" ")
                 press("ArrowLeft")
-                calls shouldBe emptyList()
+                calls shouldBe []
             } finally {
                 composition.dispose()
                 router.dispose()
@@ -188,7 +188,7 @@ class PlayerShortcutKeysTest :
                 host.ownerDocument!!.querySelector("dialog[open]").shouldNotBeNull()
                 press("ArrowLeft")
                 press(" ")
-                calls shouldBe emptyList()
+                calls shouldBe []
             } finally {
                 composition.dispose()
                 router.dispose()
@@ -281,7 +281,7 @@ class PlayerShortcutKeysTest :
                 press(" ")
                 press("p")
                 awaitFrame()
-                calls shouldBe emptyList()
+                calls shouldBe []
                 window.location.pathname shouldBe "/library"
             } finally {
                 composition.dispose()

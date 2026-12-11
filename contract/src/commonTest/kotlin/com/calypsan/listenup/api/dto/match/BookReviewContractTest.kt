@@ -13,7 +13,7 @@ import io.kotest.matchers.shouldBe
 
 private val AUDIBLE = MetadataSource(id = "audible", label = "Audible")
 private val HARDCOVER = MetadataSource(id = "hardcover", label = "Hardcover")
-private val KEY = BookCandidateKey(listOf(ExternalRef("audible", "B08G9PRS1K", "us"), ExternalRef("hardcover", "427578")))
+private val KEY = BookCandidateKey([ExternalRef("audible", "B08G9PRS1K", "us"), ExternalRef("hardcover", "427578")])
 
 private val REVIEW =
     BookMatchReview(
@@ -21,22 +21,22 @@ private val REVIEW =
         region = MetadataLocale("us"),
         basedOnRevision = 42L,
         fields =
-            listOf(
+            [
                 FieldReview(
                     field = BookField.DESCRIPTION,
                     current = FieldValue.Text("Old"),
                     options =
-                        listOf(
-                            FieldOption("audible:abc", FieldValue.Text("New"), listOf(AUDIBLE, HARDCOVER)),
-                        ),
+                        [
+                            FieldOption("audible:abc", FieldValue.Text("New"), [AUDIBLE, HARDCOVER]),
+                        ],
                     defaultChoice = FieldChoice.Option("audible:abc"),
                     state = FieldState.CHANGES,
                     handEdit = null,
                 ),
                 FieldReview(
                     field = BookField.AUTHORS,
-                    current = FieldValue.People(listOf("Andy Weir")),
-                    options = listOf(FieldOption("audible:p", FieldValue.People(listOf("Andy Weir")), listOf(AUDIBLE))),
+                    current = FieldValue.People(["Andy Weir"]),
+                    options = [FieldOption("audible:p", FieldValue.People(["Andy Weir"]), [AUDIBLE])],
                     defaultChoice = FieldChoice.KeepCurrent,
                     state = FieldState.SAME,
                     handEdit = HandEdit(byUserId = "u1", byName = "Sam", at = 1_700_000_000_000L),
@@ -45,13 +45,13 @@ private val REVIEW =
                     field = BookField.SERIES,
                     current = null,
                     options =
-                        listOf(
+                        [
                             FieldOption(
                                 "audible:s",
-                                FieldValue.SeriesEntries(listOf(MatchSeriesEntry("Bobiverse", "1.5"))),
-                                listOf(AUDIBLE),
+                                FieldValue.SeriesEntries([MatchSeriesEntry("Bobiverse", "1.5")]),
+                                [AUDIBLE],
                             ),
-                        ),
+                        ],
                     defaultChoice = FieldChoice.Option("audible:s"),
                     state = FieldState.FILLS_GAP,
                     handEdit = HandEdit(byUserId = null, byName = null, at = null),
@@ -59,22 +59,22 @@ private val REVIEW =
                 FieldReview(
                     field = BookField.PUBLISH_YEAR,
                     current = FieldValue.Year(2020),
-                    options = listOf(FieldOption("audible:y", FieldValue.Year(2021), listOf(AUDIBLE))),
+                    options = [FieldOption("audible:y", FieldValue.Year(2021), [AUDIBLE])],
                     defaultChoice = FieldChoice.KeepCurrent,
                     state = FieldState.USER_EDITED,
                     handEdit = null,
                 ),
-            ),
+            ],
         cover =
             CoverReview(
                 current = CurrentCover(hash = "h1", setByHand = true),
-                options = listOf(CoverCandidate("hardcover:c", HARDCOVER, "https://x/y.jpg", 500, 800)),
+                options = [CoverCandidate("hardcover:c", HARDCOVER, "https://x/y.jpg", 500, 800)],
                 defaultChoice = ImageChoice.KeepCurrent,
             ),
-        genres = LabelSetReview(listOf("Fantasy"), listOf(LabelSuggestion("Science Fiction", listOf(AUDIBLE)))),
-        moods = LabelSetReview(emptyList(), emptyList()),
+        genres = LabelSetReview(["Fantasy"], [LabelSuggestion("Science Fiction", [AUDIBLE])]),
+        moods = LabelSetReview([], []),
         chapterNames =
-            ChapterNamesReview.Available(AUDIBLE, listOf(ChapterNameChange(0, "Chapter 1", "Opening Credits")), 35),
+            ChapterNamesReview.Available(AUDIBLE, [ChapterNameChange(0, "Chapter 1", "Opening Credits")], 35),
     )
 
 private val RECEIPT =
@@ -82,15 +82,15 @@ private val RECEIPT =
         receiptId = "r1",
         appliedAt = 1_700_000_000_000L,
         changes =
-            listOf(
+            [
                 AppliedChange.Field(BookField.DESCRIPTION, AUDIBLE),
                 AppliedChange.Cover(HARDCOVER),
-                AppliedChange.Genres(listOf("Science Fiction"), listOf("Fantasy")),
-                AppliedChange.Moods(listOf("Hopeful"), emptyList()),
+                AppliedChange.Genres(["Science Fiction"], ["Fantasy"]),
+                AppliedChange.Moods(["Hopeful"], []),
                 AppliedChange.ChapterNames(16, AUDIBLE),
                 AppliedChange.Photo(AUDIBLE),
                 AppliedChange.Biography(HARDCOVER),
-            ),
+            ],
         undoable = true,
     )
 
@@ -104,11 +104,11 @@ class BookReviewContractTest :
 
         test("every chapter-names review shape round-trips") {
             val shapes: List<ChapterNamesReview> =
-                listOf(
+                [
                     REVIEW.chapterNames,
                     ChapterNamesReview.CountMismatch(AUDIBLE, yours = 30, theirs = 36),
                     ChapterNamesReview.Unavailable,
-                )
+                ]
             shapes.forEach { roundTrip(it) shouldBe it }
         }
 
@@ -119,14 +119,14 @@ class BookReviewContractTest :
                     region = MetadataLocale("uk"),
                     basedOnRevision = 42L,
                     fields =
-                        listOf(
+                        [
                             FieldDecision(BookField.TITLE, FieldChoice.KeepCurrent),
                             FieldDecision(BookField.DESCRIPTION, FieldChoice.Option("audible:abc")),
-                        ),
+                        ],
                     cover = ImageChoice.Candidate("hardcover:c"),
-                    genres = LabelSetChange(add = listOf("Science Fiction"), remove = listOf("Fantasy")),
+                    genres = LabelSetChange(add = ["Science Fiction"], remove = ["Fantasy"]),
                     moods = LabelSetChange(),
-                    chapterOrdinals = listOf(0, 1, 2),
+                    chapterOrdinals = [0, 1, 2],
                 )
             roundTrip(apply) shouldBe apply
             val keep = apply.copy(cover = ImageChoice.KeepCurrent, region = null)
@@ -143,14 +143,14 @@ class BookReviewContractTest :
 
         test("the new metadata errors round-trip as AppErrors and are honest about retry") {
             val errors: List<AppError> =
-                listOf(
+                [
                     MetadataError.ExternalTimeout(debugInfo = "audible"),
                     MetadataError.ReviewOutdated(),
                     MetadataError.CoverDownloadFailed(),
                     MetadataError.UndoExpired(),
-                )
+                ]
             errors.forEach { roundTrip(it) shouldBe it }
-            errors.map { it.isRetryable } shouldBe listOf(true, false, false, false)
+            errors.map { it.isRetryable } shouldBe [true, false, false, false]
         }
 
         test("a book payload without lastMatch still decodes, and one with it round-trips") {
@@ -175,10 +175,10 @@ class BookReviewContractTest :
                     rootRelPath = "a",
                     inode = null,
                     scannedAt = 0L,
-                    contributors = emptyList(),
-                    series = emptyList(),
-                    audioFiles = emptyList(),
-                    chapters = emptyList(),
+                    contributors = [],
+                    series = [],
+                    audioFiles = [],
+                    chapters = [],
                     revision = 1L,
                     updatedAt = 0L,
                     createdAt = 0L,

@@ -90,10 +90,10 @@ class PlayerViewModelTest :
                         val book = expectMostRecentLoaded().book
                         book.title shouldBe "The Great Gatsby"
                         book.coverPath shouldBe "/covers/gatsby.jpg"
-                        book.authors shouldBe listOf(PlayerContributor("author-b1", "F. Scott Fitzgerald", 0))
-                        book.narrators shouldBe listOf(PlayerContributor("narrator-b1", "Jake Gyllenhaal", 0))
+                        book.authors shouldBe [PlayerContributor("author-b1", "F. Scott Fitzgerald", 0)]
+                        book.narrators shouldBe [PlayerContributor("narrator-b1", "Jake Gyllenhaal", 0)]
                         book.durationMs shouldBe 300_000
-                        book.series shouldBe emptyList()
+                        book.series shouldBe []
                     }
                 } finally {
                     rig.close()
@@ -109,19 +109,19 @@ class PlayerViewModelTest :
                     rig.s.books.setBookDetail(
                         TestData.bookDetail(id = "b1", duration = 300_000).copy(
                             series =
-                                listOf(
+                                [
                                     BookSeries(seriesId = "s-cosmere", seriesName = "The Cosmere", sequence = 7.0),
                                     BookSeries(seriesId = "s-mistborn", seriesName = "Mistborn", sequence = 2.5),
-                                ),
+                                ],
                         ),
                     )
                     rig.vm.uiState.test {
                         runCurrent() // starts the subscription's upstream; moves no virtual time
                         expectMostRecentLoaded().book.series shouldContainExactly
-                            listOf(
+                            [
                                 PlayerSeriesRef(id = "s-cosmere", name = "The Cosmere", sequenceLabel = "7"),
                                 PlayerSeriesRef(id = "s-mistborn", name = "Mistborn", sequenceLabel = "2.5"),
-                            )
+                            ]
                     }
                 } finally {
                     rig.close()
@@ -462,14 +462,14 @@ class PlayerViewModelTest :
                 val rig = PlayerViewModelRig(this)
                 try {
                     val opens: List<Pair<() -> Unit, PlayerOverlay>> =
-                        listOf(
+                        [
                             rig.vm::showChapterPicker to PlayerOverlay.ChapterPicker,
                             rig.vm::showSpeedPicker to PlayerOverlay.SpeedPicker,
                             rig.vm::showBoostPicker to PlayerOverlay.BoostPicker,
                             rig.vm::showSleepTimer to PlayerOverlay.SleepTimer,
                             { rig.vm.showContributorPicker(ContributorPickerType.NARRATORS) } to
                                 PlayerOverlay.ContributorPicker(ContributorPickerType.NARRATORS),
-                        )
+                        ]
                     opens.forEach { [open, overlay] ->
                         open()
                         rig.vm.overlay.value shouldBe overlay
@@ -525,11 +525,11 @@ class PlayerViewModelTest :
                     val rig = PlayerViewModelRig(this, storedBookId = "b1")
                     try {
                         rig.s.withBook("b1")
-                        rig.documentList.value = listOf(epub)
+                        rig.documentList.value = [epub]
                         rig.vm.uiState.test {
                             runCurrent() // starts the subscription's upstream; moves no virtual time
                             expectMostRecentLoaded().book.firstPdfDocId shouldBe null
-                            rig.documentList.value = listOf(epub, pdf)
+                            rig.documentList.value = [epub, pdf]
                             runCurrent()
                             expectMostRecentLoaded().book.firstPdfDocId shouldBe "doc-pdf-1"
                         }
@@ -544,7 +544,7 @@ class PlayerViewModelTest :
                     val rig = PlayerViewModelRig(this, storedBookId = "b1")
                     try {
                         rig.s.withBook("b1")
-                        rig.documentList.value = listOf(pdf)
+                        rig.documentList.value = [pdf]
                         rig.ensureLocalResult = AppResult.Success("/cache/books/b1/doc-pdf-1.pdf")
                         rig.vm.uiState.test {
                             runCurrent() // starts the subscription's upstream; moves no virtual time
@@ -567,7 +567,7 @@ class PlayerViewModelTest :
                     try {
                         val error = TransportError.NetworkUnavailable()
                         rig.s.withBook("b1")
-                        rig.documentList.value = listOf(pdf)
+                        rig.documentList.value = [pdf]
                         rig.ensureLocalResult = AppResult.Failure(error)
                         rig.vm.uiState.test {
                             runCurrent() // starts the subscription's upstream; moves no virtual time

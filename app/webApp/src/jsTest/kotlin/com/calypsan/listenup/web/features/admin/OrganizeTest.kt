@@ -42,7 +42,7 @@ internal fun preview(
     bookCount: Int = 2,
     fileCount: Int = 5,
     collisionCount: Int = 0,
-    entries: List<OrganizePreviewEntryDto> = listOf(entry()),
+    entries: List<OrganizePreviewEntryDto> = [entry()],
     truncated: Boolean = false,
     renamedInPlaceCount: Int = 0,
 ) = OrganizePreviewDto(
@@ -127,7 +127,7 @@ class OrganizeTest :
                 )
 
             buttons(host).filter { it.classList.contains("on") }.map { it.textContent?.trim() } shouldContainExactly
-                listOf("Title only", "No number", "Last, First")
+                ["Title only", "No number", "Last, First"]
         }
 
         test("each rule reports its own change") {
@@ -149,9 +149,9 @@ class OrganizeTest :
             button(host, "Last, First").shouldNotBeNull().click()
             awaitFrame()
 
-            presets shouldContainExactly listOf(OrganizePreset.FLAT_TITLE)
-            prefixes shouldContainExactly listOf(OrganizeSeriesPrefix.BRACKET_N)
-            forms shouldContainExactly listOf(OrganizeAuthorForm.LAST_FIRST)
+            presets shouldContainExactly [OrganizePreset.FLAT_TITLE]
+            prefixes shouldContainExactly [OrganizeSeriesPrefix.BRACKET_N]
+            forms shouldContainExactly [OrganizeAuthorForm.LAST_FIRST]
         }
 
         test("saving says in words that nothing already here will move") {
@@ -246,10 +246,10 @@ class OrganizeTest :
                         previewDto =
                             preview(
                                 entries =
-                                    listOf(
+                                    [
                                         entry(fromPath = "Unsorted/a", toPath = "Author/A"),
                                         entry(bookId = "b2", fromPath = "Unsorted/b", toPath = "Author/B", collisionResolved = true),
-                                    ),
+                                    ],
                             ),
                     ),
                 )

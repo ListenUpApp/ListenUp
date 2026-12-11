@@ -7,7 +7,7 @@ class LibrarySectionTest :
     FunSpec({
         test("the four sections are Books, Series, Authors and Narrators, in that order") {
             LibrarySection.entries shouldBe
-                listOf(LibrarySection.Books, LibrarySection.Series, LibrarySection.Authors, LibrarySection.Narrators)
+                [LibrarySection.Books, LibrarySection.Series, LibrarySection.Authors, LibrarySection.Narrators]
         }
 
         test("a saved section restores by name") {

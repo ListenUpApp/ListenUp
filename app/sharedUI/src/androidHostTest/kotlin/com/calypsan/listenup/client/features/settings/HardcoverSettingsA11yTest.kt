@@ -97,10 +97,10 @@ class HardcoverSettingsA11yTest {
 
     @Test
     fun `each Find on Hardcover names its book`() {
-        render({ connected(books = listOf(book(1), book(2))) })
+        render({ connected(books = [book(1), book(2)]) })
 
         composeRule.onNodeWithContentDescription("Find Book number 2 on Hardcover").performScrollTo().performClick()
-        opened shouldBe listOf("b2")
+        opened shouldBe ["b2"]
         composeRule.onNodeWithContentDescription("Find Book number 1 on Hardcover").assertExists()
     }
 
@@ -143,14 +143,14 @@ class HardcoverSettingsA11yTest {
 
     @Test
     fun `the connected avatar's initial is not read apart from the name`() {
-        render({ connected(books = emptyList()) })
+        render({ connected(books = []) })
 
         composeRule.onNodeWithText("S").assertDoesNotExist()
     }
 
     @Test
     fun `at the largest font Find on Hardcover keeps its words`() {
-        render({ connected(books = listOf(book(1))) }, fontScale = 2f)
+        render({ connected(books = [book(1)]) }, fontScale = 2f)
 
         composeRule
             .onAllNodesWithText("Find on Hardcover", useUnmergedTree = true)
@@ -161,14 +161,14 @@ class HardcoverSettingsA11yTest {
 
     @Test
     fun `at the largest font the sync line keeps its words`() {
-        render({ connected(books = emptyList()) }, fontScale = 2f)
+        render({ connected(books = []) }, fontScale = 2f)
 
         composeRule.onNodeWithText("Last synced", substring = true, useUnmergedTree = true).performScrollTo().assertNoMidWordBreaks()
     }
 
     @Test
     fun `at the largest font the two share modes are the same height`() {
-        render({ connected(books = emptyList()) }, fontScale = 2f)
+        render({ connected(books = []) }, fontScale = 2f)
 
         val asIListen = composeRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected) and hasText("As I listen"))
         asIListen.performScrollTo()
@@ -199,7 +199,7 @@ class HardcoverSettingsA11yTest {
 /** Every text and description in this node and below it — what TalkBack reads when a live region changes. */
 private fun SemanticsNode.spokenSubtree(): String =
     (
-        config.getOrElse(SemanticsProperties.Text) { emptyList() }.map { it.text } +
-            config.getOrElse(SemanticsProperties.ContentDescription) { emptyList() } +
+        config.getOrElse(SemanticsProperties.Text) { [] }.map { it.text } +
+            config.getOrElse(SemanticsProperties.ContentDescription) { [] } +
             children.map { it.spokenSubtree() }
     ).joinToString(" ")

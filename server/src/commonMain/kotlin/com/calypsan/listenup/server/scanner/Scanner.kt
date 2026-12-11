@@ -80,7 +80,7 @@ internal class Scanner(
     private val eventBus: MutableSharedFlow<ScanEvent>,
     private val scanResultBus: MutableSharedFlow<ScanResult>,
     private val parseSubtitle: Boolean = false,
-    private val sidecarParsers: List<SidecarParser> = emptyList(),
+    private val sidecarParsers: List<SidecarParser> = [],
     private val metadataPrecedence: MetadataPrecedence = MetadataPrecedence.DEFAULT,
     private val clock: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val correlationIdFactory: () -> String = { Uuid.random().toString() },
@@ -154,7 +154,7 @@ internal class Scanner(
         var authorsMatched = 0
         var totalDurationMs = 0L
         var currentFile: String? = null
-        var recentBooks: List<ScanBookRef> = emptyList()
+        var recentBooks: List<ScanBookRef> = []
 
         for (folder in walked) {
             val previousByPath =
@@ -569,7 +569,7 @@ internal class Scanner(
                 .filterTo(
                     mutableSetOf(),
                 ) { [folderRootPath, rootRelPath] -> unread.covers(folderRootPath, rootRelPath) }
-        if (withheldKeys.isEmpty()) return changes to emptyList()
+        if (withheldKeys.isEmpty()) return changes to []
         logger.warn {
             "scan: withholding ${withheldKeys.size} removal(s) this pass could not confirm (unreadable or failed " +
                 "analysis): ${withheldKeys.map { it.second }}"
@@ -794,7 +794,7 @@ internal class Scanner(
         authorsMatched: Int = 0,
         totalDurationMs: Long = 0,
         currentFile: String? = null,
-        recentBooks: List<ScanBookRef> = emptyList(),
+        recentBooks: List<ScanBookRef> = [],
     ) {
         eventBus.emit(
             ScanEvent.Progress(

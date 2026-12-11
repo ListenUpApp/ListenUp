@@ -39,7 +39,7 @@ class HardcoverKeptOffContentTest {
 
     @Test
     fun `the list says what keeping off means, and each book offers Sync again`() {
-        render(KeptOffBooksUiState.Loaded(listOf(GATE, EDUCATED)))
+        render(KeptOffBooksUiState.Loaded([GATE, EDUCATED]))
         composeRule
             .onNodeWithText("Nothing about these books is shared with Hardcover or brought in from it.")
             .assertIsDisplayed()
@@ -50,7 +50,7 @@ class HardcoverKeptOffContentTest {
             .onNodeWithContentDescription("Sync The Gate of the Feral Gods with Hardcover again")
             .assertHeightIsAtLeast(44.dp)
             .performClick()
-        synced shouldBe listOf("b1")
+        synced shouldBe ["b1"]
     }
 
     @Test

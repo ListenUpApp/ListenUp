@@ -169,7 +169,7 @@ class BookRatingsViewModelTest :
                     val ready = awaitItem().shouldBeInstanceOf<BookRatingsUiState.Ready>()
                     ready.external shouldBe score
                     ready.external?.sourceCount shouldBe 3
-                    ready.breakdown.map { it.source } shouldBe listOf(ExternalRatingSource.AUDIBLE, ExternalRatingSource.HARDCOVER)
+                    ready.breakdown.map { it.source } shouldBe [ExternalRatingSource.AUDIBLE, ExternalRatingSource.HARDCOVER]
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -191,7 +191,7 @@ class BookRatingsViewModelTest :
                     awaitItem() shouldBe BookRatingsUiState.Loading
                     val ready = awaitItem().shouldBeInstanceOf<BookRatingsUiState.Ready>()
                     ready.external.shouldBeNull()
-                    ready.breakdown shouldBe emptyList()
+                    ready.breakdown shouldBe []
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -304,7 +304,7 @@ class BookRatingsViewModelTest :
                 )
                 advanceUntilIdle()
 
-                repo.checked shouldBe listOf("b1")
+                repo.checked shouldBe ["b1"]
             }
         }
 
@@ -645,8 +645,8 @@ class BookRatingsViewModelTest :
  * flowOf("me")`, so the fake never needs its own notion of who is signed in.
  */
 private class FakeBookRatingRepository : BookRatingRepository {
-    private val ratingsFlow = MutableStateFlow<List<ListenerRating>>(emptyList())
-    private val externalFlow = MutableStateFlow<List<ExternalRating>>(emptyList())
+    private val ratingsFlow = MutableStateFlow<List<ListenerRating>>([])
+    private val externalFlow = MutableStateFlow<List<ExternalRating>>([])
     private val combinedFlow = MutableStateFlow<Map<String, CombinedScore>>(emptyMap())
 
     /** The (bookId, halfStars, note) passed to the last [rate] call. */

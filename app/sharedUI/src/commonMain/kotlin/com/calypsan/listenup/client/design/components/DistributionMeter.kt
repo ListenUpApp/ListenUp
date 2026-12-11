@@ -121,12 +121,12 @@ private fun DistributionMeterPreview() {
         Surface(color = MaterialTheme.colorScheme.surface) {
             DistributionMeter(
                 segments =
-                    listOf(
+                    [
                         MeterSegment("Fantasy", 45f, Color(0xFF2A6FDB)),
                         MeterSegment("Thriller", 30f, Color(0xFF7A5AF8)),
                         MeterSegment("Sci-Fi", 15f, Color(0xFF1F8A5B)),
                         MeterSegment("Romance", 10f, Color(0xFFC2562A)),
-                    ),
+                    ],
                 modifier = Modifier.padding(16.dp),
             )
         }

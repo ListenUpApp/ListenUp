@@ -69,7 +69,7 @@ private const val LIVE_CORPUS_ENV = "LISTENUP_EMBEDDEDMETA_LIVE_DIR"
 private val liveParser =
     EmbeddedMetadataParser(
         detector = AudioFormatDetector(),
-        parsers = listOf(Mp3Parser(), Mp4Parser()),
+        parsers = [Mp3Parser(), Mp4Parser()],
     )
 
 private suspend fun assertSynthesis(

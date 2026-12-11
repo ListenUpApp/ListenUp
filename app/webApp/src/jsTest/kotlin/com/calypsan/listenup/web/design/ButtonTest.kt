@@ -154,6 +154,6 @@ class ButtonTest :
                 scan(runCatching { sheet.cssRules }.getOrNull()?.asDynamic())
             }
 
-            offenders shouldBe emptyList()
+            offenders shouldBe []
         }
     })

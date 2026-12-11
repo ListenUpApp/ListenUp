@@ -121,7 +121,7 @@ fun BookDetailPage(
      * The book's supplementary documents, from the sibling flow of the same name. Defaulted empty
      * because most books have none, and a book with none renders no Documents panel at all.
      */
-    documents: List<BookDocument> = emptyList(),
+    documents: List<BookDocument> = [],
     /**
      * Ask the server again. No default: a defaulted no-op renders a real, enabled Retry that does
      * nothing, which is worse than the silence the offline reason exists to end.
@@ -190,7 +190,7 @@ fun BookDetailPage(
     }) {
         // The breadcrumb renders in every state, including the ones with no book: a page that
         // cannot show what you asked for must still show the way out of it.
-        Breadcrumb(listOf("Library", crumb(state)), onNavigate = { onOpenLibrary() })
+        Breadcrumb(["Library", crumb(state)], onNavigate = { onOpenLibrary() })
 
         SharedHeader(
             state = state,
@@ -561,7 +561,7 @@ internal class SectionPanes(
     val onOpenFiles: () -> Unit,
     val onOpenSeries: (String) -> Unit,
     /** The book's documents, for the Details panel's Maps & illustrations row. */
-    val documents: List<BookDocument> = emptyList(),
+    val documents: List<BookDocument> = [],
     /** A person's page, from the Details panel's All credits. */
     val onOpenContributor: (String) -> Unit,
 )

@@ -30,10 +30,10 @@ internal class PlayerViewModelRig(
     val users = FakeUserRepository(initialIsAdmin = isAdmin)
 
     /** Every loaded book's documents. */
-    val documentList = MutableStateFlow<List<BookDocument>>(emptyList())
+    val documentList = MutableStateFlow<List<BookDocument>>([])
 
     /** Every loaded book's listener ratings. */
-    val ratingList = MutableStateFlow<List<ListenerRating>>(emptyList())
+    val ratingList = MutableStateFlow<List<ListenerRating>>([])
 
     /** Per book: while a gate is open (incomplete), the book's documents, and so its `PlayerBook`, have not loaded yet. */
     val documentGates = mutableMapOf<String, CompletableDeferred<Unit>>()
@@ -52,7 +52,7 @@ internal class PlayerViewModelRig(
         }
     val contributors =
         mock<ContributorRepository> {
-            every { observeRolesWithCountForContributor(any()) } returns flowOf(emptyList())
+            every { observeRolesWithCountForContributor(any()) } returns flowOf([])
         }
     val ratings = FakeBookRatingRepository(ratings = ratingList)
     val series = mock<SeriesRepository> { every { observeSeriesWithBooks(any()) } returns flowOf(null) }

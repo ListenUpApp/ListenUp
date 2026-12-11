@@ -8,7 +8,7 @@ class FileTypeRulesTest :
     FunSpec({
 
         test("classifies audio extensions as AUDIO") {
-            listOf(
+            [
                 "track.m4b",
                 "track.mp3",
                 "track.m4a",
@@ -28,7 +28,7 @@ class FileTypeRulesTest :
                 "track.mka",
                 "track.awb",
                 "track.caf",
-            ).forEach { FileTypeRules.classify(it) shouldBe FileType.AUDIO }
+            ].forEach { FileTypeRules.classify(it) shouldBe FileType.AUDIO }
         }
 
         test("does NOT classify MPEG video containers as AUDIO") {
@@ -39,13 +39,13 @@ class FileTypeRulesTest :
         }
 
         test("classifies image extensions as IMAGE") {
-            listOf("cover.jpg", "cover.jpeg", "cover.png", "cover.webp").forEach {
+            ["cover.jpg", "cover.jpeg", "cover.png", "cover.webp"].forEach {
                 FileTypeRules.classify(it) shouldBe FileType.IMAGE
             }
         }
 
         test("classifies ebook extensions as EBOOK") {
-            listOf("book.epub", "book.pdf", "book.mobi", "book.azw3", "comic.cbr", "comic.cbz").forEach {
+            ["book.epub", "book.pdf", "book.mobi", "book.azw3", "comic.cbr", "comic.cbz"].forEach {
                 FileTypeRules.classify(it) shouldBe FileType.EBOOK
             }
         }
@@ -56,7 +56,7 @@ class FileTypeRulesTest :
         }
 
         test("classifies metadata extensions as METADATA") {
-            listOf("metadata.json", "book.opf", "book.abs", "book.xml").forEach {
+            ["metadata.json", "book.opf", "book.abs", "book.xml"].forEach {
                 FileTypeRules.classify(it) shouldBe FileType.METADATA
             }
         }

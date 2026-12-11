@@ -66,28 +66,28 @@ class BrowseTreeProviderTest {
     @Test
     fun `getChildren ROOT returns Continue Listening then Library when books are in progress`(): Unit =
         runBlocking {
-            val provider = makeProvider(continueListeningBooks = listOf(makeContinueListeningBook("b1")))
+            val provider = makeProvider(continueListeningBooks = [makeContinueListeningBook("b1")])
 
             val children = provider.getChildren(BrowseTree.ROOT)
 
             children.map { it.mediaId } shouldBe
-                listOf(BrowseTree.CONTINUE_LISTENING, BrowseTree.LIBRARY)
+                [BrowseTree.CONTINUE_LISTENING, BrowseTree.LIBRARY]
         }
 
     @Test
     fun `getChildren ROOT omits Continue Listening when nothing is in progress`(): Unit =
         runBlocking {
-            val provider = makeProvider(continueListeningBooks = emptyList())
+            val provider = makeProvider(continueListeningBooks = [])
 
             val children = provider.getChildren(BrowseTree.ROOT)
 
-            children.map { it.mediaId } shouldBe listOf(BrowseTree.LIBRARY)
+            children.map { it.mediaId } shouldBe [BrowseTree.LIBRARY]
         }
 
     @Test
     fun `getChildren ROOT contains no playable items`(): Unit =
         runBlocking {
-            val provider = makeProvider(continueListeningBooks = listOf(makeContinueListeningBook("b1")))
+            val provider = makeProvider(continueListeningBooks = [makeContinueListeningBook("b1")])
 
             provider.getChildren(BrowseTree.ROOT).forEach { item ->
                 item.mediaMetadata.isPlayable shouldBe false
@@ -105,7 +105,7 @@ class BrowseTreeProviderTest {
             val provider =
                 makeProvider(
                     continueListeningBooks =
-                        listOf(makeContinueListeningBook("b1"), makeContinueListeningBook("b2")),
+                        [makeContinueListeningBook("b1"), makeContinueListeningBook("b2")],
                 )
 
             val children = provider.getChildren(BrowseTree.CONTINUE_LISTENING)
@@ -120,7 +120,7 @@ class BrowseTreeProviderTest {
     @Test
     fun `getChildren CONTINUE_LISTENING returns empty when no books are in progress`(): Unit =
         runBlocking {
-            makeProvider(continueListeningBooks = emptyList())
+            makeProvider(continueListeningBooks = [])
                 .getChildren(BrowseTree.CONTINUE_LISTENING)
                 .shouldBeEmpty()
         }
@@ -144,11 +144,11 @@ class BrowseTreeProviderTest {
             val children = makeProvider().getChildren(BrowseTree.LIBRARY)
 
             children.map { it.mediaId } shouldBe
-                listOf(
+                [
                     BrowseTree.LIBRARY_DOWNLOADED,
                     BrowseTree.LIBRARY_SERIES,
                     BrowseTree.LIBRARY_AUTHORS,
-                )
+                ]
         }
 
     @Test
@@ -165,7 +165,7 @@ class BrowseTreeProviderTest {
     @Test
     fun `book-level folders declare grid playable children`(): Unit =
         runBlocking {
-            val provider = makeProvider(continueListeningBooks = listOf(makeContinueListeningBook("b1")))
+            val provider = makeProvider(continueListeningBooks = [makeContinueListeningBook("b1")])
 
             val continueListening = provider.getChildren(BrowseTree.ROOT).first { it.mediaId == BrowseTree.CONTINUE_LISTENING }
             val styles = requireNotNull(continueListening.mediaMetadata.extras)
@@ -189,7 +189,7 @@ class BrowseTreeProviderTest {
     @Test
     fun `getChildren LIBRARY_DOWNLOADED returns empty list when no books`(): Unit =
         runBlocking {
-            val provider = makeProvider(downloadedBooks = emptyList())
+            val provider = makeProvider(downloadedBooks = [])
             provider.getChildren(BrowseTree.LIBRARY_DOWNLOADED).shouldBeEmpty()
         }
 
@@ -198,7 +198,7 @@ class BrowseTreeProviderTest {
         runBlocking {
             val provider =
                 makeProvider(
-                    downloadedBooks = listOf(makeDownloadedBookSummary("book-dl", "Downloaded Book")),
+                    downloadedBooks = [makeDownloadedBookSummary("book-dl", "Downloaded Book")],
                 )
             val children = provider.getChildren(BrowseTree.LIBRARY_DOWNLOADED)
             children shouldHaveSize 1
@@ -216,20 +216,20 @@ class BrowseTreeProviderTest {
             val provider =
                 makeProvider(
                     downloadedBooks =
-                        listOf(
+                        [
                             makeDownloadedBookSummary("book-held", "Held Book"),
                             makeDownloadedBookSummary("book-public", "Public Book"),
-                        ),
+                        ],
                     heldBookIds = setOf("book-held"),
                 )
             val children = provider.getChildren(BrowseTree.LIBRARY_DOWNLOADED)
-            children.map { it.mediaId } shouldBe listOf(BrowseTree.bookId("book-public"))
+            children.map { it.mediaId } shouldBe [BrowseTree.bookId("book-public")]
         }
 
     @Test
     fun `getChildren LIBRARY_SERIES returns empty list when no series`(): Unit =
         runBlocking {
-            val provider = makeProvider(allSeries = emptyList())
+            val provider = makeProvider(allSeries = [])
             provider.getChildren(BrowseTree.LIBRARY_SERIES).shouldBeEmpty()
         }
 
@@ -237,10 +237,10 @@ class BrowseTreeProviderTest {
     fun `getChildren LIBRARY_SERIES maps each series to a browsable item`(): Unit =
         runBlocking {
             val series =
-                listOf(
+                [
                     makeSeries("series-1", "The Stormlight Archive"),
                     makeSeries("series-2", "Mistborn"),
-                )
+                ]
             val provider = makeProvider(allSeries = series)
             val children = provider.getChildren(BrowseTree.LIBRARY_SERIES)
             children shouldHaveSize 2
@@ -257,7 +257,7 @@ class BrowseTreeProviderTest {
     @Test
     fun `getChildren LIBRARY_AUTHORS returns empty list when no contributors`(): Unit =
         runBlocking {
-            val provider = makeProvider(allContributors = emptyList())
+            val provider = makeProvider(allContributors = [])
             provider.getChildren(BrowseTree.LIBRARY_AUTHORS).shouldBeEmpty()
         }
 
@@ -265,10 +265,10 @@ class BrowseTreeProviderTest {
     fun `getChildren LIBRARY_AUTHORS maps each contributor to a browsable item`(): Unit =
         runBlocking {
             val contributors =
-                listOf(
+                [
                     makeContributor("author-1", "Brandon Sanderson"),
                     makeContributor("author-2", "Patrick Rothfuss"),
-                )
+                ]
             val provider = makeProvider(allContributors = contributors)
             val children = provider.getChildren(BrowseTree.LIBRARY_AUTHORS)
             children shouldHaveSize 2
@@ -281,7 +281,7 @@ class BrowseTreeProviderTest {
     @Test
     fun `author entries are typed as artists`(): Unit =
         runBlocking {
-            val provider = makeProvider(allContributors = listOf(makeContributor("author-1", "Brandon Sanderson")))
+            val provider = makeProvider(allContributors = [makeContributor("author-1", "Brandon Sanderson")])
             val authors = provider.getChildren(BrowseTree.LIBRARY_AUTHORS)
             assertEquals(MediaMetadata.MEDIA_TYPE_ARTIST, authors.first().mediaMetadata.mediaType)
         }
@@ -298,7 +298,7 @@ class BrowseTreeProviderTest {
             val seriesWithBooks =
                 SeriesWithBooks(
                     series = makeSeries("series-sa", "The Stormlight Archive"),
-                    books = listOf(book1, book2),
+                    books = [book1, book2],
                     bookSequences = emptyMap(),
                 )
             val provider = makeProvider(seriesWithBooksById = mapOf("series-sa" to seriesWithBooks))
@@ -324,7 +324,7 @@ class BrowseTreeProviderTest {
         runBlocking {
             val provider =
                 makeProvider(
-                    bookIdsForContributor = mapOf("author-pr" to listOf("book-1")),
+                    bookIdsForContributor = mapOf("author-pr" to ["book-1"]),
                     contributorsById = mapOf("author-pr" to makeContributor("author-pr", "Patrick Rothfuss")),
                     booksById = mapOf("book-1" to makeBookListItem("book-1", "The Name of the Wind")),
                 )
@@ -339,7 +339,7 @@ class BrowseTreeProviderTest {
         runBlocking {
             val provider =
                 makeProvider(
-                    bookIdsForContributor = mapOf("author-empty" to emptyList()),
+                    bookIdsForContributor = mapOf("author-empty" to []),
                     contributorsById = mapOf("author-empty" to makeContributor("author-empty", "No Books Author")),
                 )
             provider.getChildren(BrowseTree.authorId("author-empty")).shouldBeEmpty()
@@ -385,7 +385,7 @@ class BrowseTreeProviderTest {
     fun `getChildren CONTINUE_LISTENING items are playable and not browsable`(): Unit =
         runBlocking {
             val book = makeContinueListeningBook("book-x", "Book X")
-            val provider = makeProvider(continueListeningBooks = listOf(book))
+            val provider = makeProvider(continueListeningBooks = [book])
             val item = provider.getChildren(BrowseTree.CONTINUE_LISTENING).first()
             item.mediaMetadata.isPlayable shouldBe true
             item.mediaMetadata.isBrowsable shouldBe false
@@ -395,7 +395,7 @@ class BrowseTreeProviderTest {
     @Test
     fun `getChildren LIBRARY_SERIES items are browsable and not playable`(): Unit =
         runBlocking {
-            val provider = makeProvider(allSeries = listOf(makeSeries("s-1", "A Series")))
+            val provider = makeProvider(allSeries = [makeSeries("s-1", "A Series")])
             val item = provider.getChildren(BrowseTree.LIBRARY_SERIES).first()
             item.mediaMetadata.isBrowsable shouldBe true
             item.mediaMetadata.isPlayable shouldBe false
@@ -411,7 +411,7 @@ class BrowseTreeProviderTest {
             val seriesWithBooks =
                 SeriesWithBooks(
                     series = makeSeries("series-sa", "The Stormlight Archive"),
-                    books = listOf(makeBookListItem("book-sw1", "The Way of Kings")),
+                    books = [makeBookListItem("book-sw1", "The Way of Kings")],
                     bookSequences = emptyMap(),
                 )
             val provider = makeProvider(seriesWithBooksById = mapOf("series-sa" to seriesWithBooks))
@@ -426,7 +426,7 @@ class BrowseTreeProviderTest {
     fun `continue listening items carry a content uri for artwork`(): Unit =
         runBlocking {
             val provider =
-                makeProvider(continueListeningBooks = listOf(makeContinueListeningBook("book-cl1")))
+                makeProvider(continueListeningBooks = [makeContinueListeningBook("book-cl1")])
 
             val item = provider.getChildren(BrowseTree.CONTINUE_LISTENING).first()
 
@@ -440,12 +440,12 @@ class BrowseTreeProviderTest {
             val seriesWithBooks =
                 SeriesWithBooks(
                     series = makeSeries("series-sa", "The Stormlight Archive"),
-                    books = listOf(makeBookListItem("book-sw1", "The Way of Kings")),
+                    books = [makeBookListItem("book-sw1", "The Way of Kings")],
                     bookSequences = emptyMap(),
                 )
             val provider =
                 makeProvider(
-                    continueListeningBooks = listOf(makeContinueListeningBook("book-cl1")),
+                    continueListeningBooks = [makeContinueListeningBook("book-cl1")],
                     seriesWithBooksById = mapOf("series-sa" to seriesWithBooks),
                 )
 
@@ -463,13 +463,13 @@ class BrowseTreeProviderTest {
     // ──────────────────────────────────────────────────────────────────────────────
 
     private fun makeProvider(
-        continueListeningBooks: List<ContinueListeningBook> = emptyList(),
+        continueListeningBooks: List<ContinueListeningBook> = [],
         continueListeningFails: Boolean = false,
-        downloadedBooks: List<DownloadedBookSummary> = emptyList(),
-        heldBookIds: Set<String> = emptySet(),
-        allSeries: List<Series> = emptyList(),
+        downloadedBooks: List<DownloadedBookSummary> = [],
+        heldBookIds: Set<String> = [],
+        allSeries: List<Series> = [],
         seriesWithBooksById: Map<String, SeriesWithBooks> = emptyMap(),
-        allContributors: List<Contributor> = emptyList(),
+        allContributors: List<Contributor> = [],
         bookIdsForContributor: Map<String, List<String>> = emptyMap(),
         contributorsById: Map<String, Contributor> = emptyMap(),
         booksById: Map<String, BookListItem> = emptyMap(),
@@ -490,7 +490,7 @@ class BrowseTreeProviderTest {
         val contributorRepository = mock<ContributorRepository>()
         every { contributorRepository.observeAll() } returns flowOf(allContributors)
         everySuspend { contributorRepository.getById(any()) } returns null
-        everySuspend { contributorRepository.getBookIdsForContributor(any()) } returns emptyList()
+        everySuspend { contributorRepository.getBookIdsForContributor(any()) } returns []
         contributorsById.forEach { [id, value] ->
             everySuspend { contributorRepository.getById(id) } returns value
         }
@@ -540,8 +540,8 @@ class BrowseTreeProviderTest {
         libraryId = TEST_LIBRARY_ID,
         folderId = TEST_FOLDER_ID,
         title = title,
-        authors = emptyList(),
-        narrators = emptyList(),
+        authors = [],
+        narrators = [],
         duration = 7_200_000L,
         coverPath = null,
         addedAt = EPOCH,

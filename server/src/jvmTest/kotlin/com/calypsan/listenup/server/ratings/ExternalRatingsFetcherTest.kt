@@ -85,7 +85,7 @@ class ExternalRatingsFetcherTest :
                     )
                 val fetcher =
                     ExternalRatingsFetcher(
-                        registry = MetadataProviderRegistry(listOf(audible, hardcover)),
+                        registry = MetadataProviderRegistry([audible, hardcover]),
                         ratings = ratings,
                         sourceSettings = settings,
                         books = books,
@@ -129,7 +129,7 @@ class ExternalRatingsFetcherTest :
                     )
                 val fetcher =
                     ExternalRatingsFetcher(
-                        registry = MetadataProviderRegistry(listOf(audible, hardcover)),
+                        registry = MetadataProviderRegistry([audible, hardcover]),
                         ratings = ratings,
                         sourceSettings = settings,
                         books = books,
@@ -160,7 +160,7 @@ class ExternalRatingsFetcherTest :
                     FakeRatingSource(MetadataProviderId.AUDIBLE, ExternalRatingSource.AUDIBLE, result = AppResult.Success(null))
                 val fetcher =
                     ExternalRatingsFetcher(
-                        registry = MetadataProviderRegistry(listOf(audible)),
+                        registry = MetadataProviderRegistry([audible]),
                         ratings = ratings,
                         sourceSettings = settings,
                         books = books,
@@ -244,7 +244,7 @@ class ExternalRatingsFetcherTest :
                     )
                 val fetcher =
                     ExternalRatingsFetcher(
-                        registry = MetadataProviderRegistry(listOf(throwing)),
+                        registry = MetadataProviderRegistry([throwing]),
                         ratings = ratings,
                         sourceSettings = settings,
                         books = books,
@@ -280,7 +280,7 @@ class ExternalRatingsFetcherTest :
                     )
                 val fetcher =
                     ExternalRatingsFetcher(
-                        registry = MetadataProviderRegistry(listOf(audible)),
+                        registry = MetadataProviderRegistry([audible]),
                         ratings = ratings,
                         sourceSettings = settings,
                         books = books,
@@ -288,7 +288,7 @@ class ExternalRatingsFetcherTest :
                     )
 
                 runTest {
-                    ratings.findForBook("book1") shouldBe emptyList()
+                    ratings.findForBook("book1") shouldBe []
 
                     fetcher.fetch(BookId("book1"), MetadataLocale.DEFAULT, refresh = false)
 
@@ -317,7 +317,7 @@ class ExternalRatingsFetcherTest :
                     )
                 val fetcher =
                     ExternalRatingsFetcher(
-                        registry = MetadataProviderRegistry(listOf(audible)),
+                        registry = MetadataProviderRegistry([audible]),
                         ratings = ratings,
                         sourceSettings = settings,
                         books = books,
@@ -350,7 +350,7 @@ class ExternalRatingsFetcherTest :
                     )
                 val fetcher =
                     ExternalRatingsFetcher(
-                        registry = MetadataProviderRegistry(listOf(alwaysFails)),
+                        registry = MetadataProviderRegistry([alwaysFails]),
                         ratings = ratings,
                         sourceSettings = settings,
                         books = books,
@@ -363,8 +363,8 @@ class ExternalRatingsFetcherTest :
                     // genuinely never been looked at once.
                     fetcher.fetch(BookId("failing"), MetadataLocale.DEFAULT, refresh = true)
 
-                    ratings.findForBook("failing") shouldBe emptyList()
-                    ratings.sweepCandidates(limit = 10) shouldBe listOf("never-touched", "failing")
+                    ratings.findForBook("failing") shouldBe []
+                    ratings.sweepCandidates(limit = 10) shouldBe ["never-touched", "failing"]
                 }
             }
         }
@@ -382,7 +382,7 @@ class ExternalRatingsFetcherTest :
                     FakeRatingSource(MetadataProviderId.AUDIBLE, ExternalRatingSource.AUDIBLE, result = AppResult.Success(null))
                 val fetcher =
                     ExternalRatingsFetcher(
-                        registry = MetadataProviderRegistry(listOf(audible)),
+                        registry = MetadataProviderRegistry([audible]),
                         ratings = ratings,
                         sourceSettings = settings,
                         books = books,
@@ -493,7 +493,7 @@ class ExternalRatingsFetcherTest :
                 settings.setEnabled(ExternalRatingSource.HARDCOVER, false)
                 settings.setEnabled(ExternalRatingSource.HARDCOVER, true)
 
-                announced shouldBe listOf(ExternalRatingSource.HARDCOVER)
+                announced shouldBe [ExternalRatingSource.HARDCOVER]
             }
         }
 
@@ -577,7 +577,7 @@ class ExternalRatingsFetcherTest :
                 val audible = FakeRatingSource(MetadataProviderId.AUDIBLE, ExternalRatingSource.AUDIBLE)
                 val fetcher =
                     ExternalRatingsFetcher(
-                        registry = MetadataProviderRegistry(listOf(audible)),
+                        registry = MetadataProviderRegistry([audible]),
                         ratings = ratings,
                         sourceSettings = RatingSourceSettings(ServerSettingsRepository(sql, RegistrationPolicy.CLOSED)),
                         books = sql.bookRepo(bus, registry, driver),

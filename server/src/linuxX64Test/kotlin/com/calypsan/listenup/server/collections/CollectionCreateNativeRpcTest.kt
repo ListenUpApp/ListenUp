@@ -167,7 +167,7 @@ class CollectionCreateNativeRpcTest :
             } finally {
                 server.stop(0, 0)
                 driver.close()
-                listOf(dbPath, "$dbPath-wal", "$dbPath-shm").forEach {
+                [dbPath, "$dbPath-wal", "$dbPath-shm"].forEach {
                     SystemFileSystem.delete(Path(it), mustExist = false)
                 }
             }

@@ -41,7 +41,7 @@ class RpcGuardLivenessTest :
 
                 // Before the session dies, the stream stays open with nothing terminal.
                 runCurrent()
-                received.shouldBe(emptyList())
+                received.shouldBe([])
 
                 // Session revoked → the next poll (≤ the production poll window) severs it.
                 alive = false
@@ -95,7 +95,7 @@ class RpcGuardLivenessTest :
                 // inject a spurious Error while the session stays live.
                 val received = collectAll(guarded.observeProgress())
 
-                received.shouldBe(emptyList())
+                received.shouldBe([])
             }
         }
 
@@ -178,7 +178,7 @@ private class CountingScannerService : ScannerService {
 
     override suspend fun listScanIssues(): AppResult<List<ScanIssue>> {
         ordinaryCalls++
-        return AppResult.Success(emptyList())
+        return AppResult.Success([])
     }
 
     override suspend fun lastScanResult(): AppResult<ScanResult> = error("unused")

@@ -67,7 +67,7 @@ class HardcoverSourceGroupTest {
         composeRule.onNodeWithTag("hardcoverTokenField").performTextInput("hc_ui_test_token")
         composeRule.onNodeWithTag("hardcoverTokenSave").performClick()
 
-        saved shouldBe listOf("hc_ui_test_token")
+        saved shouldBe ["hc_ui_test_token"]
     }
 
     @Test
@@ -127,7 +127,7 @@ class HardcoverSourceGroupTest {
         composeRule.onNodeWithTag("hardcoverMetadataSwitch").assertIsOn()
         composeRule.onNodeWithTag("hardcoverMetadataSwitch").performClick()
 
-        metadata shouldBe listOf(false)
+        metadata shouldBe [false]
     }
 
     @Test

@@ -19,10 +19,10 @@ import kotlinx.coroutines.test.runTest
 class NativePlayerEngineTest :
     FunSpec({
         val chapters =
-            listOf(
+            [
                 Chapter(id = "a", title = "A", duration = 100_000, startTime = 0),
                 Chapter(id = "b", title = "B", duration = 100_000, startTime = 100_000),
-            )
+            ]
 
         test("a load prepares in Kotlin, then hands Swift one Load with the prepared book") {
             runTest {
@@ -264,7 +264,7 @@ class NativePlayerEngineTest :
                         val reload = awaitItem().shouldBeInstanceOf<EngineCommand.Load>()
                         reload.bookId shouldBe "a"
                         reload.generation shouldBe 2
-                        starts shouldBe listOf(PlaybackStart.Resume, PlaybackStart.Resume)
+                        starts shouldBe [PlaybackStart.Resume, PlaybackStart.Resume]
                         engine.loadedBookId.value shouldBe BookId("a")
                         // Held again: a later play is a plain resume.
                         engine.play()

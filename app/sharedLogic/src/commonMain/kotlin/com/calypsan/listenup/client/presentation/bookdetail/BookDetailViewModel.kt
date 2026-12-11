@@ -186,16 +186,16 @@ class BookDetailViewModel(
                 if (user != null) {
                     shelfRepository.observeMyShelves(user.id.value)
                 } else {
-                    flowOf(emptyList())
+                    flowOf([])
                 }
-            }.stateIn(viewModelScope, WhileSubscribedForUi, emptyList())
+            }.stateIn(viewModelScope, WhileSubscribedForUi, [])
 
     /** Non-system collections an admin can file this book into (system collections are implicit). */
     val collections: StateFlow<List<Collection>> =
         collectionRepository
             .observeCollections()
             .map { all -> all.filterNot { it.isSystem } }
-            .stateIn(viewModelScope, WhileSubscribedForUi, emptyList())
+            .stateIn(viewModelScope, WhileSubscribedForUi, [])
 
     /**
      * The caller's own shelves that currently contain the loaded book, alphabetical.
@@ -206,7 +206,7 @@ class BookDetailViewModel(
         bookIdFlow
             .filterNotNull()
             .flatMapLatest { id -> shelfRepository.observeShelvesContainingBook(BookId(id)) }
-            .stateIn(viewModelScope, WhileSubscribedForUi, emptyList())
+            .stateIn(viewModelScope, WhileSubscribedForUi, [])
 
     /**
      * Supplementary documents for the loaded book, ordered by index ascending.
@@ -218,7 +218,7 @@ class BookDetailViewModel(
         bookIdFlow
             .filterNotNull()
             .flatMapLatest { id -> documentRepository.observeDocuments(BookId(id)) }
-            .stateIn(viewModelScope, WhileSubscribedForUi, emptyList())
+            .stateIn(viewModelScope, WhileSubscribedForUi, [])
 
     /**
      * Document ids whose bytes are currently being fetched by [onOpenDocument].
@@ -451,7 +451,7 @@ class BookDetailViewModel(
         val bookId = visit.bookId
         viewModelScope.launch {
             updateOverlay(visit) { it.copy(isAddingToShelf = true) }
-            when (val result = addBooksToShelfUseCase(ShelfId(shelfId), listOf(BookId(bookId)))) {
+            when (val result = addBooksToShelfUseCase(ShelfId(shelfId), [BookId(bookId)])) {
                 is AppResult.Success -> {
                     updateOverlay(visit) { it.copy(isAddingToShelf = false, showShelfPicker = false) }
                     logger.info { "Added book $bookId to shelf $shelfId" }
@@ -476,7 +476,7 @@ class BookDetailViewModel(
             when (val result = createShelfUseCase(name, null)) {
                 is AppResult.Success -> {
                     val shelf = result.data
-                    when (val addResult = addBooksToShelfUseCase(shelf.id, listOf(BookId(bookId)))) {
+                    when (val addResult = addBooksToShelfUseCase(shelf.id, [BookId(bookId)])) {
                         is AppResult.Success -> {
                             updateOverlay(visit) { it.copy(isAddingToShelf = false, showShelfPicker = false) }
                             logger.info { "Created shelf '${shelf.name}' and added book $bookId" }
@@ -636,7 +636,7 @@ class BookDetailViewModel(
         if (!ready.isHeld || ready.isReleasingFromInbox) return
         updateOverlay(visit) { it.copy(isReleasingFromInbox = true) }
         viewModelScope.launch {
-            when (val result = inboxRepository.releaseBooks(book.libraryId.value, mapOf(bookId to emptyList()))) {
+            when (val result = inboxRepository.releaseBooks(book.libraryId.value, mapOf(bookId to []))) {
                 is AppResult.Success -> {
                     updateOverlay(visit) { it.copy(isReleasingFromInbox = false) }
                     logger.info { "Released $bookId from the inbox" }
@@ -669,7 +669,7 @@ class BookDetailViewModel(
         if (ready.isHeld || ready.visibility !is BookVisibility.Stranded || ready.isRestoringToAllBooks) return
         updateOverlay(visit) { it.copy(isRestoringToAllBooks = true) }
         viewModelScope.launch {
-            when (val result = bookEditRepository.setBookCollections(bookId, emptyList())) {
+            when (val result = bookEditRepository.setBookCollections(bookId, [])) {
                 is AppResult.Success -> {
                     logger.info { "Queued stranded book ${bookId.value} to return to All Books" }
                 }

@@ -77,7 +77,7 @@ internal fun assembleBookPayload(
     audioFiles: List<BookAudioFilePayload>,
     chapters: List<BookChapterPayload>,
     documents: List<BookDocumentPayload>,
-    externalRefs: List<ExternalRef> = emptyList(),
+    externalRefs: List<ExternalRef> = [],
 ): BookSyncPayload {
     val coverHash = bookRow.cover_hash
     val coverSource =
@@ -139,7 +139,7 @@ internal fun assembleBookPayload(
  * One round-trip per child table per 900-id chunk — the N+1-safe path.
  */
 internal fun ListenUpDatabase.readBookPayloads(idStrs: List<String>): List<BookSyncPayload> {
-    if (idStrs.isEmpty()) return emptyList()
+    if (idStrs.isEmpty()) return []
 
     val bookRows = HashMap<String, Books>()
     val contributorsByBook = HashMap<String, MutableList<BookContributorPayload>>()

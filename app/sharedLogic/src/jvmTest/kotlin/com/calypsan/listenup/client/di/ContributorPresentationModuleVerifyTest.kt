@@ -45,7 +45,7 @@ class ContributorPresentationModuleVerifyTest :
         test("contributorPresentationModule wires up against its declared external dependencies") {
             contributorPresentationModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         PermissionsRepository::class,
                         ContributorRepository::class,
                         PlaybackPositionRepository::class,
@@ -60,7 +60,7 @@ class ContributorPresentationModuleVerifyTest :
                         ContributorDao::class,
                         LibraryRepository::class,
                         ErrorBus::class,
-                    ),
+                    ],
             )
         }
     })

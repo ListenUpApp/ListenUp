@@ -51,18 +51,18 @@ class BookRepositoryDocumentIngestTest :
                             analyzedFixture(
                                 rootRelPath = "books/b1",
                                 documents =
-                                    listOf(
+                                    [
                                         AnalyzedDocument(relPath = "guide.pdf", format = "pdf", size = 111L, hash = "h1"),
                                         AnalyzedDocument(relPath = "extras/map.pdf", format = "pdf", size = 222L, hash = "h2"),
-                                    ),
+                                    ],
                             ),
                         )
                     result.shouldBeInstanceOf<AppResult.Success<BookSyncPayload>>()
 
                     // Persisted rows are ordinal-keyed by list position and read back ORDER BY ordinal.
-                    val rows = sql.bookDocumentsQueries.selectByBookIds(listOf("b1")).executeAsList()
+                    val rows = sql.bookDocumentsQueries.selectByBookIds(["b1"]).executeAsList()
                     rows.map { it.ordinal to it.filename } shouldContainExactly
-                        listOf(0L to "guide.pdf", 1L to "extras/map.pdf")
+                        [0L to "guide.pdf", 1L to "extras/map.pdf"]
                     rows.first { it.ordinal == 0L }.let { row ->
                         row.format shouldBe "pdf"
                         row.size shouldBe 111L
@@ -72,8 +72,8 @@ class BookRepositoryDocumentIngestTest :
                     // Read-back through BookPayloadReader: filename (the book-root-relative path),
                     // index = ordinal, and a server-assigned non-blank UUID id (analyzed id was blank).
                     val payload = repo.findById(BookId("b1"))!!
-                    payload.documents.map { it.filename } shouldContainExactly listOf("guide.pdf", "extras/map.pdf")
-                    payload.documents.map { it.index } shouldContainExactly listOf(0, 1)
+                    payload.documents.map { it.filename } shouldContainExactly ["guide.pdf", "extras/map.pdf"]
+                    payload.documents.map { it.index } shouldContainExactly [0, 1]
                     payload.documents.first().let { doc ->
                         doc.format shouldBe "pdf"
                         doc.size shouldBe 111L
@@ -96,10 +96,10 @@ class BookRepositoryDocumentIngestTest :
                         analyzedFixture(
                             rootRelPath = "books/b1",
                             documents =
-                                listOf(
+                                [
                                     AnalyzedDocument(relPath = "a.pdf", format = "pdf", size = 1L, hash = "ha"),
                                     AnalyzedDocument(relPath = "b.pdf", format = "pdf", size = 2L, hash = "hb"),
-                                ),
+                                ],
                         ),
                     )
 
@@ -110,14 +110,14 @@ class BookRepositoryDocumentIngestTest :
                         FolderId("test-folder"),
                         analyzedFixture(
                             rootRelPath = "books/b1",
-                            documents = listOf(AnalyzedDocument(relPath = "c.pdf", format = "pdf", size = 3L, hash = "hc")),
+                            documents = [AnalyzedDocument(relPath = "c.pdf", format = "pdf", size = 3L, hash = "hc")],
                         ),
                     )
 
                     sql.bookDocumentsQueries
-                        .selectByBookIds(listOf("b1"))
+                        .selectByBookIds(["b1"])
                         .executeAsList()
-                        .map { it.filename } shouldContainExactly listOf("c.pdf")
+                        .map { it.filename } shouldContainExactly ["c.pdf"]
                 }
             }
         }
@@ -139,7 +139,7 @@ private fun SqlTestDatabases.newRepo(): BookRepository {
 
 private fun analyzedFixture(
     rootRelPath: String,
-    documents: List<AnalyzedDocument> = emptyList(),
+    documents: List<AnalyzedDocument> = [],
 ): AnalyzedBook {
     val file =
         FileEntry(
@@ -156,10 +156,10 @@ private fun analyzedFixture(
             CandidateBook(
                 rootRelPath = rootRelPath,
                 isFile = false,
-                files = listOf(file),
+                files = [file],
             ),
         title = rootRelPath.substringAfterLast('/'),
-        tracks = listOf(TrackEntry(file = file)),
+        tracks = [TrackEntry(file = file)],
         documents = documents,
     )
 }

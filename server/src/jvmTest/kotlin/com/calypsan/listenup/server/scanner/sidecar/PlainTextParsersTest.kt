@@ -31,10 +31,10 @@ class PlainTextParsersTest :
 
                     md.shouldNotBeNull()
                     md.contributors shouldContainExactly
-                        listOf(
+                        [
                             SidecarContributor("Michael Kramer", "narrator"),
                             SidecarContributor("Kate Reading", "narrator"),
-                        )
+                        ]
                 }
             }
 
@@ -55,10 +55,10 @@ class PlainTextParsersTest :
                         md.shouldNotBeNull()
                         md.contributors shouldHaveSize 2
                         md.contributors shouldContainExactly
-                            listOf(
+                            [
                                 SidecarContributor("Michael Kramer", "narrator"),
                                 SidecarContributor("Kate Reading", "narrator"),
-                            )
+                            ]
                     } finally {
                         tmp.deleteIfExists()
                     }

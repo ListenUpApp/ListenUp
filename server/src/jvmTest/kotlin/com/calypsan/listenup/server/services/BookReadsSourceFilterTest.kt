@@ -85,7 +85,7 @@ class BookReadsSourceFilterTest :
                 reads.recordCompletion(USER, BOOK, finishedAtMs = NOW) shouldBe true
 
                 bookReadsQueries.finishesForBook(BOOK).executeAsList().map { it.source to it.finished_at } shouldContainExactlyInAnyOrder
-                    listOf(BookReadSource.HARDCOVER to NOW - DAY, BookReadSource.PLAYBACK to NOW)
+                    [BookReadSource.HARDCOVER to NOW - DAY, BookReadSource.PLAYBACK to NOW]
             }
         }
 
@@ -97,7 +97,7 @@ class BookReadsSourceFilterTest :
                 reconcileBookReadsFromPositions(this, USER, nowMs = NOW)
 
                 bookReadsQueries.finishesForBook(BOOK).executeAsList().map { it.source } shouldContainExactlyInAnyOrder
-                    listOf(BookReadSource.HARDCOVER, BookReadSource.RECONCILE)
+                    [BookReadSource.HARDCOVER, BookReadSource.RECONCILE]
             }
         }
 
@@ -111,7 +111,7 @@ class BookReadsSourceFilterTest :
                 stats.booksFinished shouldBe 0
                 stats.currentStreakDays shouldBe 0
                 stats.longestStreakDays shouldBe 0
-                BookReadsRepository(db = this).finishesForUserBook(USER, BOOK) shouldBe emptyList()
+                BookReadsRepository(db = this).finishesForUserBook(USER, BOOK) shouldBe []
             }
         }
 

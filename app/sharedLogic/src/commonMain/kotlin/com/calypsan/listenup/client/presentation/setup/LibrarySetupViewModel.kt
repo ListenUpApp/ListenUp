@@ -264,9 +264,9 @@ sealed interface LibrarySetupUiState {
      */
     data class Browsing(
         val currentPath: String = ROOT_PATH,
-        val directories: List<DirectoryEntry> = emptyList(),
+        val directories: List<DirectoryEntry> = [],
         val isLoadingDirectories: Boolean = true,
-        val selectedPaths: Set<String> = emptySet(),
+        val selectedPaths: Set<String> = [],
         val isCreatingLibrary: Boolean = false,
         val error: AppError? = null,
     ) : LibrarySetupUiState {

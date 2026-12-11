@@ -40,7 +40,7 @@ fun OrganizePage(
     onOpenAdmin: () -> Unit,
 ) {
     Div(attrs = { classes("org") }) {
-        Breadcrumb(trail = listOf("Admin", "File organization"), onNavigate = { onOpenAdmin() })
+        Breadcrumb(trail = ["Admin", "File organization"], onNavigate = { onOpenAdmin() })
         PageHeader(title = "File organization")
         P(attrs = { classes("org-lede") }) { Text("Keep library folders tidy and consistent.") }
 

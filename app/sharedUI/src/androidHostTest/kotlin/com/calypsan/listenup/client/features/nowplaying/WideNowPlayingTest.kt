@@ -102,9 +102,9 @@ class WideNowPlayingTest {
 
     @Test
     fun `the series is a link above the title, and More leaves Go to series out`() {
-        wide(chapteredState(series = listOf(PlayerSeriesRef("s1", "The Stormlight Archive", "1"))))
+        wide(chapteredState(series = [PlayerSeriesRef("s1", "The Stormlight Archive", "1")]))
         composeRule.onNodeWithText("The Stormlight Archive · Book 1").assertHasClickAction().performClick()
-        picked shouldBe listOf(PlayerMenuItem.GoToSeries("s1"))
+        picked shouldBe [PlayerMenuItem.GoToSeries("s1")]
         composeRule.onNodeWithContentDescription("More options").performClick()
         composeRule.onNodeWithText("Go to book").assertExists()
         composeRule.onNodeWithText("Go to series").assertDoesNotExist()
@@ -112,7 +112,7 @@ class WideNowPlayingTest {
 
     @Test
     fun `a series with no place in it reads as its bare name`() {
-        wide(chapteredState(series = listOf(PlayerSeriesRef("s1", "The Cosmere", null))))
+        wide(chapteredState(series = [PlayerSeriesRef("s1", "The Cosmere", null)]))
         composeRule.onNodeWithText("The Cosmere").assertHasClickAction()
     }
 
@@ -128,7 +128,7 @@ class WideNowPlayingTest {
     fun `a chapter row plays from that chapter`() {
         wide()
         composeRule.onNodeWithTag(chapterRowTag(6)).performClick()
-        seeks shouldBe listOf(6)
+        seeks shouldBe [6]
     }
 
     @Test

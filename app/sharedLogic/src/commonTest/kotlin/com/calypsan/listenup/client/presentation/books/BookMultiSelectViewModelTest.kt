@@ -62,8 +62,8 @@ class BookMultiSelectViewModelTest :
             val errorBus = ErrorBus()
 
             val userFlow = MutableStateFlow<User?>(null)
-            val collectionsFlow = MutableStateFlow<List<Collection>>(emptyList())
-            val shelvesFlow = MutableStateFlow<List<Shelf>>(emptyList())
+            val collectionsFlow = MutableStateFlow<List<Collection>>([])
+            val shelvesFlow = MutableStateFlow<List<Shelf>>([])
 
             fun build(): BookMultiSelectViewModel =
                 BookMultiSelectViewModel(
@@ -194,7 +194,7 @@ class BookMultiSelectViewModelTest :
             runTest {
                 val viewModel = createFixture().build()
                 viewModel.enterSelectionMode("b9")
-                viewModel.selectAll(listOf("b1", "b2", "b3"))
+                viewModel.selectAll(["b1", "b2", "b3"])
                 viewModel.selectionMode.value shouldBe SelectionMode.Active(selectedIds = setOf("b1", "b2", "b3"))
             }
         }
@@ -202,7 +202,7 @@ class BookMultiSelectViewModelTest :
         test("selectAll outside selection starts selecting with them") {
             runTest {
                 val viewModel = createFixture().build()
-                viewModel.selectAll(listOf("b1", "b2"))
+                viewModel.selectAll(["b1", "b2"])
                 viewModel.selectionMode.value shouldBe SelectionMode.Active(selectedIds = setOf("b1", "b2"))
             }
         }
@@ -211,7 +211,7 @@ class BookMultiSelectViewModelTest :
             runTest {
                 val viewModel = createFixture().build()
                 viewModel.enterSelectionMode("b9")
-                viewModel.selectAll(emptyList())
+                viewModel.selectAll([])
                 viewModel.selectionMode.value shouldBe SelectionMode.Active(selectedIds = setOf("b9"))
             }
         }
@@ -219,7 +219,7 @@ class BookMultiSelectViewModelTest :
         test("deselectAll clears the picks and stays in selection") {
             runTest {
                 val viewModel = createFixture().build()
-                viewModel.selectAll(listOf("b1", "b2"))
+                viewModel.selectAll(["b1", "b2"])
                 viewModel.deselectAll()
                 viewModel.selectionMode.value shouldBe SelectionMode.Active(selectedIds = emptySet())
             }
@@ -362,7 +362,7 @@ class BookMultiSelectViewModelTest :
                 viewModel.addSelectedToCollection("collection-1")
                 advanceUntilIdle()
 
-                verifySuspend { fixture.addBooksToCollectionUseCase("collection-1", listOf("book-1")) }
+                verifySuspend { fixture.addBooksToCollectionUseCase("collection-1", ["book-1"]) }
                 viewModel.selectionMode.value shouldBe SelectionMode.None
             }
         }
@@ -545,7 +545,7 @@ class BookMultiSelectViewModelTest :
                 }
 
                 verifySuspend { fixture.createCollectionUseCase("My New Collection") }
-                verifySuspend { fixture.addBooksToCollectionUseCase("new-collection", listOf("book-1")) }
+                verifySuspend { fixture.addBooksToCollectionUseCase("new-collection", ["book-1"]) }
                 viewModel.selectionMode.value shouldBe SelectionMode.None
             }
         }
@@ -626,12 +626,12 @@ class BookMultiSelectViewModelTest :
                         callerPermission = SharePermission.Write,
                         isOwner = true,
                     )
-                fixture.collectionsFlow.value = listOf(systemCollection, normalCollection)
+                fixture.collectionsFlow.value = [systemCollection, normalCollection]
                 val viewModel = fixture.build()
 
                 viewModel.collections.test {
                     skipItems(1) // initialValue = emptyList()
-                    awaitItem().map { it.id } shouldContainExactly listOf("my-col")
+                    awaitItem().map { it.id } shouldContainExactly ["my-col"]
                     cancelAndIgnoreRemainingEvents()
                 }
             }

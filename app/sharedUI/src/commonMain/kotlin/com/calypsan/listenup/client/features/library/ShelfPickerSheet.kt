@@ -81,7 +81,7 @@ fun ShelfPickerSheet(
     onCreateAndAddToShelf: (name: String) -> Unit,
     onDismiss: () -> Unit,
     isLoading: Boolean = false,
-    shelvesContainingBook: List<Shelf> = emptyList(),
+    shelvesContainingBook: List<Shelf> = [],
 ) {
     val haptics = LocalHaptics.current
     val holdingIds = remember(shelvesContainingBook) { shelvesContainingBook.mapTo(HashSet()) { it.id } }

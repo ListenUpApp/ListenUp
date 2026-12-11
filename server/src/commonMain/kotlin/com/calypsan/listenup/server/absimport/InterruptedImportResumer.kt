@@ -28,7 +28,7 @@ class InterruptedImportResumer(
     /** Re-applies every interrupted import that has attempts left. Returns the ids it attempted. */
     suspend fun resumeAll(): List<String> {
         val interrupted = store.listInterruptedApplies()
-        if (interrupted.isEmpty()) return emptyList()
+        if (interrupted.isEmpty()) return []
         logger.warn { "found ${interrupted.size} interrupted import apply(s) — resuming" }
         return interrupted.mapNotNull { id ->
             if (store.applyAttempts(id) >= MAX_RESUME_ATTEMPTS) {

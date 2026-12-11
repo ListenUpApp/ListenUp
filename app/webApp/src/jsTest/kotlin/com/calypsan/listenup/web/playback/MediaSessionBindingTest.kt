@@ -116,7 +116,7 @@ private class RecordingMediaSession : MediaSessionBridge {
 private fun dune(
     phase: PlayerPhase = PlayerPhase.Playing,
     chapter: Int = 1,
-    titles: List<String> = listOf("Prologue", "The Desert", "Arrakis"),
+    titles: List<String> = ["Prologue", "The Desert", "Arrakis"],
 ): PlayerUiState =
     loadedPlayerState(
         title = FIRST_TITLE,
@@ -124,9 +124,9 @@ private fun dune(
         phase = phase,
         chapters = chapterRows(3, spacingMs = 200_000L).mapIndexed { i, row -> row.copy(title = titles[i]) },
         currentChapterIndex = chapter,
-        authors = listOf(PlayerContributor("c1", "Frank Herbert", 1), PlayerContributor("c2", "Brian Herbert", 1)),
-        narrators = listOf(PlayerContributor("n1", "Simon Vance", 1)),
-        series = listOf(PlayerSeriesRef("s1", FIRST_SERIES, "1")),
+        authors = [PlayerContributor("c1", "Frank Herbert", 1), PlayerContributor("c2", "Brian Herbert", 1)],
+        narrators = [PlayerContributor("n1", "Simon Vance", 1)],
+        series = [PlayerSeriesRef("s1", FIRST_SERIES, "1")],
         coverHash = FIRST_COVER_HASH,
         durationMs = DURATION_MS,
     )
@@ -135,9 +135,9 @@ private fun piranesi(): PlayerUiState =
     loadedPlayerState(
         title = SECOND_TITLE,
         bookId = SECOND_BOOK_ID,
-        authors = listOf(PlayerContributor("c3", SECOND_AUTHOR, 1)),
-        narrators = listOf(PlayerContributor("n2", "Chiwetel Ejiofor", 1)),
-        series = listOf(PlayerSeriesRef("s2", SECOND_SERIES, null)),
+        authors = [PlayerContributor("c3", SECOND_AUTHOR, 1)],
+        narrators = [PlayerContributor("n2", "Chiwetel Ejiofor", 1)],
+        series = [PlayerSeriesRef("s2", SECOND_SERIES, null)],
         coverHash = SECOND_COVER_HASH,
         durationMs = DURATION_MS,
     )
@@ -153,7 +153,7 @@ private fun session(
     onPlayPause: () -> Unit,
     progress: StateFlow<PlayerProgress> =
         MutableStateFlow(playerProgress(positionMs = POSITION_MS, durationMs = DURATION_MS)),
-    calls: MutableList<String> = mutableListOf(),
+    calls: MutableList<String> = [],
 ): PlaybackSession =
     PlaybackSession(
         state = state,
@@ -279,11 +279,11 @@ class MediaSessionBindingTest :
                     scope = scope,
                 )
             try {
-                awaitTrue { bridge.playing == listOf(true) }
+                awaitTrue { bridge.playing == [true] }
 
                 state.value = dune(phase = PlayerPhase.Paused)
 
-                awaitTrue { bridge.playing == listOf(true, false) }
+                awaitTrue { bridge.playing == [true, false] }
             } finally {
                 dispose()
                 scope.cancel()
@@ -405,7 +405,7 @@ class MediaSessionBindingTest :
                 bridge.handlers.getValue("seekbackward")!!.invoke()
                 bridge.handlers.getValue("seekforward")!!.invoke()
 
-                calls shouldBe listOf("previous chapter", "next chapter", "skip back", "skip forward")
+                calls shouldBe ["previous chapter", "next chapter", "skip back", "skip forward"]
             } finally {
                 dispose()
                 scope.cancel()
@@ -484,7 +484,7 @@ class MediaSessionBindingTest :
                 bridge.seekTo!!.invoke(30_000L)
 
                 // 30 s into "The Desert", which starts 200 s into the book.
-                calls shouldBe listOf("seek 230000")
+                calls shouldBe ["seek 230000"]
             } finally {
                 dispose()
                 scope.cancel()
@@ -504,7 +504,7 @@ class MediaSessionBindingTest :
             try {
                 awaitTrue { bridge.metadata.isNotEmpty() }
 
-                state.value = dune(chapter = 2, titles = listOf("Prologue", "The Desert", " "))
+                state.value = dune(chapter = 2, titles = ["Prologue", "The Desert", " "])
 
                 awaitTrue { bridge.metadata.any { it.artist == "Chapter 3" } }
             } finally {
@@ -579,7 +579,7 @@ class MediaSessionBindingTest :
                 awaitTrue { TRANSPORT_ACTIONS.all { it in bridge.handlers && bridge.handlers[it] == null } }
                 bridge.seekTo shouldBe null
                 playPauses shouldBe 0
-                calls shouldBe emptyList()
+                calls shouldBe []
 
                 // The next book brings them back.
                 state.value = dune(phase = PlayerPhase.Paused)
@@ -602,7 +602,7 @@ class MediaSessionBindingTest :
             try {
                 real!!.clear()
 
-                js("window.__luPositionStateCalls").unsafeCast<Array<Int>>().toList() shouldBe listOf(0)
+                js("window.__luPositionStateCalls").unsafeCast<Array<Int>>().toList() shouldBe [0]
             } finally {
                 // The own property shadowed the prototype's method; deleting it restores the real one.
                 js("delete navigator.mediaSession.setPositionState; delete window.__luPositionStateCalls;")

@@ -69,20 +69,20 @@ class DeadLetterNoticeTest :
         test("nothing failed means nothing at all on screen") {
             // ⛔ The standing decision: web carries no pending-operations panel. A permanent
             // "sync is fine" indicator is exactly the chrome this client does not want.
-            notice(emptyList()).textContent?.trim() shouldBe ""
+            notice([]).textContent?.trim() shouldBe ""
         }
 
         test("a failed edit says so, and one is a change rather than 1 changes") {
-            text(notice(listOf(failedOp())), ".dlq-t") shouldBe "1 change didn't save"
-            text(notice(listOf(failedOp(), failedOp(id = "op-2"))), ".dlq-t") shouldBe "2 changes didn't save"
+            text(notice([failedOp()]), ".dlq-t") shouldBe "1 change didn't save"
+            text(notice([failedOp(), failedOp(id = "op-2")]), ".dlq-t") shouldBe "2 changes didn't save"
         }
 
         test("the notice offers no way to hide it — only to resolve it") {
             // A close button would let a reader dismiss the fact that their edit is gone, which is
             // not the same as deciding what to do about it.
-            val host = notice(listOf(failedOp()))
+            val host = notice([failedOp()])
 
-            buttons(host).map { it.textContent?.trim() } shouldContainExactly listOf("Review")
+            buttons(host).map { it.textContent?.trim() } shouldContainExactly ["Review"]
         }
 
         test("reviewing names each edit and what the server said about it") {
@@ -91,10 +91,10 @@ class DeadLetterNoticeTest :
             // between Retry and Dismiss with nothing to choose on.
             val host =
                 notice(
-                    listOf(
+                    [
                         failedOp(description = "Edit “Dune”", error = "Conflict (HTTP 409)"),
                         failedOp(id = "op-2", description = "Add to shelf", error = null),
-                    ),
+                    ],
                 )
 
             (host.querySelector(".dlq-go") as HTMLElement).click()
@@ -114,7 +114,7 @@ class DeadLetterNoticeTest :
             val dismissed = mutableListOf<String>()
             val host =
                 notice(
-                    listOf(failedOp(id = "op-7")),
+                    [failedOp(id = "op-7")],
                     onRetry = { retried += it },
                     onDismiss = { dismissed += it },
                 )
@@ -127,15 +127,15 @@ class DeadLetterNoticeTest :
             button(row, "Dismiss").shouldNotBeNull().click()
             awaitFrame()
 
-            retried shouldContainExactly listOf("op-7")
-            dismissed shouldContainExactly listOf("op-7")
+            retried shouldContainExactly ["op-7"]
+            dismissed shouldContainExactly ["op-7"]
 
             (host.querySelector("dialog") as HTMLDialogElement).close()
         }
 
         test("both actions are named per row, so they are distinguishable when read aloud") {
             // Four bare "Retry"/"Dismiss" buttons in a list say nothing about which edit they act on.
-            val host = notice(listOf(failedOp(description = "Edit “Dune”")))
+            val host = notice([failedOp(description = "Edit “Dune”")])
 
             (host.querySelector(".dlq-go") as HTMLElement).click()
             awaitFrame()
@@ -152,7 +152,7 @@ class DeadLetterNoticeTest :
             var dismissedAll = 0
             val host =
                 notice(
-                    listOf(failedOp(), failedOp(id = "op-2")),
+                    [failedOp(), failedOp(id = "op-2")],
                     onRetryAll = { retriedAll++ },
                     onDismissAll = { dismissedAll++ },
                 )
@@ -173,7 +173,7 @@ class DeadLetterNoticeTest :
         test("the review explains what each answer actually does") {
             // Dismiss is not a discard: the queue emits a heal request that re-fetches server truth
             // over the abandoned local value. A reader choosing it deserves to know that.
-            val host = notice(listOf(failedOp()))
+            val host = notice([failedOp()])
 
             (host.querySelector(".dlq-go") as HTMLElement).click()
             awaitFrame()
@@ -184,7 +184,7 @@ class DeadLetterNoticeTest :
         }
 
         test("closing the review leaves the notice standing") {
-            val host = notice(listOf(failedOp()))
+            val host = notice([failedOp()])
 
             (host.querySelector(".dlq-go") as HTMLElement).click()
             awaitFrame()
@@ -195,6 +195,6 @@ class DeadLetterNoticeTest :
         }
 
         test("a notice with no dialog open renders no dialog") {
-            notice(listOf(failedOp())).querySelector("dialog").shouldBeNull()
+            notice([failedOp()]).querySelector("dialog").shouldBeNull()
         }
     })

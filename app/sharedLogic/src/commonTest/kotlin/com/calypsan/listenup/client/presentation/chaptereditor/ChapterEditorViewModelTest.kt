@@ -74,8 +74,8 @@ class ChapterEditorViewModelTest :
                 libraryId = LibraryId("lib"),
                 folderId = FolderId("folder"),
                 title = "Wind and Truth",
-                authors = emptyList(),
-                narrators = emptyList(),
+                authors = [],
+                narrators = [],
                 duration = BOOK_MS,
                 coverPath = null,
                 addedAt = Timestamp(0L),
@@ -109,7 +109,7 @@ class ChapterEditorViewModelTest :
 
         fun timelineFor(
             bookId: String,
-            files: List<PlaybackTimeline.FileSegment> = emptyList(),
+            files: List<PlaybackTimeline.FileSegment> = [],
         ): PlaybackTimeline = PlaybackTimeline(bookId = BookId(bookId), totalDurationMs = BOOK_MS, files = files)
 
         fun rig(
@@ -366,10 +366,10 @@ class ChapterEditorViewModelTest :
                 advanceUntilIdle()
 
                 vm.replaceAll(
-                    listOf(
+                    [
                         Chapter(id = "c0", title = "Fine", duration = 0L, startTime = 900_000L),
                         Chapter(id = "c1", title = "Out of order", duration = 0L, startTime = 300_000L),
-                    ),
+                    ],
                 )
                 advanceUntilIdle()
 
@@ -405,7 +405,7 @@ class ChapterEditorViewModelTest :
         }
 
         test("a book with no chapters is the empty state, and still opens") {
-            val [vm, _, _] = rig(initial = emptyList())
+            val [vm, _, _] = rig(initial = [])
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -436,7 +436,7 @@ class ChapterEditorViewModelTest :
                     vm.insertBelow("c1", title = "New chapter")
 
                     val edited = awaitItem().shouldBeInstanceOf<ChapterEditorUiState.Editing>()
-                    edited.chapters.map { it.startTime } shouldBe listOf(0L, 300_000L, 600_000L, 900_000L)
+                    edited.chapters.map { it.startTime } shouldBe [0L, 300_000L, 600_000L, 900_000L]
                     edited.chapters[2].title shouldBe "New chapter"
                     cancelAndIgnoreRemainingEvents()
                 }
@@ -455,7 +455,7 @@ class ChapterEditorViewModelTest :
                     awaitItem()
                         .shouldBeInstanceOf<ChapterEditorUiState.Editing>()
                         .chapters
-                        .map { it.startTime } shouldBe listOf(0L, 300_000L, 900_000L, 1_050_000L)
+                        .map { it.startTime } shouldBe [0L, 300_000L, 900_000L, 1_050_000L]
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -519,16 +519,16 @@ class ChapterEditorViewModelTest :
         // Read from the player, so only while this book is the one loaded — another book's files
         // would draw boundaries that belong to different audio entirely.
         test("audio-file boundaries are offered while this book is the one loaded, and only then") {
-            loadedTimeline.value = timelineFor(BOOK_ID, listOf(segment("01.mp3", 0L), segment("02.mp3", 600_000L)))
+            loadedTimeline.value = timelineFor(BOOK_ID, [segment("01.mp3", 0L), segment("02.mp3", 600_000L)])
             val [vm, _, _] = rig()
             runTest {
                 vm.state.test {
                     awaitItem()
                     awaitItem().shouldBeInstanceOf<ChapterEditorUiState.Editing>().fileBoundaries shouldBe
-                        listOf(TimelineFileBoundary("01.mp3", 0L), TimelineFileBoundary("02.mp3", 600_000L))
+                        [TimelineFileBoundary("01.mp3", 0L), TimelineFileBoundary("02.mp3", 600_000L)]
 
-                    loadedTimeline.value = timelineFor("another-book", listOf(segment("x.mp3", 0L)))
-                    awaitItem().shouldBeInstanceOf<ChapterEditorUiState.Editing>().fileBoundaries shouldBe emptyList()
+                    loadedTimeline.value = timelineFor("another-book", [segment("x.mp3", 0L)])
+                    awaitItem().shouldBeInstanceOf<ChapterEditorUiState.Editing>().fileBoundaries shouldBe []
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -686,12 +686,12 @@ class ChapterEditorViewModelTest :
                     vm.saveMarker("c0", ChapterMarkerTier.Part, "Part Two", "c1")
 
                     val saved = awaitItem().shouldBeInstanceOf<ChapterEditorUiState.Editing>()
-                    saved.chapters.map { it.partTitle } shouldBe listOf(null, "Part Two", null)
+                    saved.chapters.map { it.partTitle } shouldBe [null, "Part Two", null]
 
                     vm.undo()
 
                     val undone = awaitItem().shouldBeInstanceOf<ChapterEditorUiState.Editing>()
-                    undone.chapters.map { it.partTitle } shouldBe listOf("Part One", null, null)
+                    undone.chapters.map { it.partTitle } shouldBe ["Part One", null, null]
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -770,14 +770,14 @@ class ChapterEditorViewModelTest :
                     awaitItem()
                         .shouldBeInstanceOf<ChapterEditorUiState.Editing>()
                         .chapters
-                        .map { it.partTitle } shouldBe listOf(null, "Part One")
+                        .map { it.partTitle } shouldBe [null, "Part One"]
 
                     vm.undo()
 
                     awaitItem()
                         .shouldBeInstanceOf<ChapterEditorUiState.Editing>()
                         .chapters
-                        .map { it.partTitle } shouldBe listOf(null, "Part One", null)
+                        .map { it.partTitle } shouldBe [null, "Part One", null]
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -792,7 +792,7 @@ class ChapterEditorViewModelTest :
                         .shouldBeInstanceOf<ChapterEditorUiState.Editing>()
                         .partSuggestion
                         .shouldNotBeNull()
-                        .titles shouldBe listOf("Part I", "Part II")
+                        .titles shouldBe ["Part I", "Part II"]
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -805,7 +805,7 @@ class ChapterEditorViewModelTest :
                     awaitItem()
                     val offered = awaitItem().shouldBeInstanceOf<ChapterEditorUiState.Editing>()
                     offered.isDirty shouldBe false
-                    offered.chapters.map { it.partTitle } shouldBe listOf(null, null)
+                    offered.chapters.map { it.partTitle } shouldBe [null, null]
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -821,7 +821,7 @@ class ChapterEditorViewModelTest :
                     vm.acceptPartSuggestion()
 
                     val accepted = awaitItem().shouldBeInstanceOf<ChapterEditorUiState.Editing>()
-                    accepted.chapters.map { it.partTitle } shouldBe listOf(null, "Part I", null, "Part II")
+                    accepted.chapters.map { it.partTitle } shouldBe [null, "Part I", null, "Part II"]
                     withClue("the book now has markers, so there is nothing left to offer") {
                         accepted.partSuggestion shouldBe null
                     }
@@ -829,7 +829,7 @@ class ChapterEditorViewModelTest :
                     vm.undo()
 
                     val undone = awaitItem().shouldBeInstanceOf<ChapterEditorUiState.Editing>()
-                    undone.chapters.map { it.partTitle } shouldBe listOf(null, null, null, null)
+                    undone.chapters.map { it.partTitle } shouldBe [null, null, null, null]
                     undone.canUndo shouldBe false
                     undone.partSuggestion.shouldNotBeNull()
                     cancelAndIgnoreRemainingEvents()
@@ -897,7 +897,7 @@ class ChapterEditorViewModelTest :
                         .shouldBeInstanceOf<ChapterEditorUiState.Editing>()
                         .outline
                         .filterIsInstance<ChapterOutlineRow.ChapterRow>()
-                        .map { it.chapter.id } shouldBe listOf("c0", "c1")
+                        .map { it.chapter.id } shouldBe ["c0", "c1"]
                     cancelAndIgnoreRemainingEvents()
                 }
             }

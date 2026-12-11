@@ -414,7 +414,7 @@ private fun seedCollectionE2ERows(serverDriver: SqlDriver) {
             "VALUES ('test-folder', 'test-library', '/tmp/test-library', $now, $now, 0)",
         0,
     )
-    for ([id, role] in listOf(COLLECTION_E2E_ADMIN_ID to "ROOT", COLLECTION_E2E_MEMBER_ID to "MEMBER")) {
+    for ([id, role] in [COLLECTION_E2E_ADMIN_ID to "ROOT", COLLECTION_E2E_MEMBER_ID to "MEMBER"]) {
         serverDriver.execute(
             null,
             "INSERT INTO users(id, email, email_normalized, password_hash, role, display_name, status, " +

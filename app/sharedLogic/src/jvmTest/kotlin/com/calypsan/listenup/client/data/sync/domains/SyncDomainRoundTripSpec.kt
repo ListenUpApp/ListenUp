@@ -126,7 +126,7 @@ class SyncDomainRoundTripSpec :
  * Narrow on purpose: this is the floor that keeps the spec honest, not a claim about what a
  * populated server holds. Add to it only after confirming bootstrap really does seed the domain.
  */
-private val DOMAINS_SEEDED_AT_BOOTSTRAP = listOf("public_profiles")
+private val DOMAINS_SEEDED_AT_BOOTSTRAP = ["public_profiles"]
 
 private const val PAGE_LIMIT = 500
 private const val JWT_SECRET_LENGTH = 32

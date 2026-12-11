@@ -24,16 +24,16 @@ import io.kotest.matchers.doubles.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
 
 private val BOOKS =
-    listOf(
+    [
         HardcoverBookToMatch("b1", "The Left Hand of Darkness", "Ursula K. Le Guin", null, null),
         HardcoverBookToMatch("b2", "Piranesi", "Susanna Clarke", null, null),
-    )
+    ]
 
 private val ROWS =
-    listOf(
-        HardcoverCandidateRow(1L, 9L, "Project Hail Mary", listOf("Andy Weir", "Ray Porter"), 2021, 47_312, true, true),
-        HardcoverCandidateRow(2L, null, "Summary & Analysis of Project Hail Mary: A Guide", emptyList(), 2021, 3, false, false),
-    )
+    [
+        HardcoverCandidateRow(1L, 9L, "Project Hail Mary", ["Andy Weir", "Ray Porter"], 2021, 47_312, true, true),
+        HardcoverCandidateRow(2L, null, "Summary & Analysis of Project Hail Mary: A Guide", [], 2021, 3, false, false),
+    ]
 
 /**
  * The Hardcover screens below the 760px line: one column, nothing past the edge, and every press
@@ -44,7 +44,7 @@ class HardcoverOnAPhoneTest :
         val frames = ViewportFrames()
         afterTest { frames.disposeAll() }
 
-        listOf(SMALL_PHONE, PHONE).forEach { width ->
+        [SMALL_PHONE, PHONE].forEach { width ->
             test("at ${width}px the connected page fits, with Sync now and each Find on Hardcover on screen") {
                 val frame =
                     frames.mount(width) {

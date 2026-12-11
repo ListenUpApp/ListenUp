@@ -43,7 +43,7 @@ internal fun slotUnder(
 internal class SubSeriesDrag {
     var draggingId by mutableStateOf<String?>(null)
         private set
-    var order by mutableStateOf<List<String>>(emptyList())
+    var order by mutableStateOf<List<String>>([])
         private set
     var offset by mutableFloatStateOf(0f)
         private set

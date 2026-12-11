@@ -319,11 +319,11 @@ private fun analyzedFor(
         CandidateBook(
             rootRelPath = rootRelPath,
             isFile = false,
-            files = listOf(file),
+            files = [file],
         )
     return AnalyzedBook(
         candidate = candidate,
         title = rootRelPath.substringAfterLast('/'),
-        tracks = listOf(TrackEntry(file = file)),
+        tracks = [TrackEntry(file = file)],
     )
 }

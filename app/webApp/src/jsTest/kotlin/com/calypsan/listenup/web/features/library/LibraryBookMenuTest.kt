@@ -50,15 +50,15 @@ class LibraryBookMenuTest :
 
         test("a member's menu is the board's four, Resume first with its time left") {
             libraryBookMenuItems(primary = BookMenuPrimary.Resume(21_720_000L), isAdmin = false, actions = recordingActions())
-                .map { it.label } shouldBe listOf("Resume · 6h 2m left", "Add to shelf…", "Share…", "Select")
+                .map { it.label } shouldBe ["Resume · 6h 2m left", "Add to shelf…", "Share…", "Select"]
         }
 
         test("an admin's ends with the Admin group: Add to collection… and Edit details") {
             val items = libraryBookMenuItems(primary = BookMenuPrimary.Play, isAdmin = true, actions = recordingActions())
 
             items.map { it.label } shouldBe
-                listOf("Play", "Add to shelf…", "Share…", "Select", "Add to collection…", "Edit details")
-            items.filter { it.group == "Admin" }.map { it.label } shouldBe listOf("Add to collection…", "Edit details")
+                ["Play", "Add to shelf…", "Share…", "Select", "Add to collection…", "Edit details"]
+            items.filter { it.group == "Admin" }.map { it.label } shouldBe ["Add to collection…", "Edit details"]
         }
 
         test("a finished book is listened to again") {
@@ -69,7 +69,7 @@ class LibraryBookMenuTest :
 
         test("right-clicking a card opens its menu and does not open the book") {
             val opened = mutableListOf<String>()
-            val books = listOf(contractBook("b1", "Dune"))
+            val books = [contractBook("b1", "Dune")]
             val root =
                 mounts.mount {
                     testLibraryPage(
@@ -85,17 +85,17 @@ class LibraryBookMenuTest :
             awaitFrame()
 
             event.defaultPrevented shouldBe true
-            opened shouldBe emptyList()
+            opened shouldBe []
             // contractLibrary marks every book part-read, so it leads with Resume.
             menuLabels().first()!!.startsWith("Resume ·") shouldBe true
-            menuLabels().drop(1) shouldContainExactly listOf("Add to shelf…", "Share…", "Select")
+            menuLabels().drop(1) shouldContainExactly ["Add to shelf…", "Share…", "Select"]
         }
 
         test("a card with a menu says so to assistive technology, and one without does not") {
             val withMenu =
                 mounts.mount {
                     testLibraryPage(
-                        state = contractLibrary(listOf(contractBook("b1", "Dune"))),
+                        state = contractLibrary([contractBook("b1", "Dune")]),
                         bookMenu = source(),
                     )
                 }
@@ -104,7 +104,7 @@ class LibraryBookMenuTest :
             val without =
                 mounts.mount {
                     testLibraryPage(
-                        state = contractLibrary(listOf(contractBook("b1", "Dune"))),
+                        state = contractLibrary([contractBook("b1", "Dune")]),
                     )
                 }
             (without.querySelector(".lib-card") as HTMLElement).getAttribute("aria-haspopup") shouldBe null
@@ -114,7 +114,7 @@ class LibraryBookMenuTest :
             val root =
                 mounts.mount {
                     testLibraryPage(
-                        state = contractLibrary(listOf(contractBook("b1", "Dune"))),
+                        state = contractLibrary([contractBook("b1", "Dune")]),
                         bookMenu = source(),
                     )
                 }
@@ -127,7 +127,7 @@ class LibraryBookMenuTest :
             awaitFrame()
             (document.querySelectorAll("[role=menu] .menu-i").asList().first { it.textContent?.trim() == "Select" } as HTMLElement).click()
 
-            calls shouldBe listOf("select:b1")
+            calls shouldBe ["select:b1"]
         }
 
         test("Share passes the book's title, and an admin's Edit details its id") {
@@ -135,7 +135,7 @@ class LibraryBookMenuTest :
                 mounts.mount {
                     testLibraryPage(
                         state =
-                            contractLibrary(listOf(contractBook("b1", "Dune"))).let { state ->
+                            contractLibrary([contractBook("b1", "Dune")]).let { state ->
                                 state.copy(bookStatus = mapOf(state.books[0].id to BookCardStatus.NotStarted(durationMs = 1L)))
                             },
                         bookMenu = source(isAdmin = true),
@@ -146,7 +146,7 @@ class LibraryBookMenuTest :
             card.dispatchEvent(MouseEvent("contextmenu", MouseEventInit(bubbles = true, cancelable = true)))
             awaitFrame()
             menuLabels() shouldContainExactly
-                listOf("Play", "Add to shelf…", "Share…", "Select", "Add to collection…", "Edit details")
+                ["Play", "Add to shelf…", "Share…", "Select", "Add to collection…", "Edit details"]
             (document.querySelectorAll("[role=menu] .menu-i").asList().first { it.textContent?.trim() == "Share…" } as HTMLElement).click()
             awaitFrame()
             card.dispatchEvent(MouseEvent("contextmenu", MouseEventInit(bubbles = true, cancelable = true)))
@@ -159,14 +159,14 @@ class LibraryBookMenuTest :
                     .first { it.textContent?.trim() == "Edit details" } as HTMLElement
             ).click()
 
-            calls shouldBe listOf("share:b1:Dune", "edit:b1")
+            calls shouldBe ["share:b1:Dune", "edit:b1"]
         }
 
         test("while selecting, a card has no menu: it is a checkbox") {
             val root =
                 mounts.mount {
                     testLibraryPage(
-                        state = contractLibrary(listOf(contractBook("b1", "Dune"))),
+                        state = contractLibrary([contractBook("b1", "Dune")]),
                         selecting = true,
                         bookMenu = source(),
                     )

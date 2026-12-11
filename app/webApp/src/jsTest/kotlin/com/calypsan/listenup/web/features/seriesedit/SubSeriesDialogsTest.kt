@@ -44,18 +44,18 @@ class SubSeriesDialogsTest :
         ) = SubSeriesCandidateUi(id, name, null, books, 0, placement, parent)
 
         fun open(
-            candidates: List<SubSeriesCandidateUi> = emptyList(),
+            candidates: List<SubSeriesCandidateUi> = [],
             pendingMove: PendingSubSeriesMove? = null,
             newSeries: NewSeriesDraft? = null,
             query: String = "",
         ) = AddSubSeriesUiState.Open("Cosmere", query, candidates, pendingMove, newSeries, isBusy = false, error = null)
 
         val list =
-            listOf(
+            [
                 candidate("ws", "White Sand", SubSeriesPlacement.TOP_LEVEL),
                 candidate("cw", "City Watch", SubSeriesPlacement.IN_OTHER_PARENT, parent = "Discworld"),
                 candidate("mb", "Mistborn", SubSeriesPlacement.ALREADY_HERE, parent = "Cosmere"),
-            )
+            ]
 
         fun HTMLElement.rows() = querySelectorAll(".sh-row:not(.sh-pinned)").asList().map { it as HTMLElement }
 
@@ -69,7 +69,7 @@ class SubSeriesDialogsTest :
             val root = dialogs(open(list))
 
             root.rows().map { it.querySelector(".sh-row-m")?.textContent } shouldContainExactly
-                listOf("Top level · 3 books", "In Discworld · moves it here", "Already in Cosmere")
+                ["Top level · 3 books", "In Discworld · moves it here", "Already in Cosmere"]
         }
 
         test("a series already here is listed but can't be chosen, its reason tied to it") {
@@ -80,7 +80,7 @@ class SubSeriesDialogsTest :
             val reasonId = already.getAttribute("aria-describedby")
             (root.querySelector("#$reasonId") as HTMLElement).textContent shouldBe "Already in Cosmere"
             already.click()
-            events shouldBe emptyList()
+            events shouldBe []
         }
 
         test("choosing a candidate reports it") {
@@ -88,7 +88,7 @@ class SubSeriesDialogsTest :
 
             root.rows()[1].click()
 
-            events shouldBe listOf(AddSubSeriesEvent.Chosen("cw"))
+            events shouldBe [AddSubSeriesEvent.Chosen("cw")]
         }
 
         test("typing searches; New series… starts the form") {
@@ -96,11 +96,11 @@ class SubSeriesDialogsTest :
 
             (root.querySelector(".sh-pinned") as HTMLElement).click()
 
-            events shouldBe listOf(AddSubSeriesEvent.NewSeriesStarted)
+            events shouldBe [AddSubSeriesEvent.NewSeriesStarted]
         }
 
         test("an empty search says nothing matches") {
-            val root = dialogs(open(emptyList(), query = "zzz"))
+            val root = dialogs(open([], query = "zzz"))
 
             root.textContent.orEmpty().contains("No series match that search.") shouldBe true
         }
@@ -117,7 +117,7 @@ class SubSeriesDialogsTest :
                 .first { it.textContent?.trim() == "Move" }
                 .click()
 
-            events shouldBe listOf(AddSubSeriesEvent.MoveConfirmed)
+            events shouldBe [AddSubSeriesEvent.MoveConfirmed]
         }
 
         test("the new series form says where it will go, and creates on a valid name") {
@@ -132,7 +132,7 @@ class SubSeriesDialogsTest :
                 .first { it.textContent?.trim() == "Create" }
                 .click()
 
-            events shouldBe listOf(AddSubSeriesEvent.NewSeriesConfirmed)
+            events shouldBe [AddSubSeriesEvent.NewSeriesConfirmed]
         }
 
         test("a name that already exists can't be created, and that series is offered instead") {
@@ -144,13 +144,13 @@ class SubSeriesDialogsTest :
             root.textContent.orEmpty().contains("“Dune” already exists.") shouldBe true
             buttons.first { it.textContent?.trim() == "Add it instead" }.click()
 
-            events shouldBe listOf(AddSubSeriesEvent.Chosen("dune"))
+            events shouldBe [AddSubSeriesEvent.Chosen("dune")]
         }
 
         test("a refusal is acknowledged once — the shell's toast has already said it") {
             dialogs(AddSubSeriesUiState.Closed(error = TransportError.NetworkUnavailable()))
             awaitFrame()
 
-            events shouldBe listOf(AddSubSeriesEvent.ErrorDismissed)
+            events shouldBe [AddSubSeriesEvent.ErrorDismissed]
         }
     })

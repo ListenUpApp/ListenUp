@@ -72,8 +72,8 @@ class BooksContentFilterScrollTest {
         libraryId = LibraryId("lib"),
         folderId = FolderId("folder"),
         title = title,
-        authors = emptyList(),
-        narrators = emptyList(),
+        authors = [],
+        narrators = [],
         duration = 3_600_000L,
         // A local path keeps BookCoverImage off the Koin-backed fallback.
         coverPath = "/tmp/cover-$id.webp",

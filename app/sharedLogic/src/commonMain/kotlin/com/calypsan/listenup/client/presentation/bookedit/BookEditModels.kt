@@ -144,11 +144,11 @@ data class BookEditForm(
     // Library metadata
     val addedAt: Long? = null, // Epoch milliseconds when book was added to library
     // Contributors
-    val contributors: List<EditableContributor> = emptyList(),
+    val contributors: List<EditableContributor> = [],
     // Series (multi-series support)
-    val series: List<EditableSeries> = emptyList(),
+    val series: List<EditableSeries> = [],
     val seriesSearchQuery: String = "",
-    val seriesSearchResults: List<SeriesSearchResult> = emptyList(),
+    val seriesSearchResults: List<SeriesSearchResult> = [],
     val seriesSearchLoading: Boolean = false,
     val seriesOfflineResult: Boolean = false,
     // Per-role search state (replaces single search)
@@ -157,31 +157,31 @@ data class BookEditForm(
     val roleSearchLoading: Map<ContributorRole, Boolean> = emptyMap(),
     val roleOfflineResults: Map<ContributorRole, Boolean> = emptyMap(),
     // Visible role sections (prepopulated from existing contributors + user-added)
-    val visibleRoles: Set<ContributorRole> = emptySet(),
+    val visibleRoles: Set<ContributorRole> = [],
     // Genres (system-controlled, select from existing)
-    val genres: List<EditableGenre> = emptyList(),
-    val allGenres: List<EditableGenre> = emptyList(), // Cached list from server
+    val genres: List<EditableGenre> = [],
+    val allGenres: List<EditableGenre> = [], // Cached list from server
     val genreSearchQuery: String = "",
-    val genreSearchResults: List<EditableGenre> = emptyList(), // Filtered locally
+    val genreSearchResults: List<EditableGenre> = [], // Filtered locally
     // Tags (global community descriptors)
-    val tags: List<EditableTag> = emptyList(),
-    val allTags: List<EditableTag> = emptyList(), // All available tags
+    val tags: List<EditableTag> = [],
+    val allTags: List<EditableTag> = [], // All available tags
     val tagSearchQuery: String = "",
-    val tagSearchResults: List<EditableTag> = emptyList(),
+    val tagSearchResults: List<EditableTag> = [],
     val tagSearchLoading: Boolean = false,
     val tagCreating: Boolean = false, // Creating a new tag
     // Moods (global affective descriptors)
-    val moods: List<EditableMood> = emptyList(),
-    val allMoods: List<EditableMood> = emptyList(), // All available moods
+    val moods: List<EditableMood> = [],
+    val allMoods: List<EditableMood> = [], // All available moods
     val moodSearchQuery: String = "",
-    val moodSearchResults: List<EditableMood> = emptyList(),
+    val moodSearchResults: List<EditableMood> = [],
     val moodSearchLoading: Boolean = false,
     val moodCreating: Boolean = false, // Creating a new mood
     // Collections (admin-only, select from existing)
-    val collections: List<EditableCollection> = emptyList(),
-    val allCollections: List<EditableCollection> = emptyList(), // All accessible collections
+    val collections: List<EditableCollection> = [],
+    val allCollections: List<EditableCollection> = [], // All accessible collections
     val collectionSearchQuery: String = "",
-    val collectionSearchResults: List<EditableCollection> = emptyList(), // Filtered locally
+    val collectionSearchResults: List<EditableCollection> = [], // Filtered locally
     // Whether the current user is an admin (gates the Collections field)
     val isAdmin: Boolean = false,
     /**

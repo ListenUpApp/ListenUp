@@ -33,7 +33,7 @@ class CoverThemeStyleTest :
             return "#" + channels.joinToString("") { it.toString(16).padStart(2, '0') }.uppercase()
         }
 
-        listOf(false, true).forEach { dark ->
+        [false, true].forEach { dark ->
             val tokens = if (dark) WebCoverThemeStyle.dark else WebCoverThemeStyle.light
             test("${if (dark) "dark" else "light"}: brand, label, ink and paper are the sheet's") {
                 token("--coral-fill", dark) shouldBe cssHex(tokens.brandArgb)

@@ -69,7 +69,7 @@ data class ServerInfo(
      * the permission split, which therefore read as `{"canEdit"}`.
      */
     @SerialName("permissionFlags")
-    val permissionFlags: Set<String> = setOf("canEdit"),
+    val permissionFlags: Set<String> = ["canEdit"],
 )
 
 /** The known permissions this server advertises; keys this build has never heard of are dropped. */

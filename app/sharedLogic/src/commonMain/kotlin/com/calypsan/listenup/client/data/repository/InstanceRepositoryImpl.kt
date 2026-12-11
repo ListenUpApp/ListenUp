@@ -182,13 +182,13 @@ internal class InstanceRepositoryImpl(
      */
     private fun normalizeUrl(url: String): List<String> =
         if (url.startsWith("https://") || url.startsWith("http://")) {
-            listOf(url)
+            [url]
         } else {
             val isIpAddress = url.substringBefore(':').all { it.isDigit() || it == '.' }
             if (isIpAddress) {
-                listOf("http://$url", "https://$url")
+                ["http://$url", "https://$url"]
             } else {
-                listOf("https://$url", "http://$url")
+                ["https://$url", "http://$url"]
             }
         }
 }

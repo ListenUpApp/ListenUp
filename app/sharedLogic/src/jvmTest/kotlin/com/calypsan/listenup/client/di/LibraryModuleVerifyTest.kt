@@ -53,7 +53,7 @@ class LibraryModuleVerifyTest :
         test("libraryModule wires up against its declared external dependencies") {
             libraryModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         SyncEngine::class,
                         SyncEngineState::class,
                         OfflineEditor::class,
@@ -72,7 +72,7 @@ class LibraryModuleVerifyTest :
                         LibraryDao::class,
                         LibraryFolderDao::class,
                         FtsPopulatorContract::class,
-                    ) + RPC_CHANNEL_INLINE_ARGUMENTS,
+                    ] + RPC_CHANNEL_INLINE_ARGUMENTS,
             )
         }
     })

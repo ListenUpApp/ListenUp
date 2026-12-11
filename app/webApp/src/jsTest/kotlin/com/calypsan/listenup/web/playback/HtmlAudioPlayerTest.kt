@@ -17,7 +17,7 @@ class HtmlAudioPlayerTest :
         val firstDurationMs = 10_000L
         val secondDurationMs = 5_000L
         val segments =
-            listOf(
+            [
                 AudioSegment(
                     url = "a",
                     hlsUrl = null,
@@ -32,7 +32,7 @@ class HtmlAudioPlayerTest :
                     durationMs = secondDurationMs,
                     offsetMs = firstDurationMs,
                 ),
-            )
+            ]
 
         test("a book position inside the first segment resolves to that segment") {
             val insideFirstMs = 4_000L

@@ -60,7 +60,7 @@ class AdminCategoriesViewModelTest :
 
         class TestFixture {
             val genreRepository: GenreRepository = mock()
-            val genresFlow = MutableStateFlow<List<Genre>>(emptyList())
+            val genresFlow = MutableStateFlow<List<Genre>>([])
 
             val permissions = FakePermissionsRepository(Permission.EDIT_METADATA, Permission.CURATE_LIBRARY)
 
@@ -137,7 +137,7 @@ class AdminCategoriesViewModelTest :
                 val fiction = createGenre(id = "fiction", name = "Fiction", path = "/fiction", bookCount = 3)
                 val fantasy =
                     createGenre(id = "fantasy", name = "Fantasy", path = "/fiction/fantasy", bookCount = 5)
-                fixture.genresFlow.value = listOf(fiction, fantasy)
+                fixture.genresFlow.value = [fiction, fantasy]
 
                 // When
                 val viewModel = fixture.build()
@@ -145,7 +145,7 @@ class AdminCategoriesViewModelTest :
 
                 // Then
                 val ready = viewModel.state.value.shouldBeInstanceOf<AdminCategoriesUiState.Ready>()
-                ready.genres shouldBe listOf(fiction, fantasy)
+                ready.genres shouldBe [fiction, fantasy]
                 ready.totalBookCount shouldBe 8
                 // Tree has one root ("Fiction") with one child ("Fantasy")
                 ready.tree.size shouldBe 1
@@ -164,10 +164,10 @@ class AdminCategoriesViewModelTest :
         test("a genre's merge history opens on that genre, lists its merges, and closes") {
             runTest {
                 val fixture = createFixture()
-                fixture.genresFlow.value = listOf(createGenre(id = "sf", name = "Science Fiction"))
+                fixture.genresFlow.value = [createGenre(id = "sf", name = "Science Fiction")]
                 val receipt = MergeReceipt(MergeReceiptId("r1"), "Scifi", 1L, null, 7)
                 everySuspend { fixture.genreRepository.listMergeReceipts(GenreId("sf")) } returns
-                    AppResult.Success(listOf(receipt))
+                    AppResult.Success([receipt])
                 val viewModel = fixture.build()
                 advanceUntilIdle()
 
@@ -177,7 +177,7 @@ class AdminCategoriesViewModelTest :
                 val open = viewModel.mergeHistory.value.shouldNotBeNull()
                 open.genreId shouldBe "sf"
                 open.genreName shouldBe "Science Fiction"
-                open.history.shouldBeInstanceOf<MergeHistoryState.Ready>().receipts shouldBe listOf(receipt)
+                open.history.shouldBeInstanceOf<MergeHistoryState.Ready>().receipts shouldBe [receipt]
 
                 viewModel.closeMergeHistory()
                 viewModel.mergeHistory.value.shouldBeNull()
@@ -187,12 +187,12 @@ class AdminCategoriesViewModelTest :
         test("undoing a genre merge goes through the repository and says where it came back") {
             runTest {
                 val fixture = createFixture()
-                fixture.genresFlow.value = listOf(createGenre(id = "sf", name = "Science Fiction"))
+                fixture.genresFlow.value = [createGenre(id = "sf", name = "Science Fiction")]
                 val receipt = MergeReceipt(MergeReceiptId("r1"), "Scifi", 1L, null, 7)
-                var listed = listOf(receipt)
+                var listed = [receipt]
                 everySuspend { fixture.genreRepository.listMergeReceipts(GenreId("sf")) } calls { AppResult.Success(listed) }
                 everySuspend { fixture.genreRepository.undoMerge(MergeReceiptId("r1")) } calls {
-                    listed = emptyList()
+                    listed = []
                     AppResult.Success(MergeUndoResult("scifi", booksRestored = 7, booksSkipped = 0, restoredAtTopLevel = true))
                 }
                 val viewModel = fixture.build()
@@ -207,7 +207,7 @@ class AdminCategoriesViewModelTest :
                     viewModel.mergeHistory.value
                         ?.history
                         .shouldBeInstanceOf<MergeHistoryState.Ready>()
-                ready.receipts shouldBe emptyList()
+                ready.receipts shouldBe []
                 ready.outcome shouldBe
                     MergeUndoOutcome(sourceName = "Scifi", booksRestored = 7, booksSkipped = 0, restoredAtTopLevel = true)
             }
@@ -262,8 +262,8 @@ class AdminCategoriesViewModelTest :
         test("without Curate library, opening a merge history never asks the server for receipts") {
             runTest {
                 val fixture = createFixture()
-                fixture.genresFlow.value = listOf(createGenre(id = "sf", name = "Science Fiction"))
-                everySuspend { fixture.genreRepository.listMergeReceipts(any()) } returns AppResult.Success(emptyList())
+                fixture.genresFlow.value = [createGenre(id = "sf", name = "Science Fiction")]
+                everySuspend { fixture.genreRepository.listMergeReceipts(any()) } returns AppResult.Success([])
                 fixture.permissions.granted.value = setOf(Permission.EDIT_METADATA)
                 val viewModel = fixture.build()
                 advanceUntilIdle()
@@ -310,7 +310,7 @@ class AdminCategoriesViewModelTest :
             runTest {
                 // Given
                 val fixture = createFixture()
-                fixture.genresFlow.value = listOf(createGenre(id = "fiction"))
+                fixture.genresFlow.value = [createGenre(id = "fiction")]
                 val viewModel = fixture.build()
                 advanceUntilIdle()
 
@@ -332,7 +332,7 @@ class AdminCategoriesViewModelTest :
             runTest {
                 // Given
                 val fixture = createFixture()
-                fixture.genresFlow.value = listOf(createGenre(id = "fiction"))
+                fixture.genresFlow.value = [createGenre(id = "fiction")]
                 val viewModel = fixture.build()
                 advanceUntilIdle()
 
@@ -353,7 +353,7 @@ class AdminCategoriesViewModelTest :
             runTest {
                 // Given
                 val fixture = createFixture()
-                fixture.genresFlow.value = listOf(createGenre(id = "fiction"))
+                fixture.genresFlow.value = [createGenre(id = "fiction")]
                 val failureError = TransportError.Server4xx(statusCode = 409, debugInfo = "duplicate name")
                 everySuspend { fixture.genreRepository.createGenre(any(), any()) } returns
                     AppResult.Failure(failureError)
@@ -375,7 +375,7 @@ class AdminCategoriesViewModelTest :
             runTest {
                 // Given — a Ready state with an error
                 val fixture = createFixture()
-                fixture.genresFlow.value = listOf(createGenre(id = "fiction"))
+                fixture.genresFlow.value = [createGenre(id = "fiction")]
                 val failureError = TransportError.Server4xx(statusCode = 500, debugInfo = "boom")
                 everySuspend { fixture.genreRepository.createGenre(any(), any()) } returns
                     AppResult.Failure(failureError)

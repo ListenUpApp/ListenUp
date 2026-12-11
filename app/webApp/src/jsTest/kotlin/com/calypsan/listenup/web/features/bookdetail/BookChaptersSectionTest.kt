@@ -102,7 +102,7 @@ class BookChaptersSectionTest :
         test("desktop is a table with a Starts column, the title cell a play button") {
             val root = mount(wide = true)
             val heads = root.querySelectorAll("table th")
-            (0 until heads.length).map { heads.item(it)!!.textContent } shouldBe listOf("#", "Title", "Starts", "Length")
+            (0 until heads.length).map { heads.item(it)!!.textContent } shouldBe ["#", "Title", "Starts", "Length"]
             // Chapter 7 starts an hour in.
             val row = root.querySelector("button[aria-label='Play from chapter 7: Chapter 7']")!!.closest("tr")!!
             row.textContent.orEmpty().contains("1:00:00") shouldBe true

@@ -107,10 +107,10 @@ internal fun AndroidServerSetupNavigation() {
     NavDisplay(
         backStack = backStack,
         entryDecorators =
-            listOf(
+            [
                 rememberSaveableStateHolderNavEntryDecorator(),
                 rememberViewModelStoreNavEntryDecorator(),
-            ),
+            ],
         onBack = {
             if (backStack.size > 1) {
                 backStack.removeAt(backStack.lastIndex)
@@ -154,10 +154,10 @@ internal fun AndroidSetupNavigation() {
     NavDisplay(
         backStack = backStack,
         entryDecorators =
-            listOf(
+            [
                 rememberSaveableStateHolderNavEntryDecorator(),
                 rememberViewModelStoreNavEntryDecorator(),
-            ),
+            ],
         entryProvider =
             entryProvider {
                 entry<Setup> {
@@ -199,10 +199,10 @@ internal fun AndroidLoginNavigation(
     NavDisplay(
         backStack = backStack,
         entryDecorators =
-            listOf(
+            [
                 rememberSaveableStateHolderNavEntryDecorator(),
                 rememberViewModelStoreNavEntryDecorator(),
-            ),
+            ],
         // Guarded like AuthNavigation's: popping the last entry would empty the stack and leave
         // NavDisplay in an undefined state (a frozen composition over cleared ViewModel stores).
         onBack = {

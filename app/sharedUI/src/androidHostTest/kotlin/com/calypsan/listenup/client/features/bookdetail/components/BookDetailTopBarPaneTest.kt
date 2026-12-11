@@ -62,7 +62,7 @@ class BookDetailTopBarPaneTest {
                 CompositionLocalProvider(LocalInDetailPane provides inDetailPane) {
                     BookDetailTopBar(
                         onBackClick = onBack,
-                        menu = listOf(BookDetailMenuGroup(heading = null, items = listOf(BookDetailMenuItem.Share))),
+                        menu = [BookDetailMenuGroup(heading = null, items = [BookDetailMenuItem.Share])],
                         progressBusy = false,
                         onMenuItem = {},
                         isHeld = false,

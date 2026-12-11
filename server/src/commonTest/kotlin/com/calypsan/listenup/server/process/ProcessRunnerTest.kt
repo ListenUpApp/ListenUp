@@ -63,7 +63,7 @@ private val PIPELINE_LIFECYCLE_BUDGET = 45.seconds
  */
 private const val FORK_MARKER = "forked"
 
-private val FORKING_STAGE = listOf("/bin/sh", "-c", "sleep 60 & echo $FORK_MARKER >&2; wait")
+private val FORKING_STAGE = ["/bin/sh", "-c", "sleep 60 & echo $FORK_MARKER >&2; wait"]
 
 /** Reports the child's own open descriptors, one per line, without needing `ls` to exist. */
 private const val LIST_OWN_FDS = "for f in /proc/self/fd/*; do echo \$f 1>&2; done"
@@ -81,14 +81,14 @@ class ProcessRunnerTest :
     FunSpec({
         test("run returns the child's own exit code") {
             val runner = ProcessRunner()
-            val code = runner.run(listOf("/bin/sh", "-c", "exit 7"))
+            val code = runner.run(["/bin/sh", "-c", "exit 7"])
             code shouldBe 7
         }
 
         test("stderr lines reach the onStderr sink") {
             val runner = ProcessRunner()
             val lines = mutableListOf<String>()
-            runner.run(listOf("/bin/sh", "-c", "echo boom 1>&2")) { lines += it }
+            runner.run(["/bin/sh", "-c", "echo boom 1>&2"]) { lines += it }
             lines.joinToString("\n") shouldContain "boom"
         }
 
@@ -97,7 +97,7 @@ class ProcessRunnerTest :
             val result =
                 withTimeoutOrNull(5.seconds) {
                     coroutineScope {
-                        val running = async { runner.run(listOf("sleep", "30")) }
+                        val running = async { runner.run(["sleep", "30"]) }
                         runner.awaitStarted()
                         runner.kill()
                         running.await()
@@ -119,7 +119,7 @@ class ProcessRunnerTest :
                         coroutineScope {
                             val running =
                                 async {
-                                    runner.run(listOf("/bin/sh", "-c", "while :; do echo progress 1>&2; done")) {
+                                    runner.run(["/bin/sh", "-c", "while :; do echo progress 1>&2; done"]) {
                                         writing.complete(Unit)
                                     }
                                 }
@@ -153,7 +153,7 @@ class ProcessRunnerTest :
                         val job =
                             launch {
                                 val _ =
-                                    runner.run(listOf("/bin/sh", "-c", "echo \$\$ 1>&2; exec sleep 30")) {
+                                    runner.run(["/bin/sh", "-c", "echo \$\$ 1>&2; exec sleep 30"]) {
                                         childPid.complete(it.trim())
                                     }
                             }
@@ -175,7 +175,7 @@ class ProcessRunnerTest :
             val runner = ProcessRunner()
             val code =
                 withTimeoutOrNull(5.seconds) {
-                    runner.run(listOf("/no/such/binary-listenup-test"))
+                    runner.run(["/no/such/binary-listenup-test"])
                 }
             code.shouldNotBeNull()
             (code != 0) shouldBe true
@@ -188,7 +188,7 @@ class ProcessRunnerTest :
             val lines = mutableListOf<String>()
             val code =
                 withTimeoutOrNull(10.seconds) {
-                    runner.run(listOf("/bin/sh", "-c", "printf '%05000d\\n' 0 1>&2")) { lines += it }
+                    runner.run(["/bin/sh", "-c", "printf '%05000d\\n' 0 1>&2"]) { lines += it }
                 }
             code shouldBe 0
             lines shouldHaveSize 1
@@ -200,7 +200,7 @@ class ProcessRunnerTest :
             val lines = mutableListOf<String>()
             val code =
                 withTimeoutOrNull(30.seconds) {
-                    runner.run(listOf("/bin/sh", "-c", FLOOD_SCRIPT + " 1>&2")) { lines += it }
+                    runner.run(["/bin/sh", "-c", FLOOD_SCRIPT + " 1>&2"]) { lines += it }
                 }
             code shouldBe 0
             lines shouldHaveSize FLOOD_LINES
@@ -214,7 +214,7 @@ class ProcessRunnerTest :
             val runner = ProcessRunner()
             val code =
                 withTimeoutOrNull(30.seconds) {
-                    runner.run(listOf("/bin/sh", "-c", "$FLOOD_SCRIPT; exit 4"))
+                    runner.run(["/bin/sh", "-c", "$FLOOD_SCRIPT; exit 4"])
                 }
             code shouldBe 4
         }
@@ -227,7 +227,7 @@ class ProcessRunnerTest :
             val runner = ProcessRunner()
             val code =
                 withTimeoutOrNull(10.seconds) {
-                    runner.run(listOf("/bin/sh", "-c", "cat; exit 3"))
+                    runner.run(["/bin/sh", "-c", "cat; exit 3"])
                 }
             code shouldBe 3
         }
@@ -247,7 +247,7 @@ class ProcessRunnerTest :
                     val lines = mutableListOf<String>()
                     val code =
                         withTimeoutOrNull(10.seconds) {
-                            runner.run(listOf("/bin/sh", "-c", LIST_OWN_FDS)) { lines += it }
+                            runner.run(["/bin/sh", "-c", LIST_OWN_FDS]) { lines += it }
                         }
                     code shouldBe 0
                     // 0, 1 and 2, plus the descriptor the shell's own glob holds while it reads the
@@ -273,10 +273,10 @@ class ProcessRunnerTest :
             val sink = tempPath("pipeline-through")
             val code =
                 ProcessRunner().runPipeline(
-                    listOf(
-                        listOf("/bin/sh", "-c", "echo hello-from-stage-one"),
-                        listOf("/bin/sh", "-c", "cat > $sink"),
-                    ),
+                    [
+                        ["/bin/sh", "-c", "echo hello-from-stage-one"],
+                        ["/bin/sh", "-c", "cat > $sink"],
+                    ],
                 )
 
             code shouldBe 0
@@ -288,11 +288,11 @@ class ProcessRunnerTest :
             val sink = tempPath("pipeline-three")
             val code =
                 ProcessRunner().runPipeline(
-                    listOf(
-                        listOf("/bin/sh", "-c", "echo abc"),
-                        listOf("/bin/sh", "-c", "tr a-z A-Z"),
-                        listOf("/bin/sh", "-c", "cat > $sink"),
-                    ),
+                    [
+                        ["/bin/sh", "-c", "echo abc"],
+                        ["/bin/sh", "-c", "tr a-z A-Z"],
+                        ["/bin/sh", "-c", "cat > $sink"],
+                    ],
                 )
 
             code shouldBe 0
@@ -305,10 +305,10 @@ class ProcessRunnerTest :
         test("a failing stage is reported even when the last stage succeeds") {
             val code =
                 ProcessRunner().runPipeline(
-                    listOf(
-                        listOf("/bin/sh", "-c", "exit 3"),
-                        listOf("/bin/sh", "-c", "cat > /dev/null"),
-                    ),
+                    [
+                        ["/bin/sh", "-c", "exit 3"],
+                        ["/bin/sh", "-c", "cat > /dev/null"],
+                    ],
                 )
 
             code shouldBe 3
@@ -317,10 +317,10 @@ class ProcessRunnerTest :
         test("stderr from every stage reaches the sink") {
             val lines = mutableListOf<String>()
             ProcessRunner().runPipeline(
-                listOf(
-                    listOf("/bin/sh", "-c", "echo from-stage-one 1>&2"),
-                    listOf("/bin/sh", "-c", "echo from-stage-two 1>&2; cat > /dev/null"),
-                ),
+                [
+                    ["/bin/sh", "-c", "echo from-stage-one 1>&2"],
+                    ["/bin/sh", "-c", "echo from-stage-two 1>&2; cat > /dev/null"],
+                ],
             ) { lines += it }
 
             val all = lines.joinToString("\n")
@@ -329,7 +329,7 @@ class ProcessRunnerTest :
         }
 
         test("a pipeline of one behaves exactly like a plain run") {
-            ProcessRunner().runPipeline(listOf(listOf("/bin/sh", "-c", "exit 9"))) shouldBe 9
+            ProcessRunner().runPipeline([["/bin/sh", "-c", "exit 9"]]) shouldBe 9
         }
 
         test("kill terminates every stage of a pipeline") {
@@ -340,7 +340,7 @@ class ProcessRunnerTest :
                     coroutineScope {
                         val run =
                             async {
-                                runner.runPipeline(listOf(FORKING_STAGE, FORKING_STAGE)) { line ->
+                                runner.runPipeline([FORKING_STAGE, FORKING_STAGE]) { line ->
                                     if (line == FORK_MARKER) forked.trySend(Unit)
                                 }
                             }
@@ -363,7 +363,7 @@ class ProcessRunnerTest :
                         val run =
                             launch {
                                 val _ =
-                                    runner.runPipeline(listOf(FORKING_STAGE, FORKING_STAGE)) { line ->
+                                    runner.runPipeline([FORKING_STAGE, FORKING_STAGE]) { line ->
                                         if (line == FORK_MARKER) forked.trySend(Unit)
                                     }
                             }
@@ -382,7 +382,7 @@ class ProcessRunnerTest :
             val result =
                 withTimeoutOrNull(10.seconds) {
                     coroutineScope {
-                        val running = async { runner.run(listOf("sleep", "30")) }
+                        val running = async { runner.run(["sleep", "30"]) }
                         runner.awaitStarted()
                         repeat(8) { launch { runner.kill() } }
                         running.await()

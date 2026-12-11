@@ -109,11 +109,11 @@ class ContributorRepository(
             .executeAsOneOrNull()
             ?.toPayload(
                 aliases = db.contributorsQueries.aliasesFor(idStr).executeAsList(),
-                refs = db.readExternalRefs(ExternalRefKind.CONTRIBUTOR, listOf(idStr))[idStr].orEmpty(),
+                refs = db.readExternalRefs(ExternalRefKind.CONTRIBUTOR, [idStr])[idStr].orEmpty(),
             )
 
     override fun readPayloads(idStrs: List<String>): List<ContributorSyncPayload> {
-        if (idStrs.isEmpty()) return emptyList()
+        if (idStrs.isEmpty()) return []
         // SQLite's variable limit (SQLITE_MAX_VARIABLE_NUMBER, 999 by default) caps an
         // `IN (?, ?, …)` list, so batch root rows and alias rows in chunks of 900 and
         // preserve the requested order. One round-trip per chunk replaces the per-id N+1.

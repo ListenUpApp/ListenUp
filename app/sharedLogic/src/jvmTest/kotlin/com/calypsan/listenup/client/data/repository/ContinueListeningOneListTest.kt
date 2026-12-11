@@ -89,8 +89,8 @@ class ContinueListeningOneListTest :
                 listened("finished", positionMs = ONE_HOUR_MS, lastPlayedAt = 2_000L, isFinished = true)
                 listened("in-progress", positionMs = 600_000L, lastPlayedAt = 1_000L)
 
-                oneShotIds(limit = 1) shouldContainExactly listOf("in-progress")
-                shelfIds(limit = 1) shouldContainExactly listOf("in-progress")
+                oneShotIds(limit = 1) shouldContainExactly ["in-progress"]
+                shelfIds(limit = 1) shouldContainExactly ["in-progress"]
             }
         }
 
@@ -99,8 +99,8 @@ class ContinueListeningOneListTest :
                 listened("in-the-credits", positionMs = IN_THE_CREDITS_MS, lastPlayedAt = 2_000L)
                 listened("in-progress", positionMs = 600_000L, lastPlayedAt = 1_000L)
 
-                oneShotIds(limit = 1) shouldContainExactly listOf("in-progress")
-                shelfIds(limit = 1) shouldContainExactly listOf("in-progress")
+                oneShotIds(limit = 1) shouldContainExactly ["in-progress"]
+                shelfIds(limit = 1) shouldContainExactly ["in-progress"]
             }
         }
 
@@ -109,8 +109,8 @@ class ContinueListeningOneListTest :
                 listened("restarted", positionMs = 0L, lastPlayedAt = 2_000L)
                 listened("in-progress", positionMs = 600_000L, lastPlayedAt = 1_000L)
 
-                oneShotIds(limit = 5) shouldContainExactly listOf("in-progress")
-                shelfIds(limit = 5) shouldContainExactly listOf("in-progress")
+                oneShotIds(limit = 5) shouldContainExactly ["in-progress"]
+                shelfIds(limit = 5) shouldContainExactly ["in-progress"]
             }
         }
 
@@ -125,9 +125,9 @@ class ContinueListeningOneListTest :
                 listened("oldest", positionMs = 2_400_000L, lastPlayedAt = 3_000L)
 
                 val shelf = shelfIds(limit = 10)
-                shelf shouldContainExactly listOf("newest", "middle", "loading:syncing", "oldest")
+                shelf shouldContainExactly ["newest", "middle", "loading:syncing", "oldest"]
                 oneShotIds(limit = 10) shouldContainExactly shelf.filterNot { it.startsWith("loading:") }
-                oneShotIds(limit = 2) shouldContainExactly listOf("newest", "middle")
+                oneShotIds(limit = 2) shouldContainExactly ["newest", "middle"]
             }
         }
 

@@ -56,12 +56,12 @@ class LoadBookForEditUseCaseTest :
             val fixture = TestFixture()
 
             // Default stubs for successful operations
-            everySuspend { fixture.genreRepository.getAll() } returns emptyList()
-            everySuspend { fixture.genreRepository.getGenresForBook(any()) } returns emptyList()
-            every { fixture.tagRepository.observeAllTags() } returns flowOf(emptyList())
-            every { fixture.tagRepository.observeTagsForBook(any()) } returns flowOf(emptyList())
-            every { fixture.moodRepository.observeAllMoods() } returns flowOf(emptyList())
-            every { fixture.moodRepository.observeMoodsForBook(any()) } returns flowOf(emptyList())
+            everySuspend { fixture.genreRepository.getAll() } returns []
+            everySuspend { fixture.genreRepository.getGenresForBook(any()) } returns []
+            every { fixture.tagRepository.observeAllTags() } returns flowOf([])
+            every { fixture.tagRepository.observeTagsForBook(any()) } returns flowOf([])
+            every { fixture.moodRepository.observeAllMoods() } returns flowOf([])
+            every { fixture.moodRepository.observeMoodsForBook(any()) } returns flowOf([])
 
             return fixture
         }
@@ -168,12 +168,12 @@ class LoadBookForEditUseCaseTest :
         test("transforms contributors to editable format with roles") {
             runTest {
                 // Given
-                val author = TestData.contributor(id = "c1", name = "Jane Austen", roles = listOf("Author"))
-                val narrator = TestData.contributor(id = "c2", name = "Rosamund Pike", roles = listOf("Narrator"))
+                val author = TestData.contributor(id = "c1", name = "Jane Austen", roles = ["Author"])
+                val narrator = TestData.contributor(id = "c2", name = "Rosamund Pike", roles = ["Narrator"])
                 val book =
                     TestData.bookDetail(
                         id = "book-1",
-                        allContributors = listOf(author, narrator),
+                        allContributors = [author, narrator],
                     )
                 val fixture = createFixture()
                 everySuspend { fixture.bookRepository.getBookDetail("book-1") } returns book
@@ -207,12 +207,12 @@ class LoadBookForEditUseCaseTest :
                     TestData.contributor(
                         id = "c1",
                         name = "Neil Gaiman",
-                        roles = listOf("Author", "Narrator"),
+                        roles = ["Author", "Narrator"],
                     )
                 val book =
                     TestData.bookDetail(
                         id = "book-1",
-                        allContributors = listOf(multiRoleContributor),
+                        allContributors = [multiRoleContributor],
                     )
                 val fixture = createFixture()
                 everySuspend { fixture.bookRepository.getBookDetail("book-1") } returns book
@@ -290,11 +290,11 @@ class LoadBookForEditUseCaseTest :
             runTest {
                 // Given
                 val allGenres =
-                    listOf(
+                    [
                         TestData.genre(id = "g1", name = "Fiction", path = "/fiction"),
                         TestData.genre(id = "g2", name = "Mystery", path = "/mystery"),
                         TestData.genre(id = "g3", name = "Romance", path = "/romance"),
-                    )
+                    ]
                 val book = TestData.bookDetail(id = "book-1")
                 val fixture = createFixture()
                 everySuspend { fixture.bookRepository.getBookDetail("book-1") } returns book
@@ -319,9 +319,9 @@ class LoadBookForEditUseCaseTest :
             runTest {
                 // Given
                 val bookGenres =
-                    listOf(
+                    [
                         TestData.genre(id = "g1", name = "Fiction", path = "/fiction"),
-                    )
+                    ]
                 val book = TestData.bookDetail(id = "book-1")
                 val fixture = createFixture()
                 everySuspend { fixture.bookRepository.getBookDetail("book-1") } returns book
@@ -369,11 +369,11 @@ class LoadBookForEditUseCaseTest :
             runTest {
                 // Given
                 val allTags =
-                    listOf(
+                    [
                         TestData.tag(id = "t1", slug = "favorites"),
                         TestData.tag(id = "t2", slug = "to-read"),
                         TestData.tag(id = "t3", slug = "completed"),
-                    )
+                    ]
                 val book = TestData.bookDetail(id = "book-1")
                 val fixture = createFixture()
                 everySuspend { fixture.bookRepository.getBookDetail("book-1") } returns book
@@ -398,9 +398,9 @@ class LoadBookForEditUseCaseTest :
             runTest {
                 // Given
                 val bookTags =
-                    listOf(
+                    [
                         TestData.tag(id = "t1", slug = "favorites"),
-                    )
+                    ]
                 val book = TestData.bookDetail(id = "book-1")
                 val fixture = createFixture()
                 everySuspend { fixture.bookRepository.getBookDetail("book-1") } returns book
@@ -448,11 +448,11 @@ class LoadBookForEditUseCaseTest :
             runTest {
                 // Given
                 val allMoods =
-                    listOf(
+                    [
                         TestData.mood(id = "m1", slug = "feel-good"),
                         TestData.mood(id = "m2", slug = "tense"),
                         TestData.mood(id = "m3", slug = "scary"),
-                    )
+                    ]
                 val book = TestData.bookDetail(id = "book-1")
                 val fixture = createFixture()
                 everySuspend { fixture.bookRepository.getBookDetail("book-1") } returns book
@@ -477,9 +477,9 @@ class LoadBookForEditUseCaseTest :
             runTest {
                 // Given
                 val bookMoods =
-                    listOf(
+                    [
                         TestData.mood(id = "m1", slug = "feel-good"),
-                    )
+                    ]
                 val book = TestData.bookDetail(id = "book-1")
                 val fixture = createFixture()
                 everySuspend { fixture.bookRepository.getBookDetail("book-1") } returns book
@@ -574,8 +574,8 @@ class LoadBookForEditUseCaseTest :
         test("loads complete book edit data") {
             runTest {
                 // Given - a fully populated book with all data
-                val author = TestData.contributor(id = "c1", name = "Brandon Sanderson", roles = listOf("Author"))
-                val narrator = TestData.contributor(id = "c2", name = "Michael Kramer", roles = listOf("Narrator"))
+                val author = TestData.contributor(id = "c1", name = "Brandon Sanderson", roles = ["Author"])
+                val narrator = TestData.contributor(id = "c2", name = "Michael Kramer", roles = ["Narrator"])
                 val book =
                     TestData.bookDetail(
                         id = "stormlight-1",
@@ -591,27 +591,27 @@ class LoadBookForEditUseCaseTest :
                         seriesId = "stormlight",
                         seriesName = "The Stormlight Archive",
                         seriesSequence = 1.0,
-                        allContributors = listOf(author, narrator),
+                        allContributors = [author, narrator],
                         coverPath = "/covers/way-of-kings.jpg",
                     )
                 val allGenres =
-                    listOf(
+                    [
                         TestData.genre(id = "g1", name = "Fantasy", path = "/fantasy"),
                         TestData.genre(id = "g2", name = "Epic Fantasy", path = "/fantasy/epic"),
-                    )
-                val bookGenres = listOf(allGenres[1])
+                    ]
+                val bookGenres = [allGenres[1]]
                 val allTags =
-                    listOf(
+                    [
                         TestData.tag(id = "t1", slug = "favorites"),
                         TestData.tag(id = "t2", slug = "to-read"),
-                    )
-                val bookTags = listOf(allTags[0])
+                    ]
+                val bookTags = [allTags[0]]
                 val allMoods =
-                    listOf(
+                    [
                         TestData.mood(id = "m1", slug = "feel-good"),
                         TestData.mood(id = "m2", slug = "tense"),
-                    )
-                val bookMoods = listOf(allMoods[1])
+                    ]
+                val bookMoods = [allMoods[1]]
 
                 val fixture = createFixture()
                 everySuspend { fixture.bookRepository.getBookDetail("stormlight-1") } returns book

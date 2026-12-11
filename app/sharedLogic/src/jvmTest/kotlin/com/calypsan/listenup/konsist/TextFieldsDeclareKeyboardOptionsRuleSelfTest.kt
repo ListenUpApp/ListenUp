@@ -17,7 +17,7 @@ class TextFieldsDeclareKeyboardOptionsRuleSelfTest :
                 |    )
                 |}
                 """.trimMargin()
-            callsMissingKeyboardOptions(source) shouldBe listOf(3)
+            callsMissingKeyboardOptions(source) shouldBe [3]
         }
 
         test("a call that declares keyboardOptions is not reported") {
@@ -28,7 +28,7 @@ class TextFieldsDeclareKeyboardOptionsRuleSelfTest :
                 |    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                 |)
                 """.trimMargin()
-            callsMissingKeyboardOptions(source) shouldBe emptyList()
+            callsMissingKeyboardOptions(source) shouldBe []
         }
 
         test("the definition itself is not a call") {
@@ -39,7 +39,7 @@ class TextFieldsDeclareKeyboardOptionsRuleSelfTest :
                 |) {
                 |}
                 """.trimMargin()
-            callsMissingKeyboardOptions(definition) shouldBe emptyList()
+            callsMissingKeyboardOptions(definition) shouldBe []
         }
 
         test("a parenthesis inside a string argument does not end the call early") {
@@ -55,6 +55,6 @@ class TextFieldsDeclareKeyboardOptionsRuleSelfTest :
                 |    label = "Plain",
                 |)
                 """.trimMargin()
-            callsMissingKeyboardOptions(source) shouldBe listOf(5)
+            callsMissingKeyboardOptions(source) shouldBe [5]
         }
     })

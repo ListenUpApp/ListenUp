@@ -90,7 +90,7 @@ class ComposedSyncDomainHandlerTest :
                 SyncEvent.Created(id = "t1", revision = 5L, occurredAt = 1L, payload = tag()),
             )
             handler.onEvent(updated(tag(revision = 6L)))
-            apply.upserts.map { it.revision } shouldContainExactly listOf(5L, 6L)
+            apply.upserts.map { it.revision } shouldContainExactly [5L, 6L]
         }
 
         test("NewerWins skips a stale snapshot and applies a fresher one") {
@@ -111,7 +111,7 @@ class ComposedSyncDomainHandlerTest :
 
             localStamp = 50L
             handler.onEvent(updated(tag())) // incoming 100 > local 50
-            apply.upserts.map { it.id } shouldContainExactly listOf("t1")
+            apply.upserts.map { it.id } shouldContainExactly ["t1"]
         }
 
         test("NewerWins skips when stamps are equal — the >= boundary absorbs own-echoes") {
@@ -141,7 +141,7 @@ class ComposedSyncDomainHandlerTest :
                         ),
                 ).toHandler(runner, ClientSyncDomainRegistry())
             handler.onEvent(updated(tag()))
-            apply.upserts.map { it.id } shouldContainExactly listOf("t1")
+            apply.upserts.map { it.id } shouldContainExactly ["t1"]
         }
 
         test("an inbound event is shielded while a local op for the entity is in flight") {
@@ -157,7 +157,7 @@ class ComposedSyncDomainHandlerTest :
             val handler =
                 domain(apply).toHandler(runner, ClientSyncDomainRegistry(), inFlightOutbox = NoOutboxInFlight)
             handler.onEvent(updated(tag()))
-            apply.upserts.map { it.id } shouldContainExactly listOf("t1")
+            apply.upserts.map { it.id } shouldContainExactly ["t1"]
         }
 
         test("the shield lifts once the op drains, and the next inbound event converges") {
@@ -174,7 +174,7 @@ class ComposedSyncDomainHandlerTest :
 
             inFlight = false
             handler.onEvent(updated(tag(revision = 6L))) // op drained → applies
-            apply.upserts.map { it.revision } shouldContainExactly listOf(6L)
+            apply.upserts.map { it.revision } shouldContainExactly [6L]
         }
 
         test("a catch-up item is shielded while a local op for the entity is in flight") {
@@ -190,14 +190,14 @@ class ComposedSyncDomainHandlerTest :
             val handler =
                 domain(apply).toHandler(runner, ClientSyncDomainRegistry(), inFlightOutbox = alwaysInFlight)
             handler.onEvent(SyncEvent.Deleted(id = "t1", revision = 7L, occurredAt = 99L))
-            apply.tombstonesById shouldContainExactly listOf(Triple("t1", 99L, 7L))
+            apply.tombstonesById shouldContainExactly [Triple("t1", 99L, 7L)]
         }
 
         test("SoftDelete routes SSE Deleted to tombstoneById") {
             val apply = RecordingApply()
             val handler = domain(apply).toHandler(runner, ClientSyncDomainRegistry())
             handler.onEvent(SyncEvent.Deleted(id = "t1", revision = 7L, occurredAt = 99L))
-            apply.tombstonesById shouldContainExactly listOf(Triple("t1", 99L, 7L))
+            apply.tombstonesById shouldContainExactly [Triple("t1", 99L, 7L)]
         }
 
         test("CatchUpOnly makes SSE Deleted a declared no-op") {
@@ -213,22 +213,22 @@ class ComposedSyncDomainHandlerTest :
             val apply = RecordingApply()
             val handler = domain(apply).toHandler(runner, ClientSyncDomainRegistry())
             handler.onCatchUpItem(tag(), isTombstone = true)
-            apply.tombstonesFromItem.map { it.id } shouldContainExactly listOf("t1")
+            apply.tombstonesFromItem.map { it.id } shouldContainExactly ["t1"]
         }
 
         test("catch-up items apply through the conflict policy when no op is in flight") {
             val apply = RecordingApply()
             val handler = domain(apply).toHandler(runner, ClientSyncDomainRegistry())
             handler.onCatchUpItem(tag(), isTombstone = false)
-            apply.upserts.map { it.id } shouldContainExactly listOf("t1")
+            apply.upserts.map { it.id } shouldContainExactly ["t1"]
         }
 
         test("digest Full delegates to the declared rows lambda; OptOut returns null") {
             val apply = RecordingApply()
             val full =
-                domain(apply, digest = DigestParticipation.Full { listOf("t1" to 5L) })
+                domain(apply, digest = DigestParticipation.Full { ["t1" to 5L] })
                     .toHandler(runner, ClientSyncDomainRegistry())
-            full.localDigestRows(10L) shouldBe listOf("t1" to 5L)
+            full.localDigestRows(10L) shouldBe ["t1" to 5L]
 
             val optOut = domain(RecordingApply()).toHandler(runner, ClientSyncDomainRegistry())
             optOut.localDigestRows(10L).shouldBeNull()
@@ -246,7 +246,7 @@ class ComposedSyncDomainHandlerTest :
                     RecordingApply(),
                     accessGate =
                         AccessGate(
-                            liveIds = { listOf("a") },
+                            liveIds = { ["a"] },
                             tombstoneByIds = { _, _ -> },
                             delta = AccessDeltaPolicy.LiveTailOnly("test gate: delta participation is irrelevant here"),
                         ),
@@ -265,7 +265,7 @@ class ComposedSyncDomainHandlerTest :
                     apply,
                     accessGate =
                         AccessGate(
-                            liveIds = { emptyList() },
+                            liveIds = { [] },
                             tombstoneByIds = { _, _ -> },
                             delta = AccessDeltaPolicy.LiveTailOnly("test gate"),
                         ),
@@ -289,7 +289,7 @@ class ComposedSyncDomainHandlerTest :
                 domain(apply, conflict = serverWins(local = 5L))
                     .toHandler(runner, ClientSyncDomainRegistry())
             handler.onCatchUpItem(tag(revision = 5L), isTombstone = false)
-            apply.upserts.map { it.id } shouldContainExactly listOf("t1")
+            apply.upserts.map { it.id } shouldContainExactly ["t1"]
         }
 
         test("revisionGuard applies a fresher catch-up item (incoming > local)") {
@@ -298,7 +298,7 @@ class ComposedSyncDomainHandlerTest :
                 domain(apply, conflict = serverWins(local = 4L))
                     .toHandler(runner, ClientSyncDomainRegistry())
             handler.onCatchUpItem(tag(revision = 5L), isTombstone = false)
-            apply.upserts.map { it.id } shouldContainExactly listOf("t1")
+            apply.upserts.map { it.id } shouldContainExactly ["t1"]
         }
 
         test("revisionGuard applies a catch-up item when the row has never been seen (null local revision)") {
@@ -307,7 +307,7 @@ class ComposedSyncDomainHandlerTest :
                 domain(apply, conflict = serverWins(local = null))
                     .toHandler(runner, ClientSyncDomainRegistry())
             handler.onCatchUpItem(tag(revision = 5L), isTombstone = false)
-            apply.upserts.map { it.id } shouldContainExactly listOf("t1")
+            apply.upserts.map { it.id } shouldContainExactly ["t1"]
         }
 
         test("revisionGuard skips a stale catch-up tombstone (incoming < local)") {
@@ -325,7 +325,7 @@ class ComposedSyncDomainHandlerTest :
                 domain(apply, conflict = serverWins(local = null))
                     .toHandler(runner, ClientSyncDomainRegistry())
             handler.onCatchUpItem(tag(revision = 5L), isTombstone = true)
-            apply.tombstonesFromItem.map { it.id } shouldContainExactly listOf("t1")
+            apply.tombstonesFromItem.map { it.id } shouldContainExactly ["t1"]
         }
 
         test("revisionGuard skips a stale live Updated event (replayed-frame race)") {
@@ -371,6 +371,6 @@ class ComposedSyncDomainHandlerTest :
                 domain(apply, conflict = ConflictPolicy.AppendOnly())
                     .toHandler(runner, ClientSyncDomainRegistry())
             handler.onEvent(updated(tag(revision = 5L)))
-            apply.upserts.map { it.revision } shouldContainExactly listOf(5L)
+            apply.upserts.map { it.revision } shouldContainExactly [5L]
         }
     })

@@ -67,7 +67,7 @@ class ClientDaoWritesGoThroughDataLayerRule :
     }) {
     companion object {
         /** The only places client code may write a DAO. */
-        val DATA_LAYER_WRITE_HOMES = listOf("/client/data/repository/", "/client/data/local/", "/client/data/sync/")
+        val DATA_LAYER_WRITE_HOMES = ["/client/data/repository/", "/client/data/local/", "/client/data/sync/"]
 
         /** `<something>Dao.<method>(` and `<something>Dao().<method>(` — a write when the method is in [DAO_WRITE_METHODS]. */
         private val DAO_CALL = Regex("""\b([A-Za-z][A-Za-z0-9]*Dao)(?:\(\))?\.([A-Za-z][A-Za-z0-9]*)\s*\(""")

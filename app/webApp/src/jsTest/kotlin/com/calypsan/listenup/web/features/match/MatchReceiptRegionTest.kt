@@ -76,12 +76,12 @@ class MatchReceiptRegionTest :
 
             val dialog = document.querySelector("dialog[open]").shouldNotBeNull()
             dialog.querySelectorAll(".bmx-changes li").asList().map { it.textContent } shouldContainExactly
-                listOf(
+                [
                     "Description · from Audible",
                     "Cover · from Hardcover",
                     "Genres added: Space Opera",
                     "16 chapter names · from Audible",
-                )
+                ]
             (dialog.querySelector("button.btn-primary") as HTMLElement).click()
             awaitFrame()
         }
@@ -101,7 +101,7 @@ class MatchReceiptRegionTest :
             awaitFrame()
             awaitFrame()
 
-            rig.calls shouldContainExactly listOf("undo")
+            rig.calls shouldContainExactly ["undo"]
             host.receipt().querySelector(".bmx-receipt-t")?.textContent shouldBe
                 "Match undone. Everything it changed is back."
             document.activeElement shouldBe host.receipt()
@@ -141,7 +141,7 @@ class MatchReceiptRegionTest :
             host.buttonNamed("Dismiss").shouldNotBeNull().click()
             awaitFrame()
 
-            rig.calls shouldContainExactly listOf("dismiss")
+            rig.calls shouldContainExactly ["dismiss"]
         }
 
         test("with no receipt the region is empty but present, so what lands in it is announced") {
@@ -168,7 +168,7 @@ class MatchReceiptRegionTest :
             document.activeElement shouldBe host.receipt()
             host.buttonNamed("See what changed").shouldBeNull()
             host.buttonNamed("Undo").shouldNotBeNull().click()
-            rig.calls shouldContainExactly listOf("undo")
+            rig.calls shouldContainExactly ["undo"]
         }
 
         test("a person's receipt says only the photo, or only the biography, when that is all that changed") {

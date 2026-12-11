@@ -254,7 +254,7 @@ internal class BookMirrorApply(
         // bound as `{old-uuid}.{ext}` files are stranded on disk.
         val staleDocs =
             if (documentStorage == null) {
-                emptyList()
+                []
             } else {
                 database.bookDocumentDao().getForBook(bookId).filter { it.id !in newIds }
             }

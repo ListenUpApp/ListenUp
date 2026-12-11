@@ -83,7 +83,7 @@ private class FakeAuthRepository(
         )
     }
 
-    override suspend fun listSessions(): AppResult<List<com.calypsan.listenup.api.dto.auth.SessionSummary>> = AppResult.Success(emptyList())
+    override suspend fun listSessions(): AppResult<List<com.calypsan.listenup.api.dto.auth.SessionSummary>> = AppResult.Success([])
 
     override suspend fun revokeSession(sessionId: SessionId): AppResult<Unit> = AppResult.Success(Unit)
 

@@ -55,7 +55,7 @@ class ReadersAccessibilityTest :
                     ReadersPanel(
                         state =
                             readersData(
-                                reader(userId = "u1", displayName = "Ada Lovelace", finishes = listOf(READERS_NOW - DAY_MS)),
+                                reader(userId = "u1", displayName = "Ada Lovelace", finishes = [READERS_NOW - DAY_MS]),
                                 reader(userId = "u2", displayName = "Grace Hopper", progressPct = 40),
                             ),
                         nowMs = READERS_NOW,
@@ -83,8 +83,8 @@ class ReadersAccessibilityTest :
                                 reader(
                                     userId = "u2",
                                     displayName = "Grace Hopper",
-                                    finishes = listOf(READERS_NOW - DAY_MS),
-                                    finishesAlsoOnHardcover = listOf(READERS_NOW - DAY_MS),
+                                    finishes = [READERS_NOW - DAY_MS],
+                                    finishesAlsoOnHardcover = [READERS_NOW - DAY_MS],
                                 ),
                             ),
                         nowMs = READERS_NOW,
@@ -96,7 +96,7 @@ class ReadersAccessibilityTest :
             awaitFrame()
 
             val row = host.querySelector(".rdr-row").shouldNotBeNull()
-            row.querySelectorAll(".sr-only").asList().map { it.textContent } shouldBe listOf("Finished yesterday, also on Hardcover")
+            row.querySelectorAll(".sr-only").asList().map { it.textContent } shouldBe ["Finished yesterday, also on Hardcover"]
             document.getElementById(row.getAttribute("aria-describedby").shouldNotBeNull())!!.textContent shouldBe "View profile"
         }
 
@@ -110,7 +110,7 @@ class ReadersAccessibilityTest :
                                     reader(
                                         userId = "u2",
                                         displayName = "Grace Hopper",
-                                        hardcoverFinishes = listOf(READERS_NOW - DAY_MS),
+                                        hardcoverFinishes = [READERS_NOW - DAY_MS],
                                         rating = readerRating("u2", 8),
                                     ),
                                 ),

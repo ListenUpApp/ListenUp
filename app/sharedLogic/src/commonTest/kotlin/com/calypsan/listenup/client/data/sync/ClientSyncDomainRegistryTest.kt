@@ -25,7 +25,7 @@ class ClientSyncDomainRegistryTest :
                     isTombstone: Boolean,
                 ): AppResult<Unit> = AppResult.Success(Unit)
 
-                override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = emptyList()
+                override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = []
             }
 
         test("register + lookup round-trips") {
@@ -45,13 +45,13 @@ class ClientSyncDomainRegistryTest :
             registry.register(handler("zeta"))
             registry.register(handler("alpha"))
             registry.register(handler("mu"))
-            registry.registeredDomains() shouldContainExactlyInAnyOrder listOf("alpha", "mu", "zeta")
+            registry.registeredDomains() shouldContainExactlyInAnyOrder ["alpha", "mu", "zeta"]
         }
 
         test("playback_positions catches up first, ahead of alphabetically-earlier decoration") {
             val registry = ClientSyncDomainRegistry()
             // Registration order deliberately does not favour playback_positions.
-            listOf("activities", "admin_user_roster", "book_moods", "book_tags", "playback_positions", "tags")
+            ["activities", "admin_user_roster", "book_moods", "book_tags", "playback_positions", "tags"]
                 .forEach { registry.register(handler(it)) }
 
             // Catch-up is strictly sequential and each domain costs a full round-trip, so position
@@ -65,7 +65,7 @@ class ClientSyncDomainRegistryTest :
             // `books` landed long before `collections` / `collection_books`. On a fresh device an admin's Library
             // showed every held book (18 books, settling to 15) until the memberships arrived.
             val registry = ClientSyncDomainRegistry()
-            listOf("books", "collection_books", "collections", "playback_positions", "tags")
+            ["books", "collection_books", "collections", "playback_positions", "tags"]
                 .forEach { registry.register(handler(it)) }
 
             val order = registry.registeredDomains()
@@ -75,9 +75,9 @@ class ClientSyncDomainRegistryTest :
 
         test("domains with no declared priority stay alphabetical after the prioritised ones") {
             val registry = ClientSyncDomainRegistry()
-            listOf("zeta", "alpha", "playback_positions", "mu").forEach { registry.register(handler(it)) }
+            ["zeta", "alpha", "playback_positions", "mu"].forEach { registry.register(handler(it)) }
 
-            registry.registeredDomains() shouldBe listOf("playback_positions", "alpha", "mu", "zeta")
+            registry.registeredDomains() shouldBe ["playback_positions", "alpha", "mu", "zeta"]
         }
 
         test("re-registering the same instance for the same domain is idempotent") {

@@ -34,7 +34,7 @@ private fun moduleCandidates(dir: File): List<File> =
 internal fun discoverModuleSrcDirs(root: File): List<String> =
     moduleCandidates(root).flatMap { candidate ->
         if (File(candidate, "src").isDirectory) {
-            listOf("${candidate.name}/src")
+            ["${candidate.name}/src"]
         } else {
             moduleCandidates(candidate)
                 .filter { File(it, "src").isDirectory }

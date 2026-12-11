@@ -63,7 +63,7 @@ class KeptOffBooksViewModelTest :
                 vm.uiState.test {
                     awaitItem() shouldBe KeptOffBooksUiState.Loading
                     val loaded = awaitLoaded()
-                    loaded.books.map { it.bookId } shouldBe listOf("b2", "b1")
+                    loaded.books.map { it.bookId } shouldBe ["b2", "b1"]
                     loaded.books.first().title shouldBe "alpha"
                     loaded.books.first().authorNames shouldBe "Author b2"
                 }
@@ -116,10 +116,10 @@ class KeptOffBooksViewModelTest :
                         .shouldBeInstanceOf<KeptOffBooksUiState.Loaded>()
                         .books
                         .map { it.bookId } shouldBe
-                        listOf("b2")
-                    repo.syncedChoices shouldBe listOf(BookId("b1") to true)
+                        ["b2"]
+                    repo.syncedChoices shouldBe [BookId("b1") to true]
 
-                    repo.keptOffBooksResult = AppResult.Success(listOf(BookId("b2")))
+                    repo.keptOffBooksResult = AppResult.Success([BookId("b2")])
                     gate.complete(Unit)
                     advanceUntilIdle()
                     events.awaitItem() shouldBe KeptOffBooksEvent.SyncingAgain(title = "Zeta", wasLast = false)
@@ -128,7 +128,7 @@ class KeptOffBooksViewModelTest :
                     vm.uiState.value
                         .shouldBeInstanceOf<KeptOffBooksUiState.Loaded>()
                         .books
-                        .map { it.bookId } shouldBe listOf("b2")
+                        .map { it.bookId } shouldBe ["b2"]
                 }
             }
         }
@@ -162,14 +162,14 @@ class KeptOffBooksViewModelTest :
                     gate.complete(Unit)
                     advanceUntilIdle()
 
-                    repo.syncedChoices shouldBe listOf(BookId("b1") to true)
+                    repo.syncedChoices shouldBe [BookId("b1") to true]
                     events.awaitItem() shouldBe KeptOffBooksEvent.ShowError(HardcoverError.Unavailable())
                     states
                         .expectMostRecentItem()
                         .shouldBeInstanceOf<KeptOffBooksUiState.Loaded>()
                         .books
                         .map { it.bookId } shouldBe
-                        listOf("b2", "b1")
+                        ["b2", "b1"]
                 }
             }
         }

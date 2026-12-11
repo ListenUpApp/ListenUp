@@ -193,7 +193,7 @@ class CollectionServiceImplTest :
 
                     db.makeBooksVisibleTo("u1", "book1")
                     service.addBookToCollection(collectionId, BookId("book1")) shouldBe AppResult.Success(Unit)
-                    db.collectionBookIds(collectionId) shouldBe listOf(BookId("book1"))
+                    db.collectionBookIds(collectionId) shouldBe [BookId("book1")]
 
                     service.removeBookFromCollection(collectionId, BookId("book1")) shouldBe AppResult.Success(Unit)
                     db.collectionBookIds(collectionId) shouldHaveSize 0
@@ -533,7 +533,7 @@ class CollectionServiceImplTest :
 
                     service.addToInbox("book1", "test-library") shouldBe AppResult.Success(Unit)
 
-                    db.inboxBookIds("test-library") shouldBe listOf(BookId("book1"))
+                    db.inboxBookIds("test-library") shouldBe [BookId("book1")]
 
                     // Unknown book → BookNotFound.
                     val ghost = service.addToInbox("ghost", "test-library")
@@ -567,8 +567,8 @@ class CollectionServiceImplTest :
                         admin.releaseBooks(
                             LibraryId("test-library"),
                             mapOf(
-                                BookId("book1") to listOf(collA.data.id),
-                                BookId("book2") to emptyList(),
+                                BookId("book1") to [collA.data.id],
+                                BookId("book2") to [],
                             ),
                         )
                     released shouldBe AppResult.Success(Unit)
@@ -577,12 +577,12 @@ class CollectionServiceImplTest :
                     db.inboxBookIds("test-library") shouldHaveSize 0
 
                     // book1 landed in collA.
-                    db.collectionBookIds(collA.data.id) shouldBe listOf(BookId("book1"))
+                    db.collectionBookIds(collA.data.id) shouldBe [BookId("book1")]
 
                     // book2 (empty target) landed in ALL_BOOKS — the public substrate.
                     val allBooks = service.getOrCreateSystemCollection("test-library", SystemCollectionType.ALL_BOOKS)
                     require(allBooks is AppResult.Success)
-                    db.collectionBookIds(allBooks.data.id) shouldBe listOf(BookId("book2"))
+                    db.collectionBookIds(allBooks.data.id) shouldBe [BookId("book2")]
                 }
             }
         }
@@ -600,7 +600,7 @@ class CollectionServiceImplTest :
 
                     val member = service.actAs("u1", UserRole.MEMBER)
 
-                    val memberRelease = member.releaseBooks(LibraryId("test-library"), mapOf(BookId("book1") to emptyList()))
+                    val memberRelease = member.releaseBooks(LibraryId("test-library"), mapOf(BookId("book1") to []))
                     require(memberRelease is AppResult.Failure)
                     memberRelease.error.shouldBeInstanceOf<AuthError.PermissionDenied>()
                 }

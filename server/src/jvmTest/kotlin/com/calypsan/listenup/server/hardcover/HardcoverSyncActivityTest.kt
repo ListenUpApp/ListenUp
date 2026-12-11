@@ -66,7 +66,7 @@ class HardcoverSyncActivityTest :
                 activity.syncRequested(USER)
                 activity.healthChanged("u2")
                 activity.pullCaughtUp(USER, served = activity.generation(USER))
-                seen shouldBe listOf(USER, "u2", USER)
+                seen shouldBe [USER, "u2", USER]
             }
         }
     })

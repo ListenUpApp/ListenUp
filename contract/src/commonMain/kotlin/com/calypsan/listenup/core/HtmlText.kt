@@ -11,14 +11,14 @@ private val BLANK_LINES = Regex("""\n{3,}""")
 
 /** Entities catalogues send, other than `&amp;`, which [decodeHtmlEntities] must replace last. */
 private val NAMED_ENTITIES =
-    listOf(
+    [
         "&lt;" to "<",
         "&gt;" to ">",
         "&quot;" to "\"",
         "&#39;" to "'",
         "&apos;" to "'",
         "&nbsp;" to " ",
-    )
+    ]
 
 /**
  * Named character references catalogues actually send, decoded once.

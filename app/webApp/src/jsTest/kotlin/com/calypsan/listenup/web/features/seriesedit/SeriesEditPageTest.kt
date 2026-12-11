@@ -87,8 +87,8 @@ internal fun editingSeries(
 
 private fun page(
     state: SeriesEditUiState,
-    mergeCandidates: List<SeriesCandidate> = emptyList(),
-    mergeHistory: MergeHistoryState = MergeHistoryState.Ready(emptyList()),
+    mergeCandidates: List<SeriesCandidate> = [],
+    mergeHistory: MergeHistoryState = MergeHistoryState.Ready([]),
     onEvent: (SeriesEditUiEvent) -> Unit = {},
     onMergeQuery: (String) -> Unit = {},
 ): HTMLElement {
@@ -188,10 +188,10 @@ class SeriesEditPageTest :
             awaitFrame()
 
             seen shouldContainExactly
-                listOf(
+                [
                     SeriesEditUiEvent.NameChanged("one"),
                     SeriesEditUiEvent.DescriptionChanged("two"),
-                )
+                ]
         }
 
         test("Save is disabled until something changes") {
@@ -216,7 +216,7 @@ class SeriesEditPageTest :
             saveButton(host).click()
             awaitFrame()
 
-            seen shouldContainExactly listOf(SeriesEditUiEvent.SaveClicked)
+            seen shouldContainExactly [SeriesEditUiEvent.SaveClicked]
         }
 
         // ⛔ A <button> with no type inside a <form> defaults to SUBMIT. If Cancel ever loses its
@@ -228,7 +228,7 @@ class SeriesEditPageTest :
             button(host, "Cancel").shouldNotBeNull().click()
             awaitFrame()
 
-            seen shouldContainExactly listOf(SeriesEditUiEvent.CancelClicked)
+            seen shouldContainExactly [SeriesEditUiEvent.CancelClicked]
         }
 
         test("an error is announced, and can be dismissed") {
@@ -245,7 +245,7 @@ class SeriesEditPageTest :
             (host.querySelector(".sed-err-x") as HTMLButtonElement).click()
             awaitFrame()
 
-            seen shouldContainExactly listOf(SeriesEditUiEvent.ErrorDismissed)
+            seen shouldContainExactly [SeriesEditUiEvent.ErrorDismissed]
         }
 
         // A missing subject used to fall through to an empty, editable form whose Save wrote blanks.
@@ -258,7 +258,7 @@ class SeriesEditPageTest :
             (host.querySelector(".edit-back") as HTMLButtonElement).click()
             awaitFrame()
 
-            seen shouldContainExactly listOf(SeriesEditUiEvent.CancelClicked)
+            seen shouldContainExactly [SeriesEditUiEvent.CancelClicked]
         }
 
         test("a page still loading draws nothing it does not know yet") {
@@ -299,7 +299,7 @@ class SeriesEditPageTest :
             button(host, "Keep the current cover").shouldNotBeNull().click()
             awaitFrame()
 
-            seen shouldContainExactly listOf(SeriesEditUiEvent.CoverRemoved)
+            seen shouldContainExactly [SeriesEditUiEvent.CoverRemoved]
         }
 
         test("an upload in flight cannot be started twice") {
@@ -324,7 +324,7 @@ class SeriesEditPageTest :
             button(host, "Merge into another series").shouldNotBeNull().click()
             awaitFrame()
 
-            seen shouldContainExactly listOf(SeriesEditUiEvent.MergeDialogOpened)
+            seen shouldContainExactly [SeriesEditUiEvent.MergeDialogOpened]
         }
 
         test("a merge in flight says so, and cannot be started twice") {
@@ -356,7 +356,7 @@ class SeriesEditPageTest :
             type(host, "sed-merge-query", "Mist")
             awaitFrame()
 
-            typed shouldContainExactly listOf("Mist")
+            typed shouldContainExactly ["Mist"]
         }
 
         // ⛔ A capped list that says nothing reads as a complete one, and "it isn't in the list" is
@@ -383,7 +383,7 @@ class SeriesEditPageTest :
             val host =
                 page(
                     editingSeries(mergeDialogVisible = true, mergeQuery = "Mist"),
-                    mergeCandidates = listOf(seriesCandidate()),
+                    mergeCandidates = [seriesCandidate()],
                     onEvent = { seen += it },
                 )
 
@@ -393,7 +393,7 @@ class SeriesEditPageTest :
             merge.click()
             awaitFrame()
 
-            seen shouldContainExactly emptyList()
+            seen shouldContainExactly []
         }
 
         test("selecting a series then confirming folds this one into it") {
@@ -401,7 +401,7 @@ class SeriesEditPageTest :
             val host =
                 page(
                     editingSeries(mergeDialogVisible = true, mergeQuery = "Mist"),
-                    mergeCandidates = listOf(seriesCandidate(id = "s-mistborn", displayName = "Mistborn")),
+                    mergeCandidates = [seriesCandidate(id = "s-mistborn", displayName = "Mistborn")],
                     onEvent = { seen += it },
                 )
 
@@ -415,12 +415,12 @@ class SeriesEditPageTest :
             // The selection is announced, not just tinted — colour alone is not a state.
             results(host).single().getAttribute("aria-pressed") shouldBe "true"
             dialogButton(host, "Merge").shouldNotBeNull().hasAttribute("disabled") shouldBe false
-            seen shouldContainExactly emptyList()
+            seen shouldContainExactly []
 
             dialogButton(host, "Merge").shouldNotBeNull().click()
             awaitFrame()
 
-            seen shouldContainExactly listOf(SeriesEditUiEvent.MergeInto(SeriesId("s-mistborn")))
+            seen shouldContainExactly [SeriesEditUiEvent.MergeInto(SeriesId("s-mistborn"))]
         }
 
         test("selecting one candidate deselects the other") {
@@ -428,10 +428,10 @@ class SeriesEditPageTest :
                 page(
                     editingSeries(mergeDialogVisible = true, mergeQuery = "S"),
                     mergeCandidates =
-                        listOf(
+                        [
                             seriesCandidate(id = "s1", displayName = "Mistborn"),
                             seriesCandidate(id = "s2", displayName = "Elantris"),
-                        ),
+                        ],
                 )
 
             results(host)[0].click()
@@ -439,11 +439,11 @@ class SeriesEditPageTest :
             results(host)[1].click()
             awaitFrame()
 
-            results(host).map { it.getAttribute("aria-pressed") } shouldContainExactly listOf("false", "true")
+            results(host).map { it.getAttribute("aria-pressed") } shouldContainExactly ["false", "true"]
             // ⛔ And the highlight, not only the announcement. Sabotage proved a page that tinted
             // every row passed on `aria-pressed` alone — the two halves of the signal are drawn by
             // two different expressions, so asserting one leaves the other free to be wrong.
-            results(host).map { it.classList.contains("on") } shouldContainExactly listOf(false, true)
+            results(host).map { it.classList.contains("on") } shouldContainExactly [false, true]
         }
 
         test("dismissing the picker merges nothing") {
@@ -451,7 +451,7 @@ class SeriesEditPageTest :
             val host =
                 page(
                     editingSeries(mergeDialogVisible = true, mergeQuery = "Mist"),
-                    mergeCandidates = listOf(seriesCandidate()),
+                    mergeCandidates = [seriesCandidate()],
                     onEvent = { seen += it },
                 )
 
@@ -460,7 +460,7 @@ class SeriesEditPageTest :
             dialogButton(host, "Cancel").shouldNotBeNull().click()
             awaitFrame()
 
-            seen shouldContainExactly listOf(SeriesEditUiEvent.MergeDialogDismissed)
+            seen shouldContainExactly [SeriesEditUiEvent.MergeDialogDismissed]
         }
         // ---- Merged into this (#1061)
 
@@ -468,7 +468,7 @@ class SeriesEditPageTest :
             val host =
                 page(
                     editingSeries(canCurateLibrary = false),
-                    mergeHistory = MergeHistoryState.Ready(listOf(mergeReceipt)),
+                    mergeHistory = MergeHistoryState.Ready([mergeReceipt]),
                 )
 
             host.querySelector(".sed-merge").shouldBeNull()
@@ -477,7 +477,7 @@ class SeriesEditPageTest :
         }
 
         test("the merges folded into this series are listed with who merged them") {
-            val host = page(editingSeries(), mergeHistory = MergeHistoryState.Ready(listOf(mergeReceipt)))
+            val host = page(editingSeries(), mergeHistory = MergeHistoryState.Ready([mergeReceipt]))
 
             host.querySelector(".mh-name")?.textContent shouldBe "Stormlite"
             host.querySelector(".mh-detail")?.textContent.orEmpty() shouldContain "Up to 4 books"
@@ -487,16 +487,16 @@ class SeriesEditPageTest :
         test("undo is confirmed first, and only the confirmation sends it") {
             val seen = mutableListOf<SeriesEditUiEvent>()
             val host =
-                page(editingSeries(), mergeHistory = MergeHistoryState.Ready(listOf(mergeReceipt)), onEvent = { seen += it })
+                page(editingSeries(), mergeHistory = MergeHistoryState.Ready([mergeReceipt]), onEvent = { seen += it })
 
             (host.querySelector(".mh-undo") as HTMLButtonElement).click()
             awaitFrame()
-            seen shouldContainExactly emptyList()
+            seen shouldContainExactly []
 
             dialogButton(host, "Undo merge").shouldNotBeNull().click()
             awaitFrame()
 
-            seen shouldContainExactly listOf(SeriesEditUiEvent.UndoMerge(MergeReceiptId("r1")))
+            seen shouldContainExactly [SeriesEditUiEvent.UndoMerge(MergeReceiptId("r1"))]
         }
 
         test("what an undo put back is said plainly, and stays said") {
@@ -505,7 +505,7 @@ class SeriesEditPageTest :
                     editingSeries(),
                     mergeHistory =
                         MergeHistoryState.Ready(
-                            receipts = emptyList(),
+                            receipts = [],
                             outcome = MergeUndoOutcome("Stormlite", booksRestored = 3, booksSkipped = 1, restoredAtTopLevel = false),
                         ),
                 )
@@ -528,7 +528,7 @@ class SeriesEditPageTest :
             (host.querySelector(".mh-retry") as HTMLButtonElement).click()
             awaitFrame()
 
-            seen shouldContainExactly listOf(SeriesEditUiEvent.RetryMergeHistory)
+            seen shouldContainExactly [SeriesEditUiEvent.RetryMergeHistory]
         }
     })
 

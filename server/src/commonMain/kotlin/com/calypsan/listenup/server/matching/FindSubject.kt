@@ -55,7 +55,7 @@ internal data class FindSubject(
                 if (identify) {
                     refs.filter { it.provider == provider.value }.map { FindKey(it.id, it.region) }
                 } else {
-                    emptyList()
+                    []
                 },
             asin = asin.takeIf { identify },
             isbn = isbn.takeIf { identify },

@@ -34,7 +34,7 @@ class BookDetailBoardTest :
             val root = render()
             // The board: 26 px on a desktop, 22 px on a phone, weight 800; the card panels keep their small heading.
             val large = if (window.innerWidth >= 640) "26px" else "22px"
-            listOf("Chapters", "About").forEach { name ->
+            ["Chapters", "About"].forEach { name ->
                 val heading = headingOf(root, name)
                 val style = window.getComputedStyle(heading)
                 style.fontSize shouldBe large

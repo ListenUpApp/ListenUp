@@ -48,12 +48,12 @@ class AccessFilteredReadsTest :
                         readFiltered(
                             db,
                             rawDriver,
-                            predicate = SqlFragment("revision > ? AND id != ?", listOf(0L, "decoy")),
-                            extraWhere = SqlFragment("SELECT ? UNION SELECT ?", listOf("a", "b")),
+                            predicate = SqlFragment("revision > ? AND id != ?", [0L, "decoy"]),
+                            extraWhere = SqlFragment("SELECT ? UNION SELECT ?", ["a", "b"]),
                             ascendingByRevision = true,
                             limit = 50,
                         )
-                    correct.map { it.id } shouldContainExactly listOf("a", "b")
+                    correct.map { it.id } shouldContainExactly ["a", "b"]
 
                     // CONTRAST: swap the predicate and access-subquery arg lists. If the helper bound
                     // in a different order this swap would be invisible; because the order is fixed,
@@ -62,12 +62,12 @@ class AccessFilteredReadsTest :
                         readFiltered(
                             db,
                             rawDriver,
-                            predicate = SqlFragment("revision > ? AND id != ?", listOf("a", "b")),
-                            extraWhere = SqlFragment("SELECT ? UNION SELECT ?", listOf(0L, "decoy")),
+                            predicate = SqlFragment("revision > ? AND id != ?", ["a", "b"]),
+                            extraWhere = SqlFragment("SELECT ? UNION SELECT ?", [0L, "decoy"]),
                             ascendingByRevision = true,
                             limit = 50,
                         )
-                    swapped.map { it.id } shouldNotBe listOf("a", "b")
+                    swapped.map { it.id } shouldNotBe ["a", "b"]
                 }
             }
         }
@@ -83,28 +83,28 @@ class AccessFilteredReadsTest :
 
                 runTest {
                     // Access subquery admits only the accessible id.
-                    val access = SqlFragment("SELECT ?", listOf("live-accessible"))
+                    val access = SqlFragment("SELECT ?", ["live-accessible"])
 
                     val gated =
                         readFiltered(
                             db,
                             rawDriver,
-                            predicate = SqlFragment("revision > ?", listOf(0L)),
+                            predicate = SqlFragment("revision > ?", [0L]),
                             extraWhere = access,
                             includeTombstones = false,
                         )
-                    gated.map { it.id } shouldContainExactly listOf("live-accessible")
+                    gated.map { it.id } shouldContainExactly ["live-accessible"]
 
                     val ungatedTombstones =
                         readFiltered(
                             db,
                             rawDriver,
-                            predicate = SqlFragment("revision > ?", listOf(0L)),
+                            predicate = SqlFragment("revision > ?", [0L]),
                             extraWhere = access,
                             includeTombstones = true,
                         )
                     ungatedTombstones.map { it.id } shouldContainExactlyInAnyOrder
-                        listOf("live-accessible", "tomb-inaccessible")
+                        ["live-accessible", "tomb-inaccessible"]
                 }
             }
         }
@@ -123,10 +123,10 @@ class AccessFilteredReadsTest :
                         readFiltered(
                             db,
                             rawDriver,
-                            predicate = SqlFragment("revision > ?", listOf(0L)),
+                            predicate = SqlFragment("revision > ?", [0L]),
                             extraWhere = null,
                         )
-                    all.map { it.id } shouldContainExactlyInAnyOrder listOf("a", "b", "gone")
+                    all.map { it.id } shouldContainExactlyInAnyOrder ["a", "b", "gone"]
                 }
             }
         }
@@ -145,20 +145,20 @@ class AccessFilteredReadsTest :
                         readFiltered(
                             db,
                             rawDriver,
-                            predicate = SqlFragment("revision > ?", listOf(0L)),
+                            predicate = SqlFragment("revision > ?", [0L]),
                             extraWhere = null,
                             ascendingByRevision = true,
                             limit = 2,
                         )
                     // The two lowest revisions, ascending.
-                    page.map { it.id } shouldContainExactly listOf("lo", "mid")
-                    page.map { it.revision } shouldContainExactly listOf(10L, 20L)
+                    page.map { it.id } shouldContainExactly ["lo", "mid"]
+                    page.map { it.revision } shouldContainExactly [10L, 20L]
                 }
             }
         }
 
         test("accessFilteredDigest matches the permanent-wire-contract SHA-256 format") {
-            val rows = listOf(IdRev("a", 1L), IdRev("b", 2L), IdRev("c", 3L))
+            val rows = [IdRev("a", 1L), IdRev("b", 2L), IdRev("c", 3L)]
 
             val digest = accessFilteredDigest(cursor = 42L, rows = rows)
 
@@ -175,7 +175,7 @@ class AccessFilteredReadsTest :
         }
 
         test("accessFilteredDigest of an empty slice is count 0, empty hash, cursor passed through") {
-            val digest = accessFilteredDigest(cursor = 7L, rows = emptyList())
+            val digest = accessFilteredDigest(cursor = 7L, rows = [])
 
             digest.count shouldBe 0
             digest.hash shouldBe ""
@@ -200,11 +200,11 @@ class AccessFilteredReadsTest :
                             predicate =
                                 SqlFragment(
                                     "revision > ? AND ? = ? AND ? = ? AND ? = ?",
-                                    listOf(0L, 7, 7, true, true, 2.5, 2.5),
+                                    [0L, 7, 7, true, true, 2.5, 2.5],
                                 ),
                             extraWhere = null,
                         )
-                    rows.map { it.id } shouldContainExactly listOf("a")
+                    rows.map { it.id } shouldContainExactly ["a"]
                 }
             }
         }
@@ -218,7 +218,7 @@ class AccessFilteredReadsTest :
                     rawDriver.selectIdRevAccessFiltered(
                         table = "afr_test",
                         // A Float matches no bind* binder — bindRaw's else branch errors.
-                        predicate = SqlFragment("revision > ?", listOf(1.5f)),
+                        predicate = SqlFragment("revision > ?", [1.5f]),
                         extraWhere = null,
                         ascendingByRevision = false,
                         limit = null,

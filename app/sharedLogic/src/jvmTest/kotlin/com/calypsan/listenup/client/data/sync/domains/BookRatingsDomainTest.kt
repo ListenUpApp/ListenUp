@@ -37,7 +37,7 @@ class BookRatingsDomainTest :
 
                     apply.tombstoneById("r1", deletedAt = 9L)
 
-                    db.bookRatingDao().observeForBook("b1").first() shouldBe emptyList()
+                    db.bookRatingDao().observeForBook("b1").first() shouldBe []
                 }
             } finally {
                 db.close()

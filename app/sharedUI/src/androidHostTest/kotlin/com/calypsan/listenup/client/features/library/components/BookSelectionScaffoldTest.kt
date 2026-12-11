@@ -71,11 +71,11 @@ class BookSelectionScaffoldTest {
                 },
             collectionRepository =
                 mock<CollectionRepository>(MockMode.autoUnit) {
-                    every { observeCollections() } returns flowOf(emptyList())
+                    every { observeCollections() } returns flowOf([])
                 },
             shelfRepository =
                 mock<ShelfRepository>(MockMode.autoUnit) {
-                    every { observeMyShelves(any()) } returns flowOf(emptyList())
+                    every { observeMyShelves(any()) } returns flowOf([])
                 },
             addBooksToShelfUseCase = mock(MockMode.autoUnit),
             addBooksToCollectionUseCase = mock(MockMode.autoUnit),
@@ -87,7 +87,7 @@ class BookSelectionScaffoldTest {
 
     private fun render(
         isAdmin: Boolean,
-        selection: List<String> = listOf("book-1", "book-2"),
+        selection: List<String> = ["book-1", "book-2"],
         onEditSelected: ((List<String>, () -> Unit) -> Unit)? = { _, _ -> },
     ): BookMultiSelectViewModel {
         val viewModel = multiSelect(isAdmin)
@@ -148,7 +148,7 @@ class BookSelectionScaffoldTest {
         var edited: List<String>? = null
         render(
             isAdmin = true,
-            selection = listOf("book-1", "book-2", "book-3"),
+            selection = ["book-1", "book-2", "book-3"],
             onEditSelected = { ids, _ -> edited = ids },
         )
 

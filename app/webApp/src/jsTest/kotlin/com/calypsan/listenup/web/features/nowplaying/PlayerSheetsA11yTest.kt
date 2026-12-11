@@ -140,7 +140,7 @@ class PlayerSheetsA11yTest :
         ): List<Double> = rgb(css(find(selector), property))
 
         Panel.entries.forEach { panel ->
-            listOf("390 sheet" to true, "1440 popover" to false).forEach { [where, isSheet] ->
+            ["390 sheet" to true, "1440 popover" to false].forEach { [where, isSheet] ->
                 test("targets: every control in $panel is at least 44px tall ($where)") {
                     val frame = if (isSheet) sheet(panel) else popover(panel)
                     frame.controls(panel).forEach { control ->
@@ -149,7 +149,7 @@ class PlayerSheetsA11yTest :
                         }
                     }
                     if (panel == Panel.Speed) {
-                        listOf("Slower by 0.05", "Faster by 0.05").forEach { label ->
+                        ["Slower by 0.05", "Faster by 0.05"].forEach { label ->
                             frame.rect(frame.find("button[aria-label='$label']")).width shouldBeGreaterThanOrEqual 44.0
                         }
                     }
@@ -185,17 +185,17 @@ class PlayerSheetsA11yTest :
             }
         }
 
-        listOf(false, true).forEach { dark ->
+        [false, true].forEach { dark ->
             val theme = if (dark) "dark" else "light"
 
             test("$theme: the panels' quiet ink reads at 4.5:1 on the panel") {
-                listOf(
+                [
                     Panel.Speed to ".speed-left",
                     Panel.Speed to ".panel-note",
                     Panel.SleepRunning to ".sleep-pauses",
                     Panel.Chapters to ".chap-row:not(.on) .chap-dur",
                     Panel.Chapters to ".chap-sum",
-                ).forEach { [panel, selector] ->
+                ].forEach { [panel, selector] ->
                     val frame = sheet(panel)
                     frame.dark(dark)
                     val ratio =

@@ -55,7 +55,7 @@ class CreateCollectionUseCaseTest :
                 val collectionRepo: CollectionRepository = mock()
                 val libraryRepo: LibraryRepository = mock()
                 val created = collection(name = "Staff Picks")
-                every { libraryRepo.observeAll() } returns flowOf(listOf(library("lib-1")))
+                every { libraryRepo.observeAll() } returns flowOf([library("lib-1")])
                 everySuspend { collectionRepo.create(any(), any()) } returns AppResult.Success(created)
                 val useCase = CreateCollectionUseCase(collectionRepo, libraryRepo)
 
@@ -85,7 +85,7 @@ class CreateCollectionUseCaseTest :
             runTest {
                 val collectionRepo: CollectionRepository = mock()
                 val libraryRepo: LibraryRepository = mock()
-                every { libraryRepo.observeAll() } returns flowOf(emptyList())
+                every { libraryRepo.observeAll() } returns flowOf([])
                 val useCase = CreateCollectionUseCase(collectionRepo, libraryRepo)
 
                 val result = useCase("Staff Picks")

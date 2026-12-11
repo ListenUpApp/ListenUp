@@ -92,10 +92,10 @@ class FieldReviewerTest :
             publisher.review.options.size shouldBe 2
             publisher.review.options[0]
                 .sources
-                .map { it.label } shouldBe listOf("Audible", "Hardcover")
+                .map { it.label } shouldBe ["Audible", "Hardcover"]
             publisher.review.options[1]
                 .sources
-                .map { it.label } shouldBe listOf("Audible")
+                .map { it.label } shouldBe ["Audible"]
         }
 
         test("option ids are stable across derivations and differ between values") {
@@ -130,8 +130,8 @@ class FieldReviewerTest :
         }
 
         test("people compare as an order-insensitive name set") {
-            val book = yourBook(authors = listOf("Andy Weir", "Ray Porter"))
-            review(book, options(AUDIBLE to core(authors = listOf("ray porter", "Andy Weir"))))
+            val book = yourBook(authors = ["Andy Weir", "Ray Porter"])
+            review(book, options(AUDIBLE to core(authors = ["ray porter", "Andy Weir"])))
                 .of(BookField.AUTHORS)!!
                 .review.state shouldBe FieldState.SAME
         }
@@ -165,10 +165,10 @@ class FieldReviewerTest :
             val book =
                 yourBook().copy(
                     series =
-                        listOf(
+                        [
                             com.calypsan.listenup.api.sync
                                 .BookSeriesPayload("s1", "Bobiverse", 1.0),
-                        ),
+                        ],
                 )
             val opts = { seq: String ->
                 ComposedOptions(
@@ -176,7 +176,7 @@ class FieldReviewerTest :
                     emptySet(),
                     emptyMap(),
                     series =
-                        mapOf(AUDIBLE to listOf(SeriesMeta(title = "bobiverse", sequence = seq))),
+                        mapOf(AUDIBLE to [SeriesMeta(title = "bobiverse", sequence = seq)]),
                 )
             }
             review(book, opts("1")).of(BookField.SERIES)!!.review.state shouldBe FieldState.SAME

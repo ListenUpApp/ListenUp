@@ -10,7 +10,7 @@ class ReconnectPolicyTest :
         test("reconnectDelay schedule: 1s, 2s, 4s, 8s, 16s, 32s, 60s, 60s") {
             val schedule = (0..7).map { reconnectDelayMillis(attempt = it) }
             schedule shouldContainExactly
-                listOf(
+                [
                     1_000L,
                     2_000L,
                     4_000L,
@@ -19,6 +19,6 @@ class ReconnectPolicyTest :
                     32_000L,
                     60_000L,
                     60_000L,
-                )
+                ]
         }
     })

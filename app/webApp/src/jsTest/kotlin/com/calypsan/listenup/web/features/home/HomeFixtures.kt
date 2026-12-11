@@ -48,7 +48,7 @@ internal fun continuing(
 
 /** A Home state that is loaded and quiet — nothing syncing, nothing scanning. */
 internal fun readyHome(
-    myShelves: List<Shelf> = emptyList(),
+    myShelves: List<Shelf> = [],
     isSyncing: Boolean = false,
     isBuildingInitialLibrary: Boolean = false,
     isLibraryArriving: Boolean = isBuildingInitialLibrary,
@@ -58,7 +58,7 @@ internal fun readyHome(
     continueListeningError: AppError? = null,
     timeOfDay: TimeOfDay = TimeOfDay.Afternoon,
     firstName: String? = "Simon",
-    everythingInProgress: List<ContinueListeningItem> = emptyList(),
+    everythingInProgress: List<ContinueListeningItem> = [],
 ): HomeUiState.Ready =
     HomeUiState.Ready(
         myShelves = myShelves,
@@ -80,7 +80,7 @@ internal fun shelf(
     books: Int = 12,
     seconds: Long = 0L,
     isPrivate: Boolean = false,
-    covers: List<ShelfCover> = emptyList(),
+    covers: List<ShelfCover> = [],
 ): Shelf =
     Shelf(
         id = ShelfId("shelf-$name"),
@@ -106,14 +106,14 @@ internal fun weekStats(
     peakSeconds: Long = 3_600,
     currentStreakDays: Int = 5,
     longestStreakDays: Int = 14,
-    topGenres: List<GenreShare> = emptyList(),
+    topGenres: List<GenreShare> = [],
 ): HomeStatsUiState.Data =
     HomeStatsUiState.Data(
         totalSecondsThisWeek = todaySeconds + peakSeconds,
         currentStreakDays = currentStreakDays,
         longestStreakDays = longestStreakDays,
         dailyBuckets =
-            listOf(DayBucket(0, todaySeconds), DayBucket(1, peakSeconds)) +
+            [DayBucket(0, todaySeconds), DayBucket(1, peakSeconds)] +
                 (2..6).map { DayBucket(it, 0) },
         topGenres = topGenres,
     )
@@ -159,7 +159,7 @@ internal fun nextBook(
 /** The just-finished kind: "The Way of Kings", 45h 30m, finished an hour before [BOARD_NOW]. */
 internal fun finishedSlot(
     next: NextInSeries? = nextBook(),
-    names: List<String> = listOf("Maya", "Tom"),
+    names: List<String> = ["Maya", "Tom"],
     more: Int = 0,
     startedAtMs: Long? = BOARD_NOW - 34 * DAY_MS,
 ): HomeSlot.JustFinished =

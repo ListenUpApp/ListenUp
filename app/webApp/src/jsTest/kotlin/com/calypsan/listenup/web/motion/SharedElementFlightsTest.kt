@@ -25,7 +25,7 @@ private val STORMLIGHT =
     contractBook("b1", "The Way of Kings").let { first ->
         SeriesWithBooks(
             series = Series(id = SeriesId("s-stormlight"), name = "The Stormlight Archive"),
-            books = listOf(first),
+            books = [first],
             bookSequences = mapOf(first.id.value to null),
         )
     }
@@ -48,7 +48,7 @@ class SharedElementFlightsTest :
             mounts.mount {
                 WebAppSurface {
                     SeriesListPage(
-                        state = contractLibrary(series = listOf(STORMLIGHT)),
+                        state = contractLibrary(series = [STORMLIGHT]),
                         onEvent = {},
                         onOpenSeries = {},
                         onSelectFacet = {},
@@ -67,7 +67,7 @@ class SharedElementFlightsTest :
             mounts.mount {
                 WebAppSurface {
                     testContributorsPage(
-                        state = listOf(contributor("c-king", "Stephen King")),
+                        state = [contributor("c-king", "Stephen King")],
                         role = ContributorRole.AUTHOR,
                     )
                 }

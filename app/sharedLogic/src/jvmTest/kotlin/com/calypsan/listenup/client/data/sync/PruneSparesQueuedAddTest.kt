@@ -27,28 +27,28 @@ class PruneSparesQueuedAddTest :
         test("pruneTo spares a revision-0 book tag while the domain has a queued op") {
             withBookTags(queued = true) { handler, db ->
                 handler.pruneTo(setOf("wire-acked"), NOW)
-                db.bookTagDao().liveIds() shouldContainExactlyInAnyOrder listOf("wire-acked", "minted")
+                db.bookTagDao().liveIds() shouldContainExactlyInAnyOrder ["wire-acked", "minted"]
             }
         }
 
         test("pruneTo tombstones a revision-0 book tag once no op is queued") {
             withBookTags(queued = false) { handler, db ->
                 handler.pruneTo(setOf("wire-acked"), NOW)
-                db.bookTagDao().liveIds() shouldContainExactlyInAnyOrder listOf("wire-acked")
+                db.bookTagDao().liveIds() shouldContainExactlyInAnyOrder ["wire-acked"]
             }
         }
 
         test("pruneTo still tombstones an acknowledged book tag the server dropped, even with an op queued") {
             withBookTags(queued = true) { handler, db ->
                 handler.pruneTo(setOf("minted"), NOW)
-                db.bookTagDao().liveIds() shouldContainExactlyInAnyOrder listOf("minted")
+                db.bookTagDao().liveIds() shouldContainExactlyInAnyOrder ["minted"]
             }
         }
 
         test("pruneWithin spares a revision-0 book tag while the domain has a queued op") {
             withBookTags(queued = true) { handler, db ->
                 handler.pruneWithin(setOf("wire-acked", "minted"), setOf("wire-acked"), NOW)
-                db.bookTagDao().liveIds() shouldContainExactlyInAnyOrder listOf("wire-acked", "minted")
+                db.bookTagDao().liveIds() shouldContainExactlyInAnyOrder ["wire-acked", "minted"]
             }
         }
 
@@ -63,7 +63,7 @@ class PruneSparesQueuedAddTest :
                             .toHandler(RoomTransactionRunner(db), ClientSyncDomainRegistry(), hasQueuedOpIn = { true })
                             as AccessFilteredSyncHandler
                     handler.pruneTo(setOf("wire-acked"), NOW)
-                    db.collectionBookDao().liveSyncIds() shouldContainExactlyInAnyOrder listOf("wire-acked", "minted")
+                    db.collectionBookDao().liveSyncIds() shouldContainExactlyInAnyOrder ["wire-acked", "minted"]
                 } finally {
                     db.close()
                 }

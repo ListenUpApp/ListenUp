@@ -102,7 +102,7 @@ class SeeAllSearchViewModelTest :
             runTest {
                 val fixture = createFixture()
                 everySuspend { fixture.searchRepository.search(any(), any(), any(), any(), any()) } returns
-                    searchResult(emptyList())
+                    searchResult([])
                 val viewModel = fixture.build()
                 keepStateHot(viewModel)
 
@@ -114,7 +114,7 @@ class SeeAllSearchViewModelTest :
                 verifySuspend {
                     fixture.searchRepository.search(
                         query = atFloor,
-                        types = listOf(SearchHitType.BOOK),
+                        types = [SearchHitType.BOOK],
                         genres = null,
                         genrePath = null,
                         limit = 100,
@@ -142,7 +142,7 @@ class SeeAllSearchViewModelTest :
                 verifySuspend {
                     fixture.searchRepository.search(
                         query = "dragon",
-                        types = listOf(SearchHitType.BOOK),
+                        types = [SearchHitType.BOOK],
                         genres = null,
                         genrePath = null,
                         limit = 100,
@@ -154,7 +154,7 @@ class SeeAllSearchViewModelTest :
         test("load filters out hits whose type does not match the request") {
             runTest {
                 val fixture = createFixture()
-                val mixed = listOf(seriesHit("s-1"), bookHit("b-1"), seriesHit("s-2"))
+                val mixed = [seriesHit("s-1"), bookHit("b-1"), seriesHit("s-2")]
                 everySuspend { fixture.searchRepository.search(any(), any(), any(), any(), any()) } returns
                     searchResult(mixed)
                 val viewModel = fixture.build()
@@ -164,7 +164,7 @@ class SeeAllSearchViewModelTest :
                 advanceUntilIdle()
 
                 val state = viewModel.state.value.shouldBeInstanceOf<SeeAllSearchUiState.Results>()
-                state.hits.map { it.id } shouldBe listOf("s-1", "s-2")
+                state.hits.map { it.id } shouldBe ["s-1", "s-2"]
             }
         }
 
@@ -175,7 +175,7 @@ class SeeAllSearchViewModelTest :
                 everySuspend {
                     fixture.searchRepository.search(any(), any(), any(), any(), any())
                 } calls {
-                    if (reachable) searchResult(listOf(bookHit("b1"))) else error("offline")
+                    if (reachable) searchResult([bookHit("b1")]) else error("offline")
                 }
                 val viewModel = fixture.build()
                 keepStateHot(viewModel)
@@ -190,7 +190,7 @@ class SeeAllSearchViewModelTest :
                 viewModel.state.value
                     .shouldBeInstanceOf<SeeAllSearchUiState.Results>()
                     .hits
-                    .map { it.id } shouldBe listOf("b1")
+                    .map { it.id } shouldBe ["b1"]
             }
         }
 

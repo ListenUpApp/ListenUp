@@ -11,8 +11,8 @@ import io.kotest.matchers.string.shouldContain
 internal fun editing(
     bookCount: Int = 40,
     requestedCount: Int = bookCount,
-    edits: List<BulkEdit> = emptyList(),
-    preview: List<BulkEditPreviewRow> = emptyList(),
+    edits: List<BulkEdit> = [],
+    preview: List<BulkEditPreviewRow> = [],
     changedBookCount: Int = 0,
     isApplying: Boolean = false,
     sharedPublisher: String? = null,
@@ -73,8 +73,8 @@ class BulkEditConsequenceTest :
             val state =
                 editing(
                     bookCount = 40,
-                    edits = listOf(publisher()),
-                    preview = listOf(BulkEditPreviewRow(publisher(), affectedCount = 12)),
+                    edits = [publisher()],
+                    preview = [BulkEditPreviewRow(publisher(), affectedCount = 12)],
                 )
 
             val consequence = state.consequenceOf<BulkEdit.SetPublisher>("Tor")
@@ -86,8 +86,8 @@ class BulkEditConsequenceTest :
             val state =
                 editing(
                     bookCount = 1,
-                    edits = listOf(publisher()),
-                    preview = listOf(BulkEditPreviewRow(publisher(), affectedCount = 1)),
+                    edits = [publisher()],
+                    preview = [BulkEditPreviewRow(publisher(), affectedCount = 1)],
                 )
 
             state.consequenceOf<BulkEdit.SetPublisher>(null).text shouldBe "Written to this book."
@@ -97,8 +97,8 @@ class BulkEditConsequenceTest :
             val state =
                 editing(
                     bookCount = 40,
-                    edits = listOf(publisher()),
-                    preview = listOf(BulkEditPreviewRow(publisher(), affectedCount = 1)),
+                    edits = [publisher()],
+                    preview = [BulkEditPreviewRow(publisher(), affectedCount = 1)],
                 )
 
             state.consequenceOf<BulkEdit.SetPublisher>(null).text shouldBe "Written to 1 of 40 books."
@@ -110,8 +110,8 @@ class BulkEditConsequenceTest :
             val state =
                 editing(
                     bookCount = 40,
-                    edits = listOf(publisher()),
-                    preview = listOf(BulkEditPreviewRow(publisher(), affectedCount = 0)),
+                    edits = [publisher()],
+                    preview = [BulkEditPreviewRow(publisher(), affectedCount = 0)],
                 )
 
             val consequence = state.consequenceOf<BulkEdit.SetPublisher>("Tor")
@@ -126,8 +126,8 @@ class BulkEditConsequenceTest :
                 editing(
                     bookCount = 40,
                     sharedPublisher = "Tor",
-                    edits = listOf(publisher("Gollancz")),
-                    preview = listOf(BulkEditPreviewRow(publisher("Gollancz"), affectedCount = 40)),
+                    edits = [publisher("Gollancz")],
+                    preview = [BulkEditPreviewRow(publisher("Gollancz"), affectedCount = 40)],
                 )
 
             state.consequenceOf<BulkEdit.SetPublisher>("Tor").text shouldContain "Written to"
@@ -137,8 +137,8 @@ class BulkEditConsequenceTest :
             val state =
                 editing(
                     bookCount = 40,
-                    edits = listOf(publisher()),
-                    preview = listOf(BulkEditPreviewRow(publisher(), affectedCount = 12)),
+                    edits = [publisher()],
+                    preview = [BulkEditPreviewRow(publisher(), affectedCount = 12)],
                 )
 
             // The language field is untouched even though the publisher is armed.
@@ -169,17 +169,17 @@ class BulkEditConsequenceTest :
         // ⛔ "Fantasy, Grimdark, Space Opera already say…" is not a sentence, and half a sentence in
         // a destructive preview is worse than none.
         test("a collection instruction has no value to name, so it says nothing") {
-            leftAloneNote(BulkEdit.AddTags(listOf("Grimdark")), affectedCount = 12, bookCount = 40).shouldBeNull()
+            leftAloneNote(BulkEdit.AddTags(["Grimdark"]), affectedCount = 12, bookCount = 40).shouldBeNull()
         }
 
         test("every instruction can name itself") {
-            listOf(
+            [
                 BulkEdit.SetPublisher("Tor") to "Publisher",
                 BulkEdit.SetPublishYear(2010) to "Publication year",
                 BulkEdit.SetLanguage("en") to "Language",
-                BulkEdit.AddTags(listOf("Grimdark")) to "Add tags",
-                BulkEdit.AddMoods(listOf("Sweeping")) to "Add moods",
-            ).forEach { [edit, label] -> labelOf(edit) shouldBe label }
+                BulkEdit.AddTags(["Grimdark"]) to "Add tags",
+                BulkEdit.AddMoods(["Sweeping"]) to "Add moods",
+            ].forEach { [edit, label] -> labelOf(edit) shouldBe label }
         }
 
         test("the proportion bar is the count as a fraction, and never divides by nothing") {

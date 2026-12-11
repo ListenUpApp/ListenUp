@@ -221,7 +221,7 @@ private fun rememberStageActions(
             editor.nudge(direction, large = false)
             true
         }
-    return listOf(
+    return [
         CustomAccessibilityAction(showTop, nudge(NudgeDirection.Up)),
         CustomAccessibilityAction(showBottom, nudge(NudgeDirection.Down)),
         CustomAccessibilityAction(showLeft, nudge(NudgeDirection.Left)),
@@ -238,5 +238,5 @@ private fun rememberStageActions(
             editor.reset()
             true
         },
-    )
+    ]
 }

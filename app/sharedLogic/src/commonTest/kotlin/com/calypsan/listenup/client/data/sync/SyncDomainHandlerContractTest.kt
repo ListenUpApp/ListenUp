@@ -27,7 +27,7 @@ class SyncDomainHandlerContractTest :
                             isTombstone: Boolean,
                         ): AppResult<Unit> = AppResult.Success(Unit)
 
-                        override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = emptyList()
+                        override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = []
                     }
 
                 val event =
@@ -63,7 +63,7 @@ class SyncDomainHandlerContractTest :
                             return AppResult.Success(Unit)
                         }
 
-                        override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = emptyList()
+                        override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = []
                     }
 
                 val tombstone = Tag(id = "t1", name = "alpha", slug = "alpha", revision = 5L, updatedAt = 100L, deletedAt = 100L)

@@ -266,7 +266,7 @@ class SpeedPickerTest :
                     button.getBoundingClientRect().height shouldBeGreaterThanOrEqual 44.0
                 }
             }
-            listOf("Slower by 0.05", "Faster by 0.05").forEach { label ->
+            ["Slower by 0.05", "Faster by 0.05"].forEach { label ->
                 val step = host.querySelector("button[aria-label='$label']") as HTMLElement
                 step.getBoundingClientRect().width shouldBeGreaterThanOrEqual 44.0
             }

@@ -25,41 +25,41 @@ class SeedRunnerTest :
             val log = mutableListOf<String>()
             val runner =
                 SeedRunner(
-                    listOf(
+                    [
                         FakeSeeder("b", order = 20, seeded = false, log = log),
                         FakeSeeder("a", order = 10, seeded = false, log = log),
-                    ),
+                    ],
                 )
 
             runTest { runner.run() }
 
-            log shouldContainExactly listOf("a", "b")
+            log shouldContainExactly ["a", "b"]
         }
 
         test("skips a seeder whose domain is already populated") {
             val log = mutableListOf<String>()
             val runner =
                 SeedRunner(
-                    listOf(
+                    [
                         FakeSeeder("fresh", order = 10, seeded = false, log = log),
                         FakeSeeder("populated", order = 20, seeded = true, log = log),
-                    ),
+                    ],
                 )
 
             runTest { runner.run() }
 
-            log shouldContainExactly listOf("fresh")
+            log shouldContainExactly ["fresh"]
         }
 
         test("running twice is a no-op the second time") {
             val log = mutableListOf<String>()
-            val runner = SeedRunner(listOf(FakeSeeder("x", order = 10, seeded = false, log = log)))
+            val runner = SeedRunner([FakeSeeder("x", order = 10, seeded = false, log = log)])
 
             runTest {
                 runner.run()
                 runner.run()
             }
 
-            log shouldContainExactly listOf("x")
+            log shouldContainExactly ["x"]
         }
     })

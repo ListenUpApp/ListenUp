@@ -86,7 +86,7 @@ internal class InboxRepositoryImpl(
         if (error is CollectionError.ReleaseIncomplete) {
             requested.filterNot { it in error.failedBookIds }
         } else {
-            emptyList()
+            []
         }
 
     /**

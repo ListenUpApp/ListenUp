@@ -53,13 +53,13 @@ data class ContributorSyncPayload(
      * Defaults to `emptyList()` so payloads serialized before Books-C2 decode cleanly.
      */
     @SerialName("aliases")
-    val aliases: List<String> = emptyList(),
+    val aliases: List<String> = [],
     /**
      * The person at each metadata catalogue (matching redesign PR 4). The `audible` ref mirrors [asin], which
      * stays for older clients. Clients don't store refs: Find, Review and Apply resolve them on the server.
      */
     @SerialName("externalRefs")
-    val externalRefs: List<ExternalRef> = emptyList(),
+    val externalRefs: List<ExternalRef> = [],
     /** Who or what wrote each tracked field: a hand edit is `USER` and is protected from a match by default. */
     @SerialName("fieldProvenance")
     @Serializable(with = ContributorFieldProvenanceMapSerializer::class)

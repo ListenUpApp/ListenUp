@@ -40,7 +40,7 @@ class SocialModuleVerifyTest :
         test("socialModule wires up against its declared external dependencies") {
             socialModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         UserDao::class,
                         ActivityDao::class,
                         BookDao::class,
@@ -52,7 +52,7 @@ class SocialModuleVerifyTest :
                         PlaybackPositionRepository::class,
                         ApiClientFactory::class,
                         ServerConfig::class,
-                    ) + RPC_CHANNEL_INLINE_ARGUMENTS,
+                    ] + RPC_CHANNEL_INLINE_ARGUMENTS,
             )
         }
     })

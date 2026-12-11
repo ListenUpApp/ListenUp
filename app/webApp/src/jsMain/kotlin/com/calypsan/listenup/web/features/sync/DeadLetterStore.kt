@@ -52,7 +52,7 @@ fun graphDeadLetters(koin: Koin): OpenDeadLetters =
             failed =
                 viewModel.state
                     .map { it.failedOperations }
-                    .stateIn(scope, SharingStarted.Eagerly, emptyList()),
+                    .stateIn(scope, SharingStarted.Eagerly, []),
             onRetry = { id -> viewModel.onEvent(SyncIndicatorUiEvent.RetryOperation(id)) },
             onDismiss = { id -> viewModel.onEvent(SyncIndicatorUiEvent.DismissOperation(id)) },
             onRetryAll = { viewModel.onEvent(SyncIndicatorUiEvent.RetryAll) },

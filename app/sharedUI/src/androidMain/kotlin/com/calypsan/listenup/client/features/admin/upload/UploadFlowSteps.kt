@@ -21,7 +21,7 @@ import org.jetbrains.compose.resources.stringResource
  */
 @Composable
 internal fun uploadFlowSteps(): List<FlowStep> =
-    listOf(
+    [
         FlowStep(
             icon = ListenUpIcons.FolderOpen,
             title = stringResource(Res.string.admin_upload_books_step_choose),
@@ -42,7 +42,7 @@ internal fun uploadFlowSteps(): List<FlowStep> =
             title = stringResource(Res.string.admin_upload_books_step_listen),
             subtitle = stringResource(Res.string.admin_upload_books_step_listen_sub),
         ),
-    )
+    ]
 
 /**
  * Where [this] state sits in [uploadFlowSteps]. A failed session sits on the transfer, where it

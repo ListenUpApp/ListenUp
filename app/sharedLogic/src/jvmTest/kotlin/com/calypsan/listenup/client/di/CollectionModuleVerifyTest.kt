@@ -35,7 +35,7 @@ class CollectionModuleVerifyTest :
         test("collectionModule wires up against its declared external dependencies") {
             collectionModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         CollectionDao::class,
                         CollectionBookDao::class,
                         CollectionShareDao::class,
@@ -46,7 +46,7 @@ class CollectionModuleVerifyTest :
                         UserRepository::class,
                         TransactionRunner::class,
                         com.calypsan.listenup.client.data.remote.RpcAuthRecovery::class,
-                    ) + RPC_CHANNEL_INLINE_ARGUMENTS,
+                    ] + RPC_CHANNEL_INLINE_ARGUMENTS,
             )
         }
     })

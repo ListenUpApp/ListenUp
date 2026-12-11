@@ -18,34 +18,34 @@ internal data class SectionPresence(
 )
 
 private val notStartedOrder =
-    listOf(
+    [
         BookDetailSection.About,
         BookDetailSection.Ratings,
         BookDetailSection.Hardcover,
         BookDetailSection.Readers,
         BookDetailSection.Chapters,
         BookDetailSection.Details,
-    )
+    ]
 
 private val inProgressOrder =
-    listOf(
+    [
         BookDetailSection.Chapters,
         BookDetailSection.About,
         BookDetailSection.Readers,
         BookDetailSection.Ratings,
         BookDetailSection.Hardcover,
         BookDetailSection.Details,
-    )
+    ]
 
 private val finishedOrder =
-    listOf(
+    [
         BookDetailSection.Ratings,
         BookDetailSection.Hardcover,
         BookDetailSection.Readers,
         BookDetailSection.Chapters,
         BookDetailSection.About,
         BookDetailSection.Details,
-    )
+    ]
 
 /**
  * The sections below the action unit, in the order [stage] puts them, minus those [presence] knows are

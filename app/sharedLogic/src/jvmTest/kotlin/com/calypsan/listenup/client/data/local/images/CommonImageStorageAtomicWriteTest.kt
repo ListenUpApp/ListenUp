@@ -73,7 +73,7 @@ class CommonImageStorageAtomicWriteTest :
             repeat(200) {
                 val results =
                     coroutineScope {
-                        listOf(first, second)
+                        [first, second]
                             .map { payload -> async(Dispatchers.Default) { storage.saveCover(book, payload) } }
                             .awaitAll()
                     }
@@ -83,7 +83,7 @@ class CommonImageStorageAtomicWriteTest :
                 (onDisk.contentEquals(first) || onDisk.contentEquals(second)) shouldBe true
             }
             SystemFileSystem.list(Path(filesDir.toString(), "covers")).map { it.name } shouldContainExactly
-                listOf("book-1.jpg")
+                ["book-1.jpg"]
         }
 
         test("saving a cover leaves nothing but the cover behind") {
@@ -94,6 +94,6 @@ class CommonImageStorageAtomicWriteTest :
             storage.saveCover(book, newCover)
 
             SystemFileSystem.list(Path(filesDir.toString(), "covers")).map { it.name } shouldContainExactly
-                listOf("book-1.jpg")
+                ["book-1.jpg"]
         }
     })

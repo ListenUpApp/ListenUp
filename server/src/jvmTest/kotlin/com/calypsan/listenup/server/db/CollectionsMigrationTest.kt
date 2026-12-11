@@ -15,7 +15,7 @@ class CollectionsMigrationTest :
                 runBlocking {
                     withContext(Dispatchers.IO) {
                         // Verify each table exists by querying its row count (0 is fine).
-                        for (table in listOf("collections", "collection_books", "collection_grants")) {
+                        for (table in ["collections", "collection_books", "collection_grants"]) {
                             val count =
                                 driver
                                     .executeQuery(

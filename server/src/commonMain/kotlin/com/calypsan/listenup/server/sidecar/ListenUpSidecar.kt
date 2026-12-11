@@ -36,7 +36,7 @@ data class ListenUpSidecar(
     /** Only present when the book's chapter source is USER — see [SidecarChapters]. */
     @SerialName("chapters") val chapters: SidecarChapters? = null,
     /** Opaque stubs reserved for the Story World reading-orders artifact (#962). */
-    @SerialName("readingOrders") val readingOrders: List<JsonObject> = emptyList(),
+    @SerialName("readingOrders") val readingOrders: List<JsonObject> = [],
 )
 
 /**
@@ -69,10 +69,10 @@ data class SidecarCuratedMetadata(
     @SerialName("title") val title: String? = null,
     @SerialName("subtitle") val subtitle: String? = null,
     @SerialName("description") val description: String? = null,
-    @SerialName("contributors") val contributors: List<SidecarContributor> = emptyList(),
-    @SerialName("series") val series: List<SidecarSeriesEntry> = emptyList(),
-    @SerialName("genres") val genres: List<String> = emptyList(),
-    @SerialName("tags") val tags: List<String> = emptyList(),
+    @SerialName("contributors") val contributors: List<SidecarContributor> = [],
+    @SerialName("series") val series: List<SidecarSeriesEntry> = [],
+    @SerialName("genres") val genres: List<String> = [],
+    @SerialName("tags") val tags: List<String> = [],
 )
 
 /** One contributor credit — mirrors [com.calypsan.listenup.api.sync.BookContributorPayload]'s name+role. */

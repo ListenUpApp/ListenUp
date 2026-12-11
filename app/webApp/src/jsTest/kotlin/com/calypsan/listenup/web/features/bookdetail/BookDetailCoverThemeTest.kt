@@ -82,7 +82,7 @@ class BookDetailCoverThemeTest :
             head.classList.contains("cover-themed") shouldBe false
         }
 
-        listOf(false, true).forEach { dark ->
+        [false, true].forEach { dark ->
             test("${if (dark) "dark" else "light"}, with the real sheet: the label on Resume and the ink on the wash read at 4.5:1") {
                 val frame =
                     frames.mount(width = 1280, height = 900) {
@@ -144,7 +144,7 @@ class BookDetailCoverThemeTest :
             val source = HashedThemes(knownHash = null)
             val head = page(source, BookDetailUiState.Loading)
             awaitFrame()
-            source.observed shouldBe emptyList()
+            source.observed shouldBe []
             head.classList.contains("cover-themed") shouldBe false
         }
 
@@ -152,7 +152,7 @@ class BookDetailCoverThemeTest :
             val source = HashedThemes(knownHash = null)
             val head = page(source, ready.copy(book = ready.book.copy(coverHash = null)))
             awaitFrame()
-            source.observed shouldBe emptyList()
+            source.observed shouldBe []
             head.classList.contains("cover-themed") shouldBe false
         }
 
@@ -160,7 +160,7 @@ class BookDetailCoverThemeTest :
             val source = HashedThemes(knownHash = null)
             page(source, ready.copy(book = ready.book.copy(coverHash = "h1")))
             awaitFrame()
-            source.observed shouldBe listOf("h1")
+            source.observed shouldBe ["h1"]
         }
 
         test("a revisit paints in its first frame, even while the book is still loading, with no fetch and no fade") {
@@ -170,7 +170,7 @@ class BookDetailCoverThemeTest :
             val head = page(source, BookDetailUiState.Loading)
             head.classList.contains("cover-themed") shouldBe true
             head.classList.contains("cover-fade") shouldBe false
-            source.observed shouldBe emptyList()
+            source.observed shouldBe []
         }
 
         test("the crossfade lives only under prefers-reduced-motion: no-preference") {

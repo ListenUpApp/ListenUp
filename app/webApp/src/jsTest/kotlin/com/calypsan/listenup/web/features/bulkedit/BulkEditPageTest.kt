@@ -53,8 +53,8 @@ private fun page(
     state: BulkEditUiState,
     actions: BulkEditActions = noActions(),
     notice: String? = null,
-    contributorMatches: List<ContributorSearchResult> = emptyList(),
-    seriesMatches: List<SeriesSearchResult> = emptyList(),
+    contributorMatches: List<ContributorSearchResult> = [],
+    seriesMatches: List<SeriesSearchResult> = [],
 ): HTMLElement {
     val host = document.createElement("div") as HTMLElement
     document.body!!.appendChild(host)
@@ -64,9 +64,9 @@ private fun page(
             state = state,
             catalog =
                 BulkEditCatalog(
-                    genres = emptyList(),
-                    tags = emptyList(),
-                    moods = emptyList(),
+                    genres = [],
+                    tags = [],
+                    moods = [],
                     seriesMatches = seriesMatches,
                     contributorMatches = contributorMatches,
                 ),
@@ -113,15 +113,15 @@ private fun search(
 }
 
 /** One credit only, so a second role can be added on top of it. */
-private fun onlyAuthorCredit() = BulkEdit.AddContributors(listOf(BookContributorInput(name = "Neil Gaiman", role = "author", position = 0)))
+private fun onlyAuthorCredit() = BulkEdit.AddContributors([BookContributorInput(name = "Neil Gaiman", role = "author", position = 0)])
 
 /** The same person credited twice — the case a name-only chip key collapses into one. */
 private fun bothRolesForOnePerson() =
     BulkEdit.AddContributors(
-        listOf(
+        [
             BookContributorInput(name = "Neil Gaiman", role = "author", position = 0),
             BookContributorInput(name = "Neil Gaiman", role = "narrator", position = 1),
-        ),
+        ],
     )
 
 private fun fieldRows(host: HTMLElement) = host.querySelectorAll(".bke-field").asList().filterIsInstance<HTMLElement>()
@@ -209,7 +209,7 @@ class BulkEditPageTest :
             field.dispatchEvent(Event("input", EventInit(bubbles = true)))
             awaitFrame()
 
-            typed shouldContainExactly listOf("Gollancz")
+            typed shouldContainExactly ["Gollancz"]
         }
 
         // ⛔ Armed and resting differ on more than one signal, because one signal can be missed.
@@ -217,8 +217,8 @@ class BulkEditPageTest :
             val armed =
                 page(
                     editing(
-                        edits = listOf(BulkEdit.SetPublisher("Tor")),
-                        preview = listOf(BulkEditPreviewRow(BulkEdit.SetPublisher("Tor"), affectedCount = 12)),
+                        edits = [BulkEdit.SetPublisher("Tor")],
+                        preview = [BulkEditPreviewRow(BulkEdit.SetPublisher("Tor"), affectedCount = 12)],
                     ),
                 )
 
@@ -232,7 +232,7 @@ class BulkEditPageTest :
             val cleared = mutableListOf<String>()
             val host =
                 page(
-                    editing(edits = listOf(BulkEdit.SetPublisher("Tor"))),
+                    editing(edits = [BulkEdit.SetPublisher("Tor")]),
                     actions = noActions(onPublisher = { cleared += it }),
                 )
 
@@ -240,7 +240,7 @@ class BulkEditPageTest :
             clear.click()
             awaitFrame()
 
-            cleared shouldContainExactly listOf("")
+            cleared shouldContainExactly [""]
             page(editing()).querySelector("button[aria-label=\"Clear Publisher\"]").shouldBeNull()
         }
 
@@ -248,14 +248,14 @@ class BulkEditPageTest :
             val years = mutableListOf<Int?>()
             val host =
                 page(
-                    editing(edits = listOf(BulkEdit.SetPublishYear(2010))),
+                    editing(edits = [BulkEdit.SetPublishYear(2010)]),
                     actions = noActions(onYear = { years += it }),
                 )
 
             (host.querySelector("button[aria-label=\"Clear Publication year\"]") as HTMLButtonElement).click()
             awaitFrame()
 
-            years shouldContainExactly listOf(null)
+            years shouldContainExactly [null]
         }
 
         // ⛔ Named rather than blank: an empty panel is indistinguishable from a broken one, and it
@@ -275,17 +275,17 @@ class BulkEditPageTest :
                     editing(
                         bookCount = 40,
                         preview =
-                            listOf(
+                            [
                                 BulkEditPreviewRow(BulkEdit.SetPublisher("Tor"), affectedCount = 12),
-                                BulkEditPreviewRow(BulkEdit.AddTags(listOf("Grimdark")), affectedCount = 40),
-                            ),
+                                BulkEditPreviewRow(BulkEdit.AddTags(["Grimdark"]), affectedCount = 40),
+                            ],
                     ),
                 )
 
             host.querySelectorAll(".bke-row-l").asList().map { it.textContent } shouldContainExactly
-                listOf("Publisher", "Add tags")
+                ["Publisher", "Add tags"]
             host.querySelectorAll(".bke-row-c").asList().map { it.textContent } shouldContainExactly
-                listOf("12 of 40 books change", "40 of 40 books change")
+                ["12 of 40 books change", "40 of 40 books change"]
         }
 
         test("a row names the books it leaves alone") {
@@ -293,7 +293,7 @@ class BulkEditPageTest :
                 page(
                     editing(
                         bookCount = 40,
-                        preview = listOf(BulkEditPreviewRow(BulkEdit.SetPublisher("Tor"), affectedCount = 12)),
+                        preview = [BulkEditPreviewRow(BulkEdit.SetPublisher("Tor"), affectedCount = 12)],
                     ),
                 )
 
@@ -306,7 +306,7 @@ class BulkEditPageTest :
                 page(
                     editing(
                         bookCount = 40,
-                        preview = listOf(BulkEditPreviewRow(BulkEdit.SetPublisher("Tor"), affectedCount = 0)),
+                        preview = [BulkEditPreviewRow(BulkEdit.SetPublisher("Tor"), affectedCount = 0)],
                     ),
                 )
 
@@ -322,7 +322,7 @@ class BulkEditPageTest :
                 page(
                     editing(
                         bookCount = 40,
-                        preview = listOf(BulkEditPreviewRow(BulkEdit.SetPublisher("Tor"), affectedCount = 10)),
+                        preview = [BulkEditPreviewRow(BulkEdit.SetPublisher("Tor"), affectedCount = 10)],
                     ),
                 )
 
@@ -395,22 +395,22 @@ class BulkEditPageTest :
                 page(
                     editing(),
                     seriesMatches =
-                        listOf(
+                        [
                             SeriesSearchResult(
                                 id = "s1",
                                 name = "Mistborn Era 1",
                                 bookCount = 4,
-                                parentPath = listOf("Cosmere", "Mistborn"),
+                                parentPath = ["Cosmere", "Mistborn"],
                             ),
                             SeriesSearchResult(id = "s2", name = "Dune", bookCount = 6),
-                        ),
+                        ],
                 )
 
             search(host, "bke-series", "e")
             awaitFrame()
 
             field(host, "bke-series").querySelectorAll(".rel-result-s").asList().map { it.textContent } shouldContainExactly
-                listOf("in Cosmere › Mistborn · 4 books", "6 books")
+                ["in Cosmere › Mistborn · 4 books", "6 books"]
         }
 
         test("a person the library does not have is credited in the chosen role") {
@@ -428,7 +428,7 @@ class BulkEditPageTest :
             awaitFrame()
             (field(host, "bke-contributors").querySelector(".rel-create") as HTMLElement).click()
 
-            credited.map { it.name to it.role } shouldContainExactly listOf("Wil Wheaton" to "narrator")
+            credited.map { it.name to it.role } shouldContainExactly ["Wil Wheaton" to "narrator"]
         }
 
         // ⛔ The case the name-and-role pair exists for, and the one a name-only dedupe silently
@@ -438,7 +438,7 @@ class BulkEditPageTest :
             var credited = emptyList<BookContributorInput>()
             val host =
                 page(
-                    editing(edits = listOf(onlyAuthorCredit())),
+                    editing(edits = [onlyAuthorCredit()]),
                     actions = noActions(onContributors = { credited = it }),
                 )
 
@@ -450,7 +450,7 @@ class BulkEditPageTest :
             (field(host, "bke-contributors").querySelector(".rel-create") as HTMLElement).click()
 
             credited.map { it.name to it.role } shouldContainExactly
-                listOf("Neil Gaiman" to "author", "Neil Gaiman" to "narrator")
+                ["Neil Gaiman" to "author", "Neil Gaiman" to "narrator"]
         }
 
         // ⛔ Deduped on name AND role. Typing a name already credited in this role must not add it
@@ -459,7 +459,7 @@ class BulkEditPageTest :
             var credited: List<BookContributorInput>? = null
             val host =
                 page(
-                    editing(edits = listOf(bothRolesForOnePerson())),
+                    editing(edits = [bothRolesForOnePerson()]),
                     actions = noActions(onContributors = { credited = it }),
                 )
 
@@ -478,7 +478,7 @@ class BulkEditPageTest :
                 page(
                     editing(),
                     actions = noActions(onContributors = { credited = it }),
-                    contributorMatches = listOf(searchResult("Rosamund Pike")),
+                    contributorMatches = [searchResult("Rosamund Pike")],
                 )
 
             val select = host.querySelector("#bke-role") as HTMLSelectElement
@@ -489,7 +489,7 @@ class BulkEditPageTest :
             (field(host, "bke-contributors").querySelector(".rel-result") as HTMLElement).click()
             awaitFrame()
 
-            credited.map { it.name to it.role } shouldContainExactly listOf("Rosamund Pike" to "narrator")
+            credited.map { it.name to it.role } shouldContainExactly ["Rosamund Pike" to "narrator"]
         }
 
         test("the picker offers every role a person can hold, not the two the lists show, and never UNKNOWN") {
@@ -506,7 +506,7 @@ class BulkEditPageTest :
                 page(
                     editing(),
                     actions = noActions(onContributors = { credited = it }),
-                    contributorMatches = listOf(searchResult("Stephen King")),
+                    contributorMatches = [searchResult("Stephen King")],
                 )
 
             search(host, "bke-contributors", "Stephen")
@@ -514,13 +514,13 @@ class BulkEditPageTest :
             (field(host, "bke-contributors").querySelector(".rel-result") as HTMLElement).click()
             awaitFrame()
 
-            credited.map { it.role } shouldContainExactly listOf("author")
+            credited.map { it.role } shouldContainExactly ["author"]
         }
 
         test("a credit chip names the role, so two people are told apart by more than name") {
             val host =
                 page(
-                    editing(edits = listOf(bothRolesForOnePerson())),
+                    editing(edits = [bothRolesForOnePerson()]),
                 )
 
             val chips = field(host, "bke-contributors").querySelectorAll(".rel-chip").asList()
@@ -529,7 +529,7 @@ class BulkEditPageTest :
                     .orEmpty()
                     .trim()
             } shouldContainExactly
-                listOf("Neil Gaiman · Author", "Neil Gaiman · Narrator")
+                ["Neil Gaiman · Author", "Neil Gaiman · Narrator"]
         }
 
         // ⛔ Keyed on name alone, removing either of these removed both — the same person credited
@@ -538,7 +538,7 @@ class BulkEditPageTest :
             var credited = emptyList<BookContributorInput>()
             val host =
                 page(
-                    editing(edits = listOf(bothRolesForOnePerson())),
+                    editing(edits = [bothRolesForOnePerson()]),
                     actions = noActions(onContributors = { credited = it }),
                 )
 
@@ -548,7 +548,7 @@ class BulkEditPageTest :
             ).click()
             awaitFrame()
 
-            credited.map { it.role } shouldContainExactly listOf("narrator")
+            credited.map { it.role } shouldContainExactly ["narrator"]
         }
 
         test("leaving reports it") {

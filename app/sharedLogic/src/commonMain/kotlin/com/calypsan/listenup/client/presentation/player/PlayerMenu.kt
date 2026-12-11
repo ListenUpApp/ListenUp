@@ -85,9 +85,9 @@ object PlayerMenus {
                 add(PlayerMenuItem.VolumeBoost(state.settings.boostDb))
                 if (includesShortcuts) add(PlayerMenuItem.KeyboardShortcuts)
             }
-        return listOf(
+        return [
             PlayerMenuGroup(places),
-            PlayerMenuGroup(listOf(PlayerMenuItem.CloseBook), isDestructive = true),
-        )
+            PlayerMenuGroup([PlayerMenuItem.CloseBook], isDestructive = true),
+        ]
     }
 }

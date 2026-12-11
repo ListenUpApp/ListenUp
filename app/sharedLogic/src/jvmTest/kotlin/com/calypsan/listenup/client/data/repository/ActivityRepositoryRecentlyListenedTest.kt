@@ -52,11 +52,11 @@ class ActivityRepositoryRecentlyListenedTest :
                 seedActivity(db, "a5", "u2", "b2", ActivityType.LISTENING_SESSION, at = 9_000)
 
                 repository.observeRecentlyListened("u1", limit = 10).first() shouldBe
-                    listOf(
+                    [
                         ProfileRecentBook(bookId = "b1", title = "Book b1", coverHash = "h1"),
                         ProfileRecentBook(bookId = "b3", title = "Book b3", coverHash = null),
                         ProfileRecentBook(bookId = "b2", title = "Book b2", coverHash = null),
-                    )
+                    ]
             }
         }
 
@@ -70,7 +70,7 @@ class ActivityRepositoryRecentlyListenedTest :
                 seedActivity(db, "a3", "u1", "b3", ActivityType.STREAK_MILESTONE, at = 3_000)
                 seedActivity(db, "a4", "u1", "b2", ActivityType.SHELF_CREATED, at = 4_000)
 
-                repository.observeRecentlyListened("u1", limit = 10).first().map { it.bookId } shouldBe listOf("b1")
+                repository.observeRecentlyListened("u1", limit = 10).first().map { it.bookId } shouldBe ["b1"]
             }
         }
 
@@ -85,7 +85,7 @@ class ActivityRepositoryRecentlyListenedTest :
                 // A book the viewer never had: no local `books` row at all.
                 seedActivity(db, "a4", "u1", "absent", ActivityType.LISTENING_SESSION, at = 4_000)
 
-                repository.observeRecentlyListened("u1", limit = 10).first().map { it.bookId } shouldBe listOf("b1")
+                repository.observeRecentlyListened("u1", limit = 10).first().map { it.bookId } shouldBe ["b1"]
             }
         }
 
@@ -97,7 +97,7 @@ class ActivityRepositoryRecentlyListenedTest :
                 }
 
                 repository.observeRecentlyListened("u1", limit = 3).first().map { it.bookId } shouldBe
-                    listOf("b5", "b4", "b3")
+                    ["b5", "b4", "b3"]
             }
         }
 
@@ -110,7 +110,7 @@ class ActivityRepositoryRecentlyListenedTest :
                 val handler = activitiesHandler(db)
 
                 repository.observeRecentlyListened("u1", limit = 10).test {
-                    awaitItem().map { it.bookId } shouldBe listOf("b1", "b2")
+                    awaitItem().map { it.bookId } shouldBe ["b1", "b2"]
 
                     // The firehose delivers a fresh session on b2 — through the real sync handler.
                     handler.onEvent(
@@ -122,7 +122,7 @@ class ActivityRepositoryRecentlyListenedTest :
                         ),
                     )
 
-                    awaitBookIds(listOf("b2", "b1"))
+                    awaitBookIds(["b2", "b1"])
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -137,17 +137,17 @@ class ActivityRepositoryRecentlyListenedTest :
                 handler.onCatchUpItem(payload("a2", "u1", "shared", ActivityType.FINISHED_BOOK, at = 2_000), false)
 
                 repository.observeRecentlyListened("u1", limit = 10).test {
-                    awaitItem().map { it.bookId } shouldBe listOf("shared", "b1")
+                    awaitItem().map { it.bookId } shouldBe ["shared", "b1"]
 
                     // A scoped AccessChanged revoke on "shared": the domain's own candidate query names
                     // its activities, the targeted fetch returns none of them, so pruneWithin tombstones
                     // them. The book row itself is still live here — the activity prune alone must hide it.
                     val gated = handler as AccessFilteredSyncHandler
                     val policy = gated.deltaPolicy as AccessDeltaPolicy.Targeted
-                    val candidates = policy.candidatesFor(listOf("shared"))
+                    val candidates = policy.candidatesFor(["shared"])
                     gated.pruneWithin(candidateIds = candidates, accessibleIds = emptySet(), now = 10L)
 
-                    awaitBookIds(listOf("b1"))
+                    awaitBookIds(["b1"])
                     cancelAndIgnoreRemainingEvents()
                 }
             }

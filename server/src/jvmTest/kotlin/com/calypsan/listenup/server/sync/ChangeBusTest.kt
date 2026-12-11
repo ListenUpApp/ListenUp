@@ -59,8 +59,8 @@ class ChangeBusTest :
                     val r2 = sub2.await()
                     r1 shouldHaveSize 2
                     r2 shouldHaveSize 2
-                    r1.map { it.event.id } shouldBe listOf("a", "b")
-                    r2.map { it.event.id } shouldBe listOf("a", "b")
+                    r1.map { it.event.id } shouldBe ["a", "b"]
+                    r2.map { it.event.id } shouldBe ["a", "b"]
                 }
             }
         }
@@ -139,7 +139,7 @@ class ChangeBusTest :
                 bus.subscribe().replayCache.shouldBeEmpty()
 
                 bus.release(first)
-                bus.subscribe().replayCache.map { it.event.revision } shouldBe listOf(1L, 2L)
+                bus.subscribe().replayCache.map { it.event.revision } shouldBe [1L, 2L]
             }
         }
 
@@ -156,7 +156,7 @@ class ChangeBusTest :
                 // The head write never commits. Its slot still has to resolve, or revision 2 — and
                 // every write after it — would queue forever behind a slot that never comes.
                 bus.discard(rolledBack)
-                bus.subscribe().replayCache.map { it.event.id } shouldBe listOf("b")
+                bus.subscribe().replayCache.map { it.event.id } shouldBe ["b"]
             }
         }
 
@@ -168,7 +168,7 @@ class ChangeBusTest :
                 bus.release(bus.reserve(repo = repo, event = tagCreated(id = "r0", revision = 4L)))
                 bus.release(bus.reserve(repo = repo, event = tagCreated(id = "r1", revision = 5L)))
 
-                bus.subscribe().replayCache.map { it.tailPosition } shouldBe listOf(0L, 1L, 2L, 3L, 4L)
+                bus.subscribe().replayCache.map { it.tailPosition } shouldBe [0L, 1L, 2L, 3L, 4L]
             }
         }
 
@@ -269,7 +269,7 @@ class ChangeBusTest :
 
                 // ONE subsequent write, not 256 — both it and the write it was holding up land.
                 bus.release(bus.reserve(repo = repo, event = tagCreated("next", 3L)))
-                bus.subscribe().replayCache.map { it.event.id } shouldBe listOf("held", "next")
+                bus.subscribe().replayCache.map { it.event.id } shouldBe ["held", "next"]
             }
         }
 

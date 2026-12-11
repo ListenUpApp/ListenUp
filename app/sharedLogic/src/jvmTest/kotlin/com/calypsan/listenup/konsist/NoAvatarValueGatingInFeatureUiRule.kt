@@ -36,6 +36,6 @@ class NoAvatarValueGatingInFeatureUiRule :
                 featureFiles
                     .filter { avatarValueRef.containsMatchIn(it.text) }
                     .map { it.path }
-            offenders shouldBe emptyList()
+            offenders shouldBe []
         }
     })

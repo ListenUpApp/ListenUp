@@ -181,7 +181,7 @@ internal class LibraryAdminServiceImpl(
      * unreadable child reports zero items and no children rather than failing the whole walk.
      */
     private suspend fun describeDirectory(child: Path): DirectoryEntry {
-        val grandchildren = runCatchingCancellable { SystemFileSystem.list(child) }.getOrDefault(emptyList())
+        val grandchildren = runCatchingCancellable { SystemFileSystem.list(child) }.getOrDefault([])
         val hasChildren =
             grandchildren.size > HAS_CHILDREN_PROBE_LIMIT ||
                 grandchildren.any { isDirectory(it) }
@@ -212,7 +212,7 @@ internal class LibraryAdminServiceImpl(
                 LibraryError.InvalidPath(debugInfo = "Path does not exist or is not a directory: $path"),
             )
         }
-        val duplicateCheck = checkForDuplicateFolders(listOf(path))
+        val duplicateCheck = checkForDuplicateFolders([path])
         if (duplicateCheck != null) return AppResult.Failure((duplicateCheck as AppResult.Failure).error)
 
         val now = clock.now().toEpochMilliseconds()

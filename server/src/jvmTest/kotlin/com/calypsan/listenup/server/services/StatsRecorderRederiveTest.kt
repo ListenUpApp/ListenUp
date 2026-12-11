@@ -115,11 +115,11 @@ class StatsRecorderRederiveTest :
 
                 // Scrambled arrival of three consecutive days: day+2, then day0, then day+1.
                 val arrival =
-                    listOf(
+                    [
                         "d2" to day0Ms + 2 * dayMs,
                         "d0" to day0Ms,
                         "d1" to day0Ms + dayMs,
-                    )
+                    ]
                 runTest {
                     for ([id, ms] in arrival) {
                         val e = eventAt("scr-$id", "book-1", endedAtMs = ms)
@@ -150,11 +150,11 @@ class StatsRecorderRederiveTest :
 
                 runTest {
                     val events =
-                        listOf(
+                        [
                             eventAt("e1", "book-1", endedAtMs = day0Ms, wallSeconds = 45L),
                             eventAt("e2", "book-2", endedAtMs = day0Ms + dayMs, wallSeconds = 90L),
                             eventAt("e3", "book-1", endedAtMs = day0Ms + 2 * dayMs, wallSeconds = 30L),
-                        )
+                        ]
                     for (e in events) {
                         eventRepo.upsert(e, clientOpId = null, userId = "u1")
                         recorder.record(StatsEvent.ListeningSessionClosed(userId = "u1", span = e))

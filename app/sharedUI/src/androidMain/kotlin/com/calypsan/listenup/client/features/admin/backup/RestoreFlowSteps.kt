@@ -35,7 +35,7 @@ internal object RestoreFlowStep {
  */
 @Composable
 internal fun restoreFlowSteps(): List<FlowStep> =
-    listOf(
+    [
         FlowStep(
             icon = ListenUpIcons.Inventory2,
             title = stringResource(Res.string.admin_restore_step_choose),
@@ -56,4 +56,4 @@ internal fun restoreFlowSteps(): List<FlowStep> =
             title = stringResource(Res.string.admin_restore_step_sign_in),
             subtitle = stringResource(Res.string.admin_restore_step_sign_in_sub),
         ),
-    )
+    ]

@@ -68,248 +68,248 @@ object GenreNormalizer {
             // AUDIBLE TOP-LEVEL CATEGORIES (24 categories)
             // ===========================================
             // Arts & Entertainment
-            "arts-entertainment" to listOf(Slug.FICTION),
-            "arts-and-entertainment" to listOf(Slug.FICTION),
-            "arts & entertainment" to listOf(Slug.FICTION),
+            "arts-entertainment" to [Slug.FICTION],
+            "arts-and-entertainment" to [Slug.FICTION],
+            "arts & entertainment" to [Slug.FICTION],
             // Biographies & Memoirs
-            "biographies-memoirs" to listOf(Slug.BIOGRAPHY_MEMOIR),
-            "biographies-and-memoirs" to listOf(Slug.BIOGRAPHY_MEMOIR),
-            "biographies & memoirs" to listOf(Slug.BIOGRAPHY_MEMOIR),
-            "biography-memoirs" to listOf(Slug.BIOGRAPHY_MEMOIR),
-            "biography & memoir" to listOf(Slug.BIOGRAPHY_MEMOIR),
+            "biographies-memoirs" to [Slug.BIOGRAPHY_MEMOIR],
+            "biographies-and-memoirs" to [Slug.BIOGRAPHY_MEMOIR],
+            "biographies & memoirs" to [Slug.BIOGRAPHY_MEMOIR],
+            "biography-memoirs" to [Slug.BIOGRAPHY_MEMOIR],
+            "biography & memoir" to [Slug.BIOGRAPHY_MEMOIR],
             // Business & Careers
-            "business-careers" to listOf(Slug.BUSINESS_FINANCE),
-            "business-and-careers" to listOf(Slug.BUSINESS_FINANCE),
-            "business & careers" to listOf(Slug.BUSINESS_FINANCE),
+            "business-careers" to [Slug.BUSINESS_FINANCE],
+            "business-and-careers" to [Slug.BUSINESS_FINANCE],
+            "business & careers" to [Slug.BUSINESS_FINANCE],
             // Children's Audiobooks
-            "children-s-audiobooks" to listOf(Slug.CHILDREN_YOUNG_ADULT),
-            "childrens-audiobooks" to listOf(Slug.CHILDREN_YOUNG_ADULT),
-            "children-s-books" to listOf(Slug.CHILDREN_YOUNG_ADULT),
-            "childrens-books" to listOf(Slug.CHILDREN_YOUNG_ADULT),
-            "children" to listOf(Slug.CHILDREN_YOUNG_ADULT),
+            "children-s-audiobooks" to [Slug.CHILDREN_YOUNG_ADULT],
+            "childrens-audiobooks" to [Slug.CHILDREN_YOUNG_ADULT],
+            "children-s-books" to [Slug.CHILDREN_YOUNG_ADULT],
+            "childrens-books" to [Slug.CHILDREN_YOUNG_ADULT],
+            "children" to [Slug.CHILDREN_YOUNG_ADULT],
             // Comedy & Humor
-            "comedy-humor" to listOf(Slug.HUMOR),
-            "comedy-and-humor" to listOf(Slug.HUMOR),
-            "comedy & humor" to listOf(Slug.HUMOR),
-            "comedy" to listOf(Slug.HUMOR),
+            "comedy-humor" to [Slug.HUMOR],
+            "comedy-and-humor" to [Slug.HUMOR],
+            "comedy & humor" to [Slug.HUMOR],
+            "comedy" to [Slug.HUMOR],
             // Computers & Technology
-            "computers-technology" to listOf(Slug.TECHNOLOGY),
-            "computers-and-technology" to listOf(Slug.TECHNOLOGY),
-            "computers & technology" to listOf(Slug.TECHNOLOGY),
+            "computers-technology" to [Slug.TECHNOLOGY],
+            "computers-and-technology" to [Slug.TECHNOLOGY],
+            "computers & technology" to [Slug.TECHNOLOGY],
             // Education & Learning
-            "education-learning" to listOf(Slug.NON_FICTION),
-            "education-and-learning" to listOf(Slug.NON_FICTION),
-            "education & learning" to listOf(Slug.NON_FICTION),
-            "education" to listOf(Slug.NON_FICTION),
+            "education-learning" to [Slug.NON_FICTION],
+            "education-and-learning" to [Slug.NON_FICTION],
+            "education & learning" to [Slug.NON_FICTION],
+            "education" to [Slug.NON_FICTION],
             // Erotica (& Sexuality)
-            "erotica-sexuality" to listOf(Slug.ROMANCE),
-            "erotica" to listOf(Slug.ROMANCE),
+            "erotica-sexuality" to [Slug.ROMANCE],
+            "erotica" to [Slug.ROMANCE],
             // Health & Wellness
-            "health-wellness" to listOf(Slug.HEALTH_FITNESS),
-            "health-and-wellness" to listOf(Slug.HEALTH_FITNESS),
-            "health & wellness" to listOf(Slug.HEALTH_FITNESS),
+            "health-wellness" to [Slug.HEALTH_FITNESS],
+            "health-and-wellness" to [Slug.HEALTH_FITNESS],
+            "health & wellness" to [Slug.HEALTH_FITNESS],
             // History (top-level)
-            "history" to listOf(Slug.HISTORY),
+            "history" to [Slug.HISTORY],
             // Home & Garden
-            "home-garden" to listOf(Slug.NON_FICTION),
-            "home-and-garden" to listOf(Slug.NON_FICTION),
-            "home & garden" to listOf(Slug.NON_FICTION),
+            "home-garden" to [Slug.NON_FICTION],
+            "home-and-garden" to [Slug.NON_FICTION],
+            "home & garden" to [Slug.NON_FICTION],
             // LGBTQ+ Audiobooks
-            "lgbtq-audiobooks" to listOf(Slug.FICTION),
-            "lgbtq" to listOf(Slug.FICTION),
-            "lgbt" to listOf(Slug.FICTION),
+            "lgbtq-audiobooks" to [Slug.FICTION],
+            "lgbtq" to [Slug.FICTION],
+            "lgbt" to [Slug.FICTION],
             // Literature & Fiction
-            "literature-fiction" to listOf(Slug.FICTION),
-            "literature-and-fiction" to listOf(Slug.FICTION),
-            "literature & fiction" to listOf(Slug.FICTION),
-            "literature" to listOf(Slug.FICTION),
+            "literature-fiction" to [Slug.FICTION],
+            "literature-and-fiction" to [Slug.FICTION],
+            "literature & fiction" to [Slug.FICTION],
+            "literature" to [Slug.FICTION],
             // Money & Finance
-            "money-finance" to listOf(Slug.BUSINESS_FINANCE),
-            "money-and-finance" to listOf(Slug.BUSINESS_FINANCE),
-            "money & finance" to listOf(Slug.BUSINESS_FINANCE),
+            "money-finance" to [Slug.BUSINESS_FINANCE],
+            "money-and-finance" to [Slug.BUSINESS_FINANCE],
+            "money & finance" to [Slug.BUSINESS_FINANCE],
             // Mystery, Thriller & Suspense
-            "mystery-thriller-suspense" to listOf(Slug.MYSTERY_THRILLER),
-            "mystery-thriller-and-suspense" to listOf(Slug.MYSTERY_THRILLER),
-            "mystery-thriller & suspense" to listOf(Slug.MYSTERY_THRILLER),
-            "mystery, thriller & suspense" to listOf(Slug.MYSTERY_THRILLER),
-            "mystery, thriller and suspense" to listOf(Slug.MYSTERY_THRILLER),
+            "mystery-thriller-suspense" to [Slug.MYSTERY_THRILLER],
+            "mystery-thriller-and-suspense" to [Slug.MYSTERY_THRILLER],
+            "mystery-thriller & suspense" to [Slug.MYSTERY_THRILLER],
+            "mystery, thriller & suspense" to [Slug.MYSTERY_THRILLER],
+            "mystery, thriller and suspense" to [Slug.MYSTERY_THRILLER],
             // Politics & Social Sciences
-            "politics-social-sciences" to listOf(Slug.POLITICS_SOCIAL),
-            "politics-and-social-sciences" to listOf(Slug.POLITICS_SOCIAL),
-            "politics & social sciences" to listOf(Slug.POLITICS_SOCIAL),
+            "politics-social-sciences" to [Slug.POLITICS_SOCIAL],
+            "politics-and-social-sciences" to [Slug.POLITICS_SOCIAL],
+            "politics & social sciences" to [Slug.POLITICS_SOCIAL],
             // Relationships, Parenting & Personal Development
-            "relationships-parenting-personal-development" to listOf(Slug.SELF_HELP),
-            "relationships-parenting-and-personal-development" to listOf(Slug.SELF_HELP),
-            "parenting-families" to listOf(Slug.SELF_HELP),
-            "parenting-and-families" to listOf(Slug.SELF_HELP),
-            "parenting & families" to listOf(Slug.SELF_HELP),
-            "personal-development" to listOf(Slug.SELF_HELP),
+            "relationships-parenting-personal-development" to [Slug.SELF_HELP],
+            "relationships-parenting-and-personal-development" to [Slug.SELF_HELP],
+            "parenting-families" to [Slug.SELF_HELP],
+            "parenting-and-families" to [Slug.SELF_HELP],
+            "parenting & families" to [Slug.SELF_HELP],
+            "personal-development" to [Slug.SELF_HELP],
             // Religion & Spirituality
-            "religion-spirituality" to listOf(Slug.RELIGION_SPIRITUALITY),
-            "religion-and-spirituality" to listOf(Slug.RELIGION_SPIRITUALITY),
-            "religion & spirituality" to listOf(Slug.RELIGION_SPIRITUALITY),
+            "religion-spirituality" to [Slug.RELIGION_SPIRITUALITY],
+            "religion-and-spirituality" to [Slug.RELIGION_SPIRITUALITY],
+            "religion & spirituality" to [Slug.RELIGION_SPIRITUALITY],
             // Romance
-            "romance" to listOf(Slug.ROMANCE),
+            "romance" to [Slug.ROMANCE],
             // Science & Engineering
-            "science-engineering" to listOf(Slug.SCIENCE_NATURE),
-            "science-and-engineering" to listOf(Slug.SCIENCE_NATURE),
-            "science & engineering" to listOf(Slug.SCIENCE_NATURE),
+            "science-engineering" to [Slug.SCIENCE_NATURE],
+            "science-and-engineering" to [Slug.SCIENCE_NATURE],
+            "science & engineering" to [Slug.SCIENCE_NATURE],
             // Science Fiction & Fantasy
-            "science-fiction-fantasy" to listOf(Slug.SCIENCE_FICTION, Slug.FANTASY),
-            "science-fiction-and-fantasy" to listOf(Slug.SCIENCE_FICTION, Slug.FANTASY),
-            "science fiction & fantasy" to listOf(Slug.SCIENCE_FICTION, Slug.FANTASY),
-            "sci-fi-fantasy" to listOf(Slug.SCIENCE_FICTION, Slug.FANTASY),
-            "sci-fi & fantasy" to listOf(Slug.SCIENCE_FICTION, Slug.FANTASY),
+            "science-fiction-fantasy" to [Slug.SCIENCE_FICTION, Slug.FANTASY],
+            "science-fiction-and-fantasy" to [Slug.SCIENCE_FICTION, Slug.FANTASY],
+            "science fiction & fantasy" to [Slug.SCIENCE_FICTION, Slug.FANTASY],
+            "sci-fi-fantasy" to [Slug.SCIENCE_FICTION, Slug.FANTASY],
+            "sci-fi & fantasy" to [Slug.SCIENCE_FICTION, Slug.FANTASY],
             // Sports & Outdoors
-            "sports-outdoors" to listOf(Slug.NON_FICTION),
-            "sports-and-outdoors" to listOf(Slug.NON_FICTION),
-            "sports & outdoors" to listOf(Slug.NON_FICTION),
+            "sports-outdoors" to [Slug.NON_FICTION],
+            "sports-and-outdoors" to [Slug.NON_FICTION],
+            "sports & outdoors" to [Slug.NON_FICTION],
             // Teen & Young Adult
-            "teens-young-adult" to listOf(Slug.YOUNG_ADULT),
-            "teen-young-adult" to listOf(Slug.YOUNG_ADULT),
-            "teen-and-young-adult" to listOf(Slug.YOUNG_ADULT),
-            "teen & young adult" to listOf(Slug.YOUNG_ADULT),
+            "teens-young-adult" to [Slug.YOUNG_ADULT],
+            "teen-young-adult" to [Slug.YOUNG_ADULT],
+            "teen-and-young-adult" to [Slug.YOUNG_ADULT],
+            "teen & young adult" to [Slug.YOUNG_ADULT],
             // Travel & Tourism
-            "travel-tourism" to listOf(Slug.TRAVEL),
-            "travel-and-tourism" to listOf(Slug.TRAVEL),
-            "travel & tourism" to listOf(Slug.TRAVEL),
+            "travel-tourism" to [Slug.TRAVEL],
+            "travel-and-tourism" to [Slug.TRAVEL],
+            "travel & tourism" to [Slug.TRAVEL],
             // ===========================================
             // LITERATURE & FICTION SUBCATEGORIES
             // ===========================================
             // Action & Adventure
-            "action-adventure" to listOf(Slug.ADVENTURE),
-            "action-and-adventure" to listOf(Slug.ADVENTURE),
-            "action & adventure" to listOf(Slug.ADVENTURE),
+            "action-adventure" to [Slug.ADVENTURE],
+            "action-and-adventure" to [Slug.ADVENTURE],
+            "action & adventure" to [Slug.ADVENTURE],
             // African American
-            "african-american" to listOf(Slug.FICTION),
-            "african-american-fiction" to listOf(Slug.FICTION),
+            "african-american" to [Slug.FICTION],
+            "african-american-fiction" to [Slug.FICTION],
             // Ancient, Classical & Medieval Literature
-            "ancient-classical-medieval-literature" to listOf(Slug.LITERARY_FICTION),
-            "classical-literature" to listOf(Slug.LITERARY_FICTION),
-            "medieval-literature" to listOf(Slug.LITERARY_FICTION),
+            "ancient-classical-medieval-literature" to [Slug.LITERARY_FICTION],
+            "classical-literature" to [Slug.LITERARY_FICTION],
+            "medieval-literature" to [Slug.LITERARY_FICTION],
             // Anthologies & Short Stories
-            "anthologies-short-stories" to listOf(Slug.FICTION),
-            "anthologies-and-short-stories" to listOf(Slug.FICTION),
-            "anthologies & short stories" to listOf(Slug.FICTION),
-            "short-stories" to listOf(Slug.FICTION),
-            "anthologies" to listOf(Slug.FICTION),
+            "anthologies-short-stories" to [Slug.FICTION],
+            "anthologies-and-short-stories" to [Slug.FICTION],
+            "anthologies & short stories" to [Slug.FICTION],
+            "short-stories" to [Slug.FICTION],
+            "anthologies" to [Slug.FICTION],
             // Classics
-            "classics" to listOf(Slug.LITERARY_FICTION),
-            "classic" to listOf(Slug.LITERARY_FICTION),
-            "classic-fiction" to listOf(Slug.LITERARY_FICTION),
+            "classics" to [Slug.LITERARY_FICTION],
+            "classic" to [Slug.LITERARY_FICTION],
+            "classic-fiction" to [Slug.LITERARY_FICTION],
             // Drama & Plays
-            "drama-plays" to listOf(Slug.FICTION),
-            "drama-and-plays" to listOf(Slug.FICTION),
-            "drama & plays" to listOf(Slug.FICTION),
-            "drama" to listOf(Slug.FICTION),
-            "plays" to listOf(Slug.FICTION),
+            "drama-plays" to [Slug.FICTION],
+            "drama-and-plays" to [Slug.FICTION],
+            "drama & plays" to [Slug.FICTION],
+            "drama" to [Slug.FICTION],
+            "plays" to [Slug.FICTION],
             // Essays
-            "essays" to listOf(Slug.NON_FICTION),
+            "essays" to [Slug.NON_FICTION],
             // Genre Fiction
-            "genre-fiction" to listOf(Slug.FICTION),
-            "general-fiction" to listOf(Slug.FICTION),
+            "genre-fiction" to [Slug.FICTION],
+            "general-fiction" to [Slug.FICTION],
             // Historical Fiction
-            "historical" to listOf(Slug.HISTORICAL_FICTION),
-            "historical-fiction" to listOf(Slug.HISTORICAL_FICTION),
-            "historical fiction" to listOf(Slug.HISTORICAL_FICTION),
+            "historical" to [Slug.HISTORICAL_FICTION],
+            "historical-fiction" to [Slug.HISTORICAL_FICTION],
+            "historical fiction" to [Slug.HISTORICAL_FICTION],
             // Horror
-            "horror" to listOf(Slug.HORROR),
-            "scary" to listOf(Slug.HORROR),
+            "horror" to [Slug.HORROR],
+            "scary" to [Slug.HORROR],
             // Humor & Satire
-            "humor-satire" to listOf(Slug.HUMOR),
-            "humor-and-satire" to listOf(Slug.HUMOR),
-            "humor & satire" to listOf(Slug.HUMOR),
-            "satire" to listOf(Slug.HUMOR),
+            "humor-satire" to [Slug.HUMOR],
+            "humor-and-satire" to [Slug.HUMOR],
+            "humor & satire" to [Slug.HUMOR],
+            "satire" to [Slug.HUMOR],
             // Literary History & Criticism
-            "literary-history-criticism" to listOf(Slug.NON_FICTION),
-            "literary-history-and-criticism" to listOf(Slug.NON_FICTION),
-            "literary-criticism" to listOf(Slug.NON_FICTION),
+            "literary-history-criticism" to [Slug.NON_FICTION],
+            "literary-history-and-criticism" to [Slug.NON_FICTION],
+            "literary-criticism" to [Slug.NON_FICTION],
             // Poetry
-            "poetry" to listOf(Slug.FICTION),
+            "poetry" to [Slug.FICTION],
             // Women's Fiction
-            "womens-fiction" to listOf(Slug.FICTION),
-            "women-s-fiction" to listOf(Slug.FICTION),
+            "womens-fiction" to [Slug.FICTION],
+            "women-s-fiction" to [Slug.FICTION],
             // World Literature
-            "world-literature" to listOf(Slug.LITERARY_FICTION),
+            "world-literature" to [Slug.LITERARY_FICTION],
             // ===========================================
             // SCIENCE FICTION & FANTASY SUBCATEGORIES
             // ===========================================
             // Science Fiction variations
-            "sci-fi" to listOf(Slug.SCIENCE_FICTION),
-            "scifi" to listOf(Slug.SCIENCE_FICTION),
-            "sf" to listOf(Slug.SCIENCE_FICTION),
-            "science fiction" to listOf(Slug.SCIENCE_FICTION),
+            "sci-fi" to [Slug.SCIENCE_FICTION],
+            "scifi" to [Slug.SCIENCE_FICTION],
+            "sf" to [Slug.SCIENCE_FICTION],
+            "science fiction" to [Slug.SCIENCE_FICTION],
             // Fantasy variations
-            "high fantasy" to listOf(Slug.EPIC_FANTASY),
-            "sword and sorcery" to listOf(Slug.SWORD_AND_SORCERY),
-            "s&s" to listOf(Slug.SWORD_AND_SORCERY),
+            "high fantasy" to [Slug.EPIC_FANTASY],
+            "sword and sorcery" to [Slug.SWORD_AND_SORCERY],
+            "s&s" to [Slug.SWORD_AND_SORCERY],
             // Combined
-            "fantasy-romance" to listOf(Slug.FANTASY, Slug.ROMANCE),
-            "romantic-fantasy" to listOf(Slug.ROMANTASY),
+            "fantasy-romance" to [Slug.FANTASY, Slug.ROMANCE],
+            "romantic-fantasy" to [Slug.ROMANTASY],
             // ===========================================
             // MYSTERY, THRILLER & SUSPENSE SUBCATEGORIES
             // ===========================================
-            "thriller" to listOf(Slug.MYSTERY_THRILLER),
-            "suspense" to listOf(Slug.MYSTERY_THRILLER),
-            "thriller-suspense" to listOf(Slug.MYSTERY_THRILLER),
-            "thriller-and-suspense" to listOf(Slug.MYSTERY_THRILLER),
-            "thriller & suspense" to listOf(Slug.MYSTERY_THRILLER),
-            "suspense-thriller" to listOf(Slug.MYSTERY_THRILLER),
-            "mystery-suspense" to listOf(Slug.MYSTERY_THRILLER),
-            "mysteries" to listOf(Slug.MYSTERY_THRILLER),
-            "thrillers" to listOf(Slug.MYSTERY_THRILLER),
-            "mystery-thriller" to listOf(Slug.MYSTERY_THRILLER),
-            "mystery" to listOf(Slug.MYSTERY_THRILLER),
-            "crime" to listOf(Slug.CRIME_FICTION),
-            "crime-fiction" to listOf(Slug.CRIME_FICTION),
-            "crime fiction" to listOf(Slug.CRIME_FICTION),
-            "detective" to listOf(Slug.MYSTERY_THRILLER),
-            "traditional-detectives" to listOf(Slug.MYSTERY_THRILLER),
-            "traditional detectives" to listOf(Slug.MYSTERY_THRILLER),
-            "cozy" to listOf(Slug.COZY_MYSTERY),
-            "cozy-mystery" to listOf(Slug.COZY_MYSTERY),
-            "whodunit" to listOf(Slug.MYSTERY_THRILLER),
+            "thriller" to [Slug.MYSTERY_THRILLER],
+            "suspense" to [Slug.MYSTERY_THRILLER],
+            "thriller-suspense" to [Slug.MYSTERY_THRILLER],
+            "thriller-and-suspense" to [Slug.MYSTERY_THRILLER],
+            "thriller & suspense" to [Slug.MYSTERY_THRILLER],
+            "suspense-thriller" to [Slug.MYSTERY_THRILLER],
+            "mystery-suspense" to [Slug.MYSTERY_THRILLER],
+            "mysteries" to [Slug.MYSTERY_THRILLER],
+            "thrillers" to [Slug.MYSTERY_THRILLER],
+            "mystery-thriller" to [Slug.MYSTERY_THRILLER],
+            "mystery" to [Slug.MYSTERY_THRILLER],
+            "crime" to [Slug.CRIME_FICTION],
+            "crime-fiction" to [Slug.CRIME_FICTION],
+            "crime fiction" to [Slug.CRIME_FICTION],
+            "detective" to [Slug.MYSTERY_THRILLER],
+            "traditional-detectives" to [Slug.MYSTERY_THRILLER],
+            "traditional detectives" to [Slug.MYSTERY_THRILLER],
+            "cozy" to [Slug.COZY_MYSTERY],
+            "cozy-mystery" to [Slug.COZY_MYSTERY],
+            "whodunit" to [Slug.MYSTERY_THRILLER],
             // ===========================================
             // YOUNG ADULT VARIATIONS
             // ===========================================
-            "ya" to listOf(Slug.YOUNG_ADULT),
-            "young adult" to listOf(Slug.YOUNG_ADULT),
-            "teen" to listOf(Slug.YOUNG_ADULT),
+            "ya" to [Slug.YOUNG_ADULT],
+            "young adult" to [Slug.YOUNG_ADULT],
+            "teen" to [Slug.YOUNG_ADULT],
             // ===========================================
             // NON-FICTION VARIATIONS
             // ===========================================
-            "self-help" to listOf(Slug.SELF_HELP),
-            "selfhelp" to listOf(Slug.SELF_HELP),
-            "self help" to listOf(Slug.SELF_HELP),
+            "self-help" to [Slug.SELF_HELP],
+            "selfhelp" to [Slug.SELF_HELP],
+            "self help" to [Slug.SELF_HELP],
             // ===========================================
             // LITRPG / PROGRESSION FANTASY
             // ===========================================
-            "litrpg" to listOf(Slug.LITRPG),
-            "lit-rpg" to listOf(Slug.LITRPG),
-            "lit rpg" to listOf(Slug.LITRPG),
-            "gamelit" to listOf(Slug.LITRPG),
-            "progression" to listOf(Slug.PROGRESSION_FANTASY),
-            "progression-fantasy" to listOf(Slug.PROGRESSION_FANTASY),
-            "cultivation" to listOf(Slug.PROGRESSION_FANTASY),
+            "litrpg" to [Slug.LITRPG],
+            "lit-rpg" to [Slug.LITRPG],
+            "lit rpg" to [Slug.LITRPG],
+            "gamelit" to [Slug.LITRPG],
+            "progression" to [Slug.PROGRESSION_FANTASY],
+            "progression-fantasy" to [Slug.PROGRESSION_FANTASY],
+            "cultivation" to [Slug.PROGRESSION_FANTASY],
             // ===========================================
             // ROMANCE SUBCATEGORIES
             // ===========================================
-            "contemporary-romance" to listOf(Slug.CONTEMPORARY_ROMANCE),
-            "modern-romance" to listOf(Slug.CONTEMPORARY_ROMANCE),
-            "paranormal-romance" to listOf(Slug.PARANORMAL_ROMANCE),
-            "pnr" to listOf(Slug.PARANORMAL_ROMANCE),
+            "contemporary-romance" to [Slug.CONTEMPORARY_ROMANCE],
+            "modern-romance" to [Slug.CONTEMPORARY_ROMANCE],
+            "paranormal-romance" to [Slug.PARANORMAL_ROMANCE],
+            "pnr" to [Slug.PARANORMAL_ROMANCE],
             // ===========================================
             // ANIMAL/CHILDREN'S FICTION
             // ===========================================
-            "animal-fiction" to listOf(Slug.FICTION),
-            "animal fiction" to listOf(Slug.FICTION),
-            "animals" to listOf(Slug.FICTION),
+            "animal-fiction" to [Slug.FICTION],
+            "animal fiction" to [Slug.FICTION],
+            "animals" to [Slug.FICTION],
             // ===========================================
             // BASE CATEGORIES (identity mappings for validation)
             // ===========================================
-            "fiction" to listOf(Slug.FICTION),
-            "non-fiction" to listOf(Slug.NON_FICTION),
-            "nonfiction" to listOf(Slug.NON_FICTION),
+            "fiction" to [Slug.FICTION],
+            "non-fiction" to [Slug.NON_FICTION],
+            "nonfiction" to [Slug.NON_FICTION],
         )
 
     private val CANONICAL_ALIASES: Map<String, List<String>> =
@@ -326,8 +326,8 @@ object GenreNormalizer {
      * - otherwise -> the bare slug (matched against the live taxonomy upstream).
      */
     fun normalizeToSlugs(raw: String): List<String> {
-        val slug = slugify(raw) ?: return emptyList()
-        return CANONICAL_ALIASES[slug] ?: listOf(slug)
+        val slug = slugify(raw) ?: return []
+        return CANONICAL_ALIASES[slug] ?: [slug]
     }
 
     /** Distinct canonical slugs this map can produce — used by the taxonomy-alignment test. */

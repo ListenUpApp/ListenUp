@@ -98,14 +98,14 @@ internal class CollectionEditDelegate(
             if (current.collections.any { it.id == collection.id }) {
                 return@update current.copy(
                     collectionSearchQuery = "",
-                    collectionSearchResults = emptyList(),
+                    collectionSearchResults = [],
                 )
             }
 
             current.copy(
                 collections = current.collections + collection,
                 collectionSearchQuery = "",
-                collectionSearchResults = emptyList(),
+                collectionSearchResults = [],
             )
         }
         onChangesMade()
@@ -135,7 +135,7 @@ internal class CollectionEditDelegate(
 
     private fun filterCollections(query: String) {
         if (query.isBlank()) {
-            state.update { it.copy(collectionSearchResults = emptyList()) }
+            state.update { it.copy(collectionSearchResults = []) }
             return
         }
 

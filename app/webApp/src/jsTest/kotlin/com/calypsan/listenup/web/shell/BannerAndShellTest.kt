@@ -37,7 +37,7 @@ class BannerAndShellTest :
         val frames = ViewportFrames()
         afterTest { frames.disposeAll() }
 
-        listOf(PHONE, TABLET, DESKTOP).forEach { width ->
+        [PHONE, TABLET, DESKTOP].forEach { width ->
             test("at ${width}px a signed-out reader's app does not scroll as a whole") {
                 val frame =
                     frames.mount(width) {
@@ -53,7 +53,7 @@ class BannerAndShellTest :
             }
         }
 
-        listOf(PHONE, TABLET, DESKTOP).forEach { width ->
+        [PHONE, TABLET, DESKTOP].forEach { width ->
             test("at ${width}px a line only a screen reader hears, far down a long page, does not make the app scroll") {
                 val frame =
                     frames.mount(width) {

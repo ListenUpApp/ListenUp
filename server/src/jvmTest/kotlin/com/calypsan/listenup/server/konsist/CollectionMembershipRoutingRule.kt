@@ -113,7 +113,7 @@ class CollectionMembershipRoutingRule :
         private val SHARED_NAMES = setOf("upsert", "softDelete")
 
         /** The two field spellings a membership repository is held under (`BookRepository` uses the long one). */
-        private val RECEIVERS = listOf("collectionBookRepo", "collectionBookRepository")
+        private val RECEIVERS = ["collectionBookRepo", "collectionBookRepository"]
 
         /**
          * The files whose non-public top-level functions are wrapper candidates: the service, and the

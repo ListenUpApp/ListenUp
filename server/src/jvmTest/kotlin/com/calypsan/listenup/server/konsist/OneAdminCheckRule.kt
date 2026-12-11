@@ -14,7 +14,7 @@ import java.io.File
  *
  * A private copy is any of the shapes in [SPELLINGS], in either order and even with the operator wrapped
  * onto the next line: `ROOT || … ADMIN` (or `ROOT && … ADMIN`, the negated form), a set or list of the two
- * (`setOf(ROOT, ADMIN)`), a `when` branch naming both (`ROOT, ADMIN ->`), or a comparison against
+ * (`setOf(ROOT, ADMIN)` or `[ROOT, ADMIN]`), a `when` branch naming both (`ROOT, ADMIN ->`), or a comparison against
  * `MEMBER` (`role != MEMBER` is the same admin check, by negation). The SQL schema is scanned too: a
  * `'ROOT'` / `'ADMIN'` literal in a `.sq` file is the SQL-side spelling of the same check.
  *
@@ -54,18 +54,18 @@ class OneAdminCheckRule :
 
         /** Each way a private admin check has been, or could be, spelled. `\s` spans a wrapped operator. */
         val SPELLINGS =
-            listOf(
+            [
                 Regex("""\b$ROLE\s*\|\|\s*[^\n;]*\b$ROLE"""),
                 // The negated form, `!= ROOT && != ADMIN`, either order; `ROOT && … ROOT` is a root-only
                 // check (only ROOT may mint ROOT), not an admin check, so the two roles must differ.
                 Regex("""\b$ROOT\s*&&\s*[^\n;]*\b$ADMIN"""),
                 Regex("""\b$ADMIN\s*&&\s*[^\n;]*\b$ROOT"""),
-                Regex("""\b(?:setOf|listOf|arrayOf|enumSetOf|hashSetOf)\s*\(\s*$ROLE\s*,\s*$ROLE\s*\)"""),
+                Regex("""(?:\b(?:setOf|listOf|arrayOf|enumSetOf|hashSetOf)\s*\(|\[)\s*$ROLE\s*,\s*$ROLE\s*,?\s*[)\]]"""),
                 Regex("""\b$ROLE\s*,\s*$ROLE\s*->"""),
                 // Member-vs-not is the same check: `role != MEMBER` means "is an admin".
                 Regex("""(?:!=|==)\s*$MEMBER"""),
                 Regex("""\b$MEMBER\s*(?:!=|==)"""),
-            )
+            ]
 
         /** A role literal in SQL — the schema-side spelling. */
         private val SQL_ROLE_LITERAL = Regex("""'(?:ROOT|ADMIN)'""")
@@ -89,7 +89,7 @@ class OneAdminCheckRule :
         }
 
         val REVIEWED =
-            listOf(
+            [
                 Reviewed(
                     "/api/DefaultAllBooksGrantIssuer.kt",
                     "if (role != UserRoleColumn.MEMBER) return",
@@ -125,7 +125,7 @@ class OneAdminCheckRule :
                     "ORDER BY CASE u.role WHEN 'ROOT' THEN 0 WHEN 'ADMIN' THEN 1 ELSE 2 END",
                     "ranks connections by role for a stable pick order; not an access check",
                 ),
-            )
+            ]
 
         private fun Hit.isReviewed(): Boolean = REVIEWED.any { it.matches(this) }
 

@@ -25,7 +25,7 @@ class LibrarySectionGroupTest {
         composeRule.setContent { MaterialTheme { LibrarySectionGroup(selected = LibrarySection.Series, onSelect = {}) } }
 
         composeRule.onNodeWithText("Series").assertIsOn()
-        listOf("Books", "Authors", "Narrators").forEach { composeRule.onNodeWithText(it).assertIsOff() }
+        ["Books", "Authors", "Narrators"].forEach { composeRule.onNodeWithText(it).assertIsOff() }
         composeRule.onAllNodes(hasText("In progress")).assertCountEquals(0)
     }
 

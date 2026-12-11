@@ -22,12 +22,12 @@ class ChapterMarkerSheetTest {
     val composeRule = createComposeRule()
 
     private val chapters =
-        listOf(
+        [
             Chapter(id = "c1", title = "Credits", duration = 1_000L, startTime = 0L),
             Chapter(id = "c2", title = "Part II", duration = 1_000L, startTime = 1_000L, partTitle = "Part II"),
             Chapter(id = "c3", title = "Dawn", duration = 1_000L, startTime = 2_000L),
             Chapter(id = "c4", title = "Part III", duration = 1_000L, startTime = 3_000L, partTitle = "Part III"),
-        )
+        ]
 
     private val calls = mutableListOf<String>()
 
@@ -77,7 +77,7 @@ class ChapterMarkerSheetTest {
         composeRule.onNodeWithText("Part II").performTextReplacement("  The Middle ")
         composeRule.onNodeWithText("Save").performClick()
 
-        calls shouldBe listOf("save:The Middle:c2")
+        calls shouldBe ["save:The Middle:c2"]
     }
 
     @Test
@@ -110,7 +110,7 @@ class ChapterMarkerSheetTest {
 
         composeRule.onNodeWithText("Chapter 3, Dawn · 0:00:02").assertIsDisplayed()
         composeRule.onNodeWithText("Save").performClick()
-        calls shouldBe listOf("save:Part II:c3")
+        calls shouldBe ["save:Part II:c3"]
     }
 
     @Test
@@ -119,6 +119,6 @@ class ChapterMarkerSheetTest {
 
         composeRule.onNodeWithText("Remove marker").performClick()
 
-        calls shouldBe listOf("remove")
+        calls shouldBe ["remove"]
     }
 }

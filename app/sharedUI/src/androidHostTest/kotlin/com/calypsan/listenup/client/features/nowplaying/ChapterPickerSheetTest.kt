@@ -124,7 +124,7 @@ class ChapterPickerSheetTest {
     fun `a tap reports the chapter's index`() {
         sheet(current = 5)
         composeRule.onNodeWithTag(chapterRowTag(6)).performClick()
-        selected shouldBe listOf(6)
+        selected shouldBe [6]
     }
 
     @Test

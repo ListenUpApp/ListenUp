@@ -82,7 +82,7 @@ sealed interface HardcoverMatchUiState {
         val currentMatch: HardcoverMatchedBook?,
         val linkingId: Long?,
         val isRemoving: Boolean,
-        val suggestions: List<String> = emptyList(),
+        val suggestions: List<String> = [],
     ) : HardcoverMatchUiState
 }
 
@@ -394,13 +394,13 @@ private fun suggestionsFor(
             }
 
             search is HardcoverSearchState.Results && search.byAuthor.isEmpty() && author != null -> {
-                listOf(
+                [
                     "${book.title} $author",
-                )
+                ]
             }
 
             else -> {
-                emptyList()
+                []
             }
         }
     return candidates.filter { it.isNotBlank() && !it.equals(query.trim(), ignoreCase = true) }.distinct()

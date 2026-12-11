@@ -75,7 +75,7 @@ class HardcoverHistoryEndToEndTest :
                     id = 9_001L,
                     bookId = HAIL_MARY,
                     title = "Project Hail Mary",
-                    authors = listOf("Andy Weir"),
+                    authors = ["Andy Weir"],
                     asin = "B08G9RZBTT",
                     readingFormatId = 2,
                     defaultAudioEditionId = 9_001L,
@@ -86,7 +86,7 @@ class HardcoverHistoryEndToEndTest :
                     id = 9_002L,
                     bookId = PIRANESI,
                     title = "Piranesi",
-                    authors = listOf("Susanna Clarke"),
+                    authors = ["Susanna Clarke"],
                     asin = "B08F2BYBZ4",
                     readingFormatId = 2,
                     defaultAudioEditionId = 9_002L,
@@ -153,18 +153,18 @@ class HardcoverHistoryEndToEndTest :
                     hailMary.statusId shouldBe HardcoverStatus.READ
                     hailMary.editionId shouldBe 9_001L
                     hailMary.reads.map { it.startedAt to it.finishedAt } shouldBe
-                        listOf("2025-03-01" to "2025-03-10", "2025-06-01" to "2025-06-05")
+                        ["2025-03-01" to "2025-03-10", "2025-06-01" to "2025-06-05"]
                     hardcover
                         .shelfFor(PIRANESI)
                         .shouldNotBeNull()
                         .reads
                         .map { it.startedAt to it.finishedAt } shouldBe
-                        listOf("2025-01-03" to "2025-01-20")
+                        ["2025-01-03" to "2025-01-20"]
                     val writes = hardcover.operations.filter { it.startsWith("insert_") || it.startsWith("update_") }
-                    writes.filter { it.startsWith("insert_") } shouldBe listOf("insert_user_book", "insert_user_book_read")
+                    writes.filter { it.startsWith("insert_") } shouldBe ["insert_user_book", "insert_user_book_read"]
 
                     service.sendHistory().shouldSucceed()
-                    app.koinGet<HardcoverOutbox>().pendingFor(userId) shouldBe emptyList()
+                    app.koinGet<HardcoverOutbox>().pendingFor(userId) shouldBe []
                     hardcover.operations.filter { it.startsWith("insert_") || it.startsWith("update_") } shouldBe writes
                     history() shouldBe HardcoverHistory.Done(sentBooks = 2, needsMatchBooks = 0)
                 }

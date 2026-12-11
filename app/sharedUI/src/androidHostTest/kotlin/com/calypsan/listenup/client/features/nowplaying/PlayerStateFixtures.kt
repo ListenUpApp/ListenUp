@@ -33,17 +33,17 @@ internal fun loadedPlayerState(
             phase == PlayerPhase.Paused ||
             phase == PlayerPhase.Restored ||
             phase == PlayerPhase.SleepFading,
-    series: List<PlayerSeriesRef> = emptyList(),
+    series: List<PlayerSeriesRef> = [],
     firstPdfDocId: String? = null,
     boostDb: Float = 0f,
     canSkipToNextChapter: Boolean = true,
     finished: FinishedInfo? = null,
-    authors: List<PlayerContributor> = listOf(PlayerContributor("a1", "Brandon Sanderson", 14)),
+    authors: List<PlayerContributor> = [PlayerContributor("a1", "Brandon Sanderson", 14)],
     narrators: List<PlayerContributor> =
-        listOf(
+        [
             PlayerContributor("n1", "Michael Kramer", 120),
             PlayerContributor("n2", "Kate Reading", 98),
-        ),
+        ],
 ): PlayerUiState.Loaded =
     PlayerUiState.Loaded(
         book =
@@ -170,7 +170,7 @@ internal fun bookChapterRows(current: Int): List<PlayerChapterRow> {
  */
 internal fun chapteredState(
     current: Int = 5,
-    series: List<PlayerSeriesRef> = listOf(PlayerSeriesRef("s1", "The Stormlight Archive", "1")),
+    series: List<PlayerSeriesRef> = [PlayerSeriesRef("s1", "The Stormlight Archive", "1")],
     phase: PlayerPhase = PlayerPhase.Playing,
     primary: PrimaryControl = PrimaryControl.Pause,
     source: AudioSource = AudioSource.Downloaded,

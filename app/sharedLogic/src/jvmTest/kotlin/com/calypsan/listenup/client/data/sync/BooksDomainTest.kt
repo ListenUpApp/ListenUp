@@ -103,7 +103,7 @@ class BooksDomainTest :
                     bookPayload(
                         id = "b1",
                         audioFiles =
-                            listOf(
+                            [
                                 BookAudioFilePayload(
                                     id = "af1",
                                     index = 0,
@@ -118,7 +118,7 @@ class BooksDomainTest :
                                     sampleRate = 48_000,
                                     channels = 2,
                                 ),
-                            ),
+                            ],
                     )
                 handler
                     .onEvent(created(payload))
@@ -158,7 +158,7 @@ class BooksDomainTest :
                     .shouldBeInstanceOf<AppResult.Success<Unit>>()
 
                 val docs = db.bookDocumentDao().getForBook("b1")
-                docs.map { it.id } shouldBe listOf("doc1", "doc2")
+                docs.map { it.id } shouldBe ["doc1", "doc2"]
                 docs.first().filename shouldBe "doc1.pdf"
                 docs.first().format shouldBe "pdf"
                 docs.first().hash shouldBe "h1"
@@ -168,31 +168,31 @@ class BooksDomainTest :
         test("rescan that rotates a document id GCs the orphaned cache file for the old id (#699)") {
             withGcHandler { handler, _, storage ->
                 handler
-                    .onEvent(created(bookPayload(id = "b1", documents = listOf(document(1)))))
+                    .onEvent(created(bookPayload(id = "b1", documents = [document(1)])))
                     .shouldBeInstanceOf<AppResult.Success<Unit>>()
 
                 // Server mints a fresh UUID on rescan: doc1 -> doc2 for the same file.
                 handler
                     .onEvent(
-                        updatedEvent(bookPayload(id = "b1", revision = 2, documents = listOf(document(2)))),
+                        updatedEvent(bookPayload(id = "b1", revision = 2, documents = [document(2)])),
                     ).shouldBeInstanceOf<AppResult.Success<Unit>>()
 
                 // The stranded old-id cache file is collected; the new current row is not.
-                storage.deletedKeys shouldBe listOf(Triple("b1", "doc1", "pdf"))
+                storage.deletedKeys shouldBe [Triple("b1", "doc1", "pdf")]
             }
         }
 
         test("rescan that keeps the same document ids touches no cache files (#699)") {
             withGcHandler { handler, _, storage ->
                 handler
-                    .onEvent(created(bookPayload(id = "b1", documents = listOf(document(1)))))
+                    .onEvent(created(bookPayload(id = "b1", documents = [document(1)])))
                     .shouldBeInstanceOf<AppResult.Success<Unit>>()
                 handler
                     .onEvent(
-                        updatedEvent(bookPayload(id = "b1", revision = 2, documents = listOf(document(1)))),
+                        updatedEvent(bookPayload(id = "b1", revision = 2, documents = [document(1)])),
                     ).shouldBeInstanceOf<AppResult.Success<Unit>>()
 
-                storage.deletedKeys shouldBe emptyList()
+                storage.deletedKeys shouldBe []
             }
         }
 
@@ -224,7 +224,7 @@ class BooksDomainTest :
                         title = "Stale Server Title",
                         revision = 2,
                         updatedAt = 200L,
-                        chapters = listOf(chapter(99)),
+                        chapters = [chapter(99)],
                     )
                 handler.onEvent(updatedEvent(stale))
 
@@ -253,7 +253,7 @@ class BooksDomainTest :
                 val payload =
                     bookPayload(
                         id = "b1",
-                        contributors = listOf(contrib(id = "c1", name = "Stale Embedded Name")),
+                        contributors = [contrib(id = "c1", name = "Stale Embedded Name")],
                     )
                 handler.onEvent(created(payload))
 
@@ -270,7 +270,7 @@ class BooksDomainTest :
                 val payload =
                     bookPayload(
                         id = "b1",
-                        contributors = listOf(contrib(id = "c9", name = "Newly Seen Author")),
+                        contributors = [contrib(id = "c9", name = "Newly Seen Author")],
                     )
                 handler.onEvent(created(payload))
 
@@ -315,7 +315,7 @@ class BooksDomainTest :
                 handler.onEvent(created(bookPayload(id = "b1")))
                 handler.onEvent(created(bookPayload(id = "b2")))
                 db.bookReadershipDao().upsertAll(
-                    listOf(readershipRow("b1", "u1"), readershipRow("b2", "u1")),
+                    [readershipRow("b1", "u1"), readershipRow("b2", "u1")],
                 )
 
                 handler.onEvent(
@@ -336,7 +336,7 @@ class BooksDomainTest :
                 handler.onEvent(created(bookPayload(id = "b1")))
                 // 'ghost' has no books row at all — a pre-existing orphan the sweep self-heals.
                 db.bookReadershipDao().upsertAll(
-                    listOf(readershipRow("b1", "u1"), readershipRow("ghost", "u1")),
+                    [readershipRow("b1", "u1"), readershipRow("ghost", "u1")],
                 )
 
                 handler.onEvent(
@@ -604,7 +604,7 @@ private fun withGcHandler(block: suspend (SyncDomainHandler<BookSyncPayload>, Li
 
 /** In-memory [DocumentStorage] that records every [deleteCached] call as a (bookId, docId, format) triple. */
 private class RecordingDocumentStorage : DocumentStorage {
-    val deletedKeys: MutableList<Triple<String, String, String>> = mutableListOf()
+    val deletedKeys: MutableList<Triple<String, String, String>> = []
 
     override fun pathFor(
         bookId: String,
@@ -710,11 +710,11 @@ private fun bookPayload(
     title: String = "Test Book",
     revision: Long = 1L,
     updatedAt: Long = 100L,
-    chapters: List<BookChapterPayload> = emptyList(),
-    contributors: List<BookContributorPayload> = emptyList(),
-    series: List<BookSeriesPayload> = emptyList(),
-    audioFiles: List<BookAudioFilePayload> = emptyList(),
-    documents: List<BookDocumentPayload> = emptyList(),
+    chapters: List<BookChapterPayload> = [],
+    contributors: List<BookContributorPayload> = [],
+    series: List<BookSeriesPayload> = [],
+    audioFiles: List<BookAudioFilePayload> = [],
+    documents: List<BookDocumentPayload> = [],
 ): BookSyncPayload =
     BookSyncPayload(
         id = id,

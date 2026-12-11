@@ -153,11 +153,11 @@ class LibraryLoadedContentInboxTest {
                 },
             collectionRepository =
                 mock<CollectionRepository>(MockMode.autoUnit) {
-                    every { observeCollections() } returns flowOf(emptyList())
+                    every { observeCollections() } returns flowOf([])
                 },
             shelfRepository =
                 mock<ShelfRepository>(MockMode.autoUnit) {
-                    every { observeMyShelves(any()) } returns flowOf(emptyList())
+                    every { observeMyShelves(any()) } returns flowOf([])
                 },
             addBooksToShelfUseCase = mock(MockMode.autoUnit),
             addBooksToCollectionUseCase = mock(MockMode.autoUnit),
@@ -178,10 +178,10 @@ class LibraryLoadedContentInboxTest {
             ignoreTitleArticles = true,
             hideSingleBookSeries = false,
             contentRevision = 1L,
-            books = listOf(book),
-            series = emptyList(),
-            authors = emptyList(),
-            narrators = emptyList(),
+            books = [book],
+            series = [],
+            authors = [],
+            narrators = [],
             seriesProgress = emptyMap(),
             syncState = SyncState.Idle,
             isServerScanning = false,
@@ -200,8 +200,8 @@ class LibraryLoadedContentInboxTest {
         libraryId = LibraryId("lib"),
         folderId = FolderId("folder"),
         title = title,
-        authors = emptyList(),
-        narrators = emptyList(),
+        authors = [],
+        narrators = [],
         duration = 3_600_000L,
         // A local path keeps BookCoverImage off the Koin-backed async fallback.
         coverPath = "/tmp/cover-$id.webp",

@@ -145,7 +145,7 @@ open class CollectionBookRepository(
             ?.toSyncPayload()
 
     override fun readPayloads(idStrs: List<String>): List<CollectionBookSyncPayload> {
-        if (idStrs.isEmpty()) return emptyList()
+        if (idStrs.isEmpty()) return []
         val byId =
             idStrs
                 .chunked(SQLITE_IN_CHUNK)

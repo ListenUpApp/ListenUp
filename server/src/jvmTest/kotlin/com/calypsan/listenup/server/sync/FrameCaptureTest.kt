@@ -66,7 +66,7 @@ class FrameCaptureTest :
 
                     val frames = capture.collected()
                     frames shouldHaveSize 2
-                    frames.map { it.domain } shouldContainExactlyInAnyOrder listOf("tags", "moods")
+                    frames.map { it.domain } shouldContainExactlyInAnyOrder ["tags", "moods"]
                 }
             }
         }

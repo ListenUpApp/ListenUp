@@ -37,12 +37,12 @@ import kotlinx.coroutines.test.runTest
 private fun SqlTestDatabases.personService(people: PersonRig): MatchingServiceImpl {
     val books = MatchRig(this)
     return MatchingServiceImpl(
-        finder = BookFinder(MetadataProviderRegistry(emptyList()), EnrichmentRoutes.DEFAULT),
+        finder = BookFinder(MetadataProviderRegistry([]), EnrichmentRoutes.DEFAULT),
         loadBook = { null },
         libraryRegion = { null },
         permissionPolicy = PermissionPolicy(sql),
         bookAccessPolicy = BookAccessPolicy(sql, driver),
-        peopleFinder = PeopleFinder(MetadataProviderRegistry(emptyList()), EnrichmentRoutes.DEFAULT),
+        peopleFinder = PeopleFinder(MetadataProviderRegistry([]), EnrichmentRoutes.DEFAULT),
         loadPeople = { _, _ -> null },
         peopleRegion = { PERSON_US },
         details = MatchDetails(books.reviewer, books.applier, books.undoer, books.receipts, people.people()),
@@ -77,7 +77,7 @@ class MatchingServiceImplPersonMatchTest :
                                 ),
                             ).value()
                     applied.value.changes.map { it::class } shouldBe
-                        listOf(AppliedChange.Photo::class, AppliedChange.Biography::class)
+                        [AppliedChange.Photo::class, AppliedChange.Biography::class]
                     applied.frames.single().domain shouldBe SyncDomains.CONTRIBUTORS.name
                     people.person().description shouldBe "Audible bio."
 
@@ -180,7 +180,7 @@ class MatchingServiceImplPersonMatchTest :
                             biography = FieldChoice.KeepCurrent,
                         )
                     val applied = service.applyPersonMatch(ContributorId(people.rayId), request).value()
-                    applied.value.changes shouldBe emptyList()
+                    applied.value.changes shouldBe []
                     people
                         .person()
                         .externalRefs

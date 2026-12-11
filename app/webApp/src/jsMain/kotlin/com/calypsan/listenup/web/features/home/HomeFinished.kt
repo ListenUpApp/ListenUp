@@ -166,4 +166,4 @@ private fun localDate(
     zone: TimeZone,
 ) = Instant.fromEpochMilliseconds(epochMs).toLocalDateTime(zone).date
 
-private val SHORT_MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+private val SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]

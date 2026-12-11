@@ -28,7 +28,7 @@ class NoRetiredLibraryNamesRule :
     FunSpec({
         test("no server production source names a retired persistence library") {
             val sources =
-                listOf("commonMain", "jvmMain", "linuxMain")
+                ["commonMain", "jvmMain", "linuxMain"]
                     .map { File(Konsist.projectRootPath, "server/src/$it") }
                     .flatMap { sourceSet -> sourceSet.walkTopDown().filter { it.isFile }.toList() }
 
@@ -50,7 +50,7 @@ class NoRetiredLibraryNamesRule :
             withClue(offenders.joinToString("\n")) { offenders.shouldBeEmpty() }
         }
 
-        listOf(
+        [
             "mirrors the Exposed base's orchestration",
             "under an outer Exposed read transaction",
             "the prior Exposed `InviteEntity.toDto()`",
@@ -58,19 +58,19 @@ class NoRetiredLibraryNamesRule :
             "runs the Flyway migrations",
             "raw bind values instead of Exposed-typed pairs",
             "[activeSessionRepo] is still Exposed",
-        ).forEach { line ->
+        ].forEach { line ->
             test("matches the library name in: $line") {
                 line.namesRetiredLibrary() shouldBe true
             }
         }
 
-        listOf(
+        [
             "Exposed so a spec can assert which branch was taken",
             "Exposed separately only so a write test can…",
             "Exposed for tests and diagnostics",
             "Exposed on [ScanResultSummary]",
             "Exposed as a **function** rather than a top-level `val`",
-        ).forEach { line ->
+        ].forEach { line ->
             test("leaves the English participle alone in: $line") {
                 line.namesRetiredLibrary() shouldBe false
             }
@@ -82,7 +82,7 @@ private const val PAIRED_NOUNS =
         "type|Database|UserEntity|InviteEntity"
 
 private val RETIRED_LIBRARY_SHAPES =
-    listOf(
+    [
         Regex("""\bFlyway\b"""),
         // The name glued to punctuation only a noun takes: a code span, a possessive, an arrow, a hyphen.
         Regex("""\bExposed(?:`|'s|\s*→|-)"""),
@@ -90,7 +90,7 @@ private val RETIRED_LIBRARY_SHAPES =
         Regex("""\bExposed\s+(?:`|\[Database]|(?:$PAIRED_NOUNS)\b)"""),
         // The name behind a word that only precedes a noun.
         Regex("""\b(?:the|an|prior|former|outer|still|full|from|no)\s+Exposed\b""", RegexOption.IGNORE_CASE),
-    )
+    ]
 
 /** True when this line of source text names Exposed or Flyway as a library, not "exposed" as a verb. */
 internal fun String.namesRetiredLibrary(): Boolean = RETIRED_LIBRARY_SHAPES.any { it.containsMatchIn(this) }

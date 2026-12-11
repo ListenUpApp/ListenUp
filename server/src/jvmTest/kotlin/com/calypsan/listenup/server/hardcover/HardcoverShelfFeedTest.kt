@@ -18,7 +18,7 @@ private fun FakeHardcoverLibrary.withCatalog() =
                 id = 9_001L,
                 bookId = HAIL_MARY,
                 title = "Project Hail Mary",
-                authors = listOf("Andy Weir"),
+                authors = ["Andy Weir"],
                 asin = "B08G9RZBTT",
                 readingFormatId = 2,
                 defaultAudioEditionId = 9_001L,
@@ -29,7 +29,7 @@ private fun FakeHardcoverLibrary.withCatalog() =
                 id = 9_002L,
                 bookId = DCC5,
                 title = "The Butcher's Masquerade",
-                authors = listOf("Matt Dinniman"),
+                authors = ["Matt Dinniman"],
                 isbn13 = "9780593820254",
             ),
         )
@@ -38,7 +38,7 @@ private fun FakeHardcoverLibrary.withCatalog() =
                 id = 9_003L,
                 bookId = ALICE,
                 title = "Alice's Adventures in Wonderland",
-                authors = listOf("John Tenniel", "Lewis Carroll"),
+                authors = ["John Tenniel", "Lewis Carroll"],
             ),
         )
     }
@@ -70,12 +70,12 @@ class HardcoverShelfFeedTest :
                 val entry = HardcoverUserBooks(hardcover.client()).page().single()
 
                 entry.hcBookId shouldBe HAIL_MARY
-                entry.finishedReads.map { it.finishedOn } shouldBe listOf("2017-03-01")
+                entry.finishedReads.map { it.finishedOn } shouldBe ["2017-03-01"]
                 entry.editionAsin shouldBe "B08G9RZBTT"
                 entry.title shouldBe "Project Hail Mary"
-                entry.authors shouldBe listOf("Andy Weir")
+                entry.authors shouldBe ["Andy Weir"]
                 entry.defaultAudioEditionId shouldBe 9_001L
-                hardcover.operations shouldBe listOf("user_books_changed")
+                hardcover.operations shouldBe ["user_books_changed"]
             }
         }
 
@@ -84,7 +84,7 @@ class HardcoverShelfFeedTest :
                 val hardcover = FakeHardcoverLibrary().withCatalog()
                 hardcover.seedShelf(ALICE, HardcoverStatus.READ, "2019-01-01" to "2019-02-01")
                 HardcoverUserBooks(hardcover.client()).page().single().authors shouldBe
-                    listOf("John Tenniel", "Lewis Carroll")
+                    ["John Tenniel", "Lewis Carroll"]
             }
         }
 
@@ -92,7 +92,7 @@ class HardcoverShelfFeedTest :
             runTest {
                 val hardcover = FakeHardcoverLibrary().withCatalog()
                 hardcover.seedShelf(DCC5, HardcoverStatus.READ, null to null)
-                HardcoverUserBooks(hardcover.client()).page().single().finishedReads shouldBe emptyList()
+                HardcoverUserBooks(hardcover.client()).page().single().finishedReads shouldBe []
             }
         }
 
@@ -109,7 +109,7 @@ class HardcoverShelfFeedTest :
                 val first = books.page(limit = 1).single()
                 val second = books.page(after = first.updatedAt, afterId = first.userBookId, limit = 1).single()
                 second.hcBookId shouldBe DCC5
-                books.page(after = second.updatedAt, afterId = second.userBookId) shouldBe emptyList()
+                books.page(after = second.updatedAt, afterId = second.userBookId) shouldBe []
             }
         }
 
@@ -137,9 +137,9 @@ class HardcoverShelfFeedTest :
                     afterId = entry.userBookId
                 }
 
-                seen.map { it.hcBookId } shouldBe listOf(ALICE, DCC5, HAIL_MARY)
+                seen.map { it.hcBookId } shouldBe [ALICE, DCC5, HAIL_MARY]
                 seen.map { it.updatedAt } shouldBe
-                    listOf("2026-09-30T18:04:19.1+00:00", "2026-09-30T18:04:19.10654+00:00", "2026-09-30T18:04:20+00:00")
+                    ["2026-09-30T18:04:19.1+00:00", "2026-09-30T18:04:19.10654+00:00", "2026-09-30T18:04:20+00:00"]
                 hardcover.requests
                     .filter { it.operation == "user_books_changed" }
                     .map { request ->
@@ -147,7 +147,7 @@ class HardcoverShelfFeedTest :
                             .getValue("after")
                             .jsonPrimitive.content
                     } shouldBe
-                    listOf(EPOCH) + seen.map { it.updatedAt }
+                    [EPOCH] + seen.map { it.updatedAt }
             }
         }
 
@@ -170,7 +170,7 @@ class HardcoverShelfFeedTest :
                     .page(after = seen.updatedAt, afterId = seen.userBookId)
                     .single()
                     .finishedReads
-                    .map { it.id } shouldBe listOf(readId)
+                    .map { it.id } shouldBe [readId]
             }
         }
 
@@ -183,12 +183,12 @@ class HardcoverShelfFeedTest :
 
                 val first = feed.page()
                 first.map { it.hcBookId to it.statusId } shouldBe
-                    listOf(HAIL_MARY to HardcoverStatus.WANT_TO_READ, DCC5 to HardcoverStatus.READ)
+                    [HAIL_MARY to HardcoverStatus.WANT_TO_READ, DCC5 to HardcoverStatus.READ]
 
                 hardcover.moveTo(HAIL_MARY, HardcoverStatus.READING)
                 val last = first.last()
                 feed.page(after = last.updatedAt, afterId = last.userBookId).map { it.hcBookId to it.statusId } shouldBe
-                    listOf(HAIL_MARY to HardcoverStatus.READING)
+                    [HAIL_MARY to HardcoverStatus.READING]
             }
         }
     })

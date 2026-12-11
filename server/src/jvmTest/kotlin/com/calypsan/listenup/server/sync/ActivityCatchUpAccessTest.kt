@@ -109,7 +109,7 @@ class ActivityCatchUpAccessTest :
                             .pullByIds(
                                 "member",
                                 matchColumn = "book_id",
-                                matchValues = listOf("public-book", "private-book"),
+                                matchValues = ["public-book", "private-book"],
                                 extraWhere = extra,
                             ).items
                             .map { it.bookId }

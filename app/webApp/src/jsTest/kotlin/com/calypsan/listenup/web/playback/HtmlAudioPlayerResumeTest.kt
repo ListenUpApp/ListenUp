@@ -37,7 +37,7 @@ class HtmlAudioPlayerResumeTest :
         test("a resume inside the first segment survives the element becoming ready") {
             val segment = silentSegment(SEGMENT_DURATION_MS)
             val player = HtmlAudioPlayer()
-            player.load(listOf(segment))
+            player.load([segment])
 
             player.seekTo(RESUME_MS)
 
@@ -69,11 +69,11 @@ class HtmlAudioPlayerResumeTest :
             val first = silentSegment(SEGMENT_DURATION_MS)
             val second = silentSegment(SEGMENT_DURATION_MS)
             val player = HtmlAudioPlayer()
-            player.load(listOf(first))
+            player.load([first])
             player.play()
             player.awaitState(PlaybackState.Playing)
 
-            player.load(listOf(second))
+            player.load([second])
 
             // Settled on either outcome first, then given the time a stale instruction would need to start it.
             withTimeout(SETTLE_TIMEOUT_MS) {
@@ -92,7 +92,7 @@ class HtmlAudioPlayerResumeTest :
             val player = HtmlAudioPlayer()
 
             player.primeForPlayback()
-            player.load(listOf(segment))
+            player.load([segment])
 
             player.awaitState(PlaybackState.Playing)
 
@@ -105,12 +105,12 @@ class HtmlAudioPlayerResumeTest :
             val second = silentSegment(SEGMENT_DURATION_MS)
             val player = HtmlAudioPlayer()
             player.primeForPlayback()
-            player.load(listOf(first))
+            player.load([first])
             player.awaitState(PlaybackState.Playing)
             player.pause()
             player.awaitState(PlaybackState.Paused)
 
-            player.load(listOf(second))
+            player.load([second])
 
             withTimeout(SETTLE_TIMEOUT_MS) {
                 player.state.first { it == PlaybackState.Paused || it == PlaybackState.Playing }

@@ -44,7 +44,7 @@ class RegistrationStreamRpcTest :
                 val statuses = impl.streamStatus("user-1").toList()
 
                 statuses shouldContainExactly
-                    listOf(StreamedRegistrationStatus.Pending, StreamedRegistrationStatus.Approved)
+                    [StreamedRegistrationStatus.Pending, StreamedRegistrationStatus.Approved]
             }
         }
 
@@ -57,7 +57,7 @@ class RegistrationStreamRpcTest :
 
                 val statuses = impl.streamStatus("user-1").toList()
 
-                statuses shouldContainExactly listOf(StreamedRegistrationStatus.Denied("not eligible"))
+                statuses shouldContainExactly [StreamedRegistrationStatus.Denied("not eligible")]
             }
         }
 

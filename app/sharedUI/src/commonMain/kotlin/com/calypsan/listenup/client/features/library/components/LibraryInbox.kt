@@ -50,7 +50,7 @@ private val FanCover = 26.dp
 
 /** Each fanned cover starts this far along from the last, so they overlap (board `Library-AndroidTablet`). */
 private val FanStep = 15.dp
-private val FanAngles = listOf(-7f, 0f, 7f)
+private val FanAngles = [-7f, 0f, 7f]
 
 /**
  * The phone Library's way into the admin inbox (spec a6): one line, "Inbox · 3 waiting", an amber glyph and a chevron.

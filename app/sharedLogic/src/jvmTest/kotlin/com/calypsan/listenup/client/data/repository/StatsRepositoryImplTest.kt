@@ -364,14 +364,14 @@ class StatsRepositoryImplTest :
                     db.genreDao().upsert(GenreEntity(id = "g-fantasy", name = "fantasy", slug = "fantasy", path = "/fantasy"))
                     db.genreDao().upsert(GenreEntity(id = "g-history", name = "history", slug = "history", path = "/history"))
 
-                    db.genreDao().insertAllBookGenres(listOf(BookGenreCrossRef(BookId("book-scifi"), "g-scifi")))
+                    db.genreDao().insertAllBookGenres([BookGenreCrossRef(BookId("book-scifi"), "g-scifi")])
                     db.genreDao().insertAllBookGenres(
-                        listOf(
+                        [
                             BookGenreCrossRef(BookId("book-both"), "g-scifi"),
                             BookGenreCrossRef(BookId("book-both"), "g-fantasy"),
-                        ),
+                        ],
                     )
-                    db.genreDao().insertAllBookGenres(listOf(BookGenreCrossRef(BookId("book-history"), "g-history")))
+                    db.genreDao().insertAllBookGenres([BookGenreCrossRef(BookId("book-history"), "g-history")])
 
                     // Anchor 4h before now so all event endedAt values fall inside the 7-day window
                     val anchorMs = nowMs - 14_400_000L
@@ -427,7 +427,7 @@ class StatsRepositoryImplTest :
 
                     val stats = repo.observeWeeklyStats().first()
                     stats.totalSecondsThisWeek shouldBe 1800L
-                    stats.topGenres shouldBe emptyList()
+                    stats.topGenres shouldBe []
                 }
             } finally {
                 db.close()

@@ -95,13 +95,13 @@ class ShellKeyboardShortcutsTest {
         composeRule.onRoot().performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.F) } }
 
         dispatched shouldBe
-            listOf(
+            [
                 ShellShortcut.PlayPause,
                 ShellShortcut.SkipBack,
                 ShellShortcut.SkipForward,
                 ShellShortcut.OpenSearch,
                 ShellShortcut.OpenSearch,
-            )
+            ]
     }
 
     @Test
@@ -166,7 +166,7 @@ class ShellKeyboardShortcutsTest {
 
         composeRule.onRoot().performKeyInput { pressKey(Key.Spacebar) }
 
-        dispatched shouldBe listOf(ShellShortcut.PlayPause)
+        dispatched shouldBe [ShellShortcut.PlayPause]
         reachedOuter shouldBe true
     }
 

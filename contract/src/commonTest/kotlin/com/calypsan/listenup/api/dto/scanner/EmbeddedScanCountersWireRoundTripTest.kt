@@ -45,10 +45,10 @@ class EmbeddedScanCountersWireRoundTripTest :
                     withChapters = 30,
                     withArtwork = 38,
                     unsupportedFormats =
-                        listOf(
+                        [
                             UnsupportedFormatCount(format = AudioFormat.Flac, count = 12),
                             UnsupportedFormatCount(format = AudioFormat.Opus, count = 1),
-                        ),
+                        ],
                     unrecognisedMagic = 2,
                 )
             val decoded =
@@ -78,7 +78,7 @@ class EmbeddedScanCountersWireRoundTripTest :
                             parseErrors = 2,
                             withChapters = 20,
                             withArtwork = 30,
-                            unsupportedFormats = listOf(UnsupportedFormatCount(AudioFormat.Flac, 13)),
+                            unsupportedFormats = [UnsupportedFormatCount(AudioFormat.Flac, 13)],
                             unrecognisedMagic = 0,
                         ),
                 )

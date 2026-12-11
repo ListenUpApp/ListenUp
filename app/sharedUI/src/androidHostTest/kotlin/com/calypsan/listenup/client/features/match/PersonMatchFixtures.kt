@@ -36,7 +36,7 @@ import com.calypsan.listenup.client.presentation.match.PhotoUi
 internal object PersonMatchFixtures {
     const val CONTRIBUTOR_ID = "contributor-1"
 
-    private fun key(id: String) = PersonCandidateKey(refs = listOf(ExternalRef(provider = "beacon", id = id)))
+    private fun key(id: String) = PersonCandidateKey(refs = [ExternalRef(provider = "beacon", id = id)])
 
     private fun cover(
         id: String,
@@ -49,10 +49,10 @@ internal object PersonMatchFixtures {
 
     val andyLibrary =
         InLibraryUi(
-            credits = listOf(LibraryCredit(ContributorRole.AUTHOR, 3)),
+            credits = [LibraryCredit(ContributorRole.AUTHOR, 3)],
             bookCount = 3,
-            titles = listOf("Project Hail Mary", "The Martian", "Artemis"),
-            covers = listOf(cover("b1", "Project Hail Mary"), cover("b2", "The Martian"), cover("b3", "Artemis")),
+            titles = ["Project Hail Mary", "The Martian", "Artemis"],
+            covers = [cover("b1", "Project Hail Mary"), cover("b2", "The Martian"), cover("b3", "Artemis")],
         )
 
     private fun person(
@@ -60,12 +60,12 @@ internal object PersonMatchFixtures {
         name: String,
         tier: MatchTier,
         shownRole: ContributorRole? = ContributorRole.AUTHOR,
-        knownWorks: List<String> = emptyList(),
+        knownWorks: List<String> = [],
         worksCount: Int? = null,
         libraryCount: Int = 0,
-        foundIn: List<com.calypsan.listenup.api.dto.match.MetadataSource> = listOf(BEACON),
+        foundIn: List<com.calypsan.listenup.api.dto.match.MetadataSource> = [BEACON],
         isBest: Boolean = false,
-        libraryCredits: List<LibraryCredit> = emptyList(),
+        libraryCredits: List<LibraryCredit> = [],
         noBooksInLibrary: Boolean = false,
     ) = PersonCandidateUi(
         id = "beacon:$id",
@@ -89,11 +89,11 @@ internal object PersonMatchFixtures {
             id = "andy",
             name = "Andy Weir",
             tier = MatchTier.STRONG,
-            knownWorks = listOf("The Martian", "Artemis"),
+            knownWorks = ["The Martian", "Artemis"],
             libraryCount = 3,
-            foundIn = listOf(ATLAS, BEACON),
+            foundIn = [ATLAS, BEACON],
             isBest = true,
-            libraryCredits = listOf(LibraryCredit(ContributorRole.AUTHOR, 3)),
+            libraryCredits = [LibraryCredit(ContributorRole.AUTHOR, 3)],
         )
 
     val localHistorian =
@@ -101,21 +101,21 @@ internal object PersonMatchFixtures {
             id = "local",
             name = "Andy Weir",
             tier = MatchTier.MAYBE,
-            knownWorks = listOf("Local history"),
+            knownWorks = ["Local history"],
             noBooksInLibrary = true,
         )
 
     val andrewWeir =
-        person(id = "andrew", name = "Andrew Weir", tier = MatchTier.MAYBE, worksCount = 1, foundIn = listOf(ATLAS))
+        person(id = "andrew", name = "Andrew Weir", tier = MatchTier.MAYBE, worksCount = 1, foundIn = [ATLAS])
 
     val andyResults =
         PersonFindUiState.Results(
             header = andy,
             inLibrary = andyLibrary,
             query = "Andy Weir",
-            steps = listOf(PersonSearchStep.ViaYourBooks(bookCount = 3)),
-            strong = listOf(andyWeir),
-            maybe = listOf(localHistorian, andrewWeir),
+            steps = [PersonSearchStep.ViaYourBooks(bookCount = 3)],
+            strong = [andyWeir],
+            maybe = [localHistorian, andrewWeir],
             partialFailure = null,
             pickedKey = null,
         )
@@ -126,10 +126,10 @@ internal object PersonMatchFixtures {
 
     val rayLibrary =
         InLibraryUi(
-            credits = listOf(LibraryCredit(ContributorRole.NARRATOR, 5), LibraryCredit(ContributorRole.TRANSLATOR, 1)),
+            credits = [LibraryCredit(ContributorRole.NARRATOR, 5), LibraryCredit(ContributorRole.TRANSLATOR, 1)],
             bookCount = 6,
-            titles = listOf("Project Hail Mary", "We Are Legion", "For We Are Many"),
-            covers = listOf(cover("b1", "Project Hail Mary")),
+            titles = ["Project Hail Mary", "We Are Legion", "For We Are Many"],
+            covers = [cover("b1", "Project Hail Mary")],
         )
 
     val rayPorter =
@@ -138,14 +138,14 @@ internal object PersonMatchFixtures {
             name = "Ray Porter",
             tier = MatchTier.STRONG,
             shownRole = ContributorRole.NARRATOR,
-            knownWorks = listOf("Project Hail Mary", "Bobiverse"),
+            knownWorks = ["Project Hail Mary", "Bobiverse"],
             libraryCount = 5,
             isBest = true,
             libraryCredits =
-                listOf(
+                [
                     LibraryCredit(ContributorRole.NARRATOR, 4),
                     LibraryCredit(ContributorRole.TRANSLATOR, 1),
-                ),
+                ],
         )
 
     val rayTheAuthor =
@@ -163,9 +163,9 @@ internal object PersonMatchFixtures {
             header = ray,
             inLibrary = rayLibrary,
             query = "Ray Porter",
-            steps = listOf(PersonSearchStep.ViaYourBooks(bookCount = 5)),
-            strong = listOf(rayPorter),
-            maybe = listOf(rayTheAuthor),
+            steps = [PersonSearchStep.ViaYourBooks(bookCount = 5)],
+            strong = [rayPorter],
+            maybe = [rayTheAuthor],
             partialFailure = null,
             pickedKey = null,
         )
@@ -202,7 +202,7 @@ internal object PersonMatchFixtures {
             currentPath = null,
             setByHand = false,
             state = FieldState.FILLS_GAP,
-            options = listOf(photoOption),
+            options = [photoOption],
             choice = ImageChoice.Candidate(photoOption.optionId),
             proposed = photoOption,
         )
@@ -210,15 +210,15 @@ internal object PersonMatchFixtures {
     const val PROPOSED_BIO = "Ray Porter is an actor and audiobook narrator known for science fiction."
 
     val bioOption =
-        FieldOptionUi(optionId = "bio-beacon", value = FieldValue.Text(PROPOSED_BIO), sources = listOf(BEACON))
+        FieldOptionUi(optionId = "bio-beacon", value = FieldValue.Text(PROPOSED_BIO), sources = [BEACON])
     val bioOptionAtlas =
-        FieldOptionUi(optionId = "bio-atlas", value = FieldValue.Text("A narrator."), sources = listOf(ATLAS))
+        FieldOptionUi(optionId = "bio-atlas", value = FieldValue.Text("A narrator."), sources = [ATLAS])
 
     val biography =
         BiographyUi(
             state = FieldState.FILLS_GAP,
             current = null,
-            options = listOf(bioOption),
+            options = [bioOption],
             choice = FieldChoice.Option(bioOption.optionId),
             proposed = bioOption,
             handEdit = null,
@@ -229,7 +229,7 @@ internal object PersonMatchFixtures {
             candidate = rayPorter,
             photo = photo,
             biography = biography,
-            applyBar = PersonApplySummary(photo = true, biography = true, sources = listOf(BEACON)),
+            applyBar = PersonApplySummary(photo = true, biography = true, sources = [BEACON]),
             applying = false,
             applyError = null,
         )
@@ -239,7 +239,7 @@ internal object PersonMatchFixtures {
         biography.copy(
             state = FieldState.USER_EDITED,
             current = "Ray narrates.",
-            options = listOf(bioOption, bioOptionAtlas),
+            options = [bioOption, bioOptionAtlas],
             choice = FieldChoice.KeepCurrent,
             handEdit = HandEdit(byUserId = MatchFixtures.VIEWER_ID, byName = "Simon", at = null),
         )
@@ -252,7 +252,7 @@ internal object PersonMatchFixtures {
             chapterNameCount = 0,
             photoSource = BEACON,
             biographySource = BEACON,
-            changes = listOf(AppliedChange.Photo(BEACON), AppliedChange.Biography(BEACON)),
+            changes = [AppliedChange.Photo(BEACON), AppliedChange.Biography(BEACON)],
             undoable = true,
         )
 }

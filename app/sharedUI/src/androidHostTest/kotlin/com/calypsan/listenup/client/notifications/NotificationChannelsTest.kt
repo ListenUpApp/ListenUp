@@ -28,6 +28,6 @@ class NotificationChannelsTest :
         }
 
         test("allIds returns the three live channel ids in order") {
-            NotificationChannels.allIds() shouldBe listOf("listenup_playback", "listenup_social", "listenup_downloads")
+            NotificationChannels.allIds() shouldBe ["listenup_playback", "listenup_social", "listenup_downloads"]
         }
     })

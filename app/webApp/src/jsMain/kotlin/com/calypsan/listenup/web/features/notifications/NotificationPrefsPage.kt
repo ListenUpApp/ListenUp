@@ -41,7 +41,7 @@ fun NotificationPrefsPage(
     Div(attrs = { classes("nprefs") }) {
         // Renders in every state, including the ones with nothing to toggle: a page that cannot
         // show what you asked for must still show the way out of it.
-        Breadcrumb(trail = listOf("Settings", "Notifications"), onNavigate = { onOpenSettings() })
+        Breadcrumb(trail = ["Settings", "Notifications"], onNavigate = { onOpenSettings() })
         PageHeader(title = "Notifications", documentTitle = "Notification settings")
 
         when (state) {

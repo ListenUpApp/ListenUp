@@ -193,7 +193,7 @@ private class RecordingGapHandler(
         isTombstone: Boolean,
     ): AppResult<Unit> = AppResult.Success(Unit)
 
-    override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>>? = if (hasDigestBackstop) emptyList() else null
+    override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>>? = if (hasDigestBackstop) [] else null
 }
 
 private class GapRig(

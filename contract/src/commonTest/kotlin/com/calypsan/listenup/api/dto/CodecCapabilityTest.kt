@@ -13,7 +13,7 @@ class CodecCapabilityTest :
         // client can never declare the thing it can decode.
         test("covers every profile the extractor produces") {
             CodecCapability.entries.map { it.name } shouldBe
-                listOf("MP3", "AAC_LC", "AAC_HE", "AAC_HE_V2", "AAC_XHE", "FLAC", "OPUS", "VORBIS", "ALAC", "AC4")
+                ["MP3", "AAC_LC", "AAC_HE", "AAC_HE_V2", "AAC_XHE", "FLAC", "OPUS", "VORBIS", "ALAC", "AC4"]
         }
 
         test("round-trips through the contract's JSON") {
@@ -27,7 +27,7 @@ class CodecCapabilityTest :
 
         // ⛔ The legacy-client guarantee: a client that says nothing must get exactly today's bytes.
         test("prepare defaults to declaring nothing") {
-            val prepared = PreparedPlayback(bookId = "b1", audioFiles = emptyList(), resumePosition = null)
+            val prepared = PreparedPlayback(bookId = "b1", audioFiles = [], resumePosition = null)
 
             prepared.transcodeUnavailable shouldBe false
         }

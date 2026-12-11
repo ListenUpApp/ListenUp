@@ -105,7 +105,7 @@ class AccessInvariantMatrixTest :
                     h.grantAllBooks(allBooks.data.id.value, "m")
 
                     // Precondition: m reaches B via the default ALL_BOOKS grant (oracle + policy agree).
-                    AccessModelOracle.assertAccessInvariants(h.bookAccessPolicy, h.db, h.driver, "m", listOf("B"))
+                    AccessModelOracle.assertAccessInvariants(h.bookAccessPolicy, h.db, h.driver, "m", ["B"])
                     h.bookAccessPolicy.canAccess("m", UserRole.MEMBER, "B").shouldBeTrue()
                     h.visibleLiveBooks("m") shouldContain "B"
 
@@ -115,7 +115,7 @@ class AccessInvariantMatrixTest :
                     admin.addBookToCollection(c.data.id, BookId("B")) shouldBe AppResult.Success(Unit)
 
                     // THE INVARIANT: B left ALL_BOOKS → m can no longer reach it, via the funnel AND catch-up.
-                    AccessModelOracle.assertAccessInvariants(h.bookAccessPolicy, h.db, h.driver, "m", listOf("B"))
+                    AccessModelOracle.assertAccessInvariants(h.bookAccessPolicy, h.db, h.driver, "m", ["B"])
                     h.bookAccessPolicy.canAccess("m", UserRole.MEMBER, "B").shouldBeFalse()
                     h.visibleLiveBooks("m") shouldNotContain "B"
                     // mechanism diagnostic — the junction moved, but it is NOT what this row asserts.
@@ -156,13 +156,13 @@ class AccessInvariantMatrixTest :
                             deletedAt = null,
                         ),
                     )
-                    AccessModelOracle.assertAccessInvariants(h.bookAccessPolicy, h.db, h.driver, "m", listOf("B"))
+                    AccessModelOracle.assertAccessInvariants(h.bookAccessPolicy, h.db, h.driver, "m", ["B"])
                     h.bookAccessPolicy.canAccess("m", UserRole.MEMBER, "B").shouldBeTrue()
                     h.visibleLiveBooks("m") shouldContain "B"
 
                     // Revoke → invisible again.
                     h.grantRepo.softDelete(grantId, clientOpId = null)
-                    AccessModelOracle.assertAccessInvariants(h.bookAccessPolicy, h.db, h.driver, "m", listOf("B"))
+                    AccessModelOracle.assertAccessInvariants(h.bookAccessPolicy, h.db, h.driver, "m", ["B"])
                     h.bookAccessPolicy.canAccess("m", UserRole.MEMBER, "B").shouldBeFalse()
                 }
             }
@@ -189,7 +189,7 @@ class AccessInvariantMatrixTest :
                     h.bookRepo.softDelete(BookId("B"), clientOpId = null) shouldBe AppResult.Success(Unit)
 
                     // Denied to the member (oracle agrees) AND to root — bookExists requires deleted_at IS NULL.
-                    AccessModelOracle.assertAccessInvariants(h.bookAccessPolicy, h.db, h.driver, "m", listOf("B"))
+                    AccessModelOracle.assertAccessInvariants(h.bookAccessPolicy, h.db, h.driver, "m", ["B"])
                     h.bookAccessPolicy.canAccess("m", UserRole.MEMBER, "B").shouldBeFalse()
                     h.bookAccessPolicy.canAccess("root", UserRole.ROOT, "B").shouldBeFalse()
 
@@ -219,7 +219,7 @@ class AccessInvariantMatrixTest :
                     admin.addToInbox("B", "test-library") shouldBe AppResult.Success(Unit)
 
                     // In INBOX (not ALL_BOOKS) → hidden from a member, visible to root.
-                    AccessModelOracle.assertAccessInvariants(h.bookAccessPolicy, h.db, h.driver, "m", listOf("B"))
+                    AccessModelOracle.assertAccessInvariants(h.bookAccessPolicy, h.db, h.driver, "m", ["B"])
                     h.bookAccessPolicy.canAccess("m", UserRole.MEMBER, "B").shouldBeFalse()
                     h.bookAccessPolicy.canAccess("root", UserRole.ROOT, "B").shouldBeTrue()
 
@@ -238,9 +238,9 @@ class AccessInvariantMatrixTest :
                             deletedAt = null,
                         ),
                     )
-                    admin.releaseBooks(LibraryId("test-library"), mapOf(BookId("B") to listOf(c.data.id))) shouldBe AppResult.Success(Unit)
+                    admin.releaseBooks(LibraryId("test-library"), mapOf(BookId("B") to [c.data.id])) shouldBe AppResult.Success(Unit)
 
-                    AccessModelOracle.assertAccessInvariants(h.bookAccessPolicy, h.db, h.driver, "m", listOf("B"))
+                    AccessModelOracle.assertAccessInvariants(h.bookAccessPolicy, h.db, h.driver, "m", ["B"])
                     h.bookAccessPolicy.canAccess("m", UserRole.MEMBER, "B").shouldBeTrue()
                 }
             }
@@ -269,8 +269,8 @@ class AccessInvariantMatrixTest :
                     // Revoke m1's ALL_BOOKS grant only.
                     h.grantRepo.softDelete("grant-${allBooks.data.id.value}-m1", clientOpId = null)
 
-                    AccessModelOracle.assertAccessInvariants(h.bookAccessPolicy, h.db, h.driver, "m1", listOf("B"))
-                    AccessModelOracle.assertAccessInvariants(h.bookAccessPolicy, h.db, h.driver, "m2", listOf("B"))
+                    AccessModelOracle.assertAccessInvariants(h.bookAccessPolicy, h.db, h.driver, "m1", ["B"])
+                    AccessModelOracle.assertAccessInvariants(h.bookAccessPolicy, h.db, h.driver, "m2", ["B"])
                     h.bookAccessPolicy.canAccess("m1", UserRole.MEMBER, "B").shouldBeFalse()
                     h.bookAccessPolicy.canAccess("m2", UserRole.MEMBER, "B").shouldBeTrue()
                 }
@@ -328,7 +328,7 @@ class AccessInvariantMatrixTest :
                         h.db,
                         h.driver,
                         "m",
-                        listOf("Bj", "Bc", "Bg"),
+                        ["Bj", "Bc", "Bg"],
                     )
                 }
             }
@@ -373,8 +373,8 @@ class AccessInvariantMatrixTest :
 
                     // Delete C (B's only real membership) → B returns to ALL_BOOKS → visible to EVERYONE.
                     admin.deleteCollection(c.data.id) shouldBe AppResult.Success(Unit)
-                    AccessModelOracle.assertAccessInvariants(h.bookAccessPolicy, h.db, h.driver, "m1", listOf("B"))
-                    AccessModelOracle.assertAccessInvariants(h.bookAccessPolicy, h.db, h.driver, "m2", listOf("B"))
+                    AccessModelOracle.assertAccessInvariants(h.bookAccessPolicy, h.db, h.driver, "m1", ["B"])
+                    AccessModelOracle.assertAccessInvariants(h.bookAccessPolicy, h.db, h.driver, "m2", ["B"])
                     h.bookAccessPolicy.canAccess("m1", UserRole.MEMBER, "B").shouldBeTrue()
                     h.bookAccessPolicy.canAccess("m2", UserRole.MEMBER, "B").shouldBeTrue()
                 }
@@ -398,7 +398,7 @@ class AccessInvariantMatrixTest :
                     require(c1 is AppResult.Success && c2 is AppResult.Success)
                     admin.addBookToCollection(c1.data.id, BookId("B"))
                     admin.addBookToCollection(c2.data.id, BookId("B"))
-                    for ([cid, member] in listOf(c1.data.id.value to "m1", c2.data.id.value to "m2")) {
+                    for ([cid, member] in [c1.data.id.value to "m1", c2.data.id.value to "m2"]) {
                         h.grantRepo.upsert(
                             CollectionShareSyncPayload(
                                 id = "grant-$cid-$member",
@@ -417,8 +417,8 @@ class AccessInvariantMatrixTest :
 
                     // Delete C1: B still lives in C2 (never returns to ALL_BOOKS) → only m1 loses it.
                     admin.deleteCollection(c1.data.id) shouldBe AppResult.Success(Unit)
-                    AccessModelOracle.assertAccessInvariants(h.bookAccessPolicy, h.db, h.driver, "m1", listOf("B"))
-                    AccessModelOracle.assertAccessInvariants(h.bookAccessPolicy, h.db, h.driver, "m2", listOf("B"))
+                    AccessModelOracle.assertAccessInvariants(h.bookAccessPolicy, h.db, h.driver, "m1", ["B"])
+                    AccessModelOracle.assertAccessInvariants(h.bookAccessPolicy, h.db, h.driver, "m2", ["B"])
                     h.bookAccessPolicy.canAccess("m1", UserRole.MEMBER, "B").shouldBeFalse()
                     h.bookAccessPolicy.canAccess("m2", UserRole.MEMBER, "B").shouldBeTrue()
                 }

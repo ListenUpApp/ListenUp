@@ -96,7 +96,7 @@ fun PersonMatchPage(
         }
     }) {
         Breadcrumb(
-            trail = listOf("Library", name ?: "Contributor", TITLE),
+            trail = ["Library", name ?: "Contributor", TITLE],
             onNavigate = { index -> if (index == 0) onOpenLibrary() else onOpenContributor() },
         )
         PageHeader(

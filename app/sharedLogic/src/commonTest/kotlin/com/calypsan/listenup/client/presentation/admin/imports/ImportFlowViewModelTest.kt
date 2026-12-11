@@ -101,7 +101,7 @@ class ImportFlowViewModelTest :
         fun importAnalysis() =
             ImportAnalysis(
                 userMatches =
-                    listOf(
+                    [
                         AbsUserMatch(
                             absUserId = AbsUserId("abs-user-1"),
                             absUsername = "alice",
@@ -109,15 +109,15 @@ class ImportFlowViewModelTest :
                             suggestedUserId = UserId("lu-user-1"),
                             confidence = MatchTier.STRONG,
                         ),
-                    ),
+                    ],
                 bookMatchCounts =
                     mapOf(
                         MatchTier.ASIN to 8,
                         MatchTier.UNMATCHED to 1,
                     ),
-                ambiguous = emptyList(),
+                ambiguous = [],
                 unmatched =
-                    listOf(
+                    [
                         AbsItemRef(
                             absItemId = AbsItemId("abs-item-99"),
                             title = "Unknown Book",
@@ -125,7 +125,7 @@ class ImportFlowViewModelTest :
                             isbn = null,
                             relPath = null,
                         ),
-                    ),
+                    ],
                 importableSessionCount = 42,
             )
 
@@ -214,7 +214,7 @@ class ImportFlowViewModelTest :
         test("analyze result lands in Review with the analysis") {
             runTest(testDispatcher) {
                 val analysis = importAnalysis()
-                val luUsers = listOf(fakeAdminUser("lu-user-1", "alice@example.com"))
+                val luUsers = [fakeAdminUser("lu-user-1", "alice@example.com")]
                 val repo =
                     FakeImportRepository(
                         uploadResult = AppResult.Success(importSummary()),
@@ -243,10 +243,10 @@ class ImportFlowViewModelTest :
         test("Review starts with empty userMappings, empty skippedUsers, and listenupUsers from AdminRepository") {
             runTest(testDispatcher) {
                 val luUsers =
-                    listOf(
+                    [
                         fakeAdminUser("lu-1", "alice@example.com"),
                         fakeAdminUser("lu-2", "bob@example.com"),
-                    )
+                    ]
                 val repo =
                     FakeImportRepository(
                         uploadResult = AppResult.Success(importSummary()),
@@ -752,7 +752,7 @@ class ImportFlowViewModelTest :
         test("updateBookSearchQuery with non-blank query populates results from search repository") {
             runTest(testDispatcher) {
                 val duneHit = SearchHit(id = "book-dune", type = SearchHitType.BOOK, name = "Dune", author = "Frank Herbert")
-                val searchRepo = FakeSearchRepository(results = listOf(duneHit))
+                val searchRepo = FakeSearchRepository(results = [duneHit])
                 val repo =
                     FakeImportRepository(
                         uploadResult = AppResult.Success(importSummary()),
@@ -782,7 +782,7 @@ class ImportFlowViewModelTest :
             runTest(testDispatcher) {
                 val searchRepo =
                     FakeSearchRepository(
-                        results = listOf(SearchHit(id = "book-1", type = SearchHitType.BOOK, name = "Something")),
+                        results = [SearchHit(id = "book-1", type = SearchHitType.BOOK, name = "Something")],
                     )
                 val repo =
                     FakeImportRepository(
@@ -822,7 +822,7 @@ class ImportFlowViewModelTest :
             runTest(testDispatcher) {
                 val floorQuery = "d".repeat(MIN_SEARCH_QUERY_LENGTH)
                 val duneHit = SearchHit(id = "book-dune", type = SearchHitType.BOOK, name = "Dune", author = "Frank Herbert")
-                val searchRepo = FakeSearchRepository(results = listOf(duneHit))
+                val searchRepo = FakeSearchRepository(results = [duneHit])
                 val repo =
                     FakeImportRepository(
                         uploadResult = AppResult.Success(importSummary()),
@@ -862,7 +862,7 @@ class ImportFlowViewModelTest :
             runTest(testDispatcher) {
                 val floorQuery = "d".repeat(MIN_SEARCH_QUERY_LENGTH)
                 val duneHit = SearchHit(id = "book-dune", type = SearchHitType.BOOK, name = "Dune", author = "Frank Herbert")
-                val searchRepo = FakeSearchRepository(results = listOf(duneHit))
+                val searchRepo = FakeSearchRepository(results = [duneHit])
                 val repo =
                     FakeImportRepository(
                         uploadResult = AppResult.Success(importSummary()),
@@ -888,7 +888,7 @@ class ImportFlowViewModelTest :
                 // FakeSearchRepository records calls and returns results based on the query
                 val hitA = SearchHit(id = "book-a", type = SearchHitType.BOOK, name = "Book A")
                 val hitB = SearchHit(id = "book-b", type = SearchHitType.BOOK, name = "Book B")
-                val searchRepo = FakeSearchRepository(results = listOf(hitA, hitB))
+                val searchRepo = FakeSearchRepository(results = [hitA, hitB])
                 val repo =
                     FakeImportRepository(
                         uploadResult = AppResult.Success(importSummary()),
@@ -1047,7 +1047,7 @@ private class FakeImportRepository(
 
     override suspend fun apply(importId: ImportId): AppResult<ImportResult> = applyDeferred?.await() ?: applyResult
 
-    override suspend fun listImports(): AppResult<List<ImportSummary>> = AppResult.Success(emptyList())
+    override suspend fun listImports(): AppResult<List<ImportSummary>> = AppResult.Success([])
 
     override suspend fun deleteImport(importId: ImportId): AppResult<Unit> = AppResult.Success(Unit)
 
@@ -1109,13 +1109,13 @@ private class StubFileSource(
  * Only [getUsers] is relevant here; all other methods return safe no-op [AppResult.Success]s.
  */
 private class FakeAdminRepository(
-    private val getUsersResult: AppResult<List<AdminUserInfo>> = AppResult.Success(emptyList()),
+    private val getUsersResult: AppResult<List<AdminUserInfo>> = AppResult.Success([]),
 ) : AdminRepository {
     override suspend fun getUsers(): AppResult<List<AdminUserInfo>> = getUsersResult
 
-    override suspend fun getPendingUsers(): AppResult<List<AdminUserInfo>> = AppResult.Success(emptyList())
+    override suspend fun getPendingUsers(): AppResult<List<AdminUserInfo>> = AppResult.Success([])
 
-    override fun observeRoster(): Flow<List<AdminUserInfo>> = flowOf(emptyList())
+    override fun observeRoster(): Flow<List<AdminUserInfo>> = flowOf([])
 
     override fun observeUser(userId: String): Flow<AdminUserInfo?> = flowOf(null)
 
@@ -1134,14 +1134,14 @@ private class FakeAdminRepository(
         permissions: UserPermissionsPatch?,
     ): AppResult<AdminUserInfo> = AppResult.Success(fakeAdminUser(userId, "stub@example.com"))
 
-    override suspend fun listPasswordResetRequests(): AppResult<List<PasswordResetRequest>> = AppResult.Success(emptyList())
+    override suspend fun listPasswordResetRequests(): AppResult<List<PasswordResetRequest>> = AppResult.Success([])
 
     override suspend fun decidePasswordReset(
         requestId: String,
         approved: Boolean,
     ): AppResult<PasswordResetDecisionOutcome> = AppResult.Success(PasswordResetDecisionOutcome.Denied)
 
-    override suspend fun getInvites(): AppResult<List<InviteInfo>> = AppResult.Success(emptyList())
+    override suspend fun getInvites(): AppResult<List<InviteInfo>> = AppResult.Success([])
 
     override suspend fun createInvite(
         email: String,
@@ -1181,12 +1181,12 @@ private class FakeAdminRepository(
         metadataRegion: String?,
     ): AppResult<ServerSettings> = AppResult.Success(ServerSettings(serverName = serverName ?: "Test", remoteUrl = remoteUrl))
 
-    override suspend fun getRatingSources(): AppResult<List<RatingSourceStatus>> = AppResult.Success(emptyList())
+    override suspend fun getRatingSources(): AppResult<List<RatingSourceStatus>> = AppResult.Success([])
 
     override suspend fun setRatingSourceEnabled(
         source: ExternalRatingSource,
         enabled: Boolean,
-    ): AppResult<List<RatingSourceStatus>> = AppResult.Success(emptyList())
+    ): AppResult<List<RatingSourceStatus>> = AppResult.Success([])
 
     override suspend fun getHardcoverSource(): AppResult<HardcoverSourceStatus> = AppResult.Success(HardcoverSourceStatus())
 
@@ -1216,7 +1216,7 @@ private class FakeAdminRepository(
  * can assert the cancellation/debounce behaviour.
  */
 private class FakeSearchRepository(
-    private val results: List<SearchHit> = emptyList(),
+    private val results: List<SearchHit> = [],
 ) : SearchRepository {
     var searchCallCount: Int = 0
         private set

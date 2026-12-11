@@ -6,14 +6,14 @@ import io.kotest.matchers.shouldBe
 class DigestComputerTest :
     FunSpec({
         test("empty rows produce count 0 and empty hash") {
-            val d = DigestComputer.compute(cursor = 42L, rows = emptyList())
+            val d = DigestComputer.compute(cursor = 42L, rows = [])
             d.cursor shouldBe 42L
             d.count shouldBe 0
             d.hash shouldBe ""
         }
 
         test("rows are sorted by id then hashed as id|rev joined by newline with trailing newline") {
-            val rows = listOf("b" to 2L, "a" to 1L) // deliberately unsorted
+            val rows = ["b" to 2L, "a" to 1L] // deliberately unsorted
             val d = DigestComputer.compute(cursor = 7L, rows = rows)
             d.cursor shouldBe 7L
             d.count shouldBe 2

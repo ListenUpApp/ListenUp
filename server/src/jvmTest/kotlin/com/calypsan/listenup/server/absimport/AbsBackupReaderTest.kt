@@ -17,11 +17,11 @@ class AbsBackupReaderTest :
 
             AbsBackupReader().open(absDb.toAbsolutePath().toString()).use { handle ->
                 // Guests are excluded; root + user remain.
-                handle.users().map { it.username } shouldContainExactlyInAnyOrder listOf("root", "simon")
+                handle.users().map { it.username } shouldContainExactlyInAnyOrder ["root", "simon"]
 
                 val items = handle.bookItems()
                 // The podcast library item is filtered out; both books surface.
-                items.map { it.title } shouldContainExactlyInAnyOrder listOf("The Way of Kings", "Mistborn")
+                items.map { it.title } shouldContainExactlyInAnyOrder ["The Way of Kings", "Mistborn"]
                 items.none { it.title == "Some Podcast" }.shouldBeTrue()
 
                 val wayOfKings = items.first { it.title == "The Way of Kings" }
@@ -32,7 +32,7 @@ class AbsBackupReaderTest :
 
                 val progress = handle.progress()
                 // One finished, one in-progress; the podcast-episode progress row is excluded.
-                progress.map { it.itemId } shouldContainExactlyInAnyOrder listOf("book-1", "book-2")
+                progress.map { it.itemId } shouldContainExactlyInAnyOrder ["book-1", "book-2"]
 
                 val finished = progress.first { it.itemId == "book-1" }
                 finished.isFinished.shouldBeTrue()
@@ -87,8 +87,8 @@ class AbsBackupReaderTest :
 
             AbsBackupReader().open(absDb.toAbsolutePath().toString()).use { handle ->
                 handle.playbackSessions().map { it.id } shouldContainExactlyInAnyOrder
-                    listOf("sess-kings", "sess-mist", "sess-fidelity", "sess-unresolved")
-                handle.progress().map { it.itemId } shouldContainExactlyInAnyOrder listOf("book-1", "book-2")
+                    ["sess-kings", "sess-mist", "sess-fidelity", "sess-unresolved"]
+                handle.progress().map { it.itemId } shouldContainExactlyInAnyOrder ["book-1", "book-2"]
             }
         }
 

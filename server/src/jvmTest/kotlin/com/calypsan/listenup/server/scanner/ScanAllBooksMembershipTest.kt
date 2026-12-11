@@ -70,7 +70,7 @@ class ScanAllBooksMembershipTest :
 
                     // Must be in ALL_BOOKS
                     fx.collectionBookRepo.findBookIdsForCollection(allBooksId) shouldContainExactly
-                        listOf(outcome.data.bookId.value)
+                        [outcome.data.bookId.value]
                     // Must NOT be in INBOX
                     fx.collectionBookRepo.findBookIdsForCollection(inboxId).shouldBeEmpty()
                 }
@@ -98,7 +98,7 @@ class ScanAllBooksMembershipTest :
 
                     // Must be in INBOX
                     fx.collectionBookRepo.findBookIdsForCollection(inboxId) shouldContainExactly
-                        listOf(outcome.data.bookId.value)
+                        [outcome.data.bookId.value]
                     // Must NOT be in ALL_BOOKS
                     fx.collectionBookRepo.findBookIdsForCollection(allBooksId).shouldBeEmpty()
                 }
@@ -136,7 +136,7 @@ class ScanAllBooksMembershipTest :
 
                     // Still exactly one membership — the update path must not re-add.
                     fx.collectionBookRepo.findBookIdsForCollection(allBooksId) shouldContainExactly
-                        listOf(first.data.bookId.value)
+                        [first.data.bookId.value]
                 }
             }
         }
@@ -150,10 +150,10 @@ class ScanAllBooksMembershipTest :
                     val fx = allBooksFixture(this@withSqlDatabase)
                     val allBooksId = fx.resolveAllBooksId()
                     val books =
-                        listOf(
+                        [
                             buildAnalyzedBook("Brandon/A", inode = 20L),
                             buildAnalyzedBook("Brandon/B", inode = 21L),
-                        )
+                        ]
 
                     // First batched scan — both books are new, so both join ALL_BOOKS atomically.
                     val first =

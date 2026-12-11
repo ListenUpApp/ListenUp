@@ -54,7 +54,7 @@ class ChapterDensityTest :
         }
 
         test("a book with no chapters is flat zero rather than a crash or a full bar") {
-            val d = chapterDensity(emptyList(), BOOK_MS, bucketCount = 30)
+            val d = chapterDensity([], BOOK_MS, bucketCount = 30)
 
             d shouldHaveSize 30
             withClue("an unchaptered book has no structure to show — and the editor still opens") {
@@ -63,7 +63,7 @@ class ChapterDensityTest :
         }
 
         test("a zero-duration book does not divide by zero") {
-            val d = chapterDensity(listOf(0L), bookDurationMs = 0L, bucketCount = 10)
+            val d = chapterDensity([0L], bookDurationMs = 0L, bucketCount = 10)
 
             d shouldHaveSize 10
             d.all { it.isNaN() } shouldBe false
@@ -72,7 +72,7 @@ class ChapterDensityTest :
         test("a chapter exactly at the end lands in the last bucket, not past it") {
             // The off-by-one that would throw on the one book whose final chapter starts at the
             // very last millisecond.
-            val d = chapterDensity(listOf(0L, BOOK_MS), BOOK_MS, bucketCount = 10)
+            val d = chapterDensity([0L, BOOK_MS], BOOK_MS, bucketCount = 10)
 
             d.first() shouldBe 1f
             d.last() shouldBe 1f
@@ -81,7 +81,7 @@ class ChapterDensityTest :
         test("chapters outside the book are ignored rather than distorting the shape") {
             // Defensive: a bad drift apply could momentarily produce one. It should not smear the
             // whole minimap by inflating the maximum it normalises against.
-            val d = chapterDensity(listOf(-5_000L, 0L, BOOK_MS + 9_000L), BOOK_MS, bucketCount = 10)
+            val d = chapterDensity([-5_000L, 0L, BOOK_MS + 9_000L], BOOK_MS, bucketCount = 10)
 
             d.first() shouldBe 1f
             d.drop(1).all { it == 0f } shouldBe true

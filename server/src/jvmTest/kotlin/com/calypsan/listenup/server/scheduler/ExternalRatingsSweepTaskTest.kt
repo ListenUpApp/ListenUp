@@ -70,7 +70,7 @@ class ExternalRatingsSweepTaskTest :
                 val audible = RecordingRatingSource()
                 val fetcher =
                     ExternalRatingsFetcher(
-                        registry = MetadataProviderRegistry(listOf(audible)),
+                        registry = MetadataProviderRegistry([audible]),
                         ratings = ratings,
                         sourceSettings = settings,
                         books = books,
@@ -86,7 +86,7 @@ class ExternalRatingsSweepTaskTest :
 
                 runTest {
                     task.runOnce() shouldBe 0
-                    audible.calledAsins shouldBe emptyList()
+                    audible.calledAsins shouldBe []
                 }
             }
         }
@@ -105,7 +105,7 @@ class ExternalRatingsSweepTaskTest :
                 val audible = RecordingRatingSource()
                 val fetcher =
                     ExternalRatingsFetcher(
-                        registry = MetadataProviderRegistry(listOf(audible)),
+                        registry = MetadataProviderRegistry([audible]),
                         ratings = ratings,
                         sourceSettings = settings,
                         books = books,
@@ -140,7 +140,7 @@ class ExternalRatingsSweepTaskTest :
                 val audible = RecordingRatingSource()
                 val fetcher =
                     ExternalRatingsFetcher(
-                        registry = MetadataProviderRegistry(listOf(audible)),
+                        registry = MetadataProviderRegistry([audible]),
                         ratings = ratings,
                         sourceSettings = settings,
                         books = books,
@@ -158,7 +158,7 @@ class ExternalRatingsSweepTaskTest :
                     val refreshed = task.runOnce()
 
                     refreshed shouldBe 2
-                    audible.calledAsins shouldBe listOf("book01-asin", "book02-asin")
+                    audible.calledAsins shouldBe ["book01-asin", "book02-asin"]
                 }
             }
         }
@@ -181,7 +181,7 @@ class ExternalRatingsSweepTaskTest :
                     RecordingRatingSource(result = AppResult.Success(ExternalRatingMeta(4.0, 10)))
                 val flakyFetcher =
                     object : ExternalRatingsFetcher(
-                        registry = MetadataProviderRegistry(listOf(audible)),
+                        registry = MetadataProviderRegistry([audible]),
                         ratings = ratings,
                         sourceSettings = settings,
                         books = books,
@@ -215,7 +215,7 @@ class ExternalRatingsSweepTaskTest :
                     val refreshed = task.runOnce()
 
                     refreshed shouldBe 2
-                    audible.calledAsins shouldBe listOf("B-FINE")
+                    audible.calledAsins shouldBe ["B-FINE"]
                     ratings.findForBook("fine").single().average shouldBe 4.0
                 }
             }
@@ -234,7 +234,7 @@ class ExternalRatingsSweepTaskTest :
                 val calls = mutableListOf<String>()
                 val fetcher =
                     object : ExternalRatingsFetcher(
-                        registry = MetadataProviderRegistry(listOf(audible)),
+                        registry = MetadataProviderRegistry([audible]),
                         ratings = ratings,
                         sourceSettings = settings,
                         books = books,
@@ -263,7 +263,7 @@ class ExternalRatingsSweepTaskTest :
                     task.runOnce()
 
                     calls.first() shouldBe "backfill"
-                    calls.drop(1) shouldBe listOf("refresh:book1")
+                    calls.drop(1) shouldBe ["refresh:book1"]
                 }
             }
         }

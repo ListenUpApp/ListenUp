@@ -97,7 +97,7 @@ class PlaybackPreparerHlsTest :
                 ),
             )
             db.audioFileDao().upsertAll(
-                listOf(
+                [
                     AudioFileEntity(
                         bookId = bookId,
                         index = 0,
@@ -118,7 +118,7 @@ class PlaybackPreparerHlsTest :
                         duration = 2_000L,
                         size = 2_000L,
                     ),
-                ),
+                ],
             )
         }
 
@@ -207,7 +207,7 @@ class PlaybackPreparerHlsTest :
                             ContractPreparedPlayback(
                                 bookId = bookId.value,
                                 audioFiles =
-                                    listOf(
+                                    [
                                         PreparedAudioFile(
                                             audioFile1,
                                             0,
@@ -226,7 +226,7 @@ class PlaybackPreparerHlsTest :
                                             2_000L,
                                             hlsUrl2,
                                         ),
-                                    ),
+                                    ],
                                 resumePosition = null,
                                 transcodeUnavailable = transcodeUnavailable,
                             ),

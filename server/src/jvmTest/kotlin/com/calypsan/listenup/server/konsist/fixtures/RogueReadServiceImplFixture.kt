@@ -26,13 +26,13 @@ internal interface RogueReadService {
 internal class RogueReadServiceImpl(
     private val principal: RoguePrincipalProvider,
 ) : RogueReadService {
-    private val everything = listOf("a", "b")
+    private val everything = ["a", "b"]
 
     override suspend fun getEverything(): List<String> = everything
 
     override suspend fun listAllBooks(): List<String> = everything
 
-    override suspend fun getMine(): List<String> = listOf(principal.current())
+    override suspend fun getMine(): List<String> = [principal.current()]
 
     override suspend fun listVisible(): List<String> = everything.filter(visibleToCaller())
 

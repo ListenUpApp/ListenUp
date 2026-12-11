@@ -54,7 +54,7 @@ class GroupedChaptersTest :
             val grouped =
                 book("Part I", "1", "2", "3", "4", "5", "6", "7").groupedChapters(currentIndex = 4).shouldNotBeNull()
 
-            grouped.previewRows.names() shouldBe listOf("[Part I]", "2", "3", "4", "5", "6")
+            grouped.previewRows.names() shouldBe ["[Part I]", "2", "3", "4", "5", "6"]
         }
 
         test("crossing into the next part puts its divider between the two parts' rows") {
@@ -64,20 +64,20 @@ class GroupedChaptersTest :
                     .shouldNotBeNull()
 
             withClue("the chapter that opens Part II is a row of its own under the divider") {
-                grouped.previewRows.names() shouldBe listOf("[Part I]", "1", "2", "3", "4", "[Part II]", "Part II")
+                grouped.previewRows.names() shouldBe ["[Part I]", "1", "2", "3", "4", "[Part II]", "Part II"]
             }
         }
 
         test("a window opening on a part's first chapter has that divider once") {
             val grouped = book("Part I", "1", "2", "3", "4", "5", "6").groupedChapters(currentIndex = null).shouldNotBeNull()
 
-            grouped.previewRows.names() shouldBe listOf("[Part I]", "Part I", "1", "2", "3", "4")
+            grouped.previewRows.names() shouldBe ["[Part I]", "Part I", "1", "2", "3", "4"]
         }
 
         test("chapters before the first part have no divider above them") {
             val grouped = book("intro", "a", "b", "Part I", "1", "2", "3").groupedChapters(currentIndex = 1).shouldNotBeNull()
 
-            grouped.previewRows.names() shouldBe listOf("intro", "a", "b", "[Part I]", "Part I", "1")
+            grouped.previewRows.names() shouldBe ["intro", "a", "b", "[Part I]", "Part I", "1"]
         }
 
         test("a window inside a book with no parts is headed by the book") {
@@ -88,7 +88,7 @@ class GroupedChaptersTest :
                 .shouldNotBeNull()
                 .previewRows
                 .names() shouldBe
-                listOf("{Book One}", "d", "e", "f", "g", "h")
+                ["{Book One}", "d", "e", "f", "g", "h"]
         }
 
         test("a window inside a part of a book is headed by the book, then the part") {
@@ -99,7 +99,7 @@ class GroupedChaptersTest :
                 .shouldNotBeNull()
                 .previewRows
                 .names() shouldBe
-                listOf("{Book One}", "[Part I]", "d", "e", "f", "g", "h")
+                ["{Book One}", "[Part I]", "d", "e", "f", "g", "h"]
         }
 
         test("a window crossing into the next book shows its heading, and the old part's divider stays behind") {
@@ -113,7 +113,7 @@ class GroupedChaptersTest :
                 .shouldNotBeNull()
                 .previewRows
                 .names() shouldBe
-                listOf("{Book One}", "[Part I]", "2", "3", "{Book Two}", "[Part II]", "Part II", "4", "5")
+                ["{Book One}", "[Part I]", "2", "3", "{Book Two}", "[Part II]", "Part II", "4", "5"]
         }
 
         test("the window is always the plain list's five chapters: dividers never take a row's place") {
@@ -128,6 +128,6 @@ class GroupedChaptersTest :
         test("the whole outline lists every chapter under its divider") {
             val grouped = book("Part I", "1", "Part II", "2").groupedChapters(currentIndex = 2).shouldNotBeNull()
 
-            grouped.rows.names() shouldBe listOf("[Part I]", "Part I", "1", "[Part II]", "Part II", "2")
+            grouped.rows.names() shouldBe ["[Part I]", "Part I", "1", "[Part II]", "Part II", "2"]
         }
     })

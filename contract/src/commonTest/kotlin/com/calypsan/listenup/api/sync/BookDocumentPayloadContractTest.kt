@@ -50,11 +50,11 @@ class BookDocumentPayloadContractTest :
                 rootRelPath = "books/book-1",
                 inode = null,
                 scannedAt = 1_700_000_000_000L,
-                contributors = emptyList(),
-                series = emptyList(),
-                audioFiles = emptyList(),
-                documents = listOf(doc1, doc2),
-                chapters = emptyList(),
+                contributors = [],
+                series = [],
+                audioFiles = [],
+                documents = [doc1, doc2],
+                chapters = [],
                 revision = 1L,
                 updatedAt = 1_700_000_000_000L,
                 createdAt = 1_700_000_000_000L,
@@ -71,7 +71,7 @@ class BookDocumentPayloadContractTest :
             val json = contractJson.encodeToString(BookSyncPayload.serializer(), payload)
             val decoded = contractJson.decodeFromString(BookSyncPayload.serializer(), json)
             decoded shouldBe payload
-            decoded.documents shouldBe listOf(doc1, doc2)
+            decoded.documents shouldBe [doc1, doc2]
         }
 
         test("BookSyncPayload without documents field deserializes to emptyList (backward-compat)") {
@@ -86,6 +86,6 @@ class BookDocumentPayloadContractTest :
             val withoutDocuments = JsonObject(full.toMutableMap().apply { remove("documents") })
             val strippedJson = contractJson.encodeToString(withoutDocuments)
             val decoded = contractJson.decodeFromString(BookSyncPayload.serializer(), strippedJson)
-            decoded.documents shouldBe emptyList()
+            decoded.documents shouldBe []
         }
     })

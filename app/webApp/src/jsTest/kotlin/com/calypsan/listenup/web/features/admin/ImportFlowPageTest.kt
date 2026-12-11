@@ -65,14 +65,14 @@ internal fun listenupUser(
 
 @Suppress("LongParameterList")
 internal fun review(
-    userMatches: List<AbsUserMatch> = listOf(absUser()),
-    ambiguous: List<AbsItemRef> = emptyList(),
-    unmatched: List<AbsItemRef> = emptyList(),
+    userMatches: List<AbsUserMatch> = [absUser()],
+    ambiguous: List<AbsItemRef> = [],
+    unmatched: List<AbsItemRef> = [],
     importableSessionCount: Int = 40,
     userMappings: Map<AbsUserId, UserId> = emptyMap(),
-    skippedUsers: Set<AbsUserId> = emptySet(),
+    skippedUsers: Set<AbsUserId> = [],
     bookOverrides: Map<AbsItemId, BookId?> = emptyMap(),
-    listenupUsers: List<AdminUserInfo> = listOf(listenupUser()),
+    listenupUsers: List<AdminUserInfo> = [listenupUser()],
     bookSearch: BookSearchState? = null,
 ): ImportFlowUiState.Review =
     ImportFlowUiState.Review(
@@ -185,18 +185,18 @@ class ImportFlowPageTest :
         // Leaving mid-flight is the one thing the states cannot recover from.
         test("the way out exists only where leaving is harmless") {
             val harmless =
-                listOf(
+                [
                     ImportFlowUiState.Idle,
                     ImportFlowUiState.Done(importResult()),
                     ImportFlowUiState.Error(InternalError(debugInfo = "boom")),
-                )
+                ]
             val inFlight =
-                listOf(
+                [
                     ImportFlowUiState.Uploading("backup.zip"),
                     ImportFlowUiState.Analyzing(1, 10, null, 0, 0),
                     review(),
                     ImportFlowUiState.Applying(1, 10, null, 0),
-                )
+                ]
 
             harmless.forEach { page(it).querySelector(".crumb a").shouldNotBeNull() }
             inFlight.forEach { page(it).querySelector(".crumb a").shouldBeNull() }
@@ -207,11 +207,11 @@ class ImportFlowPageTest :
         // dropping `role="status"` left the `aria-live` assertion perfectly green.
         test("each phase says something different, and says it politely") {
             val phases =
-                listOf(
+                [
                     ImportFlowUiState.Uploading("backup.zip"),
                     ImportFlowUiState.Analyzing(3, 10, "Elantris", 2, 8),
                     ImportFlowUiState.Applying(4, 10, null, 25),
-                )
+                ]
             val headlines =
                 phases.map { phase ->
                     val host = page(phase)
@@ -247,19 +247,19 @@ class ImportFlowPageTest :
         }
 
         test("review lists every ABS listener") {
-            val host = page(review(userMatches = listOf(absUser(username = "ada"), absUser(id = "au2", username = "grace"))))
+            val host = page(review(userMatches = [absUser(username = "ada"), absUser(id = "au2", username = "grace")]))
 
             host
                 .querySelectorAll(".iflow-row-n")
                 .asList()
-                .mapNotNull { (it as HTMLElement).textContent } shouldContainExactly listOf("ada", "grace")
+                .mapNotNull { (it as HTMLElement).textContent } shouldContainExactly ["ada", "grace"]
         }
 
         test("mapping a listener reports the pair") {
             val mapped = mutableListOf<Pair<String, String>>()
             val host =
                 page(
-                    review(userMatches = listOf(absUser(id = "au7"))),
+                    review(userMatches = [absUser(id = "au7")]),
                     onMapUser = { match, userId -> mapped += match.absUserId.value to userId.value },
                 )
 
@@ -271,33 +271,33 @@ class ImportFlowPageTest :
             )
             awaitFrame()
 
-            mapped shouldContainExactly listOf("au7" to "u1")
+            mapped shouldContainExactly ["au7" to "u1"]
         }
 
         test("skipping a listener reports which one, and the button says it is done") {
             val skipped = mutableListOf<String>()
             val host =
                 page(
-                    review(userMatches = listOf(absUser(id = "au7", username = "ada"))),
+                    review(userMatches = [absUser(id = "au7", username = "ada")]),
                     onSkipUser = { skipped += it.absUserId.value },
                 )
-            val already = page(review(userMatches = listOf(absUser(id = "au7")), skippedUsers = setOf(AbsUserId("au7"))))
+            val already = page(review(userMatches = [absUser(id = "au7")], skippedUsers = setOf(AbsUserId("au7"))))
 
             labelled(host, "Skip ada").shouldNotBeNull().click()
             awaitFrame()
 
-            skipped shouldContainExactly listOf("au7")
+            skipped shouldContainExactly ["au7"]
             button(already, "Skipped").shouldNotBeNull().hasAttribute("disabled") shouldBe true
         }
 
         // ⛔ The ViewModel treats an unresolved user as skipped. An admin who missed a row would
         // otherwise import nothing for that person and find out afterwards.
         test("undecided listeners are counted and named as skipped") {
-            val undecided = page(review(userMatches = listOf(absUser(id = "au1"), absUser(id = "au2"))))
+            val undecided = page(review(userMatches = [absUser(id = "au1"), absUser(id = "au2")]))
             val settled =
                 page(
                     review(
-                        userMatches = listOf(absUser(id = "au1")),
+                        userMatches = [absUser(id = "au1")],
                         userMappings = mapOf(AbsUserId("au1") to UserId("u1")),
                     ),
                 )
@@ -307,14 +307,14 @@ class ImportFlowPageTest :
         }
 
         test("the page says so when the listener list could not be loaded") {
-            val host = page(review(listenupUsers = emptyList()))
+            val host = page(review(listenupUsers = []))
 
             host.textContent.orEmpty() shouldContain "could not be loaded"
         }
 
         test("only the books needing a decision are listed") {
-            val none = page(review(ambiguous = emptyList(), unmatched = emptyList()))
-            val some = page(review(ambiguous = listOf(absItem(title = "Elantris"))))
+            val none = page(review(ambiguous = [], unmatched = []))
+            val some = page(review(ambiguous = [absItem(title = "Elantris")]))
 
             none.textContent.orEmpty().contains("Books needing a decision") shouldBe false
             some.textContent.orEmpty() shouldContain "Books needing a decision"
@@ -324,8 +324,8 @@ class ImportFlowPageTest :
             val host =
                 page(
                     review(
-                        ambiguous = listOf(absItem(id = "ai1", title = "Elantris")),
-                        unmatched = listOf(absItem(id = "ai2", title = "Warbreaker")),
+                        ambiguous = [absItem(id = "ai1", title = "Elantris")],
+                        unmatched = [absItem(id = "ai2", title = "Warbreaker")],
                     ),
                 )
 
@@ -335,12 +335,12 @@ class ImportFlowPageTest :
 
         // Undecided, skipped and matched are three different states and the row has to say which.
         test("a book row says where its decision stands") {
-            val undecided = page(review(ambiguous = listOf(absItem(id = "ai1"))))
-            val skipped = page(review(ambiguous = listOf(absItem(id = "ai1")), bookOverrides = mapOf(AbsItemId("ai1") to null)))
+            val undecided = page(review(ambiguous = [absItem(id = "ai1")]))
+            val skipped = page(review(ambiguous = [absItem(id = "ai1")], bookOverrides = mapOf(AbsItemId("ai1") to null)))
             val matched =
                 page(
                     review(
-                        ambiguous = listOf(absItem(id = "ai1")),
+                        ambiguous = [absItem(id = "ai1")],
                         bookOverrides = mapOf(AbsItemId("ai1") to BookId("b1")),
                     ),
                 )
@@ -355,7 +355,7 @@ class ImportFlowPageTest :
             val skipped = mutableListOf<String>()
             val host =
                 page(
-                    review(ambiguous = listOf(absItem(id = "ai7", title = "Elantris"))),
+                    review(ambiguous = [absItem(id = "ai7", title = "Elantris")]),
                     onOpenBookSearch = { opened += it.value },
                     onSkipBook = { skipped += it.value },
                 )
@@ -364,17 +364,17 @@ class ImportFlowPageTest :
             labelled(host, "Skip Elantris").shouldNotBeNull().click()
             awaitFrame()
 
-            opened shouldContainExactly listOf("ai7")
-            skipped shouldContainExactly listOf("ai7")
+            opened shouldContainExactly ["ai7"]
+            skipped shouldContainExactly ["ai7"]
         }
 
         test("the search panel is ViewModel state, so the page does not open it alone") {
-            val closed = page(review(ambiguous = listOf(absItem())))
+            val closed = page(review(ambiguous = [absItem()]))
             val open =
                 page(
                     review(
-                        ambiguous = listOf(absItem()),
-                        bookSearch = BookSearchState(AbsItemId("ai1"), "", emptyList(), false),
+                        ambiguous = [absItem()],
+                        bookSearch = BookSearchState(AbsItemId("ai1"), "", [], false),
                     ),
                 )
 
@@ -392,9 +392,9 @@ class ImportFlowPageTest :
                 ?.textContent
                 .orEmpty()
 
-            panel("", emptyList(), false) shouldContain "Type a title or an author"
-            panel("zzz", emptyList(), false) shouldContain "Nothing matched"
-            panel("zzz", emptyList(), true) shouldContain "Searching…"
+            panel("", [], false) shouldContain "Type a title or an author"
+            panel("zzz", [], false) shouldContain "Nothing matched"
+            panel("zzz", [], true) shouldContain "Searching…"
         }
 
         test("picking a result maps that item to that book") {
@@ -406,7 +406,7 @@ class ImportFlowPageTest :
                             BookSearchState(
                                 AbsItemId("ai7"),
                                 "elantris",
-                                listOf(BookSearchHit(BookId("b9"), "Elantris", "Brandon Sanderson")),
+                                [BookSearchHit(BookId("b9"), "Elantris", "Brandon Sanderson")],
                                 false,
                             ),
                     ),
@@ -416,7 +416,7 @@ class ImportFlowPageTest :
             (host.querySelector(".iflow-result") as HTMLElement).click()
             awaitFrame()
 
-            picked shouldContainExactly listOf("ai7" to "b9")
+            picked shouldContainExactly ["ai7" to "b9"]
         }
 
         test("Import applies") {

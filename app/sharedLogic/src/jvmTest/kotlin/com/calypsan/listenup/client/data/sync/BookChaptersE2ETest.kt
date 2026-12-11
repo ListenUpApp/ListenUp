@@ -56,7 +56,7 @@ class BookChaptersE2ETest :
                 val result =
                     bookEditRepository.setBookChapters(
                         BookId("chapters-b1"),
-                        listOf(
+                        [
                             ChapterInput(
                                 id = "c1",
                                 title = "Prologue",
@@ -69,7 +69,7 @@ class BookChaptersE2ETest :
                                 startTime = 600_000L,
                                 duration = 600_000L,
                             ),
-                        ),
+                        ],
                     )
                 result.shouldBeInstanceOf<AppResult.Success<Unit>>()
 
@@ -153,7 +153,7 @@ class BookChaptersE2ETest :
                 bookEditRepository
                     .setBookChapters(
                         BookId("sections-b1"),
-                        listOf(
+                        [
                             ChapterInput(
                                 id = "c1",
                                 title = "Prologue",
@@ -163,7 +163,7 @@ class BookChaptersE2ETest :
                                 partTitle = "The Way of Kings",
                             ),
                             ChapterInput(id = "c2", title = "Act One", startTime = 600_000L, duration = 600_000L),
-                        ),
+                        ],
                     ).shouldBeInstanceOf<AppResult.Success<Unit>>()
 
                 withTimeout(ROUND_TRIP_TIMEOUT_SECONDS.seconds) {
@@ -210,10 +210,10 @@ private fun chapterBookFixture(
         rootRelPath = "books/$id",
         inode = null,
         scannedAt = 1L,
-        contributors = emptyList(),
-        series = emptyList(),
-        audioFiles = emptyList(),
-        chapters = emptyList(),
+        contributors = [],
+        series = [],
+        audioFiles = [],
+        chapters = [],
         revision = 0L,
         updatedAt = 0L,
         createdAt = 0L,

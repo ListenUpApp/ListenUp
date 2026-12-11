@@ -38,10 +38,10 @@ private val HARDCOVER = MetadataProviderId.HARDCOVER
 private class Catalog(
     override val id: MetadataProviderId,
     private val core: BookCoreMeta? = null,
-    private val genres: List<String> = emptyList(),
-    private val series: List<SeriesMeta> = emptyList(),
-    private val moods: List<String> = emptyList(),
-    private val hits: List<ContributorHitMeta> = emptyList(),
+    private val genres: List<String> = [],
+    private val series: List<SeriesMeta> = [],
+    private val moods: List<String> = [],
+    private val hits: List<ContributorHitMeta> = [],
     private val profiles: Map<String, ContributorMeta> = emptyMap(),
     private val fails: Boolean = false,
 ) : BookCoreSource,
@@ -120,7 +120,7 @@ class EnrichmentCoordinatorGapFillTest :
                 val composed =
                     coordinator(
                         Catalog(AUDIBLE),
-                        Catalog(HARDCOVER, core = BookCoreMeta(description = "From Hardcover."), moods = listOf("Hopeful")),
+                        Catalog(HARDCOVER, core = BookCoreMeta(description = "From Hardcover."), moods = ["Hopeful"]),
                     ).composeBook(BOOK, US)
 
                 composed shouldBe AppResult.Success(null)
@@ -144,11 +144,11 @@ class EnrichmentCoordinatorGapFillTest :
             runTest {
                 val composed =
                     coordinator(
-                        Catalog(AUDIBLE, core = BookCoreMeta(title = "PHM"), genres = listOf("Science Fiction")),
-                        Catalog(HARDCOVER, genres = listOf("science fiction", "Space Opera")),
+                        Catalog(AUDIBLE, core = BookCoreMeta(title = "PHM"), genres = ["Science Fiction"]),
+                        Catalog(HARDCOVER, genres = ["science fiction", "Space Opera"]),
                     ).compose()!!
 
-                composed.genres.map { it.name } shouldBe listOf("Science Fiction", "Space Opera")
+                composed.genres.map { it.name } shouldBe ["Science Fiction", "Space Opera"]
                 composed.genreProviders shouldBe mapOf("Space Opera" to HARDCOVER)
                 composed.fieldProviders[BookField.GENRES] shouldBe AUDIBLE
             }
@@ -159,10 +159,10 @@ class EnrichmentCoordinatorGapFillTest :
                 val composed =
                     coordinator(
                         Catalog(AUDIBLE, core = BookCoreMeta(title = "PHM")),
-                        Catalog(HARDCOVER, genres = listOf("Science Fiction", "Space Opera")),
+                        Catalog(HARDCOVER, genres = ["Science Fiction", "Space Opera"]),
                     ).compose()!!
 
-                composed.genres.map { it.name } shouldBe listOf("Science Fiction", "Space Opera")
+                composed.genres.map { it.name } shouldBe ["Science Fiction", "Space Opera"]
                 composed.genreProviders shouldBe mapOf("Science Fiction" to HARDCOVER, "Space Opera" to HARDCOVER)
                 composed.fieldProviders[BookField.GENRES] shouldBe HARDCOVER
             }
@@ -173,18 +173,18 @@ class EnrichmentCoordinatorGapFillTest :
                 val composed =
                     coordinator(
                         Catalog(AUDIBLE, core = BookCoreMeta(title = "PHM")),
-                        Catalog(AUDNEXUS, moods = listOf("Tense")),
-                        Catalog(HARDCOVER, moods = listOf("Hopeful", "Funny")),
+                        Catalog(AUDNEXUS, moods = ["Tense"]),
+                        Catalog(HARDCOVER, moods = ["Hopeful", "Funny"]),
                     ).compose()!!
 
-                composed.moods shouldBe listOf("Hopeful", "Funny")
+                composed.moods shouldBe ["Hopeful", "Funny"]
                 composed.fieldProviders[BookField.MOODS] shouldBe HARDCOVER
             }
         }
 
         test("a series falls back to Hardcover only when Audible and Audnexus have none") {
             runTest {
-                val hardcover = Catalog(HARDCOVER, series = listOf(SeriesMeta("hardcover:series:5", "Project Hail Mary", "1")))
+                val hardcover = Catalog(HARDCOVER, series = [SeriesMeta("hardcover:series:5", "Project Hail Mary", "1")])
 
                 coordinator(Catalog(AUDIBLE, core = BookCoreMeta(title = "PHM")), hardcover)
                     .compose()!!
@@ -193,7 +193,7 @@ class EnrichmentCoordinatorGapFillTest :
                     .key shouldBe
                     "hardcover:series:5"
                 coordinator(
-                    Catalog(AUDIBLE, core = BookCoreMeta(title = "PHM"), series = listOf(SeriesMeta("S1", "Audible Series", "2"))),
+                    Catalog(AUDIBLE, core = BookCoreMeta(title = "PHM"), series = [SeriesMeta("S1", "Audible Series", "2")]),
                     hardcover,
                 ).compose()!!.series.single().key shouldBe "S1"
             }
@@ -206,15 +206,15 @@ class EnrichmentCoordinatorGapFillTest :
                         Catalog(
                             AUDIBLE,
                             core = BookCoreMeta(title = "PHM", description = "From Audible."),
-                            genres = listOf("Science Fiction"),
+                            genres = ["Science Fiction"],
                         ),
                         Catalog(HARDCOVER, fails = true),
                     ).compose()!!
 
                 composed.core.title shouldBe "PHM"
                 composed.core.description shouldBe "From Audible."
-                composed.genres.map { it.name } shouldBe listOf("Science Fiction")
-                composed.moods shouldBe emptyList()
+                composed.genres.map { it.name } shouldBe ["Science Fiction"]
+                composed.moods shouldBe []
                 composed.fieldProviders.values shouldNotContain HARDCOVER
             }
         }
@@ -230,7 +230,7 @@ class EnrichmentCoordinatorGapFillTest :
                 val hardcover =
                     Catalog(
                         HARDCOVER,
-                        hits = listOf(ContributorHitMeta("hardcover:author:7", "Andy Weir")),
+                        hits = [ContributorHitMeta("hardcover:author:7", "Andy Weir")],
                         profiles =
                             mapOf(
                                 "hardcover:author:7" to
@@ -254,10 +254,10 @@ class EnrichmentCoordinatorGapFillTest :
                         profiles =
                             mapOf("B00G0WYW92" to ContributorMeta("B00G0WYW92", "Andy Weir", "Bio.", "https://audnexus.test/weir.jpg")),
                     )
-                val hardcover = Catalog(HARDCOVER, hits = listOf(ContributorHitMeta("hardcover:author:7", "Andy Weir")))
+                val hardcover = Catalog(HARDCOVER, hits = [ContributorHitMeta("hardcover:author:7", "Andy Weir")])
 
                 coordinator(audnexus, hardcover).getContributor("B00G0WYW92", US)!!.imageUrl shouldBe "https://audnexus.test/weir.jpg"
-                hardcover.asked shouldBe listOf("profile:B00G0WYW92")
+                hardcover.asked shouldBe ["profile:B00G0WYW92"]
             }
         }
 

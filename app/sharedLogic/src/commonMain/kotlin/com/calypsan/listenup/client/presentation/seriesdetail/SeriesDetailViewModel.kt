@@ -341,15 +341,15 @@ sealed interface SeriesDetailUiState {
         /** Book to resume/start via the "Continue" action; null when all are finished. */
         val resumeTarget: BookId?,
         /** The series above this one, root first — the breadcrumb. Empty for a root. */
-        val ancestors: List<SeriesCrumb> = emptyList(),
+        val ancestors: List<SeriesCrumb> = [],
         /** The direct sub-series, in sibling order. Empty for a series with none. */
-        val childSeries: List<ChildSeriesUi> = emptyList(),
+        val childSeries: List<ChildSeriesUi> = [],
         /**
          * The book list's headings, in reading order. On a page with sub-series the books are grouped
          * under each sub-series and the page's own books come last; a flat page has one section,
          * shown without a heading.
          */
-        val bookSections: List<SeriesBookSection> = emptyList(),
+        val bookSections: List<SeriesBookSection> = [],
         /** The book Continue resumes, with the series it is listed under; null when all are finished. */
         val resumeBook: SeriesResumeUi? = null,
         /** Whether the reader may edit the series and its hierarchy (Edit metadata; admins always may). */
@@ -424,7 +424,7 @@ data class SeriesResumeUi(
 private fun SeriesLineage.allSeriesIds(): List<String> {
     fun walk(children: List<SeriesChild>): List<String> =
         children.flatMap { child ->
-            listOf(child.series.id.value) +
+            [child.series.id.value] +
                 walk(child.children)
         }
     return walk(children)

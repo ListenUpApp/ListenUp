@@ -173,7 +173,7 @@ class PushNotificationRenderer(
      */
     private suspend fun actionsFor(payload: PushPayload?): List<NotificationCompat.Action> =
         if (payload is PushPayload.RegistrationApproval && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            listOf(
+            [
                 decisionAction(
                     payload.userId,
                     approve = true,
@@ -184,9 +184,9 @@ class PushNotificationRenderer(
                     approve = false,
                     label = getString(Res.string.push_registration_action_deny),
                 ),
-            )
+            ]
         } else {
-            emptyList()
+            []
         }
 
     /**

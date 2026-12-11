@@ -49,6 +49,6 @@ class DownloadStateResumeTest :
         // Update this if the reset policy intentionally changes.
         test("only PAUSED state should be reset to QUEUED on resume") {
             val resetStates = DownloadState.entries.filter { shouldResetToQueued(it) }
-            resetStates shouldBe listOf(DownloadState.PAUSED)
+            resetStates shouldBe [DownloadState.PAUSED]
         }
     })

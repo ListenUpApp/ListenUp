@@ -46,7 +46,7 @@ class RegistrationPolicyStreamImplTest :
 
                 val policies = impl.streamPolicy().take(2).toList()
 
-                policies shouldContainExactly listOf(RegistrationPolicy.OPEN, RegistrationPolicy.CLOSED)
+                policies shouldContainExactly [RegistrationPolicy.OPEN, RegistrationPolicy.CLOSED]
             }
         }
 
@@ -54,10 +54,10 @@ class RegistrationPolicyStreamImplTest :
             runTest {
                 val service = mock<AuthServicePublic>()
                 every { service.observeRegistrationPolicy() } sequentiallyReturns
-                    listOf(
+                    [
                         flowOf(RpcEvent.Error(TransportError.NetworkUnavailable())),
                         flowOf(RpcEvent.Data(RegistrationPolicy.CLOSED)),
-                    )
+                    ]
                 val impl = implFor(service)
 
                 // Virtual time skips the backoff delay; a real hang would time runTest out.
@@ -69,15 +69,15 @@ class RegistrationPolicyStreamImplTest :
             runTest {
                 val service = mock<AuthServicePublic>()
                 every { service.observeRegistrationPolicy() } sequentiallyReturns
-                    listOf(
+                    [
                         flowOf(RpcEvent.Data(RegistrationPolicy.OPEN)),
                         flowOf(RpcEvent.Data(RegistrationPolicy.CLOSED)),
-                    )
+                    ]
                 val impl = implFor(service)
 
                 val policies = impl.streamPolicy().take(2).toList()
 
-                policies shouldContainExactly listOf(RegistrationPolicy.OPEN, RegistrationPolicy.CLOSED)
+                policies shouldContainExactly [RegistrationPolicy.OPEN, RegistrationPolicy.CLOSED]
             }
         }
 
@@ -85,18 +85,18 @@ class RegistrationPolicyStreamImplTest :
             runTest {
                 val service = mock<AuthServicePublic>()
                 every { service.observeRegistrationPolicy() } sequentiallyReturns
-                    listOf(
+                    [
                         flow {
                             emit(RpcEvent.Data(RegistrationPolicy.OPEN))
                             error("socket dropped")
                         },
                         flowOf(RpcEvent.Data(RegistrationPolicy.CLOSED)),
-                    )
+                    ]
                 val impl = implFor(service)
 
                 val policies = impl.streamPolicy().take(2).toList()
 
-                policies shouldContainExactly listOf(RegistrationPolicy.OPEN, RegistrationPolicy.CLOSED)
+                policies shouldContainExactly [RegistrationPolicy.OPEN, RegistrationPolicy.CLOSED]
             }
         }
     })

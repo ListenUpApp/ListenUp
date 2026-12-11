@@ -141,7 +141,7 @@ private fun librarySetupShapes(): Map<String, @Composable () -> Unit> =
         },
         shape("librarySetup #2: { LibrarySetupPage( state = setupState(d") {
             LibrarySetupPage(
-                state = setupState(directories = emptyList()),
+                state = setupState(directories = []),
                 onOpenFolder = {},
                 onNavigateUp = {},
                 onToggleFolder = {},
@@ -153,7 +153,7 @@ private fun librarySetupShapes(): Map<String, @Composable () -> Unit> =
         },
         shape("librarySetup #3: { LibrarySetupPage( state = setupState(i") {
             LibrarySetupPage(
-                state = setupState(isLoadingDirectories = true, directories = emptyList()),
+                state = setupState(isLoadingDirectories = true, directories = []),
                 onOpenFolder = {},
                 onNavigateUp = {},
                 onToggleFolder = {},
@@ -187,12 +187,12 @@ private fun librarySettingsShapes(): Map<String, @Composable () -> Unit> {
                 scanStarted = true,
             ),
         // Every folder removed. Reachable, and the only place .lset-empty renders in list mode.
-        "librarySettings #2: page(readyLibrary(folders = emptyList())" to page(readyLibrary(folders = emptyList())),
+        "librarySettings #2: page(readyLibrary(folders = emptyList())" to page(readyLibrary(folders = [])),
         "librarySettings #3: page(readyLibrary(showFolderBrowser = tr" to page(readyLibrary(showFolderBrowser = true)),
         "librarySettings #4: page(readyLibrary(showFolderBrowser = tr" to
             page(readyLibrary(showFolderBrowser = true, isBrowserLoading = true)),
         "librarySettings #5: page(readyLibrary(showFolderBrowser = tr" to
-            page(readyLibrary(showFolderBrowser = true, browserEntries = emptyList())),
+            page(readyLibrary(showFolderBrowser = true, browserEntries = [])),
         "librarySettings #6: page(LibrarySettingsUiState.Error(Intern" to
             page(LibrarySettingsUiState.Error(InternalError(debugInfo = "boom"))),
         "librarySettings #7: page(LibrarySettingsUiState.Loading)" to page(LibrarySettingsUiState.Loading),
@@ -213,18 +213,18 @@ private fun inboxShapes(): Map<String, @Composable () -> Unit> {
         "inbox #1: page( readyInbox( books = listOf(inboxBo" to
             page(
                 readyInbox(
-                    books = listOf(inboxBook(id = "b1"), inboxBook(id = "b2", author = null)),
+                    books = [inboxBook(id = "b1"), inboxBook(id = "b2", author = null)],
                     selectedBookIds = setOf("b1"),
                     lastReleasedCount = 2,
                     error = "No library available",
-                    scanIssues = listOf(scanIssue(), scanIssue(id = "i2", detail = "ffprobe: EBML")),
+                    scanIssues = [scanIssue(), scanIssue(id = "i2", detail = "ffprobe: EBML")],
                 ),
             ),
         // Issues with no books, and books with no issues — each half renders alone.
-        "inbox #2: page(readyInbox(books = emptyList(), sca" to page(readyInbox(books = emptyList(), scanIssues = listOf(scanIssue()))),
+        "inbox #2: page(readyInbox(books = emptyList(), sca" to page(readyInbox(books = [], scanIssues = [scanIssue()])),
         "inbox #3: page(readyInbox())" to page(readyInbox()),
         // Both empty, which is the only shape that draws the empty block.
-        "inbox #4: page(readyInbox(books = emptyList(), sca" to page(readyInbox(books = emptyList(), scanIssues = emptyList())),
+        "inbox #4: page(readyInbox(books = emptyList(), sca" to page(readyInbox(books = [], scanIssues = [])),
         "inbox #5: page(AdminInboxUiState.Error(Server said" to page(AdminInboxUiState.Error("Server said no.")),
         "inbox #6: page(AdminInboxUiState.Loading)" to page(AdminInboxUiState.Loading),
     )
@@ -283,7 +283,7 @@ private fun categoryShapes(): Map<String, @Composable () -> Unit> {
     val parent = genre(id = "g1", name = "Fiction", path = "/fiction", bookCount = 10)
     // Expanded, so both a parent row (with a twisty) and a leaf row (with the gap that stands in
     // for one) render — they draw different classes and only an expanded tree has both.
-    val tree = listOf(node(parent, children = listOf(node(child, depth = 1))))
+    val tree = [node(parent, children = [node(child, depth = 1)])]
 
     return shapes(
         "category #1: page(readyCategories(tree = tree, expand" to
@@ -291,7 +291,7 @@ private fun categoryShapes(): Map<String, @Composable () -> Unit> {
         "category #2: page(readyCategories(tree = tree, error" to
             page(readyCategories(tree = tree, error = InternalError(debugInfo = "boom"))),
         // The only shape that draws the empty block.
-        "category #3: page(readyCategories(tree = emptyList()," to page(readyCategories(tree = emptyList(), genres = emptyList())),
+        "category #3: page(readyCategories(tree = emptyList()," to page(readyCategories(tree = [], genres = [])),
         "category #4: page(AdminCategoriesUiState.Error(Intern" to page(AdminCategoriesUiState.Error(InternalError(debugInfo = "boom"))),
         "category #5: page(AdminCategoriesUiState.Loading)" to page(AdminCategoriesUiState.Loading),
     )
@@ -377,7 +377,7 @@ private fun adminToolShapes(): Map<String, @Composable () -> Unit> {
                 readyOrganize(
                     previewDto =
                         preview(
-                            entries = listOf(entry(), entry(bookId = "b2", collisionResolved = true)),
+                            entries = [entry(), entry(bookId = "b2", collisionResolved = true)],
                             truncated = true,
                         ),
                 ),
@@ -396,9 +396,9 @@ private fun adminToolShapes(): Map<String, @Composable () -> Unit> {
         "adminTool #11: upload( finished( imported = listOf(uplo" to
             upload(
                 finished(
-                    imported = listOf(uploaded("Dune", UploadedBookStatus.IMPORTED)),
-                    duplicates = listOf(uploaded("Mistborn", UploadedBookStatus.DUPLICATE)),
-                    failed = listOf(uploaded("Broken", UploadedBookStatus.FAILED, detail = "no audio stream")),
+                    imported = [uploaded("Dune", UploadedBookStatus.IMPORTED)],
+                    duplicates = [uploaded("Mistborn", UploadedBookStatus.DUPLICATE)],
+                    failed = [uploaded("Broken", UploadedBookStatus.FAILED, detail = "no audio stream")],
                 ),
             ),
         "adminTool #12: upload(UploadBooksUiState.Error(Internal" to
@@ -429,22 +429,22 @@ private fun collectionShapes(): Map<String, @Composable () -> Unit> {
         "collection #1: list( readyCollections( collections = li" to
             list(
                 readyCollections(
-                    collections = listOf(collection(), collection(id = "c2", name = "All books", isSystem = true)),
+                    collections = [collection(), collection(id = "c2", name = "All books", isSystem = true)],
                     error = "No library available",
                 ),
             ),
-        "collection #2: list(readyCollections(collections = empt" to list(readyCollections(collections = emptyList())),
+        "collection #2: list(readyCollections(collections = empt" to list(readyCollections(collections = [])),
         "collection #3: list(AdminCollectionsUiState.Error(nope)" to list(AdminCollectionsUiState.Error("nope")),
         "collection #4: list(AdminCollectionsUiState.Loading)" to list(AdminCollectionsUiState.Loading),
         // Dirty, so the Save row renders; erroring, so the notice does.
         "collection #5: detail(readyDetail(editedName = Changed," to
-            detail(readyDetail(editedName = "Changed", error = "nope", shares = listOf(shareFixture()))),
+            detail(readyDetail(editedName = "Changed", error = "nope", shares = [shareFixture()])),
         // Both panels open — each draws classes that render nowhere else.
         "collection #6: detail(readyDetail(showAddBooks = true," to
-            detail(readyDetail(showAddBooks = true, bookQuery = "kings", bookResults = listOf(bookHit()))),
+            detail(readyDetail(showAddBooks = true, bookQuery = "kings", bookResults = [bookHit()])),
         "collection #7: detail(readyDetail(showAddMemberSheet =" to
-            detail(readyDetail(showAddMemberSheet = true, availableUsers = listOf(personFixture()))),
-        "collection #8: detail(readyDetail(isSystem = true, book" to detail(readyDetail(isSystem = true, books = emptyList())),
+            detail(readyDetail(showAddMemberSheet = true, availableUsers = [personFixture()])),
+        "collection #8: detail(readyDetail(isSystem = true, book" to detail(readyDetail(isSystem = true, books = [])),
         "collection #9: detail(AdminCollectionDetailUiState.Erro" to detail(AdminCollectionDetailUiState.Error("nope")),
         "collection #10: detail(AdminCollectionDetailUiState.Load" to detail(AdminCollectionDetailUiState.Loading),
     )
@@ -467,7 +467,7 @@ private fun backupShapes(): Map<String, @Composable () -> Unit> {
     return shapes(
         // A list wearing its error, with a row to draw the row classes.
         "backup #1: list(readyBackups(error = InternalError(" to list(readyBackups(error = InternalError(debugInfo = "boom"))),
-        "backup #2: list(readyBackups(backups = emptyList())" to list(readyBackups(backups = emptyList())),
+        "backup #2: list(readyBackups(backups = emptyList())" to list(readyBackups(backups = [])),
         "backup #3: list(AdminBackupUiState.Error(InternalEr" to list(AdminBackupUiState.Error(InternalError(debugInfo = "boom"))),
         "backup #4: list(AdminBackupUiState.Loading)" to list(AdminBackupUiState.Loading),
         // Idle wearing a prior failure — `.rst-err` renders nowhere else.
@@ -491,7 +491,7 @@ private fun importShapes(): Map<String, @Composable () -> Unit> {
 
     return shapes(
         "import #1: list(readyImports(error = InternalError(" to list(readyImports(error = InternalError(debugInfo = "boom"))),
-        "import #2: list(readyImports(imports = emptyList())" to list(readyImports(imports = emptyList())),
+        "import #2: list(readyImports(imports = emptyList())" to list(readyImports(imports = [])),
         "import #3: list(ABSImportListUiState.Error(Internal" to list(ABSImportListUiState.Error(InternalError(debugInfo = "boom"))),
         "import #4: list(ABSImportListUiState.Loading)" to list(ABSImportListUiState.Loading),
         "import #5: flow(ImportFlowUiState.Idle)" to flow(ImportFlowUiState.Idle),
@@ -501,21 +501,21 @@ private fun importShapes(): Map<String, @Composable () -> Unit> {
         "import #7: flow( review( ambiguous = listOf(absItem" to
             flow(
                 review(
-                    ambiguous = listOf(absItem()),
+                    ambiguous = [absItem()],
                     bookSearch =
                         BookSearchState(
                             com.calypsan.listenup.core
                                 .AbsItemId("ai1"),
                             query = "elantris",
                             results =
-                                listOf(
+                                [
                                     com.calypsan.listenup.client.presentation.admin.imports.BookSearchHit(
                                         com.calypsan.listenup.core
                                             .BookId("b1"),
                                         "Elantris",
                                         "Brandon Sanderson",
                                     ),
-                                ),
+                                ],
                             isSearching = false,
                         ),
                 ),
@@ -553,10 +553,10 @@ private fun adminShapes(): Map<String, @Composable () -> Unit> {
         "admin #3: page( AdminUiState.Ready( users = listOf" to
             page(
                 AdminUiState.Ready(
-                    users = listOf(user("u1", "Simon", isRoot = true), user("u2", "Ada")),
-                    pendingUsers = listOf(user("u3", "Grace", status = "PENDING_APPROVAL")),
+                    users = [user("u1", "Simon", isRoot = true), user("u2", "Ada")],
+                    pendingUsers = [user("u3", "Grace", status = "PENDING_APPROVAL")],
                     pendingInvites =
-                        listOf(
+                        [
                             InviteInfo(
                                 id = "i1",
                                 code = "ABC123",
@@ -568,9 +568,9 @@ private fun adminShapes(): Map<String, @Composable () -> Unit> {
                                 url = "https://listenup.example/i/ABC123",
                                 createdAt = "2026-01-01",
                             ),
-                        ),
+                        ],
                     pendingPasswordResets =
-                        listOf(
+                        [
                             PasswordResetRequest(
                                 id = "r1",
                                 userId = UserId("u2"),
@@ -579,7 +579,7 @@ private fun adminShapes(): Map<String, @Composable () -> Unit> {
                                 requestedAt = 0L,
                                 expiresAt = 0L,
                             ),
-                        ),
+                        ],
                 ),
             ),
     )

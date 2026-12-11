@@ -162,7 +162,7 @@ class PlayerMorphCssParityTest :
         test("at rest (p = 1) every element is exactly where the page puts it") {
             val frame = mountFixture()
             frame.at(1.0)
-            listOf(".np-morph", ".np-morph .page-h", ".np-pills", ".np-prev").forEach { selector ->
+            [".np-morph", ".np-morph .page-h", ".np-pills", ".np-prev"].forEach { selector ->
                 frame.opacity(selector) shouldBe (1.0 plusOrMinus TOLERANCE)
             }
             translateY(frame.css(frame.find(".np-morph"), "transform")) shouldBe (0.0 plusOrMinus PX_TOLERANCE)
@@ -229,11 +229,11 @@ private fun layoutRulesOnProgress(): List<String> {
     return found
 }
 
-private val PROGRESS_NAMES = listOf("--mp-p", "--mp-q", "var(--t)")
+private val PROGRESS_NAMES = ["--mp-p", "--mp-q", "var(--t)"]
 
 private val ALLOWED_ON_PROGRESS = setOf("transform", "opacity")
 
-private val PROGRESSES = listOf(0.0, 0.3, 0.6, 0.825, 1.0)
+private val PROGRESSES = [0.0, 0.3, 0.6, 0.825, 1.0]
 
 private const val NAV_SLIDE_PX = 84.0
 

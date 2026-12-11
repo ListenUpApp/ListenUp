@@ -14,7 +14,7 @@ class MatchDetailsReturnTest :
 
             stack.returnToSubjectAfterMatch(subject)
 
-            stack shouldBe listOf(Shell, ContributorDetail("c1"))
+            stack shouldBe [Shell, ContributorDetail("c1")]
         }
 
         test("a book's match opened from Book Detail pops back to it") {
@@ -23,7 +23,7 @@ class MatchDetailsReturnTest :
 
             stack.returnToSubjectAfterMatch(subject)
 
-            stack shouldBe listOf(Shell, BookDetail("b1"))
+            stack shouldBe [Shell, BookDetail("b1")]
         }
 
         test("a book matched from the admin inbox lands on its Book Detail in the match's place") {
@@ -32,6 +32,6 @@ class MatchDetailsReturnTest :
 
             stack.returnToSubjectAfterMatch(subject)
 
-            stack shouldBe listOf(Shell, AdminInbox, BookDetail("b1"))
+            stack shouldBe [Shell, AdminInbox, BookDetail("b1")]
         }
     })

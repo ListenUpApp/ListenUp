@@ -66,10 +66,10 @@ internal fun testContributorDetailPage(
  */
 internal fun readyContributor(
     name: String = "Stephen King",
-    roleSections: List<RoleSection> = listOf(roleSection()),
+    roleSections: List<RoleSection> = [roleSection()],
     bookProgress: Map<BookId, BookProgress.InProgress> = emptyMap(),
     bookCreditedAs: Map<String, String> = emptyMap(),
-    series: List<SeriesWithBooks> = emptyList(),
+    series: List<SeriesWithBooks> = [],
     bookCount: Int = DEFAULT_BOOK_COUNT,
     totalDuration: Duration = DEFAULT_TOTAL_DURATION,
     isDeleting: Boolean = false,
@@ -109,7 +109,7 @@ internal fun roleSection(
     role: String = ContributorRole.AUTHOR.apiValue,
     displayName: String = "Written By",
     bookCount: Int = DEFAULT_ROLE_BOOK_COUNT,
-    previewBooks: List<BookListItem> = listOf(bookItem("b1", "The Institute")),
+    previewBooks: List<BookListItem> = [bookItem("b1", "The Institute")],
 ): RoleSection =
     RoleSection(
         role = role,
@@ -129,8 +129,8 @@ internal fun bookItem(
         libraryId = LibraryId("library-1"),
         folderId = FolderId("folder-1"),
         title = title,
-        authors = emptyList(),
-        narrators = emptyList(),
+        authors = [],
+        narrators = [],
         duration = durationMs,
         coverPath = null,
         addedAt = Timestamp(0L),
@@ -141,7 +141,7 @@ internal fun bookItem(
 internal fun seriesWithBooks(
     id: String = "s1",
     name: String = "The Dark Tower",
-    books: List<BookListItem> = listOf(bookItem("b1", "The Gunslinger"), bookItem("b2", "The Drawing of the Three")),
+    books: List<BookListItem> = [bookItem("b1", "The Gunslinger"), bookItem("b2", "The Drawing of the Three")],
 ): SeriesWithBooks =
     SeriesWithBooks(
         series = Series(id = SeriesId(id), name = name),

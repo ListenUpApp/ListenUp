@@ -78,7 +78,7 @@ private fun ready(
     mine: ListenerRating? = null,
     listeners: ListenerAverage? = null,
     external: CombinedScore? = null,
-    breakdown: List<ExternalRating> = emptyList(),
+    breakdown: List<ExternalRating> = [],
     canRefresh: Boolean = false,
     isRefreshingExternal: Boolean = false,
     isCheckingExternal: Boolean = false,
@@ -173,11 +173,11 @@ private fun EventTarget.pointer(
 private class FakeBookRatingRepository(
     private val refreshGate: CompletableDeferred<Unit> = CompletableDeferred(Unit),
 ) : BookRatingRepository {
-    val ratings = MutableStateFlow<List<ListenerRating>>(emptyList())
+    val ratings = MutableStateFlow<List<ListenerRating>>([])
     val rated = mutableListOf<Triple<String, Int, String?>>()
     val cleared = mutableListOf<String>()
     val refreshed = mutableListOf<String>()
-    var external = MutableStateFlow<List<ExternalRating>>(emptyList())
+    var external = MutableStateFlow<List<ExternalRating>>([])
 
     override fun observeForBook(bookId: String): Flow<List<ListenerRating>> = ratings.map { all -> all.filter { it.bookId == bookId } }
 
@@ -324,7 +324,7 @@ class RatingsTest :
 
             clickAcross(slider(host), 0.75)
 
-            saved shouldContainExactly listOf(8)
+            saved shouldContainExactly [8]
         }
 
         test("a key step on the panel's stars saves each step") {
@@ -334,7 +334,7 @@ class RatingsTest :
 
             slider(host).press("ArrowRight")
 
-            saved shouldContainExactly listOf(7)
+            saved shouldContainExactly [7]
         }
 
         test("a drag shows each half it crosses before anything saves") {
@@ -347,7 +347,7 @@ class RatingsTest :
             stars.pointer("pointermove", stars, 0.55)
             awaitFrame()
 
-            saved shouldBe emptyList()
+            saved shouldBe []
             slider(host).getAttribute("aria-valuetext") shouldBe "3 out of 5 stars"
             (host.querySelector(".rt-you-v") as HTMLElement).textContent shouldBe "3"
         }
@@ -416,7 +416,7 @@ class RatingsTest :
 
         test("the ListenUp score is a labelled button that names its sources") {
             val host =
-                panel(ready(listeners = ListenerAverage(8.0, 3), external = SCORE, breakdown = listOf(AUDIBLE, HARDCOVER)))
+                panel(ready(listeners = ListenerAverage(8.0, 3), external = SCORE, breakdown = [AUDIBLE, HARDCOVER]))
             awaitFrame()
 
             val score = host.querySelector("button.rt-score") as HTMLButtonElement
@@ -430,7 +430,7 @@ class RatingsTest :
         // with role="button" — and at least 44 px tall (`.rt-er`'s 56 px min-height; the class contract
         // keeps it applied).
         test("screen readers and keyboards can activate the ListenUp score") {
-            val state = ready(listeners = ListenerAverage(8.0, 3), external = SCORE, breakdown = listOf(AUDIBLE, HARDCOVER))
+            val state = ready(listeners = ListenerAverage(8.0, 3), external = SCORE, breakdown = [AUDIBLE, HARDCOVER])
             // Inside the app's surface, so the sheet's `.luw` rules — the row's min-height — apply.
             val host =
                 mounts.mount {
@@ -466,7 +466,7 @@ class RatingsTest :
         }
 
         test("your listeners read to one decimal, with how many rated") {
-            val host = panel(ready(listeners = ListenerAverage(8.0, 3), external = SCORE, breakdown = listOf(AUDIBLE)))
+            val host = panel(ready(listeners = ListenerAverage(8.0, 3), external = SCORE, breakdown = [AUDIBLE]))
             awaitFrame()
 
             host.textContent!!.shouldContainString("Your listeners: 4.0 out of 5 stars, from 3 ratings")
@@ -500,7 +500,7 @@ class RatingsTest :
             awaitFrame()
             val live = host.querySelector(".rt-ev [role=status]") as HTMLElement
 
-            state = ready(external = SCORE, breakdown = listOf(AUDIBLE, HARDCOVER))
+            state = ready(external = SCORE, breakdown = [AUDIBLE, HARDCOVER])
             awaitFrame()
 
             // The region is the one that was there all along: inserted with its text, a status is
@@ -510,14 +510,14 @@ class RatingsTest :
         }
 
         test("a score that was there before the check says nothing when it ends") {
-            var state by mutableStateOf(ready(external = SCORE, breakdown = listOf(AUDIBLE), isCheckingExternal = true))
+            var state by mutableStateOf(ready(external = SCORE, breakdown = [AUDIBLE], isCheckingExternal = true))
             val host =
                 mounts.mount {
                     testRatingsPanel(state = state)
                 }
             awaitFrame()
 
-            state = ready(external = SCORE, breakdown = listOf(AUDIBLE))
+            state = ready(external = SCORE, breakdown = [AUDIBLE])
             awaitFrame()
 
             (host.querySelector(".rt-ev [role=status]") as HTMLElement).textContent shouldBe ""
@@ -554,7 +554,7 @@ class RatingsTest :
         }
 
         test("no inline refresh once a score exists: it lives in the sources view") {
-            val host = panel(ready(external = SCORE, breakdown = listOf(AUDIBLE), canRefresh = true))
+            val host = panel(ready(external = SCORE, breakdown = [AUDIBLE], canRefresh = true))
             awaitFrame()
 
             button(host, "Refresh ratings").shouldBeNull()
@@ -595,7 +595,7 @@ class RatingsTest :
                     ready(
                         listeners = ListenerAverage(8.0, 3),
                         external = SCORE,
-                        breakdown = listOf(AUDIBLE, HARDCOVER),
+                        breakdown = [AUDIBLE, HARDCOVER],
                         canRefresh = true,
                     ),
                     nowMs = 1_000L * DAY,
@@ -614,17 +614,17 @@ class RatingsTest :
         test("each source row is read as one sentence, not a run of figures") {
             val host =
                 panel(
-                    ready(listeners = ListenerAverage(8.0, 3), external = SCORE, breakdown = listOf(AUDIBLE, HARDCOVER)),
+                    ready(listeners = ListenerAverage(8.0, 3), external = SCORE, breakdown = [AUDIBLE, HARDCOVER]),
                     nowMs = 1_000L * DAY,
                 )
             awaitFrame()
 
             spokenRows(openSources(host)) shouldContainExactly
-                listOf(
+                [
                     "Audible: 4.8 average from 11k ratings, 62% of the score. Updated 3 days ago.",
                     "Hardcover: 4.5 average from 1.2k ratings, 30% of the score.",
                     "Your listeners: 4.0 average from 3 ratings, 8% of the score.",
-                )
+                ]
         }
 
         test("a score from one source does not say combined, and no listeners row without listeners") {
@@ -637,23 +637,23 @@ class RatingsTest :
                                 count = 11_000,
                                 shares = mapOf(ScoreSource.Outside(ExternalRatingSource.AUDIBLE) to 1.0),
                             ),
-                        breakdown = listOf(AUDIBLE),
+                        breakdown = [AUDIBLE],
                     ),
                 )
             awaitFrame()
 
             val dialog = openSources(host)
             dialog.textContent!!.contains("Combined from") shouldBe false
-            spokenRows(dialog) shouldContainExactly listOf("Audible: 4.8 average from 11k ratings, 100% of the score.")
+            spokenRows(dialog) shouldContainExactly ["Audible: 4.8 average from 11k ratings, 100% of the score."]
         }
 
         test("the sources dialog's refresh offers itself only to an admin, and is aria-disabled while busy") {
-            val listener = panel(ready(external = SCORE, breakdown = listOf(AUDIBLE), canRefresh = false))
+            val listener = panel(ready(external = SCORE, breakdown = [AUDIBLE], canRefresh = false))
             awaitFrame()
             button(openSources(listener), "Refresh ratings").shouldBeNull()
             mounts.disposeAll()
 
-            val busy = panel(ready(external = SCORE, breakdown = listOf(AUDIBLE), canRefresh = true, isRefreshingExternal = true))
+            val busy = panel(ready(external = SCORE, breakdown = [AUDIBLE], canRefresh = true, isRefreshingExternal = true))
             awaitFrame()
             val refreshing = button(openSources(busy), "Refreshing…").shouldNotBeNull()
             refreshing.getAttribute("aria-disabled") shouldBe "true"
@@ -753,8 +753,8 @@ class RatingsTest :
 
             slider(host).press("ArrowRight")
 
-            changes shouldContainExactly listOf(7)
-            commits shouldContainExactly listOf(7)
+            changes shouldContainExactly [7]
+            commits shouldContainExactly [7]
         }
 
         test("a drag previews as it moves and commits only where it lets go") {
@@ -769,13 +769,13 @@ class RatingsTest :
 
             stars.pointer("pointerdown", stars, 0.15)
             stars.pointer("pointermove", stars, 0.55)
-            commits shouldBe emptyList()
+            commits shouldBe []
             changes shouldContain 6
 
             stars.pointer("pointerup", stars, 0.55)
             clickAcross(stars, 0.55)
 
-            commits shouldContainExactly listOf(6)
+            commits shouldContainExactly [6]
         }
 
         test("a move with no press first changes nothing") {
@@ -786,7 +786,7 @@ class RatingsTest :
 
             stars.pointer("pointermove", stars, 0.55)
 
-            changes shouldBe emptyList()
+            changes shouldBe []
         }
 
         test("the slider takes the name it is given, and says Rating when given none") {
@@ -831,7 +831,7 @@ class RatingsTest :
             button(host, "Save")!!.hasAttribute("disabled") shouldBe false
             button(host, "Save")!!.click()
 
-            saved shouldContainExactly listOf(10 to "Loved it.")
+            saved shouldContainExactly [10 to "Loved it."]
         }
 
         test("Escape after changing the stars asks before discarding, and leaves the dialog open") {
@@ -940,14 +940,14 @@ class RatingsTest :
 
         test("a click on the stars reaches the real ViewModel, keeps your note, and the panel shows it") {
             val repository = FakeBookRatingRepository()
-            repository.ratings.value = listOf(rating(4, note = "Slow start"))
+            repository.ratings.value = [rating(4, note = "Slow start")]
             val session = realSession(repository)
             val host = mountSession(session)
             try {
                 clickAcross(awaitPresent(host, "[role=slider]"), 0.75)
 
                 withTimeout(RECOMPOSE_TIMEOUT_MS) { while (repository.rated.isEmpty()) delay(10) }
-                repository.rated shouldContainExactly listOf(Triple("b1", 8, "Slow start"))
+                repository.rated shouldContainExactly [Triple("b1", 8, "Slow start")]
                 withTimeout(RECOMPOSE_TIMEOUT_MS) {
                     while ((host.querySelector(".rt-you-v") as? HTMLElement)?.textContent != "4") delay(10)
                 }
@@ -958,13 +958,13 @@ class RatingsTest :
 
         test("Remove clears through the ViewModel, and Undo puts back the stars and the note") {
             val repo = FakeBookRatingRepository()
-            repo.ratings.value = listOf(rating(8, note = "Loved it"))
+            repo.ratings.value = [rating(8, note = "Loved it")]
             val session = realSession(repo)
             try {
                 session.clear()
                 val event = withTimeout(RECOMPOSE_TIMEOUT_MS) { session.events.first() }
                 event shouldBe BookRatingsEvent.RatingRemoved
-                repo.cleared shouldContainExactly listOf("b1")
+                repo.cleared shouldContainExactly ["b1"]
 
                 session.undoClear()
                 withTimeout(RECOMPOSE_TIMEOUT_MS) { while (repo.rated.isEmpty()) delay(10) }
@@ -978,7 +978,7 @@ class RatingsTest :
             val refreshGate = CompletableDeferred<Unit>()
             val repository =
                 FakeBookRatingRepository(refreshGate = refreshGate).apply {
-                    external.value = listOf(ExternalRating(source = ExternalRatingSource.AUDIBLE, average = 4.4, count = 100))
+                    external.value = [ExternalRating(source = ExternalRatingSource.AUDIBLE, average = 4.4, count = 100)]
                 }
             val session = realSession(repository, isAdmin = true)
             val host = mountSession(session)
@@ -988,7 +988,7 @@ class RatingsTest :
                 button(dialog, "Refresh ratings")!!.click()
 
                 withTimeout(RECOMPOSE_TIMEOUT_MS) { while (repository.refreshed.isEmpty()) delay(10) }
-                repository.refreshed shouldContainExactly listOf("b1")
+                repository.refreshed shouldContainExactly ["b1"]
 
                 // ⛔ The RPC hasn't answered yet (the gate is still open) — the button must say so.
                 withTimeout(RECOMPOSE_TIMEOUT_MS) {
@@ -1027,7 +1027,7 @@ class RatingsTest :
             try {
                 val stars = awaitPresent(host, ".rt-you [role=slider]")
                 stars.press("ArrowRight")
-                saved shouldContainExactly listOf(9)
+                saved shouldContainExactly [9]
 
                 events.emit(BookRatingsEvent.RatingRemoved)
                 withTimeout(RECOMPOSE_TIMEOUT_MS) { while (toasts.isEmpty()) delay(10) }

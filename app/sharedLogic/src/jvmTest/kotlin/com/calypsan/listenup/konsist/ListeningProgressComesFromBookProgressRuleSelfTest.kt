@@ -34,7 +34,7 @@ class ListeningProgressComesFromBookProgressRuleSelfTest :
                 |// a comment about it.isFinished
                 |val finishedMap = positions.filterValues { it.isFinished }
                 """.trimMargin()
-            rawFinishedFlagLines(source) shouldBe listOf(1, 3, 5)
+            rawFinishedFlagLines(source) shouldBe [1, 3, 5]
         }
 
         test("the finished-flag check covers presentation code only") {
@@ -56,7 +56,7 @@ class ListeningProgressComesFromBookProgressRuleSelfTest :
                 |val left = inProgress?.remainingMs
                 |ProgressBar(value = book.progress, percent = book.progressPercent)
                 """.trimMargin()
-            handRolledProgressLines(source) shouldBe emptyList()
+            handRolledProgressLines(source) shouldBe []
         }
 
         test("arithmetic quoted in a comment is not reported") {
@@ -65,7 +65,7 @@ class ListeningProgressComesFromBookProgressRuleSelfTest :
                 |// was (position.positionMs.toFloat() / book.duration)
                 |/* (fraction * 100).roundToInt() */
                 """.trimMargin()
-            handRolledProgressLines(source) shouldBe emptyList()
+            handRolledProgressLines(source) shouldBe []
         }
 
         test("the player's chapter progress is out of scope by directory") {

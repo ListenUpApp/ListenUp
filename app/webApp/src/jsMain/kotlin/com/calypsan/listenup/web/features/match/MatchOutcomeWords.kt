@@ -35,13 +35,13 @@ internal fun receiptText(receipt: MatchReceiptUi): String {
 /** One line of See what changed per thing a change did, with where it came from. */
 internal fun changeLines(change: AppliedChange): List<String> =
     when (change) {
-        is AppliedChange.Field -> listOf("${fieldLabel(change.field)} · from ${change.source.label}")
-        is AppliedChange.Cover -> listOf("Cover · from ${change.source.label}")
+        is AppliedChange.Field -> ["${fieldLabel(change.field)} · from ${change.source.label}"]
+        is AppliedChange.Cover -> ["Cover · from ${change.source.label}"]
         is AppliedChange.Genres -> labelLines("Genres", change.added, change.removed)
         is AppliedChange.Moods -> labelLines("Moods", change.added, change.removed)
-        is AppliedChange.ChapterNames -> listOf("${change.count} chapter names · from ${change.source.label}")
-        is AppliedChange.Photo -> listOf("Photo · from ${change.source.label}")
-        is AppliedChange.Biography -> listOf("Biography · from ${change.source.label}")
+        is AppliedChange.ChapterNames -> ["${change.count} chapter names · from ${change.source.label}"]
+        is AppliedChange.Photo -> ["Photo · from ${change.source.label}"]
+        is AppliedChange.Biography -> ["Biography · from ${change.source.label}"]
     }
 
 private fun labelLines(

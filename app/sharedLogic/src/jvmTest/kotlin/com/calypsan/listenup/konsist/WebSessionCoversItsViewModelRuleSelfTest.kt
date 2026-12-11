@@ -8,9 +8,9 @@ class WebSessionCoversItsViewModelRuleSelfTest :
     FunSpec({
         val actions =
             mapOf(
-                "DiscoverViewModel" to listOf("refresh"),
-                "ActivityFeedViewModel" to listOf("refresh", "loadMore"),
-                "RestoreViewModel" to listOf("requestRestore", "confirmRestore", "cancelRestore"),
+                "DiscoverViewModel" to ["refresh"],
+                "ActivityFeedViewModel" to ["refresh", "loadMore"],
+                "RestoreViewModel" to ["requestRestore", "confirmRestore", "cancelRestore"],
             )
 
         fun unwired(code: String) = actionCoverage(code, actions).filterNot { it.isWired }.map { it.qualifiedName }
@@ -30,7 +30,7 @@ class WebSessionCoversItsViewModelRuleSelfTest :
                 |    }
                 """.trimMargin()
 
-            unwired(code) shouldContainExactlyInAnyOrder listOf("ActivityFeedViewModel.refresh")
+            unwired(code) shouldContainExactlyInAnyOrder ["ActivityFeedViewModel.refresh"]
         }
 
         test("a call and a function reference both count as wiring") {
@@ -48,7 +48,7 @@ class WebSessionCoversItsViewModelRuleSelfTest :
                 |    }
                 """.trimMargin()
 
-            unwired(code) shouldContainExactlyInAnyOrder emptyList()
+            unwired(code) shouldContainExactlyInAnyOrder []
         }
 
         test("a parametersOf resolution is tracked, and a real miss is still flagged") {
@@ -64,7 +64,7 @@ class WebSessionCoversItsViewModelRuleSelfTest :
                 |    }
                 """.trimMargin()
 
-            unwired(code) shouldContainExactlyInAnyOrder listOf("RestoreViewModel.cancelRestore")
+            unwired(code) shouldContainExactlyInAnyOrder ["RestoreViewModel.cancelRestore"]
         }
 
         test("one binding name reused across factories is charged to the ViewModel each resolves") {
@@ -83,7 +83,7 @@ class WebSessionCoversItsViewModelRuleSelfTest :
                 |    }
                 """.trimMargin()
 
-            unwired(code) shouldContainExactlyInAnyOrder listOf("ActivityFeedViewModel.refresh")
+            unwired(code) shouldContainExactlyInAnyOrder ["ActivityFeedViewModel.refresh"]
         }
 
         test("a resolution that binds no name falls back to matching the action anywhere in the file") {
@@ -95,6 +95,6 @@ class WebSessionCoversItsViewModelRuleSelfTest :
                 |    }
                 """.trimMargin()
 
-            unwired(code) shouldContainExactlyInAnyOrder listOf("ActivityFeedViewModel.refresh")
+            unwired(code) shouldContainExactlyInAnyOrder ["ActivityFeedViewModel.refresh"]
         }
     })

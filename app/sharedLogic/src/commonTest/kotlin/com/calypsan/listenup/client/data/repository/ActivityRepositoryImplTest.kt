@@ -84,7 +84,7 @@ class ActivityRepositoryImplTest :
                 // Given - a book-bearing, fully-joined row
                 val dao = createMockDao()
                 val row = activityRow()
-                every { dao.observeRecent(10) } returns flowOf(listOf(row))
+                every { dao.observeRecent(10) } returns flowOf([row])
                 val repository = createRepository(dao = dao)
 
                 // When
@@ -121,7 +121,7 @@ class ActivityRepositoryImplTest :
                         bookCoverHash = null,
                         bookAuthorName = null,
                     )
-                every { dao.observeRecent(any()) } returns flowOf(listOf(row))
+                every { dao.observeRecent(any()) } returns flowOf([row])
                 val repository = createRepository(dao = dao)
 
                 // When
@@ -139,7 +139,7 @@ class ActivityRepositoryImplTest :
                 // Given - a row with a bookId but no joined book (deleted/inaccessible locally: title null)
                 val dao = createMockDao()
                 val row = activityRow(bookTitle = null, bookCoverHash = null, bookAuthorName = null)
-                every { dao.observeRecent(any()) } returns flowOf(listOf(row))
+                every { dao.observeRecent(any()) } returns flowOf([row])
                 val repository = createRepository(dao = dao)
 
                 // When
@@ -154,7 +154,7 @@ class ActivityRepositoryImplTest :
             runTest {
                 // Given
                 val dao = createMockDao()
-                val flowSource = MutableStateFlow<List<ActivityWithProfile>>(emptyList())
+                val flowSource = MutableStateFlow<List<ActivityWithProfile>>([])
                 every { dao.observeRecent(any()) } returns flowSource
                 val repository = createRepository(dao = dao)
 
@@ -162,7 +162,7 @@ class ActivityRepositoryImplTest :
                 repository.observeRecent(10).first().isEmpty() shouldBe true
 
                 // When - the flow updates
-                flowSource.value = listOf(activityRow(id = "new-activity"))
+                flowSource.value = [activityRow(id = "new-activity")]
 
                 // Then - the updated list is enriched and re-emitted
                 val result = repository.observeRecent(10).first()
@@ -174,7 +174,7 @@ class ActivityRepositoryImplTest :
         test("a book row resolves its cover path from local storage when the cover is downloaded") {
             runTest {
                 val dao = createMockDao()
-                every { dao.observeRecent(10) } returns flowOf(listOf(activityRow()))
+                every { dao.observeRecent(10) } returns flowOf([activityRow()])
 
                 createRepository(dao = dao).observeRecent(10).test {
                     val book = awaitItem().single().book!!
@@ -188,7 +188,7 @@ class ActivityRepositoryImplTest :
         test("a cover that is not downloaded yields no path but keeps its hash") {
             runTest {
                 val dao = createMockDao()
-                every { dao.observeRecent(10) } returns flowOf(listOf(activityRow(bookCoverDownloadedAt = null)))
+                every { dao.observeRecent(10) } returns flowOf([activityRow(bookCoverDownloadedAt = null)])
 
                 createRepository(dao = dao).observeRecent(10).test {
                     val book = awaitItem().single().book!!

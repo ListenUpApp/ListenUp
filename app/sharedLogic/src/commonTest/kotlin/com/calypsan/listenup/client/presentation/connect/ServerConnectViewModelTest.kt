@@ -309,7 +309,7 @@ class ServerConnectViewModelTest :
 
                 val errorState = viewModel.state.value.shouldBeInstanceOf<ServerConnectUiState.Error>()
                 errorState.error.shouldBeInstanceOf<ServerConnectError.ServerNotReachable>()
-                fixture.localNetworkAccess.queries shouldBe listOf("192.168.1.5" to 8080)
+                fixture.localNetworkAccess.queries shouldBe ["192.168.1.5" to 8080]
             }
         }
 
@@ -340,7 +340,7 @@ class ServerConnectViewModelTest :
                 viewModel.submitUrl("192.168.1.5:8080")
                 advanceUntilIdle()
 
-                fixture.localNetworkAccess.queries shouldBe listOf("192.168.1.5" to 8080)
+                fixture.localNetworkAccess.queries shouldBe ["192.168.1.5" to 8080]
             }
         }
 

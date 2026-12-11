@@ -56,16 +56,16 @@ class ScannerMultiFolderTest :
                                 library =
                                     testLibrary(
                                         folders =
-                                            listOf(
+                                            [
                                                 folderA.root.toString(),
                                                 folderB.root.toString(),
-                                            ),
+                                            ],
                                     ),
                                 metadataReader = AbsMetadataReader(contractJson),
                                 embeddedMetadataParser =
                                     EmbeddedMetadataParser(
                                         detector = AudioFormatDetector(),
-                                        parsers = listOf(Mp3Parser()),
+                                        parsers = [Mp3Parser()],
                                     ),
                                 eventBus = MutableSharedFlow<ScanEvent>(replay = 64, extraBufferCapacity = 64),
                                 scanResultBus = MutableSharedFlow<ScanResult>(replay = 1),

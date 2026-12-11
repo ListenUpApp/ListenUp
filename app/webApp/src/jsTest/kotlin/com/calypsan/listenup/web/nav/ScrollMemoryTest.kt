@@ -68,13 +68,13 @@ private fun ViewportFrame.positions(): List<Int> = findAll("[role=listitem]").ma
 class ScrollMemoryTest :
     FunSpec({
         val frames = ViewportFrames()
-        val route = mutableStateOf(Route(listOf("tall")))
+        val route = mutableStateOf(Route(["tall"]))
         val grown = mutableStateOf(true)
 
         afterTest {
             frames.disposeAll()
             forgetScrollMemory()
-            route.value = Route(listOf("tall"))
+            route.value = Route(["tall"])
             grown.value = true
         }
 
@@ -102,24 +102,24 @@ class ScrollMemoryTest :
             awaitFrame()
             main.scrollTop = 1_500.0
 
-            go(RouteChange.PUSH, Route(listOf("short")))
+            go(RouteChange.PUSH, Route(["short"]))
             awaitUntil("the short page") { main.scrollHeight < 1_000 }
-            go(RouteChange.POP, Route(listOf("tall")))
+            go(RouteChange.POP, Route(["tall"]))
 
             awaitUntil("the offset to come back") { main.scrollTop == 1_500.0 }
         }
 
         test("Back returns to the same place in a virtualised grid") {
-            route.value = Route(listOf("library"))
+            route.value = Route(["library"])
             val main = mount()
             val frame = frames.last()
             awaitUntil("the grid to window") { frame.findAll(".vl-spacer").isNotEmpty() }
             main.scrollTop = 6_000.0
             awaitUntil("the window to follow") { frame.positions().min() > 1 }
 
-            go(RouteChange.PUSH, Route(listOf("short")))
+            go(RouteChange.PUSH, Route(["short"]))
             awaitUntil("the grid to go") { frame.findAll(".lib-card").isEmpty() }
-            go(RouteChange.POP, Route(listOf("library")))
+            go(RouteChange.POP, Route(["library"]))
 
             awaitUntil("the grid to come back where it was") {
                 main.scrollTop == 6_000.0 && frame.positions().min() > 1
@@ -131,7 +131,7 @@ class ScrollMemoryTest :
             awaitFrame()
             main.scrollTop = 1_500.0
 
-            go(RouteChange.REPLACE, Route(listOf("tall"), mapOf("sort" to "added")))
+            go(RouteChange.REPLACE, Route(["tall"], mapOf("sort" to "added")))
             repeat(3) { awaitFrame() }
 
             main.scrollTop shouldBe 1_500.0
@@ -142,7 +142,7 @@ class ScrollMemoryTest :
             awaitFrame()
             main.scrollTop = 1_500.0
 
-            go(RouteChange.PUSH, Route(listOf("another-tall")))
+            go(RouteChange.PUSH, Route(["another-tall"]))
 
             awaitUntil("the new page to start at the top") { main.scrollTop == 0.0 }
         }
@@ -151,11 +151,11 @@ class ScrollMemoryTest :
             val main = mount()
             awaitFrame()
             main.scrollTop = 3_000.0
-            go(RouteChange.PUSH, Route(listOf("short")))
+            go(RouteChange.PUSH, Route(["short"]))
             awaitFrame()
 
             grown.value = false
-            go(RouteChange.POP, Route(listOf("tall")))
+            go(RouteChange.POP, Route(["tall"]))
             awaitFrame()
             main.dispatchEvent(Event("wheel"))
             grown.value = true
@@ -168,19 +168,19 @@ class ScrollMemoryTest :
             val main = mount()
             awaitFrame()
             main.scrollTop = 1_500.0
-            go(RouteChange.PUSH, Route(listOf("short")))
+            go(RouteChange.PUSH, Route(["short"]))
             awaitUntil("the short page") { main.scrollHeight < 1_000 }
 
             // Back to a page not yet tall enough: the restoration is still waiting for height when
             // the reader clicks away again, with the region sitting at 0.
             grown.value = false
-            go(RouteChange.POP, Route(listOf("tall")))
+            go(RouteChange.POP, Route(["tall"]))
             awaitFrame()
-            go(RouteChange.PUSH, Route(listOf("short")))
+            go(RouteChange.PUSH, Route(["short"]))
             awaitFrame()
 
             grown.value = true
-            go(RouteChange.POP, Route(listOf("tall")))
+            go(RouteChange.POP, Route(["tall"]))
 
             awaitUntil("the original offset to come back") { main.scrollTop == 1_500.0 }
         }
@@ -190,7 +190,7 @@ class ScrollMemoryTest :
             awaitFrame()
             main.scrollTop = 1_500.0
 
-            go(RouteChange.REPLACE, Route(listOf("another-tall")))
+            go(RouteChange.REPLACE, Route(["another-tall"]))
 
             awaitUntil("the new page to start at the top") { main.scrollTop == 0.0 }
         }

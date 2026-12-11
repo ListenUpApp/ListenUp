@@ -68,12 +68,12 @@ class PrimaryAuthorOrderTest :
 
         test("Book Detail lists authors in credit order, whatever order the rows were stored in") {
             val refs =
-                listOf(
+                [
                     BookContributorCrossRef(BookId(EMPIRE), ContributorId(BON), ROLE_AUTHOR, ordinal = 1),
                     BookContributorCrossRef(BookId(EMPIRE), ContributorId(JAY), ROLE_AUTHOR, ordinal = 0),
-                )
-            val byId = listOf(contributor(BON, "Bon Orthwick"), contributor(JAY, "Jay Kristoff")).associateBy { it.id }
-            refs.extractByRole(ROLE_AUTHOR, byId).map { it.name } shouldBe listOf("Jay Kristoff", "Bon Orthwick")
+                ]
+            val byId = [contributor(BON, "Bon Orthwick"), contributor(JAY, "Jay Kristoff")].associateBy { it.id }
+            refs.extractByRole(ROLE_AUTHOR, byId).map { it.name } shouldBe ["Jay Kristoff", "Bon Orthwick"]
         }
     })
 

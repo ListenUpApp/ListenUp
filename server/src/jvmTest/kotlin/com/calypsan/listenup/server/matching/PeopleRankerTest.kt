@@ -22,47 +22,47 @@ class PeopleRankerTest :
             porter.tier shouldBe MatchTier.STRONG
             porter.libraryCount shouldBe 2
             porter.isBest shouldBe true
-            porter.reasons shouldBe emptyList()
-            porter.libraryCredits shouldBe listOf(LibraryCredit(ContributorRole.NARRATOR, 2))
+            porter.reasons shouldBe []
+            porter.libraryCredits shouldBe [LibraryCredit(ContributorRole.NARRATOR, 2)]
         }
 
         test("on none of your books is Maybe, with NoBooksInLibrary") {
             val other = rank(porterSubject(), person("1")).single()
             other.tier shouldBe MatchTier.MAYBE
             other.isBest shouldBe false
-            other.reasons shouldBe listOf(PersonReason.NoBooksInLibrary)
+            other.reasons shouldBe [PersonReason.NoBooksInLibrary]
         }
 
         test("a source listing them only as an author is still Strong for the narrator of your books") {
             val author =
                 rank(porterSubject(), person("2", roles = setOf(ContributorRole.AUTHOR), credited = setOf("phm"))).single()
             author.tier shouldBe MatchTier.STRONG
-            author.roles shouldBe listOf(ContributorRole.AUTHOR)
-            author.reasons shouldBe emptyList()
-            author.libraryCredits shouldBe listOf(LibraryCredit(ContributorRole.NARRATOR, 1))
+            author.roles shouldBe [ContributorRole.AUTHOR]
+            author.reasons shouldBe []
+            author.libraryCredits shouldBe [LibraryCredit(ContributorRole.NARRATOR, 1)]
         }
 
         test("the evidence counts every role they hold here, most first, a book in two roles in both") {
             val subject =
                 porterSubject(
                     books =
-                        listOf(
+                        [
                             libraryBook("w1", roles = setOf(ContributorRole.AUTHOR)),
                             libraryBook("w2", roles = setOf(ContributorRole.AUTHOR, ContributorRole.NARRATOR)),
                             libraryBook("w3", roles = setOf(ContributorRole.AUTHOR)),
                             libraryBook("n1", roles = setOf(ContributorRole.NARRATOR)),
                             libraryBook("t1", roles = setOf(ContributorRole.TRANSLATOR)),
                             libraryBook("elsewhere", roles = setOf(ContributorRole.EDITOR)),
-                        ),
+                        ],
                 )
             val credited = rank(subject, person("5", credited = setOf("w1", "w2", "w3", "n1", "t1"))).single()
             credited.libraryCount shouldBe 5
             credited.libraryCredits shouldBe
-                listOf(
+                [
                     LibraryCredit(ContributorRole.AUTHOR, 3),
                     LibraryCredit(ContributorRole.NARRATOR, 2),
                     LibraryCredit(ContributorRole.TRANSLATOR, 1),
-                )
+                ]
         }
 
         test("the existing link is Strong whatever the evidence") {
@@ -70,8 +70,8 @@ class PeopleRankerTest :
         }
 
         test("a book with no identifier counts when its title is among their known works") {
-            val subject = porterSubject(books = listOf(libraryBook("old", "Heaven's River", asin = null)))
-            rank(subject, person("4", knownWorks = listOf("Heavens River"))).single().libraryCount shouldBe 1
+            val subject = porterSubject(books = [libraryBook("old", "Heaven's River", asin = null)])
+            rank(subject, person("4", knownWorks = ["Heavens River"])).single().libraryCount shouldBe 1
         }
 
         test("Strong first, then the most of your books; a co-credit not named like them is left out") {
@@ -87,6 +87,6 @@ class PeopleRankerTest :
                 entry.key.refs
                     .single()
                     .id
-            } shouldBe listOf("many", "few", "none")
+            } shouldBe ["many", "few", "none"]
         }
     })

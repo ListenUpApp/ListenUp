@@ -21,7 +21,7 @@ class AudioFormatParserContractTest :
         test("supports must be non-empty") {
             val parser =
                 object : AudioFormatParser {
-                    override val supports: Set<AudioFormat> = setOf(AudioFormat.Mp3)
+                    override val supports: Set<AudioFormat> = [AudioFormat.Mp3]
 
                     override suspend fun parse(source: SeekableSource): AppResult<EmbeddedAudioMetadata> =
                         AppResult.Failure(
@@ -34,7 +34,7 @@ class AudioFormatParserContractTest :
         test("a parser surfacing failure returns AppResult.Failure with an AudioMetadataError") {
             val parser =
                 object : AudioFormatParser {
-                    override val supports: Set<AudioFormat> = setOf(AudioFormat.Mp4)
+                    override val supports: Set<AudioFormat> = [AudioFormat.Mp4]
 
                     override suspend fun parse(source: SeekableSource): AppResult<EmbeddedAudioMetadata> =
                         AppResult.Failure(
@@ -73,7 +73,7 @@ class AudioFormatParserContractTest :
         test("AudioTags / EmbeddedAudioMetadata / ChapterSource stay on the parser contract surface") {
             // Pinning the parser contract's dependency surface — these references
             // would fail compile if the contract drifted.
-            listOf(AudioTags::class, EmbeddedAudioMetadata::class, ChapterSource::class).map { it.simpleName } shouldBe
-                listOf("AudioTags", "EmbeddedAudioMetadata", "ChapterSource")
+            [AudioTags::class, EmbeddedAudioMetadata::class, ChapterSource::class].map { it.simpleName } shouldBe
+                ["AudioTags", "EmbeddedAudioMetadata", "ChapterSource"]
         }
     })

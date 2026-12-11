@@ -104,7 +104,7 @@ fun FrameEditorDialog(
     onConfirm: (ImageFrame) -> Unit,
     onCancel: () -> Unit,
     onChooseAnother: () -> Unit,
-    previews: List<FramePreview> = emptyList(),
+    previews: List<FramePreview> = [],
     previewLabel: StringResource = Res.string.edit_frame_preview_label,
 ) {
     val image = rememberFrameEditorImage(source)

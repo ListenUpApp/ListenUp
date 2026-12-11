@@ -20,27 +20,27 @@ class GenreMoveCandidatesTest :
         val fantasy = g("fantasy", "/fiction/fantasy")
         val epic = g("epic", "/fiction/fantasy/epic")
         val nonfic = g("nonfic", "/non-fiction")
-        val all = listOf(fiction, fantasy, epic, nonfic)
+        val all = [fiction, fantasy, epic, nonfic]
 
         test("excludes the source itself and its descendants") {
             // Moving 'fantasy' excludes 'fantasy' and 'epic' (epic's path
             // '/fiction/fantasy/epic' starts with '/fiction/fantasy/').
-            genreMoveCandidates(all, fantasy).map { it.id } shouldBe listOf("fiction", "nonfic")
+            genreMoveCandidates(all, fantasy).map { it.id } shouldBe ["fiction", "nonfic"]
         }
 
         test("excludes the source's descendants to prevent cycles") {
             // Moving 'fiction' cannot target 'fantasy' or 'epic' (its subtree).
-            genreMoveCandidates(all, fiction).map { it.id } shouldBe listOf("nonfic")
+            genreMoveCandidates(all, fiction).map { it.id } shouldBe ["nonfic"]
         }
 
         test("prefix match does not over-exclude sibling-prefixed paths") {
             val fic = g("fic", "/fic")
             val ficClassics = g("ficc", "/fic-classics")
-            genreMoveCandidates(listOf(fic, ficClassics), fic).map { it.id } shouldBe listOf("ficc")
+            genreMoveCandidates([fic, ficClassics], fic).map { it.id } shouldBe ["ficc"]
         }
 
         test("leaf genre returns all genres except itself") {
             genreMoveCandidates(all, nonfic).map { it.id } shouldBe
-                listOf("fiction", "fantasy", "epic")
+                ["fiction", "fantasy", "epic"]
         }
     })

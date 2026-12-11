@@ -41,60 +41,60 @@ class BookDetailBylineTest :
             val root =
                 render(
                     authors =
-                        listOf(
+                        [
                             BookContributor(id = "a1", name = "Author One"),
                             BookContributor(id = "a2", name = "Author Two"),
-                        ),
-                    narrators = emptyList(),
+                        ],
+                    narrators = [],
                     onOpenContributor = { opened += it },
                 )
 
             (root.querySelectorAll(".bd-by-name").item(1) as HTMLElement).click()
 
-            opened shouldBe listOf("a2")
+            opened shouldBe ["a2"]
         }
 
         test("clicking a narrator reports the narrator's id, distinct from the author's") {
             val opened = mutableListOf<String>()
             val root =
                 render(
-                    authors = listOf(BookContributor(id = "a1", name = "Author One")),
-                    narrators = listOf(BookContributor(id = "n1", name = "Narrator One")),
+                    authors = [BookContributor(id = "a1", name = "Author One")],
+                    narrators = [BookContributor(id = "n1", name = "Narrator One")],
                     onOpenContributor = { opened += it },
                 )
 
             (root.querySelectorAll(".bd-by-name").item(1) as HTMLElement).click()
 
-            opened shouldBe listOf("n1")
+            opened shouldBe ["n1"]
         }
 
         test("authors only: no stray middot and no empty read-by") {
-            val root = render(authors = listOf(BookContributor(id = "a1", name = "Solo Author")), narrators = emptyList())
+            val root = render(authors = [BookContributor(id = "a1", name = "Solo Author")], narrators = [])
 
             (root.querySelector(".bd-by") as HTMLElement).textContent shouldBe "Solo Author"
         }
 
         test("narrators only: reads 'read by NAME' with no leading middot") {
             val root =
-                render(authors = emptyList(), narrators = listOf(BookContributor(id = "n1", name = "Solo Narrator")))
+                render(authors = [], narrators = [BookContributor(id = "n1", name = "Solo Narrator")])
 
             (root.querySelector(".bd-by") as HTMLElement).textContent shouldBe "read by Solo Narrator"
         }
 
         test("neither authors nor narrators: no byline element renders at all") {
-            val root = render(authors = emptyList(), narrators = emptyList())
+            val root = render(authors = [], narrators = [])
 
             (root.querySelector(".bd-by") == null) shouldBe true
         }
 
         test("a byline name is reachable by keyboard") {
-            val root = render(authors = listOf(BookContributor(id = "a1", name = "Author One")), narrators = emptyList())
+            val root = render(authors = [BookContributor(id = "a1", name = "Author One")], narrators = [])
 
             (root.querySelector(".bd-by-name") as HTMLElement).getAttribute("tabindex") shouldBe "0"
         }
 
         test("a byline name announces itself as a control, not a decoration") {
-            val root = render(authors = listOf(BookContributor(id = "a1", name = "Author One")), narrators = emptyList())
+            val root = render(authors = [BookContributor(id = "a1", name = "Author One")], narrators = [])
 
             (root.querySelector(".bd-by-name") as HTMLElement).getAttribute("role") shouldBe "button"
         }
@@ -103,27 +103,27 @@ class BookDetailBylineTest :
             val opened = mutableListOf<String>()
             val root =
                 render(
-                    authors = listOf(BookContributor(id = "a1", name = "Author One")),
-                    narrators = emptyList(),
+                    authors = [BookContributor(id = "a1", name = "Author One")],
+                    narrators = [],
                     onOpenContributor = { opened += it },
                 )
 
             (root.querySelector(".bd-by-name") as HTMLElement).press("Enter")
 
-            opened shouldBe listOf("a1")
+            opened shouldBe ["a1"]
         }
 
         test("Space opens the contributor too, as a button would") {
             val opened = mutableListOf<String>()
             val root =
                 render(
-                    authors = listOf(BookContributor(id = "a1", name = "Author One")),
-                    narrators = emptyList(),
+                    authors = [BookContributor(id = "a1", name = "Author One")],
+                    narrators = [],
                     onOpenContributor = { opened += it },
                 )
 
             (root.querySelector(".bd-by-name") as HTMLElement).press(" ")
 
-            opened shouldBe listOf("a1")
+            opened shouldBe ["a1"]
         }
     })

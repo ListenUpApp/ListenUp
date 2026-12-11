@@ -44,7 +44,7 @@ class MutatingRpcsAreGatedRule :
     companion object {
         /** Name prefixes that mark an override as a read. */
         val READ_PREFIXES =
-            listOf(
+            [
                 "get",
                 "list",
                 "observe",
@@ -60,11 +60,11 @@ class MutatingRpcsAreGatedRule :
                 "current",
                 "currently",
                 "last",
-            )
+            ]
 
         /** Calls that count as a permission gate. */
         val GATE_CALLS =
-            listOf(
+            [
                 "requirePermission(",
                 "permissionPolicy.require(",
                 "requireAdmin(",
@@ -74,15 +74,15 @@ class MutatingRpcsAreGatedRule :
                 "adminGate(",
                 "manageGate(",
                 "writeGate(",
-            )
+            ]
 
         /** Calls that mark a body as a write, whatever its name says. */
         val WRITE_MARKERS =
-            listOf(
+            [
                 Regex("""Queries\s*\.\s*(insert|update|delete|upsert)\w*\s*\("""),
                 Regex("""\.publish\("""),
                 Regex("""\bchangeBus\b"""),
-            )
+            ]
 
         /** True when [name] is [prefix] itself, or [prefix] followed by a new camel-case word. */
         fun isReadName(name: String): Boolean =

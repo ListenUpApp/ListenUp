@@ -51,13 +51,13 @@ class DownloadFailureVerdictTest :
             errorBus = errorBus,
         )
 
-        listOf(
+        [
             TransportError.NetworkUnavailable(debugInfo = "Software caused connection abort"),
             TransportError.Timeout(debugInfo = "Socket timeout has expired"),
-        ).forEach { interruption ->
+        ].forEach { interruption ->
             test("a dropped connection (${interruption.code}) pauses to resume later, charging no retry and raising no error") {
                 runTest {
-                    val repository = FakeDownloadRepository(initial = listOf(row()))
+                    val repository = FakeDownloadRepository(initial = [row()])
                     val errorBus = ErrorBus()
 
                     errorBus.errors.test {
@@ -76,7 +76,7 @@ class DownloadFailureVerdictTest :
 
         test("a full disk still fails, tells the person, and is not retried") {
             runTest {
-                val repository = FakeDownloadRepository(initial = listOf(row()))
+                val repository = FakeDownloadRepository(initial = [row()])
                 val errorBus = ErrorBus()
 
                 errorBus.errors.test {
@@ -94,13 +94,13 @@ class DownloadFailureVerdictTest :
 
         // A full disk is told by its type, never by the text: a lost connection's message names the
         // host, and a self-hosted box is plausibly called storage.lan.
-        listOf(
+        [
             "Failed to connect to storage.lan/192.168.1.10:8080",
             "No space left on device",
-        ).forEach { detail ->
+        ].forEach { detail ->
             test("a lost connection whose message reads \"$detail\" pauses, and is not taken for a full disk") {
                 runTest {
-                    val repository = FakeDownloadRepository(initial = listOf(row()))
+                    val repository = FakeDownloadRepository(initial = [row()])
                     val errorBus = ErrorBus()
 
                     errorBus.errors.test {
@@ -119,7 +119,7 @@ class DownloadFailureVerdictTest :
 
         test("an ended session pauses until sign-in without spending a retry") {
             runTest {
-                val repository = FakeDownloadRepository(initial = listOf(row()))
+                val repository = FakeDownloadRepository(initial = [row()])
                 val errorBus = ErrorBus()
 
                 settle(repository, errorBus, AuthError.SessionExpired()) shouldBe DownloadFailureVerdict.GIVE_UP
@@ -133,7 +133,7 @@ class DownloadFailureVerdictTest :
 
         test("three system stops then a real failure still leave the retry budget") {
             runTest {
-                val repository = FakeDownloadRepository(initial = listOf(row()))
+                val repository = FakeDownloadRepository(initial = [row()])
                 val errorBus = ErrorBus()
                 repeat(3) {
                     repository.markPaused("af1", DownloadPauseReason.INTERRUPTED)
@@ -157,7 +157,7 @@ class DownloadFailureVerdictTest :
 
         test("a real failure on the last budgeted attempt gives up") {
             runTest {
-                val repository = FakeDownloadRepository(initial = listOf(row(retryCount = 2)))
+                val repository = FakeDownloadRepository(initial = [row(retryCount = 2)])
 
                 settle(repository, ErrorBus(), TransportError.Server5xx(statusCode = 503)) shouldBe
                     DownloadFailureVerdict.GIVE_UP

@@ -253,7 +253,7 @@ data class PersistResult(
     val failed: Int,
     val resolvedIds: Set<BookId>,
     /** Root-relative paths of the books counted in [failed], so the next scan can offer them again. */
-    val failedRootRelPaths: Set<String> = emptySet(),
+    val failedRootRelPaths: Set<String> = [],
 )
 
 /**

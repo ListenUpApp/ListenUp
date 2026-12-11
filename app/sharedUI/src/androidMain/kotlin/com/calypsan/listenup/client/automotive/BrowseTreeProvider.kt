@@ -170,7 +170,7 @@ class BrowseTreeProvider(
     // ========== Library Level ==========
 
     private fun getLibraryChildren(): List<MediaItem> =
-        listOf(
+        [
             createBrowsableItem(
                 mediaId = BrowseTree.LIBRARY_DOWNLOADED,
                 title = copy.carDownloaded,
@@ -187,7 +187,7 @@ class BrowseTreeProvider(
                 title = copy.carByAuthor,
                 mediaType = MediaMetadata.MEDIA_TYPE_FOLDER_ARTISTS,
             ),
-        )
+        ]
 
     private suspend fun getContinueListeningBooks(): List<MediaItem> {
         val result = homeRepository.getContinueListening(CONTINUE_LISTENING_LIMIT)
@@ -255,11 +255,11 @@ class BrowseTreeProvider(
             return getBooksByAuthor(authorId)
         }
 
-        return emptyList()
+        return []
     }
 
     private suspend fun getBooksInSeries(seriesId: String): List<MediaItem> {
-        val series = seriesRepository.observeSeriesWithBooks(seriesId).first() ?: return emptyList()
+        val series = seriesRepository.observeSeriesWithBooks(seriesId).first() ?: return []
         return series.books
             .take(MAX_ITEMS_PER_LEVEL)
             .map { book ->

@@ -48,14 +48,14 @@ sealed interface BulkEditUiState {
     data class Editing(
         val bookCount: Int,
         val requestedCount: Int = bookCount,
-        val edits: List<BulkEdit> = emptyList(),
-        val preview: List<BulkEditPreviewRow> = emptyList(),
+        val edits: List<BulkEdit> = [],
+        val preview: List<BulkEditPreviewRow> = [],
         val changedBookCount: Int = 0,
         val isApplying: Boolean = false,
         val sharedPublisher: String? = null,
         val sharedPublishYear: Int? = null,
         val sharedLanguage: String? = null,
-        val selectionSample: List<BookListItem> = emptyList(),
+        val selectionSample: List<BookListItem> = [],
     ) : BulkEditUiState {
         /** True when applying would change at least one book — and so leaving would discard work. */
         val hasChanges: Boolean get() = changedBookCount > 0

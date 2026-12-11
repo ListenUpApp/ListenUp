@@ -253,7 +253,7 @@ private const val BEYOND_READERS_ID = "bd-chr-beyond"
 internal const val CHAPTERS_SECTION_ID = "bd-chapters"
 
 /** The desktop table's columns (the start time is what a desktop reader scans for). */
-private val CHAPTER_TABLE_HEADINGS = listOf("#", "Title", "Starts", "Length")
+private val CHAPTER_TABLE_HEADINGS = ["#", "Title", "Starts", "Length"]
 
 private const val MILLIS_PER_SECOND = 1000
 

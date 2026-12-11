@@ -184,7 +184,7 @@ class SegmentCache(
     /** The segment names [runDir]'s list holds, or none when the run has listed nothing (or is gone). */
     private fun finishedNames(runDir: Path): List<String> {
         val list = runListPath(runDir)
-        if (SystemFileSystem.metadataOrNull(list)?.isRegularFile != true) return emptyList()
+        if (SystemFileSystem.metadataOrNull(list)?.isRegularFile != true) return []
         return try {
             list
                 .readText()
@@ -193,7 +193,7 @@ class SegmentCache(
                 .filter { it.isNotEmpty() }
                 .toList()
         } catch (_: IOException) {
-            emptyList()
+            []
         }
     }
 
@@ -237,7 +237,7 @@ class SegmentCache(
      */
     internal suspend fun listCachedFiles(): List<CachedFile> =
         withContext(fileIoDispatcher) {
-            if (!SystemFileSystem.exists(baseDir)) return@withContext emptyList()
+            if (!SystemFileSystem.exists(baseDir)) return@withContext []
             subdirectories(baseDir).flatMap { bookDir ->
                 subdirectories(bookDir).map { fileDir -> cachedFile(bookDir.name, fileDir) }
             }

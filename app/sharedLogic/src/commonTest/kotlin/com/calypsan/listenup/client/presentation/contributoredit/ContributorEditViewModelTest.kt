@@ -90,11 +90,11 @@ class ContributorEditViewModelTest :
                 }
             val contributorAliasDao: ContributorAliasDao =
                 mock {
-                    every { observeForContributor(any()) } returns flowOf(emptyList())
+                    every { observeForContributor(any()) } returns flowOf([])
                 }
             val contributorDao: ContributorDao =
                 mock {
-                    every { observeAll() } returns flowOf(emptyList())
+                    every { observeAll() } returns flowOf([])
                 }
             val errorBus: ErrorBus = ErrorBus()
             val permissions = FakePermissionsRepository(Permission.EDIT_METADATA, Permission.CURATE_LIBRARY)
@@ -132,7 +132,7 @@ class ContributorEditViewModelTest :
                 website = null,
                 birthDate = null,
                 deathDate = null,
-                aliases = emptyList(),
+                aliases = [],
             )
 
         fun createContributorEntity(
@@ -281,7 +281,7 @@ class ContributorEditViewModelTest :
         test("reloading does not stack alias collectors") {
             runTest {
                 val fixture = createFixture()
-                val aliases = MutableStateFlow<List<String>>(emptyList())
+                val aliases = MutableStateFlow<List<String>>([])
                 every { fixture.contributorAliasDao.observeForContributor(any()) } returns aliases
                 everySuspend { fixture.contributorRepository.getById("contributor-1") } returns createContributor()
                 val viewModel = fixture.build()
@@ -556,7 +556,7 @@ class ContributorEditViewModelTest :
                 every { fixture.contributorDao.observeAll() } returns
                     flow {
                         daoCollections++
-                        emit(listOf(createContributorEntity(id = "other-1", name = "Brandon Sanderson")))
+                        emit([createContributorEntity(id = "other-1", name = "Brandon Sanderson")])
                     }
                 everySuspend { fixture.contributorRepository.getById("contributor-1") } returns createContributor()
 
@@ -566,7 +566,7 @@ class ContributorEditViewModelTest :
 
                 // When: the screen collects candidates (it always does), dialog stays closed.
                 viewModel.mergeCandidates.test {
-                    awaitItem() shouldBe emptyList()
+                    awaitItem() shouldBe []
                     advanceUntilIdle()
                     expectNoEvents()
                 }
@@ -582,12 +582,12 @@ class ContributorEditViewModelTest :
                 val fixture = createFixture()
                 every { fixture.contributorDao.observeAll() } returns
                     flowOf(
-                        listOf(
+                        [
                             createContributorEntity(id = "contributor-1", name = "Self"),
                             createContributorEntity(id = "other-2", name = "Terry Pratchett"),
                             createContributorEntity(id = "other-1", name = "Brandon Sanderson"),
                             createContributorEntity(id = "other-3", name = "Deleted Author", deletedAt = 123L),
-                        ),
+                        ],
                     )
                 everySuspend { fixture.contributorRepository.getById("contributor-1") } returns createContributor()
 
@@ -597,12 +597,12 @@ class ContributorEditViewModelTest :
 
                 // When / Then
                 viewModel.mergeCandidates.test {
-                    awaitItem() shouldBe emptyList()
+                    awaitItem() shouldBe []
 
                     viewModel.onEvent(ContributorEditUiEvent.MergeDialogOpened)
                     advanceUntilIdle()
 
-                    awaitItem().map { it.displayName } shouldBe listOf("Brandon Sanderson", "Terry Pratchett")
+                    awaitItem().map { it.displayName } shouldBe ["Brandon Sanderson", "Terry Pratchett"]
                 }
             }
         }
@@ -613,10 +613,10 @@ class ContributorEditViewModelTest :
                 val fixture = createFixture()
                 every { fixture.contributorDao.observeAll() } returns
                     flowOf(
-                        listOf(
+                        [
                             createContributorEntity(id = "other-2", name = "Terry Pratchett"),
                             createContributorEntity(id = "other-1", name = "Brandon Sanderson"),
-                        ),
+                        ],
                     )
                 everySuspend { fixture.contributorRepository.getById("contributor-1") } returns createContributor()
 
@@ -625,7 +625,7 @@ class ContributorEditViewModelTest :
                 advanceUntilIdle()
 
                 viewModel.mergeCandidates.test {
-                    awaitItem() shouldBe emptyList()
+                    awaitItem() shouldBe []
                     viewModel.onEvent(ContributorEditUiEvent.MergeDialogOpened)
                     advanceUntilIdle()
                     awaitItem().size shouldBe 2
@@ -635,7 +635,7 @@ class ContributorEditViewModelTest :
                     advanceUntilIdle()
 
                     // Then
-                    awaitItem().map { it.displayName } shouldBe listOf("Terry Pratchett")
+                    awaitItem().map { it.displayName } shouldBe ["Terry Pratchett"]
                 }
             }
         }
@@ -645,7 +645,7 @@ class ContributorEditViewModelTest :
                 // Given: the picker is open with a query typed.
                 val fixture = createFixture()
                 every { fixture.contributorDao.observeAll() } returns
-                    flowOf(listOf(createContributorEntity(id = "other-1", name = "Brandon Sanderson")))
+                    flowOf([createContributorEntity(id = "other-1", name = "Brandon Sanderson")])
                 everySuspend { fixture.contributorRepository.getById("contributor-1") } returns createContributor()
 
                 val viewModel = fixture.build()
@@ -653,7 +653,7 @@ class ContributorEditViewModelTest :
                 advanceUntilIdle()
 
                 viewModel.mergeCandidates.test {
-                    awaitItem() shouldBe emptyList()
+                    awaitItem() shouldBe []
                     viewModel.onEvent(ContributorEditUiEvent.MergeDialogOpened)
                     viewModel.onMergeQueryChange("brandon")
                     advanceUntilIdle()
@@ -664,7 +664,7 @@ class ContributorEditViewModelTest :
                     advanceUntilIdle()
 
                     // Then
-                    awaitItem() shouldBe emptyList()
+                    awaitItem() shouldBe []
                 }
                 viewModel.state.value.form.mergeQuery shouldBe ""
                 viewModel.state.value.form.mergeDialogVisible shouldBe false
@@ -688,7 +688,7 @@ class ContributorEditViewModelTest :
                 advanceUntilIdle()
 
                 viewModel.mergeCandidates.test {
-                    awaitItem() shouldBe emptyList()
+                    awaitItem() shouldBe []
                     viewModel.onEvent(ContributorEditUiEvent.MergeDialogOpened)
                     advanceUntilIdle()
 
@@ -838,7 +838,7 @@ class ContributorEditViewModelTest :
                 val contributor = createContributor(name = "George Martin")
                 everySuspend { fixture.contributorRepository.getById("contributor-1") } returns contributor
                 every { fixture.contributorDao.observeAll() } returns
-                    flowOf(listOf(createContributorEntity(id = "other-1", name = "George R. R. Martin")))
+                    flowOf([createContributorEntity(id = "other-1", name = "George R. R. Martin")])
 
                 val viewModel = fixture.build()
                 viewModel.loadContributor("contributor-1")
@@ -871,7 +871,7 @@ class ContributorEditViewModelTest :
                 val contributor = createContributor(name = "George Martin")
                 everySuspend { fixture.contributorRepository.getById("contributor-1") } returns contributor
                 every { fixture.contributorDao.observeAll() } returns
-                    flowOf(listOf(createContributorEntity(id = "other-1", name = "George R. R. Martin")))
+                    flowOf([createContributorEntity(id = "other-1", name = "George R. R. Martin")])
                 everySuspend { fixture.contributorEditRepository.mergeContributor(any(), any()) } returns
                     AppResult.Success(Unit)
 
@@ -913,7 +913,7 @@ class ContributorEditViewModelTest :
                 val contributor = createContributor(name = "George Martin")
                 everySuspend { fixture.contributorRepository.getById("contributor-1") } returns contributor
                 every { fixture.contributorDao.observeAll() } returns
-                    flowOf(listOf(createContributorEntity(id = "other-1", name = "George R. R. Martin")))
+                    flowOf([createContributorEntity(id = "other-1", name = "George R. R. Martin")])
                 everySuspend { fixture.updateContributorUseCase.invoke(any()) } returns AppResult.Success(Unit)
 
                 val viewModel = fixture.build()
@@ -948,7 +948,7 @@ class ContributorEditViewModelTest :
                 val contributor = createContributor(name = "George Martin")
                 everySuspend { fixture.contributorRepository.getById("contributor-1") } returns contributor
                 every { fixture.contributorDao.observeAll() } returns
-                    flowOf(listOf(createContributorEntity(id = "other-1", name = "George R. R. Martin")))
+                    flowOf([createContributorEntity(id = "other-1", name = "George R. R. Martin")])
 
                 val viewModel = fixture.build()
                 viewModel.loadContributor("contributor-1")
@@ -1003,7 +1003,7 @@ class ContributorEditViewModelTest :
                 everySuspend { fixture.contributorRepository.getById("contributor-1") } returns
                     createContributor(name = "George Martin")
                 every { fixture.contributorDao.observeAll() } returns
-                    flowOf(listOf(createContributorEntity(id = "other-1", name = "George R. R. Martin")))
+                    flowOf([createContributorEntity(id = "other-1", name = "George R. R. Martin")])
                 everySuspend { fixture.contributorEditRepository.mergeContributor(any(), any()) } returns AppResult.Success(Unit)
                 val viewModel = fixture.build()
                 viewModel.loadContributor("contributor-1")
@@ -1112,7 +1112,7 @@ class ContributorEditViewModelTest :
                 every { fixture.contributorDao.observeAll() } returns
                     flow {
                         delay(1_000)
-                        emit(emptyList())
+                        emit([])
                     }
                 everySuspend { fixture.updateContributorUseCase.invoke(any()) } returns AppResult.Success(Unit)
                 val viewModel = fixture.build()
@@ -1134,7 +1134,7 @@ class ContributorEditViewModelTest :
                 val fixture = createFixture()
                 everySuspend { fixture.contributorRepository.getById("contributor-1") } returns createContributor(name = "George Martin")
                 every { fixture.contributorDao.observeAll() } returns
-                    flowOf(listOf(createContributorEntity(id = "other-1", name = "George R. R. Martin")))
+                    flowOf([createContributorEntity(id = "other-1", name = "George R. R. Martin")])
                 everySuspend { fixture.updateContributorUseCase.invoke(any()) } calls {
                     delay(1_000)
                     AppResult.Success(Unit)

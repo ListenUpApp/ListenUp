@@ -314,19 +314,19 @@ class ShelfServiceTest :
                     val initial = service.getShelf(shelf.id).value()
                     initial.isOwner shouldBe true
                     initial.bookCount shouldBe 2
-                    initial.books.map { it.bookId } shouldContainExactly listOf("b1", "b2")
-                    initial.books.first().authors shouldContainExactly listOf("Ada Lovelace")
+                    initial.books.map { it.bookId } shouldContainExactly ["b1", "b2"]
+                    initial.books.first().authors shouldContainExactly ["Ada Lovelace"]
 
-                    service.reorderShelfBooks(shelf.id, listOf(BookId("b2"), BookId("b1"))).value()
+                    service.reorderShelfBooks(shelf.id, [BookId("b2"), BookId("b1")]).value()
                     val reordered = service.getShelf(shelf.id).value()
-                    reordered.books.map { it.bookId } shouldContainExactly listOf("b2", "b1")
+                    reordered.books.map { it.bookId } shouldContainExactly ["b2", "b1"]
 
                     service.removeBookFromShelf(shelf.id, BookId("b2")).value()
                     service
                         .getShelf(shelf.id)
                         .value()
                         .books
-                        .map { it.bookId } shouldContainExactly listOf("b1")
+                        .map { it.bookId } shouldContainExactly ["b1"]
                 }
             }
         }
@@ -351,7 +351,7 @@ class ShelfServiceTest :
                         .getShelf(shelf.id)
                         .value()
                         .books
-                        .map { it.bookId } shouldContainExactly listOf("b2", "b1")
+                        .map { it.bookId } shouldContainExactly ["b2", "b1"]
                 }
             }
         }
@@ -379,7 +379,7 @@ class ShelfServiceTest :
                         .getShelf(shelf.id)
                         .value()
                         .books
-                        .map { it.bookId } shouldContainExactly listOf("b1", "b2")
+                        .map { it.bookId } shouldContainExactly ["b1", "b2"]
                 }
             }
         }
@@ -456,7 +456,7 @@ class ShelfServiceTest :
                     intruder.deleteShelf(shelf.id).expectDenied()
                     intruder.addBookToShelf(shelf.id, BookId("b1")).expectDenied()
                     intruder.removeBookFromShelf(shelf.id, BookId("b1")).expectDenied()
-                    intruder.reorderShelfBooks(shelf.id, listOf(BookId("b1"))).expectDenied()
+                    intruder.reorderShelfBooks(shelf.id, [BookId("b1")]).expectDenied()
                 }
             }
         }
@@ -475,7 +475,7 @@ class ShelfServiceTest :
                     admin.deleteShelf(shelf.id).expectDenied()
                     admin.addBookToShelf(shelf.id, BookId("b1")).expectDenied()
                     admin.removeBookFromShelf(shelf.id, BookId("b1")).expectDenied()
-                    admin.reorderShelfBooks(shelf.id, listOf(BookId("b1"))).expectDenied()
+                    admin.reorderShelfBooks(shelf.id, [BookId("b1")]).expectDenied()
                 }
             }
         }

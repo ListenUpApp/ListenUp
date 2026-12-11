@@ -22,25 +22,25 @@ internal fun libraryBook(
     id: String,
     title: String = id,
     asin: String? = "A-$id",
-    refs: List<ExternalRef> = emptyList(),
-    roles: Set<ContributorRole> = setOf(ContributorRole.NARRATOR),
+    refs: List<ExternalRef> = [],
+    roles: Set<ContributorRole> = [ContributorRole.NARRATOR],
 ) = PersonLibraryBook(bookId = id, title = title, asin = asin, isbn = null, refs = refs, roles = roles)
 
 /** Ray Porter, credited on [books] in this library — by default narrating two. */
 internal fun porterSubject(
-    refs: List<ExternalRef> = emptyList(),
+    refs: List<ExternalRef> = [],
     books: List<PersonLibraryBook> =
-        listOf(libraryBook("phm", "Project Hail Mary"), libraryBook("hr", "Heaven's River")),
+        [libraryBook("phm", "Project Hail Mary"), libraryBook("hr", "Heaven's River")],
 ) = PeopleSubject(contributorId = "c-porter", name = "Ray Porter", refs = refs, books = books)
 
 internal fun person(
     key: String,
     name: String = "Ray Porter",
-    roles: Set<ContributorRole> = setOf(ContributorRole.NARRATOR),
-    credited: Set<String> = emptySet(),
+    roles: Set<ContributorRole> = [ContributorRole.NARRATOR],
+    credited: Set<String> = [],
     foundByName: Boolean = true,
     viaLink: Boolean = false,
-    knownWorks: List<String> = emptyList(),
+    knownWorks: List<String> = [],
     photoUrl: String? = null,
 ) = FoundPerson(
     key = key,
@@ -60,7 +60,7 @@ internal class FakePeopleSource(
     var availability: FindAvailability = FindAvailability.Available,
     var answer: (
         PersonLookup,
-    ) -> AppResult<PersonAnswer> = { AppResult.Success(PersonAnswer(emptyList(), setOf(PersonStep.NAME))) },
+    ) -> AppResult<PersonAnswer> = { AppResult.Success(PersonAnswer([], setOf(PersonStep.NAME))) },
 ) : PersonFindSource {
     val asked = mutableListOf<PersonLookup>()
 
@@ -77,7 +77,7 @@ internal class FakePeopleSource(
 
     fun answers(
         people: List<FoundPerson>,
-        steps: Set<PersonStep> = setOf(PersonStep.NAME),
+        steps: Set<PersonStep> = [PersonStep.NAME],
     ) {
         answer = { AppResult.Success(PersonAnswer(people, steps)) }
     }
@@ -85,7 +85,7 @@ internal class FakePeopleSource(
     override suspend fun searchContributors(
         name: String,
         locale: MetadataLocale,
-    ): AppResult<List<ContributorHitMeta>> = AppResult.Success(emptyList())
+    ): AppResult<List<ContributorHitMeta>> = AppResult.Success([])
 
     override suspend fun getContributor(
         key: String,

@@ -119,7 +119,7 @@ object SyncDomains {
 
     /** Every key, for completeness tests and registry-driven iteration. */
     val all: List<SyncDomainKey<*>> =
-        listOf(
+        [
             BOOKS,
             CONTRIBUTORS,
             SERIES,
@@ -150,5 +150,5 @@ object SyncDomains {
             NOTIFICATIONS,
             ENTITIES,
             WORLD_EVENTS,
-        )
+        ]
 }

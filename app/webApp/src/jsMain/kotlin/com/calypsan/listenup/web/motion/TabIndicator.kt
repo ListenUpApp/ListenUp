@@ -136,7 +136,7 @@ private fun slide(
     val scale = from.width / to.width
     animateComposited(
         element,
-        listOf(Keyframe.transform("translateX(${dx}px) scaleX($scale)"), Keyframe.transform("none")),
+        [Keyframe.transform("translateX(${dx}px) scaleX($scale)"), Keyframe.transform("none")],
         MotionToken.MOVE,
         transformOrigin = "0 0",
     )

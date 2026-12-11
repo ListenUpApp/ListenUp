@@ -93,7 +93,7 @@ class ActiveSessionRepositoryImplTest :
                 val service =
                     mock<SocialService> {
                         everySuspend { currentlyListening() } returns
-                            AppResult.Success(listOf(session(userId = "u2", bookId = "bookA", displayName = "Bob")))
+                            AppResult.Success([session(userId = "u2", bookId = "bookA", displayName = "Bob")])
                     }
                 val library =
                     libraryOf(
@@ -125,10 +125,10 @@ class ActiveSessionRepositoryImplTest :
                     mock<SocialService> {
                         everySuspend { currentlyListening() } returns
                             AppResult.Success(
-                                listOf(
+                                [
                                     session(userId = "u2", bookId = "present"),
                                     session(userId = "u3", bookId = "missing"),
-                                ),
+                                ],
                             )
                     }
                 val library =
@@ -156,7 +156,7 @@ class ActiveSessionRepositoryImplTest :
                 val service =
                     mock<SocialService> {
                         everySuspend { currentlyListening() } returns
-                            AppResult.Success(listOf(session(userId = "u2", bookId = "late")))
+                            AppResult.Success([session(userId = "u2", bookId = "late")])
                     }
                 val dao = FakeCachedActiveSessionDao()
 
@@ -176,12 +176,12 @@ class ActiveSessionRepositoryImplTest :
                 val service =
                     mock<SocialService> {
                         everySuspend { currentlyListening() } sequentiallyReturns
-                            listOf(
-                                AppResult.Success(listOf(session(userId = "u2", bookId = "bookA"))),
+                            [
+                                AppResult.Success([session(userId = "u2", bookId = "bookA")]),
                                 AppResult.Success(
-                                    listOf(session(userId = "u2", bookId = "bookA"), session(userId = "u3", bookId = "bookA")),
+                                    [session(userId = "u2", bookId = "bookA"), session(userId = "u3", bookId = "bookA")],
                                 ),
-                            )
+                            ]
                     }
                 val library =
                     libraryOf(
@@ -206,12 +206,12 @@ class ActiveSessionRepositoryImplTest :
                 val service =
                     mock<SocialService> {
                         everySuspend { currentlyListening() } sequentiallyReturns
-                            listOf(
-                                AppResult.Success(listOf(session(userId = "u2", bookId = "bookA"))),
+                            [
+                                AppResult.Success([session(userId = "u2", bookId = "bookA")]),
                                 AppResult.Success(
-                                    listOf(session(userId = "u2", bookId = "bookA"), session(userId = "u3", bookId = "bookA")),
+                                    [session(userId = "u2", bookId = "bookA"), session(userId = "u3", bookId = "bookA")],
                                 ),
-                            )
+                            ]
                     }
                 val library =
                     libraryOf(
@@ -235,7 +235,7 @@ class ActiveSessionRepositoryImplTest :
                 val service =
                     mock<SocialService> {
                         everySuspend { currentlyListening() } returns
-                            AppResult.Success(listOf(session(userId = "u2", bookId = "bookA")))
+                            AppResult.Success([session(userId = "u2", bookId = "bookA")])
                     }
                 val library =
                     libraryOf(
@@ -260,10 +260,10 @@ class ActiveSessionRepositoryImplTest :
                 val service =
                     mock<SocialService> {
                         everySuspend { currentlyListening() } sequentiallyReturns
-                            listOf(
-                                AppResult.Success(listOf(session(userId = "u2", bookId = "bookA"))),
+                            [
+                                AppResult.Success([session(userId = "u2", bookId = "bookA")]),
                                 AppResult.Failure(TransportError.NetworkUnavailable()),
-                            )
+                            ]
                     }
                 val library =
                     libraryOf(
@@ -288,10 +288,10 @@ class ActiveSessionRepositoryImplTest :
                     mock<SocialService> {
                         everySuspend { currentlyListening() } returns
                             AppResult.Success(
-                                listOf(
+                                [
                                     session(userId = "u2", bookId = "bookA", isLive = true, lastActiveAtMs = 7_000L),
                                     session(userId = "u3", bookId = "bookA", isLive = false, lastActiveAtMs = 3_000L),
-                                ),
+                                ],
                             )
                     }
                 val library =
@@ -322,14 +322,14 @@ class ActiveSessionRepositoryImplTest :
                     mock<SocialService> {
                         everySuspend { currentlyListening() } returns
                             AppResult.Success(
-                                listOf(
+                                [
                                     // Deliberately shuffled, and the recent rows carry the LARGER
                                     // timestamps — liveness has to win over raw recency.
                                     session(userId = "recent-older", bookId = "bookA", isLive = false, lastActiveAtMs = 80_000L),
                                     session(userId = "live-older", bookId = "bookA", isLive = true, lastActiveAtMs = 100L),
                                     session(userId = "recent-newer", bookId = "bookA", isLive = false, lastActiveAtMs = 90_000L),
                                     session(userId = "live-newer", bookId = "bookA", isLive = true, lastActiveAtMs = 200L),
-                                ),
+                                ],
                             )
                     }
                 val library =
@@ -341,7 +341,7 @@ class ActiveSessionRepositoryImplTest :
                     .observeActiveSessions("u1")
                     .test {
                         awaitNonEmpty().map { it.userId } shouldBe
-                            listOf("live-newer", "live-older", "recent-newer", "recent-older")
+                            ["live-newer", "live-older", "recent-newer", "recent-older"]
                         cancelAndIgnoreRemainingEvents()
                     }
             }
@@ -373,7 +373,7 @@ class ActiveSessionRepositoryImplTest :
                     mock<SocialService> {
                         everySuspend { currentlyListening() } calls {
                             delay(5_000)
-                            AppResult.Success(emptyList())
+                            AppResult.Success([])
                         }
                     }
 
@@ -393,7 +393,7 @@ class ActiveSessionRepositoryImplTest :
             runTest {
                 val service =
                     mock<SocialService> {
-                        everySuspend { currentlyListening() } returns AppResult.Success(emptyList())
+                        everySuspend { currentlyListening() } returns AppResult.Success([])
                     }
 
                 repo(RpcChannel.forTest(service), libraryOf(), FakeCachedActiveSessionDao())
@@ -410,7 +410,7 @@ class ActiveSessionRepositoryImplTest :
                 val service =
                     mock<SocialService> {
                         everySuspend { currentlyListening() } sequentiallyReturns
-                            listOf(AppResult.Success(emptyList()), AppResult.Failure(TransportError.Timeout()))
+                            [AppResult.Success([]), AppResult.Failure(TransportError.Timeout())]
                     }
                 val presence = PresenceRefreshSignal()
 
@@ -429,7 +429,7 @@ class ActiveSessionRepositoryImplTest :
             runTest {
                 val service =
                     mock<SocialService> {
-                        everySuspend { currentlyListening() } returns AppResult.Success(listOf(session(userId = "u2", bookId = "bookA")))
+                        everySuspend { currentlyListening() } returns AppResult.Success([session(userId = "u2", bookId = "bookA")])
                     }
                 val library = libraryOf(LibraryBook(id = "bookA", title = "A", coverHash = null, authorName = null))
                 val fixed =
@@ -454,13 +454,13 @@ class ActiveSessionRepositoryImplTest :
                     mock<SocialService> {
                         everySuspend { currentlyListening() } returns
                             AppResult.Success(
-                                listOf(
+                                [
                                     session(userId = "kyle", bookId = "bookA", displayName = "Kyle Harnett", lastActiveAtMs = 1_000L),
                                     session(userId = "priya", bookId = "bookA", lastActiveAtMs = 2_000L),
                                     // The server never sends the caller, but the feed must hold the line itself.
                                     session(userId = "me", bookId = "bookA", lastActiveAtMs = 3_000L),
                                     session(userId = "maya", bookId = "bookA", isLive = false, lastActiveAtMs = 4_000L),
-                                ),
+                                ],
                             )
                     }
                 val library = libraryOf(LibraryBook(id = "bookA", title = "Red Rising", coverHash = null, authorName = null))
@@ -470,7 +470,7 @@ class ActiveSessionRepositoryImplTest :
                     .test {
                         val live = awaitNonEmpty()
                         // Newest-started first; the viewer and the recent-only listener are left out.
-                        live.map { it.userId } shouldBe listOf("priya", "kyle")
+                        live.map { it.userId } shouldBe ["priya", "kyle"]
                         live.all { it.isLive } shouldBe true
                         val kyle = live.last()
                         kyle.user.displayName shouldBe "Kyle Harnett"
@@ -485,11 +485,11 @@ class ActiveSessionRepositoryImplTest :
                 val service =
                     mock<SocialService> {
                         everySuspend { currentlyListening() } sequentiallyReturns
-                            listOf(
-                                AppResult.Success(listOf(session(userId = "kyle", bookId = "bookA"))),
+                            [
+                                AppResult.Success([session(userId = "kyle", bookId = "bookA")]),
                                 // The session closed: the server now reports Kyle in the recent half.
-                                AppResult.Success(listOf(session(userId = "kyle", bookId = "bookA", isLive = false))),
-                            )
+                                AppResult.Success([session(userId = "kyle", bookId = "bookA", isLive = false)]),
+                            ]
                     }
                 val library = libraryOf(LibraryBook(id = "bookA", title = "A", coverHash = null, authorName = null))
                 val presence = PresenceRefreshSignal()
@@ -538,7 +538,7 @@ private data class LibraryBook(
  * fail. The SQL itself is pinned against real Room in `CachedActiveSessionDaoTest`.
  */
 private class FakeCachedActiveSessionDao : CachedActiveSessionDao {
-    private val flow = MutableStateFlow<List<CachedActiveSessionEntity>>(emptyList())
+    private val flow = MutableStateFlow<List<CachedActiveSessionEntity>>([])
     val library = MutableStateFlow<Map<String, LibraryBook>>(emptyMap())
 
     override fun observeWithBooks(): Flow<List<CachedActiveSessionWithBook>> =
@@ -560,7 +560,7 @@ private class FakeCachedActiveSessionDao : CachedActiveSessionDao {
     }
 
     override suspend fun deleteAll() {
-        flow.value = emptyList()
+        flow.value = []
     }
 
     // Match the real DAO's @Transaction: one atomic replacement, not a delete-then-insert flicker.

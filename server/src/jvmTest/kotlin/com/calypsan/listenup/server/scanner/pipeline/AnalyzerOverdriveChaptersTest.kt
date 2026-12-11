@@ -33,7 +33,7 @@ class AnalyzerOverdriveChaptersTest :
         val embeddedParser =
             EmbeddedMetadataParser(
                 detector = AudioFormatDetector(),
-                parsers = listOf(Mp3Parser()),
+                parsers = [Mp3Parser()],
             )
 
         fun markers(vararg entries: Pair<String, String>) =
@@ -60,7 +60,7 @@ class AnalyzerOverdriveChaptersTest :
                         CandidateBook(
                             rootRelPath = rel,
                             isFile = false,
-                            files = listOf(fileEntry("$rel/Book.mp3", FileType.AUDIO, size = Files.size(f))),
+                            files = [fileEntry("$rel/Book.mp3", FileType.AUDIO, size = Files.size(f))],
                         )
 
                     val book =
@@ -107,10 +107,10 @@ class AnalyzerOverdriveChaptersTest :
                             rootRelPath = rel,
                             isFile = false,
                             files =
-                                listOf(
+                                [
                                     fileEntry("$rel/01.mp3", FileType.AUDIO, size = Files.size(f1)),
                                     fileEntry("$rel/02.mp3", FileType.AUDIO, size = Files.size(f2)),
-                                ),
+                                ],
                         )
 
                     val book =
@@ -122,7 +122,7 @@ class AnalyzerOverdriveChaptersTest :
 
                     book.chaptersSource shouldBe BookChapterSource.Overdrive
                     book.chapters shouldHaveSize 3
-                    book.chapters.map { it.title } shouldBe listOf("Chapter 1", "Chapter 2", "Chapter 3")
+                    book.chapters.map { it.title } shouldBe ["Chapter 1", "Chapter 2", "Chapter 3"]
                     book.chapters[0].startMs shouldBe 0L
                     // Track 2's markers are offset by track 1's whole duration — the cross-track stitch.
                     val track1Duration = book.chapters[1].startMs

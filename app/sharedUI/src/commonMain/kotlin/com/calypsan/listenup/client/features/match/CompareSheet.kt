@@ -83,7 +83,7 @@ internal fun CompareSheet(
                         },
                     )
                 Text(
-                    text = (listOf(tier) + candidate.foundIn.map { it.source.label }.distinct()).joinToString(DOT),
+                    text = ([tier] + candidate.foundIn.map { it.source.label }.distinct()).joinToString(DOT),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

@@ -39,8 +39,8 @@ class V102MigrationTest :
 
             MigrationRunner(path).migrate()
 
-            ds.rows("SELECT COUNT(*) FROM sittings") shouldBe listOf(listOf(0))
-            ds.rows("SELECT id FROM listening_events") shouldBe listOf(listOf("e1"))
+            ds.rows("SELECT COUNT(*) FROM sittings") shouldBe [[0]]
+            ds.rows("SELECT id FROM listening_events") shouldBe [["e1"]]
         }
 
         test("a sitting inserted with only what the reconciler always writes defaults to no start and no finish") {
@@ -59,6 +59,6 @@ class V102MigrationTest :
             )
 
             ds.rows("SELECT began_read, finished_read, deleted_at FROM sittings") shouldBe
-                listOf(listOf("none", 0, null))
+                [["none", 0, null]]
         }
     })

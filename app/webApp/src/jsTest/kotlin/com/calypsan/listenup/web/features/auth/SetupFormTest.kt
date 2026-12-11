@@ -41,7 +41,7 @@ class SetupFormTest :
                     SetupForm(
                         state = SetupUiState.Idle,
                         onSubmit = { first, last, email, password, confirm ->
-                            submitted = listOf(first, last, email, password, confirm)
+                            submitted = [first, last, email, password, confirm]
                         },
                     )
                 }
@@ -53,7 +53,7 @@ class SetupFormTest :
             host.typeInto("#auth-confirm", "hunter2")
             (host.querySelector(".btn-primary") as HTMLButtonElement).click()
 
-            submitted shouldBe listOf("Ada", "Lovelace", "ada@example.com", "hunter2", "hunter2")
+            submitted shouldBe ["Ada", "Lovelace", "ada@example.com", "hunter2", "hunter2"]
         }
 
         test("the submit button is disabled while setup is in flight") {

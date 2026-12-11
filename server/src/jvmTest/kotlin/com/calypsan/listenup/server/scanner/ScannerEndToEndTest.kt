@@ -85,7 +85,7 @@ class ScannerEndToEndTest :
             val book = result.books.single()
 
             book.title shouldBe "Override Title"
-            book.authors shouldBe listOf("Brandon Sanderson")
+            book.authors shouldBe ["Brandon Sanderson"]
         }
 
         test("triggering a manual scan returns Success") {

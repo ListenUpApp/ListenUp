@@ -88,7 +88,7 @@ internal class PullRig(
                 id = 9_001L,
                 bookId = HC_BOOK,
                 title = "11/22/63",
-                authors = listOf("Stephen King"),
+                authors = ["Stephen King"],
                 asin = "B005UR3VFO",
                 readingFormatId = 2,
                 defaultAudioEditionId = 9_001L,
@@ -152,7 +152,7 @@ class HardcoverPullerTest :
 
                 pull() shouldBe PullProgress.CAUGHT_UP
 
-                store.pulledReads(USER) shouldBe listOf(PulledReadRow(BOOK, noonUtc("2017-03-01"), shelf.reads.single().id))
+                store.pulledReads(USER) shouldBe [PulledReadRow(BOOK, noonUtc("2017-03-01"), shelf.reads.single().id)]
                 links.linkFor(USER, BOOK)!!.method shouldBe HardcoverMatchMethod.ASIN
             }
         }
@@ -164,7 +164,7 @@ class HardcoverPullerTest :
                 hardcover.seedShelf(HC_BOOK, HardcoverStatus.READ, "2017-01-02" to "2017-03-01", editionId = 9_001L)
 
                 pullAll()
-                store.pulledReads(USER) shouldBe emptyList()
+                store.pulledReads(USER) shouldBe []
                 links.linkFor(USER, BOOK) shouldBe null
 
                 hardcover.moveTo(HC_BOOK, HardcoverStatus.WANT_TO_READ)
@@ -205,7 +205,7 @@ class HardcoverPullerTest :
                 (1L..PULL_PAGE_SIZE.toLong() + 1).forEach { hardcover.seedShelf(it, HardcoverStatus.READ, null to null) }
                 pull() shouldBe PullProgress.MORE_PAGES
                 pull() shouldBe PullProgress.CAUGHT_UP
-                hardcover.operations shouldBe listOf("user_books_changed", "user_books_changed")
+                hardcover.operations shouldBe ["user_books_changed", "user_books_changed"]
             }
         }
 
@@ -217,7 +217,7 @@ class HardcoverPullerTest :
 
                 puller.pullPage(USER, "hc_at_1").shouldBeInstanceOf<HardcoverCall.Failed>()
 
-                store.pulledReads(USER) shouldBe emptyList()
+                store.pulledReads(USER) shouldBe []
                 store.pullState(USER)!!.cursor shouldBe null
             }
         }
@@ -238,7 +238,7 @@ class HardcoverPullerTest :
 
                 pull() shouldBe PullProgress.CAUGHT_UP
 
-                store.pulledReads(USER).map { it.hcReadId } shouldBe listOf(yesterday, today)
+                store.pulledReads(USER).map { it.hcReadId } shouldBe [yesterday, today]
             }
         }
 
@@ -257,7 +257,7 @@ class HardcoverPullerTest :
 
                 pull()
 
-                store.pulledReads(USER).map { it.hcReadId } shouldBe listOf(shelf.reads.first().id)
+                store.pulledReads(USER).map { it.hcReadId } shouldBe [shelf.reads.first().id]
             }
         }
 
@@ -270,7 +270,7 @@ class HardcoverPullerTest :
 
                 pull() shouldBe PullProgress.CAUGHT_UP
 
-                store.pulledReads(USER) shouldBe emptyList()
+                store.pulledReads(USER) shouldBe []
                 store.pullState(USER)!!.cursorId shouldBe stranger.id
             }
         }
@@ -307,7 +307,7 @@ class HardcoverPullerTest :
 
                 pull() shouldBe PullProgress.CAUGHT_UP
 
-                ratings.findForBook(BOOK) shouldBe emptyList()
+                ratings.findForBook(BOOK) shouldBe []
                 lastAfter() shouldBe PULL_EPOCH
                 pull()
                 lastAfter() shouldBe hardcover.shelfFor(999_999L)!!.updatedAt
@@ -335,11 +335,11 @@ class HardcoverPullerTest :
                 hardcover.rate(HC_BOOK, 4.5)
                 hardcover.setPrivacy(HC_BOOK, 3)
                 pull()
-                ratings.findForBook(BOOK) shouldBe emptyList()
+                ratings.findForBook(BOOK) shouldBe []
 
                 hardcover.setPrivacy(HC_BOOK, 2)
                 pull()
-                ratings.findForBook(BOOK) shouldBe emptyList()
+                ratings.findForBook(BOOK) shouldBe []
             }
         }
 
@@ -353,7 +353,7 @@ class HardcoverPullerTest :
 
                 hardcover.setPrivacy(HC_BOOK, 3)
                 pull()
-                ratings.findForBook(BOOK) shouldBe emptyList()
+                ratings.findForBook(BOOK) shouldBe []
 
                 hardcover.setPrivacy(HC_BOOK, HardcoverPrivacy.PUBLIC)
                 pull()

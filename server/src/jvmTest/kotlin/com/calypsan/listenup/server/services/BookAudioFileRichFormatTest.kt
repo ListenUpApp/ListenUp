@@ -41,7 +41,7 @@ class BookAudioFileRichFormatTest :
                         bookPayloadFixture(
                             id = "b-rich",
                             title = "Rich Format Book",
-                            audioFiles = listOf(audioFile),
+                            audioFiles = [audioFile],
                         )
                     repo.upsert(payload)
                     val read = repo.readPayloadForTest("b-rich")

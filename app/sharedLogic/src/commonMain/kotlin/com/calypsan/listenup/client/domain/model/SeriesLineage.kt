@@ -15,11 +15,11 @@ data class SeriesLineage(
     val ancestors: List<Series>,
     val children: List<SeriesChild>,
     val subtreeBooks: List<BookListItem>,
-    val ownBookIds: List<String> = emptyList(),
+    val ownBookIds: List<String> = [],
 ) {
     companion object {
         /** A series with no parent and no sub-series. */
-        val Flat = SeriesLineage(ancestors = emptyList(), children = emptyList(), subtreeBooks = emptyList())
+        val Flat = SeriesLineage(ancestors = [], children = [], subtreeBooks = [])
     }
 }
 
@@ -34,6 +34,6 @@ data class SeriesLineage(
 data class SeriesChild(
     val series: Series,
     val bookIds: List<String>,
-    val ownBookIds: List<String> = emptyList(),
-    val children: List<SeriesChild> = emptyList(),
+    val ownBookIds: List<String> = [],
+    val children: List<SeriesChild> = [],
 )

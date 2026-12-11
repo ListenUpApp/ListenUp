@@ -24,8 +24,8 @@ class FaultInjectingCollectionBookRepository(
     bus: ChangeBus,
     registry: SyncRegistry,
     driver: SqlDriver,
-    private val failingPairs: Set<Pair<String, String>> = emptySet(),
-    private val throwingPairs: Set<Pair<String, String>> = emptySet(),
+    private val failingPairs: Set<Pair<String, String>> = [],
+    private val throwingPairs: Set<Pair<String, String>> = [],
 ) : CollectionBookRepository(db = db, bus = bus, registry = registry, driver = driver) {
     override suspend fun upsert(
         value: CollectionBookSyncPayload,

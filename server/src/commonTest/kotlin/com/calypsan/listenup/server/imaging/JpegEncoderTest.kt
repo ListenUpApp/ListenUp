@@ -77,8 +77,8 @@ class JpegEncoderTest :
             // Quadrant centres, not edges: 4:2:0 shares chroma across pixel pairs, so the seams are
             // legitimately muddy and prove nothing either way.
             val quarter = decoded.width / 4
-            for (y in listOf(quarter, quarter * 3)) {
-                for (x in listOf(quarter, quarter * 3)) {
+            for (y in [quarter, quarter * 3]) {
+                for (x in [quarter, quarter * 3]) {
                     val got = decoded.at(x, y)
                     val want = reference.at(x, y)
                     withClue(

@@ -64,7 +64,7 @@ class BookDetailViewModelVisibilityTest :
 
         val bookId = BookId("book-1")
         val restricted =
-            BookVisibility.Restricted(listOf(CollectionRef("c1", "Kids")), HiddenFrom.Members(listOf("Bob")))
+            BookVisibility.Restricted([CollectionRef("c1", "Kids")], HiddenFrom.Members(["Bob"]))
 
         class Fixture {
             val bookRepository: BookRepository = mock()
@@ -84,13 +84,13 @@ class BookDetailViewModelVisibilityTest :
                 every { playbackPositionRepository.observe(any()) } returns flowOf(null)
                 every { userRepository.observeCurrentUser() } returns flowOf(null)
                 every { userRepository.observeIsAdmin() } returns flowOf(true)
-                every { shelfRepository.observeMyShelves(any()) } returns flowOf(emptyList())
-                every { shelfRepository.observeShelvesContainingBook(any()) } returns flowOf(emptyList())
-                every { tagRepository.observeAll() } returns flowOf(emptyList())
-                every { documentRepository.observeDocuments(any()) } returns flowOf(emptyList())
-                every { collectionRepository.observeCollections() } returns flowOf(emptyList())
+                every { shelfRepository.observeMyShelves(any()) } returns flowOf([])
+                every { shelfRepository.observeShelvesContainingBook(any()) } returns flowOf([])
+                every { tagRepository.observeAll() } returns flowOf([])
+                every { documentRepository.observeDocuments(any()) } returns flowOf([])
+                every { collectionRepository.observeCollections() } returns flowOf([])
                 every { bookRepository.observeBookDetail("book-1") } returns flowOf(TestData.bookDetail(id = "book-1"))
-                every { bookRepository.observeChapters("book-1") } returns flowOf(emptyList())
+                every { bookRepository.observeChapters("book-1") } returns flowOf([])
             }
 
             fun build(): BookDetailViewModel =
@@ -177,7 +177,7 @@ class BookDetailViewModelVisibilityTest :
             runTest(dispatcher) {
                 val f = Fixture()
                 f.visibility.setVisibility(bookId, BookVisibility.Stranded)
-                everySuspend { f.bookEditRepository.setBookCollections(bookId, emptyList()) } returns AppResult.Success(Unit)
+                everySuspend { f.bookEditRepository.setBookCollections(bookId, []) } returns AppResult.Success(Unit)
                 val vm = watch(f.build())
                 vm.loadBook("book-1")
                 advanceUntilIdle()
@@ -185,7 +185,7 @@ class BookDetailViewModelVisibilityTest :
                 vm.restoreToAllBooks()
                 advanceUntilIdle()
 
-                verifySuspend { f.bookEditRepository.setBookCollections(bookId, emptyList()) }
+                verifySuspend { f.bookEditRepository.setBookCollections(bookId, []) }
                 vm.state.value
                     .shouldBeInstanceOf<BookDetailUiState.Ready>()
                     .isRestoringToAllBooks shouldBe true
@@ -237,7 +237,7 @@ class BookDetailViewModelVisibilityTest :
             runTest(dispatcher) {
                 val f = Fixture()
                 f.visibility.setVisibility(bookId, BookVisibility.Stranded)
-                everySuspend { f.bookEditRepository.setBookCollections(bookId, emptyList()) } returns
+                everySuspend { f.bookEditRepository.setBookCollections(bookId, []) } returns
                     AppResult.Failure(BookError.NotFound())
                 val vm = watch(f.build())
                 vm.loadBook("book-1")
@@ -256,7 +256,7 @@ class BookDetailViewModelVisibilityTest :
             runTest(dispatcher) {
                 val f = Fixture()
                 f.visibility.setVisibility(bookId, BookVisibility.Stranded)
-                everySuspend { f.bookEditRepository.setBookCollections(bookId, emptyList()) } returns AppResult.Success(Unit)
+                everySuspend { f.bookEditRepository.setBookCollections(bookId, []) } returns AppResult.Success(Unit)
                 val vm = watch(f.build())
                 vm.loadBook("book-1")
                 advanceUntilIdle()
@@ -266,7 +266,7 @@ class BookDetailViewModelVisibilityTest :
                 vm.restoreToAllBooks()
                 advanceUntilIdle()
 
-                verifySuspend(VerifyMode.exactly(1)) { f.bookEditRepository.setBookCollections(bookId, emptyList()) }
+                verifySuspend(VerifyMode.exactly(1)) { f.bookEditRepository.setBookCollections(bookId, []) }
             }
         }
 
@@ -274,7 +274,7 @@ class BookDetailViewModelVisibilityTest :
             runTest(dispatcher) {
                 val f = Fixture()
                 f.visibility.setVisibility(bookId, BookVisibility.Stranded)
-                everySuspend { f.bookEditRepository.setBookCollections(bookId, emptyList()) } returns AppResult.Success(Unit)
+                everySuspend { f.bookEditRepository.setBookCollections(bookId, []) } returns AppResult.Success(Unit)
                 val vm = watch(f.build())
                 vm.loadBook("book-1")
                 advanceUntilIdle()
@@ -295,7 +295,7 @@ class BookDetailViewModelVisibilityTest :
             runTest(dispatcher) {
                 val f = Fixture()
                 f.visibility.setVisibility(bookId, BookVisibility.Stranded)
-                everySuspend { f.bookEditRepository.setBookCollections(bookId, emptyList()) } returns
+                everySuspend { f.bookEditRepository.setBookCollections(bookId, []) } returns
                     AppResult.Failure(BookError.NotFound())
                 val vm = watch(f.build())
                 vm.loadBook("book-1")

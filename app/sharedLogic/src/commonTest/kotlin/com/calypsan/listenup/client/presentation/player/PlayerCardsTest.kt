@@ -31,7 +31,7 @@ class PlayerCardsTest :
             PlayerCards.allowsSeeking(loaded(PlayerPhase.Failed(PlaybackError.ConnectionLost()), PrimaryControl.Retry)) shouldBe false
             PlayerCards.allowsSeeking(loaded(PlayerPhase.Unavailable(PlaybackError.ServerUnreachable()), PrimaryControl.Retry)) shouldBe
                 false
-            listOf(PlayerPhase.Playing, PlayerPhase.Paused, PlayerPhase.Buffering, PlayerPhase.SleepFading).forEach {
+            [PlayerPhase.Playing, PlayerPhase.Paused, PlayerPhase.Buffering, PlayerPhase.SleepFading].forEach {
                 PlayerCards.allowsSeeking(loaded(it)) shouldBe true
             }
         }
@@ -41,18 +41,18 @@ class PlayerCardsTest :
         }
 
         test("playing, paused, restored, preparing, buffering and reconnecting have no card") {
-            listOf(
+            [
                 PlayerPhase.Playing,
                 PlayerPhase.Paused,
                 PlayerPhase.Restored,
                 PlayerPhase.Preparing,
                 PlayerPhase.Buffering,
                 PlayerPhase.Reconnecting,
-            ).forEach { PlayerCards.of(loaded(it)).shouldBeNull() }
+            ].forEach { PlayerCards.of(loaded(it)).shouldBeNull() }
         }
 
         test("a dropped connection, a stall and a failed start: Retry · Dismiss, error tone, place saved") {
-            listOf(PlaybackError.ConnectionLost(), PlaybackError.Stalled(), PlaybackError.CouldNotStart()).forEach { e ->
+            [PlaybackError.ConnectionLost(), PlaybackError.Stalled(), PlaybackError.CouldNotStart()].forEach { e ->
                 val card = problem(loaded(PlayerPhase.Failed(e), PrimaryControl.Retry))
                 card.primaryAction shouldBe Retry
                 card.secondaryAction shouldBe Dismiss
@@ -179,10 +179,10 @@ private fun loaded(
     finished: FinishedInfo? = null,
 ): PlayerUiState.Loaded =
     PlayerUiState.Loaded(
-        book = PlayerBook("b1", "The Way of Kings", emptyList(), emptyList(), null, null, emptyList(), 163_800_000, null),
+        book = PlayerBook("b1", "The Way of Kings", [], [], null, null, [], 163_800_000, null),
         phase = phase,
         chapter = PlayerChapter(5, 6, 75, "Bridge Four", isGenericTitle = false, isWholeBook = false, startMs = 0, durationMs = 1_235_000),
-        chapters = emptyList(),
+        chapters = [],
         source = AudioSource.Streaming,
         settings = PlayerSettings(1f, 1f, 0f, 0f, 10, 30, null),
         sleepTimer = SleepTimerState.Inactive,

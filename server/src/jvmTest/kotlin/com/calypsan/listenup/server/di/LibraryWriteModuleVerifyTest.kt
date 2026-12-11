@@ -47,7 +47,7 @@ class LibraryWriteModuleVerifyTest :
                 // would resolve fine and only fail the first time a write was attempted.
                 // Empty is also the correct answer here: no folders configured means nowhere
                 // legitimate to write, and the broker fails closed on that.
-                roots.roots() shouldBe emptyList()
+                roots.roots() shouldBe []
 
                 app.close()
             } finally {

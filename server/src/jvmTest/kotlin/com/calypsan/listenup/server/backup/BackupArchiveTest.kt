@@ -150,7 +150,7 @@ class BackupArchiveTest :
                     fixture.archive
                         .open(archive)
                         .checksums.keys shouldContainAll
-                        listOf("db", "covers", "avatars", "contributors", "series")
+                        ["db", "covers", "avatars", "contributors", "series"]
 
                     val targetDir = IoPath(SystemTemporaryDirectory, "four-dirs-extract-${System.nanoTime()}")
                     SystemFileSystem.createDirectories(targetDir)

@@ -53,10 +53,10 @@ class SeriesParsingIngestE2ETest :
                     val analyzed =
                         analyzedWithSeries(
                             series =
-                                listOf(
+                                [
                                     SeriesEntry("Cosmere", "1"),
                                     SeriesEntry("Cosmere", "2"),
-                                ),
+                                ],
                             rootRelPath = "Sanderson/Cosmere Dup",
                         )
 
@@ -98,10 +98,10 @@ class SeriesParsingIngestE2ETest :
                     val analyzed =
                         analyzedWithSeries(
                             series =
-                                listOf(
+                                [
                                     SeriesEntry("Cosmere", "3"),
                                     SeriesEntry("Stormlight", "4"),
-                                ),
+                                ],
                         )
 
                     val result =
@@ -148,10 +148,10 @@ private fun analyzedWithSeries(
             CandidateBook(
                 rootRelPath = rootRelPath,
                 isFile = false,
-                files = listOf(file),
+                files = [file],
             ),
         title = rootRelPath.substringAfterLast('/'),
         series = series,
-        tracks = listOf(TrackEntry(file = file)),
+        tracks = [TrackEntry(file = file)],
     )
 }

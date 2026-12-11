@@ -43,9 +43,9 @@ class AbsMetadataReaderTest :
                     md.shouldNotBeNull()
                     md.title shouldBe "The Way of Kings"
                     md.subtitle shouldBe "Book One"
-                    md.authors shouldBe listOf("Brandon Sanderson")
-                    md.narrators shouldBe listOf("Michael Kramer", "Kate Reading")
-                    md.series shouldBe listOf("Stormlight Archive #1")
+                    md.authors shouldBe ["Brandon Sanderson"]
+                    md.narrators shouldBe ["Michael Kramer", "Kate Reading"]
+                    md.series shouldBe ["Stormlight Archive #1"]
                     md.publishedYear shouldBe 2010
                     md.asin shouldBe "B0015T963C"
                 } finally {
@@ -65,7 +65,7 @@ class AbsMetadataReaderTest :
 
                     md.shouldNotBeNull()
                     md.title shouldBe "Legacy Title"
-                    md.authors shouldBe listOf("Author")
+                    md.authors shouldBe ["Author"]
                 } finally {
                     tmp.toFile().deleteRecursively()
                 }
@@ -152,47 +152,47 @@ class AbsMetadataReaderTest :
         }
 
         test("parseSeriesEntries handles plain name (no #)") {
-            reader.parseSeriesEntries(listOf("Standalone")) shouldBe listOf(SeriesEntry("Standalone"))
+            reader.parseSeriesEntries(["Standalone"]) shouldBe [SeriesEntry("Standalone")]
         }
 
         test("parseSeriesEntries parses 'Name #seq' canonical form") {
-            reader.parseSeriesEntries(listOf("Stormlight Archive #1")) shouldBe
-                listOf(SeriesEntry("Stormlight Archive", "1"))
+            reader.parseSeriesEntries(["Stormlight Archive #1"]) shouldBe
+                [SeriesEntry("Stormlight Archive", "1")]
         }
 
         test("parseSeriesEntries preserves string sequences (1.5, 0a)") {
-            reader.parseSeriesEntries(listOf("Wheel of Time #5", "Mistborn #1.5", "Cosmere #0a")) shouldContainInOrder
-                listOf(
+            reader.parseSeriesEntries(["Wheel of Time #5", "Mistborn #1.5", "Cosmere #0a"]) shouldContainInOrder
+                [
                     SeriesEntry("Wheel of Time", "5"),
                     SeriesEntry("Mistborn", "1.5"),
                     SeriesEntry("Cosmere", "0a"),
-                )
+                ]
         }
 
         test("parseSeriesEntries strips empty entries") {
-            reader.parseSeriesEntries(listOf("", "  ", "Real Series #1")) shouldBe
-                listOf(SeriesEntry("Real Series", "1"))
+            reader.parseSeriesEntries(["", "  ", "Real Series #1"]) shouldBe
+                [SeriesEntry("Real Series", "1")]
         }
 
         test("parseSeriesEntries with empty sequence (#) keeps name only") {
-            reader.parseSeriesEntries(listOf("Name #")) shouldBe listOf(SeriesEntry("Name"))
+            reader.parseSeriesEntries(["Name #"]) shouldBe [SeriesEntry("Name")]
         }
 
         test("AbsMetadata accepts the flat schema with all optional fields absent") {
             val flat = """{"title":"Hello","authors":["Alice"]}"""
             val parsed = contractJson.decodeFromString<AbsMetadata>(flat)
             parsed.title shouldBe "Hello"
-            parsed.authors shouldBe listOf("Alice")
-            parsed.series shouldBe emptyList()
+            parsed.authors shouldBe ["Alice"]
+            parsed.series shouldBe []
         }
 
         test("AbsMetadata round-trips with chapters") {
             val md =
                 AbsMetadata(
                     title = "Hello",
-                    authors = listOf("Alice"),
-                    series = listOf("Series #1"),
-                    chapters = listOf(AbsChapter(0, 0.0, 60.0, "Chapter 1")),
+                    authors = ["Alice"],
+                    series = ["Series #1"],
+                    chapters = [AbsChapter(0, 0.0, 60.0, "Chapter 1")],
                 )
             contractJson.decodeFromString<AbsMetadata>(contractJson.encodeToString(md)) shouldBe md
         }

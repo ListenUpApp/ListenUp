@@ -59,7 +59,7 @@ class V80MigrationTest :
     FunSpec({
         test("V80 remembers each user's earliest live To Read shelf, or nothing, and makes the next pull a full one") {
             val [path, ds] = databaseBeforeV80()
-            listOf("u1", "u2", "u3").forEach { ds.user(it) }
+            ["u1", "u2", "u3"].forEach { ds.user(it) }
             // u1: an older To Read they deleted, an older shelf with another name, then two live To Reads.
             ds.shelf("s-deleted", "u1", "To Read", createdAt = 50, deletedAt = 60)
             ds.shelf("s-favourites", "u1", "Favourites", createdAt = 10)

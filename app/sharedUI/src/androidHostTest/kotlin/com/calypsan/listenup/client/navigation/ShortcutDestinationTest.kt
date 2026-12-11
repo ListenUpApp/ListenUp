@@ -16,30 +16,30 @@ class ShortcutDestinationTest :
     FunSpec({
         test("a book shortcut opens that book") {
             ShortcutAction.NavigateToBook(bookId = "b-stormlight").screensAboveShell() shouldBe
-                listOf(BookDetail(bookId = "b-stormlight"))
+                [BookDetail(bookId = "b-stormlight")]
         }
 
         test("an import shortcut opens the import flow, over Backups") {
             ShortcutAction.NavigateToAbsImport(importId = "imp-1").screensAboveShell() shouldBe
-                listOf(AdminBackups, ImportFlow)
+                [AdminBackups, ImportFlow]
         }
 
         test("a pending-approval shortcut opens Admin on its pending requests, where the decision is made") {
             ShortcutAction.NavigateToPendingApprovals(userId = "u-ada").screensAboveShell() shouldBe
-                listOf(Admin(focus = AdminFocus.PENDING_REGISTRATIONS))
+                [Admin(focus = AdminFocus.PENDING_REGISTRATIONS)]
         }
 
         test("a profile shortcut opens that listener's profile") {
             ShortcutAction.NavigateToUserProfile(userId = "u-ada").screensAboveShell() shouldBe
-                listOf(UserProfile(userId = "u-ada"))
+                [UserProfile(userId = "u-ada")]
         }
 
         test("the actions that play rather than navigate open no screen") {
-            listOf(
+            [
                 ShortcutAction.Resume,
                 ShortcutAction.PlayBook(bookId = "b1"),
                 ShortcutAction.Search,
                 ShortcutAction.SleepTimer(timerMinutes = 15),
-            ).forEach { it.screensAboveShell().shouldBeEmpty() }
+            ].forEach { it.screensAboveShell().shouldBeEmpty() }
         }
     })

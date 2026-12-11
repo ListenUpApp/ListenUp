@@ -56,7 +56,7 @@ internal data class ListDetailScene<T : Any>(
     val listEntry: NavEntry<T>,
     val detailEntry: NavEntry<T>,
 ) : Scene<T> {
-    override val entries: List<NavEntry<T>> = listOf(listEntry, detailEntry)
+    override val entries: List<NavEntry<T>> = [listEntry, detailEntry]
 
     override val content: @Composable () -> Unit = {
         CompositionLocalProvider(LocalHeroTransitionScope provides null) {

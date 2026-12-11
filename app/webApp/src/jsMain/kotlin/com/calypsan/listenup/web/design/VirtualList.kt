@@ -349,7 +349,7 @@ private fun <T> cellsOf(
 ): List<Cell<T>> =
     rows.flatMap { row ->
         when (row) {
-            is ListRow.Header -> listOf(Cell.Head(row.section))
+            is ListRow.Header -> [Cell.Head(row.section)]
             is ListRow.Items -> row.items.map { Cell.Entry(it, key(it)) }
         }
     }
@@ -410,7 +410,7 @@ private data class RowWindow(
  * every frame, and only a change of [RowWindow] is allowed to cause a recomposition.
  */
 private class WindowTracker {
-    var offsets: List<Double> = emptyList()
+    var offsets: List<Double> = []
     var view: ListView = ListView(top = 0.0, height = 0.0)
 
     /** The list's own element, for the sweep that follows its first measurement. */
@@ -420,7 +420,7 @@ private class WindowTracker {
     var listElement: Element? = null
 
     /** Each row's section letter when the row is a header, else null; parallel to [offsets]. */
-    var sections: List<Char?> = emptyList()
+    var sections: List<Char?> = []
 }
 
 /** The rail's current letter: the section on show at the top of [view], written only when it changes. */
@@ -558,7 +558,7 @@ private fun measure(
 private fun outerHeight(element: Element): Double {
     val style = window.getComputedStyle(element)
     val margins =
-        listOf("margin-top", "margin-bottom").sumOf {
+        ["margin-top", "margin-bottom"].sumOf {
             style.getPropertyValue(it).removeSuffix("px").toDoubleOrNull() ?: 0.0
         }
     return element.getBoundingClientRect().height + margins
@@ -570,7 +570,7 @@ private fun <T> layOut(
     columns: Int,
     sectionOf: (T) -> Char?,
 ): List<ListRow<T>> {
-    if (columns <= 0) return emptyList()
+    if (columns <= 0) return []
     val rows = mutableListOf<ListRow<T>>()
     var pending = mutableListOf<T>()
     var section: Char? = null

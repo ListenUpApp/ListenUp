@@ -118,7 +118,7 @@ class HardcoverBookLinkStoreTest :
         test("the background pass lists started books with no link, after the cursor") {
             linkTest {
                 sql.seedTestBook("book-2")
-                listOf(BOOK, "book-2").forEachIndexed { i, id ->
+                [BOOK, "book-2"].forEachIndexed { i, id ->
                     dbs.driver.execute(
                         null,
                         "INSERT INTO playback_positions (id, user_id, book_id, position_ms, last_played_at, created_at, updated_at) " +
@@ -127,8 +127,8 @@ class HardcoverBookLinkStoreTest :
                     )
                 }
                 links.recordAutomaticMatch(USER, "book-2", ASIN_MATCH)
-                links.unlinkedStartedBooks(USER, after = "", limit = 10) shouldBe listOf(BOOK)
-                links.unlinkedStartedBooks(USER, after = BOOK, limit = 10) shouldBe emptyList()
+                links.unlinkedStartedBooks(USER, after = "", limit = 10) shouldBe [BOOK]
+                links.unlinkedStartedBooks(USER, after = BOOK, limit = 10) shouldBe []
             }
         }
 

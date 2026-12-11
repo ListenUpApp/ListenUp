@@ -91,7 +91,7 @@ class FirehoseProbeCostTest :
                         "PROBE firehose.accessReads=${accessReads.get()} events=$GATED_EVENTS members=$MEMBERS elapsedMs=$elapsedMs"
                     }
                     // Members hold no collection, so the books are not theirs to see: only the sentinel.
-                    memberFrames.forEach { frames -> frames.map { it.domain } shouldBe listOf("tags") }
+                    memberFrames.forEach { frames -> frames.map { it.domain } shouldBe ["tags"] }
                     // The admin is entitled to every book event plus the sentinel.
                     adminFrames.size shouldBe GATED_EVENTS + 1
                 }

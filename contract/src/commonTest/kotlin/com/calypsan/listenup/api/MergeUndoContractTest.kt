@@ -38,7 +38,7 @@ class MergeUndoContractTest :
         }
 
         val newErrors: List<Pair<String, AppError>> =
-            listOf(
+            [
                 "SeriesError.MergeReceiptNotFound" to SeriesError.MergeReceiptNotFound(debugInfo = "x"),
                 "SeriesError.MergeAlreadyUndone" to SeriesError.MergeAlreadyUndone(debugInfo = "x"),
                 "SeriesError.MergeTargetGone" to SeriesError.MergeTargetGone(debugInfo = "x"),
@@ -46,7 +46,7 @@ class MergeUndoContractTest :
                 "GenreError.MergeAlreadyUndone" to GenreError.MergeAlreadyUndone(debugInfo = "x"),
                 "GenreError.MergeTargetGone" to GenreError.MergeTargetGone(debugInfo = "x"),
                 "GenreError.MergeSourceNameTaken" to GenreError.MergeSourceNameTaken(debugInfo = "x"),
-            )
+            ]
 
         newErrors.forEach { [discriminator, error] ->
             test("$discriminator round-trips through AppError with a stable discriminator") {

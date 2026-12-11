@@ -29,8 +29,8 @@ import org.w3c.dom.HTMLElement
 import org.w3c.dom.asList
 
 private val CONNECTED = HardcoverSettingsUiState.Connected(username = "simon", since = 0L, isDisconnecting = false)
-private val REAL = HardcoverCandidateRow(427_578L, 9_001L, "Project Hail Mary", listOf("Andy Weir"), 2021, 8_107, true, true)
-private val MATCH = HardcoverMatchedBook(427_578L, "Project Hail Mary", listOf("Andy Weir"), 2021, chosenByYou = true)
+private val REAL = HardcoverCandidateRow(427_578L, 9_001L, "Project Hail Mary", ["Andy Weir"], 2021, 8_107, true, true)
+private val MATCH = HardcoverMatchedBook(427_578L, "Project Hail Mary", ["Andy Weir"], 2021, chosenByYou = true)
 
 /** One toast a route asked the shell for. */
 private data class ShownToast(
@@ -69,7 +69,7 @@ class HardcoverRoutesTest :
             try {
                 awaitFrame()
                 toasts.map { it.text to it.tone } shouldBe
-                    listOf("Couldn't reach Hardcover. Nothing was lost." to ToastTone.Failure)
+                    ["Couldn't reach Hardcover. Nothing was lost." to ToastTone.Failure]
                 toasts.single().action.label shouldBe "Try again"
                 toasts.single().action.onAction()
                 syncs shouldBe 1
@@ -90,7 +90,7 @@ class HardcoverRoutesTest :
 
             try {
                 awaitFrame()
-                toasts shouldBe emptyList()
+                toasts shouldBe []
             } finally {
                 composition.dispose()
                 router.dispose()
@@ -105,7 +105,7 @@ class HardcoverRoutesTest :
             try {
                 host.button("Only when I finish").click()
                 awaitFrame()
-                chosen shouldBe listOf(HardcoverShareMode.FINISHED_ONLY)
+                chosen shouldBe [HardcoverShareMode.FINISHED_ONLY]
             } finally {
                 composition.dispose()
                 router.dispose()
@@ -145,7 +145,7 @@ class HardcoverRoutesTest :
                     openHardcover =
                         fixedHardcover(
                             CONNECTED.copy(
-                                booksToMatch = listOf(HardcoverBookToMatch("b7", "Piranesi", "Susanna Clarke", null, null)),
+                                booksToMatch = [HardcoverBookToMatch("b7", "Piranesi", "Susanna Clarke", null, null)],
                                 isMatchListKnown = true,
                             ),
                         ),
@@ -178,7 +178,7 @@ class HardcoverRoutesTest :
                 awaitFrame()
 
                 toasts.map { it.text to it.tone } shouldBe
-                    listOf("Matched to Project Hail Mary (Audiobook, 2021)" to ToastTone.Notice)
+                    ["Matched to Project Hail Mary (Audiobook, 2021)" to ToastTone.Notice]
                 toasts.single().action.label shouldBe "Undo"
                 toasts.single().action.onAction()
                 undos shouldBe 1
@@ -241,7 +241,7 @@ class HardcoverRoutesTest :
             try {
                 awaitFrame()
                 (host.querySelector(".hc-book-switch input[role=switch]") as HTMLElement).click()
-                synced shouldBe listOf(true)
+                synced shouldBe [true]
             } finally {
                 composition.dispose()
                 router.dispose()
@@ -273,7 +273,7 @@ class HardcoverRoutesTest :
                     openHardcover =
                         fixedHardcover(
                             CONNECTED.copy(keptOffBookCount = 1),
-                            keptOff = KeptOffBooksUiState.Loaded(listOf(KeptOffBook("b1", "Educated", "Tara Westover", null, null))),
+                            keptOff = KeptOffBooksUiState.Loaded([KeptOffBook("b1", "Educated", "Tara Westover", null, null)]),
                             keptOffEvents = events,
                             onSyncAgain = { synced += it },
                         ),
@@ -284,10 +284,10 @@ class HardcoverRoutesTest :
                 awaitFrame()
                 host.querySelector("h1")!!.textContent shouldBe "Kept off Hardcover"
                 host.button("Sync again: Educated").click()
-                synced shouldBe listOf("b1")
+                synced shouldBe ["b1"]
                 events.emit(KeptOffBooksEvent.SyncingAgain(title = "Educated", wasLast = true))
                 awaitFrame()
-                toasts shouldBe listOf("Syncing Educated with Hardcover again")
+                toasts shouldBe ["Syncing Educated with Hardcover again"]
                 window.location.pathname shouldBe "/settings/hardcover"
             } finally {
                 composition.dispose()
@@ -305,7 +305,7 @@ class HardcoverRoutesTest :
                     openHardcover =
                         fixedHardcover(
                             CONNECTED.copy(keptOffBookCount = 1),
-                            keptOff = KeptOffBooksUiState.Loaded(listOf(KeptOffBook("b1", "Educated", "Tara Westover", null, null))),
+                            keptOff = KeptOffBooksUiState.Loaded([KeptOffBook("b1", "Educated", "Tara Westover", null, null)]),
                             keptOffEvents = events,
                         ),
                     onToast = { toasts += it },
@@ -315,7 +315,7 @@ class HardcoverRoutesTest :
                 awaitFrame()
                 events.emit(KeptOffBooksEvent.ShowError(error))
                 awaitFrame()
-                toasts shouldBe listOf(error.message)
+                toasts shouldBe [error.message]
                 window.location.pathname shouldBe "/settings/hardcover/kept-off"
             } finally {
                 composition.dispose()
@@ -327,7 +327,7 @@ class HardcoverRoutesTest :
             val [_, router, composition] =
                 mountAt(
                     "/settings/hardcover/kept-off",
-                    openHardcover = fixedHardcover(CONNECTED, keptOff = KeptOffBooksUiState.Loaded(emptyList())),
+                    openHardcover = fixedHardcover(CONNECTED, keptOff = KeptOffBooksUiState.Loaded([])),
                 )
 
             try {

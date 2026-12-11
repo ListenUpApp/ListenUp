@@ -22,11 +22,11 @@ class BulkBarPhoneTest :
                         count = 248,
                         label = "248 books selected",
                         actions =
-                            listOf(
+                            [
                                 BulkAction("Edit", WebIcon.Pencil) {},
                                 BulkAction("Add to shelf", WebIcon.Bookmark) {},
                                 BulkAction("Add to collection", WebIcon.Layers) {},
-                            ),
+                            ],
                         onClear = {},
                         selectAll = BulkAction("Select all 248", shortLabel = "All") {},
                     )

@@ -40,11 +40,11 @@ class DownloadAggregationReasonTest :
             val status =
                 aggregateBookDownloadStatus(
                     "b1",
-                    listOf(
+                    [
                         row("f0", DownloadState.COMPLETED, downloaded = 100),
                         row("f1", DownloadState.PAUSED, DownloadPauseReason.INTERRUPTED, downloaded = 40),
                         row("f2", DownloadState.QUEUED),
-                    ),
+                    ],
                 )
             val paused = status.shouldBeInstanceOf<BookDownloadStatus.Paused>()
             paused.reason shouldBe DownloadPauseReason.INTERRUPTED
@@ -55,10 +55,10 @@ class DownloadAggregationReasonTest :
             val status =
                 aggregateBookDownloadStatus(
                     "b1",
-                    listOf(
+                    [
                         row("f0", DownloadState.PAUSED, DownloadPauseReason.NETWORK_LOST),
                         row("f1", DownloadState.PAUSED, DownloadPauseReason.PAUSED_BY_YOU),
-                    ),
+                    ],
                 )
             status.shouldBeInstanceOf<BookDownloadStatus.Paused>().reason shouldBe DownloadPauseReason.PAUSED_BY_YOU
         }
@@ -66,10 +66,10 @@ class DownloadAggregationReasonTest :
         test("a moving file keeps the book in progress whatever else is paused") {
             aggregateBookDownloadStatus(
                 "b1",
-                listOf(
+                [
                     row("f0", DownloadState.DOWNLOADING, downloaded = 10),
                     row("f1", DownloadState.PAUSED, DownloadPauseReason.INTERRUPTED),
-                ),
+                ],
             ).shouldBeInstanceOf<BookDownloadStatus.InProgress>()
         }
 
@@ -77,10 +77,10 @@ class DownloadAggregationReasonTest :
             val failed =
                 aggregateBookDownloadStatus(
                     "b1",
-                    listOf(
+                    [
                         row("f0", DownloadState.COMPLETED, downloaded = 100),
                         row("f1", DownloadState.FAILED, lastErrorCode = "DOWNLOAD_INSUFFICIENT_STORAGE", downloaded = 30),
-                    ),
+                    ],
                 ).shouldBeInstanceOf<BookDownloadStatus.Failed>()
             failed.reason shouldBe DownloadFailureReason.NOT_ENOUGH_SPACE
             failed.downloadedBytes shouldBe 130

@@ -34,7 +34,7 @@ class AnalyzerTrackOrderTest :
         val embeddedParser =
             EmbeddedMetadataParser(
                 detector = AudioFormatDetector(),
-                parsers = listOf(Mp3Parser()),
+                parsers = [Mp3Parser()],
             )
 
         test("embedded TRCK numbers order tracks when filenames carry no digits") {
@@ -61,10 +61,10 @@ class AnalyzerTrackOrderTest :
                             rootRelPath = rel,
                             isFile = false,
                             files =
-                                listOf(
+                                [
                                     trackEntry("$rel/alpha.mp3", Files.size(alphaPath)),
                                     trackEntry("$rel/beta.mp3", Files.size(betaPath)),
-                                ),
+                                ],
                         )
 
                     val book =
@@ -74,7 +74,7 @@ class AnalyzerTrackOrderTest :
                             .single()
                             .getOrThrow()
 
-                    book.tracks.map { it.file.name } shouldBe listOf("beta.mp3", "alpha.mp3")
+                    book.tracks.map { it.file.name } shouldBe ["beta.mp3", "alpha.mp3"]
                     book.tracks.first().trackNumber shouldBe 1
                     book.tracks.last().trackNumber shouldBe 2
                     book.tracks.first().trackSource shouldBe TrackNumberSource.METADATA
@@ -112,10 +112,10 @@ class AnalyzerTrackOrderTest :
                             rootRelPath = rel,
                             isFile = false,
                             files =
-                                listOf(
+                                [
                                     trackEntry("$rel/zeta.mp3", Files.size(disc2Path)),
                                     trackEntry("$rel/alpha.mp3", Files.size(disc1Path)),
-                                ),
+                                ],
                         )
 
                     val book =
@@ -125,7 +125,7 @@ class AnalyzerTrackOrderTest :
                             .single()
                             .getOrThrow()
 
-                    book.tracks.map { it.file.name } shouldBe listOf("alpha.mp3", "zeta.mp3")
+                    book.tracks.map { it.file.name } shouldBe ["alpha.mp3", "zeta.mp3"]
                     book.tracks.first().discNumber shouldBe 1
                     book.tracks.last().discNumber shouldBe 2
                     book.tracks.first().discSource shouldBe TrackNumberSource.METADATA
@@ -156,10 +156,10 @@ class AnalyzerTrackOrderTest :
                             rootRelPath = rel,
                             isFile = false,
                             files =
-                                listOf(
+                                [
                                     trackEntry("$rel/02.mp3", Files.size(p2)),
                                     trackEntry("$rel/01.mp3", Files.size(p1)),
-                                ),
+                                ],
                         )
 
                     val book =
@@ -169,7 +169,7 @@ class AnalyzerTrackOrderTest :
                             .single()
                             .getOrThrow()
 
-                    book.tracks.map { it.file.name } shouldBe listOf("01.mp3", "02.mp3")
+                    book.tracks.map { it.file.name } shouldBe ["01.mp3", "02.mp3"]
                     book.tracks.first().trackNumber shouldBe 1
                     book.tracks.first().trackSource shouldBe TrackNumberSource.FILENAME
                 }
@@ -180,7 +180,7 @@ class AnalyzerTrackOrderTest :
             audioLibrary {}.use { fixture ->
                 runTest {
                     val rel = "Author/1984"
-                    val names = listOf("1984 - 1.mp3", "1984 - 2.mp3", "1984 - 10.mp3")
+                    val names = ["1984 - 1.mp3", "1984 - 2.mp3", "1984 - 10.mp3"]
                     val entries =
                         names.map { name ->
                             val bytes =
@@ -196,7 +196,7 @@ class AnalyzerTrackOrderTest :
                         CandidateBook(
                             rootRelPath = rel,
                             isFile = false,
-                            files = listOf(entries[2], entries[0], entries[1]),
+                            files = [entries[2], entries[0], entries[1]],
                         )
 
                     val book =
@@ -207,8 +207,8 @@ class AnalyzerTrackOrderTest :
                             .getOrThrow()
 
                     book.tracks.map { it.file.name } shouldBe
-                        listOf("1984 - 1.mp3", "1984 - 2.mp3", "1984 - 10.mp3")
-                    book.tracks.map { it.trackNumber } shouldBe listOf(1, 2, 10)
+                        ["1984 - 1.mp3", "1984 - 2.mp3", "1984 - 10.mp3"]
+                    book.tracks.map { it.trackNumber } shouldBe [1, 2, 10]
                 }
             }
         }
@@ -233,11 +233,11 @@ class AnalyzerTrackOrderTest :
                             rootRelPath = rel,
                             isFile = false,
                             files =
-                                listOf(
+                                [
                                     trackEntry("$rel/bonus.mp3", Files.size(bonus)),
                                     trackEntry("$rel/CD1/01.mp3", Files.size(cd1)),
                                     trackEntry("$rel/CD2/01.mp3", Files.size(cd2)),
-                                ),
+                                ],
                         )
 
                     val book =
@@ -247,8 +247,8 @@ class AnalyzerTrackOrderTest :
                             .single()
                             .getOrThrow()
 
-                    book.tracks.map { it.file.name } shouldBe listOf("01.mp3", "01.mp3", "bonus.mp3")
-                    book.tracks.map { it.discNumber } shouldBe listOf(1, 2, null)
+                    book.tracks.map { it.file.name } shouldBe ["01.mp3", "01.mp3", "bonus.mp3"]
+                    book.tracks.map { it.discNumber } shouldBe [1, 2, null]
                 }
             }
         }

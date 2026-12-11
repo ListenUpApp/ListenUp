@@ -59,7 +59,7 @@ internal fun playbackAndAccountOutboxBindings(
     profileChannel: RpcChannel<ProfileService>,
     notificationChannel: RpcChannel<NotificationService>,
 ): List<Pair<OutboxChannel<*>, PendingOperationSender>> =
-    listOf(
+    [
         outboxBinding(OutboxChannels.Positions) { _, request ->
             playbackChannel.call { it.recordPosition(request) }.onSuccess { result ->
                 describeSupersededPositionWrite(request, result, currentEpochMilliseconds())
@@ -83,7 +83,7 @@ internal fun playbackAndAccountOutboxBindings(
                 }
             }
         },
-    )
+    ]
 
 /**
  * Outbox sender bindings for library catalog entities (books, series, contributors, genres, tags).
@@ -96,7 +96,7 @@ internal fun catalogOutboxBindings(
     genreChannel: RpcChannel<GenreService>,
     tagChannel: RpcChannel<TagService>,
 ): List<Pair<OutboxChannel<*>, PendingOperationSender>> =
-    listOf(
+    [
         outboxBinding(OutboxChannels.Books) { id, mutation ->
             val bookId = BookId(id)
             when (mutation) {
@@ -199,7 +199,7 @@ internal fun catalogOutboxBindings(
                 }
             }
         },
-    )
+    ]
 
 /**
  * Outbox sender bindings for reader curation and story-world mutations (moods, ratings, shelves,
@@ -213,7 +213,7 @@ internal fun curationOutboxBindings(
     entityChannel: RpcChannel<EntityService>,
     worldEventChannel: RpcChannel<WorldEventService>,
 ): List<Pair<OutboxChannel<*>, PendingOperationSender>> =
-    listOf(
+    [
         outboxBinding(OutboxChannels.BookMoods) { _, mutation ->
             when (mutation) {
                 is BookMoodMutation.Add -> {
@@ -344,4 +344,4 @@ internal fun curationOutboxBindings(
         outboxBinding(OutboxChannels.WorldEvents) { _, batch ->
             worldEventChannel.call { it.applyBatch(batch) }.orSuccessIfSingleOpNotFound(batch)
         },
-    )
+    ]

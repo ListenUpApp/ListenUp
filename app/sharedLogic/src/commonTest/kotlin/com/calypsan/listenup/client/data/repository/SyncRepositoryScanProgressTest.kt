@@ -36,7 +36,7 @@ class SyncRepositoryScanProgressTest :
         fun progressEvent(
             booksAnalyzed: Int,
             filesWalked: Int,
-            recentBooks: List<ScanBookRef> = emptyList(),
+            recentBooks: List<ScanBookRef> = [],
         ) = ScanEvent.Progress(
             correlationId = "c1",
             libraryId = LibraryId("lib-1"),
@@ -208,16 +208,16 @@ class SyncRepositoryScanProgressTest :
                     )
                 }
 
-                apply(listOf(ScanBookRef("Dune", "Herbert"), ScanBookRef("Hyperion", "Simmons")))
-                apply(listOf(ScanBookRef("Hyperion", "Simmons"), ScanBookRef("Neuromancer", "Gibson")))
+                apply([ScanBookRef("Dune", "Herbert"), ScanBookRef("Hyperion", "Simmons")])
+                apply([ScanBookRef("Hyperion", "Simmons"), ScanBookRef("Neuromancer", "Gibson")])
 
                 // The overlapping "Hyperion" is not duplicated; the new "Neuromancer" appends at the end.
                 progress!!.recentBooks shouldBe
-                    listOf(
+                    [
                         ScanBookRef("Dune", "Herbert"),
                         ScanBookRef("Hyperion", "Simmons"),
                         ScanBookRef("Neuromancer", "Gibson"),
-                    )
+                    ]
             }
         }
 
@@ -229,7 +229,7 @@ class SyncRepositoryScanProgressTest :
                 var progress: ScanProgressState? = null
                 val apply: suspend (ScanBookRef) -> Unit = { book ->
                     applyScanEvent(
-                        event = progressEvent(booksAnalyzed = 1, filesWalked = 1, recentBooks = listOf(book)),
+                        event = progressEvent(booksAnalyzed = 1, filesWalked = 1, recentBooks = [book]),
                         initialScanComplete = { false },
                         isGateArmed = { false },
                         setScanning = {},
@@ -266,7 +266,7 @@ class SyncRepositoryScanProgressTest :
                             authorsMatched = 9,
                             totalDurationMs = 7_200_000L,
                             currentFile = "A/B.m4b",
-                            recentBooks = listOf(ScanBookRef("Dune", "Frank Herbert")),
+                            recentBooks = [ScanBookRef("Dune", "Frank Herbert")],
                         ),
                     initialScanComplete = { false },
                     isGateArmed = { false },
@@ -283,7 +283,7 @@ class SyncRepositoryScanProgressTest :
                 progress!!.authors shouldBe 9
                 progress!!.hours shouldBe 2
                 progress!!.currentFile shouldBe "A/B.m4b"
-                progress!!.recentBooks shouldBe listOf(ScanBookRef("Dune", "Frank Herbert"))
+                progress!!.recentBooks shouldBe [ScanBookRef("Dune", "Frank Herbert")]
                 progress!!.startedAtMs shouldBe 1_000L
             }
         }
@@ -323,7 +323,7 @@ class SyncRepositoryScanProgressTest :
                         booksTotal = 1000,
                         authorsMatched = 42,
                         totalDurationMs = 7_200_000L,
-                        recentBooks = listOf(ScanBookRef("Dune", "Herbert")),
+                        recentBooks = [ScanBookRef("Dune", "Herbert")],
                     ),
                 )
 
@@ -347,7 +347,7 @@ class SyncRepositoryScanProgressTest :
                 // …but the analyze stats are preserved, not blanked.
                 progress!!.authors shouldBe 42
                 progress!!.hours shouldBe 2
-                progress!!.recentBooks shouldBe listOf(ScanBookRef("Dune", "Herbert"))
+                progress!!.recentBooks shouldBe [ScanBookRef("Dune", "Herbert")]
             }
         }
 

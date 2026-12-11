@@ -36,7 +36,7 @@ class ContributorLineDirectionTest {
         composeRule.setContent {
             RightToLeft {
                 ClickableContributorLine(
-                    contributors = listOf(narrator("1", "Richard E. Grant"), narrator("2", "Michael Morpurgo")),
+                    contributors = [narrator("1", "Richard E. Grant"), narrator("2", "Michael Morpurgo")],
                     onContributorClick = {},
                     style = MaterialTheme.typography.bodyMedium,
                     nameColor = Color.Black,
@@ -63,7 +63,7 @@ class ContributorLineDirectionTest {
         composeRule.setContent {
             ListenUpTheme(dynamicColor = false) {
                 ClickableContributorLine(
-                    contributors = listOf(narrator("1", ARABIC_NAME), narrator("2", "Someone")),
+                    contributors = [narrator("1", ARABIC_NAME), narrator("2", "Someone")],
                     onContributorClick = {},
                     style = MaterialTheme.typography.bodyMedium,
                     nameColor = Color.Black,
@@ -89,7 +89,7 @@ class ContributorLineDirectionTest {
         composeRule.setContent {
             RightToLeft {
                 ClickableContributorLine(
-                    contributors = listOf(narrator("1", "Richard E. Grant")),
+                    contributors = [narrator("1", "Richard E. Grant")],
                     onContributorClick = {},
                     style = MaterialTheme.typography.bodyMedium,
                     nameColor = Color.Black,

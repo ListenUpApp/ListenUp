@@ -12,7 +12,7 @@ import kotlinx.serialization.Serializable
 @SerialName("ITunesSearchResponse")
 internal data class ITunesSearchResponse(
     val resultCount: Int = 0,
-    val results: List<ITunesSearchResult> = emptyList(),
+    val results: List<ITunesSearchResult> = [],
 )
 
 /**

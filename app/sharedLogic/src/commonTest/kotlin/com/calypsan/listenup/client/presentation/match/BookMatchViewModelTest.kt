@@ -69,12 +69,12 @@ class BookMatchViewModelTest :
                     while (item.yourCopy == null) item = awaitItem()
                     val searching = item.shouldBeInstanceOf<FindUiState.Searching>()
                     searching.yourCopy?.durationMs shouldBe 58_200_000L
-                    searching.yourCopy?.narrators shouldBe listOf("Ray Porter")
+                    searching.yourCopy?.narrators shouldBe ["Ray Porter"]
                     searching.query shouldBe "Project Hail Mary"
                     gate.complete(Unit)
                     awaitItem().shouldBeInstanceOf<FindUiState.Results>().strong shouldHaveSize 2
                 }
-                rig.repo.findRequests shouldBe listOf(BookFindRequest())
+                rig.repo.findRequests shouldBe [BookFindRequest()]
             }
         }
 
@@ -150,10 +150,10 @@ class BookMatchViewModelTest :
                 rig.vm.searchByTitle()
                 advanceUntilIdle()
                 rig.repo.findRequests.drop(1) shouldBe
-                    listOf(
+                    [
                         BookFindRequest(query = "hail mary weir"),
                         BookFindRequest(strategy = FindStrategy.TITLE_AUTHOR),
-                    )
+                    ]
             }
         }
 
@@ -179,7 +179,7 @@ class BookMatchViewModelTest :
             runTest(dispatcher) {
                 val rig = Rig()
                 rig.repo.findReply = {
-                    AppResult.Success(findResult(candidates = emptyList(), sources = listOf(SourceStatus.RateLimited(HARDCOVER, 3))))
+                    AppResult.Success(findResult(candidates = [], sources = [SourceStatus.RateLimited(HARDCOVER, 3)]))
                 }
                 subscribe(rig.vm)
                 advanceTimeBy(1)
@@ -239,7 +239,7 @@ class BookMatchViewModelTest :
                         .shouldBeInstanceOf<ReviewUiState.Ready>()
                 ready.applying shouldBe false
                 ready.changes.single().choice shouldBe FieldChoice.KeepCurrent
-                ready.genres.removedLabels shouldBe listOf("Space Opera")
+                ready.genres.removedLabels shouldBe ["Space Opera"]
                 rig.repo.applyReply = { AppResult.Success(receipt()) }
                 rig.vm.apply()
                 advanceUntilIdle()

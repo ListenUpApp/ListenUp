@@ -37,7 +37,7 @@ internal data class AccessGate(
      * Wire ids of live rows the server has not acknowledged (revision 0): an optimistic add whose
      * request may still be queued. Empty for a domain that never writes optimistically.
      */
-    val unacknowledgedIds: suspend () -> List<String> = { emptyList() },
+    val unacknowledgedIds: suspend () -> List<String> = { [] },
 )
 
 /**

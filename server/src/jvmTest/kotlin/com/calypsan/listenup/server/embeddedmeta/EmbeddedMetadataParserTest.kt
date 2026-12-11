@@ -20,7 +20,7 @@ class EmbeddedMetadataParserTest :
         val parser =
             EmbeddedMetadataParser(
                 detector = AudioFormatDetector(),
-                parsers = listOf(Mp3Parser(), Mp4Parser()),
+                parsers = [Mp3Parser(), Mp4Parser()],
             )
 
         test("parses MP3 file end-to-end") {

@@ -15,7 +15,7 @@ class RefreshedDomainRouterTest :
                 var pinged = false
                 val router =
                     RefreshedDomainRouter(
-                        listOf(presenceDomain(ping = { pinged = true })),
+                        [presenceDomain(ping = { pinged = true })],
                     )
 
                 val handled = router.dispatch(SyncControl.ActiveSessionsChanged)
@@ -30,7 +30,7 @@ class RefreshedDomainRouterTest :
                 var refetched = false
                 val router =
                     RefreshedDomainRouter(
-                        listOf(serverInfoDomain(refetch = { refetched = true })),
+                        [serverInfoDomain(refetch = { refetched = true })],
                     )
 
                 val handled = router.dispatch(SyncControl.ServerInfoChanged)
@@ -44,7 +44,7 @@ class RefreshedDomainRouterTest :
             runTest {
                 val router =
                     RefreshedDomainRouter(
-                        listOf(preferencesDomain(refetch = { error("boom") })),
+                        [preferencesDomain(refetch = { error("boom") })],
                     )
 
                 // Must not throw — best-effort contract.
@@ -58,7 +58,7 @@ class RefreshedDomainRouterTest :
             runTest {
                 val router =
                     RefreshedDomainRouter(
-                        listOf(serverInfoDomain(refetch = { throw CancellationException("cancelled") })),
+                        [serverInfoDomain(refetch = { throw CancellationException("cancelled") })],
                     )
 
                 shouldThrow<CancellationException> {
@@ -71,7 +71,7 @@ class RefreshedDomainRouterTest :
             runTest {
                 val router =
                     RefreshedDomainRouter(
-                        listOf(presenceDomain(ping = {})),
+                        [presenceDomain(ping = {})],
                     )
 
                 router.dispatch(SyncControl.AccessChanged()) shouldBe false

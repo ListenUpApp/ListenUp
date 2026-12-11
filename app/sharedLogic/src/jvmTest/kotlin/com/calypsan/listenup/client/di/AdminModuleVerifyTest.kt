@@ -24,11 +24,11 @@ class AdminModuleVerifyTest :
         test("adminModule wires up against its declared external dependencies") {
             adminModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         ErrorBus::class,
                         ApiClientFactory::class,
                         ServerConfig::class,
-                    ) + RPC_CHANNEL_INLINE_ARGUMENTS,
+                    ] + RPC_CHANNEL_INLINE_ARGUMENTS,
             )
         }
     })

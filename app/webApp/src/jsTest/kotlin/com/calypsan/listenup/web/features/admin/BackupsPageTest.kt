@@ -29,7 +29,7 @@ internal fun backup(
 ): BackupInfo = BackupInfo(id = id, size = size, createdAt = Timestamp(createdAtMs))
 
 internal fun readyBackups(
-    backups: List<BackupInfo> = listOf(backup()),
+    backups: List<BackupInfo> = [backup()],
     isCreating: Boolean = false,
     isDeleting: Boolean = false,
     error: com.calypsan.listenup.api.error.AppError? = null,
@@ -128,7 +128,7 @@ class BackupsPageTest :
         // as "1" where the JVM renders "1.0" — so a whole-number size would make this spec assert
         // a platform's number formatting rather than that the label reaches the row.
         test("a backup shows when it was taken and how big it is") {
-            val host = page(readyBackups(listOf(backup(size = ONE_MB + ONE_MB / 2))))
+            val host = page(readyBackups([backup(size = ONE_MB + ONE_MB / 2)]))
 
             host
                 .querySelector(".bkp-when")
@@ -151,7 +151,7 @@ class BackupsPageTest :
             button(host, "Back up now").shouldNotBeNull().click()
             awaitFrame()
 
-            asked shouldContainExactly listOf(true, false)
+            asked shouldContainExactly [true, false]
         }
 
         // The size difference is the whole reason this is a choice.
@@ -170,24 +170,24 @@ class BackupsPageTest :
 
         test("downloading reports which backup") {
             val downloaded = mutableListOf<String>()
-            val host = page(readyBackups(listOf(backup(id = "bk7"))), onDownload = { downloaded += it.id })
+            val host = page(readyBackups([backup(id = "bk7")]), onDownload = { downloaded += it.id })
 
             labelledPrefix(host, "Download the backup").shouldNotBeNull().click()
             awaitFrame()
 
-            downloaded shouldContainExactly listOf("bk7")
+            downloaded shouldContainExactly ["bk7"]
         }
 
         // ⛔ Restore is a route, not an action here: replacing the whole database deserves its own
         // page rather than a dialog over a list.
         test("Restore leaves for its own page rather than starting one") {
             val restored = mutableListOf<String>()
-            val host = page(readyBackups(listOf(backup(id = "bk7"))), onRestore = { restored += it.id })
+            val host = page(readyBackups([backup(id = "bk7")]), onRestore = { restored += it.id })
 
             button(host, "Restore").shouldNotBeNull().click()
             awaitFrame()
 
-            restored shouldContainExactly listOf("bk7")
+            restored shouldContainExactly ["bk7"]
             host.querySelector("dialog.dlg").shouldBeNull()
         }
 
@@ -203,12 +203,12 @@ class BackupsPageTest :
         // rather than opening it here.
         test("the trash asks the ViewModel to open the confirmation") {
             val asked = mutableListOf<String>()
-            val host = page(readyBackups(listOf(backup(id = "bk7"))), onAskDelete = { asked += it.id })
+            val host = page(readyBackups([backup(id = "bk7")]), onAskDelete = { asked += it.id })
 
             labelledPrefix(host, "Delete the backup").shouldNotBeNull().click()
             awaitFrame()
 
-            asked shouldContainExactly listOf("bk7")
+            asked shouldContainExactly ["bk7"]
             host.querySelector("dialog.dlg").shouldBeNull()
         }
 
@@ -225,11 +225,11 @@ class BackupsPageTest :
             dialogButton(host, "Cancel").shouldNotBeNull().click()
             awaitFrame()
             dismissed shouldBe 1
-            deleted shouldContainExactly emptyList()
+            deleted shouldContainExactly []
 
             dialogButton(host, "Delete").shouldNotBeNull().click()
             awaitFrame()
-            deleted shouldContainExactly listOf("bk7")
+            deleted shouldContainExactly ["bk7"]
         }
 
         test("a delete in flight disables the trash") {
@@ -275,7 +275,7 @@ class BackupsPageTest :
         }
 
         test("an empty list says what a backup is") {
-            val host = page(readyBackups(backups = emptyList()))
+            val host = page(readyBackups(backups = []))
 
             host.querySelector(".empty")?.textContent.orEmpty() shouldContain "single file"
         }

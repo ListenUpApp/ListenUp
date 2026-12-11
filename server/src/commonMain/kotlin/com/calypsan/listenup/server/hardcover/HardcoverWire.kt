@@ -19,7 +19,7 @@ internal data class MeResponse(
 
 @Serializable
 internal data class MeData(
-    @SerialName("me") val me: List<MeWire> = emptyList(),
+    @SerialName("me") val me: List<MeWire> = [],
 )
 
 @Serializable
@@ -35,7 +35,7 @@ internal data class EditionsResponse(
 
 @Serializable
 internal data class EditionsData(
-    @SerialName("editions") val editions: List<EditionWire> = emptyList(),
+    @SerialName("editions") val editions: List<EditionWire> = [],
 )
 
 @Serializable
@@ -45,7 +45,7 @@ internal data class BooksResponse(
 
 @Serializable
 internal data class BooksData(
-    @SerialName("books") val books: List<BookWire> = emptyList(),
+    @SerialName("books") val books: List<BookWire> = [],
 )
 
 @Serializable
@@ -64,7 +64,7 @@ internal data class BookWire(
     @SerialName("users_read_count") val usersReadCount: Int = 0,
     @SerialName("release_year") val releaseYear: Int? = null,
     @SerialName("default_audio_edition_id") val defaultAudioEditionId: Long? = null,
-    @SerialName("contributions") val contributions: List<ContributionWire> = emptyList(),
+    @SerialName("contributions") val contributions: List<ContributionWire> = [],
 ) {
     fun toCatalogBook() =
         HardcoverCatalogBook(
@@ -96,7 +96,7 @@ internal data class SearchWire(
 
 @Serializable
 internal data class SearchResultsWire(
-    @SerialName("hits") val hits: List<SearchHitWire> = emptyList(),
+    @SerialName("hits") val hits: List<SearchHitWire> = [],
 )
 
 @Serializable
@@ -108,7 +108,7 @@ internal data class SearchHitWire(
 internal data class SearchDocumentWire(
     @SerialName("id") val id: JsonPrimitive,
     @SerialName("title") val title: String = "",
-    @SerialName("author_names") val authorNames: List<String> = emptyList(),
+    @SerialName("author_names") val authorNames: List<String> = [],
     @SerialName("release_year") val releaseYear: Int? = null,
 )
 
@@ -129,19 +129,19 @@ internal data class UserBooksResponse(
 
 @Serializable
 internal data class UserBooksData(
-    @SerialName("me") val me: List<UserBooksMeWire> = emptyList(),
+    @SerialName("me") val me: List<UserBooksMeWire> = [],
 )
 
 @Serializable
 internal data class UserBooksMeWire(
-    @SerialName("user_books") val userBooks: List<UserBookWire> = emptyList(),
+    @SerialName("user_books") val userBooks: List<UserBookWire> = [],
 )
 
 @Serializable
 internal data class UserBookWire(
     @SerialName("id") val id: Long,
     @SerialName("status_id") val statusId: Int = 0,
-    @SerialName("user_book_reads") val reads: List<UserBookReadWire> = emptyList(),
+    @SerialName("user_book_reads") val reads: List<UserBookReadWire> = [],
 )
 
 @Serializable
@@ -176,12 +176,12 @@ internal data class ChangedUserBooksResponse(
 
 @Serializable
 internal data class ChangedUserBooksData(
-    @SerialName("me") val me: List<ChangedUserBooksMeWire> = emptyList(),
+    @SerialName("me") val me: List<ChangedUserBooksMeWire> = [],
 )
 
 @Serializable
 internal data class ChangedUserBooksMeWire(
-    @SerialName("user_books") val userBooks: List<ChangedUserBookWire> = emptyList(),
+    @SerialName("user_books") val userBooks: List<ChangedUserBookWire> = [],
 )
 
 /** One `user_books` row as the pull's changed-since query answers it. */
@@ -194,7 +194,7 @@ internal data class ChangedUserBookWire(
     @SerialName("rating") val rating: Double? = null,
     // Non-null on Hardcover; a missing value is treated as not public, so nothing private ever imports by accident.
     @SerialName("privacy_setting_id") val privacySettingId: Int? = null,
-    @SerialName("user_book_reads") val reads: List<UserBookReadWire> = emptyList(),
+    @SerialName("user_book_reads") val reads: List<UserBookReadWire> = [],
     @SerialName("edition") val edition: PulledEditionWire? = null,
     @SerialName("book") val book: BookWire? = null,
 ) {
@@ -230,7 +230,7 @@ internal data class BookDetailsResponse(
 
 @Serializable
 internal data class BookDetailsData(
-    @SerialName("books") val books: List<BookDetailsWire> = emptyList(),
+    @SerialName("books") val books: List<BookDetailsWire> = [],
 )
 
 /** One book as the metadata source's details query answers it (#1542). `cached_tags` is Hasura `jsonb`. */
@@ -239,8 +239,8 @@ internal data class BookDetailsWire(
     @SerialName("id") val id: Long,
     @SerialName("description") val description: String? = null,
     @SerialName("cached_tags") val cachedTags: JsonElement? = null,
-    @SerialName("book_series") val bookSeries: List<BookSeriesWire> = emptyList(),
-    @SerialName("contributions") val contributions: List<CreditWire> = emptyList(),
+    @SerialName("book_series") val bookSeries: List<BookSeriesWire> = [],
+    @SerialName("contributions") val contributions: List<CreditWire> = [],
     @SerialName("image") val image: ImageWire? = null,
 )
 
@@ -286,5 +286,5 @@ internal data class AuthorsResponse(
 
 @Serializable
 internal data class AuthorsData(
-    @SerialName("authors") val authors: List<AuthorProfileWire> = emptyList(),
+    @SerialName("authors") val authors: List<AuthorProfileWire> = [],
 )

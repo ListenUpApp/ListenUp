@@ -19,8 +19,8 @@ class FindOutcomeTest :
 
         test("candidates split into Strong and Maybe, in the server's order, with no banner when all answered") {
             val outcome = chooseFindOutcome(findResult()).shouldBeInstanceOf<FindOutcome.Candidates>()
-            outcome.strong.map { it.key } shouldBe listOf(BEST, HC_ONLY)
-            outcome.maybe.map { it.key } shouldBe listOf(DRAMATIZED)
+            outcome.strong.map { it.key } shouldBe [BEST, HC_ONLY]
+            outcome.maybe.map { it.key } shouldBe [DRAMATIZED]
             outcome.strong.all { it.tier == MatchTier.STRONG } shouldBe true
             outcome.partialFailure shouldBe null
         }
@@ -30,14 +30,14 @@ class FindOutcomeTest :
                 chooseFindOutcome(
                     findResult(
                         sources =
-                            listOf(
+                            [
                                 SourceStatus.Answered(AUDIBLE, 2),
                                 SourceStatus.TimedOut(HARDCOVER),
                                 SourceStatus.Answered(ITUNES, 1),
-                            ),
+                            ],
                     ),
                 ).shouldBeInstanceOf<FindOutcome.Candidates>()
-            outcome.partialFailure shouldBe PartialFailure(failed = listOf(HARDCOVER), answered = listOf(AUDIBLE, ITUNES))
+            outcome.partialFailure shouldBe PartialFailure(failed = [HARDCOVER], answered = [AUDIBLE, ITUNES])
         }
 
         test("a source that is merely not configured is not a failure") {
@@ -45,10 +45,10 @@ class FindOutcomeTest :
                 chooseFindOutcome(
                     findResult(
                         sources =
-                            listOf(
+                            [
                                 SourceStatus.Answered(AUDIBLE, 2),
                                 SourceStatus.Unavailable(HARDCOVER, UnavailableReason.NOT_CONFIGURED),
-                            ),
+                            ],
                     ),
                 ).shouldBeInstanceOf<FindOutcome.Candidates>()
             outcome.partialFailure shouldBe null
@@ -58,18 +58,18 @@ class FindOutcomeTest :
             val outcome =
                 chooseFindOutcome(
                     findResult(
-                        candidates = emptyList(),
-                        sources = listOf(SourceStatus.TimedOut(HARDCOVER), SourceStatus.NotFoundInStore(AUDIBLE, uk, listOf(us, au))),
+                        candidates = [],
+                        sources = [SourceStatus.TimedOut(HARDCOVER), SourceStatus.NotFoundInStore(AUDIBLE, uk, [us, au])],
                     ),
                 )
-            outcome shouldBe FindOutcome.Failure(FindFailure.NotFoundInStore(AUDIBLE, uk, listOf(us, au)))
+            outcome shouldBe FindOutcome.Failure(FindFailure.NotFoundInStore(AUDIBLE, uk, [us, au]))
         }
 
         test("no candidates: the first failed source in route order decides") {
             chooseFindOutcome(
                 findResult(
-                    candidates = emptyList(),
-                    sources = listOf(SourceStatus.TimedOut(AUDIBLE), SourceStatus.RateLimited(HARDCOVER, 30)),
+                    candidates = [],
+                    sources = [SourceStatus.TimedOut(AUDIBLE), SourceStatus.RateLimited(HARDCOVER, 30)],
                 ),
             ) shouldBe FindOutcome.Failure(FindFailure.TimedOut(AUDIBLE))
         }
@@ -77,19 +77,19 @@ class FindOutcomeTest :
         test("a rate limit counts down to the latest retry-after among every limited source") {
             chooseFindOutcome(
                 findResult(
-                    candidates = emptyList(),
-                    sources = listOf(SourceStatus.RateLimited(HARDCOVER, 30), SourceStatus.RateLimited(AUDIBLE, 45)),
+                    candidates = [],
+                    sources = [SourceStatus.RateLimited(HARDCOVER, 30), SourceStatus.RateLimited(AUDIBLE, 45)],
                 ),
             ) shouldBe FindOutcome.Failure(FindFailure.RateLimited(HARDCOVER, 45))
         }
 
         test("an outright source failure is its own screen") {
-            chooseFindOutcome(findResult(candidates = emptyList(), sources = listOf(SourceStatus.Failed(AUDIBLE)))) shouldBe
+            chooseFindOutcome(findResult(candidates = [], sources = [SourceStatus.Failed(AUDIBLE)])) shouldBe
                 FindOutcome.Failure(FindFailure.SourceFailed(AUDIBLE))
         }
 
         test("every source answered empty is nothing found") {
-            chooseFindOutcome(findResult(candidates = emptyList(), sources = listOf(SourceStatus.Answered(AUDIBLE, 0)))) shouldBe
+            chooseFindOutcome(findResult(candidates = [], sources = [SourceStatus.Answered(AUDIBLE, 0)])) shouldBe
                 FindOutcome.Failure(FindFailure.NothingFound)
         }
 

@@ -61,7 +61,7 @@ data class BookDetailMenuGroup(
  * is never here: it is a visible action. Pure.
  */
 fun bookDetailMoreMenu(ready: BookDetailUiState.Ready): List<BookDetailMenuGroup> {
-    if (ready.isHeld) return emptyList()
+    if (ready.isHeld) return []
     val progress =
         buildList {
             if (ready.readingStage != ReadingStage.Finished) add(BookDetailMenuItem.MarkFinished)
@@ -72,17 +72,17 @@ fun bookDetailMoreMenu(ready: BookDetailUiState.Ready): List<BookDetailMenuGroup
         }
     val edit =
         if (ready.canEditMetadata) {
-            listOf(BookDetailMenuItem.EditDetails, BookDetailMenuItem.MatchDetails, BookDetailMenuItem.EditChapters)
+            [BookDetailMenuItem.EditDetails, BookDetailMenuItem.MatchDetails, BookDetailMenuItem.EditChapters]
         } else {
-            emptyList()
+            []
         }
-    val admin = if (ready.isAdmin) listOf(BookDetailMenuItem.AddToCollection) else emptyList()
-    val delete = if (ready.isAdmin) listOf(BookDetailMenuItem.DeleteFromServer) else emptyList()
-    return listOf(
-        BookDetailMenuGroup(heading = null, items = listOf(BookDetailMenuItem.Share)),
+    val admin = if (ready.isAdmin) [BookDetailMenuItem.AddToCollection] else []
+    val delete = if (ready.isAdmin) [BookDetailMenuItem.DeleteFromServer] else []
+    return [
+        BookDetailMenuGroup(heading = null, items = [BookDetailMenuItem.Share]),
         BookDetailMenuGroup(BookDetailMenuHeading.Progress, progress),
         BookDetailMenuGroup(BookDetailMenuHeading.Edit, edit),
         BookDetailMenuGroup(BookDetailMenuHeading.Admin, admin),
         BookDetailMenuGroup(heading = null, items = delete, isDestructive = true),
-    ).filter { it.items.isNotEmpty() }
+    ].filter { it.items.isNotEmpty() }
 }

@@ -45,7 +45,7 @@ fun KeptOffBooksPage(
 ) {
     Div(attrs = { classes("hc") }) {
         Breadcrumb(
-            trail = listOf("Settings", "Account", "Hardcover", TITLE),
+            trail = ["Settings", "Account", "Hardcover", TITLE],
             onNavigate = { index -> if (index == HARDCOVER_CRUMB) onOpenHardcover() else onOpenSettings() },
         )
         PageHeader(title = TITLE)

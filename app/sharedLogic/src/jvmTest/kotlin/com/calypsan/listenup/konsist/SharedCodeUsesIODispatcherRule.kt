@@ -24,7 +24,7 @@ class SharedCodeUsesIODispatcherRule :
     FunSpec({
         test("shared source sets use IODispatcher, not a raw Dispatchers.IO") {
             val sharedSourceSetMarkers =
-                listOf("/commonMain/", "/appleMain/", "/iosMain/", "/nativeMain/", "/macosMain/")
+                ["/commonMain/", "/appleMain/", "/iosMain/", "/nativeMain/", "/macosMain/"]
 
             val sharedFiles =
                 productionScope()

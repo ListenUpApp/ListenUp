@@ -106,10 +106,10 @@ internal val NOT_LISTENING_PROGRESS_ALLOWLIST: Map<String, String> =
 /** The player's chapter progress: a different quantity, with its own rule (`presentation/player/PlayerProgress.kt`). */
 internal fun isPlayerCode(path: String): Boolean = PLAYER_DIRECTORIES.any { it in path }
 
-private val PLAYER_DIRECTORIES = listOf("/presentation/player/", "/playback/", "/nowplaying/", "/Features/Player/")
+private val PLAYER_DIRECTORIES = ["/presentation/player/", "/playback/", "/nowplaying/", "/Features/Player/"]
 
 private val HAND_ROLLED_PROGRESS =
-    listOf(
+    [
         // A position over a duration: `positionMs.toFloat() / book.duration`, `Float(positionMs) / Float(duration)`.
         """[pP]osition\w*(?:\.\w+\(\))?\)?\s*/\s*(?:\w+\()?[\w.]*[dD]uration""",
         // A duration minus a position: `book.duration - position.positionMs`, `totalDurationMs - currentPositionMs`.
@@ -122,7 +122,7 @@ private val HAND_ROLLED_PROGRESS =
         """(?:[pP]ercent|[pP]ct)\w*(?:\.coerceIn\([^)]*\))?\s*/\s*(?:100(?:\.0)?f?|PERCENT\w*)""",
         // The web bar's fallback rounding, outside the bar: `"${percentOf(fraction)}%"`.
         """\bpercentOf\(""",
-    ).map(::Regex)
+    ].map(::Regex)
 
 /** 1-based line of every hand-rolled book-progress computation in [text], ignoring comments. Distinct, in order. */
 internal fun handRolledProgressLines(text: String): List<Int> {
@@ -164,7 +164,7 @@ internal fun rawFinishedFlagLines(text: String): List<Int> =
         .filter { [_, line] -> RAW_FINISHED_FLAG.containsMatchIn(line) && "BookProgress.of(" !in line }
         .map { (index) -> index + 1 }
 
-private val CLIENT_KOTLIN_ROOTS = listOf("app/sharedLogic/src/", "app/sharedUI/src/", "app/webApp/src/")
+private val CLIENT_KOTLIN_ROOTS = ["app/sharedLogic/src/", "app/sharedUI/src/", "app/webApp/src/"]
 private const val SWIFT_ROOT = "app/iosApp/ListenUp"
 
 /** Every client production Kotlin and Swift file under [root], as (repo-relative path, text). */

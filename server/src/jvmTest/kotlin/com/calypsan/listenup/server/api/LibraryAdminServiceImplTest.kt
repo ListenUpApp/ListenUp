@@ -643,9 +643,9 @@ private fun fakeBundle(
                 ScanResult(
                     correlationId = "test",
                     rootPath = library.folders.firstOrNull()?.rootPath ?: "/tmp",
-                    books = emptyList(),
-                    changes = emptyList(),
-                    errors = emptyList(),
+                    books = [],
+                    changes = [],
+                    errors = [],
                     durationMs = 0,
                     filesWalked = 0,
                     filesSkipped = 0,
@@ -701,9 +701,9 @@ private fun recordingBundle(
                 ScanResult(
                     correlationId = "test",
                     rootPath = library.folders.firstOrNull()?.rootPath ?: "/tmp",
-                    books = emptyList(),
-                    changes = emptyList(),
-                    errors = emptyList(),
+                    books = [],
+                    changes = [],
+                    errors = [],
                     durationMs = 0,
                     filesWalked = 0,
                     filesSkipped = 0,
@@ -739,8 +739,8 @@ private fun analyzedFor(
             fileType = FileType.AUDIO,
         )
     return AnalyzedBook(
-        candidate = CandidateBook(rootRelPath = rootRelPath, isFile = false, files = listOf(file)),
+        candidate = CandidateBook(rootRelPath = rootRelPath, isFile = false, files = [file]),
         title = rootRelPath.substringAfterLast('/'),
-        tracks = listOf(TrackEntry(file = file)),
+        tracks = [TrackEntry(file = file)],
     )
 }

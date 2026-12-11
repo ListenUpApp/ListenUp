@@ -8,7 +8,7 @@ import io.kotest.matchers.string.shouldEndWith
 class ReadingOrderErrorTest :
     FunSpec({
         val all: List<ReadingOrderError> =
-            listOf(
+            [
                 ReadingOrderError.NotFound(),
                 ReadingOrderError.Forbidden(),
                 ReadingOrderError.InvalidName(),
@@ -16,7 +16,7 @@ class ReadingOrderErrorTest :
                 ReadingOrderError.BookOutsideSeries(),
                 ReadingOrderError.ChoiceUnavailable(),
                 ReadingOrderError.InvalidInput(),
-            )
+            ]
 
         test("every subtype round-trips as an AppError, is not retryable, and reads as a sentence") {
             all.forEach { error ->

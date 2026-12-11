@@ -96,7 +96,7 @@ class ActiveSessionPresenceTest :
                 runTest {
                     // liveSince = 0: this test is about the exclusion, not the staleness window.
                     val rows = repo.listCurrentlyListening(excludeUserId = "u2", liveSince = 0L)
-                    rows.map { it.userId } shouldContainExactlyInAnyOrder listOf("u1", "u3")
+                    rows.map { it.userId } shouldContainExactlyInAnyOrder ["u1", "u3"]
                 }
             }
         }
@@ -110,7 +110,7 @@ class ActiveSessionPresenceTest :
                 val repo = ActiveSessionRepository(db = sql, bus = ChangeBus())
                 runTest {
                     val rows = repo.listReadersForBook(bookId = "book-1", excludeUserId = "u2")
-                    rows.map { it.userId } shouldContainExactlyInAnyOrder listOf("u1", "u3")
+                    rows.map { it.userId } shouldContainExactlyInAnyOrder ["u1", "u3"]
                     rows.forEach { it.bookId shouldBe "book-1" }
                 }
             }
@@ -130,7 +130,7 @@ class ActiveSessionPresenceTest :
                         repo
                             .listCurrentlyListening(excludeUserId = "none", liveSince = 0L)
                             .map { it.userId to it.bookId }
-                    survivors shouldContainExactlyInAnyOrder listOf("u1" to "book-2", "u2" to "book-1")
+                    survivors shouldContainExactlyInAnyOrder ["u1" to "book-2", "u2" to "book-1"]
                 }
             }
         }

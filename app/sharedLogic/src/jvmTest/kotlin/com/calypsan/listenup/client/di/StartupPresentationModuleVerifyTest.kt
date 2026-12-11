@@ -26,12 +26,12 @@ class StartupPresentationModuleVerifyTest :
         test("startupPresentationModule wires up against its declared external dependencies") {
             startupPresentationModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         UserRepository::class,
                         RpcChannel::class,
                         AuthSession::class,
                         SyncRepository::class,
-                    ),
+                    ],
             )
         }
     })

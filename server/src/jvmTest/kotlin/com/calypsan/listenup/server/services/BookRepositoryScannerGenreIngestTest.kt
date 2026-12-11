@@ -49,7 +49,7 @@ class BookRepositoryScannerGenreIngestTest :
                             BookId("b1"),
                             LibraryId("test-library"),
                             FolderId("test-folder"),
-                            analyzedFixture(rootRelPath = "books/b1", genres = listOf("Fantasy")),
+                            analyzedFixture(rootRelPath = "books/b1", genres = ["Fantasy"]),
                         )
 
                     result.shouldBeInstanceOf<AppResult.Success<BookSyncPayload>>()
@@ -58,7 +58,7 @@ class BookRepositoryScannerGenreIngestTest :
                             .genresForBook("b1")
                             .executeAsList()
                             .map { it.id }
-                    bookGenreIds shouldContainExactly listOf(genreId)
+                    bookGenreIds shouldContainExactly [genreId]
                     sql.pendingBookGenresQueries
                         .bookIdsByRawString("Fantasy")
                         .executeAsList()
@@ -77,7 +77,7 @@ class BookRepositoryScannerGenreIngestTest :
                             BookId("b1"),
                             LibraryId("test-library"),
                             FolderId("test-folder"),
-                            analyzedFixture(rootRelPath = "books/b1", genres = listOf("Cyberpunk")),
+                            analyzedFixture(rootRelPath = "books/b1", genres = ["Cyberpunk"]),
                         )
 
                     result.shouldBeInstanceOf<AppResult.Success<BookSyncPayload>>()
@@ -86,7 +86,7 @@ class BookRepositoryScannerGenreIngestTest :
                             .genresForBook("b1")
                             .executeAsList()
                             .map { it.name }
-                    names shouldContainExactly listOf("Cyberpunk")
+                    names shouldContainExactly ["Cyberpunk"]
                     sql.pendingBookGenresQueries
                         .bookIdsByRawString("Cyberpunk")
                         .executeAsList()
@@ -113,7 +113,7 @@ class BookRepositoryScannerGenreIngestTest :
                             FolderId("test-folder"),
                             analyzedFixture(
                                 rootRelPath = "books/b1",
-                                genres = listOf("Fantasy", "Cyberpunk"),
+                                genres = ["Fantasy", "Cyberpunk"],
                             ),
                         )
 
@@ -123,7 +123,7 @@ class BookRepositoryScannerGenreIngestTest :
                             .genresForBook("b1")
                             .executeAsList()
                             .map { it.name }
-                    names shouldContainExactlyInAnyOrder listOf("Fantasy", "Cyberpunk")
+                    names shouldContainExactlyInAnyOrder ["Fantasy", "Cyberpunk"]
                     sql.pendingBookGenresQueries
                         .bookIdsByRawString("Cyberpunk")
                         .executeAsList()
@@ -155,26 +155,26 @@ class BookRepositoryScannerGenreIngestTest :
                         BookId("b1"),
                         LibraryId("test-library"),
                         FolderId("test-folder"),
-                        analyzedFixture(rootRelPath = "books/b1", genres = listOf("A", "B")),
+                        analyzedFixture(rootRelPath = "books/b1", genres = ["A", "B"]),
                     )
                     sql.bookGenresQueries
                         .genresForBook("b1")
                         .executeAsList()
                         .map { it.name } shouldContainExactlyInAnyOrder
-                        listOf("A", "B")
+                        ["A", "B"]
 
                     // Scan 2: ["C"] only — A and B should be wiped from the junction.
                     repo.upsertFromAnalyzed(
                         BookId("b1"),
                         LibraryId("test-library"),
                         FolderId("test-folder"),
-                        analyzedFixture(rootRelPath = "books/b1", genres = listOf("C")),
+                        analyzedFixture(rootRelPath = "books/b1", genres = ["C"]),
                     )
                     sql.bookGenresQueries
                         .genresForBook("b1")
                         .executeAsList()
                         .map { it.name } shouldContainExactly
-                        listOf("C")
+                        ["C"]
                 }
             }
         }
@@ -189,7 +189,7 @@ class BookRepositoryScannerGenreIngestTest :
                             BookId("b1"),
                             LibraryId("test-library"),
                             FolderId("test-folder"),
-                            analyzedFixture(rootRelPath = "books/b1", genres = listOf("Fantasy")),
+                            analyzedFixture(rootRelPath = "books/b1", genres = ["Fantasy"]),
                         )
                     first.shouldBeInstanceOf<AppResult.Success<BookSyncPayload>>()
 
@@ -199,13 +199,13 @@ class BookRepositoryScannerGenreIngestTest :
                             BookId("b1"),
                             LibraryId("test-library"),
                             FolderId("test-folder"),
-                            analyzedFixture(rootRelPath = "books/b1", genres = listOf("Fantasy", "Horror")),
+                            analyzedFixture(rootRelPath = "books/b1", genres = ["Fantasy", "Horror"]),
                         )
                     second.shouldBeInstanceOf<AppResult.Success<BookSyncPayload>>()
 
                     // The revision is the pull cursor: unchanged means no client can ever receive it.
                     (second.data.revision > first.data.revision) shouldBe true
-                    second.data.genres.map { it.name } shouldContainExactlyInAnyOrder listOf("Fantasy", "Horror")
+                    second.data.genres.map { it.name } shouldContainExactlyInAnyOrder ["Fantasy", "Horror"]
                 }
             }
         }
@@ -220,7 +220,7 @@ class BookRepositoryScannerGenreIngestTest :
                             BookId("b1"),
                             LibraryId("test-library"),
                             FolderId("test-folder"),
-                            analyzedFixture(rootRelPath = "books/b1", genres = listOf("Fantasy", "Horror")),
+                            analyzedFixture(rootRelPath = "books/b1", genres = ["Fantasy", "Horror"]),
                         )
                     first.shouldBeInstanceOf<AppResult.Success<BookSyncPayload>>()
 
@@ -229,7 +229,7 @@ class BookRepositoryScannerGenreIngestTest :
                             BookId("b1"),
                             LibraryId("test-library"),
                             FolderId("test-folder"),
-                            analyzedFixture(rootRelPath = "books/b1", genres = listOf("horror", "FANTASY")),
+                            analyzedFixture(rootRelPath = "books/b1", genres = ["horror", "FANTASY"]),
                         )
                     second.shouldBeInstanceOf<AppResult.Success<BookSyncPayload>>()
 
@@ -247,7 +247,7 @@ class BookRepositoryScannerGenreIngestTest :
                         BookId("b1"),
                         LibraryId("test-library"),
                         FolderId("test-folder"),
-                        analyzedFixture(rootRelPath = "books/b1", genres = listOf("Fantasy")),
+                        analyzedFixture(rootRelPath = "books/b1", genres = ["Fantasy"]),
                     )
                     // The listener curated the genres by hand: GENRES is now USER-tier.
                     repo.upsert(
@@ -261,10 +261,10 @@ class BookRepositoryScannerGenreIngestTest :
                         BookId("b1"),
                         LibraryId("test-library"),
                         FolderId("test-folder"),
-                        analyzedFixture(rootRelPath = "books/b1", genres = listOf("Horror")),
+                        analyzedFixture(rootRelPath = "books/b1", genres = ["Horror"]),
                     )
 
-                    repo.findById(BookId("b1"))!!.genres.map { it.name } shouldContainExactly listOf("Fantasy")
+                    repo.findById(BookId("b1"))!!.genres.map { it.name } shouldContainExactly ["Fantasy"]
                 }
             }
         }
@@ -284,7 +284,7 @@ class BookRepositoryScannerGenreIngestTest :
                         BookId("b1"),
                         LibraryId("test-library"),
                         FolderId("test-folder"),
-                        analyzedFixture(rootRelPath = "books/b1", genres = listOf("sci-fi")),
+                        analyzedFixture(rootRelPath = "books/b1", genres = ["sci-fi"]),
                     )
 
                     val bookGenreIds =
@@ -292,7 +292,7 @@ class BookRepositoryScannerGenreIngestTest :
                             .genresForBook("b1")
                             .executeAsList()
                             .map { it.id }
-                    bookGenreIds shouldContainExactly listOf(genreId)
+                    bookGenreIds shouldContainExactly [genreId]
                     sql.pendingBookGenresQueries
                         .bookIdsByRawString("sci-fi")
                         .executeAsList()
@@ -318,7 +318,7 @@ class BookRepositoryScannerGenreIngestTest :
                         FolderId("test-folder"),
                         analyzedFixture(
                             rootRelPath = "books/b1",
-                            genres = listOf("Fantasy", "fantasy", "FANTASY"),
+                            genres = ["Fantasy", "fantasy", "FANTASY"],
                         ),
                     )
 
@@ -327,7 +327,7 @@ class BookRepositoryScannerGenreIngestTest :
                             .genresForBook("b1")
                             .executeAsList()
                             .map { it.id }
-                    bookGenreIds shouldContainExactly listOf(genreId)
+                    bookGenreIds shouldContainExactly [genreId]
                 }
             }
         }
@@ -352,16 +352,16 @@ class BookRepositoryScannerGenreIngestTest :
                         FolderId("test-folder"),
                         analyzedFixture(
                             rootRelPath = "books/b1",
-                            genres = listOf("Fantasy", "Epic Fantasy"),
+                            genres = ["Fantasy", "Epic Fantasy"],
                         ),
                     )
 
                     val payload = repo.findById(BookId("b1"))!!
                     payload.genres shouldHaveSize 2
-                    payload.genres.map { it.id } shouldContainExactlyInAnyOrder listOf(gFantasy, gEpic)
-                    payload.genres.map { it.name } shouldContainExactlyInAnyOrder listOf("Fantasy", "Epic Fantasy")
+                    payload.genres.map { it.id } shouldContainExactlyInAnyOrder [gFantasy, gEpic]
+                    payload.genres.map { it.name } shouldContainExactlyInAnyOrder ["Fantasy", "Epic Fantasy"]
                     payload.genres.map { it.path } shouldContainExactlyInAnyOrder
-                        listOf("/fantasy", "/fantasy/epic")
+                        ["/fantasy", "/fantasy/epic"]
                 }
             }
         }
@@ -390,11 +390,11 @@ class BookRepositoryScannerGenreIngestTest :
                         BookId("b1"),
                         LibraryId("test-library"),
                         FolderId("test-folder"),
-                        analyzedFixture(rootRelPath = "books/b1", genres = listOf("Live", "Dead")),
+                        analyzedFixture(rootRelPath = "books/b1", genres = ["Live", "Dead"]),
                     )
 
                     val payload = repo.findById(BookId("b1"))!!
-                    payload.genres.map { it.id } shouldContainExactly listOf(gLive)
+                    payload.genres.map { it.id } shouldContainExactly [gLive]
                 }
             }
         }
@@ -452,7 +452,7 @@ private fun ListenUpDatabase.seedAlias(
 
 private fun analyzedFixture(
     rootRelPath: String,
-    genres: List<String> = emptyList(),
+    genres: List<String> = [],
 ): AnalyzedBook {
     val file =
         FileEntry(
@@ -469,10 +469,10 @@ private fun analyzedFixture(
             CandidateBook(
                 rootRelPath = rootRelPath,
                 isFile = false,
-                files = listOf(file),
+                files = [file],
             ),
         title = rootRelPath.substringAfterLast('/'),
-        tracks = listOf(TrackEntry(file = file)),
+        tracks = [TrackEntry(file = file)],
         genres = genres,
     )
 }

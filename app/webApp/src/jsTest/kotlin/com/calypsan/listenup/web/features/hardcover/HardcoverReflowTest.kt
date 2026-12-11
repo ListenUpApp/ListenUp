@@ -26,11 +26,11 @@ import io.kotest.matchers.shouldBe
 import org.jetbrains.compose.web.dom.Div
 
 private val LONG_TITLES =
-    listOf(
+    [
         HardcoverBookToMatch("b1", "The Gate of the Feral Gods", "Matt Dinniman", null, null),
         HardcoverBookToMatch("b2", "Living from a Place of Surrender", "Michael A. Singer", null, null),
         HardcoverBookToMatch("b3", "Educated", "Tara Westover", null, null),
-    )
+    ]
 
 private val CONNECTED =
     HardcoverSettingsUiState.Connected(
@@ -98,7 +98,7 @@ class HardcoverReflowTest :
                     }
                 }.also { if (zoomed) it.zoomTextTo200() }
 
-        listOf(DESKTOP to true, SMALL_PHONE to true, SMALL_PHONE to false).forEach { [width, zoomed] ->
+        [DESKTOP to true, SMALL_PHONE to true, SMALL_PHONE to false].forEach { [width, zoomed] ->
             val text = if (zoomed) "200% text" else "100% text"
 
             test("M-W4: at ${width}px and $text every Needs a match title reads as words, and nothing runs off") {
@@ -137,10 +137,10 @@ class HardcoverReflowTest :
                                 KeptOffBooksPage(
                                     state =
                                         KeptOffBooksUiState.Loaded(
-                                            listOf(
+                                            [
                                                 KeptOffBook("b1", "The Gate of the Feral Gods", "Matt Dinniman", null, null),
                                                 KeptOffBook("b2", "Educated", "Tara Westover", null, null),
-                                            ),
+                                            ],
                                         ),
                                     onSyncAgain = {},
                                     onOpenSettings = {},
@@ -164,7 +164,7 @@ class HardcoverReflowTest :
                                     BookHardcoverPanel(
                                         state =
                                             BookHardcoverUiState.Linked(
-                                                HardcoverMatchedBook(1L, "The Institute", listOf("Stephen King"), 2019, true, 2L),
+                                                HardcoverMatchedBook(1L, "The Institute", ["Stephen King"], 2019, true, 2L),
                                                 HardcoverBookSync.REMOVED_ON_HARDCOVER,
                                             ),
                                         onFindMatch = {},

@@ -66,24 +66,24 @@ private class PeopleAudnexus(
 
 private val WEIR = AudnexusAuthorProfile(asin = "B00G0WYW92", name = "Andy Weir", description = "Bio.", image = "https://a/weir.jpg")
 private val TAYLOR = AudnexusAuthorProfile(asin = "B00TAYLOR1", name = "Dennis E. Taylor")
-private val PHM = AudnexusBook(asin = "B08G9RZBTT", title = "Project Hail Mary", authors = listOf(AudnexusAuthor(WEIR.asin, WEIR.name)))
+private val PHM = AudnexusBook(asin = "B08G9RZBTT", title = "Project Hail Mary", authors = [AudnexusAuthor(WEIR.asin, WEIR.name)])
 
-private val ARTEMIS = AudnexusBook(asin = "B0ARTEMIS1", title = "Artemis", authors = listOf(AudnexusAuthor(WEIR.asin, WEIR.name)))
-private val MARTIAN = AudnexusBook(asin = "B0MARTIAN1", title = "The Martian", authors = listOf(AudnexusAuthor(WEIR.asin, WEIR.name)))
+private val ARTEMIS = AudnexusBook(asin = "B0ARTEMIS1", title = "Artemis", authors = [AudnexusAuthor(WEIR.asin, WEIR.name)])
+private val MARTIAN = AudnexusBook(asin = "B0MARTIAN1", title = "The Martian", authors = [AudnexusAuthor(WEIR.asin, WEIR.name)])
 private val ANTHOLOGY =
     AudnexusBook(
         asin = "B0ANTHOLOG",
         title = "Mission Critical",
-        authors = listOf(AudnexusAuthor(WEIR.asin, WEIR.name), AudnexusAuthor(TAYLOR.asin, TAYLOR.name)),
+        authors = [AudnexusAuthor(WEIR.asin, WEIR.name), AudnexusAuthor(TAYLOR.asin, TAYLOR.name)],
     )
 
 private fun weirBook(book: AudnexusBook) =
-    PersonLibraryBook(book.title, book.title, asin = book.asin, isbn = null, refs = emptyList(), roles = setOf(ContributorRole.AUTHOR))
+    PersonLibraryBook(book.title, book.title, asin = book.asin, isbn = null, refs = [], roles = setOf(ContributorRole.AUTHOR))
 
 private fun author(
     name: String = "Andy Weir",
-    keys: List<String> = emptyList(),
-    books: List<PersonLibraryBook> = emptyList(),
+    keys: List<String> = [],
+    books: List<PersonLibraryBook> = [],
 ) = PersonLookup(name, keys, books)
 
 private fun audnexusPeopleTest(
@@ -121,10 +121,10 @@ class AudnexusPeopleTest :
                         "Project Hail Mary",
                         asin = PHM.asin,
                         isbn = null,
-                        refs = emptyList(),
+                        refs = [],
                         roles = setOf(ContributorRole.TRANSLATOR),
                     )
-                val answer = provider.answer(author(name = "", books = listOf(book)))
+                val answer = provider.answer(author(name = "", books = [book]))
 
                 answer.steps shouldBe setOf(PersonStep.VIA_BOOKS)
                 answer.people.single().key shouldBe WEIR.asin
@@ -135,7 +135,7 @@ class AudnexusPeopleTest :
 
         test("the person's own ASIN is the current link") {
             audnexusPeopleTest(PeopleAudnexus(profiles = mapOf(WEIR.asin to WEIR))) { provider ->
-                val answer = provider.answer(author(name = "", keys = listOf(WEIR.asin)))
+                val answer = provider.answer(author(name = "", keys = [WEIR.asin]))
                 answer.steps shouldBe setOf(PersonStep.LINK)
                 answer.people.single().viaLink shouldBe true
             }
@@ -148,24 +148,24 @@ class AudnexusPeopleTest :
         }
 
         test("on a cold cache only two of your books are read from Audnexus, and they name the author") {
-            val api = PeopleAudnexus(books = listOf(PHM, ARTEMIS, MARTIAN).associateBy { it.asin }, profiles = mapOf(WEIR.asin to WEIR))
+            val api = PeopleAudnexus(books = [PHM, ARTEMIS, MARTIAN].associateBy { it.asin }, profiles = mapOf(WEIR.asin to WEIR))
             audnexusPeopleTest(api) { provider ->
-                val answer = provider.answer(author(books = listOf(PHM, ARTEMIS, MARTIAN).map(::weirBook)))
+                val answer = provider.answer(author(books = [PHM, ARTEMIS, MARTIAN].map(::weirBook)))
 
-                api.bookReads shouldBe listOf(PHM.asin, ARTEMIS.asin)
+                api.bookReads shouldBe [PHM.asin, ARTEMIS.asin]
                 answer.people.single().creditedBookIds shouldBe setOf(PHM.title, ARTEMIS.title)
             }
         }
 
         test("a book already in the cache counts without an Audnexus read") {
-            val api = PeopleAudnexus(books = listOf(PHM, ARTEMIS, MARTIAN).associateBy { it.asin }, profiles = mapOf(WEIR.asin to WEIR))
+            val api = PeopleAudnexus(books = [PHM, ARTEMIS, MARTIAN].associateBy { it.asin }, profiles = mapOf(WEIR.asin to WEIR))
             audnexusPeopleTest(api) { provider ->
                 provider.getBookCore(BookIdentity(asin = MARTIAN.asin, title = ""), MetadataLocale("us"))
                 api.bookReads.clear()
 
-                val answer = provider.answer(author(books = listOf(MARTIAN, PHM, ARTEMIS).map(::weirBook)))
+                val answer = provider.answer(author(books = [MARTIAN, PHM, ARTEMIS].map(::weirBook)))
 
-                api.bookReads shouldBe listOf(PHM.asin, ARTEMIS.asin)
+                api.bookReads shouldBe [PHM.asin, ARTEMIS.asin]
                 answer.people.single().creditedBookIds shouldBe setOf(MARTIAN.title, PHM.title, ARTEMIS.title)
             }
         }
@@ -173,9 +173,9 @@ class AudnexusPeopleTest :
         test("a co-author named unlike the person is listed without reading their profile") {
             val api = PeopleAudnexus(books = mapOf(ANTHOLOGY.asin to ANTHOLOGY), profiles = mapOf(WEIR.asin to WEIR, TAYLOR.asin to TAYLOR))
             audnexusPeopleTest(api) { provider ->
-                val answer = provider.answer(author(books = listOf(weirBook(ANTHOLOGY))))
+                val answer = provider.answer(author(books = [weirBook(ANTHOLOGY)]))
 
-                api.profileReads shouldBe listOf(WEIR.asin)
+                api.profileReads shouldBe [WEIR.asin]
                 val taylor = answer.people.single { it.key == TAYLOR.asin }
                 taylor.name shouldBe TAYLOR.name
                 taylor.creditedBookIds shouldBe setOf(ANTHOLOGY.title)

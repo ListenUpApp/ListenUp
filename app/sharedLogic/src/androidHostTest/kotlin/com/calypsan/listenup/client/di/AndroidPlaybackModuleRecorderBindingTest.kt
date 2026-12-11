@@ -49,7 +49,7 @@ class AndroidPlaybackModuleRecorderBindingTest :
                     mock { every { autoRewindEnabled } returns MutableStateFlow(false) }
                 }
             }
-        val koinRule = KoinTestRule(listOf(fixtureModule, androidPlaybackModule))
+        val koinRule = KoinTestRule([fixtureModule, androidPlaybackModule])
 
         beforeTest { koinRule.setUp() }
         afterTest { koinRule.tearDown() }

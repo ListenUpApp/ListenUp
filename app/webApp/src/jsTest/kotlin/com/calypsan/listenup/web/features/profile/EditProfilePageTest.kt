@@ -179,14 +179,14 @@ class EditProfilePageTest :
                 )
 
             // A distinct value per field, so a setter wired to the wrong input cannot read as right.
-            listOf(
+            [
                 "pedit-first-name" to "one",
                 "pedit-last-name" to "two",
                 "pedit-tagline" to "three",
                 "pedit-current-password" to "four",
                 "pedit-new-password" to "five",
                 "pedit-confirm-password" to "six",
-            ).forEach { [id, typed] ->
+            ].forEach { [id, typed] ->
                 val field = input(host, id)
                 field.value = typed
                 field.dispatchEvent(Event("input", EventInit(bubbles = true)))
@@ -344,7 +344,7 @@ class EditProfilePageTest :
 
             pickFile(host.querySelector("#pedit-photo-input") as HTMLInputElement, pngFile("me.png"))
             val stage = awaitEditorReady(host)
-            picked shouldBe emptyList()
+            picked shouldBe []
             stage.dispatchEvent(KeyboardEvent("keydown", KeyboardEventInit(key = "ArrowUp", bubbles = true)))
             awaitFrame()
             buttonLabelled("Done").shouldNotBeNull().click()

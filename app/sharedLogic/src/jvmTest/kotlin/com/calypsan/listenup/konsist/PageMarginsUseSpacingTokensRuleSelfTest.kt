@@ -18,7 +18,7 @@ class PageMarginsUseSpacingTokensRuleSelfTest :
                 |    end = 24.dp,
                 |)
                 """.trimMargin()
-            rawPageMarginLines(source) shouldBe listOf(1, 2, 3, 4, 5)
+            rawPageMarginLines(source) shouldBe [1, 2, 3, 4, 5]
         }
 
         test("tokens, other values and asymmetric insets are not reported") {
@@ -32,7 +32,7 @@ class PageMarginsUseSpacingTokensRuleSelfTest :
                 |Modifier.padding(16.dp).size(24.dp)
                 """.trimMargin()
             // Line 6's padding(16.dp) is all-sides, so it IS a finding; its size(24.dp) is geometry.
-            rawPageMarginLines(source) shouldBe listOf(6)
+            rawPageMarginLines(source) shouldBe [6]
         }
 
         test("a margin quoted in a comment is not reported") {
@@ -42,7 +42,7 @@ class PageMarginsUseSpacingTokensRuleSelfTest :
                 |/* padding(horizontal = 16.dp) */
                 |Modifier.padding(Spacing.xl)
                 """.trimMargin()
-            rawPageMarginLines(source) shouldBe emptyList()
+            rawPageMarginLines(source) shouldBe []
         }
 
         test("a quote character literal does not hide the code after it") {
@@ -51,7 +51,7 @@ class PageMarginsUseSpacingTokensRuleSelfTest :
                 |val quote = '"'
                 |Modifier.padding(24.dp)
                 """.trimMargin()
-            rawPageMarginLines(source) shouldBe listOf(2)
+            rawPageMarginLines(source) shouldBe [2]
         }
 
         test("a call nested inside another keeps its own line") {
@@ -61,6 +61,6 @@ class PageMarginsUseSpacingTokensRuleSelfTest :
                 |    modifier = Modifier.fillMaxSize().padding(innerPadding).padding(horizontal = 24.dp),
                 |)
                 """.trimMargin()
-            rawPageMarginLines(source) shouldBe listOf(2)
+            rawPageMarginLines(source) shouldBe [2]
         }
     })

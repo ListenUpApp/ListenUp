@@ -64,7 +64,7 @@ class SeriesEditDelegateTest :
                 val fixture = Fixture()
                 everySuspend { fixture.seriesRepository.searchSeries(any(), any()) } returns
                     SeriesSearchResponse(
-                        series = listOf(SeriesSearchResult(id = "series-1", name = "Cosmere", bookCount = 3)),
+                        series = [SeriesSearchResult(id = "series-1", name = "Cosmere", bookCount = 3)],
                         isOfflineResult = true,
                         tookMs = 1L,
                     )
@@ -76,7 +76,7 @@ class SeriesEditDelegateTest :
 
                 verifySuspend { fixture.seriesRepository.searchSeries("cos", limit = 10) }
                 fixture.state.value.seriesSearchResults
-                    .map { it.id } shouldContainExactly listOf("series-1")
+                    .map { it.id } shouldContainExactly ["series-1"]
             }
         }
     })

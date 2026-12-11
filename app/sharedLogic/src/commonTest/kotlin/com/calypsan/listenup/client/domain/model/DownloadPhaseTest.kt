@@ -44,11 +44,11 @@ class DownloadPhaseTest :
             downloadPhaseOf(inProgress(downloading = 0), wifiBlocked = true) shouldBe DownloadPhase.WaitingForWifi
         }
 
-        listOf(
+        [
             DownloadPauseReason.NETWORK_LOST,
             DownloadPauseReason.INTERRUPTED,
             DownloadPauseReason.SIGN_IN_REQUIRED,
-        ).forEach { reason ->
+        ].forEach { reason ->
             test("a stop the platform resumes ($reason) waits to resume, or for Wi-Fi while Wi-Fi-only holds it") {
                 downloadPhaseOf(paused(reason), wifiBlocked = false) shouldBe DownloadPhase.WaitingToResume
                 downloadPhaseOf(paused(reason), wifiBlocked = true) shouldBe DownloadPhase.WaitingForWifi

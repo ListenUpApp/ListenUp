@@ -47,7 +47,7 @@ class ChapterTimeDialogTest {
         composeRule.onNode(hasSetTextAction()).performTextReplacement("1:02:03.456")
         composeRule.onNodeWithText("Save").performClick()
 
-        assert(applied == listOf(3_723_456L)) { "expected 1:02:03.456 as 3723456 ms, got $applied" }
+        assert(applied == [3_723_456L]) { "expected 1:02:03.456 as 3723456 ms, got $applied" }
     }
 
     @Test

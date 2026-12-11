@@ -22,6 +22,6 @@ class SourceFilesAreTextRule :
                 why = "Kotlin files across every source set of every module — the surface git must treat as text",
             )
 
-            sources.filter { containsNulByte(it.bytes) }.map { it.relativePath } shouldBe emptyList()
+            sources.filter { containsNulByte(it.bytes) }.map { it.relativePath } shouldBe []
         }
     })

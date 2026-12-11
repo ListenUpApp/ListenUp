@@ -118,7 +118,7 @@ private class FakeAdminUserService : AdminUserService {
         return AppResult.Success(Unit)
     }
 
-    override suspend fun listPasswordResetRequests(): AppResult<List<PasswordResetRequest>> = AppResult.Success(emptyList())
+    override suspend fun listPasswordResetRequests(): AppResult<List<PasswordResetRequest>> = AppResult.Success([])
 
     override suspend fun decidePasswordReset(
         requestId: String,
@@ -218,7 +218,7 @@ class AdminRepositoryImplUserTest :
             val result = repo.deleteUser("u3")
 
             (result is AppResult.Success) shouldBe true
-            service.deletedIds shouldBe listOf("u3")
+            service.deletedIds shouldBe ["u3"]
         }
 
         test("updateUser sends only the role and the flags it is given") {
@@ -329,7 +329,7 @@ class AdminRepositoryImplUserTest :
 
             val result = repo.listPasswordResetRequests()
 
-            result shouldBe AppResult.Success(emptyList())
+            result shouldBe AppResult.Success([])
         }
 
         test("decidePasswordReset(approved=true) forwards the approval and surfaces the minted code") {

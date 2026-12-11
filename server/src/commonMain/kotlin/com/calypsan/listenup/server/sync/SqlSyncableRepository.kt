@@ -594,7 +594,7 @@ abstract class SqlSyncableRepository<T : Any, ID : Any>(
                     extraWhere != null -> {
                         accessDriver().selectIdRevAccessFiltered(
                             table = rootTableName,
-                            predicate = SqlFragment(sql = "revision > ?", args = listOf(cursor)),
+                            predicate = SqlFragment(sql = "revision > ?", args = [cursor]),
                             extraWhere = extraWhere,
                             ascendingByRevision = true,
                             limit = limit,
@@ -664,7 +664,7 @@ abstract class SqlSyncableRepository<T : Any, ID : Any>(
         matchValues: List<String>,
         extraWhere: SqlFragment?,
     ): Page<T> {
-        if (matchValues.isEmpty()) return Page(items = emptyList(), nextCursor = null, hasMore = false)
+        if (matchValues.isEmpty()) return Page(items = [], nextCursor = null, hasMore = false)
         // No driver → an ungated domain (no per-user access filter). Serve a GLOBAL ungated domain
         // (the curation domains) by id directly — every row is visible to every authenticated caller,
         // which is what the DRIFT-1 dead-letter heal re-fetches. A userScoped domain must NOT be
@@ -674,7 +674,7 @@ abstract class SqlSyncableRepository<T : Any, ID : Any>(
         val accessFilterDriver =
             driver ?: run {
                 if (matchColumn != "id" || userScoped) {
-                    return Page(items = emptyList(), nextCursor = null, hasMore = false)
+                    return Page(items = [], nextCursor = null, hasMore = false)
                 }
                 return suspendTransaction(db) {
                     Page(
@@ -735,7 +735,7 @@ abstract class SqlSyncableRepository<T : Any, ID : Any>(
                     extraWhere != null -> {
                         accessDriver().selectIdRevAccessFiltered(
                             table = rootTableName,
-                            predicate = SqlFragment(sql = "revision <= ?", args = listOf(cursor)),
+                            predicate = SqlFragment(sql = "revision <= ?", args = [cursor]),
                             extraWhere = extraWhere,
                             ascendingByRevision = false,
                             limit = null,

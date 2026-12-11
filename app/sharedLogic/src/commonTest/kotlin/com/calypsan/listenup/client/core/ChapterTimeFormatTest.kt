@@ -85,7 +85,7 @@ class ChapterTimeFormatTest :
         }
 
         test("anything that is not a time is refused rather than guessed at") {
-            listOf("", "abc", "1:2:3:4", "1:60", "1:05:60", "-0:05", "1.2.3", "12:", ":30", "0:05.1234")
+            ["", "abc", "1:2:3:4", "1:60", "1:05:60", "-0:05", "1.2.3", "12:", ":30", "0:05.1234"]
                 .forEach { typed -> withClue("'$typed'") { ChapterTimeFormat.parsePrecise(typed) shouldBe null } }
         }
 

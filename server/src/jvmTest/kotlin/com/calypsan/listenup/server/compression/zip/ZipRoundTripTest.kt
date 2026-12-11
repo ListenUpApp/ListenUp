@@ -35,13 +35,13 @@ class ZipRoundTripTest :
     FunSpec({
         test("ours to ours round-trips a varied entry set (STORED + DEFLATE, nested, empty)") {
             val entries =
-                listOf(
+                [
                     Triple("manifest.json", ZipMethod.STORED, """{"v":1,"n":"x"}""".encodeToByteArray()),
                     Triple("listenup.db", ZipMethod.DEFLATE, ByteArray(250_000) { (it % 9).toByte() }),
                     Triple("covers/a/1.jpg", ZipMethod.DEFLATE, ByteArray(3333) { (it * 7).toByte() }),
                     Triple("covers/b/2.png", ZipMethod.STORED, ByteArray(1500) { (it * 3).toByte() }),
                     Triple("empty.bin", ZipMethod.DEFLATE, ByteArray(0)),
-                )
+                ]
             val p = temp(writeOurs(entries), "varied")
             try {
                 ZipReader(p).use { zr ->

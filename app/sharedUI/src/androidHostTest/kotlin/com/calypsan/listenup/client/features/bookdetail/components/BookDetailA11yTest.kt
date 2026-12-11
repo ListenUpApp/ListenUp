@@ -78,7 +78,7 @@ class BookDetailA11yTest {
         composeRule.setContent {
             WithAvatarDependencies {
                 BookReadersContent(
-                    readers = listOf(reader),
+                    readers = [reader],
                     readingCount = 0,
                     totalCount = 1,
                     isCard = false,
@@ -95,7 +95,7 @@ class BookDetailA11yTest {
         composeRule.setContent {
             MaterialTheme {
                 DetailsSection(
-                    rows = listOf(BookDetailRow.Publisher("Tor"), BookDetailRow.Released(2022)),
+                    rows = [BookDetailRow.Publisher("Tor"), BookDetailRow.Released(2022)],
                     onAllCredits = {},
                     onFilesAndAudio = {},
                     onMaps = {},
@@ -131,7 +131,7 @@ class BookDetailA11yTest {
 
     @Test
     fun `a matched book's title is a heading`() {
-        val match = HardcoverMatchedBook(1L, "The Two Towers", listOf("J.R.R. Tolkien"), 1954, chosenByYou = false)
+        val match = HardcoverMatchedBook(1L, "The Two Towers", ["J.R.R. Tolkien"], 1954, chosenByYou = false)
         composeRule.setContent {
             MaterialTheme {
                 BookHardcoverContent(
@@ -152,7 +152,7 @@ class BookDetailA11yTest {
         val row = composeRule.onNode(hasClickAction() and hasText("Ada")).fetchSemanticsNode()
         row.config[SemanticsActions.OnClick].label shouldBe "View profile"
         // The avatar no longer repeats the name, and the date and the label are one phrase.
-        row.config.getOrElse(SemanticsProperties.ContentDescription) { emptyList() } shouldBe listOf("Read May 2016 on Hardcover")
+        row.config.getOrElse(SemanticsProperties.ContentDescription) { [] } shouldBe ["Read May 2016 on Hardcover"]
     }
 
     private companion object {

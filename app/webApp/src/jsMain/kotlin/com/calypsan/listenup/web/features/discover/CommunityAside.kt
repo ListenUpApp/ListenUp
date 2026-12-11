@@ -494,12 +494,12 @@ internal const val LEADERBOARD_SECTION_ID = "leaderboard"
 
 /** The periods, one word each, the same on every platform. */
 private val PERIOD_OPTIONS: List<ChipOption<LeaderboardPeriod>> =
-    listOf(
+    [
         ChipOption(LeaderboardPeriod.Week, "Week"),
         ChipOption(LeaderboardPeriod.Month, "Month"),
         ChipOption(LeaderboardPeriod.Year, "Year"),
         ChipOption(LeaderboardPeriod.AllTime, "All time"),
-    )
+    ]
 
 private val CATEGORY_OPTIONS = LeaderboardCategory.entries.map { ChipOption(it, categoryLabel(it)) }
 

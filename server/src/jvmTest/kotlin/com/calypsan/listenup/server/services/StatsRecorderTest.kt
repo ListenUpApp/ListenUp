@@ -97,7 +97,7 @@ class StatsRecorderTest :
                         ),
                     )
 
-                    bookReadsRepo.finishesForUserBook("u1", "book-1") shouldBe listOf(nowMs)
+                    bookReadsRepo.finishesForUserBook("u1", "book-1") shouldBe [nowMs]
                     userStatsRepo.getForUser("u1")?.booksFinished shouldBe 1
                     val finished =
                         activityRepo.page(before = null, limit = 10).filter { it.type == ActivityType.FINISHED_BOOK }

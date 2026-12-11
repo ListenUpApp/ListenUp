@@ -168,7 +168,7 @@ class ConnectionCoordinator internal constructor(
     suspend fun reevaluate() {
         val local = serverConfig.getServerUrl()?.value
         if (local != null) {
-            if (instanceRepository.findReachableUrl(listOf(local)) == local) {
+            if (instanceRepository.findReachableUrl([local]) == local) {
                 serverConfig.setActiveUrl(ServerUrl(local))
                 return
             }
@@ -192,7 +192,7 @@ class ConnectionCoordinator internal constructor(
             val connectedId = serverConfig.getConnectedServerId() ?: return@withLock null
             val newLocal = findConnectedLocalUrl(connectedId) ?: return@withLock null
             serverConfig.updateLocalUrl(ServerUrl(newLocal))
-            if (instanceRepository.findReachableUrl(listOf(newLocal)) == newLocal) newLocal else null
+            if (instanceRepository.findReachableUrl([newLocal]) == newLocal) newLocal else null
         }
 
     /**

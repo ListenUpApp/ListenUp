@@ -51,7 +51,7 @@ class NotificationsPageTest :
             }
 
         test("a row says what happened, in words") {
-            val host = page(NotificationsUiState.Data(listOf(notification())))
+            val host = page(NotificationsUiState.Data([notification()]))
 
             (host.querySelector(".ntf-t") as HTMLElement).textContent shouldBe "Registration waiting"
             (host.querySelector(".ntf-b") as HTMLElement).textContent.orEmpty() shouldContain "waiting for approval"
@@ -60,36 +60,36 @@ class NotificationsPageTest :
         // An older web client against a newer server. Dropping the row would leave the badge
         // counting something the page refuses to show.
         test("a type this build does not know still renders, generically") {
-            val host = page(NotificationsUiState.Data(listOf(notification(event = null))))
+            val host = page(NotificationsUiState.Data([notification(event = null)]))
 
             (host.querySelector(".ntf-t") as HTMLElement).textContent shouldBe "Notification"
             (host.querySelector(".ntf-b") as HTMLElement).textContent.orEmpty() shouldContain "Update ListenUp"
         }
 
         test("the row carries when it arrived, relative to now") {
-            val host = page(NotificationsUiState.Data(listOf(notification(createdAt = NOW_MS - ONE_HOUR_MS))))
+            val host = page(NotificationsUiState.Data([notification(createdAt = NOW_MS - ONE_HOUR_MS)]))
 
             (host.querySelector(".ntf-when") as HTMLElement).textContent shouldBe "1 hour ago"
         }
 
         // Weight and a dot, never colour alone.
         test("unread is marked in more than one way, and read is not") {
-            val unread = page(NotificationsUiState.Data(listOf(notification(readAt = null))))
-            val read = page(NotificationsUiState.Data(listOf(notification(readAt = NOW_MS))))
+            val unread = page(NotificationsUiState.Data([notification(readAt = null)]))
+            val read = page(NotificationsUiState.Data([notification(readAt = NOW_MS)]))
 
             (unread.querySelector(".ntf-row") as HTMLElement).classList.contains("unread") shouldBe true
             (read.querySelector(".ntf-row") as HTMLElement).classList.contains("unread") shouldBe false
         }
 
         test("an unread row says so to a screen reader, not only to an eye") {
-            val host = page(NotificationsUiState.Data(listOf(notification(readAt = null))))
+            val host = page(NotificationsUiState.Data([notification(readAt = null)]))
 
             (host.querySelector(".ntf-row") as HTMLElement).getAttribute("aria-label").orEmpty() shouldContain "unread"
         }
 
         // The dot's space is kept when read so the column does not reflow as rows are opened.
         test("a read row keeps the dot's space") {
-            val host = page(NotificationsUiState.Data(listOf(notification(readAt = NOW_MS))))
+            val host = page(NotificationsUiState.Data([notification(readAt = NOW_MS)]))
 
             host.querySelector(".ntf-dot").shouldNotBeNull()
         }
@@ -98,7 +98,7 @@ class NotificationsPageTest :
             val opened = mutableListOf<String>()
             val host =
                 page(
-                    NotificationsUiState.Data(listOf(notification(id = "n1"), notification(id = "n2"))),
+                    NotificationsUiState.Data([notification(id = "n1"), notification(id = "n2")]),
                     onOpen = { opened += it.id },
                 )
 
@@ -106,17 +106,17 @@ class NotificationsPageTest :
             (rows.item(1) as HTMLElement).tagName shouldBe "BUTTON"
             (rows.item(1) as HTMLElement).click()
 
-            opened shouldBe listOf("n2")
+            opened shouldBe ["n2"]
         }
 
         test("rows render in the order the state gave them") {
             val host =
                 page(
                     NotificationsUiState.Data(
-                        listOf(
+                        [
                             notification(id = "n1", event = NotificationEvent.RegistrationApproval(userId = "u1")),
                             notification(id = "n2", event = NotificationEvent.RegistrationDecision(userId = "u2", approved = true)),
-                        ),
+                        ],
                     ),
                 )
 

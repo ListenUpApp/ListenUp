@@ -66,7 +66,7 @@ internal fun LazyListScope.personGroups(
     results.partialFailure?.let { partial ->
         item(key = "partial", contentType = "partial") { PartialBanner(partial, onRetrySources) }
     }
-    listOf("strong" to results.strong, "maybe" to results.maybe)
+    ["strong" to results.strong, "maybe" to results.maybe]
         .filter { it.second.isNotEmpty() }
         .forEach { [key, people] ->
             item(key = key, contentType = "person-group") {

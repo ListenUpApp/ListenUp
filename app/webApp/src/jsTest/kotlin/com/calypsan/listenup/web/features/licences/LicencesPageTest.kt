@@ -35,9 +35,9 @@ class LicencesPageTest :
             val root =
                 licencesPage(
                     ready(
-                        library("io.ktor:ktor-client-core", "Ktor", licences = listOf("Apache-2.0")),
-                        library("npm:hls.js", "hls.js", licences = listOf("Apache-2.0")),
-                        library("npm:ws", "ws", licences = listOf("MIT")),
+                        library("io.ktor:ktor-client-core", "Ktor", licences = ["Apache-2.0"]),
+                        library("npm:hls.js", "hls.js", licences = ["Apache-2.0"]),
+                        library("npm:ws", "ws", licences = ["MIT"]),
                     ),
                 )
 
@@ -54,7 +54,7 @@ class LicencesPageTest :
                     ),
                 )
 
-            root.querySelectorAll(".lic-ver").asList().map { it.textContent } shouldContainExactly listOf("v3.5.0")
+            root.querySelectorAll(".lic-ver").asList().map { it.textContent } shouldContainExactly ["v3.5.0"]
         }
 
         test("search narrows by project name") {
@@ -66,7 +66,7 @@ class LicencesPageTest :
             typeSearch(root, "hls")
             awaitFrame()
 
-            root.querySelectorAll(".lic-name").asList().map { it.textContent } shouldContainExactly listOf("hls.js")
+            root.querySelectorAll(".lic-name").asList().map { it.textContent } shouldContainExactly ["hls.js"]
         }
 
         // A reader checking "what is under GPL here?" is asking about the family, not a project.
@@ -74,15 +74,15 @@ class LicencesPageTest :
             val root =
                 licencesPage(
                     ready(
-                        library("io.ktor:ktor-client-core", "Ktor", licences = listOf("Apache-2.0")),
-                        library("npm:ws", "ws", licences = listOf("MIT")),
+                        library("io.ktor:ktor-client-core", "Ktor", licences = ["Apache-2.0"]),
+                        library("npm:ws", "ws", licences = ["MIT"]),
                     ),
                 )
 
             typeSearch(root, "MIT")
             awaitFrame()
 
-            root.querySelectorAll(".lic-name").asList().map { it.textContent } shouldContainExactly listOf("ws")
+            root.querySelectorAll(".lic-name").asList().map { it.textContent } shouldContainExactly ["ws"]
         }
 
         test("a search that matches nothing says so rather than showing an empty frame") {
@@ -155,7 +155,7 @@ private fun library(
     name: String,
     version: String? = "1.0.0",
     website: String? = null,
-    licences: List<String> = listOf("Apache-2.0"),
+    licences: List<String> = ["Apache-2.0"],
 ) = LicencedLibrary(
     uniqueId = uniqueId,
     name = name,

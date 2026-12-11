@@ -22,7 +22,7 @@ data class Contributor(
     val website: String? = null,
     val birthDate: String? = null, // ISO 8601 date (e.g., "1947-09-21")
     val deathDate: String? = null, // ISO 8601 date (e.g., "2024-01-15")
-    val aliases: List<String> = emptyList(),
+    val aliases: List<String> = [],
     /** Alternate sort key for the contributor (e.g., "King, Stephen"). */
     val sortName: String? = null,
     /** Audible ASIN for this contributor, set when metadata has been applied. */

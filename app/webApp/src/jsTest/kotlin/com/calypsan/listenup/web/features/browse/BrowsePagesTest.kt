@@ -30,7 +30,7 @@ private const val HOUR = 60 * MINUTE
 internal fun facetReady(
     kind: FacetKind = FacetKind.Tag,
     facetName: String = "Grimdark",
-    books: List<BookListItem> = listOf(contractBook("b1", "The Blade Itself")),
+    books: List<BookListItem> = [contractBook("b1", "The Blade Itself")],
     bookCount: Int = books.size,
     totalDurationMs: Long = 12 * HOUR,
 ) = BrowseFacetUiState.Ready(
@@ -45,12 +45,12 @@ internal fun genreReady(
     name: String = "Grimdark",
     blurb: String? = null,
     hue: String = "#5B3A8A",
-    breadcrumb: List<GenreCrumb> = emptyList(),
-    subGenres: List<SubGenre> = emptyList(),
+    breadcrumb: List<GenreCrumb> = [],
+    subGenres: List<SubGenre> = [],
     includeSubGenres: Boolean = false,
     bookCount: Int = 1,
     totalDurationMs: Long = 9 * HOUR,
-    books: List<BookListItem> = listOf(contractBook("b1", "The Blade Itself")),
+    books: List<BookListItem> = [contractBook("b1", "The Blade Itself")],
 ) = GenreDestinationUiState.Ready(
     identity = GenreIdentity(name = name, slug = name.lowercase(), blurb = blurb, icon = FacetIcon.FANTASY, hue = hue),
     breadcrumb = breadcrumb,
@@ -120,7 +120,7 @@ class BrowsePagesTest :
             text(host, ".page-eyebrow") shouldBe "Tag"
             text(host, ".page-t") shouldBe "Grimdark"
             host.querySelectorAll(".brw-stat").asList().map { (it as HTMLElement).textContent?.trim() } shouldContainExactly
-                listOf("3 books", "41h of audio")
+                ["3 books", "41h of audio"]
         }
 
         test("a mood is labelled as a mood, not as a tag") {
@@ -137,7 +137,7 @@ class BrowsePagesTest :
             // disagree with every other client.
             val host =
                 facetPage(
-                    facetReady(books = listOf(contractBook("b1", "One"), contractBook("b2", "Two")), bookCount = 412),
+                    facetReady(books = [contractBook("b1", "One"), contractBook("b2", "Two")], bookCount = 412),
                 )
 
             text(host, ".brw-stat") shouldBe "412 books"
@@ -149,7 +149,7 @@ class BrowsePagesTest :
             val host = facetPage(facetReady(totalDurationMs = 25 * MINUTE))
 
             host.querySelectorAll(".brw-stat").asList().map { (it as HTMLElement).textContent?.trim() } shouldContainExactly
-                listOf("1 book", "25m of audio")
+                ["1 book", "25m of audio"]
         }
 
         test("one book is a book, not 1 books") {
@@ -159,7 +159,7 @@ class BrowsePagesTest :
         }
 
         test("a facet with no books says so instead of leaving a hero over nothing") {
-            val host = facetPage(facetReady(books = emptyList(), bookCount = 0))
+            val host = facetPage(facetReady(books = [], bookCount = 0))
 
             text(host, ".empty-line") shouldBe "No books here yet."
             host.querySelector(".lib-grid").shouldBeNull()
@@ -167,12 +167,12 @@ class BrowsePagesTest :
 
         test("opening a book from a facet reports which one") {
             val opened = mutableListOf<String>()
-            val host = facetPage(facetReady(books = listOf(contractBook("b7", "Best Served Cold"))), onOpenBook = { opened += it })
+            val host = facetPage(facetReady(books = [contractBook("b7", "Best Served Cold")]), onOpenBook = { opened += it })
 
             (host.querySelector(".lib-card") as HTMLElement).click()
             awaitFrame()
 
-            opened shouldContainExactly listOf("b7")
+            opened shouldContainExactly ["b7"]
         }
 
         test("a link to a tag that is gone is a way out, not a wedge") {
@@ -207,7 +207,7 @@ class BrowsePagesTest :
                 genrePage(
                     genreReady(
                         name = "Grimdark",
-                        breadcrumb = listOf(GenreCrumb(GenreId("g-fantasy"), "Fantasy")),
+                        breadcrumb = [GenreCrumb(GenreId("g-fantasy"), "Fantasy")],
                     ),
                     onOpenGenre = { opened += it },
                 )
@@ -223,14 +223,14 @@ class BrowsePagesTest :
                 .click()
             awaitFrame()
 
-            opened shouldContainExactly listOf("g-fantasy")
+            opened shouldContainExactly ["g-fantasy"]
         }
 
         test("the sub-genre toggle says what it is to both the eye and a screen reader") {
             // ⛔ Both, not either. `aria-pressed` alone is an invisible state; the `on` class alone
             // is a state assistive tech cannot read. The series-edit picker shipped with exactly
             // half of this.
-            val host = genrePage(genreReady(subGenres = listOf(SubGenre(GenreId("g1"), "Heroic", 4)), includeSubGenres = true))
+            val host = genrePage(genreReady(subGenres = [SubGenre(GenreId("g1"), "Heroic", 4)], includeSubGenres = true))
 
             val toggle = button(host, "Include sub-genres").shouldNotBeNull()
             toggle.getAttribute("aria-pressed") shouldBe "true"
@@ -241,7 +241,7 @@ class BrowsePagesTest :
             var toggled = 0
             val host =
                 genrePage(
-                    genreReady(subGenres = listOf(SubGenre(GenreId("g1"), "Heroic", 4))),
+                    genreReady(subGenres = [SubGenre(GenreId("g1"), "Heroic", 4)]),
                     onToggleSubGenres = { toggled++ },
                 )
 
@@ -259,7 +259,7 @@ class BrowsePagesTest :
             val opened = mutableListOf<String>()
             val host =
                 genrePage(
-                    genreReady(subGenres = listOf(SubGenre(GenreId("g-heroic"), "Heroic", 12))),
+                    genreReady(subGenres = [SubGenre(GenreId("g-heroic"), "Heroic", 12)]),
                     onOpenGenre = { opened += it },
                 )
 
@@ -267,11 +267,11 @@ class BrowsePagesTest :
             buttons(host).first { it.classList.contains("brw-sub") }.click()
             awaitFrame()
 
-            opened shouldContainExactly listOf("g-heroic")
+            opened shouldContainExactly ["g-heroic"]
         }
 
         test("a genre with no children shows no sub-genre row at all") {
-            val host = genrePage(genreReady(subGenres = emptyList()))
+            val host = genrePage(genreReady(subGenres = []))
 
             host.querySelector(".brw-subs").shouldBeNull()
             button(host, "Include sub-genres").shouldBeNull()
@@ -299,7 +299,7 @@ class BrowsePagesTest :
         }
 
         test("a genre with no books in scope says so rather than showing a bare hero") {
-            val host = genrePage(genreReady(books = emptyList(), bookCount = 0))
+            val host = genrePage(genreReady(books = [], bookCount = 0))
 
             text(host, ".empty-line") shouldBe "No books here yet."
         }

@@ -12,18 +12,18 @@ import org.robolectric.RobolectricTestRunner
 class WakeModeTest {
     @Test
     fun `downloaded files keep only the CPU awake`() {
-        wakeModeFor(listOf(Uri.parse("file:///data/a.m4b"), Uri.parse("content://x/b"))) shouldBe C.WAKE_MODE_LOCAL
+        wakeModeFor([Uri.parse("file:///data/a.m4b"), Uri.parse("content://x/b")]) shouldBe C.WAKE_MODE_LOCAL
     }
 
     @Test
     fun `a streamed file keeps Wi-Fi awake too`() {
-        wakeModeFor(listOf(Uri.parse("file:///data/a.m4b"), Uri.parse("https://server/audio/1"))) shouldBe
+        wakeModeFor([Uri.parse("file:///data/a.m4b"), Uri.parse("https://server/audio/1")]) shouldBe
             C.WAKE_MODE_NETWORK
-        wakeModeFor(listOf(Uri.parse("HTTP://server/audio/1"))) shouldBe C.WAKE_MODE_NETWORK
+        wakeModeFor([Uri.parse("HTTP://server/audio/1")]) shouldBe C.WAKE_MODE_NETWORK
     }
 
     @Test
     fun `an empty playlist needs only the CPU`() {
-        wakeModeFor(emptyList()) shouldBe C.WAKE_MODE_LOCAL
+        wakeModeFor([]) shouldBe C.WAKE_MODE_LOCAL
     }
 }

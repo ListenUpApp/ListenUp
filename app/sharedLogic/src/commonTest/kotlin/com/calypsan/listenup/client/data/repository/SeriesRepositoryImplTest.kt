@@ -137,10 +137,10 @@ class SeriesRepositoryImplTest :
         fun makeBookWithContributors(book: BookEntity): BookWithContributors =
             BookWithContributors(
                 book = book,
-                contributors = emptyList(),
-                contributorRoles = emptyList(),
-                series = emptyList(),
-                seriesSequences = emptyList(),
+                contributors = [],
+                contributorRoles = [],
+                series = [],
+                seriesSequences = [],
             )
 
         // ========== observeAll Tests ==========
@@ -149,7 +149,7 @@ class SeriesRepositoryImplTest :
             runTest {
                 // Given
                 val dao = createMockDao()
-                every { dao.observeAll() } returns flowOf(emptyList())
+                every { dao.observeAll() } returns flowOf([])
                 val repository = createRepository(dao)
 
                 // When
@@ -164,7 +164,7 @@ class SeriesRepositoryImplTest :
             runTest {
                 // Given
                 val entities =
-                    listOf(
+                    [
                         createTestSeriesEntity(
                             id = "series-1",
                             name = "The Stormlight Archive",
@@ -175,7 +175,7 @@ class SeriesRepositoryImplTest :
                             name = "Mistborn",
                             description = "Fantasy trilogy",
                         ),
-                    )
+                    ]
                 val dao = createMockDao()
                 every { dao.observeAll() } returns flowOf(entities)
                 val repository = createRepository(dao)
@@ -198,11 +198,11 @@ class SeriesRepositoryImplTest :
             runTest {
                 // Given - entities ordered by name
                 val entities =
-                    listOf(
+                    [
                         createTestSeriesEntity(id = "s1", name = "Alpha Series"),
                         createTestSeriesEntity(id = "s2", name = "Beta Series"),
                         createTestSeriesEntity(id = "s3", name = "Gamma Series"),
-                    )
+                    ]
                 val dao = createMockDao()
                 every { dao.observeAll() } returns flowOf(entities)
                 val repository = createRepository(dao)
@@ -221,7 +221,7 @@ class SeriesRepositoryImplTest :
             runTest {
                 // Given
                 val dao = createMockDao()
-                every { dao.observeAll() } returns flowOf(emptyList())
+                every { dao.observeAll() } returns flowOf([])
                 val repository = createRepository(dao)
 
                 // When
@@ -524,7 +524,7 @@ class SeriesRepositoryImplTest :
             runTest {
                 // Given
                 val dao = createMockDao()
-                everySuspend { dao.getBookIdsForSeries("series-1") } returns emptyList()
+                everySuspend { dao.getBookIdsForSeries("series-1") } returns []
                 val repository = createRepository(dao)
 
                 // When
@@ -538,7 +538,7 @@ class SeriesRepositoryImplTest :
         test("getBookIdsForSeries returns book IDs for series") {
             runTest {
                 // Given
-                val bookIds = listOf("book-1", "book-2", "book-3")
+                val bookIds = ["book-1", "book-2", "book-3"]
                 val dao = createMockDao()
                 everySuspend { dao.getBookIdsForSeries("series-1") } returns bookIds
                 val repository = createRepository(dao)
@@ -558,7 +558,7 @@ class SeriesRepositoryImplTest :
             runTest {
                 // Given
                 val dao = createMockDao()
-                everySuspend { dao.getBookIdsForSeries("specific-series-id") } returns emptyList()
+                everySuspend { dao.getBookIdsForSeries("specific-series-id") } returns []
                 val repository = createRepository(dao)
 
                 // When
@@ -575,7 +575,7 @@ class SeriesRepositoryImplTest :
             runTest {
                 // Given
                 val dao = createMockDao()
-                every { dao.observeBookIdsForSeries("series-1") } returns flowOf(emptyList())
+                every { dao.observeBookIdsForSeries("series-1") } returns flowOf([])
                 val repository = createRepository(dao)
 
                 // When
@@ -589,7 +589,7 @@ class SeriesRepositoryImplTest :
         test("observeBookIdsForSeries returns book IDs for series") {
             runTest {
                 // Given
-                val bookIds = listOf("book-a", "book-b")
+                val bookIds = ["book-a", "book-b"]
                 val dao = createMockDao()
                 every { dao.observeBookIdsForSeries("series-1") } returns flowOf(bookIds)
                 val repository = createRepository(dao)
@@ -608,7 +608,7 @@ class SeriesRepositoryImplTest :
             runTest {
                 // Given
                 val dao = createMockDao()
-                every { dao.observeBookIdsForSeries("target-series") } returns flowOf(emptyList())
+                every { dao.observeBookIdsForSeries("target-series") } returns flowOf([])
                 val repository = createRepository(dao)
 
                 // When
@@ -725,7 +725,7 @@ class SeriesRepositoryImplTest :
                         description = "",
                     )
                 val dao = createMockDao()
-                every { dao.observeAll() } returns flowOf(listOf(entity))
+                every { dao.observeAll() } returns flowOf([entity])
                 val repository = createRepository(dao)
 
                 // When
@@ -763,7 +763,7 @@ class SeriesRepositoryImplTest :
             runTest {
                 // Given
                 val dao = createMockDao()
-                everySuspend { dao.getBookIdsForSeries("single-book-series") } returns listOf("only-book")
+                everySuspend { dao.getBookIdsForSeries("single-book-series") } returns ["only-book"]
                 val repository = createRepository(dao)
 
                 // When
@@ -781,8 +781,8 @@ class SeriesRepositoryImplTest :
             runTest {
                 val seriesDao = createMockDao()
                 val bookDao = mock<BookDao>(MockMode.autoUnit)
-                every { seriesDao.observeAllWithBooks() } returns flowOf(emptyList())
-                every { bookDao.observeAllWithContributors() } returns flowOf(emptyList())
+                every { seriesDao.observeAllWithBooks() } returns flowOf([])
+                every { bookDao.observeAllWithContributors() } returns flowOf([])
                 val repository = createRepositoryWithBookDao(seriesDao, bookDao)
 
                 val result = repository.observeRootSeriesWithBooks().first()
@@ -799,19 +799,19 @@ class SeriesRepositoryImplTest :
                 val seriesRelation =
                     SeriesWithBooksRelation(
                         series = seriesEntity,
-                        books = listOf(book1, book2),
+                        books = [book1, book2],
                         bookSequences =
-                            listOf(
+                            [
                                 BookSeriesCrossRef(BookId("book-1"), SeriesId("series-1"), 1.0),
                                 BookSeriesCrossRef(BookId("book-2"), SeriesId("series-1"), 2.0),
-                            ),
+                            ],
                     )
 
                 val seriesDao = createMockDao()
                 val bookDao = mock<BookDao>(MockMode.autoUnit)
-                every { seriesDao.observeAllWithBooks() } returns flowOf(listOf(seriesRelation))
+                every { seriesDao.observeAllWithBooks() } returns flowOf([seriesRelation])
                 every { bookDao.observeAllWithContributors() } returns
-                    flowOf(listOf(makeBookWithContributors(book1), makeBookWithContributors(book2)))
+                    flowOf([makeBookWithContributors(book1), makeBookWithContributors(book2)])
                 val repository = createRepositoryWithBookDao(seriesDao, bookDao)
 
                 val result = repository.observeRootSeriesWithBooks().first()
@@ -835,16 +835,16 @@ class SeriesRepositoryImplTest :
                 val seriesRelation =
                     SeriesWithBooksRelation(
                         series = seriesEntity,
-                        books = listOf(book1, orphanBook),
-                        bookSequences = emptyList(),
+                        books = [book1, orphanBook],
+                        bookSequences = [],
                     )
 
                 val seriesDao = createMockDao()
                 val bookDao = mock<BookDao>(MockMode.autoUnit)
-                every { seriesDao.observeAllWithBooks() } returns flowOf(listOf(seriesRelation))
+                every { seriesDao.observeAllWithBooks() } returns flowOf([seriesRelation])
                 // Only book-1 is in bookDao's flow; book-orphan is missing.
                 every { bookDao.observeAllWithContributors() } returns
-                    flowOf(listOf(makeBookWithContributors(book1)))
+                    flowOf([makeBookWithContributors(book1)])
                 val repository = createRepositoryWithBookDao(seriesDao, bookDao)
 
                 val result = repository.observeRootSeriesWithBooks().first()
@@ -867,18 +867,18 @@ class SeriesRepositoryImplTest :
                 val bookDao = mock<BookDao>(MockMode.autoUnit)
                 every { seriesDao.observeAllWithBooks() } returns
                     flowOf(
-                        listOf(
-                            SeriesWithBooksRelation(series = heldSeries, books = listOf(heldBook), bookSequences = emptyList()),
-                            SeriesWithBooksRelation(series = visibleSeries, books = listOf(visibleBook), bookSequences = emptyList()),
-                        ),
+                        [
+                            SeriesWithBooksRelation(series = heldSeries, books = [heldBook], bookSequences = []),
+                            SeriesWithBooksRelation(series = visibleSeries, books = [visibleBook], bookSequences = []),
+                        ],
                     )
                 every { bookDao.observeAllWithContributors() } returns
-                    flowOf(listOf(makeBookWithContributors(visibleBook)))
+                    flowOf([makeBookWithContributors(visibleBook)])
                 val repository = createRepositoryWithBookDao(seriesDao, bookDao)
 
                 val result = repository.observeRootSeriesWithBooks().first()
 
-                result.map { it.series.id.value } shouldBe listOf("series-visible")
+                result.map { it.series.id.value } shouldBe ["series-visible"]
             }
         }
 
@@ -911,22 +911,22 @@ class SeriesRepositoryImplTest :
                 val bookDao = mock<BookDao>(MockMode.autoUnit)
                 every { seriesDao.observeAllWithBooks() } returns
                     flowOf(
-                        listOf(
+                        [
                             rel(cosmere, warbreaker),
                             rel(dune, duneBook),
                             rel(era1, finalEmpire),
                             rel(mistborn, finalEmpire),
                             rel(stormlight, wayOfKings),
-                        ),
+                        ],
                     )
                 every { bookDao.observeAllWithContributors() } returns
-                    flowOf(listOf(finalEmpire, wayOfKings, warbreaker, duneBook).map { makeBookWithContributors(it) })
+                    flowOf([finalEmpire, wayOfKings, warbreaker, duneBook].map { makeBookWithContributors(it) })
                 val repository = createRepositoryWithBookDao(seriesDao, bookDao)
 
                 val result = repository.observeRootSeriesWithBooks().first()
 
-                result.map { it.series.id.value } shouldBe listOf("cosmere", "dune")
-                result[0].books.map { it.id.value } shouldBe listOf("final-empire", "way-of-kings", "warbreaker")
+                result.map { it.series.id.value } shouldBe ["cosmere", "dune"]
+                result[0].books.map { it.id.value } shouldBe ["final-empire", "way-of-kings", "warbreaker"]
                 result[0].subSeriesCount shouldBe 2
                 result[1].subSeriesCount shouldBe 0
             }
@@ -939,7 +939,7 @@ class SeriesRepositoryImplTest :
                 val seriesDao = createMockDao()
                 val bookDao = mock<BookDao>(MockMode.autoUnit)
                 every { seriesDao.observeByIdWithBooks("missing") } returns flowOf(null)
-                every { bookDao.observeBySeriesIdWithContributors("missing") } returns flowOf(emptyList())
+                every { bookDao.observeBySeriesIdWithContributors("missing") } returns flowOf([])
                 val repository = createRepositoryWithBookDao(seriesDao, bookDao)
 
                 val result = repository.observeSeriesWithBooks("missing").first()
@@ -956,19 +956,19 @@ class SeriesRepositoryImplTest :
                 val seriesRelation =
                     SeriesWithBooksRelation(
                         series = seriesEntity,
-                        books = listOf(book1, book2),
+                        books = [book1, book2],
                         bookSequences =
-                            listOf(
+                            [
                                 BookSeriesCrossRef(BookId("book-1"), SeriesId("series-1"), 1.0),
                                 BookSeriesCrossRef(BookId("book-2"), SeriesId("series-1"), 2.0),
-                            ),
+                            ],
                     )
 
                 val seriesDao = createMockDao()
                 val bookDao = mock<BookDao>(MockMode.autoUnit)
                 every { seriesDao.observeByIdWithBooks("series-1") } returns flowOf(seriesRelation)
                 every { bookDao.observeBySeriesIdWithContributors("series-1") } returns
-                    flowOf(listOf(makeBookWithContributors(book1), makeBookWithContributors(book2)))
+                    flowOf([makeBookWithContributors(book1), makeBookWithContributors(book2)])
                 val repository = createRepositoryWithBookDao(seriesDao, bookDao)
 
                 val result = repository.observeSeriesWithBooks("series-1").first()
@@ -991,17 +991,17 @@ class SeriesRepositoryImplTest :
                 val bookDao = mock<BookDao>(MockMode.autoUnit)
                 every { seriesDao.observeAll() } returns
                     flowOf(
-                        listOf(
+                        [
                             createTestSeriesEntity(id = "cosmere", name = "Cosmere"),
                             createTestSeriesEntity(id = "mistborn", name = "Mistborn")
                                 .copy(parentId = "cosmere", parentPosition = 0),
-                        ),
+                        ],
                     )
                 val repository = createRepositoryWithBookDao(seriesDao, bookDao)
 
                 val lineage = repository.observeSeriesLineage("mistborn").first()
 
-                lineage.ancestors.map { it.id.value } shouldBe listOf("cosmere")
+                lineage.ancestors.map { it.id.value } shouldBe ["cosmere"]
                 lineage.children.shouldBeEmpty()
                 lineage.subtreeBooks.shouldBeEmpty()
                 verify(VerifyMode.not) { bookDao.observeBySeriesIdsWithContributors(any()) }
@@ -1025,33 +1025,33 @@ class SeriesRepositoryImplTest :
                     sequence: Double?,
                 ): BookWithContributors =
                     makeBookWithContributors(makeBookEntity(bookId, bookId)).copy(
-                        series = listOf(series),
-                        seriesSequences = listOf(BookSeriesCrossRef(BookId(bookId), series.id, sequence)),
+                        series = [series],
+                        seriesSequences = [BookSeriesCrossRef(BookId(bookId), series.id, sequence)],
                     )
 
                 val seriesDao = createMockDao()
                 val bookDao = mock<BookDao>(MockMode.autoUnit)
-                every { seriesDao.observeAll() } returns flowOf(listOf(cosmere, mistborn, orphan, stormlight))
+                every { seriesDao.observeAll() } returns flowOf([cosmere, mistborn, orphan, stormlight])
                 every { bookDao.observeBySeriesIdsWithContributors(any()) } returns
                     flowOf(
-                        listOf(
+                        [
                             member("warbreaker", cosmere, null),
                             member("way-of-kings", stormlight, 1.0),
                             member("well", mistborn, 2.0),
                             member("final-empire", mistborn, 1.0),
-                        ),
+                        ],
                     )
                 val repository = createRepositoryWithBookDao(seriesDao, bookDao)
 
                 val lineage = repository.observeSeriesLineage("cosmere").first()
 
                 lineage.ancestors.shouldBeEmpty()
-                lineage.children.map { it.series.id.value } shouldBe listOf("mistborn", "stormlight")
-                lineage.children[0].bookIds shouldBe listOf("final-empire", "well")
+                lineage.children.map { it.series.id.value } shouldBe ["mistborn", "stormlight"]
+                lineage.children[0].bookIds shouldBe ["final-empire", "well"]
                 lineage.subtreeBooks.map { it.id.value } shouldBe
-                    listOf("final-empire", "well", "way-of-kings", "warbreaker")
+                    ["final-empire", "well", "way-of-kings", "warbreaker"]
                 verify {
-                    bookDao.observeBySeriesIdsWithContributors(listOf("cosmere", "mistborn", "stormlight"))
+                    bookDao.observeBySeriesIdsWithContributors(["cosmere", "mistborn", "stormlight"])
                 }
                 repository
                     .observeSeriesLineage("orphan")
@@ -1173,12 +1173,12 @@ class SeriesRepositoryImplTest :
             runTest {
                 val searchDao = mock<SearchDao>(MockMode.autoUnit)
                 everySuspend { searchDao.searchSeries(any(), any()) } returns
-                    listOf(createTestSeriesEntity(id = "series-1", name = "Abcdef"))
+                    [createTestSeriesEntity(id = "series-1", name = "Abcdef")]
                 val networkMonitor = mock<NetworkMonitor>()
                 every { networkMonitor.isOnline() } returns false
                 val seriesDao = createMockDao()
-                everySuspend { seriesDao.getAll() } returns emptyList()
-                everySuspend { seriesDao.getVisibleMemberships() } returns emptyList()
+                everySuspend { seriesDao.getAll() } returns []
+                everySuspend { seriesDao.getVisibleMemberships() } returns []
                 val repository =
                     SeriesRepositoryImpl(
                         seriesDao = seriesDao,
@@ -1193,7 +1193,7 @@ class SeriesRepositoryImplTest :
                 val atFloor = "a".repeat(MIN_SEARCH_QUERY_LENGTH)
                 val result = repository.searchSeries(atFloor, limit = 10)
 
-                result.series.map { it.id } shouldBe listOf("series-1")
+                result.series.map { it.id } shouldBe ["series-1"]
                 verifySuspend { searchDao.searchSeries(any(), any()) }
             }
         }
@@ -1202,16 +1202,16 @@ class SeriesRepositoryImplTest :
             runTest {
                 val era1 = createTestSeriesEntity(id = "era1", name = "Mistborn Era 1").copy(parentId = "mistborn")
                 val searchDao = mock<SearchDao>(MockMode.autoUnit)
-                everySuspend { searchDao.searchSeries(any(), any()) } returns listOf(era1)
+                everySuspend { searchDao.searchSeries(any(), any()) } returns [era1]
                 val seriesDao = createMockDao()
                 everySuspend { seriesDao.getAll() } returns
-                    listOf(
+                    [
                         createTestSeriesEntity(id = "cosmere", name = "Cosmere"),
                         createTestSeriesEntity(id = "mistborn", name = "Mistborn").copy(parentId = "cosmere"),
                         era1,
-                    )
+                    ]
                 everySuspend { seriesDao.getVisibleMemberships() } returns
-                    listOf(SeriesMembershipRow("era1", "b1"), SeriesMembershipRow("era1", "b2"))
+                    [SeriesMembershipRow("era1", "b1"), SeriesMembershipRow("era1", "b2")]
                 val repository =
                     SeriesRepositoryImpl(
                         seriesDao = seriesDao,
@@ -1225,7 +1225,7 @@ class SeriesRepositoryImplTest :
 
                 val match = repository.searchSeries("mistborn", limit = 10).series.single()
 
-                match.parentPath shouldBe listOf("Cosmere", "Mistborn")
+                match.parentPath shouldBe ["Cosmere", "Mistborn"]
                 match.bookCount shouldBe 2
             }
         }

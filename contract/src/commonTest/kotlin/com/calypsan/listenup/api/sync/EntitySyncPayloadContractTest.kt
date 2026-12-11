@@ -53,7 +53,7 @@ class EntitySyncPayloadContractTest :
                         homeBookId = null,
                     ),
                 )
-            listOf(upsert, EntityMutation.Delete).forEach { mutation ->
+            [upsert, EntityMutation.Delete].forEach { mutation ->
                 contractJson.decodeFromString<EntityMutation>(
                     contractJson.encodeToString(EntityMutation.serializer(), mutation),
                 ) shouldBe mutation

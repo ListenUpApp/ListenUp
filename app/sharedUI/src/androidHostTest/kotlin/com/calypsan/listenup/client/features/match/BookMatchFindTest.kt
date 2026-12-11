@@ -135,7 +135,7 @@ class BookMatchFindTest {
 
     @Test
     fun `not found in a store offers at most two other stores and a title search`() {
-        val suggestions = listOf(MetadataLocale(region = "uk"), MetadataLocale(region = "ca"), MetadataLocale(region = "au"))
+        val suggestions = [MetadataLocale(region = "uk"), MetadataLocale(region = "ca"), MetadataLocale(region = "au")]
         setFind(failed(FindFailure.NotFoundInStore(ATLAS, MetadataLocale(region = "us"), suggestions)))
 
         val uk = MetadataLocale(region = "uk").displayName
@@ -144,7 +144,7 @@ class BookMatchFindTest {
         composeRule.onAllNodes(hasText("Try ", substring = true)).fetchSemanticsNodes().size shouldBe 2
         composeRule.onNodeWithText("Search by title").performClick()
 
-        actions.calls shouldBe listOf("chooseStore:uk", "searchByTitle")
+        actions.calls shouldBe ["chooseStore:uk", "searchByTitle"]
     }
 
     @Test

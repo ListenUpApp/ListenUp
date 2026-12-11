@@ -67,7 +67,7 @@ class ShelfBooksDomainTest :
                 val row = db.shelfBookDao().findById("server-echoed-id")
                 row shouldNotBe null
                 row!!.revision shouldBe 1L
-                db.shelfBookDao().digestRows(Long.MAX_VALUE).map { it.id } shouldBe listOf("server-echoed-id")
+                db.shelfBookDao().digestRows(Long.MAX_VALUE).map { it.id } shouldBe ["server-echoed-id"]
             }
         }
 

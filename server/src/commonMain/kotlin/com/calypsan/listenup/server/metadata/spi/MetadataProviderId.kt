@@ -39,14 +39,14 @@ value class MetadataProviderId(
         val HARDCOVER = MetadataProviderId("hardcover")
 
         /** Every built-in id the router recognizes from config tokens. */
-        val known: List<MetadataProviderId> = listOf(AUDIBLE, ITUNES, AUDNEXUS, HARDCOVER)
+        val known: List<MetadataProviderId> = [AUDIBLE, ITUNES, AUDNEXUS, HARDCOVER]
 
         /**
          * Providers that fill gaps rather than identify books. The coordinator never treats one as having
          * found a book (its fields join a match another catalog made), unions its genres with the
          * primary's, and always labels a field it supplied — even where it is that field's primary.
          */
-        val gapFillers: Set<MetadataProviderId> = setOf(HARDCOVER)
+        val gapFillers: Set<MetadataProviderId> = [HARDCOVER]
 
         /**
          * The prefix that marks an operator-declared custom provider id — the token

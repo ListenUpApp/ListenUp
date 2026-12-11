@@ -69,7 +69,7 @@ class SyncFrameApplierTest :
 
         test("applies a contributor frame into Room through the registered handler") {
             withApplier { applier, db ->
-                applier.apply(listOf(contributorFrame("c1", "Brandon Sanderson", revision = 3)))
+                applier.apply([contributorFrame("c1", "Brandon Sanderson", revision = 3)])
 
                 val row = db.contributorDao().getById("c1")
                 row.shouldNotBeNull()
@@ -82,8 +82,8 @@ class SyncFrameApplierTest :
             withApplier { applier, db ->
                 val frame = contributorFrame("c1", "Brandon Sanderson", revision = 3)
 
-                applier.apply(listOf(frame))
-                applier.apply(listOf(frame)) // the later firehose echo for the same revision
+                applier.apply([frame])
+                applier.apply([frame]) // the later firehose echo for the same revision
 
                 val rows = db.contributorDao().digestRows(Long.MAX_VALUE).filter { it.id == "c1" }
                 rows.size shouldBe 1
@@ -94,7 +94,7 @@ class SyncFrameApplierTest :
         test("a frame for an unregistered domain is a graceful no-op") {
             withApplier { applier, _ ->
                 // No 'series' handler registered here — must not throw, must not affect other state.
-                applier.apply(listOf(SyncFrame(domain = "series", revision = 1L, json = "{}")))
+                applier.apply([SyncFrame(domain = "series", revision = 1L, json = "{}")])
             }
         }
     })

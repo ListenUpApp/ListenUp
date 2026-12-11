@@ -129,7 +129,7 @@ class SegmentCacheTest :
             val cache = SegmentCache(dir)
             val first = cache.runDir("b1", "f1", startSegment = 5, run = 1)
             val second = cache.runDir("b1", "f1", startSegment = 5, run = 2)
-            listOf(first to 16, second to 24).forEach { [run, size] ->
+            [first to 16, second to 24].forEach { [run, size] ->
                 cache.prepareRun("b1", "f1", run)
                 Path(run, "seg00005.aac").writeBytes(ByteArray(size))
                 cache.runListPath(run).writeText("seg00005.aac\n")

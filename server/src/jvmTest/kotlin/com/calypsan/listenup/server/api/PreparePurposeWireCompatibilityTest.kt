@@ -53,7 +53,7 @@ class PreparePurposeWireCompatibilityTest :
                 service
                     .prepare(BookId("b1"), purpose = PreparePurpose.Download)
                     .shouldBeInstanceOf<AppResult.Success<PreparedPlayback>>()
-                received shouldBe listOf(PreparePurpose.Download)
+                received shouldBe [PreparePurpose.Download]
             }
         }
 
@@ -70,7 +70,7 @@ class PreparePurposeWireCompatibilityTest :
                 stripped shouldBe 1
                 // kRPC does not apply the interface default server-side: the server sees null, which
                 // is why the parameter is nullable and the server reads null as a stream.
-                received shouldBe listOf(null)
+                received shouldBe [null]
             }
         }
 
@@ -79,7 +79,7 @@ class PreparePurposeWireCompatibilityTest :
                 service
                     .prepare(BookId("b1"))
                     .shouldBeInstanceOf<AppResult.Success<PreparedPlayback>>()
-                received shouldBe listOf(PreparePurpose.Stream)
+                received shouldBe [PreparePurpose.Stream]
             }
         }
     })
@@ -198,7 +198,7 @@ private class RecordingPrepare(
     ): AppResult<PreparedPlayback> {
         received += purpose
         return AppResult.Success(
-            PreparedPlayback(bookId = bookId.value, audioFiles = emptyList(), resumePosition = null),
+            PreparedPlayback(bookId = bookId.value, audioFiles = [], resumePosition = null),
         )
     }
 

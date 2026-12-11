@@ -225,13 +225,13 @@ internal class FixtureRepository(
             ): List<IdRev> =
                 driver.queryIdRev(
                     "SELECT id, revision FROM fixture_idAsString_test WHERE revision > ? ORDER BY revision ASC LIMIT ?",
-                    listOf(cursor, limit),
+                    [cursor, limit],
                 )
 
             override fun selectIdRevAtMost(cursor: Long): List<IdRev> =
                 driver.queryIdRev(
                     "SELECT id, revision FROM fixture_idAsString_test WHERE revision <= ?",
-                    listOf(cursor),
+                    [cursor],
                 )
         }
 

@@ -72,7 +72,7 @@ private fun SeriesPathLine(
     val own = SeriesCrumb(path.seriesId, path.sequence?.let { "${path.seriesName} #$it" } ?: path.seriesName)
     val visible: List<SeriesCrumb?> =
         if (folds) {
-            listOf(path.ancestors.first(), null, path.ancestors.last(), own)
+            [path.ancestors.first(), null, path.ancestors.last(), own]
         } else {
             path.ancestors + own
         }

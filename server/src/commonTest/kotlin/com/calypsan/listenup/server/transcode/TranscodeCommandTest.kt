@@ -69,7 +69,7 @@ class TranscodeCommandTest :
             val direct = commandsFor(codec = "aac", profile = "lc")!!.single()
             val viaFdk = commandsFor(codec = "aac", profile = "xhe")!![2]
 
-            for (stage in listOf(direct, viaFdk)) {
+            for (stage in [direct, viaFdk]) {
                 stage.shouldContainInOrder("-segment_time", "10.007800")
                 stage.shouldContainInOrder("-segment_start_number", "7")
                 stage.shouldContainInOrder("-segment_list", RUN_LIST)

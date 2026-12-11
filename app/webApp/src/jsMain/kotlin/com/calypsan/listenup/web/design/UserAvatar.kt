@@ -76,7 +76,7 @@ fun UserAvatar(
                 src = avatarUrl(userId),
                 alt = "",
                 frame = frame,
-                classes = listOf("uav-frame"),
+                classes = ["uav-frame"],
                 onError = { failed = true },
             )
         }

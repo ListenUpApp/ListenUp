@@ -53,12 +53,12 @@ internal val COLLECTION_ID_MATCH_DOMAINS = setOf(COLLECTION_BOOKS_DOMAIN)
 // Splices into `id IN (...)` to yield no rows — hides the library_folders domain from
 // non-admins on catch-up/digest. `1 = 0` is a constant predicate, no interpolated input.
 internal val LIBRARY_FOLDERS_HIDDEN =
-    SqlFragment(sql = "SELECT id FROM library_folders WHERE 1 = 0", args = emptyList())
+    SqlFragment(sql = "SELECT id FROM library_folders WHERE 1 = 0", args = [])
 
 // Splices into `id IN (...)` to yield no rows — hides the admin_user_roster domain from
 // non-admins on catch-up/digest. `1 = 0` is a constant predicate, no interpolated input.
 internal val ADMIN_USER_ROSTER_HIDDEN =
-    SqlFragment(sql = "SELECT id FROM admin_user_roster WHERE 1 = 0", args = emptyList())
+    SqlFragment(sql = "SELECT id FROM admin_user_roster WHERE 1 = 0", args = [])
 
 /**
  * How a wire domain's sync catch-up/digest is access-filtered — declared **data**, not control

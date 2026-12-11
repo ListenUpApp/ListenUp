@@ -78,12 +78,12 @@ class AuthRepositoryImplTest :
                         current = false,
                     )
                 everySuspend { authed.listSessions() } returns
-                    AppResult.Success(listOf(summary1, summary2))
+                    AppResult.Success([summary1, summary2])
 
                 val result = repository(authed).listSessions()
 
                 result.shouldBeInstanceOf<AppResult.Success<List<SessionSummary>>>()
-                result.data shouldBe listOf(summary1, summary2)
+                result.data shouldBe [summary1, summary2]
                 verifySuspend { authed.listSessions() }
             }
         }
@@ -211,7 +211,7 @@ class AuthRepositoryImplTest :
             runTest {
                 val clock = kotlin.time.TestTimeSource()
                 val [repo, _, presented] =
-                    refreshRig(backgroundScope, listOf(AppResult.Success(rotated("rt-1"))), timeSource = clock)
+                    refreshRig(backgroundScope, [AppResult.Success(rotated("rt-1"))], timeSource = clock)
 
                 val first = repo.refreshAccessToken()
                 clock += kotlin.time.Duration.parse("1s")
@@ -226,7 +226,7 @@ class AuthRepositoryImplTest :
             runTest {
                 val clock = kotlin.time.TestTimeSource()
                 val [repo, _, presented] =
-                    refreshRig(backgroundScope, listOf(AppResult.Success(rotated("rt-1"))), timeSource = clock)
+                    refreshRig(backgroundScope, [AppResult.Success(rotated("rt-1"))], timeSource = clock)
 
                 repo.refreshAccessToken()
                 clock += kotlin.time.Duration.parse("30s")
@@ -240,7 +240,7 @@ class AuthRepositoryImplTest :
             runTest {
                 var epoch = 7L
                 val [repo, _, presented] =
-                    refreshRig(backgroundScope, listOf(AppResult.Success(rotated("rt-1"))), epoch = { epoch })
+                    refreshRig(backgroundScope, [AppResult.Success(rotated("rt-1"))], epoch = { epoch })
 
                 repo.refreshAccessToken()
                 epoch = 8L
@@ -259,7 +259,7 @@ class AuthRepositoryImplTest :
                 val [repo, _, presented] =
                     refreshRig(
                         backgroundScope,
-                        listOf(AppResult.Success(rotated("rt-1"))),
+                        [AppResult.Success(rotated("rt-1"))],
                         storedToken = { stored },
                     )
 
@@ -267,7 +267,7 @@ class AuthRepositoryImplTest :
                 stored = RefreshToken("rt-from-somewhere-else")
                 repo.refreshAccessToken()
 
-                presented shouldBe listOf(RefreshToken("rt-0"), RefreshToken("rt-from-somewhere-else"))
+                presented shouldBe [RefreshToken("rt-0"), RefreshToken("rt-from-somewhere-else")]
             }
         }
 
@@ -295,7 +295,7 @@ class AuthRepositoryImplTest :
 
                 repo.refreshAccessToken()
 
-                reported shouldBe listOf("0.9.5")
+                reported shouldBe ["0.9.5"]
             }
         }
 
@@ -310,16 +310,16 @@ class AuthRepositoryImplTest :
                 val [repo, authSession, presented] =
                     refreshRig(
                         backgroundScope,
-                        listOf(
+                        [
                             AppResult.Failure(TransportError.OutcomeUnknown()),
                             AppResult.Failure(TransportError.Timeout()),
                             AppResult.Success(rotated("rt-1")),
-                        ),
+                        ],
                     )
 
                 repo.refreshAccessToken().shouldBeInstanceOf<AppResult.Success<*>>()
 
-                presented shouldBe listOf(RefreshToken("rt-0"), RefreshToken("rt-0"), RefreshToken("rt-0"))
+                presented shouldBe [RefreshToken("rt-0"), RefreshToken("rt-0"), RefreshToken("rt-0")]
                 verifySuspend {
                     authSession.saveAuthTokens(
                         access = AccessToken("access-for-rt-1"),
@@ -335,7 +335,7 @@ class AuthRepositoryImplTest :
         test("the lost-reply retries stop well inside the server's 30-minute grace window") {
             runTest {
                 val [repo, _, presented] =
-                    refreshRig(backgroundScope, listOf(AppResult.Failure(TransportError.OutcomeUnknown())))
+                    refreshRig(backgroundScope, [AppResult.Failure(TransportError.OutcomeUnknown())])
                 val started = testScheduler.currentTime
 
                 repo.refreshAccessToken().shouldBeInstanceOf<AppResult.Failure>()
@@ -348,7 +348,7 @@ class AuthRepositoryImplTest :
         test("a rejected refresh token is not retried: the server's answer is final") {
             runTest {
                 val [repo, _, presented] =
-                    refreshRig(backgroundScope, listOf(AppResult.Failure(AuthError.InvalidRefreshToken(familyRevoked = true))))
+                    refreshRig(backgroundScope, [AppResult.Failure(AuthError.InvalidRefreshToken(familyRevoked = true))])
 
                 repo.refreshAccessToken().shouldBeInstanceOf<AppResult.Failure>()
 
@@ -500,7 +500,7 @@ class AuthRepositoryImplTest :
             runTest {
                 var unreadable = true
                 val [repo, _, presented] =
-                    refreshRig(backgroundScope, listOf(AppResult.Success(rotated("rt-1"))))
+                    refreshRig(backgroundScope, [AppResult.Success(rotated("rt-1"))])
                         .also { [_, session, _] ->
                             everySuspend { session.getRefreshToken() } calls {
                                 if (unreadable) throw SecureStorageUnavailableException("refresh_token")
@@ -513,12 +513,12 @@ class AuthRepositoryImplTest :
                 val error = failed.shouldBeInstanceOf<AppResult.Failure>().error
                 error.shouldBeInstanceOf<AuthError.CredentialsUnavailable>()
                 error.isRetryable shouldBe true
-                presented shouldBe emptyList()
+                presented shouldBe []
 
                 // The blip passes; the very next refresh reads the token and rotates normally.
                 unreadable = false
                 repo.refreshAccessToken().shouldBeInstanceOf<AppResult.Success<ContractAuthSession>>()
-                presented shouldBe listOf(RefreshToken("rt-0"))
+                presented shouldBe [RefreshToken("rt-0")]
             }
         }
 
@@ -551,7 +551,7 @@ class AuthRepositoryImplTest :
                 val clock = kotlin.time.TestTimeSource()
                 var unreadable = false
                 val [repo, _, _] =
-                    refreshRig(backgroundScope, listOf(AppResult.Success(rotated("rt-1"))), timeSource = clock)
+                    refreshRig(backgroundScope, [AppResult.Success(rotated("rt-1"))], timeSource = clock)
                         .also { [_, session, _] ->
                             var saved = RefreshToken("rt-0")
                             everySuspend { session.getRefreshToken() } calls {

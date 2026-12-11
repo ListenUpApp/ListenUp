@@ -25,7 +25,7 @@ import org.w3c.dom.HTMLElement
 import org.w3c.dom.asList
 
 private val HELD_MATCH =
-    HardcoverMatchedBook(427_578L, "The Institute", listOf("Stephen King"), 2019, chosenByYou = true, hcEditionId = 9_001L)
+    HardcoverMatchedBook(427_578L, "The Institute", ["Stephen King"], 2019, chosenByYou = true, hcEditionId = 9_001L)
 
 /** A ratings state that draws its panel: one listener's own rating is enough. */
 private fun loadedRatings() =
@@ -33,7 +33,7 @@ private fun loadedRatings() =
         listeners = null,
         mine = ListenerRating(bookId = "42", userId = "me", halfStars = 8, note = null, ratedAtMs = 0L),
         external = null,
-        breakdown = emptyList(),
+        breakdown = [],
         canRefresh = false,
         isRefreshingExternal = false,
     )
@@ -93,7 +93,7 @@ class BookDetailHeldTest :
             val host = rendered(held)
 
             host.querySelectorAll(".bd-held-actions button").asList().map { it.textContent?.trim() } shouldBe
-                listOf("Release to members", "Edit details", "Match details", "Edit chapters")
+                ["Release to members", "Edit details", "Match details", "Edit chapters"]
         }
 
         test("Match and Edit chapters take the routes the hero row and the Chapters tab use") {
@@ -134,7 +134,7 @@ class BookDetailHeldTest :
             dialog.querySelector(".dlg-t")?.textContent shouldBe "Release to members?"
             dialog.querySelector(".dlg-p")?.textContent shouldBe "Every member will be able to find and play it."
             host.querySelectorAll("dialog.dlg .dlg-actions button").asList().map { it.textContent } shouldBe
-                listOf("Cancel", "Release")
+                ["Cancel", "Release"]
         }
 
         test("confirming releases; cancelling does not") {
@@ -190,8 +190,8 @@ class BookDetailHeldTest :
                 return host.querySelectorAll(".bd-side h2").asList().map { it.textContent?.trim() }
             }
 
-            sidePanels(readyBook()) shouldBe listOf("Ratings", "On Hardcover", "Readers", "Details")
-            sidePanels(held) shouldBe listOf("Details")
+            sidePanels(readyBook()) shouldBe ["Ratings", "On Hardcover", "Readers", "Details"]
+            sidePanels(held) shouldBe ["Details"]
         }
 
         // The held panel holds the button that released the book, so a successful release unmounts

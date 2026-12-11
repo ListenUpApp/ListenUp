@@ -69,7 +69,7 @@ fun AdminInboxPage(
     onOpenBook: (String) -> Unit,
 ) {
     Div(attrs = { classes("inbox") }) {
-        Breadcrumb(trail = listOf("Admin", "Inbox"), onNavigate = { onOpenAdmin() })
+        Breadcrumb(trail = ["Admin", "Inbox"], onNavigate = { onOpenAdmin() })
 
         PageHeader(title = "Inbox", subtitle = "Books that need a look before they join your library.")
 
@@ -154,13 +154,13 @@ private fun ReadyContent(
             count = state.selectedCount,
             label = booksSelectedLabel(state.selectedCount),
             actions =
-                listOf(
+                [
                     BulkAction(
                         label = if (state.isReleasing) "Releasing…" else "Release ${state.selectedCount}",
                         icon = WebIcon.Check,
                         onClick = { if (!state.isReleasing) confirmingRelease = true },
                     ),
-                ),
+                ],
             onClear = onClearSelection,
         )
     }
@@ -257,10 +257,10 @@ private fun InboxBookRow(
         InboxBookButton(book, onOpen)
         ActionsMenu(
             items =
-                listOf(
+                [
                     MenuAction("Edit details", WebIcon.Pencil, onEdit),
                     MenuAction("Match details", WebIcon.Sparkles, onMatch),
-                ),
+                ],
             label = "Actions for ${book.title}",
         )
     }

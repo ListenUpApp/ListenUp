@@ -216,7 +216,7 @@ class FileLogSink(
          * concatenates them reads chronologically — skipping any that are missing or empty.
          */
         fun existingLogFiles(directory: Path): List<Path> =
-            listOf(ROTATED_FILE_NAME, FILE_NAME)
+            [ROTATED_FILE_NAME, FILE_NAME]
                 .map { name -> Path(directory, name) }
                 .filter { path -> (SystemFileSystem.metadataOrNull(path)?.size ?: 0L) > 0L }
     }

@@ -68,7 +68,7 @@ class ContributorUnmergeE2ETest :
                         id = UNMERGE_TARGET_ID,
                         name = UNMERGE_TARGET_NAME,
                         sortName = "King, Stephen",
-                        aliases = listOf(ALIAS_NAME),
+                        aliases = [ALIAS_NAME],
                         revision = 0L,
                         updatedAt = 0L,
                         createdAt = 0L,
@@ -99,14 +99,14 @@ class ContributorUnmergeE2ETest :
                     bookFixture(
                         id = BACHMAN_BOOK_ONE_ID,
                         title = "The Long Walk",
-                        contributors = listOf(bachmanPayload),
+                        contributors = [bachmanPayload],
                     ),
                 )
                 serverBookRepository.upsert(
                     bookFixture(
                         id = BACHMAN_BOOK_TWO_ID,
                         title = "Thinner",
-                        contributors = listOf(bachmanPayload),
+                        contributors = [bachmanPayload],
                     ),
                 )
                 // One plain Stephen King book — must remain with the target unchanged.
@@ -114,7 +114,7 @@ class ContributorUnmergeE2ETest :
                     bookFixture(
                         id = KING_BOOK_ID,
                         title = "It",
-                        contributors = listOf(kingPayload),
+                        contributors = [kingPayload],
                     ),
                 )
 
@@ -236,7 +236,7 @@ private suspend fun bachmanBooksAndKingBookLanded(
     newId: String,
 ): Boolean {
     val bachmanBooksRelinked =
-        listOf(BACHMAN_BOOK_ONE_ID, BACHMAN_BOOK_TWO_ID).all { bookId ->
+        [BACHMAN_BOOK_ONE_ID, BACHMAN_BOOK_TWO_ID].all { bookId ->
             clientDb.contributorDao().getByBookId(bookId).any { it.id.value == newId }
         }
     val kingBookUnchanged =
@@ -270,9 +270,9 @@ private fun bookFixture(
         inode = null,
         scannedAt = 1L,
         contributors = contributors,
-        series = emptyList(),
-        audioFiles = emptyList(),
-        chapters = emptyList(),
+        series = [],
+        audioFiles = [],
+        chapters = [],
         revision = 0L,
         updatedAt = 0L,
         createdAt = 0L,

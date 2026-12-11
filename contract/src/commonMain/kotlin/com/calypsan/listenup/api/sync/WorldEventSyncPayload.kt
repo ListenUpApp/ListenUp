@@ -42,7 +42,7 @@ data class WorldEventSyncPayload(
      * Every entity of the event's world the event names — text tokens, subject and object — sorted.
      * Server-derived on every write; whatever a client sends is ignored.
      */
-    @SerialName("mentionIds") val mentionIds: List<String> = emptyList(),
+    @SerialName("mentionIds") val mentionIds: List<String> = [],
     /** Who created it; null for a row the server wrote itself. */
     @SerialName("createdBy") val createdBy: String? = null,
     /** Who last changed it; null for a server-made change (a book removal, a series merge). */

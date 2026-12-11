@@ -82,7 +82,7 @@ class ReaderListeningPaneTest {
         setContent({ Fold.None })
         val axis = composeRule.onNodeWithTag(PLAYER_COVER_TAG, useUnmergedTree = true).centreXPx()
         val words = { text: String -> hasText(text) and !hasAnyAncestor(hasTestTag(PLAYER_COVER_TAG)) }
-        listOf("The Way of Kings", "Bridge Four").forEach { text ->
+        ["The Way of Kings", "Bridge Four"].forEach { text ->
             composeRule.onNode(words(text), useUnmergedTree = true).lineCentresPx().forEach { centre ->
                 centre shouldBe (axis plusOrMinus composeRule.density.density)
             }

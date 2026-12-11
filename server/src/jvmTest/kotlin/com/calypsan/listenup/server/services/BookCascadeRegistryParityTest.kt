@@ -125,7 +125,7 @@ class BookCascadeRegistryParityTest :
                     )
                     entityRepo.upsertEntity(entityPayload("ent1", homeBookId = "book1"), UserId("u1"))
                     worldEventRepo.applyBatch(
-                        listOf(WorldEventOp.Upsert(eventUpsert("evt1", homeBookId = "book1"))),
+                        [WorldEventOp.Upsert(eventUpsert("evt1", homeBookId = "book1"))],
                         UserId("u1"),
                     )
 
@@ -159,7 +159,7 @@ class BookCascadeRegistryParityTest :
                     }
 
                     // Re-add → every CASCADE_TOMBSTONED table's row is revived (floor 0 covers the removal).
-                    bookRepo.reviveByIds(listOf(BookId("book1")), cascadeFloor = 0L)
+                    bookRepo.reviveByIds([BookId("book1")], cascadeFloor = 0L)
                     for ([table, count] in liveCount) {
                         withClue("$table must be revived by BookRepository.reviveByIds") { count() shouldBe 1 }
                     }

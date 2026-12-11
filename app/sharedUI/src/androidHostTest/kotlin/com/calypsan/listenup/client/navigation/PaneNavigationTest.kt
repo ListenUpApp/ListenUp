@@ -15,7 +15,7 @@ class PaneNavigationTest :
 
             stack.navigateFrom(SeriesDetail("s1"), BookDetail("b1"))
 
-            stack shouldBe listOf(Shell, SeriesDetail("s1"), BookDetail("b1"))
+            stack shouldBe [Shell, SeriesDetail("s1"), BookDetail("b1")]
         }
 
         test("from a list pane, the book beside it is replaced, not stacked") {
@@ -23,7 +23,7 @@ class PaneNavigationTest :
 
             stack.navigateFrom(SeriesDetail("s1"), BookDetail("b2"))
 
-            stack shouldBe listOf(Shell, SeriesDetail("s1"), BookDetail("b2"))
+            stack shouldBe [Shell, SeriesDetail("s1"), BookDetail("b2")]
         }
 
         test("from a screen no longer on the stack, navigateFrom still pushes") {
@@ -31,7 +31,7 @@ class PaneNavigationTest :
 
             stack.navigateFrom(SeriesDetail("gone"), BookDetail("b1"))
 
-            stack shouldBe listOf(Shell, BookDetail("b1"))
+            stack shouldBe [Shell, BookDetail("b1")]
         }
 
         test("from the top of the stack, popFrom removes exactly that screen") {
@@ -39,7 +39,7 @@ class PaneNavigationTest :
 
             stack.popFrom(ContributorDetail("c1"))
 
-            stack shouldBe listOf(Shell)
+            stack shouldBe [Shell]
         }
 
         test("the list pane's Back leaves the list and closes the book beside it") {
@@ -47,7 +47,7 @@ class PaneNavigationTest :
 
             stack.popFrom(ContributorDetail("c1"))
 
-            stack shouldBe listOf(Shell)
+            stack shouldBe [Shell]
         }
 
         test("popFrom acts on the topmost copy of a screen that appears twice") {
@@ -55,39 +55,39 @@ class PaneNavigationTest :
 
             stack.popFrom(SeriesDetail("s1"))
 
-            stack shouldBe listOf(Shell, SeriesDetail("s1"), BookDetail("b1"))
+            stack shouldBe [Shell, SeriesDetail("s1"), BookDetail("b1")]
         }
 
         test("outside navigation with nothing held lands on the shell, as it always has") {
             val stack = mutableListOf<NavKey>(Shell, BookDetail("a"), BookEdit("a"))
 
-            stack.openFromOutside(Shell, listOf(BookDetail("b")), holdsUnsavedWork = false)
+            stack.openFromOutside(Shell, [BookDetail("b")], holdsUnsavedWork = false)
 
-            stack shouldBe listOf(Shell, BookDetail("b"))
+            stack shouldBe [Shell, BookDetail("b")]
         }
 
         test("outside navigation with unsaved work held keeps the editor and lands on top of it") {
             val stack = mutableListOf<NavKey>(Shell, BookDetail("a"), BookEdit("a"))
 
-            stack.openFromOutside(Shell, listOf(BookDetail("b")), holdsUnsavedWork = true)
+            stack.openFromOutside(Shell, [BookDetail("b")], holdsUnsavedWork = true)
 
-            stack shouldBe listOf(Shell, BookDetail("a"), BookEdit("a"), BookDetail("b"))
+            stack shouldBe [Shell, BookDetail("a"), BookEdit("a"), BookDetail("b")]
         }
 
         test("outside navigation to nowhere changes nothing while work is held") {
             val stack = mutableListOf<NavKey>(Shell, BookDetail("a"), BookEdit("a"))
 
-            stack.openFromOutside(Shell, emptyList(), holdsUnsavedWork = true)
+            stack.openFromOutside(Shell, [], holdsUnsavedWork = true)
 
-            stack shouldBe listOf(Shell, BookDetail("a"), BookEdit("a"))
+            stack shouldBe [Shell, BookDetail("a"), BookEdit("a")]
         }
 
         test("outside navigation from the shell just appends its targets") {
             val stack = mutableListOf<NavKey>(Shell)
 
-            stack.openFromOutside(Shell, listOf(BookDetail("b")), holdsUnsavedWork = false)
+            stack.openFromOutside(Shell, [BookDetail("b")], holdsUnsavedWork = false)
 
-            stack shouldBe listOf(Shell, BookDetail("b"))
+            stack shouldBe [Shell, BookDetail("b")]
         }
 
         test("popping a screen that has already left removes nothing") {
@@ -95,7 +95,7 @@ class PaneNavigationTest :
 
             stack.popFrom(BookEdit("a"))
 
-            stack shouldBe listOf(Shell, BookDetail("a"))
+            stack shouldBe [Shell, BookDetail("a")]
         }
 
         test("popping the same screen twice pops once") {
@@ -104,7 +104,7 @@ class PaneNavigationTest :
             stack.popFrom(BookEdit("a"))
             stack.popFrom(BookEdit("a"))
 
-            stack shouldBe listOf(Shell, BookDetail("a"))
+            stack shouldBe [Shell, BookDetail("a")]
         }
 
         test("a pop never empties the stack") {
@@ -112,6 +112,6 @@ class PaneNavigationTest :
 
             stack.popFrom(Shell)
 
-            stack shouldBe listOf(Shell)
+            stack shouldBe [Shell]
         }
     })

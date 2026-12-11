@@ -34,17 +34,17 @@ class HeroSocialLineTest :
         }
 
         test("nobody but you renders nothing") {
-            val root = mounts.mount { HeroSocialLine(ReadersSummary(emptyList(), emptyList(), emptyList(), 0)) }
+            val root = mounts.mount { HeroSocialLine(ReadersSummary([], [], [], 0)) }
             root.querySelector("a.bd-social") shouldBe null
         }
 
         test("each clause names two and counts the rest") {
-            socialSentence(ReadersSummary(refs("Maya", "Priya", "A", "B", "C"), emptyList(), refs("Maya"), 3)) shouldBe
+            socialSentence(ReadersSummary(refs("Maya", "Priya", "A", "B", "C"), [], refs("Maya"), 3)) shouldBe
                 "Maya, Priya and 3 others are listening"
-            socialSentence(ReadersSummary(refs("Maya", "Priya", "A"), emptyList(), refs("Maya"), 1)) shouldBe
+            socialSentence(ReadersSummary(refs("Maya", "Priya", "A"), [], refs("Maya"), 1)) shouldBe
                 "Maya, Priya and 1 other are listening"
-            socialSentence(ReadersSummary(emptyList(), refs("Tom"), refs("Tom"), 0)) shouldBe "Tom finished it"
-            socialSentence(ReadersSummary(refs("Maya"), emptyList(), refs("Maya"), 0)) shouldBe "Maya is listening"
+            socialSentence(ReadersSummary([], refs("Tom"), refs("Tom"), 0)) shouldBe "Tom finished it"
+            socialSentence(ReadersSummary(refs("Maya"), [], refs("Maya"), 0)) shouldBe "Maya is listening"
         }
 
         test("full names read as first names, in the sentence and in bold") {
@@ -53,6 +53,6 @@ class HeroSocialLineTest :
             socialSentence(summary) shouldBe "Maya and Priya are listening · Tom finished it"
             val root = mounts.mount { HeroSocialLine(summary) }
             val bold = root.querySelectorAll(".bd-social-text b")
-            (0 until bold.length).map { bold.item(it)!!.textContent } shouldBe listOf("Maya", "Priya", "Tom")
+            (0 until bold.length).map { bold.item(it)!!.textContent } shouldBe ["Maya", "Priya", "Tom"]
         }
     })

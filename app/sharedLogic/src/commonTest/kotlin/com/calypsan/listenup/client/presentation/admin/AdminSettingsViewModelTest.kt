@@ -80,7 +80,7 @@ class AdminSettingsViewModelTest :
 
         fun createFixture(
             settings: ServerSettings = createServerSettings(),
-            ratingSources: List<RatingSourceStatus> = emptyList(),
+            ratingSources: List<RatingSourceStatus> = [],
             hardcoverSource: HardcoverSourceStatus = HardcoverSourceStatus(),
         ): TestFixture {
             val fixture = TestFixture()
@@ -375,9 +375,9 @@ class AdminSettingsViewModelTest :
         test("load populates ratingSources alongside the rest of the settings") {
             runTest {
                 val sources =
-                    listOf(
+                    [
                         RatingSourceStatus(ExternalRatingSource.AUDIBLE, enabled = true, lastFetchedAt = 1L, lastError = null),
-                    )
+                    ]
                 val fixture = createFixture(ratingSources = sources)
                 val viewModel = fixture.build()
                 advanceUntilIdle()
@@ -391,10 +391,10 @@ class AdminSettingsViewModelTest :
             runTest {
                 val before = RatingSourceStatus(ExternalRatingSource.AUDIBLE, enabled = true, lastFetchedAt = null, lastError = null)
                 val after = before.copy(enabled = false)
-                val fixture = createFixture(ratingSources = listOf(before))
+                val fixture = createFixture(ratingSources = [before])
                 everySuspend {
                     fixture.updateServerSettingsUseCase.setRatingSourceEnabled(ExternalRatingSource.AUDIBLE, false)
-                } returns AppResult.Success(listOf(after))
+                } returns AppResult.Success([after])
                 val viewModel = fixture.build()
                 advanceUntilIdle()
 
@@ -402,7 +402,7 @@ class AdminSettingsViewModelTest :
                 advanceUntilIdle()
 
                 val ready = viewModel.state.value.shouldBeInstanceOf<AdminSettingsUiState.Ready>()
-                ready.ratingSources shouldBe listOf(after)
+                ready.ratingSources shouldBe [after]
                 ready.isDirty shouldBe false
                 verifySuspend(VerifyMode.atLeast(1)) {
                     fixture.updateServerSettingsUseCase.setRatingSourceEnabled(ExternalRatingSource.AUDIBLE, false)
@@ -413,7 +413,7 @@ class AdminSettingsViewModelTest :
         test("setRatingSourceEnabled failure reverts the toggle and surfaces the error") {
             runTest {
                 val before = RatingSourceStatus(ExternalRatingSource.AUDIBLE, enabled = true, lastFetchedAt = null, lastError = null)
-                val fixture = createFixture(ratingSources = listOf(before))
+                val fixture = createFixture(ratingSources = [before])
                 everySuspend {
                     fixture.updateServerSettingsUseCase.setRatingSourceEnabled(ExternalRatingSource.AUDIBLE, false)
                 } returns
@@ -429,7 +429,7 @@ class AdminSettingsViewModelTest :
 
                 val ready = viewModel.state.value.shouldBeInstanceOf<AdminSettingsUiState.Ready>()
                 // The optimistic flip reverts to the server-confirmed list on failure.
-                ready.ratingSources shouldBe listOf(before)
+                ready.ratingSources shouldBe [before]
                 (ready.error?.run { message.contains("Forbidden") } == true) shouldBe true
             }
         }

@@ -110,7 +110,7 @@ class ChapterSetValidationTest :
             // order, and each is separately worth telling the user about — fixing one does not
             // necessarily fix the other.
             problems.size shouldBe 5
-            problems.map { it.chapterId } shouldBe listOf("a", "b", "b", "c", "c")
+            problems.map { it.chapterId } shouldBe ["a", "b", "b", "c", "c"]
         }
 
         test("a drift result that inverts the book is caught") {

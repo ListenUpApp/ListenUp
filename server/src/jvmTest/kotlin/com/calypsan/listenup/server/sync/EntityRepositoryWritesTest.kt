@@ -120,7 +120,7 @@ class EntityRepositoryWritesTest :
                 runTest {
                     repo.upsertEntity(entityPayload("e1", homeBookId = "b1"), ACTOR)
                     repo.softDeleteAllForBook("b1") shouldBe 1
-                    repo.reviveAllForBooks(listOf("b1")) shouldBe 1
+                    repo.reviveAllForBooks(["b1"]) shouldBe 1
                     val revival = repo.listHistory(EntityId("e1")).first()
                     revival.op shouldBe StoryWorldOp.REVERT
 

@@ -26,9 +26,9 @@ class BookListItemTest :
         fun createTestBook(
             duration: Long = 3_600_000L, // 1 hour
             coverPath: String? = null,
-            authors: List<BookContributor> = emptyList(),
-            narrators: List<BookContributor> = emptyList(),
-            series: List<BookSeries> = emptyList(),
+            authors: List<BookContributor> = [],
+            narrators: List<BookContributor> = [],
+            series: List<BookSeries> = [],
         ): BookListItem =
             BookListItem(
                 id = BookId("book-1"),
@@ -93,12 +93,12 @@ class BookListItemTest :
         // ========== Series Title Tests ==========
 
         test("fullSeriesTitle returns name and sequence when both present") {
-            val book = createTestBook(series = listOf(BookSeries(seriesId = "series-1", seriesName = "Mistborn", sequence = 1.0)))
+            val book = createTestBook(series = [BookSeries(seriesId = "series-1", seriesName = "Mistborn", sequence = 1.0)])
             book.fullSeriesTitle shouldBe "Mistborn #1"
         }
 
         test("fullSeriesTitle handles decimal sequence numbers") {
-            val book = createTestBook(series = listOf(BookSeries(seriesId = "series-1", seriesName = "Stormlight Archive", sequence = 2.5)))
+            val book = createTestBook(series = [BookSeries(seriesId = "series-1", seriesName = "Stormlight Archive", sequence = 2.5)])
             book.fullSeriesTitle shouldBe "Stormlight Archive #2.5"
         }
 
@@ -106,12 +106,12 @@ class BookListItemTest :
         // while this was a String. As a Double the absent value has exactly one spelling — null —
         // so the two tests are now the same test, and the illegal state cannot be constructed.
         test("fullSeriesTitle returns only name when sequence is null") {
-            val book = createTestBook(series = listOf(BookSeries(seriesId = "series-1", seriesName = "Wheel of Time", sequence = null)))
+            val book = createTestBook(series = [BookSeries(seriesId = "series-1", seriesName = "Wheel of Time", sequence = null)])
             book.fullSeriesTitle shouldBe "Wheel of Time"
         }
 
         test("fullSeriesTitle returns null when no series") {
-            val book = createTestBook(series = emptyList())
+            val book = createTestBook(series = [])
             book.fullSeriesTitle.shouldBeNull()
         }
 
@@ -121,10 +121,10 @@ class BookListItemTest :
             val book =
                 createTestBook(
                     authors =
-                        listOf(
+                        [
                             BookContributor("1", "Brandon Sanderson"),
                             BookContributor("2", "Robert Jordan"),
-                        ),
+                        ],
                 )
             book.authorNames shouldBe "Brandon Sanderson, Robert Jordan"
         }
@@ -132,13 +132,13 @@ class BookListItemTest :
         test("authorNames returns single author name") {
             val book =
                 createTestBook(
-                    authors = listOf(BookContributor("1", "Brandon Sanderson")),
+                    authors = [BookContributor("1", "Brandon Sanderson")],
                 )
             book.authorNames shouldBe "Brandon Sanderson"
         }
 
         test("authorNames returns empty string when no authors") {
-            val book = createTestBook(authors = emptyList())
+            val book = createTestBook(authors = [])
             book.authorNames shouldBe ""
         }
 
@@ -146,10 +146,10 @@ class BookListItemTest :
             val book =
                 createTestBook(
                     narrators =
-                        listOf(
+                        [
                             BookContributor("1", "Michael Kramer"),
                             BookContributor("2", "Kate Reading"),
-                        ),
+                        ],
                 )
             book.narratorNames shouldBe "Michael Kramer, Kate Reading"
         }
@@ -157,13 +157,13 @@ class BookListItemTest :
         test("narratorNames returns single narrator name") {
             val book =
                 createTestBook(
-                    narrators = listOf(BookContributor("1", "Michael Kramer")),
+                    narrators = [BookContributor("1", "Michael Kramer")],
                 )
             book.narratorNames shouldBe "Michael Kramer"
         }
 
         test("narratorNames returns empty string when no narrators") {
-            val book = createTestBook(narrators = emptyList())
+            val book = createTestBook(narrators = [])
             book.narratorNames shouldBe ""
         }
     })

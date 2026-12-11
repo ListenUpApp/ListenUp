@@ -29,7 +29,7 @@ class LibraryDtosContractTest :
                     id = LibraryId("lib-001"),
                     name = "My Audiobooks",
                     folders =
-                        listOf(
+                        [
                             LibraryFolderRef(
                                 id = FolderId("folder-001"),
                                 rootPath = "/data/audiobooks",
@@ -38,7 +38,7 @@ class LibraryDtosContractTest :
                                 id = FolderId("folder-002"),
                                 rootPath = "/media/books",
                             ),
-                        ),
+                        ],
                     metadataPrecedence = "embedded,abs,sidecar",
                     accessMode = AccessMode.SHARED,
                     createdByUserId = UserId("user-001"),
@@ -52,7 +52,7 @@ class LibraryDtosContractTest :
                 Library(
                     id = LibraryId("lib-002"),
                     name = "Demo Library",
-                    folders = emptyList(),
+                    folders = [],
                     metadataPrecedence = "embedded,abs,sidecar",
                     accessMode = AccessMode.PRIVATE,
                     createdByUserId = null,

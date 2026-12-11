@@ -30,7 +30,7 @@ class GenreDestinationPageTest {
             MaterialTheme {
                 GenreDestinationHero(
                     identity = FANTASY,
-                    breadcrumb = emptyList(),
+                    breadcrumb = [],
                     stats = FacetStats(bookCount = 3, totalDurationMs = 3_600_000L),
                     onBackClick = {},
                     onGenreClick = {},
@@ -51,12 +51,12 @@ class GenreDestinationPageTest {
                     state =
                         GenreDestinationUiState.Ready(
                             identity = FANTASY,
-                            breadcrumb = emptyList(),
-                            subGenres = emptyList(),
+                            breadcrumb = [],
+                            subGenres = [],
                             hasSubs = false,
                             includeSubGenres = false,
                             stats = FacetStats.EMPTY,
-                            books = emptyList(),
+                            books = [],
                         ),
                     onBackClick = {},
                     onBookClick = {},

@@ -10,11 +10,11 @@ import org.w3c.dom.events.KeyboardEvent
 import org.w3c.dom.events.KeyboardEventInit
 
 private val META =
-    listOf(
+    [
         MetaEntry("Narrator", "Santino Fontana"),
         MetaEntry("Duration", "18:40:11", machine = true),
         MetaEntry("Path", "/media/audiobooks/king/the-institute/", machine = true),
-    )
+    ]
 
 class PanelAndMetaTest :
     FunSpec({
@@ -61,7 +61,7 @@ class PanelAndMetaTest :
         }
 
         test("the current breadcrumb entry is not a link") {
-            val host = mounts.mount { Breadcrumb(listOf("Library", "Horror", "The Institute")) }
+            val host = mounts.mount { Breadcrumb(["Library", "Horror", "The Institute"]) }
 
             host.querySelectorAll("a").length shouldBe 2
             host.querySelector(".cur")!!.textContent shouldBe "The Institute"
@@ -69,7 +69,7 @@ class PanelAndMetaTest :
 
         test("clicking a breadcrumb ancestor reports its position") {
             var navigated = -1
-            val host = mounts.mount { Breadcrumb(listOf("Library", "Horror", "The Institute")) { navigated = it } }
+            val host = mounts.mount { Breadcrumb(["Library", "Horror", "The Institute"]) { navigated = it } }
 
             (host.querySelectorAll("a").item(1) as HTMLElement).click()
 
@@ -78,7 +78,7 @@ class PanelAndMetaTest :
         test("a breadcrumb ancestor is reachable and pressable from the keyboard") {
             // ⛔ An `<a>` with no href is not a tab stop: the trail back was mouse-only.
             var navigated = -1
-            val host = mounts.mount { Breadcrumb(listOf("Library", "Horror", "The Institute")) { navigated = it } }
+            val host = mounts.mount { Breadcrumb(["Library", "Horror", "The Institute"]) { navigated = it } }
             val ancestor = host.querySelectorAll("a").item(0) as HTMLElement
 
             ancestor.getAttribute("tabindex") shouldBe "0"

@@ -45,7 +45,7 @@ class SeriesModuleVerifyTest :
         test("seriesModule wires up against its declared external dependencies") {
             seriesModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         SeriesDao::class,
                         BookDao::class,
                         SearchDao::class,
@@ -60,7 +60,7 @@ class SeriesModuleVerifyTest :
                         ServerConfig::class,
                         BookRepository::class,
                         InboxRepository::class,
-                    ) + RPC_CHANNEL_INLINE_ARGUMENTS,
+                    ] + RPC_CHANNEL_INLINE_ARGUMENTS,
             )
         }
     })

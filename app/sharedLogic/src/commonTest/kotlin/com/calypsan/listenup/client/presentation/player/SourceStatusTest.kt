@@ -32,10 +32,10 @@ class SourceStatusTest :
 
 private fun loaded(source: AudioSource): PlayerUiState.Loaded =
     PlayerUiState.Loaded(
-        book = PlayerBook("b1", "The Way of Kings", emptyList(), emptyList(), null, null, emptyList(), 163_800_000, null),
+        book = PlayerBook("b1", "The Way of Kings", [], [], null, null, [], 163_800_000, null),
         phase = PlayerPhase.Playing,
         chapter = PlayerChapter(5, 6, 75, "Bridge Four", isGenericTitle = false, isWholeBook = false, startMs = 0, durationMs = 1_235_000),
-        chapters = emptyList(),
+        chapters = [],
         source = source,
         settings = PlayerSettings(1f, 1f, 0f, 0f, 10, 30, null),
         sleepTimer = SleepTimerState.Inactive,

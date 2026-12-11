@@ -19,12 +19,12 @@ class ReadershipAlsoOnHardcoverMigrationTest :
             val helper = createMigrationTestHelper()
             try {
                 val v14 = helper.createDatabase(version = 14)
-                listOf(
+                [
                     "u1" to "900:hardcover,300",
                     "u2" to "300,100",
                     "u3" to "",
                     "u4" to "5:hardcover,4:hardcover,3",
-                ).forEach { [userId, finishes] ->
+                ].forEach { [userId, finishes] ->
                     v14.execSQL(
                         "INSERT INTO book_readership " +
                             "(bookId, userId, displayName, avatarType, currentProgressPct, finishesJson, observedAt, " +
@@ -34,18 +34,18 @@ class ReadershipAlsoOnHardcoverMigrationTest :
                 }
                 v14.close()
 
-                val v15 = helper.runMigrationsAndValidate(version = 15, migrations = listOf(MIGRATION_14_15))
+                val v15 = helper.runMigrationsAndValidate(version = 15, migrations = [MIGRATION_14_15])
 
                 v15.withStatement(
                     "SELECT userId, finishesJson, finishesAlsoOnHardcoverJson, hardcoverFinishesJson " +
                         "FROM book_readership ORDER BY userId",
                 ) { statement ->
-                    listOf(
+                    [
                         Triple("u1", "900,300", "900"),
                         Triple("u2", "300,100", ""),
                         Triple("u3", "", ""),
                         Triple("u4", "5,4,3", "5,4"),
-                    ).forEach { [userId, finishes, alsoOnHardcover] ->
+                    ].forEach { [userId, finishes, alsoOnHardcover] ->
                         statement.step() shouldBe true
                         statement.getText(0) shouldBe userId
                         statement.getText(1) shouldBe finishes

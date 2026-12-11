@@ -51,7 +51,7 @@ class FineScrubTest :
         test("the steps only ever get finer as you pull further") {
             // A curve that folded back on itself would make the gesture feel broken in a way that
             // is very hard to diagnose from a bug report.
-            val ratios = listOf(0f, 60f, 100f, 200f, 300f, 800f).map { fineScrubStepFor(it).ratio }
+            val ratios = [0f, 60f, 100f, 200f, 300f, 800f].map { fineScrubStepFor(it).ratio }
             ratios shouldBe ratios.sortedDescending()
         }
 

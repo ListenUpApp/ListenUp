@@ -65,7 +65,7 @@ internal class SearchRepositoryImpl(
                 query = query,
                 total = 0,
                 tookMs = 0,
-                hits = emptyList(),
+                hits = [],
             )
         }
         return searchLocal(sanitizedQuery, types, limit)
@@ -80,7 +80,7 @@ internal class SearchRepositoryImpl(
         limit: Int,
     ): List<SearchHit> {
         val sanitizedQuery = QueryUtils.sanitize(query)
-        if (sanitizedQuery.isBlank()) return emptyList()
+        if (sanitizedQuery.isBlank()) return []
         return withContext(IODispatcher) {
             safeSearch("Playable book FTS") {
                 searchDao
@@ -172,7 +172,7 @@ internal class SearchRepositoryImpl(
             throw e
         } catch (e: Exception) {
             logger.warn(e) { "$label search failed" }
-            emptyList()
+            []
         }
 }
 

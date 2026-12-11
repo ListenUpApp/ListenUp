@@ -71,7 +71,7 @@ class IoPrimitivesTest :
 
             val names = listRegularFilesRecursively(dir).map { it.toString().removePrefix(dir.toString() + "/") }
 
-            names shouldBe listOf("a/b/d.txt", "a/c.txt", "z.txt")
+            names shouldBe ["a/b/d.txt", "a/c.txt", "z.txt"]
         }
 
         test("copyDirectoryRecursively deep-copies the tree byte-for-byte") {
@@ -90,7 +90,7 @@ class IoPrimitivesTest :
 
         test("listRegularFilesRecursively and copyDirectoryRecursively are no-ops on absent dirs") {
             val absent = Path(SystemTemporaryDirectory, "does-not-exist-xyz")
-            listRegularFilesRecursively(absent) shouldBe emptyList()
+            listRegularFilesRecursively(absent) shouldBe []
             copyDirectoryRecursively(absent, Path(SystemTemporaryDirectory, "dst-xyz")) // must not throw
         }
     })

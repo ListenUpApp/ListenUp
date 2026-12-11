@@ -11,7 +11,7 @@ class PlaybackTimelineTest :
                 PlaybackTimeline.build(
                     bookId = BookId("b1"),
                     files =
-                        listOf(
+                        [
                             TimelineFileInput(
                                 "af1",
                                 "01.mp3",
@@ -30,7 +30,7 @@ class PlaybackTimelineTest :
                                 localPath = "/data/af2.mp3",
                                 streamingUrl = "",
                             ),
-                        ),
+                        ],
                 )
             timeline.totalDurationMs shouldBe 3000L
             timeline.files[0].streamingUrl shouldBe "https://s/api/v1/audio/b1/af1?sig=x"
@@ -129,12 +129,12 @@ class PlaybackTimelineTest :
                 PlaybackTimeline.build(
                     bookId = BookId("book-1"),
                     files =
-                        listOf(
+                        [
                             fileWith(
                                 streamingUrl = "https://host/api/v1/audio/book-1/af-1?sig=x",
                                 hlsUrl = "https://host/api/v1/hls/book-1/af-1/master.m3u8?sig=x",
                             ),
-                        ),
+                        ],
                 )
 
             timeline.files.single().hlsUrl shouldBe "https://host/api/v1/hls/book-1/af-1/master.m3u8?sig=x"
@@ -144,7 +144,7 @@ class PlaybackTimelineTest :
             val timeline =
                 PlaybackTimeline.build(
                     bookId = BookId("book-1"),
-                    files = listOf(fileWith(streamingUrl = "https://host/direct", hlsUrl = "https://host/hls.m3u8")),
+                    files = [fileWith(streamingUrl = "https://host/direct", hlsUrl = "https://host/hls.m3u8")],
                 )
 
             timeline.files.single().playbackUri shouldBe "https://host/direct"

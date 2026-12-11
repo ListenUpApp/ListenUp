@@ -31,12 +31,12 @@ class LogSinkRegistryTest :
             val dir = tempDir()
             val sink = FileLogSink(directory = Path(dir.absolutePath), dispatcher = Dispatchers.IO)
 
-            listOf("pre 1", "pre 2", "pre 3").forEach(LogSinkRegistry::append)
+            ["pre 1", "pre 2", "pre 3"].forEach(LogSinkRegistry::append)
             LogSinkRegistry.attach(sink)
             LogSinkRegistry.append("post 1")
             sink.close()
 
-            dir.submittedLines() shouldBe listOf("pre 1", "pre 2", "pre 3", "post 1")
+            dir.submittedLines() shouldBe ["pre 1", "pre 2", "pre 3", "post 1"]
 
             // The started marker sits between the replayed history and live appends.
             val allLines = dir.currentLog().readLines()

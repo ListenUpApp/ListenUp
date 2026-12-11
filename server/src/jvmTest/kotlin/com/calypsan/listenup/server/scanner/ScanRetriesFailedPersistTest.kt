@@ -57,10 +57,10 @@ class ScanRetriesFailedPersistTest :
                         val scanner = scanner(fixture, retries)
 
                         persister.persist(scanner.runFullScan())
-                        livePaths() shouldContainExactly listOf("Author/Steady")
+                        livePaths() shouldContainExactly ["Author/Steady"]
 
                         persister.persist(scanner.runFullScan())
-                        livePaths() shouldContainExactlyInAnyOrder listOf(FLAKY, "Author/Steady")
+                        livePaths() shouldContainExactlyInAnyOrder [FLAKY, "Author/Steady"]
                     }
                 }
             }
@@ -107,9 +107,9 @@ private fun scanner(
     retries: PersistRetryLedger,
 ): Scanner =
     Scanner(
-        library = testLibrary(id = LIBRARY_ID, folders = listOf(fixture.root.toString())),
+        library = testLibrary(id = LIBRARY_ID, folders = [fixture.root.toString()]),
         metadataReader = AbsMetadataReader(contractJson),
-        embeddedMetadataParser = EmbeddedMetadataParser(detector = AudioFormatDetector(), parsers = emptyList()),
+        embeddedMetadataParser = EmbeddedMetadataParser(detector = AudioFormatDetector(), parsers = []),
         eventBus = MutableSharedFlow(replay = 64, extraBufferCapacity = 64),
         scanResultBus = MutableSharedFlow<ScanResult>(),
         persistRetries = retries,

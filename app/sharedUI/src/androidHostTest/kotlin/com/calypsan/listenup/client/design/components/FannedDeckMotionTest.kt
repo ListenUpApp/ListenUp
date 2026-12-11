@@ -65,7 +65,7 @@ class FannedDeckMotionTest {
         const val CYCLE_MS = 1_000L
         const val MAX_STAGGER_MS = 500L
         val COVERS =
-            listOf("a", "b", "c").map { id ->
+            ["a", "b", "c"].map { id ->
                 FannedDeckCover(bookId = id, coverPath = null, title = "Book $id", author = null)
             }
     }

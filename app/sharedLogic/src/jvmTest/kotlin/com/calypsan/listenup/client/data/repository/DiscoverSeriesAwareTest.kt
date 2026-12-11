@@ -132,13 +132,13 @@ private fun withDiscoverRepo(block: suspend (BookRepositoryImpl, ListenUpDatabas
             every { imageStorage.exists(any()) } returns false
 
             val genreRepository: GenreRepository = mock()
-            every { genreRepository.observeGenresForBook(any()) } returns MutableStateFlow(emptyList())
+            every { genreRepository.observeGenresForBook(any()) } returns MutableStateFlow([])
 
             val tagRepository: TagRepository = mock()
-            every { tagRepository.observeTagsForBook(any()) } returns MutableStateFlow(emptyList())
+            every { tagRepository.observeTagsForBook(any()) } returns MutableStateFlow([])
 
             val moodRepository: MoodRepository = mock()
-            every { moodRepository.observeMoodsForBook(any()) } returns MutableStateFlow(emptyList())
+            every { moodRepository.observeMoodsForBook(any()) } returns MutableStateFlow([])
 
             val networkMonitor: NetworkMonitor = mock()
             every { networkMonitor.isOnline() } returns false
@@ -225,12 +225,12 @@ private suspend fun linkSeries(
     sequence: Double,
 ) {
     db.bookSeriesDao().insertAll(
-        listOf(
+        [
             BookSeriesCrossRef(
                 bookId = BookId(bookId),
                 seriesId = SeriesId(seriesId),
                 sequence = sequence,
             ),
-        ),
+        ],
     )
 }

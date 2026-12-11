@@ -62,7 +62,7 @@ internal fun SortDropdown(
                     ),
                 )
             }
-            listOf(SortDirection.ASCENDING, SortDirection.DESCENDING).forEach { direction ->
+            [SortDirection.ASCENDING, SortDirection.DESCENDING].forEach { direction ->
                 add(
                     MenuAction(
                         label = state.category.webDirectionLabel(direction),

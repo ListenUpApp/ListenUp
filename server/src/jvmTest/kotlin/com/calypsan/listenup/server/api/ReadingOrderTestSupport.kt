@@ -71,11 +71,11 @@ internal suspend fun ReadingOrderDeps.seedCosmere(): CosmereIds {
     val mistborn = hierarchy.seriesRepo.resolveOrCreate("Mistborn")
     val discworld = hierarchy.seriesRepo.resolveOrCreate("Discworld")
     hierarchy.place(mistborn, parent = cosmere, position = 0)
-    listOf(
+    [
         bookInSeries("tfe", mistborn, 1.0),
         bookInSeries("woa", mistborn, 2.0),
         bookInSeries("elantris", cosmere, 1.0),
         bookInSeries("cog", discworld, 1.0),
-    ).forEach { hierarchy.bookRepo.upsert(it).shouldBeInstanceOf<AppResult.Success<*>>() }
+    ].forEach { hierarchy.bookRepo.upsert(it).shouldBeInstanceOf<AppResult.Success<*>>() }
     return CosmereIds(cosmere, mistborn, discworld)
 }

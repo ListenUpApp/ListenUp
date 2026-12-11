@@ -123,7 +123,7 @@ private const val MIN_CHAPTER_MS = 100L
  */
 internal fun List<Chapter>.dropGhostChapters(): List<Chapter> {
     val kept = filter { it.endMs - it.startMs >= MIN_CHAPTER_MS }
-    if (kept.isEmpty()) return emptyList()
+    if (kept.isEmpty()) return []
     val headStart = first().startMs
     return kept.mapIndexed { i, chapter ->
         chapter.copy(

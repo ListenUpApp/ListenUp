@@ -30,7 +30,7 @@ class TimelineLaneTest :
 
         val set = chapters(0L, 20_000L, 50_000L)
 
-        fun markers(locked: Set<String> = emptySet()) =
+        fun markers(locked: Set<String> = []) =
             set.mapIndexed { i, c ->
                 TimelineChapter(id = c.id, number = i + 1, startMs = c.startTime, locked = c.id in locked)
             }
@@ -47,7 +47,7 @@ class TimelineLaneTest :
         test("a drag previews the boundary where it would land, and leaves the others alone") {
             val dragging = lane().grabbed(502f, markers()).dragged(dxPx = 30f, pulledDp = 0f)
 
-            dragging.preview(set, BOOK_MS).map { it.startTime } shouldBe listOf(0L, 20_000L, 53_000L)
+            dragging.preview(set, BOOK_MS).map { it.startTime } shouldBe [0L, 20_000L, 53_000L]
         }
 
         test("the preview stops at a neighbour exactly where the commit will") {

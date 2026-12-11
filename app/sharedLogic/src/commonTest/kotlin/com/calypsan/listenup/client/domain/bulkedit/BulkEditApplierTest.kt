@@ -60,7 +60,7 @@ class BulkEditApplierTest :
             runTest {
                 val action = BulkAction.Mutate(BookMutation.Update(BookUpdate(publisher = "Tor")))
 
-                rig.applier.apply(BookId("b1"), listOf(action)) shouldBe AppResult.Success(Unit)
+                rig.applier.apply(BookId("b1"), [action]) shouldBe AppResult.Success(Unit)
 
                 verifySuspend(exactly(1)) { rig.books.updateBook(BookId("b1"), BookUpdate(publisher = "Tor")) }
             }
@@ -69,7 +69,7 @@ class BulkEditApplierTest :
         test("a tag action reaches the tag repository by display name") {
             val rig = rig()
             runTest {
-                rig.applier.apply(BookId("b1"), listOf(BulkAction.AddTag("Found Family")))
+                rig.applier.apply(BookId("b1"), [BulkAction.AddTag("Found Family")])
 
                 withClue("addTagToBook slugifies; a slug passed here would name the created tag") {
                     verifySuspend(exactly(1)) { rig.tags.addTagToBook("b1", "Found Family") }
@@ -80,7 +80,7 @@ class BulkEditApplierTest :
         test("a mood action reaches the mood repository by display name") {
             val rig = rig()
             runTest {
-                rig.applier.apply(BookId("b1"), listOf(BulkAction.AddMood("Bleak"))) shouldBe
+                rig.applier.apply(BookId("b1"), [BulkAction.AddMood("Bleak")]) shouldBe
                     AppResult.Success(Unit)
 
                 verifySuspend(exactly(1)) { rig.moods.addMoodToBook("b1", "Bleak") }
@@ -93,7 +93,7 @@ class BulkEditApplierTest :
             val rig = rig()
             runTest {
                 shouldThrow<IllegalStateException> {
-                    rig.applier.apply(BookId("b1"), listOf(BulkAction.Mutate(BookMutation.DeleteCover)))
+                    rig.applier.apply(BookId("b1"), [BulkAction.Mutate(BookMutation.DeleteCover)])
                 }
             }
         }
@@ -103,7 +103,7 @@ class BulkEditApplierTest :
             // row, no sync frame.
             val rig = rig()
             runTest {
-                rig.applier.apply(BookId("b1"), emptyList()) shouldBe AppResult.Success(Unit)
+                rig.applier.apply(BookId("b1"), []) shouldBe AppResult.Success(Unit)
 
                 verifySuspend(exactly(0)) { rig.books.updateBook(any(), any()) }
                 verifySuspend(exactly(0)) { rig.tags.addTagToBook(any(), any()) }
@@ -124,10 +124,10 @@ class BulkEditApplierTest :
                 val result =
                     applier.apply(
                         BookId("b1"),
-                        listOf(
+                        [
                             BulkAction.Mutate(BookMutation.Update(BookUpdate(publisher = "Tor"))),
                             BulkAction.AddTag("Found Family"),
-                        ),
+                        ],
                     )
 
                 result shouldBe failure

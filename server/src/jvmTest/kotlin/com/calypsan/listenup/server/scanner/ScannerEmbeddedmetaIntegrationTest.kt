@@ -67,12 +67,12 @@ class ScannerEmbeddedmetaIntegrationTest :
                     val first = scanner.runFullScan()
 
                     first.books.size shouldBe 3
-                    first.errors shouldBe emptyList()
+                    first.errors shouldBe []
 
                     // Book 1 — embedded-only.
                     val book1 = first.books.single { it.candidate.rootRelPath == "Author1/Title One" }
                     book1.title shouldBe "The Embedded Title"
-                    book1.authors shouldBe listOf("Author One")
+                    book1.authors shouldBe ["Author One"]
                     book1.embeddedStatus shouldBe MetadataStatus.Available
                     book1.embedded
                         .shouldNotBeNull()
@@ -85,10 +85,10 @@ class ScannerEmbeddedmetaIntegrationTest :
                     // embedded payload survives verbatim on `embedded`.
                     val book2 = first.books.single { it.candidate.rootRelPath == "Author2/Title Two" }
                     book2.title shouldBe "Sidecar Title Two"
-                    book2.authors shouldBe listOf("Sidecar Author Two")
+                    book2.authors shouldBe ["Sidecar Author Two"]
                     val book2Tags = book2.embedded.shouldNotBeNull().tags
                     book2Tags.title shouldBe "Embedded Title Two"
-                    book2Tags.authors shouldBe listOf("Embedded Author Two")
+                    book2Tags.authors shouldBe ["Embedded Author Two"]
                     // metadata.json wins the resolved title/authors; the embedded values survive as raw
                     // signal on `book2.embedded` (asserted above), winner-based provenance records ABS.
                     book2.fieldProvenance[BookField.TITLE]?.kind shouldBe FieldSourceKind.ABS_METADATA
@@ -116,7 +116,7 @@ class ScannerEmbeddedmetaIntegrationTest :
                     // would surface as spurious Modified emissions on every re-scan.
                     eventBus.resetReplayCache()
                     val second = scanner.runFullScan()
-                    second.changes shouldBe emptyList()
+                    second.changes shouldBe []
                     eventBus.replayCache.count { it is ScanEvent.Change } shouldBe 0
                 }
             }
@@ -180,11 +180,11 @@ class ScannerEmbeddedmetaIntegrationTest :
 
                     // No CoverSource.Embedded in lastResult.books — embedded artwork must be stripped.
                     val embeddedCovers = last.books.filter { it.cover is CoverSource.Embedded }
-                    embeddedCovers shouldBe emptyList()
+                    embeddedCovers shouldBe []
 
                     // No artwork bytes in the embedded field of any book.
                     val booksWithArtwork = last.books.filter { it.embedded?.artwork != null }
-                    booksWithArtwork shouldBe emptyList()
+                    booksWithArtwork shouldBe []
 
                     // Also check changes — Added/Modified/Moved must have no artwork bytes.
                     val changesWithEmbeddedCover =
@@ -198,7 +198,7 @@ class ScannerEmbeddedmetaIntegrationTest :
                                 }
                             book?.cover is CoverSource.Embedded
                         }
-                    changesWithEmbeddedCover shouldBe emptyList()
+                    changesWithEmbeddedCover shouldBe []
 
                     val changesWithArtwork =
                         last.changes.filter { change ->
@@ -211,7 +211,7 @@ class ScannerEmbeddedmetaIntegrationTest :
                                 }
                             book?.embedded?.artwork != null
                         }
-                    changesWithArtwork shouldBe emptyList()
+                    changesWithArtwork shouldBe []
                 }
             }
         }
@@ -228,8 +228,8 @@ class ScannerEmbeddedmetaIntegrationTest :
                     // No Modified events — stripping both diff sides consistently means
                     // artwork-bearing books that have not changed are still structurally equal.
                     val modified = second.changes.filterIsInstance<ChangeEventDto.Modified>()
-                    modified shouldBe emptyList()
-                    second.changes shouldBe emptyList()
+                    modified shouldBe []
+                    second.changes shouldBe []
                 }
             }
         }
@@ -301,11 +301,11 @@ private fun newScanner(fixture: AudioLibraryFixture): Pair<Scanner, MutableShare
     val parser =
         EmbeddedMetadataParser(
             detector = AudioFormatDetector(),
-            parsers = listOf(Mp3Parser()),
+            parsers = [Mp3Parser()],
         )
     val scanner =
         Scanner(
-            library = testLibrary(folders = listOf(fixture.root.toString())),
+            library = testLibrary(folders = [fixture.root.toString()]),
             metadataReader = AbsMetadataReader(contractJson),
             embeddedMetadataParser = parser,
             eventBus = eventBus,

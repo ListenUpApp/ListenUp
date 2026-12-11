@@ -228,11 +228,11 @@ private fun HowItWorks() {
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        listOf(
+        [
             Res.string.auth_forgot_password_step_request,
             Res.string.auth_forgot_password_step_code,
             Res.string.auth_forgot_password_step_finish,
-        ).forEachIndexed { index, step ->
+        ].forEachIndexed { index, step ->
             Row(horizontalArrangement = Arrangement.spacedBy(STEP_SPACING)) {
                 Text(
                     text = "${index + 1}",

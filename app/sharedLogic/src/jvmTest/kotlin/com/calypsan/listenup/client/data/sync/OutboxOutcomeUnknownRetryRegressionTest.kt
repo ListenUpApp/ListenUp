@@ -46,7 +46,7 @@ class OutboxOutcomeUnknownRetryRegressionTest :
                 val scriptedChannel =
                     RpcChannel.forTestScripted(
                         mock<PlaybackService>(),
-                        faults = listOf(RpcOutcomeUnknownException(IllegalStateException("frame sent, response lost"))),
+                        faults = [RpcOutcomeUnknownException(IllegalStateException("frame sent, response lost"))],
                     )
 
                 // The real production binding shape: Positions is a declared idempotent channel whose
@@ -92,7 +92,7 @@ class OutboxOutcomeUnknownRetryRegressionTest :
                 stored.shouldNotBeNull()
                 stored.failureCount shouldBe 0
                 (stored.failureCount > MAX_RETRYABLE_ATTEMPTS) shouldBe false
-                db.pendingOperationV2Dao().nextDispatchable().map { it.clientOpId } shouldContainExactly listOf(opId)
+                db.pendingOperationV2Dao().nextDispatchable().map { it.clientOpId } shouldContainExactly [opId]
                 outcome.parkedFailures shouldBe 1
                 outcome.retryableFailures shouldBe 0
                 outcome.terminalFailures shouldBe 0

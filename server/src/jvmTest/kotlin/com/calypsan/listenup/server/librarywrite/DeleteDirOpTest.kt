@@ -50,8 +50,8 @@ class DeleteDirOpTest :
                 writeExternally(Path(Path(bookDir, "extras"), "map.pdf"), PDF)
 
                 val result =
-                    testBroker(roots = listOf(root)).executeManifest(
-                        WriteManifest(opId = "delete-dir-control", ops = listOf(WriteOp.DeleteDir(bookDir))),
+                    testBroker(roots = [root]).executeManifest(
+                        WriteManifest(opId = "delete-dir-control", ops = [WriteOp.DeleteDir(bookDir)]),
                     )
 
                 result shouldBe AppResult.Success(Unit)
@@ -68,10 +68,10 @@ class DeleteDirOpTest :
             runTest {
                 val [root, _] = escapeFixture()
                 val result =
-                    testBroker(roots = listOf(root)).executeManifest(
+                    testBroker(roots = [root]).executeManifest(
                         WriteManifest(
                             opId = "delete-dir-absent",
-                            ops = listOf(WriteOp.DeleteDir(Path(root, "never-existed"))),
+                            ops = [WriteOp.DeleteDir(Path(root, "never-existed"))],
                         ),
                     )
 
@@ -87,8 +87,8 @@ class DeleteDirOpTest :
                 writeExternally(Path(bookDir, "01.m4b"), AUDIO)
 
                 val result =
-                    testBroker(roots = listOf(root)).executeManifest(
-                        WriteManifest(opId = "delete-dir-root", ops = listOf(WriteOp.DeleteDir(root))),
+                    testBroker(roots = [root]).executeManifest(
+                        WriteManifest(opId = "delete-dir-root", ops = [WriteOp.DeleteDir(root)]),
                     )
 
                 withClue("containment cannot catch this — a root is trivially inside itself") {
@@ -114,8 +114,8 @@ class DeleteDirOpTest :
 
                 val escaping = Path(root, "Book", "..", "..", "outside", "Documents")
                 val result =
-                    testBroker(roots = listOf(root)).executeManifest(
-                        WriteManifest(opId = "delete-dir-traversal", ops = listOf(WriteOp.DeleteDir(escaping))),
+                    testBroker(roots = [root]).executeManifest(
+                        WriteManifest(opId = "delete-dir-traversal", ops = [WriteOp.DeleteDir(escaping)]),
                     )
 
                 result.shouldBeInstanceOf<AppResult.Failure>()
@@ -144,10 +144,10 @@ class DeleteDirOpTest :
                 )
 
                 val result =
-                    testBroker(roots = listOf(root)).executeManifest(
+                    testBroker(roots = [root]).executeManifest(
                         WriteManifest(
                             opId = "delete-dir-symlink",
-                            ops = listOf(WriteOp.DeleteDir(Path(root, "Book"))),
+                            ops = [WriteOp.DeleteDir(Path(root, "Book"))],
                         ),
                     )
 
@@ -175,10 +175,10 @@ class DeleteDirOpTest :
                 )
 
                 val result =
-                    testBroker(roots = listOf(root)).executeManifest(
+                    testBroker(roots = [root]).executeManifest(
                         WriteManifest(
                             opId = "delete-dir-inside-symlink",
-                            ops = listOf(WriteOp.DeleteDir(Path(root, "Alias"))),
+                            ops = [WriteOp.DeleteDir(Path(root, "Alias"))],
                         ),
                     )
 
@@ -214,8 +214,8 @@ class DeleteDirOpTest :
                 )
 
                 val result =
-                    testBroker(roots = listOf(root)).executeManifest(
-                        WriteManifest(opId = "delete-dir-inner-link", ops = listOf(WriteOp.DeleteDir(bookDir))),
+                    testBroker(roots = [root]).executeManifest(
+                        WriteManifest(opId = "delete-dir-inner-link", ops = [WriteOp.DeleteDir(bookDir)]),
                     )
 
                 result shouldBe AppResult.Success(Unit)
@@ -240,7 +240,7 @@ class DeleteDirOpTest :
                 val manifest =
                     WriteManifest(
                         opId = "delete-dir-resume",
-                        ops = listOf(WriteOp.EnsureDir(marker), WriteOp.DeleteDir(bookDir)),
+                        ops = [WriteOp.EnsureDir(marker), WriteOp.DeleteDir(bookDir)],
                     )
 
                 // Simulate a crash after op 0 landed but before op 1 ran: persist, apply op 0 by
@@ -251,13 +251,13 @@ class DeleteDirOpTest :
                 crashedJournal.markOpDone("delete-dir-resume", 0)
 
                 // Fresh broker + journal over the same directory, as a real restart would construct.
-                testBroker(journal = WriteJournal(journalDir), roots = listOf(root)).recoverJournal()
+                testBroker(journal = WriteJournal(journalDir), roots = [root]).recoverJournal()
 
                 withClue("an interrupted delete must finish on the next boot, not linger half-done") {
                     SystemFileSystem.exists(bookDir) shouldBe false
                 }
                 withClue("and the journal entry is drained once the manifest completes") {
-                    WriteJournal(journalDir).listPending() shouldBe emptyList()
+                    WriteJournal(journalDir).listPending() shouldBe []
                 }
             }
         }
@@ -273,8 +273,8 @@ class DeleteDirOpTest :
                 val target = Path(root, "Author")
 
                 val result =
-                    testBroker(roots = listOf(root, nestedRoot)).executeManifest(
-                        WriteManifest(opId = "delete-dir-contains-root", ops = listOf(WriteOp.DeleteDir(target))),
+                    testBroker(roots = [root, nestedRoot]).executeManifest(
+                        WriteManifest(opId = "delete-dir-contains-root", ops = [WriteOp.DeleteDir(target)]),
                     )
 
                 result.shouldBeInstanceOf<AppResult.Failure>()
@@ -292,10 +292,10 @@ class DeleteDirOpTest :
                 // A DeleteDir aimed at a library root: guaranteed to fail the guard, having
                 // touched nothing — the same shape as a delete refused by a transient fault.
                 val result =
-                    testBroker(roots = listOf(root), journal = journal).executeManifest(
+                    testBroker(roots = [root], journal = journal).executeManifest(
                         WriteManifest(
                             opId = "delete-book-reported-failure",
-                            ops = listOf(WriteOp.DeleteDir(root)),
+                            ops = [WriteOp.DeleteDir(root)],
                             resumeAfterReportedFailure = false,
                         ),
                     )
@@ -313,14 +313,14 @@ class DeleteDirOpTest :
                 val journal = WriteJournal(tempJournalDir())
 
                 val result =
-                    testBroker(roots = listOf(root), journal = journal).executeManifest(
+                    testBroker(roots = [root], journal = journal).executeManifest(
                         // Same guaranteed failure, default resume semantics.
-                        WriteManifest(opId = "organize-move-keeps-entry", ops = listOf(WriteOp.DeleteDir(root))),
+                        WriteManifest(opId = "organize-move-keeps-entry", ops = [WriteOp.DeleteDir(root)]),
                     )
 
                 result.shouldBeInstanceOf<AppResult.Failure>()
                 withClue("a half-finished move must still be finishable at the next boot") {
-                    journal.listPending().map { it.manifest.opId } shouldBe listOf("organize-move-keeps-entry")
+                    journal.listPending().map { it.manifest.opId } shouldBe ["organize-move-keeps-entry"]
                 }
             }
         }

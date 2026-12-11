@@ -67,6 +67,6 @@ class ImportPaths(
 
     /** Creates [importsDir] and [tmpDir] if they do not already exist. */
     fun ensureDirs() {
-        listOf(importsDir, tmpDir).forEach { SystemFileSystem.createDirectories(it) }
+        [importsDir, tmpDir].forEach { SystemFileSystem.createDirectories(it) }
     }
 }

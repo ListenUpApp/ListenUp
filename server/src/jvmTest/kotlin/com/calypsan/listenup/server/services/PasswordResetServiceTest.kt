@@ -277,7 +277,7 @@ class PasswordResetServiceTest :
                         }
                     }
 
-                val outcomes = listOf(first, second)
+                val outcomes = [first, second]
                 outcomes.count { it is AppResult.Success } shouldBe 1
                 outcomes.count { it is AppResult.Failure } shouldBe 1
             }
@@ -583,7 +583,7 @@ class PasswordResetServiceTest :
                         )
 
                     result.shouldBeInstanceOf<AppResult.Success<Unit>>()
-                    revoker.revoked shouldBe listOf(UserId("ada"))
+                    revoker.revoked shouldBe [UserId("ada")]
                 }
             }
         }
@@ -606,7 +606,7 @@ class PasswordResetServiceTest :
                         )
 
                     result.shouldBeInstanceOf<AppResult.Failure>()
-                    revoker.revoked shouldBe emptyList()
+                    revoker.revoked shouldBe []
                 }
             }
         }

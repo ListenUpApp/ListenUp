@@ -27,13 +27,13 @@ class BrowsePresentationModuleVerifyTest :
         test("browsePresentationModule wires up against its declared external dependencies") {
             browsePresentationModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         GenreRepository::class,
                         TagRepository::class,
                         MoodRepository::class,
                         BookRepository::class,
                         ErrorBus::class,
-                    ),
+                    ],
             )
         }
     })

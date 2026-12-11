@@ -84,7 +84,7 @@ class BookActionsMenuTest :
                     child.getAttribute("aria-label") to
                         child.querySelectorAll(".menu-i").asList().map { it.textContent!!.trim() }
                 } else {
-                    null to listOf(child.textContent!!.trim())
+                    null to [child.textContent!!.trim()]
                 }
             }
 
@@ -92,26 +92,26 @@ class BookActionsMenuTest :
             val host =
                 open(rendered(readyBook(readingStage = ReadingStage.InProgress, canEditMetadata = false).copy(progress = 0.4f)))
             groups(host) shouldBe
-                listOf(
-                    null to listOf("Share…"),
-                    "Progress" to listOf("Mark as finished…", "Restart from the beginning…", "Mark as not started…"),
-                )
+                [
+                    null to ["Share…"],
+                    "Progress" to ["Mark as finished…", "Restart from the beginning…", "Mark as not started…"],
+                ]
             item(host, "Add to shelf").shouldBeNull()
         }
 
         test("an untouched book offers only Mark as finished under Progress") {
             val host = open(rendered(readyBook(canEditMetadata = false)))
-            groups(host) shouldBe listOf(null to listOf("Share…"), "Progress" to listOf("Mark as finished…"))
+            groups(host) shouldBe [null to ["Share…"], "Progress" to ["Mark as finished…"]]
         }
 
         test("a finished book drops Mark as finished and keeps the two resets") {
             val host = open(rendered(readyBook(readingStage = ReadingStage.Finished, canEditMetadata = false)))
-            groups(host)[1] shouldBe ("Progress" to listOf("Restart from the beginning…", "Mark as not started…"))
+            groups(host)[1] shouldBe ("Progress" to ["Restart from the beginning…", "Mark as not started…"])
         }
 
         test("the admin group is absent for a member, even one who may edit") {
             val host = open(rendered(readyBook(canEditMetadata = true)))
-            groups(host).map { it.first } shouldBe listOf(null, "Progress", "Edit")
+            groups(host).map { it.first } shouldBe [null, "Progress", "Edit"]
             host.querySelector("[role=menu] [aria-label='Admin']").shouldBeNull()
             host.querySelector("[role=menu] .is-danger").shouldBeNull()
         }
@@ -119,8 +119,8 @@ class BookActionsMenuTest :
         test("an admin gets Admin, then Delete alone, with no heading, in the danger colour") {
             val host = open(rendered(readyBook(canEditMetadata = true).copy(isAdmin = true)))
             val all = groups(host)
-            all[3] shouldBe ("Admin" to listOf("Add to collection…"))
-            all.last() shouldBe ("Delete" to listOf("Delete from server…"))
+            all[3] shouldBe ("Admin" to ["Add to collection…"])
+            all.last() shouldBe ("Delete" to ["Delete from server…"])
             host.querySelector("[role=menu] [aria-label='Delete'] .menu-h").shouldBeNull()
             host.querySelector("[role=menu] .menu-i.is-danger")?.textContent?.trim() shouldBe "Delete from server…"
         }
@@ -138,7 +138,7 @@ class BookActionsMenuTest :
                 )
             host.querySelector(".bd-actions [aria-label='Edit book']").shouldBeNull()
             host.querySelector(".bd-actions [aria-label='Match details']").shouldBeNull()
-            listOf("Edit details", "Match details…", "Edit chapters").forEach { label ->
+            ["Edit details", "Match details…", "Edit chapters"].forEach { label ->
                 open(host)
                 item(host, label).shouldNotBeNull().click()
                 awaitFrame()

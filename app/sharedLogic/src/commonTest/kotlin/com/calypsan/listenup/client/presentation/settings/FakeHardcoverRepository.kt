@@ -97,7 +97,7 @@ internal class FakeHardcoverRepository(
     var syncNowCalls = 0
         private set
 
-    var searchResult: AppResult<List<HardcoverBookCandidate>> = AppResult.Success(emptyList())
+    var searchResult: AppResult<List<HardcoverBookCandidate>> = AppResult.Success([])
     val searches = mutableListOf<String>()
 
     var linkResult: AppResult<Unit> = AppResult.Success(Unit)
@@ -107,7 +107,7 @@ internal class FakeHardcoverRepository(
     var unlinkResult: AppResult<Unit> = AppResult.Success(Unit)
     val unlinks = mutableListOf<BookId>()
 
-    var booksNeedingMatchResult: AppResult<List<BookId>> = AppResult.Success(emptyList())
+    var booksNeedingMatchResult: AppResult<List<BookId>> = AppResult.Success([])
     var booksNeedingMatchCalls = 0
         private set
 
@@ -182,7 +182,7 @@ internal class FakeHardcoverRepository(
         return setBookSyncedResult.also { if (it is AppResult.Success) matchChangesFlow.tryEmit(bookId) }
     }
 
-    var keptOffBooksResult: AppResult<List<BookId>> = AppResult.Success(emptyList())
+    var keptOffBooksResult: AppResult<List<BookId>> = AppResult.Success([])
     var keptOffBooksCalls = 0
         private set
 

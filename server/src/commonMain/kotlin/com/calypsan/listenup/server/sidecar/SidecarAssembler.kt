@@ -21,7 +21,7 @@ class SidecarAssembler {
     /** Builds the [ListenUpSidecar] snapshot for [book], with the tag [tagNames] resolved by the caller. */
     fun assemble(
         book: BookSyncPayload,
-        tagNames: List<String> = emptyList(),
+        tagNames: List<String> = [],
     ): ListenUpSidecar =
         ListenUpSidecar(
             identity =

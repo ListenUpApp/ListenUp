@@ -56,11 +56,11 @@ class ZipReaderTest :
     FunSpec({
         test("reads java.util.zip archives by name (DEFLATE + STORED + nested)") {
             val entries =
-                listOf(
+                [
                     Triple("manifest.json", ZipEntry.STORED, """{"v":1}""".encodeToByteArray()),
                     Triple("listenup.db", ZipEntry.DEFLATED, ByteArray(80_000) { (it % 5).toByte() }),
                     Triple("covers/a/b.jpg", ZipEntry.DEFLATED, ByteArray(4000) { (it * 7).toByte() }),
-                )
+                ]
             val path = writeTemp(jdkZip(entries))
             try {
                 ZipReader(path).use { zr ->
@@ -76,7 +76,7 @@ class ZipReaderTest :
         }
 
         test("a truncated archive throws MalformedZipException") {
-            val good = jdkZip(listOf(Triple("x", ZipEntry.DEFLATED, ByteArray(5000) { it.toByte() })))
+            val good = jdkZip([Triple("x", ZipEntry.DEFLATED, ByteArray(5000) { it.toByte() })])
             val path = writeTemp(good.copyOf(good.size / 2))
             try {
                 io.kotest.assertions.throwables
@@ -109,7 +109,7 @@ class ZipReaderTest :
             // cross-check must reject this in O(1) — never allocate the file onto the heap. The content is
             // large enough (> ~192 KB, one entry's maximum plausible header) that only the cross-check,
             // not the range guard, can fire; it is still modest enough that a regression couldn't OOM.
-            val bytes = jdkZip(listOf(Triple("big.bin", ZipEntry.STORED, ByteArray(300_000))))
+            val bytes = jdkZip([Triple("big.bin", ZipEntry.STORED, ByteArray(300_000))])
             val fileLen = bytes.size.toLong()
             patchU32FromEnd(bytes, bytes.size - 22 + 12, fileLen) // cdSize := fileLen
             patchU32FromEnd(bytes, bytes.size - 22 + 16, 0L) // cdOffset := 0
@@ -126,10 +126,10 @@ class ZipReaderTest :
             // self-consistency anchor (cdOffset + cdSize must equal the EOCD offset) rejects the redirect.
             val bytes =
                 jdkZip(
-                    listOf(
+                    [
                         Triple("one.txt", ZipEntry.STORED, "first".encodeToByteArray()),
                         Triple("two.txt", ZipEntry.STORED, "second".encodeToByteArray()),
-                    ),
+                    ],
                 )
             patchU32FromEnd(bytes, bytes.size - 22 + 16, 0L) // cdOffset := 0 (points into entry data)
             val path = writeTemp(bytes)
@@ -143,7 +143,7 @@ class ZipReaderTest :
         test("openEntry on a file truncated after construction throws MalformedZipException, not EOFException") {
             // The directory parses cleanly, then the file is truncated (disk rot / partial write) before the
             // entry is opened. openEntry must re-check the live length and surface a typed exception.
-            val path = writeTemp(jdkZip(listOf(Triple("a.txt", ZipEntry.STORED, "hello".encodeToByteArray()))))
+            val path = writeTemp(jdkZip([Triple("a.txt", ZipEntry.STORED, "hello".encodeToByteArray())]))
             try {
                 ZipReader(path).use { zr ->
                     val entry = zr.entry("a.txt")!!

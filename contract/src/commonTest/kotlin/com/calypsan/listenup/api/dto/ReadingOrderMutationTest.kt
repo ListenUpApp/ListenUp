@@ -8,21 +8,21 @@ import io.kotest.matchers.shouldBe
 class ReadingOrderMutationTest :
     FunSpec({
         test("every order mutation round-trips through the outbox encoding") {
-            listOf(
+            [
                 ReadingOrderMutation.Create("cosmere", "URO"),
                 ReadingOrderMutation.Rename("URO 2"),
                 ReadingOrderMutation.Delete,
-            ).forEach {
+            ].forEach {
                 contractJson.decodeFromString<ReadingOrderMutation>(contractJson.encodeToString<ReadingOrderMutation>(it)) shouldBe it
             }
         }
 
         test("every membership mutation round-trips") {
-            listOf(
+            [
                 ReadingOrderBookMutation.Add("m1", "ro", "b1"),
                 ReadingOrderBookMutation.Remove("ro", "b1"),
-                ReadingOrderBookMutation.Reorder("ro", listOf("b2", "b1")),
-            ).forEach { mutation ->
+                ReadingOrderBookMutation.Reorder("ro", ["b2", "b1"]),
+            ].forEach { mutation ->
                 contractJson.decodeFromString<ReadingOrderBookMutation>(
                     contractJson.encodeToString<ReadingOrderBookMutation>(mutation),
                 ) shouldBe mutation
@@ -30,11 +30,11 @@ class ReadingOrderMutationTest :
         }
 
         test("every follow mutation round-trips, and an unknown kind coerces to SERIES") {
-            listOf(
+            [
                 ReadingOrderFollowMutation.Choose("mistborn", ReadingOrderChoiceKind.ORDER, "ro"),
                 ReadingOrderFollowMutation.Choose("mistborn", ReadingOrderChoiceKind.PUBLICATION),
                 ReadingOrderFollowMutation.Clear("mistborn"),
-            ).forEach { mutation ->
+            ].forEach { mutation ->
                 contractJson.decodeFromString<ReadingOrderFollowMutation>(
                     contractJson.encodeToString<ReadingOrderFollowMutation>(mutation),
                 ) shouldBe mutation

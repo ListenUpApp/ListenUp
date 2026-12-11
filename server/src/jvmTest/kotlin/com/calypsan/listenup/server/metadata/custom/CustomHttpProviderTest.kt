@@ -51,7 +51,7 @@ private fun identity() = BookIdentity(asin = "B01", title = "The Way of Kings", 
  */
 private fun provider(
     capabilities: Set<MetadataDomain> = ALL,
-    requests: MutableList<Url> = mutableListOf(),
+    requests: MutableList<Url> = [],
     respondFor: (path: String) -> Pair<HttpStatusCode, String> = { HttpStatusCode.OK to "[]" },
 ): CustomHttpProvider {
     val engine =
@@ -86,8 +86,8 @@ class CustomHttpProviderTest :
                 core.title shouldBe "The Way of Kings"
                 core.description shouldBe "Stone and storms."
                 core.runtimeMinutes shouldBe 2734
-                core.authors.map { it.name to it.role } shouldContainExactly listOf("Brandon Sanderson" to ContributorRole.AUTHOR)
-                core.narrators.map { it.name to it.role } shouldContainExactly listOf("Kate Reading" to ContributorRole.NARRATOR)
+                core.authors.map { it.name to it.role } shouldContainExactly ["Brandon Sanderson" to ContributorRole.AUTHOR]
+                core.narrators.map { it.name to it.role } shouldContainExactly ["Kate Reading" to ContributorRole.NARRATOR]
 
                 // The lookup key params reach the endpoint.
                 val url = captured.single()
@@ -107,7 +107,7 @@ class CustomHttpProviderTest :
                         .shouldBeInstanceOf<AppResult.Success<List<CharacterMeta>?>>()
                         .data
                 characters.shouldNotBeNull()
-                characters.map { it.name } shouldContainExactly listOf("Kaladin", "Shallan")
+                characters.map { it.name } shouldContainExactly ["Kaladin", "Shallan"]
                 characters.first().description shouldBe "A bridgeman."
                 characters[1].description.shouldBeNull()
             }
@@ -122,7 +122,7 @@ class CustomHttpProviderTest :
                         .data
                 genres.shouldNotBeNull()
                 genres.map { it.name to it.kind } shouldContainExactly
-                    listOf("Fantasy" to GenreKind.GENRE, "Slow Burn" to GenreKind.TAG)
+                    ["Fantasy" to GenreKind.GENRE, "Slow Burn" to GenreKind.TAG]
             }
         }
 
@@ -178,9 +178,9 @@ class CustomHttpProviderTest :
             runTest {
                 val custom = provider(capabilities = setOf(MetadataDomain.CHARACTERS)) { HttpStatusCode.OK to CHARACTERS_JSON }
                 val routes = EnrichmentRoutes.parse(order = null, routes = "characters=custom:mysource")
-                val coordinator = EnrichmentCoordinator(MetadataProviderRegistry(listOf(custom)), routes)
+                val coordinator = EnrichmentCoordinator(MetadataProviderRegistry([custom]), routes)
 
-                coordinator.composeCharacters(identity(), US).map { it.name } shouldContainExactly listOf("Kaladin", "Shallan")
+                coordinator.composeCharacters(identity(), US).map { it.name } shouldContainExactly ["Kaladin", "Shallan"]
             }
         }
     })

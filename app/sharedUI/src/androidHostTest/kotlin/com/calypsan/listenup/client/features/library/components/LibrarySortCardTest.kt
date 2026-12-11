@@ -45,7 +45,7 @@ class LibrarySortCardTest {
             MaterialTheme {
                 LibrarySortCard(
                     state = SortState(SortCategory.TITLE, SortDirection.ASCENDING),
-                    categories = listOf(SortCategory.TITLE, SortCategory.AUTHOR, SortCategory.DURATION),
+                    categories = [SortCategory.TITLE, SortCategory.AUTHOR, SortCategory.DURATION],
                     count = null,
                     unit = "",
                     ignoreArticles = true,
@@ -59,7 +59,7 @@ class LibrarySortCardTest {
         }
 
         composeRule.onNodeWithContentDescription("Sort: Title, A–Z").assertIsDisplayed().performClick()
-        listOf("Title", "Author", "Length", "A–Z", "Z–A", "Ignore “A”, “An”, “The”").forEach {
+        ["Title", "Author", "Length", "A–Z", "Z–A", "Ignore “A”, “An”, “The”"].forEach {
             composeRule.onNodeWithText(it).assertIsDisplayed()
         }
     }
@@ -72,7 +72,7 @@ class LibrarySortCardTest {
             MaterialTheme {
                 LibrarySortCard(
                     state = SortState(SortCategory.TITLE, SortDirection.ASCENDING),
-                    categories = listOf(SortCategory.TITLE, SortCategory.AUTHOR),
+                    categories = [SortCategory.TITLE, SortCategory.AUTHOR],
                     count = null,
                     unit = "",
                     ignoreArticles = true,
@@ -94,7 +94,7 @@ class LibrarySortCardTest {
     @Test
     fun `every category names both its directions from the catalog`() {
         val expected =
-            listOf(
+            [
                 Triple(SortCategory.TITLE, "A–Z", "Z–A"),
                 Triple(SortCategory.DURATION, "Shortest", "Longest"),
                 Triple(SortCategory.YEAR, "Oldest", "Newest"),
@@ -102,7 +102,7 @@ class LibrarySortCardTest {
                 Triple(SortCategory.BOOK_COUNT, "Fewest", "Most"),
                 Triple(SortCategory.RATING, "Lowest", "Highest"),
                 Triple(SortCategory.SERIES, "1 → N", "N → 1"),
-            )
+            ]
         composeRule.setContent {
             MaterialTheme {
                 Column {
@@ -117,7 +117,7 @@ class LibrarySortCardTest {
             }
         }
 
-        listOf("Title", "Length", "Year published", "Recently added", "Number of books", "Rating", "Series")
+        ["Title", "Length", "Year published", "Recently added", "Number of books", "Rating", "Series"]
             .zip(expected)
             .forEach { [label, row] -> composeRule.onNodeWithText("$label: ${row.second} / ${row.third}").assertIsDisplayed() }
     }
@@ -128,7 +128,7 @@ class LibrarySortCardTest {
             MaterialTheme {
                 LibrarySortCard(
                     state = SortState(SortCategory.DURATION, SortDirection.DESCENDING),
-                    categories = listOf(SortCategory.TITLE, SortCategory.DURATION),
+                    categories = [SortCategory.TITLE, SortCategory.DURATION],
                     count = null,
                     unit = "",
                     ignoreArticles = true,
@@ -151,7 +151,7 @@ class LibrarySortCardTest {
             MaterialTheme {
                 LibrarySortCard(
                     state = SortState(SortCategory.NAME, SortDirection.ASCENDING),
-                    categories = listOf(SortCategory.NAME, SortCategory.BOOK_COUNT),
+                    categories = [SortCategory.NAME, SortCategory.BOOK_COUNT],
                     count = 12,
                     unit = "authors",
                     ignoreArticles = true,
@@ -174,7 +174,7 @@ class LibrarySortCardTest {
 
     private fun booksCard(
         status: LibraryStatusChoice?,
-        categories: List<SortCategory> = listOf(SortCategory.TITLE, SortCategory.AUTHOR),
+        categories: List<SortCategory> = [SortCategory.TITLE, SortCategory.AUTHOR],
     ) = composeRule.setContent {
         MaterialTheme {
             LibrarySortCard(
@@ -221,7 +221,7 @@ class LibrarySortCardTest {
         val show = composeRule.onNode(isHeading() and hasText("Show")).getUnclippedBoundsInRoot()
         val sortBy = composeRule.onNode(isHeading() and hasText("Sort by")).getUnclippedBoundsInRoot()
         (show.top < sortBy.top) shouldBe true
-        listOf("All" to "248", "In progress" to "4", "Not started" to "183", "Finished" to "61").forEach { [label, count] ->
+        ["All" to "248", "In progress" to "4", "Not started" to "183", "Finished" to "61"].forEach { [label, count] ->
             composeRule
                 .onNode(hasText(label) and hasText(count))
                 .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
@@ -232,7 +232,7 @@ class LibrarySortCardTest {
         (inProgress.top < sortBy.top) shouldBe true
 
         composeRule.onNode(hasText("In progress") and hasText("4")).performClick()
-        picked shouldBe listOf(BookStatusFilter.IN_PROGRESS)
+        picked shouldBe [BookStatusFilter.IN_PROGRESS]
         composeRule.onNode(isHeading() and hasText("Show")).assertDoesNotExist()
     }
 

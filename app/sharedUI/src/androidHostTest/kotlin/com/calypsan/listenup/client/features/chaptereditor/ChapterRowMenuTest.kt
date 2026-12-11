@@ -98,7 +98,7 @@ class ChapterRowMenuTest {
         composeRule.onNodeWithContentDescription("More actions for The Long Road").performClick()
         composeRule.onNodeWithText("Delete chapter").performClick()
 
-        calls shouldBe listOf("delete:c7")
+        calls shouldBe ["delete:c7"]
         composeRule.onNodeWithText("Delete chapter").assertDoesNotExist()
     }
 
@@ -120,7 +120,7 @@ class ChapterRowMenuTest {
         composeRule.onNodeWithContentDescription("More actions for The Long Road").performClick()
         composeRule.onNodeWithText("Start a book here").performClick()
 
-        calls shouldBe listOf("part:c7", "book:c7")
+        calls shouldBe ["part:c7", "book:c7"]
     }
 
     @Test

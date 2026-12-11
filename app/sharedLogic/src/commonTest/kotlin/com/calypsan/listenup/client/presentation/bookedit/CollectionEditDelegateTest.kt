@@ -77,32 +77,32 @@ class CollectionEditDelegateTest :
             runTest {
                 val fixture = Fixture()
                 every { fixture.collectionRepository.observeCollections() } returns
-                    flowOf(listOf(collection("c1", "Favorites"), collection("c2", "To Read")))
+                    flowOf([collection("c1", "Favorites"), collection("c2", "To Read")])
                 every { fixture.collectionRepository.observeBookCollectionIds(any()) } returns
-                    flowOf(listOf("c1"))
+                    flowOf(["c1"])
                 val delegate = fixture.build(this)
 
                 delegate.loadCollections("book-1")
                 advanceUntilIdle()
 
                 fixture.state.value.allCollections
-                    .map { it.name } shouldContainExactly listOf("Favorites", "To Read")
+                    .map { it.name } shouldContainExactly ["Favorites", "To Read"]
                 fixture.state.value.collections
-                    .map { it.id } shouldContainExactly listOf("c1")
+                    .map { it.id } shouldContainExactly ["c1"]
             }
         }
 
         test("selectCollection adds to state and signals a change") {
             runTest {
                 val fixture = Fixture()
-                every { fixture.collectionRepository.observeCollections() } returns flowOf(emptyList())
-                every { fixture.collectionRepository.observeBookCollectionIds(any()) } returns flowOf(emptyList())
+                every { fixture.collectionRepository.observeCollections() } returns flowOf([])
+                every { fixture.collectionRepository.observeBookCollectionIds(any()) } returns flowOf([])
                 val delegate = fixture.build(this)
 
                 delegate.selectCollection(EditableCollection(id = "c2", name = "To Read"))
 
                 fixture.state.value.collections
-                    .map { it.id } shouldContainExactly listOf("c2")
+                    .map { it.id } shouldContainExactly ["c2"]
                 fixture.changesMade shouldBe 1
             }
         }
@@ -110,8 +110,8 @@ class CollectionEditDelegateTest :
         test("selectCollection ignores duplicates") {
             runTest {
                 val fixture = Fixture()
-                every { fixture.collectionRepository.observeCollections() } returns flowOf(emptyList())
-                every { fixture.collectionRepository.observeBookCollectionIds(any()) } returns flowOf(emptyList())
+                every { fixture.collectionRepository.observeCollections() } returns flowOf([])
+                every { fixture.collectionRepository.observeBookCollectionIds(any()) } returns flowOf([])
                 val delegate = fixture.build(this)
 
                 delegate.selectCollection(EditableCollection(id = "c1", name = "Favorites"))
@@ -124,12 +124,12 @@ class CollectionEditDelegateTest :
         test("removeCollection drops from state and signals a change") {
             runTest {
                 val fixture = Fixture()
-                every { fixture.collectionRepository.observeCollections() } returns flowOf(emptyList())
-                every { fixture.collectionRepository.observeBookCollectionIds(any()) } returns flowOf(emptyList())
+                every { fixture.collectionRepository.observeCollections() } returns flowOf([])
+                every { fixture.collectionRepository.observeBookCollectionIds(any()) } returns flowOf([])
                 val delegate = fixture.build(this)
                 fixture.state.value =
                     fixture.state.value.copy(
-                        collections = listOf(EditableCollection(id = "c1", name = "Favorites")),
+                        collections = [EditableCollection(id = "c1", name = "Favorites")],
                     )
 
                 delegate.removeCollection(EditableCollection(id = "c1", name = "Favorites"))
@@ -144,8 +144,8 @@ class CollectionEditDelegateTest :
             runTest {
                 val fixture = Fixture()
                 every { fixture.collectionRepository.observeCollections() } returns
-                    flowOf(listOf(collection("c1", "Favorites"), collection("c2", "Fantasy Picks")))
-                every { fixture.collectionRepository.observeBookCollectionIds(any()) } returns flowOf(emptyList())
+                    flowOf([collection("c1", "Favorites"), collection("c2", "Fantasy Picks")])
+                every { fixture.collectionRepository.observeBookCollectionIds(any()) } returns flowOf([])
                 val delegate = fixture.build(this)
                 delegate.loadCollections("book-1")
                 advanceUntilIdle()
@@ -154,7 +154,7 @@ class CollectionEditDelegateTest :
                 delegate.updateCollectionSearchQuery("fa")
 
                 fixture.state.value.collectionSearchResults
-                    .map { it.id } shouldContainExactly listOf("c2")
+                    .map { it.id } shouldContainExactly ["c2"]
             }
         }
 
@@ -173,15 +173,15 @@ class CollectionEditDelegateTest :
                         isOwner = false,
                     )
                 every { fixture.collectionRepository.observeCollections() } returns
-                    flowOf(listOf(systemCollection, collection("c1", "Favorites")))
-                every { fixture.collectionRepository.observeBookCollectionIds(any()) } returns flowOf(emptyList())
+                    flowOf([systemCollection, collection("c1", "Favorites")])
+                every { fixture.collectionRepository.observeBookCollectionIds(any()) } returns flowOf([])
                 val delegate = fixture.build(this)
 
                 delegate.loadCollections("book-1")
                 advanceUntilIdle()
 
                 fixture.state.value.allCollections
-                    .map { it.id } shouldContainExactly listOf("c1")
+                    .map { it.id } shouldContainExactly ["c1"]
             }
         }
 
@@ -191,9 +191,9 @@ class CollectionEditDelegateTest :
             runTest {
                 val fixture = Fixture()
                 every { fixture.collectionRepository.observeCollections() } returns
-                    flowOf(listOf(systemCollection("all-books", isInbox = false), collection("c1", "Favorites")))
+                    flowOf([systemCollection("all-books", isInbox = false), collection("c1", "Favorites")])
                 every { fixture.collectionRepository.observeBookCollectionIds(any()) } returns
-                    flowOf(listOf("all-books", "c1"))
+                    flowOf(["all-books", "c1"])
                 val delegate = fixture.build(this)
 
                 delegate.loadCollections("book-1")
@@ -207,9 +207,9 @@ class CollectionEditDelegateTest :
             runTest {
                 val fixture = Fixture()
                 every { fixture.collectionRepository.observeCollections() } returns
-                    flowOf(listOf(systemCollection("inbox", isInbox = true), collection("c1", "Favorites")))
+                    flowOf([systemCollection("inbox", isInbox = true), collection("c1", "Favorites")])
                 every { fixture.collectionRepository.observeBookCollectionIds(any()) } returns
-                    flowOf(listOf("inbox"))
+                    flowOf(["inbox"])
                 val delegate = fixture.build(this)
 
                 delegate.loadCollections("book-1")
@@ -223,9 +223,9 @@ class CollectionEditDelegateTest :
             runTest {
                 val fixture = Fixture()
                 every { fixture.collectionRepository.observeCollections() } returns
-                    flowOf(listOf(systemCollection("all-books", isInbox = false), collection("c1", "Favorites")))
+                    flowOf([systemCollection("all-books", isInbox = false), collection("c1", "Favorites")])
                 every { fixture.collectionRepository.observeBookCollectionIds(any()) } returns
-                    flowOf(listOf("all-books"))
+                    flowOf(["all-books"])
                 val delegate = fixture.build(this)
                 delegate.loadCollections("book-1")
                 advanceUntilIdle()

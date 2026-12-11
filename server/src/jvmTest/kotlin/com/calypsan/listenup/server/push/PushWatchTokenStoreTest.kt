@@ -25,10 +25,10 @@ class PushWatchTokenStoreTest :
                     store.register(PushWatchKind.REGISTRATION, "pending-2", "someone-else", PushPlatform.IOS)
 
                     store.evict(PushWatchKind.REGISTRATION, "pending-1") shouldContainExactlyInAnyOrder
-                        listOf(PushWatcher("watch-android", "ANDROID"), PushWatcher("watch-ios", "IOS"))
+                        [PushWatcher("watch-android", "ANDROID"), PushWatcher("watch-ios", "IOS")]
 
                     sql.pushWatchTokensQueries.countAll().executeAsOne() shouldBe 1L
-                    store.evict(PushWatchKind.REGISTRATION, "pending-1") shouldBe emptyList()
+                    store.evict(PushWatchKind.REGISTRATION, "pending-1") shouldBe []
                 }
             }
         }

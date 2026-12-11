@@ -40,7 +40,7 @@ sealed interface AdminBackupUiState {
 
     /** Backups have loaded; carries the list, action overlays, dialog state, and a transient `error`. */
     data class Ready(
-        val backups: List<BackupInfo> = emptyList(),
+        val backups: List<BackupInfo> = [],
         val isCreating: Boolean = false,
         val isDeleting: Boolean = false,
         val error: AppError? = null,

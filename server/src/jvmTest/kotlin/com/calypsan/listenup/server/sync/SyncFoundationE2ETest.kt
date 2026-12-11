@@ -59,7 +59,7 @@ class SyncFoundationE2ETest :
 
                 // ---- Step 4: Verify domain-list discovery ----
                 val domains = syncService().listDomains().shouldSucceed()
-                domains shouldBe listOf("tags")
+                domains shouldBe ["tags"]
 
                 // ---- Step 5: Verify digest ----
                 val digest = syncService().digest("tags", cursor = 999).shouldSucceed()

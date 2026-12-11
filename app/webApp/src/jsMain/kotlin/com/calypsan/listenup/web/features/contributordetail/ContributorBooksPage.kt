@@ -43,7 +43,7 @@ fun ContributorBooksPage(
         // Four levels, and the third goes back to the person — this page is a drill-down from one
         // contributor, not a sibling of the Contributors list.
         Breadcrumb(
-            trail = listOf("Library", "Contributors", nameCrumb(state), roleCrumb(state)),
+            trail = ["Library", "Contributors", nameCrumb(state), roleCrumb(state)],
             onNavigate = { index ->
                 when (index) {
                     0 -> onOpenLibrary()

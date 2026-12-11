@@ -69,7 +69,7 @@ fun ServerSettingsPage(
     val guard = rememberUnsavedWorkGuard(dirty = (state as? AdminSettingsUiState.Ready)?.isDirty == true)
     guard.Dialog()
     Div(attrs = { classes("srv") }) {
-        Breadcrumb(trail = listOf("Admin", "Server settings"), onNavigate = { guard.leave(onOpenAdmin) })
+        Breadcrumb(trail = ["Admin", "Server settings"], onNavigate = { guard.leave(onOpenAdmin) })
 
         PageHeader(title = "Server settings")
 

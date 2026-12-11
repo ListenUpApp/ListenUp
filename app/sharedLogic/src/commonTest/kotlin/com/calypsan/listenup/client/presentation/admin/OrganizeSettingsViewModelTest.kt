@@ -43,7 +43,7 @@ class OrganizeSettingsViewModelTest :
                 bookCount = 0,
                 fileCount = 0,
                 collisionCount = 0,
-                entries = emptyList(),
+                entries = [],
                 truncated = false,
             )
 
@@ -52,7 +52,7 @@ class OrganizeSettingsViewModelTest :
                 bookCount = 2,
                 fileCount = 2,
                 collisionCount = 0,
-                entries = emptyList(),
+                entries = [],
                 truncated = false,
             )
 

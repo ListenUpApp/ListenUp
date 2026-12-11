@@ -85,7 +85,7 @@ class ScannerServiceImplTest :
                         .toList()
                         .map { (it as RpcEvent.Data).value::class.simpleName }
 
-                received shouldContainExactly listOf("Started", "Progress")
+                received shouldContainExactly ["Started", "Progress"]
             }
         }
 
@@ -190,7 +190,7 @@ class ScannerServiceImplTest :
                         errors = 0,
                         booksTotal = 9,
                         currentFile = "A/B/01.mp3",
-                        recentBooks = listOf(ScanBookRef("T", "A")),
+                        recentBooks = [ScanBookRef("T", "A")],
                     ),
                 )
 
@@ -206,7 +206,7 @@ class ScannerServiceImplTest :
                 (member[0] as ScanEvent.Started).rootPath shouldBe ""
                 val memberProgress = member[1] as ScanEvent.Progress
                 memberProgress.currentFile shouldBe null
-                memberProgress.recentBooks shouldBe emptyList()
+                memberProgress.recentBooks shouldBe []
                 memberProgress.filesWalked shouldBe 7
                 memberProgress.booksAnalyzed shouldBe 3
                 memberProgress.booksTotal shouldBe 9
@@ -215,7 +215,7 @@ class ScannerServiceImplTest :
                 (admin[0] as ScanEvent.Started).rootPath shouldBe "/srv/books"
                 val adminProgress = admin[1] as ScanEvent.Progress
                 adminProgress.currentFile shouldBe "A/B/01.mp3"
-                adminProgress.recentBooks shouldBe listOf(ScanBookRef("T", "A"))
+                adminProgress.recentBooks shouldBe [ScanBookRef("T", "A")]
             }
         }
     })
@@ -223,10 +223,10 @@ class ScannerServiceImplTest :
 private val TEST_LIBRARY_ID = LibraryId("test-lib")
 
 private fun ScanResult.shouldBeRedactedLike(full: ScanResult) {
-    books shouldBe emptyList()
-    changes shouldBe emptyList()
-    errors shouldBe emptyList()
-    failedPaths shouldBe emptyList()
+    books shouldBe []
+    changes shouldBe []
+    errors shouldBe []
+    failedPaths shouldBe []
     rootPath shouldBe ""
     scope shouldBe ScanScope.Full
     filesWalked shouldBe full.filesWalked
@@ -240,7 +240,7 @@ private suspend fun newService(
     scope: TestScope,
 ): Pair<ScannerServiceImpl, ScanOrchestrator> {
     val eventBus = MutableSharedFlow<ScanEvent>(replay = 0, extraBufferCapacity = 64)
-    val library = testLibrary(id = TEST_LIBRARY_ID.value, folders = listOf(fixture.root.toString()))
+    val library = testLibrary(id = TEST_LIBRARY_ID.value, folders = [fixture.root.toString()])
     val scanner =
         Scanner(
             library = library,
@@ -250,7 +250,7 @@ private suspend fun newService(
                     detector =
                         com.calypsan.listenup.server.embeddedmeta
                             .AudioFormatDetector(),
-                    parsers = emptyList(),
+                    parsers = [],
                 ),
             eventBus = eventBus,
             scanResultBus = MutableSharedFlow(replay = 1),

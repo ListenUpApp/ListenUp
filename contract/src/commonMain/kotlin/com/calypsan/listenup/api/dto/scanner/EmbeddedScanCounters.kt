@@ -58,6 +58,6 @@ data class EmbeddedScanCounters(
     val parseErrors: Int = 0,
     val withChapters: Int = 0,
     val withArtwork: Int = 0,
-    val unsupportedFormats: List<UnsupportedFormatCount> = emptyList(),
+    val unsupportedFormats: List<UnsupportedFormatCount> = [],
     val unrecognisedMagic: Int = 0,
 )

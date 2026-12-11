@@ -54,7 +54,7 @@ class PushRelaySenderCredentialTest :
             runTest {
                 val seen = mutableListOf<String?>()
                 clientFor(okEngine(seen), senderToken = "s3cret")
-                    .send(tokens = emptyList(), payloadJson = emptyPayload, collapseKey = null)
+                    .send(tokens = [], payloadJson = emptyPayload, collapseKey = null)
 
                 seen.single() shouldBe "Bearer s3cret"
             }
@@ -67,7 +67,7 @@ class PushRelaySenderCredentialTest :
             runTest {
                 val seen = mutableListOf<String?>()
                 clientFor(okEngine(seen), senderToken = null)
-                    .send(tokens = emptyList(), payloadJson = emptyPayload, collapseKey = null)
+                    .send(tokens = [], payloadJson = emptyPayload, collapseKey = null)
 
                 seen.single().shouldBeNull()
             }
@@ -77,7 +77,7 @@ class PushRelaySenderCredentialTest :
             runTest {
                 val seen = mutableListOf<String?>()
                 clientFor(okEngine(seen), senderToken = "   ")
-                    .send(tokens = emptyList(), payloadJson = emptyPayload, collapseKey = null)
+                    .send(tokens = [], payloadJson = emptyPayload, collapseKey = null)
 
                 seen.single().shouldBeNull()
             }
@@ -98,7 +98,7 @@ class PushRelaySenderCredentialTest :
 
                 shouldThrow<RelaySenderCredentialRejected> {
                     clientFor(engine, senderToken = "wrong")
-                        .send(tokens = emptyList(), payloadJson = emptyPayload, collapseKey = null)
+                        .send(tokens = [], payloadJson = emptyPayload, collapseKey = null)
                 }
             }
         }
@@ -119,7 +119,7 @@ class PushRelaySenderCredentialTest :
                 val thrown =
                     shouldThrowAny {
                         clientFor(engine, senderToken = "s3cret")
-                            .send(tokens = emptyList(), payloadJson = emptyPayload, collapseKey = null)
+                            .send(tokens = [], payloadJson = emptyPayload, collapseKey = null)
                     }
                 (thrown is RelaySenderCredentialRejected) shouldBe false
             }

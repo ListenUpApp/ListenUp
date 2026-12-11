@@ -152,7 +152,7 @@ sealed interface AdminCollectionsUiState {
 
     /** Collections have loaded; carries the list, action overlays, success flag, and a transient `error`. */
     data class Ready(
-        val collections: List<Collection> = emptyList(),
+        val collections: List<Collection> = [],
         val isCreating: Boolean = false,
         val createSuccess: Boolean = false,
         val deletingCollectionId: String? = null,

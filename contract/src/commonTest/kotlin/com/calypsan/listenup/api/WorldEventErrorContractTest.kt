@@ -9,13 +9,13 @@ import io.kotest.matchers.string.shouldEndWith
 class WorldEventErrorContractTest :
     FunSpec({
         val all: List<WorldEventError> =
-            listOf(
+            [
                 WorldEventError.NotFound(),
                 WorldEventError.HistoryNotFound(),
                 WorldEventError.InvalidAnchor(),
                 WorldEventError.EntityNotInWorld(),
                 WorldEventError.WrongEntityKind(),
-            )
+            ]
 
         test("every WorldEventError round-trips polymorphically as AppError") {
             all.forEach { error ->

@@ -40,7 +40,7 @@ class FakeDownloadRepositoryTest :
 
         test("markDownloading transitions state and emits update") {
             runTest {
-                val fake = FakeDownloadRepository(initial = listOf(entity("file-1")))
+                val fake = FakeDownloadRepository(initial = [entity("file-1")])
                 fake.observeForBook(BookId("book-1")).test {
                     awaitItem().single().status shouldBe DownloadStatus.QUEUED
                     fake.markDownloading("file-1", startedAt = 100L)
@@ -54,7 +54,7 @@ class FakeDownloadRepositoryTest :
 
         test("updateProgress updates byte counts") {
             runTest {
-                val fake = FakeDownloadRepository(initial = listOf(entity("file-1")))
+                val fake = FakeDownloadRepository(initial = [entity("file-1")])
                 val result = fake.updateProgress("file-1", downloadedBytes = 250L, totalBytes = 1000L)
                 result.shouldBeInstanceOf<AppResult.Success<Unit>>()
                 fake.entities.single().downloadedBytes shouldBe 250L
@@ -63,7 +63,7 @@ class FakeDownloadRepositoryTest :
 
         test("markCompleted sets state and downloadedBytes equals totalBytes") {
             runTest {
-                val fake = FakeDownloadRepository(initial = listOf(entity("file-1")))
+                val fake = FakeDownloadRepository(initial = [entity("file-1")])
                 fake.markCompleted("file-1", localPath = "/tmp/file-1.mp3", completedAt = 500L)
                 fake.observeForBook(BookId("book-1")).test {
                     val completed = awaitItem().single()
@@ -78,7 +78,7 @@ class FakeDownloadRepositoryTest :
 
         test("markCancelled writes CANCELLED state") {
             runTest {
-                val fake = FakeDownloadRepository(initial = listOf(entity("file-1", state = DownloadState.DOWNLOADING)))
+                val fake = FakeDownloadRepository(initial = [entity("file-1", state = DownloadState.DOWNLOADING)])
                 fake.markCancelled("file-1")
                 fake.observeForBook(BookId("book-1")).test {
                     awaitItem().single().status shouldBe DownloadStatus.CANCELLED
@@ -89,7 +89,7 @@ class FakeDownloadRepositoryTest :
 
         test("markFailed sets state and error message") {
             runTest {
-                val fake = FakeDownloadRepository(initial = listOf(entity("file-1")))
+                val fake = FakeDownloadRepository(initial = [entity("file-1")])
                 fake.markFailed("file-1", DownloadError.DownloadFailed(debugInfo = "test failure"))
                 fake.observeForBook(BookId("book-1")).test {
                     val failed = awaitItem().single()
@@ -140,10 +140,10 @@ class FakeDownloadRepositoryTest :
                 val fake =
                     FakeDownloadRepository(
                         initial =
-                            listOf(
+                            [
                                 entity("file-1", state = DownloadState.COMPLETED, downloadedBytes = 1000L),
                                 entity("file-2", state = DownloadState.COMPLETED, downloadedBytes = 1000L),
-                            ),
+                            ],
                     )
                 fake.observeBookStatus(BookId("book-1")).test {
                     val status = awaitItem().shouldBeInstanceOf<BookDownloadStatus.Completed>()
@@ -158,10 +158,10 @@ class FakeDownloadRepositoryTest :
                 val fake =
                     FakeDownloadRepository(
                         initial =
-                            listOf(
+                            [
                                 entity("file-1", state = DownloadState.COMPLETED),
                                 entity("file-2", state = DownloadState.FAILED),
-                            ),
+                            ],
                     )
                 fake.observeBookStatus(BookId("book-1")).test {
                     val status = awaitItem().shouldBeInstanceOf<BookDownloadStatus.Failed>()
@@ -176,10 +176,10 @@ class FakeDownloadRepositoryTest :
                 val fake =
                     FakeDownloadRepository(
                         initial =
-                            listOf(
+                            [
                                 entity("file-1", state = DownloadState.DOWNLOADING, downloadedBytes = 500L),
                                 entity("file-2", state = DownloadState.QUEUED),
-                            ),
+                            ],
                     )
                 fake.observeBookStatus(BookId("book-1")).test {
                     val status = awaitItem().shouldBeInstanceOf<BookDownloadStatus.InProgress>()
@@ -196,10 +196,10 @@ class FakeDownloadRepositoryTest :
                 val fake =
                     FakeDownloadRepository(
                         initial =
-                            listOf(
+                            [
                                 entity("file-1", state = DownloadState.PAUSED, downloadedBytes = 100L),
                                 entity("file-2", state = DownloadState.PAUSED, downloadedBytes = 200L),
-                            ),
+                            ],
                     )
                 fake.observeBookStatus(BookId("book-1")).test {
                     val status = awaitItem().shouldBeInstanceOf<BookDownloadStatus.Paused>()
@@ -214,7 +214,7 @@ class FakeDownloadRepositoryTest :
             runTest {
                 val fake =
                     FakeDownloadRepository(
-                        initial = listOf(entity("file-1", state = DownloadState.DOWNLOADING)),
+                        initial = [entity("file-1", state = DownloadState.DOWNLOADING)],
                     )
                 fake.getLocalPath("file-1") shouldBe null
             }
@@ -235,10 +235,10 @@ class FakeDownloadRepositoryTest :
                 val fake =
                     FakeDownloadRepository(
                         initial =
-                            listOf(
+                            [
                                 entity("file-1", bookId = "book-1"),
                                 entity("file-2", bookId = "book-2"),
-                            ),
+                            ],
                     )
                 fake.deleteForBook("book-1")
                 fake.entities.size shouldBe 1

@@ -148,7 +148,7 @@ class HlsRoutesTest :
             withHlsFixture { client, query ->
                 val cache by application.inject<SegmentCache>()
 
-                for (index in listOf(3, 99_999, Int.MAX_VALUE)) {
+                for (index in [3, 99_999, Int.MAX_VALUE]) {
                     withClue("seg/$index.aac") {
                         client.get("/api/v1/hls/b1/af1/seg/$index.aac?$query").status shouldBe
                             HttpStatusCode.NotFound
@@ -377,10 +377,10 @@ private fun hlsFixture(codecProfile: String = "lc"): BookSyncPayload =
         rootRelPath = "books/b1",
         inode = null,
         scannedAt = 1_730_000_000_000L,
-        contributors = emptyList(),
-        series = emptyList(),
+        contributors = [],
+        series = [],
         audioFiles =
-            listOf(
+            [
                 BookAudioFilePayload(
                     id = "af1",
                     index = 0,
@@ -394,11 +394,11 @@ private fun hlsFixture(codecProfile: String = "lc"): BookSyncPayload =
                     codecProfile = codecProfile,
                     sampleRate = 44_100,
                 ),
-            ),
+            ],
         chapters =
-            listOf(
+            [
                 BookChapterPayload(id = "ch-b1", title = "Prologue", duration = BOOK_SECONDS * 1000L, startTime = 0L),
-            ),
+            ],
         revision = 0L,
         updatedAt = 0L,
         createdAt = 0L,

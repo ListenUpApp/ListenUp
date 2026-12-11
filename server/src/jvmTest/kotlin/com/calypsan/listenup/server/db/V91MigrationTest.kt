@@ -54,10 +54,10 @@ class V91MigrationTest :
                 "SELECT entity_id, provider, external_id, region FROM external_refs " +
                     "WHERE entity_kind = 'contributor' ORDER BY entity_id",
             ) shouldBe
-                listOf(
-                    listOf("audible", "audible", "B001IGFHW6", null),
-                    listOf("hardcover", "hardcover", "250716", null),
-                )
-            ds.rows("SELECT DISTINCT field_provenance FROM contributors") shouldBe listOf(listOf("{}"))
+                [
+                    ["audible", "audible", "B001IGFHW6", null],
+                    ["hardcover", "hardcover", "250716", null],
+                ]
+            ds.rows("SELECT DISTINCT field_provenance FROM contributors") shouldBe [["{}"]]
         }
     })

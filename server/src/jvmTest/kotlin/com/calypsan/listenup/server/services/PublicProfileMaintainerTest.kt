@@ -270,12 +270,12 @@ class PublicProfileMaintainerTest :
                     )
                     // book_reads: A finished -2d & -1d (a re-read), B at -10d, C at -100d. Distinct
                     // books finished within 7d = {A} = 1, 30d = {A,B} = 2, 365d = {A,B,C} = 3.
-                    listOf(
+                    [
                         Triple("br1", "A", nowMs - 2 * day),
                         Triple("br2", "A", nowMs - 1 * day),
                         Triple("br3", "B", nowMs - 10 * day),
                         Triple("br4", "C", nowMs - 100 * day),
-                    ).forEach { [rid, book, at] ->
+                    ].forEach { [rid, book, at] ->
                         sql.bookReadsQueries.insert(
                             id = rid,
                             user_id = "uw",
@@ -288,7 +288,7 @@ class PublicProfileMaintainerTest :
                     // listening_events feeding the windowed-streak walk: consecutive-day runs at
                     // increasing distance — -1,-2 (run 2, inside 7d); -10,-11,-12 (run 3, inside 30d);
                     // -97..-100 (run 4, inside 365d). The all-time longest (4) exceeds the 7d/30d windows.
-                    listOf(1, 2, 10, 11, 12, 97, 98, 99, 100).forEachIndexed { i, daysAgo ->
+                    [1, 2, 10, 11, 12, 97, 98, 99, 100].forEachIndexed { i, daysAgo ->
                         val endedAt = nowMs - daysAgo * day
                         sql.listeningEventsQueries.insert(
                             id = "ev$i",

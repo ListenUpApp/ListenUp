@@ -79,8 +79,8 @@ class ImageFrameNativeRpcTest :
                     rpc.withService<ContributorService>().updateContributor(ContributorId("c1"), ContributorUpdate(imageFrame = framing))
                     rpc.withService<ProfileService>().updateMyProfile(UpdateProfileRequest(avatarFrame = framing))
 
-                    contributorPatches.map { it.imageFrame } shouldBe listOf(framing)
-                    profileRequests.map { it.avatarFrame } shouldBe listOf(framing)
+                    contributorPatches.map { it.imageFrame } shouldBe [framing]
+                    profileRequests.map { it.avatarFrame } shouldBe [framing]
                 } finally {
                     client.close()
                 }

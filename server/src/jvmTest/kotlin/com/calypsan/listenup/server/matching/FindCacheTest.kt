@@ -19,9 +19,9 @@ private class SteppingClock(
 private fun key(
     text: String,
     region: String? = "us",
-) = FindCache.Key(MetadataProviderId.AUDIBLE, FindLookup("b1", true, emptyList(), null, null, text, "T", null), region)
+) = FindCache.Key(MetadataProviderId.AUDIBLE, FindLookup("b1", true, [], null, null, text, "T", null), region)
 
-private val ANSWER = FindAnswer(emptyList(), setOf(FindStep.TEXT))
+private val ANSWER = FindAnswer([], setOf(FindStep.TEXT))
 
 class FindCacheTest :
     FunSpec({

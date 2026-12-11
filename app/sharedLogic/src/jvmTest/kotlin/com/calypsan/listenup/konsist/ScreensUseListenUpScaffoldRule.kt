@@ -44,10 +44,10 @@ class ScreensUseListenUpScaffoldRule :
  * entry carries a one-line reason.
  */
 private val SCAFFOLD_RULE_ALLOWLIST: Set<String> =
-    setOf(
+    [
         "DocumentViewerScreen.kt", // immersive PDF/ebook reader — no bar overlay
         "NowPlayingScreen.kt", // the expanded player itself
         // Shell tab — AppShell already reserves player space via its bottomBar; HomeScreen's
         // inner Scaffold consumes the shell's contentPadding and must not re-add insets.
         "HomeScreen.kt",
-    )
+    ]

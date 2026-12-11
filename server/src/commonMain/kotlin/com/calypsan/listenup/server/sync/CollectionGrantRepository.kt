@@ -105,7 +105,7 @@ class CollectionGrantRepository(
             ?.toSharePayload()
 
     override fun readPayloads(idStrs: List<String>): List<CollectionShareSyncPayload> {
-        if (idStrs.isEmpty()) return emptyList()
+        if (idStrs.isEmpty()) return []
         val byId =
             idStrs
                 .chunked(SQLITE_IN_CHUNK)
@@ -195,7 +195,7 @@ class CollectionGrantRepository(
      */
     suspend fun listActiveGrantsForCollections(collectionIds: Collection<String>): List<CollectionShareSyncPayload> {
         val unique = collectionIds.distinct()
-        if (unique.isEmpty()) return emptyList()
+        if (unique.isEmpty()) return []
         return suspendTransaction(db) {
             unique
                 .chunked(SQLITE_IN_CHUNK)

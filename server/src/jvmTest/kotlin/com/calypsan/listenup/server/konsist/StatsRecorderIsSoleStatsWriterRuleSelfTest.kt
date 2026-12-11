@@ -45,7 +45,7 @@ class StatsRecorderIsSoleStatsWriterRuleSelfTest :
             StatsRecorderIsSoleStatsWriterRule.directStatsWrites(
                 fixture.text,
                 StatsRecorderIsSoleStatsWriterRule.statsWriteLabels(),
-            ) shouldContainExactlyInAnyOrder listOf("deletePulledForUser", "updateFinishedAtById")
+            ) shouldContainExactlyInAnyOrder ["deletePulledForUser", "updateFinishedAtById"]
         }
 
         test("a label is a write unless its statement is a SELECT") {
@@ -58,6 +58,6 @@ class StatsRecorderIsSoleStatsWriterRuleSelfTest :
                 touch:
                 UPDATE t SET x = 1;
                 """.trimIndent()
-            StatsRecorderIsSoleStatsWriterRule.writeLabelsIn(sql) shouldContainExactly listOf("touch")
+            StatsRecorderIsSoleStatsWriterRule.writeLabelsIn(sql) shouldContainExactly ["touch"]
         }
     })

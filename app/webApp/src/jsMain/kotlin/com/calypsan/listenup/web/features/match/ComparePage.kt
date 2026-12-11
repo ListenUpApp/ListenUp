@@ -148,7 +148,7 @@ internal fun compareRows(
     copy: YourCopyUi?,
     candidates: List<CandidateUi>,
 ): List<CompareRow> =
-    listOf(
+    [
         CompareRow(
             "Length",
             copy?.durationMs?.let(::lengthText) ?: NOT_LISTED,
@@ -209,7 +209,7 @@ internal fun compareRows(
                 )
             },
         ),
-    )
+    ]
 
 private fun lengthNote(reasons: List<MatchReason>): String? =
     reasons.firstNotNullOfOrNull { reason ->

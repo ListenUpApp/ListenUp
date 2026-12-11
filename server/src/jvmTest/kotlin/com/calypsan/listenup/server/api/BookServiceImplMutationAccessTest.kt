@@ -92,16 +92,16 @@ class BookServiceImplMutationAccessTest :
          * gate must answer before any of them is looked at, so the deny cannot depend on them.
          */
         val mutations =
-            listOf(
+            [
                 Mutation("updateBook") { id -> updateBook(id, BookUpdate(title = "Rewritten")) },
-                Mutation("setBookContributors") { id -> setBookContributors(id, emptyList()) },
-                Mutation("setBookChapters") { id -> setBookChapters(id, emptyList()) },
+                Mutation("setBookContributors") { id -> setBookContributors(id, []) },
+                Mutation("setBookChapters") { id -> setBookChapters(id, []) },
                 Mutation("setBookTierLabels") { id -> setBookTierLabels(id, null, null) },
-                Mutation("setBookSeries") { id -> setBookSeries(id, emptyList()) },
-                Mutation("setBookGenres") { id -> setBookGenres(id, emptyList()) },
+                Mutation("setBookSeries") { id -> setBookSeries(id, []) },
+                Mutation("setBookGenres") { id -> setBookGenres(id, []) },
                 Mutation("setBookCover") { id -> setBookCover(id, ByteArray(0), "image/jpeg") },
                 Mutation("deleteBookCover") { id -> deleteBookCover(id) },
-            )
+            ]
 
         mutations.forEach { mutation ->
             test("${mutation.name} by a canEdit member who cannot see the book is reported as NotFound") {

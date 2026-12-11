@@ -53,12 +53,12 @@ class DownloadPhasesViewModelTest :
                         downloadRepository =
                             FakeDownloadRepository(
                                 initial =
-                                    listOf(
+                                    [
                                         row("moving", DownloadState.DOWNLOADING),
                                         row("queued", DownloadState.QUEUED),
                                         row("done", DownloadState.COMPLETED),
                                         row("gone", DownloadState.CANCELLED),
-                                    ),
+                                    ],
                             ),
                         localPreferences = mock<LocalPreferences> { every { wifiOnlyDownloads } returns MutableStateFlow(true) },
                         networkMonitor = unmetered,

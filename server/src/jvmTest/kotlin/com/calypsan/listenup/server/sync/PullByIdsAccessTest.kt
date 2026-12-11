@@ -77,7 +77,7 @@ class PullByIdsAccessTest :
                         f.bookRepo.pullByIds(
                             userId = "member",
                             matchColumn = "id",
-                            matchValues = listOf("public-book", "private-book"),
+                            matchValues = ["public-book", "private-book"],
                             extraWhere = extra,
                         )
                     val ids = page.items.map { it.id }
@@ -104,7 +104,7 @@ class PullByIdsAccessTest :
                         f.bookRepo.pullByIds(
                             userId = "member",
                             matchColumn = "id",
-                            matchValues = listOf("doomed-book"),
+                            matchValues = ["doomed-book"],
                             extraWhere = extra,
                         )
 
@@ -132,11 +132,11 @@ class PullByIdsAccessTest :
                         f.bookRepo.pullByIds(
                             userId = "admin",
                             matchColumn = "id",
-                            matchValues = listOf("public-book", "private-book"),
+                            matchValues = ["public-book", "private-book"],
                             extraWhere = adminExtra,
                         )
 
-                    page.items.map { it.id } shouldContainExactlyInAnyOrder listOf("public-book", "private-book")
+                    page.items.map { it.id } shouldContainExactlyInAnyOrder ["public-book", "private-book"]
                 }
             }
         }
@@ -153,7 +153,7 @@ class PullByIdsAccessTest :
                         tagRepo.pullByIds(
                             userId = "member",
                             matchColumn = "id",
-                            matchValues = listOf("tag-x"),
+                            matchValues = ["tag-x"],
                             extraWhere = null,
                         )
                     page.items.map { it.id } shouldContain "tag-x"
@@ -171,7 +171,7 @@ class PullByIdsAccessTest :
                         tagRepo.pullByIds(
                             userId = "member",
                             matchColumn = "id",
-                            matchValues = listOf("tag-d"),
+                            matchValues = ["tag-d"],
                             extraWhere = null,
                         )
                     // The soft-deleted row comes back (minimized) so a heal of a server-deleted entity
@@ -190,11 +190,11 @@ class PullByIdsAccessTest :
                         tagRepo.pullByIds(
                             userId = "member",
                             matchColumn = "book_id",
-                            matchValues = listOf("tag-x"),
+                            matchValues = ["tag-x"],
                             extraWhere = null,
                         )
                     // Ungated domains are only queried by "id"; anything else answers empty, never 500s.
-                    page.items shouldBe emptyList()
+                    page.items shouldBe []
                 }
             }
         }
@@ -217,7 +217,7 @@ class PullByIdsAccessTest :
                         f.collectionBookRepo.pullByIds(
                             userId = "member",
                             matchColumn = "collection_id",
-                            matchValues = listOf("owned-col", "private-col"),
+                            matchValues = ["owned-col", "private-col"],
                             extraWhere = extra,
                         )
 

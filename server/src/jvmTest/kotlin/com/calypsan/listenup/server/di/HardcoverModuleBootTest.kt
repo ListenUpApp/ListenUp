@@ -96,7 +96,7 @@ class HardcoverModuleBootTest :
                 // Over the real RPC mount: a foreground nudge with no connection is quietly fine,
                 // and Sync now says there is nothing to sync with.
                 service.syncIfStale().shouldSucceed()
-                service.keptOffBooks().shouldSucceed() shouldBe emptyList()
+                service.keptOffBooks().shouldSucceed() shouldBe []
                 service.syncNow().shouldFailWith<HardcoverError.NotConnected>()
                 service.disconnect().shouldSucceed()
             }

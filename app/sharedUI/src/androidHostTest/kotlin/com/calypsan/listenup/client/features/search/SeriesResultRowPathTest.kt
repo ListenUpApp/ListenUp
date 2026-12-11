@@ -40,14 +40,14 @@ class SeriesResultRowPathTest {
 
     @Test
     fun `a sub-series hit names its path and its count`() {
-        render(listOf("Cosmere", "Mistborn"))
+        render(["Cosmere", "Mistborn"])
 
         composeRule.onNodeWithText("in Cosmere › Mistborn · 4 books", useUnmergedTree = true).assertExists()
     }
 
     @Test
     fun `a top-level hit shows just its count`() {
-        render(emptyList())
+        render([])
 
         composeRule.onNodeWithText("4 books", useUnmergedTree = true).assertExists()
     }

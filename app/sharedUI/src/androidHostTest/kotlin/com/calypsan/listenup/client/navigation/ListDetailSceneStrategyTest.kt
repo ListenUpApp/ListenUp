@@ -25,8 +25,8 @@ class ListDetailSceneStrategyTest :
 
             scene.listEntry shouldBe series
             scene.detailEntry shouldBe book
-            scene.entries shouldBe listOf(series, book)
-            scene.previousEntries shouldBe listOf(shell, series)
+            scene.entries shouldBe [series, book]
+            scene.previousEntries shouldBe [shell, series]
         }
 
         test("the scene is keyed by its list so swapping the book keeps the same scene") {

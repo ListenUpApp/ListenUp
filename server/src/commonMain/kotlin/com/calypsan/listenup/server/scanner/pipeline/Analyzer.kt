@@ -94,7 +94,7 @@ internal class Analyzer(
     private val metadataReader: AbsMetadataReader,
     private val embeddedMetadataParser: EmbeddedMetadataParser,
     private val parseSubtitle: Boolean = false,
-    private val sidecarParsers: List<SidecarParser> = emptyList(),
+    private val sidecarParsers: List<SidecarParser> = [],
     private val precedence: MetadataPrecedence = MetadataPrecedence.DEFAULT,
     private val documentCollector: DocumentCollector = DocumentCollector(),
     private val listenUpSidecarReader: ListenUpSidecarReader? = null,
@@ -712,7 +712,7 @@ internal class Analyzer(
                 }
 
                 MetadataPrecedenceSource.FOLDER -> {
-                    shape.authorFolder?.let { listOf(it) }
+                    shape.authorFolder?.let { [it] }
                 }
             }?.let { Sourced(it, source.provenanceFor(BookField.AUTHORS, listenUp)) }
         }
@@ -793,7 +793,7 @@ internal class Analyzer(
                 }
 
                 MetadataPrecedenceSource.FOLDER -> {
-                    shape.seriesFolder?.let { listOf(SeriesEntry(name = it, sequence = parsed.sequence)) }
+                    shape.seriesFolder?.let { [SeriesEntry(name = it, sequence = parsed.sequence)] }
                 }
             }?.let { Sourced(it, source.provenanceFor(BookField.SERIES, listenUp)) }
         }
@@ -905,7 +905,7 @@ private fun ListenUpSidecar?.recordedProvenance(field: BookField): FieldProvenan
 
 /** Names of ListenUp-sidecar contributors with the given [role] (case-insensitive). */
 private fun ListenUpSidecar?.contributorNames(role: String): List<String> {
-    if (this == null) return emptyList()
+    if (this == null) return []
     return metadata.contributors
         .filter { it.role.equals(role, ignoreCase = true) }
         .map { it.name }

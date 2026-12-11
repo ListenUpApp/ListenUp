@@ -57,7 +57,7 @@ class HomeRepositoryObserveTest :
         fun makeBookRepo(bookFlow: MutableStateFlow<List<BookListItem>>): BookRepository {
             val repo: BookRepository = mock()
             every { repo.observeBookListItems(any()) } returns bookFlow
-            everySuspend { repo.getBookListItems(any()) } returns emptyList()
+            everySuspend { repo.getBookListItems(any()) } returns []
             // other required methods
             return repo
         }
@@ -88,8 +88,8 @@ class HomeRepositoryObserveTest :
 
         test("A: isFinished=true book is excluded at low progress (defense-in-depth)") {
             runTest {
-                val posFlow = MutableStateFlow(listOf(position("b1", positionMs = 100L, isFinished = true)))
-                val bookFlow = MutableStateFlow(listOf(book("b1")))
+                val posFlow = MutableStateFlow([position("b1", positionMs = 100L, isFinished = true)])
+                val bookFlow = MutableStateFlow([book("b1")])
                 val repo =
                     homeRepositoryOf(
                         bookRepository = makeBookRepo(bookFlow),
@@ -103,8 +103,8 @@ class HomeRepositoryObserveTest :
 
         test("A: isFinished=true at high progress (>=95%) is excluded") {
             runTest {
-                val posFlow = MutableStateFlow(listOf(position("b1", positionMs = 9_600L, isFinished = true)))
-                val bookFlow = MutableStateFlow(listOf(book("b1", duration = 10_000L)))
+                val posFlow = MutableStateFlow([position("b1", positionMs = 9_600L, isFinished = true)])
+                val bookFlow = MutableStateFlow([book("b1", duration = 10_000L)])
                 val repo =
                     homeRepositoryOf(
                         bookRepository = makeBookRepo(bookFlow),
@@ -126,8 +126,8 @@ class HomeRepositoryObserveTest :
                 // the credits, so it is still being read.
                 val twentyHours = 20L * 60 * 60 * 1000
                 val posFlow =
-                    MutableStateFlow(listOf(position("b1", positionMs = twentyHours * 99 / 100, isFinished = false)))
-                val bookFlow = MutableStateFlow(listOf(book("b1", duration = twentyHours)))
+                    MutableStateFlow([position("b1", positionMs = twentyHours * 99 / 100, isFinished = false)])
+                val bookFlow = MutableStateFlow([book("b1", duration = twentyHours)])
                 val repo =
                     homeRepositoryOf(
                         bookRepository = makeBookRepo(bookFlow),
@@ -143,8 +143,8 @@ class HomeRepositoryObserveTest :
         test("B: isFinished=false at 100% progress is excluded by defense-in-depth") {
             runTest {
                 // position == duration → treated as finished even without the flag
-                val posFlow = MutableStateFlow(listOf(position("b1", positionMs = 10_000L, isFinished = false)))
-                val bookFlow = MutableStateFlow(listOf(book("b1", duration = 10_000L)))
+                val posFlow = MutableStateFlow([position("b1", positionMs = 10_000L, isFinished = false)])
+                val bookFlow = MutableStateFlow([book("b1", duration = 10_000L)])
                 val repo =
                     homeRepositoryOf(
                         bookRepository = makeBookRepo(bookFlow),
@@ -188,7 +188,7 @@ class HomeRepositoryObserveTest :
 
         test("D: position with no matching book emits Loading placeholder") {
             runTest {
-                val posFlow = MutableStateFlow(listOf(position("b1")))
+                val posFlow = MutableStateFlow([position("b1")])
                 // Book NOT in the flow yet
                 val bookFlow = MutableStateFlow(emptyList<BookListItem>())
                 val repo =
@@ -206,7 +206,7 @@ class HomeRepositoryObserveTest :
 
         test("D: Loading transitions to Ready when book arrives in the next emission") {
             runTest {
-                val posFlow = MutableStateFlow(listOf(position("b1")))
+                val posFlow = MutableStateFlow([position("b1")])
                 val bookFlow = MutableStateFlow(emptyList<BookListItem>())
                 val repo =
                     homeRepositoryOf(
@@ -219,7 +219,7 @@ class HomeRepositoryObserveTest :
                 loading.first().shouldBeInstanceOf<ContinueListeningItem.Loading>()
 
                 // Book arrives → next emission should be Ready
-                bookFlow.value = listOf(book("b1"))
+                bookFlow.value = [book("b1")]
                 // Collect two emissions total: the Loading one and the Ready one
                 val ready = repo.observeContinueListening(10).first()
                 // After bookFlow update, observeBookListItems re-emits; we get the Ready item
@@ -256,19 +256,19 @@ class HomeRepositoryObserveTest :
         test("F: items preserve position ordering") {
             runTest {
                 val positions =
-                    listOf(
+                    [
                         position("b3", positionMs = 3_000L),
                         position("b1", positionMs = 1_000L),
                         position("b2", positionMs = 2_000L),
-                    )
+                    ]
                 val posFlow = MutableStateFlow(positions)
                 val bookFlow =
                     MutableStateFlow(
-                        listOf(
+                        [
                             book("b1"),
                             book("b2"),
                             book("b3"),
-                        ),
+                        ],
                     )
                 val repo =
                     homeRepositoryOf(
@@ -310,8 +310,8 @@ class HomeRepositoryObserveTest :
 
         test("Ready item carries correct book data and progress") {
             runTest {
-                val posFlow = MutableStateFlow(listOf(position("b1", positionMs = 5_000L)))
-                val bookFlow = MutableStateFlow(listOf(book("b1", duration = 10_000L)))
+                val posFlow = MutableStateFlow([position("b1", positionMs = 5_000L)])
+                val bookFlow = MutableStateFlow([book("b1", duration = 10_000L)])
                 val repo =
                     homeRepositoryOf(
                         bookRepository = makeBookRepo(bookFlow),
@@ -330,8 +330,8 @@ class HomeRepositoryObserveTest :
 
         test("a started book whose length is not known yet stays on the shelf at 0%") {
             runTest {
-                val posFlow = MutableStateFlow(listOf(position("b1", positionMs = 5_000L)))
-                val bookFlow = MutableStateFlow(listOf(book("b1", duration = 0L)))
+                val posFlow = MutableStateFlow([position("b1", positionMs = 5_000L)])
+                val bookFlow = MutableStateFlow([book("b1", duration = 0L)])
                 val repo =
                     homeRepositoryOf(
                         bookRepository = makeBookRepo(bookFlow),
@@ -353,17 +353,17 @@ class HomeRepositoryObserveTest :
             runTest {
                 val posFlow =
                     MutableStateFlow(
-                        listOf(
+                        [
                             position("b1", lastPlayedAt = 1_700_000_000_000L),
                             position("b2", lastPlayedAt = 1_600_000_000_000L),
-                        ),
+                        ],
                     )
                 val bookFlow =
                     MutableStateFlow(
-                        listOf(
+                        [
                             TestData.bookListItem(id = "b1", narratorName = "Michael Kramer", duration = 10_000L),
                             TestData.bookListItem(id = "b2", duration = 10_000L),
-                        ),
+                        ],
                     )
                 val downloads = FakeDownloadRepository(mapOf("b1" to BookDownloadStatus.Completed("b1", totalBytes = 10L)))
                 val repo = homeRepositoryOf(makeBookRepo(bookFlow), makeDao(posFlow), downloads)
@@ -379,8 +379,8 @@ class HomeRepositoryObserveTest :
 
         test("H: a download finishing re-marks the card with no new position") {
             runTest {
-                val posFlow = MutableStateFlow(listOf(position("b1", lastPlayedAt = 1_700_000_000_000L)))
-                val bookFlow = MutableStateFlow(listOf(TestData.bookListItem(id = "b1", duration = 10_000L)))
+                val posFlow = MutableStateFlow([position("b1", lastPlayedAt = 1_700_000_000_000L)])
+                val bookFlow = MutableStateFlow([TestData.bookListItem(id = "b1", duration = 10_000L)])
                 val downloads = FakeDownloadRepository()
                 val repo = homeRepositoryOf(makeBookRepo(bookFlow), makeDao(posFlow), downloads)
 
@@ -398,8 +398,8 @@ class HomeRepositoryObserveTest :
                 val row = position("b1", lastPlayedAt = null).copy(updatedAt = 1_650_000_000_000L)
                 val repo =
                     homeRepositoryOf(
-                        makeBookRepo(MutableStateFlow(listOf(TestData.bookListItem(id = "b1", duration = 10_000L)))),
-                        makeDao(MutableStateFlow(listOf(row))),
+                        makeBookRepo(MutableStateFlow([TestData.bookListItem(id = "b1", duration = 10_000L)])),
+                        makeDao(MutableStateFlow([row])),
                     )
 
                 (repo.observeContinueListening(10).first().single() as ContinueListeningItem.Ready).book.lastPlayedAtMs shouldBe

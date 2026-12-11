@@ -62,8 +62,8 @@ class SyncEngineDiscoverRefreshTest :
                     // Reconciler sees a stored cursor (so reconcileAll does not early-return) and a
                     // drifted server digest for "tags" — so every reconcileAll re-pulls (fromZero++).
                     val max = 100L
-                    val driftedServerDigest = DigestComputer.compute(max, listOf("t1" to 999L))
-                    val handler = DriftingRefreshHandler(rows = listOf("t1" to 5L))
+                    val driftedServerDigest = DigestComputer.compute(max, ["t1" to 999L])
+                    val handler = DriftingRefreshHandler(rows = ["t1" to 5L])
                     val registry = ClientSyncDomainRegistry()
                     registry.register(handler)
                     val store = SyncCursorStore(db.syncCursorDao())
@@ -107,7 +107,7 @@ class SyncEngineDiscoverRefreshTest :
                             // edge re-fire the ping.
                             refreshedRouter =
                                 RefreshedDomainRouter(
-                                    listOf(
+                                    [
                                         presenceDomain(
                                             ping = {
                                                 presencePings.incrementAndGet()
@@ -117,7 +117,7 @@ class SyncEngineDiscoverRefreshTest :
                                         preferencesDomain(
                                             refetch = { preferenceRefetches.incrementAndGet() },
                                         ),
-                                    ),
+                                    ],
                                 ),
                         )
 
@@ -214,7 +214,7 @@ private class CountingReconcileCatchUp : CatchUp {
 
     override suspend fun <T : Any> catchUpTransient(handler: SyncDomainHandler<T>): AppResult<Set<String>> = AppResult.Success(emptySet())
 
-    override suspend fun domains(): AppResult<List<String>> = AppResult.Success(emptyList())
+    override suspend fun domains(): AppResult<List<String>> = AppResult.Success([])
 }
 
 /** Minimal handler whose [localDigestRows] returns fixed rows so the reconciler can compare digests. */

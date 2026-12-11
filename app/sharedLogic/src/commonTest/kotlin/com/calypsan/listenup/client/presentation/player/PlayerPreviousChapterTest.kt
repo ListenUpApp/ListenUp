@@ -28,10 +28,10 @@ class PlayerPreviousChapterTest :
 
 private fun loaded(chapter: PlayerChapter): PlayerUiState.Loaded =
     PlayerUiState.Loaded(
-        book = PlayerBook("b1", "The Way of Kings", emptyList(), emptyList(), null, null, emptyList(), 163_800_000, null),
+        book = PlayerBook("b1", "The Way of Kings", [], [], null, null, [], 163_800_000, null),
         phase = PlayerPhase.Playing,
         chapter = chapter,
-        chapters = emptyList(),
+        chapters = [],
         source = AudioSource.Streaming,
         settings = PlayerSettings(1f, 1f, 0f, 0f, 10, 30, null),
         sleepTimer = SleepTimerState.Inactive,

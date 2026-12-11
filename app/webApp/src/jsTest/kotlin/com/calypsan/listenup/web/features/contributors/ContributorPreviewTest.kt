@@ -19,7 +19,7 @@ class ContributorPreviewTest :
         val frames = ViewportFrames()
         afterTest { frames.disposeAll() }
 
-        val ann = contributor("ann", "Ann Leckie", bookCount = 3).copy(previewBookIds = listOf("new", "mid", "old"))
+        val ann = contributor("ann", "Ann Leckie", bookCount = 3).copy(previewBookIds = ["new", "mid", "old"])
 
         fun page(width: Int) =
             frames.mount(width) {
@@ -27,8 +27,8 @@ class ContributorPreviewTest :
                     ContributorsPage(
                         sortState = SortState(SortCategory.NAME, SortDirection.ASCENDING),
                         onEvent = {},
-                        letters = emptyList(),
-                        state = listOf(ann),
+                        letters = [],
+                        state = [ann],
                         role = ContributorRole.AUTHOR,
                         onSelectFacet = {},
                         onOpenContributor = {},

@@ -79,9 +79,9 @@ class HardcoverPreferencesTest :
                 preferences.setShareMode(USER, HardcoverShareMode.FINISHED_ONLY)
 
                 outbox.pendingFor(USER).map { it.bookId to it.payload } shouldBe
-                    listOf("book-2" to HardcoverPushPayload.Finish(T0 + 100_000L))
+                    ["book-2" to HardcoverPushPayload.Finish(T0 + 100_000L)]
                 outbox.pendingFor(OTHER_USER).map { it.payload } shouldBe
-                    listOf(HardcoverPushPayload.Start(startedAt = T0, isReread = false))
+                    [HardcoverPushPayload.Start(startedAt = T0, isReread = false)]
             }
         }
 
@@ -94,7 +94,7 @@ class HardcoverPreferencesTest :
                 preferences.setShareMode(USER, HardcoverShareMode.AS_I_LISTEN)
 
                 sql.hardcoverShareMode(USER) shouldBe HardcoverShareMode.AS_I_LISTEN
-                outbox.pendingFor(USER).map { it.payload } shouldBe listOf(HardcoverPushPayload.Finish(T0 + 100_000L))
+                outbox.pendingFor(USER).map { it.payload } shouldBe [HardcoverPushPayload.Finish(T0 + 100_000L)]
             }
         }
 

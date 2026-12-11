@@ -111,7 +111,7 @@ data class RawCategory(
 @Serializable
 @SerialName("RawCategoryLadder")
 data class RawCategoryLadder(
-    val ladder: List<RawCategory> = emptyList(),
+    val ladder: List<RawCategory> = [],
 )
 
 /** The overall_distribution sub-object nested inside the rating block. */
@@ -161,11 +161,11 @@ data class RawProduct(
     val publisherSummary: String = "",
     @SerialName("product_images")
     val productImages: Map<String, String> = emptyMap(),
-    val authors: List<RawContributor> = emptyList(),
-    val narrators: List<RawContributor> = emptyList(),
-    val series: List<RawSeries> = emptyList(),
+    val authors: List<RawContributor> = [],
+    val narrators: List<RawContributor> = [],
+    val series: List<RawSeries> = [],
     @SerialName("category_ladders")
-    val categoryLadders: List<RawCategoryLadder> = emptyList(),
+    val categoryLadders: List<RawCategoryLadder> = [],
     val language: String = "",
     val rating: RawRating? = null,
     /** `unabridged` or `abridged` (the `product_attrs` response group). */
@@ -180,7 +180,7 @@ data class RawProduct(
 @Serializable
 @SerialName("RawSearchResponse")
 data class RawSearchResponse(
-    val products: List<RawProduct> = emptyList(),
+    val products: List<RawProduct> = [],
 )
 
 /** Top-level wrapper for a single-book response. */
@@ -208,7 +208,7 @@ data class RawChapter(
 @Serializable
 @SerialName("RawChapterInfo")
 data class RawChapterInfo(
-    val chapters: List<RawChapter> = emptyList(),
+    val chapters: List<RawChapter> = [],
 )
 
 /** content_metadata envelope returned by `GET /1.0/content/{asin}/metadata`. */
@@ -274,7 +274,7 @@ data class AudibleBook(
      * hierarchy so the match-apply path can nest genres. Defaults to empty so
      * pre-existing cached values and test fixtures deserialize unchanged.
      */
-    val genreLadders: List<List<String>> = emptyList(),
+    val genreLadders: List<List<String>> = [],
     val language: String,
     val rating: Float,
     val ratingCount: Int,

@@ -37,7 +37,7 @@ class CardUniformityTest :
                     testLibraryPage(
                         state =
                             contractLibrary(
-                                listOf(
+                                [
                                     contractBook("b1", "Ubik"),
                                     contractBook(
                                         "b2",
@@ -45,7 +45,7 @@ class CardUniformityTest :
                                             "Kicking Until Every Last Line Of This Title Had Wrapped",
                                     ),
                                     contractBook("b3", "Dune"),
-                                ),
+                                ],
                             ),
                     )
                 }
@@ -61,11 +61,11 @@ class CardUniformityTest :
             // A started card carries coral time left, a finished one a badge on the art, an unstarted
             // one its length, and only one book here has a narrator. None of it may move the row maths.
             val books =
-                listOf(
+                [
                     contractBook("b1", "Ubik"),
-                    contractBook("b2", "Dune").copy(narrators = listOf(BookContributor("n1", "Scott Brick"))),
+                    contractBook("b2", "Dune").copy(narrators = [BookContributor("n1", "Scott Brick")]),
                     contractBook("b3", "Solaris"),
-                )
+                ]
             val state =
                 contractLibrary(books).copy(
                     bookStatus =
@@ -95,7 +95,7 @@ class CardUniformityTest :
 
         test("a placeholder card while the library arrives is exactly a book card's height") {
             val state =
-                contractLibrary(listOf(contractBook("b1", "Ubik"))).copy(
+                contractLibrary([contractBook("b1", "Ubik")]).copy(
                     isLibraryArriving = true,
                     statusStrip = LibraryStatusStrip.Arriving(booksSoFar = 1),
                 )
@@ -119,7 +119,7 @@ class CardUniformityTest :
             val root =
                 mounts.mount {
                     testLibraryPage(
-                        state = contractLibrary(listOf(contractBook("b1", "A Title Long Enough To Wrap If It Were Ever Allowed To"))),
+                        state = contractLibrary([contractBook("b1", "A Title Long Enough To Wrap If It Were Ever Allowed To")]),
                     )
                 }
 

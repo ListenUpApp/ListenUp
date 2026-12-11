@@ -51,7 +51,7 @@ class RawHttpTransportIsDeclaredRule :
             // The ApiClientFactory client accessor — the one door to the raw network in
             // the data layer.
             val accessorCalls =
-                listOf("getClient()")
+                ["getClient()"]
 
             val rawHttpFiles =
                 productionScope()
@@ -68,6 +68,6 @@ class RawHttpTransportIsDeclaredRule :
                     .filterNot { file -> file.text.contains("@NonRpcTransport") }
                     .map { it.path }
 
-            offenders shouldBe emptyList()
+            offenders shouldBe []
         }
     })

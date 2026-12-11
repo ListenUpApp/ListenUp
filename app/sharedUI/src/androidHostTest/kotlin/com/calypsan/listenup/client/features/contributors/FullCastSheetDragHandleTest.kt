@@ -32,7 +32,7 @@ class FullCastSheetDragHandleTest {
                 FullCastSheet(
                     title = "Narrators",
                     countText = "2 narrators",
-                    contributors = listOf(BookContributor("n1", "Ada"), BookContributor("n2", "Grace")),
+                    contributors = [BookContributor("n1", "Ada"), BookContributor("n2", "Grace")],
                     onContributorClick = {},
                     onDismiss = { dismissals++ },
                 )

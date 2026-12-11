@@ -29,16 +29,16 @@ class SelectionHandOffTest :
 
         test("held picks are handed back once, to the page they were made on") {
             val handOff = SelectionHandOff()
-            handOff.hold(Routes.discover, listOf("b1", "b2"))
+            handOff.hold(Routes.discover, ["b1", "b2"])
             handOff.origin?.toUrl() shouldBe "/discover"
             handOff.takeFor(Routes.library).shouldBeNull()
-            handOff.takeFor(Routes.discover) shouldBe listOf("b1", "b2")
+            handOff.takeFor(Routes.discover) shouldBe ["b1", "b2"]
             handOff.takeFor(Routes.discover).shouldBeNull()
         }
 
         test("an applied edit ends the selection, so nothing comes back") {
             val handOff = SelectionHandOff()
-            handOff.hold(Routes.discover, listOf("b1"))
+            handOff.hold(Routes.discover, ["b1"])
             handOff.end()
             handOff.takeFor(Routes.discover).shouldBeNull()
             handOff.origin.shouldBeNull()
@@ -47,7 +47,7 @@ class SelectionHandOffTest :
         test("returning from the editor restores the picks on the page's new session") {
             window.history.replaceState(null, "", "/discover")
             val router = Router()
-            val handOff = SelectionHandOff().apply { hold(Routes.discover, listOf("b1", "b2")) }
+            val handOff = SelectionHandOff().apply { hold(Routes.discover, ["b1", "b2"]) }
             val calls = mutableListOf<String>()
             mounts.mount {
                 CompositionLocalProvider(LocalSelectionHandOff provides handOff) {
@@ -63,7 +63,7 @@ class SelectionHandOffTest :
                 }
             }
             awaitFrame()
-            calls shouldBe listOf("enter", "toggle:b1", "toggle:b2")
+            calls shouldBe ["enter", "toggle:b1", "toggle:b2"]
         }
 
         test("a Library selection offers Select all over what the grid shows, and takes exactly those") {
@@ -78,7 +78,7 @@ class SelectionHandOffTest :
                         ),
                         router,
                         onToast = {},
-                        selectAllOf = { listOf("b1", "b2", "b3") },
+                        selectAllOf = { ["b1", "b2", "b3"] },
                     ) { Text("page") }
                 }
             awaitFrame()
@@ -86,7 +86,7 @@ class SelectionHandOffTest :
             val selectAll = root.querySelector(".bulk button[aria-label='Select all 3']") as HTMLElement
             selectAll.click()
 
-            picked shouldBe listOf(listOf("b1", "b2", "b3"))
+            picked shouldBe [["b1", "b2", "b3"]]
         }
 
         test("once every book on screen is picked, Select all reads Deselect all and clears the picks") {
@@ -101,7 +101,7 @@ class SelectionHandOffTest :
                         ),
                         Router(),
                         onToast = {},
-                        selectAllOf = { listOf("b1", "b2") },
+                        selectAllOf = { ["b1", "b2"] },
                     ) { Text("page") }
                 }
             awaitFrame()
@@ -109,7 +109,7 @@ class SelectionHandOffTest :
             root.querySelectorAll(".bulk button[aria-label^='Select all']").length shouldBe 0
             (root.querySelector(".bulk button[aria-label='Deselect all']") as HTMLElement).click()
 
-            calls shouldBe listOf("deselect")
+            calls shouldBe ["deselect"]
         }
 
         test("Home and Discover offer no Select all") {

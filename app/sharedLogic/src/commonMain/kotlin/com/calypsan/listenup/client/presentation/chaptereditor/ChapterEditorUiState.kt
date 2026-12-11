@@ -50,9 +50,9 @@ sealed interface ChapterEditorUiState {
         val canUndo: Boolean = false,
         val isSaving: Boolean = false,
         val changedElsewhere: Boolean = false,
-        val lockedChapterIds: Set<String> = emptySet(),
+        val lockedChapterIds: Set<String> = [],
         val drift: DriftState? = null,
-        val fileBoundaries: List<TimelineFileBoundary> = emptyList(),
+        val fileBoundaries: List<TimelineFileBoundary> = [],
         val partSuggestion: PartSuggestion? = null,
     ) : ChapterEditorUiState {
         /** True when the book has no chapters at all — the "never stranded" empty state. */

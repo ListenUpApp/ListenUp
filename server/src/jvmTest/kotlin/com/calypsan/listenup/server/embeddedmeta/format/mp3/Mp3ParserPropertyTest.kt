@@ -68,7 +68,7 @@ class Mp3ParserPropertyTest :
                         }
                     val result = parser.parse(byteSource(bytes))
                     require(result is AppResult.Success<EmbeddedAudioMetadata>)
-                    result.data.tags.authors shouldBe listOf(artist)
+                    result.data.tags.authors shouldBe [artist]
                 }
             }
         }
@@ -107,7 +107,7 @@ class Mp3ParserPropertyTest :
                         }
                     val result = parser.parse(byteSource(bytes))
                     require(result is AppResult.Success<EmbeddedAudioMetadata>)
-                    result.data.tags.genres shouldBe listOf(genre)
+                    result.data.tags.genres shouldBe [genre]
                 }
             }
         }
@@ -254,14 +254,14 @@ class Mp3ParserPropertyTest :
                     val result = parser.parse(byteSource(bytes))
                     require(result is AppResult.Success<EmbeddedAudioMetadata>)
                     result.data.tags.title shouldBe title
-                    result.data.tags.authors shouldBe listOf(artist)
+                    result.data.tags.authors shouldBe [artist]
                 }
             }
         }
     })
 
 private val RESERVED_TXXX_KEYS: Set<String> =
-    setOf(
+    [
         "narrator",
         "series",
         "series part",
@@ -276,4 +276,4 @@ private val RESERVED_TXXX_KEYS: Set<String> =
         "language",
         "lang",
         "description",
-    )
+    ]

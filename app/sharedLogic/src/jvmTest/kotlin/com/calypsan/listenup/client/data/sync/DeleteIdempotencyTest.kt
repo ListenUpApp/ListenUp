@@ -38,7 +38,7 @@ import kotlinx.coroutines.test.runTest
 class DeleteIdempotencyTest :
     FunSpec({
         test("orSuccessIfNotFound folds every row-level target NotFound to Success") {
-            listOf(
+            [
                 TagError.NotFound(),
                 ShelfError.NotFound(),
                 CollectionError.NotFound(),
@@ -48,7 +48,7 @@ class DeleteIdempotencyTest :
                 EntityError.NotFound(),
                 ReadingOrderError.NotFound(),
                 WorldEventError.NotFound(),
-            ).forEach { notFound ->
+            ].forEach { notFound ->
                 AppResult.Failure(notFound).orSuccessIfNotFound() shouldBe AppResult.Success(Unit)
             }
         }
@@ -134,8 +134,8 @@ class DeleteIdempotencyTest :
             }
         }
         test("a world-event batch folds NotFound only when it is a batch of one") {
-            val lone = EventsBatch(listOf(WorldEventOp.Delete(WorldEventId("w1"))))
-            val several = EventsBatch(listOf(WorldEventOp.Delete(WorldEventId("w1")), WorldEventOp.Delete(WorldEventId("w2"))))
+            val lone = EventsBatch([WorldEventOp.Delete(WorldEventId("w1"))])
+            val several = EventsBatch([WorldEventOp.Delete(WorldEventId("w1")), WorldEventOp.Delete(WorldEventId("w2"))])
             val notFound = AppResult.Failure(WorldEventError.NotFound())
             notFound.orSuccessIfSingleOpNotFound(lone) shouldBe AppResult.Success(Unit)
             notFound.orSuccessIfSingleOpNotFound(several) shouldBe notFound

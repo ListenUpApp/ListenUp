@@ -46,7 +46,7 @@ class TimelineGeometryTest :
             val g = TimelineGeometry(windowStartMs = 147_428_000L, windowEndMs = 149_228_000L, widthPx = 980f)
             val msPerPx = (149_228_000L - 147_428_000L) / 980.0
 
-            listOf(147_428_000L, 148_328_420L, 149_227_999L).forEach { ms ->
+            [147_428_000L, 148_328_420L, 149_227_999L].forEach { ms ->
                 val round = g.msOf(g.xOf(ms))
                 withClue("$ms round-tripped to $round") {
                     kotlin.math.abs(round - ms).toDouble() shouldBeLessThan msPerPx

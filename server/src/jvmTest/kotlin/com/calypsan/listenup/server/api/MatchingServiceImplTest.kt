@@ -49,12 +49,12 @@ private class ServiceRig(
     val audible = FakeRegionalFindSource(MetadataProviderId.AUDIBLE)
     val service =
         MatchingServiceImpl(
-            finder = BookFinder(MetadataProviderRegistry(listOf(audible)), EnrichmentRoutes.DEFAULT),
+            finder = BookFinder(MetadataProviderRegistry([audible]), EnrichmentRoutes.DEFAULT),
             loadBook = { id -> book?.takeIf { it.id == id.value } },
             libraryRegion = { libraryRegion },
             permissionPolicy = PermissionPolicy(db.sql),
             bookAccessPolicy = BookAccessPolicy(db.sql, db.driver),
-            peopleFinder = PeopleFinder(MetadataProviderRegistry(emptyList()), EnrichmentRoutes.DEFAULT),
+            peopleFinder = PeopleFinder(MetadataProviderRegistry([]), EnrichmentRoutes.DEFAULT),
             loadPeople = { _, _ -> null },
             peopleRegion = { MetadataLocale.DEFAULT },
             details =
@@ -76,7 +76,7 @@ class MatchingServiceImplTest :
                 runTest {
                     val refused = rig.service.copyWith(memberPrincipal("m")).findBookMatches(BookId("b1"), BookFindRequest())
                     refused.shouldBeInstanceOf<AppResult.Failure>().error.shouldBeInstanceOf<AuthError.PermissionDenied>()
-                    rig.audible.asked shouldBe emptyList()
+                    rig.audible.asked shouldBe []
                 }
             }
         }

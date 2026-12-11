@@ -22,7 +22,7 @@ class MultipartFormDataTest :
 
         test("extracts a single file part byte-for-byte") {
             val body = "The Way of Kings, chapter one.".encodeToByteArray()
-            val multipart = buildMultipart(BOUNDARY, listOf(filePart("backup", "lib.zip", body)))
+            val multipart = buildMultipart(BOUNDARY, [filePart("backup", "lib.zip", body)])
 
             extractFilePart(multipart) shouldBe body
         }
@@ -32,11 +32,11 @@ class MultipartFormDataTest :
             val multipart =
                 buildMultipart(
                     BOUNDARY,
-                    listOf(
+                    [
                         fieldPart("kind", "library".encodeToByteArray()),
                         fieldPart("overwrite", "true".encodeToByteArray()),
                         filePart("backup", "lib.zip", body),
-                    ),
+                    ],
                 )
 
             extractFilePart(multipart) shouldBe body
@@ -47,10 +47,10 @@ class MultipartFormDataTest :
             val multipart =
                 buildMultipart(
                     BOUNDARY,
-                    listOf(
+                    [
                         filePart("a", "first.bin", first),
                         filePart("b", "second.bin", "second".encodeToByteArray()),
-                    ),
+                    ],
                 )
 
             extractFilePart(multipart) shouldBe first
@@ -58,7 +58,7 @@ class MultipartFormDataTest :
 
         test("returns false and never opens a sink when there is no file part") {
             val multipart =
-                buildMultipart(BOUNDARY, listOf(fieldPart("kind", "library".encodeToByteArray())))
+                buildMultipart(BOUNDARY, [fieldPart("kind", "library".encodeToByteArray())])
             var sinkOpened = false
 
             val found =
@@ -72,7 +72,7 @@ class MultipartFormDataTest :
         }
 
         test("handles an empty file part") {
-            val multipart = buildMultipart(BOUNDARY, listOf(filePart("backup", "empty.zip", ByteArray(0))))
+            val multipart = buildMultipart(BOUNDARY, [filePart("backup", "empty.zip", ByteArray(0))])
 
             extractFilePart(multipart) shouldBe ByteArray(0)
         }
@@ -81,14 +81,14 @@ class MultipartFormDataTest :
             // Contains "\r\n--BOUNDAR" (one char short) and "z--BOUNDARY" (no leading CRLF) — neither is
             // the real "\r\n--BOUNDARY" delimiter, so the whole payload must survive intact.
             val body = "abc\r\n--BOUNDAR\r\nxyz--BOUNDARY-tail".encodeToByteArray()
-            val multipart = buildMultipart(BOUNDARY, listOf(filePart("backup", "tricky.bin", body)))
+            val multipart = buildMultipart(BOUNDARY, [filePart("backup", "tricky.bin", body)])
 
             extractFilePart(multipart) shouldBe body
         }
 
         test("enforces the size limit on the file part") {
             val body = ByteArray(1_000) { it.toByte() }
-            val multipart = buildMultipart(BOUNDARY, listOf(filePart("backup", "big.zip", body)))
+            val multipart = buildMultipart(BOUNDARY, [filePart("backup", "big.zip", body)])
 
             shouldThrow<MultipartPartTooLargeException> {
                 streamFirstFilePart(ByteReadChannel(multipart), BOUNDARY, formFieldLimit = 999) { Buffer() }
@@ -97,7 +97,7 @@ class MultipartFormDataTest :
 
         test("accepts a file part exactly at the size limit") {
             val body = ByteArray(1_000) { it.toByte() }
-            val multipart = buildMultipart(BOUNDARY, listOf(filePart("backup", "exact.zip", body)))
+            val multipart = buildMultipart(BOUNDARY, [filePart("backup", "exact.zip", body)])
 
             extractFilePart(multipart, limit = 1_000) shouldBe body
         }
@@ -112,10 +112,10 @@ class MultipartFormDataTest :
 
         // Tiny buffer capacities force the boundary and headers to straddle fills, stressing the
         // holdback scanner that a 64 KiB production buffer would never exercise.
-        listOf(13, 17, 31, 64, 257).forEach { capacity ->
+        [13, 17, 31, 64, 257].forEach { capacity ->
             test("round-trips a large random body with a $capacity-byte buffer") {
                 val body = Random(capacity.toLong()).nextBytes(20_000)
-                val multipart = buildMultipart(BOUNDARY, listOf(filePart("backup", "rand.bin", body)))
+                val multipart = buildMultipart(BOUNDARY, [filePart("backup", "rand.bin", body)])
 
                 extractFilePart(multipart, capacity = capacity) shouldBe body
             }
@@ -142,7 +142,7 @@ class MultipartFormDataTest :
         test("a header block that never ends is refused") {
             val flood = List(HEADER_LINE_FLOOD) { "X-Padding-$it: y" }
             val part = CraftedPart(flood + filePart("backup", "lib.zip", byteArrayOf(1)).headers, byteArrayOf(1))
-            val multipart = buildMultipart(BOUNDARY, listOf(part))
+            val multipart = buildMultipart(BOUNDARY, [part])
 
             shouldThrow<MalformedMultipartException> {
                 streamFirstFilePart(ByteReadChannel(multipart), BOUNDARY, LIMIT) { Buffer() }
@@ -160,24 +160,24 @@ class MultipartFormDataTest :
         // Regression control for the caps: a long but legitimate header block — a filename that fills
         // a couple of KiB and a handful of extra headers — parses, even through a tiny buffer that
         // has to grow to hold the line.
-        listOf(13, 64 * 1024).forEach { capacity ->
+        [13, 64 * 1024].forEach { capacity ->
             test("ordinary headers still parse with a $capacity-byte buffer") {
                 val body = "still here".encodeToByteArray()
                 val longName = "novel-".repeat(LONG_FILENAME_REPEATS) + ".zip"
                 val extras = List(5) { "X-Client-Hint-$it: value-$it" }
                 val part = CraftedPart(filePart("backup", longName, body).headers + extras, body)
 
-                extractFilePart(buildMultipart(BOUNDARY, listOf(part)), capacity = capacity) shouldBe body
+                extractFilePart(buildMultipart(BOUNDARY, [part]), capacity = capacity) shouldBe body
             }
         }
 
         test("an image upload yields its file and its frame field, whichever comes first") {
             val body = byteArrayOf(1, 2, 3)
             val frame = """{"focusX":0.5,"focusY":0.2,"zoom":1.5}"""
-            listOf(
-                listOf(fieldPart(IMAGE_UPLOAD_FRAME_PART, frame.encodeToByteArray()), filePart("file", "a.jpg", body)),
-                listOf(filePart("file", "a.jpg", body), fieldPart(IMAGE_UPLOAD_FRAME_PART, frame.encodeToByteArray())),
-            ).forEach { parts ->
+            [
+                [fieldPart(IMAGE_UPLOAD_FRAME_PART, frame.encodeToByteArray()), filePart("file", "a.jpg", body)],
+                [filePart("file", "a.jpg", body), fieldPart(IMAGE_UPLOAD_FRAME_PART, frame.encodeToByteArray())],
+            ].forEach { parts ->
                 val read = readImageUploadParts(ByteReadChannel(buildMultipart(BOUNDARY, parts)), BOUNDARY, LIMIT)
                 read.file shouldBe body
                 read.frameField shouldBe frame
@@ -186,16 +186,16 @@ class MultipartFormDataTest :
 
         test("an unquoted field name counts, other fields are skipped, and a later file part is ignored") {
             // Ktor's client writes `name=frame` unquoted when the name needs no quoting.
-            val unquoted = CraftedPart(listOf("Content-Disposition: form-data; name=frame"), "{}".encodeToByteArray())
+            val unquoted = CraftedPart(["Content-Disposition: form-data; name=frame"], "{}".encodeToByteArray())
             val multipart =
                 buildMultipart(
                     BOUNDARY,
-                    listOf(
+                    [
                         fieldPart("kind", "x".encodeToByteArray()),
                         unquoted,
                         filePart("file", "a.jpg", byteArrayOf(9)),
                         filePart("other", "b.jpg", byteArrayOf(8)),
-                    ),
+                    ],
                 )
 
             val read = readImageUploadParts(ByteReadChannel(multipart), BOUNDARY, LIMIT)
@@ -206,13 +206,13 @@ class MultipartFormDataTest :
 
         test("an upload without a frame field has none, and one without a file has no file") {
             readImageUploadParts(
-                ByteReadChannel(buildMultipart(BOUNDARY, listOf(filePart("file", "a.jpg", byteArrayOf(1))))),
+                ByteReadChannel(buildMultipart(BOUNDARY, [filePart("file", "a.jpg", byteArrayOf(1))])),
                 BOUNDARY,
                 LIMIT,
             ).frameField
                 .shouldBeNull()
             readImageUploadParts(
-                ByteReadChannel(buildMultipart(BOUNDARY, listOf(fieldPart("frame", "{}".encodeToByteArray())))),
+                ByteReadChannel(buildMultipart(BOUNDARY, [fieldPart("frame", "{}".encodeToByteArray())])),
                 BOUNDARY,
                 LIMIT,
             ).file
@@ -222,11 +222,11 @@ class MultipartFormDataTest :
         test("a frame field over 1 KiB is refused, and the file limit still holds") {
             val huge = ByteArray(1_025) { 'a'.code.toByte() }
             shouldThrow<MultipartFieldTooLargeException> {
-                readImageUploadParts(ByteReadChannel(buildMultipart(BOUNDARY, listOf(fieldPart("frame", huge)))), BOUNDARY, LIMIT)
+                readImageUploadParts(ByteReadChannel(buildMultipart(BOUNDARY, [fieldPart("frame", huge)])), BOUNDARY, LIMIT)
             }
             shouldThrow<MultipartPartTooLargeException> {
                 readImageUploadParts(
-                    ByteReadChannel(buildMultipart(BOUNDARY, listOf(filePart("file", "a.jpg", ByteArray(1_000))))),
+                    ByteReadChannel(buildMultipart(BOUNDARY, [filePart("file", "a.jpg", ByteArray(1_000))])),
                     BOUNDARY,
                     999,
                 )
@@ -272,17 +272,17 @@ private fun filePart(
     filename: String,
     body: ByteArray,
 ) = CraftedPart(
-    listOf(
+    [
         "Content-Disposition: form-data; name=\"$name\"; filename=\"$filename\"",
         "Content-Type: application/octet-stream",
-    ),
+    ],
     body,
 )
 
 private fun fieldPart(
     name: String,
     body: ByteArray,
-) = CraftedPart(listOf("Content-Disposition: form-data; name=\"$name\""), body)
+) = CraftedPart(["Content-Disposition: form-data; name=\"$name\""], body)
 
 private fun buildMultipart(
     boundary: String,

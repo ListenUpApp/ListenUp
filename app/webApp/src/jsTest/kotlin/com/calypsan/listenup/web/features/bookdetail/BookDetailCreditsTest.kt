@@ -25,17 +25,17 @@ class BookDetailCreditsTest :
         afterTest { mounts.disposeAll() }
 
         val cast =
-            listOf(
+            [
                 BookContributor(
                     id = "a1",
                     name = "James S. A. Corey",
-                    roles = listOf("author"),
+                    roles = ["author"],
                     imagePath = "contributors/corey.jpg",
                     imageFrame = ImageFrame(0.5, 0.3, 1.4),
                 ),
-                BookContributor(id = "n1", name = "Jefferson Mays", roles = listOf("narrator")),
-                BookContributor(id = "e1", name = "Ann Editor", roles = listOf("editor", "translator")),
-            )
+                BookContributor(id = "n1", name = "Jefferson Mays", roles = ["narrator"]),
+                BookContributor(id = "e1", name = "Ann Editor", roles = ["editor", "translator"]),
+            ]
 
         fun render(
             allContributors: List<BookContributor> = cast,
@@ -64,10 +64,10 @@ class BookDetailCreditsTest :
             dialog.textContent!! shouldContain "3 contributors"
             // By role (spec D8): a heading per role, then its people; a person in two roles is under both.
             dialog.querySelectorAll(".credit-role-h").asList().map { it.textContent } shouldBe
-                listOf("Author", "Narrator", "Editor", "Translator")
+                ["Author", "Narrator", "Editor", "Translator"]
             dialog.querySelectorAll(".credit-row").asList().map {
                 (it as HTMLElement).querySelector(".credit-name")!!.textContent
-            } shouldBe listOf("James S. A. Corey", "Jefferson Mays", "Ann Editor", "Ann Editor")
+            } shouldBe ["James S. A. Corey", "Jefferson Mays", "Ann Editor", "Ann Editor"]
         }
 
         test("the Details panel's All credits row opens the same dialog") {
@@ -103,12 +103,12 @@ class BookDetailCreditsTest :
             (host.querySelectorAll(".credit-row").item(1) as HTMLElement).click()
             awaitFrame()
 
-            opened shouldBe listOf("n1")
+            opened shouldBe ["n1"]
             host.querySelector("dialog.bd-credits").shouldBeNull()
         }
 
         test("with no credits stored, the list falls back to the authors and narrators") {
-            val host = render(allContributors = emptyList())
+            val host = render(allContributors = [])
             host.allCredits()!!.click()
             awaitFrame()
 
@@ -116,7 +116,7 @@ class BookDetailCreditsTest :
         }
 
         test("a book that credits nobody offers no All credits") {
-            val host = render(allContributors = emptyList(), authors = emptyList(), narrators = emptyList())
+            val host = render(allContributors = [], authors = [], narrators = [])
             host.allCredits().shouldBeNull()
         }
     })

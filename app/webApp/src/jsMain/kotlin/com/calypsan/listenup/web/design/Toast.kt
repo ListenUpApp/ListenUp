@@ -60,7 +60,7 @@ typealias ShowActionToast = (text: String, tone: ToastTone, action: ToastAction)
  * Kept out of composition so those rules can be tested without a DOM.
  */
 class ToastQueue {
-    var messages: List<ToastMessage> by mutableStateOf(emptyList())
+    var messages: List<ToastMessage> by mutableStateOf([])
         private set
 
     private var nextId = 0L

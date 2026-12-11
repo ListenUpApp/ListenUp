@@ -40,7 +40,7 @@ class ActivityFeedPageTest :
         test("/discover/activity parses and prints") {
             Routes.discoverActivity.toUrl() shouldBe "/discover/activity"
             val parsed = Route.parse("/discover/activity")
-            parsed.segments shouldBe listOf("discover", "activity")
+            parsed.segments shouldBe ["discover", "activity"]
             parsed.isServed() shouldBe true
             Route.parse("/discover/elsewhere").isServed() shouldBe false
         }
@@ -106,7 +106,7 @@ class ActivityFeedPageTest :
                     bookCoverHash = null,
                     startedAt = DISCOVER_NOW_MS,
                 )
-            val host = page(ActivityFeedUiState.Ready(listOf(act("a1", "finished_book")), listeningNow = listOf(kyle)))
+            val host = page(ActivityFeedUiState.Ready([act("a1", "finished_book")], listeningNow = [kyle]))
 
             val rows = host.querySelectorAll(".disc-feed-row")
             rows.length shouldBe 2

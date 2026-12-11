@@ -8,6 +8,6 @@ class BookSyncPayloadChapterSourceTest :
     FunSpec({
         test("ChapterSource has EMBEDDED, AUDNEXUS, USER in that order; default is EMBEDDED") {
             ChapterSource.valueOf("EMBEDDED") shouldBe ChapterSource.EMBEDDED
-            ChapterSource.entries.map { it.name } shouldBe listOf("EMBEDDED", "AUDNEXUS", "USER")
+            ChapterSource.entries.map { it.name } shouldBe ["EMBEDDED", "AUDNEXUS", "USER"]
         }
     })

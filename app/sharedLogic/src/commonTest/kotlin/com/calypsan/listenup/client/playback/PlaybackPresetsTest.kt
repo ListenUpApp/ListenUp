@@ -25,12 +25,12 @@ class PlaybackPresetsTest :
         }
 
         test("the speed ladder is the nine presets, slowest first") {
-            PlaybackPresets.SPEEDS shouldBe listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 2.5f, 3.0f)
+            PlaybackPresets.SPEEDS shouldBe [0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 2.5f, 3.0f]
         }
 
         test("an off-ladder speed joins the choices in order, so the picker always has a checked row") {
             PlaybackPresets.speedChoicesIncluding(1.1f) shouldBe
-                listOf(0.5f, 0.75f, 1.0f, 1.1f, 1.25f, 1.5f, 1.75f, 2.0f, 2.5f, 3.0f)
+                [0.5f, 0.75f, 1.0f, 1.1f, 1.25f, 1.5f, 1.75f, 2.0f, 2.5f, 3.0f]
         }
 
         test("a speed that is a rung within tolerance leaves the ladder unchanged") {
@@ -38,13 +38,13 @@ class PlaybackPresetsTest :
         }
 
         test("skip lists are per direction") {
-            PlaybackPresets.SKIP_FORWARD_SECONDS shouldBe listOf(10, 15, 20, 30, 45, 60, 90, 120)
-            PlaybackPresets.SKIP_BACKWARD_SECONDS shouldBe listOf(5, 10, 15, 20, 30, 45, 60)
+            PlaybackPresets.SKIP_FORWARD_SECONDS shouldBe [10, 15, 20, 30, 45, 60, 90, 120]
+            PlaybackPresets.SKIP_BACKWARD_SECONDS shouldBe [5, 10, 15, 20, 30, 45, 60]
         }
 
         test("an off-list skip joins its direction's choices in order") {
-            PlaybackPresets.skipForwardChoicesIncluding(25) shouldBe listOf(10, 15, 20, 25, 30, 45, 60, 90, 120)
-            PlaybackPresets.skipBackwardChoicesIncluding(7) shouldBe listOf(5, 7, 10, 15, 20, 30, 45, 60)
+            PlaybackPresets.skipForwardChoicesIncluding(25) shouldBe [10, 15, 20, 25, 30, 45, 60, 90, 120]
+            PlaybackPresets.skipBackwardChoicesIncluding(7) shouldBe [5, 7, 10, 15, 20, 30, 45, 60]
             PlaybackPresets.skipBackwardChoicesIncluding(30) shouldBe PlaybackPresets.SKIP_BACKWARD_SECONDS
         }
 

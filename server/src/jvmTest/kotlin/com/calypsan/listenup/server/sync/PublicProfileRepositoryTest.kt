@@ -40,7 +40,7 @@ class PublicProfileRepositoryTest :
 
                     // userId is irrelevant for a global domain — both rows come back either way.
                     val page = repo.pullSince(userId = "u1", cursor = 0, limit = 50)
-                    page.items.map { item -> item.id }.sorted() shouldBe listOf("u1", "u2")
+                    page.items.map { item -> item.id }.sorted() shouldBe ["u1", "u2"]
                     page.items shouldHaveSize 2
                 }
             }

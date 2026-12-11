@@ -25,7 +25,7 @@ class BookGenreWriterTest :
                 runTest {
                     writer.processGenreStrings(
                         bookId = BookId("book-1"),
-                        rawStrings = listOf("Quantum Gardening"),
+                        rawStrings = ["Quantum Gardening"],
                         now = System.currentTimeMillis(),
                     )
 
@@ -47,7 +47,7 @@ class BookGenreWriterTest :
                         .allRows()
                         .executeAsList()
                         .filter { it.book_id == "book-1" }
-                        .shouldContainExactly(emptyList())
+                        .shouldContainExactly([])
                 }
             }
         }

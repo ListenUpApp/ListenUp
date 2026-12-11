@@ -15,37 +15,37 @@ private val HARDCOVER = MetadataSource(id = "hardcover", label = "Hardcover")
 private val RESULT =
     PersonFindResult(
         steps =
-            listOf(
+            [
                 PersonSearchStep.ExistingLink(HARDCOVER),
                 PersonSearchStep.ViaYourBooks(5),
                 PersonSearchStep.ByName("Ray Porter"),
-            ),
-        inLibrary = InLibrary(bookCount = 7, titles = listOf("Project Hail Mary", "Heaven's River", "Artemis")),
-        coverage = listOf(RoleCoverage(AUDIBLE, hasProfiles = true), RoleCoverage(HARDCOVER, hasProfiles = true)),
+            ],
+        inLibrary = InLibrary(bookCount = 7, titles = ["Project Hail Mary", "Heaven's River", "Artemis"]),
+        coverage = [RoleCoverage(AUDIBLE, hasProfiles = true), RoleCoverage(HARDCOVER, hasProfiles = true)],
         candidates =
-            listOf(
+            [
                 PersonCandidate(
-                    key = PersonCandidateKey(listOf(ExternalRef("hardcover", "250716"))),
+                    key = PersonCandidateKey([ExternalRef("hardcover", "250716")]),
                     name = "Ray Porter",
-                    roles = listOf(ContributorRole.AUTHOR, ContributorRole.NARRATOR),
+                    roles = [ContributorRole.AUTHOR, ContributorRole.NARRATOR],
                     photoUrl = "https://assets.hardcover.app/author/250716/p.jpg",
-                    knownWorks = listOf("Project Hail Mary", "Heaven's River"),
+                    knownWorks = ["Project Hail Mary", "Heaven's River"],
                     worksCount = 64,
                     libraryCount = 5,
-                    foundIn = listOf(HARDCOVER),
+                    foundIn = [HARDCOVER],
                     tier = MatchTier.STRONG,
                     isBest = true,
                     isCurrentLink = false,
-                    reasons = listOf(PersonReason.NoBooksInLibrary),
+                    reasons = [PersonReason.NoBooksInLibrary],
                     libraryCredits =
-                        listOf(LibraryCredit(ContributorRole.NARRATOR, 3), LibraryCredit(ContributorRole.TRANSLATOR, 1)),
+                        [LibraryCredit(ContributorRole.NARRATOR, 3), LibraryCredit(ContributorRole.TRANSLATOR, 1)],
                 ),
-            ),
+            ],
         sources =
-            listOf(
+            [
                 SourceStatus.Unavailable(AUDIBLE, UnavailableReason.NOT_CONFIGURED),
                 SourceStatus.Answered(HARDCOVER, 1),
-            ),
+            ],
     )
 
 /** The fields a client shipped before people matching went role-free requires on every candidate. */
@@ -106,6 +106,6 @@ class PeopleFindContractTest :
         }
 
         test("a candidate key needs a ref") {
-            shouldThrow<IllegalArgumentException> { PersonCandidateKey(emptyList()) }
+            shouldThrow<IllegalArgumentException> { PersonCandidateKey([]) }
         }
     })

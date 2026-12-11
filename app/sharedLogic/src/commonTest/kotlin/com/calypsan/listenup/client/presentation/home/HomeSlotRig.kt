@@ -44,7 +44,7 @@ internal class HomeSlotRig(
     val finishers = activities.finishers
     private val home = FakeHomeRepository()
     val showcase = home.showcase
-    val continueListening = MutableStateFlow<List<ContinueListeningItem>>(emptyList())
+    val continueListening = MutableStateFlow<List<ContinueListeningItem>>([])
     val building = MutableStateFlow(false)
     val runs = MutableStateFlow(0)
     val dismissedHere = MutableStateFlow<Map<String, Long>>(emptyMap())

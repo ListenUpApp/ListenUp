@@ -52,9 +52,9 @@ class AudnexusProviderTest :
             core.releaseDate shouldBe "2010-08-31"
             core.language shouldBe "english"
             core.runtimeMinutes.shouldBeNull()
-            core.authors.map { it.name to it.role } shouldBe listOf("Brandon Sanderson" to ContributorRole.AUTHOR)
+            core.authors.map { it.name to it.role } shouldBe ["Brandon Sanderson" to ContributorRole.AUTHOR]
             core.authors.single().key shouldBe "A1"
-            core.narrators.map { it.name to it.role } shouldBe listOf("Kate Reading" to ContributorRole.NARRATOR)
+            core.narrators.map { it.name to it.role } shouldBe ["Kate Reading" to ContributorRole.NARRATOR]
             // Audnexus narrators are name-only — no key.
             core.narrators
                 .single()
@@ -97,10 +97,10 @@ class AudnexusProviderTest :
                     brandOutroDurationMs = 0,
                     isAccurate = true,
                     chapters =
-                        listOf(
+                        [
                             AudnexusChapter(title = "Prologue", startOffsetMs = 0, lengthMs = 120000),
                             AudnexusChapter(title = "", startOffsetMs = 120000, lengthMs = 0),
-                        ),
+                        ],
                 ).toChapterListMeta()
             list.shouldNotBeNull()
             list.accurate shouldBe true
@@ -114,14 +114,14 @@ class AudnexusProviderTest :
         }
 
         test("heuristic (isAccurate=false) chapters map with accurate=false; empty maps to null") {
-            AudnexusChapters(isAccurate = false, chapters = listOf(AudnexusChapter(title = "One", startOffsetMs = 0)))
+            AudnexusChapters(isAccurate = false, chapters = [AudnexusChapter(title = "One", startOffsetMs = 0)])
                 .toChapterListMeta()!!
                 .accurate shouldBe false
-            AudnexusChapters(isAccurate = true, chapters = emptyList()).toChapterListMeta().shouldBeNull()
+            AudnexusChapters(isAccurate = true, chapters = []).toChapterListMeta().shouldBeNull()
         }
 
         test("Audnexus image maps to a single CoverMeta keyed by ASIN; absent image maps to empty") {
-            fullBook().toCoverMetas() shouldBe listOf(CoverMeta(url = "https://a/cover.jpg", sourceKey = "B01"))
+            fullBook().toCoverMetas() shouldBe [CoverMeta(url = "https://a/cover.jpg", sourceKey = "B01")]
             fullBook().copy(image = null).toCoverMetas().shouldBeEmpty()
         }
 
@@ -130,18 +130,18 @@ class AudnexusProviderTest :
                 fullBook()
                     .copy(seriesSecondary = AudnexusSeries(asin = "S2", name = "Cosmere", position = "2"))
                     .toSeriesMetas()
-            series.map { it.title to it.sequence } shouldBe listOf("The Stormlight Archive" to "1", "Cosmere" to "2")
+            series.map { it.title to it.sequence } shouldBe ["The Stormlight Archive" to "1", "Cosmere" to "2"]
         }
 
         test("Audnexus genres route by type: genre → GENRE, tag → TAG, blanks dropped") {
             val genres =
-                listOf(
+                [
                     AudnexusGenre(name = "Fantasy", type = "genre"),
                     AudnexusGenre(name = "Slow Burn", type = "tag"),
                     AudnexusGenre(name = "", type = "genre"),
-                ).toGenreMetas()
+                ].toGenreMetas()
             genres.map { it.name to it.kind } shouldBe
-                listOf("Fantasy" to GenreKind.GENRE, "Slow Burn" to GenreKind.TAG)
+                ["Fantasy" to GenreKind.GENRE, "Slow Burn" to GenreKind.TAG]
         }
 
         test("author search hit maps to ContributorHitMeta; an asin-less hit is dropped") {
@@ -187,7 +187,7 @@ class AudnexusProviderTest :
                         provider.getGenres(identity(), US).shouldBeInstanceOf<AppResult.Success<List<*>?>>().data
                     genres.shouldNotBeNull()
                     genres.map { it.shouldBeInstanceOf<GenreMeta>().kind } shouldBe
-                        listOf(GenreKind.GENRE, GenreKind.TAG)
+                        [GenreKind.GENRE, GenreKind.TAG]
                 }
             }
         }
@@ -197,7 +197,7 @@ class AudnexusProviderTest :
                 val api =
                     CountingAudnexusApi(
                         chapters =
-                            AudnexusChapters(isAccurate = true, chapters = listOf(AudnexusChapter(title = "Prologue", startOffsetMs = 0))),
+                            AudnexusChapters(isAccurate = true, chapters = [AudnexusChapter(title = "Prologue", startOffsetMs = 0)]),
                     )
                 val provider = provider(api, sql)
                 runTest {
@@ -232,7 +232,7 @@ class AudnexusProviderTest :
             withSqlDatabase {
                 val api =
                     CountingAudnexusApi(
-                        authors = listOf(AudnexusAuthor(asin = "A1", name = "Patrick Rothfuss"), AudnexusAuthor(asin = null, name = "x")),
+                        authors = [AudnexusAuthor(asin = "A1", name = "Patrick Rothfuss"), AudnexusAuthor(asin = null, name = "x")],
                         author =
                             AudnexusAuthorProfile(asin = "A1", name = "Patrick Rothfuss", description = "bio", image = "https://a/p.jpg"),
                     )
@@ -243,7 +243,7 @@ class AudnexusProviderTest :
                             .searchContributors("rothfuss", US)
                             .shouldBeInstanceOf<AppResult.Success<List<*>>>()
                             .data
-                    hits.map { it.shouldBeInstanceOf<ContributorHitMeta>().key } shouldBe listOf("A1")
+                    hits.map { it.shouldBeInstanceOf<ContributorHitMeta>().key } shouldBe ["A1"]
 
                     val profile =
                         provider
@@ -267,13 +267,13 @@ class AudnexusProviderTest :
                 val api =
                     CountingAudnexusApi(
                         authors =
-                            listOf(
+                            [
                                 AudnexusAuthor(asin = "A1", name = "Tim Curry"),
                                 AudnexusAuthor(asin = "A2", name = "Tim Curry"),
                                 AudnexusAuthor(asin = "A1", name = "Tim Curry"),
                                 AudnexusAuthor(asin = "A1", name = "Tim Curry"),
                                 AudnexusAuthor(asin = "A2", name = "Tim Curry"),
-                            ),
+                            ],
                     )
                 val provider = provider(api, sql)
                 runTest {
@@ -282,7 +282,7 @@ class AudnexusProviderTest :
                             .searchContributors("tim curry", US)
                             .shouldBeInstanceOf<AppResult.Success<List<*>>>()
                             .data
-                    hits.map { it.shouldBeInstanceOf<ContributorHitMeta>().key } shouldBe listOf("A1", "A2")
+                    hits.map { it.shouldBeInstanceOf<ContributorHitMeta>().key } shouldBe ["A1", "A2"]
                 }
             }
         }
@@ -307,9 +307,9 @@ private fun fullBook() =
         language = "english",
         image = "https://a/cover.jpg",
         seriesPrimary = AudnexusSeries(asin = "S1", name = "The Stormlight Archive", position = "1"),
-        genres = listOf(AudnexusGenre(name = "Fantasy", type = "genre"), AudnexusGenre(name = "Slow Burn", type = "tag")),
-        authors = listOf(AudnexusAuthor(asin = "A1", name = "Brandon Sanderson")),
-        narrators = listOf(AudnexusNarrator(name = "Kate Reading")),
+        genres = [AudnexusGenre(name = "Fantasy", type = "genre"), AudnexusGenre(name = "Slow Burn", type = "tag")],
+        authors = [AudnexusAuthor(asin = "A1", name = "Brandon Sanderson")],
+        narrators = [AudnexusNarrator(name = "Kate Reading")],
     )
 
 private fun provider(
@@ -321,7 +321,7 @@ private fun provider(
 private class CountingAudnexusApi(
     private val book: AudnexusBook? = null,
     private val chapters: AudnexusChapters? = null,
-    private val authors: List<AudnexusAuthor> = emptyList(),
+    private val authors: List<AudnexusAuthor> = [],
     private val author: AudnexusAuthorProfile? = null,
 ) : AudnexusApi {
     var getBookCalls = 0

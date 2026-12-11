@@ -109,13 +109,13 @@ internal class BookGenreWriter(
      * an empty list (the caller skips it).
      */
     suspend fun resolveGenreIds(raw: String): List<String> {
-        if (raw.isBlank()) return emptyList()
+        if (raw.isBlank()) return []
 
         // 1. Custom curator alias (genre_aliases) wins. Lookup is case-insensitive
         //    (COLLATE NOCASE on the PK), and the raw value is trimmed first.
         val customGenreId = db.genreAliasesQueries.resolve(raw.trim()).executeAsOneOrNull()
         if (customGenreId != null) {
-            return listOf(customGenreId)
+            return [customGenreId]
         }
 
         // 2. Built-in normalization: raw -> canonical slug(s) -> live taxonomy genre id.
@@ -128,7 +128,7 @@ internal class BookGenreWriter(
         }
 
         // 3. Nothing matched -> auto-create a flat live genre so it shows immediately.
-        return listOf(genreAutoCreator.findOrCreateFlatGenreId(raw))
+        return [genreAutoCreator.findOrCreateFlatGenreId(raw)]
     }
 
     /**

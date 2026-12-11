@@ -41,7 +41,7 @@ class ConnectionModuleVerifyTest :
         test("connectionModule wires up against its declared external dependencies") {
             connectionModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         SecureStorage::class,
                         ServerConfig::class,
                         NetworkMonitor::class,
@@ -55,7 +55,7 @@ class ConnectionModuleVerifyTest :
                         Function3::class,
                         Function4::class,
                         TimeSource::class,
-                    ),
+                    ],
             )
         }
     })

@@ -70,7 +70,7 @@ class ContributorMergeE2ETest :
                 // NAME into an alias.
                 val seededSource = serverContributorRepository.findById(sourceId.value).shouldNotBeNull()
                 serverContributorRepository
-                    .upsert(seededSource.copy(aliases = listOf(CURATED_ALIAS)))
+                    .upsert(seededSource.copy(aliases = [CURATED_ALIAS]))
                     .shouldBeInstanceOf<AppResult.Success<Unit>>()
                 val sourcePayload =
                     BookContributorPayload(
@@ -90,21 +90,21 @@ class ContributorMergeE2ETest :
                     bookFixture(
                         id = BOOK_ONE_ID,
                         title = "The Long Walk",
-                        contributors = listOf(sourcePayload),
+                        contributors = [sourcePayload],
                     ),
                 )
                 serverBookRepository.upsert(
                     bookFixture(
                         id = BOOK_TWO_ID,
                         title = "Thinner",
-                        contributors = listOf(sourcePayload),
+                        contributors = [sourcePayload],
                     ),
                 )
                 serverBookRepository.upsert(
                     bookFixture(
                         id = BOOK_THREE_ID,
                         title = "Roadwork",
-                        contributors = listOf(sourcePayload.copy(creditedAs = EXPLICIT_CREDITED_AS)),
+                        contributors = [sourcePayload.copy(creditedAs = EXPLICIT_CREDITED_AS)],
                     ),
                 )
 
@@ -148,13 +148,13 @@ class ContributorMergeE2ETest :
                 // alias set for the target is the curated alias alone.
                 clientDatabase
                     .contributorAliasDao()
-                    .getForContributor(targetId.value) shouldContainExactlyInAnyOrder listOf(CURATED_ALIAS)
+                    .getForContributor(targetId.value) shouldContainExactlyInAnyOrder [CURATED_ALIAS]
 
                 // Dual assertion against the server side — proves the server is the
                 // one driving the client state, not a quirk of local handler logic.
                 val finalTargetServer =
                     serverContributorRepository.findById(targetId.value).shouldNotBeNull()
-                finalTargetServer.aliases shouldContainExactlyInAnyOrder listOf(CURATED_ALIAS)
+                finalTargetServer.aliases shouldContainExactlyInAnyOrder [CURATED_ALIAS]
                 serverContributorRepository
                     .findById(sourceId.value)
                     .shouldNotBeNull()
@@ -186,7 +186,7 @@ private suspend fun mergeFullyLanded(
 ): Boolean {
     val contributorDao = clientDb.contributorDao()
     val booksOnTarget =
-        listOf(BOOK_ONE_ID, BOOK_TWO_ID, BOOK_THREE_ID).all { bookId ->
+        [BOOK_ONE_ID, BOOK_TWO_ID, BOOK_THREE_ID].all { bookId ->
             contributorDao.getByBookId(bookId).any { it.id.value == targetId }
         }
     val targetHasAlias = CURATED_ALIAS in clientDb.contributorAliasDao().getForContributor(targetId)
@@ -220,9 +220,9 @@ private fun bookFixture(
         inode = null,
         scannedAt = 1L,
         contributors = contributors,
-        series = emptyList(),
-        audioFiles = emptyList(),
-        chapters = emptyList(),
+        series = [],
+        audioFiles = [],
+        chapters = [],
         revision = 0L,
         updatedAt = 0L,
         createdAt = 0L,

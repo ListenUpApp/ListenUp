@@ -90,7 +90,7 @@ class BookLastMatchTest :
             host.buttonNamed("See what changed").shouldNotBeNull().click()
             host.buttonNamed("Undo last match").shouldNotBeNull().click()
 
-            rig.calls shouldContainExactly listOf("see", "undo")
+            rig.calls shouldContainExactly ["see", "undo"]
         }
 
         test("a match made just now, by someone else, says so and names them") {
@@ -112,16 +112,16 @@ class BookLastMatchTest :
 
             val dialog = document.querySelector("dialog[open]").shouldNotBeNull()
             dialog.querySelectorAll(".bmx-changes li").asList().map { it.textContent } shouldContainExactly
-                listOf(
+                [
                     "Description · from Audible",
                     "Cover · from Hardcover",
                     "Genres added: Space Opera",
                     "16 chapter names · from Audible",
-                )
+                ]
             (dialog.querySelector("button.btn-primary") as HTMLElement).click()
             awaitFrame()
 
-            rig.calls shouldContainExactly listOf("close")
+            rig.calls shouldContainExactly ["close"]
             rig.lastMatch.value = row()
             awaitFrame()
         }

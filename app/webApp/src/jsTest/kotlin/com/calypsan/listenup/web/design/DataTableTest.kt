@@ -15,18 +15,18 @@ private data class Chapter(
 )
 
 private val CHAPTERS =
-    listOf(
+    [
         Chapter("1", "Night Knocks", "0:00:00"),
         Chapter("2", "Tim Jamieson", "0:38:02"),
         Chapter("9", "The Back Half", "4:32:11"),
-    )
+    ]
 
 private val COLUMNS =
-    listOf(
+    [
         TableColumn<Chapter>("n", "#", width = 46, align = ColumnAlign.End, mono = true) { Text(it.number) },
         TableColumn<Chapter>("t", "Chapter") { Text(it.title) },
         TableColumn<Chapter>("s", "Starts", width = 96, align = ColumnAlign.End, mono = true) { Text(it.start) },
-    )
+    ]
 
 /**
  * The table is the component the rest of the web client leans on — chapters, files, readers and
@@ -123,7 +123,7 @@ class DataTableTest :
                     DataTable(
                         columns = COLUMNS,
                         rows = CHAPTERS,
-                        rowActions = listOf(WebIcon.Play, WebIcon.Pencil),
+                        rowActions = [WebIcon.Play, WebIcon.Pencil],
                     )
                 }
 
@@ -159,8 +159,8 @@ class DataTableTest :
             header.getAttribute("aria-label") shouldBe "Select all chapters"
             val rows = host.querySelectorAll("tbody input[type=checkbox]").asList().filterIsInstance<HTMLInputElement>()
             rows.map { it.getAttribute("aria-label") } shouldBe
-                listOf("Select chapter 1", "Select chapter 2", "Select chapter 9")
-            rows.map { it.checked } shouldBe listOf(false, true, false)
+                ["Select chapter 1", "Select chapter 2", "Select chapter 9"]
+            rows.map { it.checked } shouldBe [false, true, false]
         }
 
         test("toggling a row's checkbox reports that row once, and does not also count as a row click") {
@@ -179,7 +179,7 @@ class DataTableTest :
 
             (host.querySelectorAll("tbody input[type=checkbox]").item(1) as HTMLInputElement).click()
 
-            toggled shouldBe listOf("2")
+            toggled shouldBe ["2"]
             rowClicks shouldBe 0
         }
 
@@ -203,8 +203,8 @@ class DataTableTest :
                 }
 
             val headers = host.querySelectorAll("thead th").asList().filterIsInstance<HTMLElement>()
-            headers.map { it.getAttribute("aria-sort") } shouldBe listOf(null, null, "ascending")
-            headers.map { it.querySelector("button") != null } shouldBe listOf(true, true, true)
+            headers.map { it.getAttribute("aria-sort") } shouldBe [null, null, "ascending"]
+            headers.map { it.querySelector("button") != null } shouldBe [true, true, true]
 
             (headers[1].querySelector("button") as HTMLElement).click()
             sorted shouldBe "t"

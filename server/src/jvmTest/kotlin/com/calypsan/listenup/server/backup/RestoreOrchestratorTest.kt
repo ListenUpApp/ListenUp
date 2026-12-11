@@ -78,7 +78,7 @@ class RestoreOrchestratorTest :
                         .restore(BackupId("order1"))
                         .shouldBeInstanceOf<AppResult.Success<RestoreResult>>()
 
-                    poolOpenWhileMigrating shouldBe listOf(false)
+                    poolOpenWhileMigrating shouldBe [false]
                     fixture.handle.sqlDriver.isOpen shouldBe true
                     probe.cancel()
                 }
@@ -178,7 +178,7 @@ class RestoreOrchestratorTest :
                         .shouldBeInstanceOf<AppResult.Success<RestoreResult>>()
 
                     testScheduler.advanceUntilIdle()
-                    received shouldBe listOf(ControlFrame(SyncControl.LibraryDataChanged, ChangeBus.BROADCAST))
+                    received shouldBe [ControlFrame(SyncControl.LibraryDataChanged, ChangeBus.BROADCAST)]
                     collector.cancel()
                 }
             }
@@ -391,7 +391,7 @@ class RestoreOrchestratorTest :
                         .restore(BackupId("window1"))
                         .shouldBeInstanceOf<AppResult.Success<RestoreResult>>()
 
-                    refused shouldBe listOf(true)
+                    refused shouldBe [true]
                     fixture.handle.queryScalarString("SELECT v FROM window_test") shouldBe "row-A"
                     fixture.handle.queryScalarInt("SELECT COUNT(*) FROM window_test") shouldBe 1
                     probe.cancel()
@@ -498,7 +498,7 @@ class RestoreOrchestratorTest :
                     SystemFileSystem.sink(sentinel).buffered().use { it.write(byteArrayOf(0x01, 0x02, 0x03)) }
 
                     val otherSentinels =
-                        listOf("contributors", "series").map { dir ->
+                        ["contributors", "series"].map { dir ->
                             Path(fixture.paths.imageDir(dir), "sentinel.jpg").also { writeBytes(it, byteArrayOf(0x04)) }
                         }
 
@@ -661,7 +661,7 @@ class RestoreOrchestratorTest :
                         source = full,
                         dest = fixture.paths.archiveFor("old-shape"),
                         newManifest = oldShape,
-                        dropPrefixes = listOf("contributors/", "series/"),
+                        dropPrefixes = ["contributors/", "series/"],
                     )
 
                     val photo = Path(fixture.paths.imageDir("contributors"), "sentinel.jpg")

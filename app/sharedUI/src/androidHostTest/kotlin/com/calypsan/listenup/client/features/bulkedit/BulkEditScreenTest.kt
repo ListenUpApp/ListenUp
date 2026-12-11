@@ -60,11 +60,11 @@ class BulkEditScreenTest {
     private fun editing(
         bookCount: Int = 40,
         requestedCount: Int = bookCount,
-        edits: List<BulkEdit> = emptyList(),
-        preview: List<BulkEditPreviewRow> = emptyList(),
+        edits: List<BulkEdit> = [],
+        preview: List<BulkEditPreviewRow> = [],
         changedBookCount: Int = 0,
         isApplying: Boolean = false,
-        selectionSample: List<BookListItem> = emptyList(),
+        selectionSample: List<BookListItem> = [],
     ) = BulkEditUiState.Editing(
         bookCount = bookCount,
         requestedCount = requestedCount,
@@ -111,8 +111,8 @@ class BulkEditScreenTest {
             state =
                 editing(
                     bookCount = 40,
-                    edits = listOf(BulkEdit.SetPublisher("Tor")),
-                    preview = listOf(BulkEditPreviewRow(BulkEdit.SetPublisher("Tor"), affectedCount = 12)),
+                    edits = [BulkEdit.SetPublisher("Tor")],
+                    preview = [BulkEditPreviewRow(BulkEdit.SetPublisher("Tor"), affectedCount = 12)],
                     changedBookCount = 12,
                 ),
         )
@@ -127,7 +127,7 @@ class BulkEditScreenTest {
             state =
                 editing(
                     bookCount = 40,
-                    edits = listOf(BulkEdit.SetPublisher("Tor")),
+                    edits = [BulkEdit.SetPublisher("Tor")],
                     changedBookCount = 1,
                 ),
         )
@@ -161,7 +161,7 @@ class BulkEditScreenTest {
             state =
                 editing(
                     bookCount = 40,
-                    edits = listOf(BulkEdit.SetPublisher("Tor")),
+                    edits = [BulkEdit.SetPublisher("Tor")],
                     changedBookCount = 12,
                 ),
             onApply = { applied = true },
@@ -178,7 +178,7 @@ class BulkEditScreenTest {
             state =
                 editing(
                     bookCount = 40,
-                    edits = listOf(BulkEdit.SetPublisher("Tor")),
+                    edits = [BulkEdit.SetPublisher("Tor")],
                     changedBookCount = 12,
                     isApplying = true,
                 ),
@@ -225,8 +225,8 @@ class BulkEditScreenTest {
             state =
                 editing(
                     bookCount = 40,
-                    edits = listOf(BulkEdit.SetPublisher("Tor")),
-                    preview = listOf(BulkEditPreviewRow(BulkEdit.SetPublisher("Tor"), affectedCount = 12)),
+                    edits = [BulkEdit.SetPublisher("Tor")],
+                    preview = [BulkEditPreviewRow(BulkEdit.SetPublisher("Tor"), affectedCount = 12)],
                     changedBookCount = 12,
                 ),
         )
@@ -293,8 +293,8 @@ class BulkEditScreenTest {
                 libraryId = LibraryId("library"),
                 folderId = FolderId("folder"),
                 title = "Book $index",
-                authors = emptyList(),
-                narrators = emptyList(),
+                authors = [],
+                narrators = [],
                 duration = 0L,
                 coverPath = "/tmp/bulk-edit-cover-$index.webp",
                 addedAt = Timestamp(0L),

@@ -73,9 +73,9 @@ class HardcoverKeepOffTest :
                 keepOff() shouldBe AppResult.Success(Unit)
 
                 exclusions.isExcluded(USER, BOOK) shouldBe true
-                rig.outbox.pendingFor(USER).map { it.bookId } shouldBe listOf("book-2")
+                rig.outbox.pendingFor(USER).map { it.bookId } shouldBe ["book-2"]
                 rig.links.linkFor(USER, BOOK)!!.hcBookId shouldBe HC_BOOK
-                rig.hardcover.operations shouldBe emptyList()
+                rig.hardcover.operations shouldBe []
             }
         }
 
@@ -95,7 +95,7 @@ class HardcoverKeepOffTest :
                     }
 
                 frame shouldBe ControlFrame(SyncControl.ActiveSessionsChanged, ChangeBus.BROADCAST)
-                rig.store.pulledReads(USER) shouldBe emptyList()
+                rig.store.pulledReads(USER) shouldBe []
                 rig.hardcover.operations shouldBe operationsBefore
             }
         }
@@ -110,14 +110,14 @@ class HardcoverKeepOffTest :
                 rig.connect()
                 rig.hardcover.seedShelf(HC_BOOK, HardcoverStatus.WANT_TO_READ, editionId = 9_001L)
                 rig.pullAll()
-                rig.shelfBooks.listByShelf(starter).map { it.bookId } shouldBe listOf(BOOK)
+                rig.shelfBooks.listByShelf(starter).map { it.bookId } shouldBe [BOOK]
                 rig.sql.seedTestBook("book-2")
                 rig.shelfBooks.addBook(starter, "book-2", USER).shouldSucceed()
 
                 keepOff() shouldBe AppResult.Success(Unit)
                 keepOff("book-2") shouldBe AppResult.Success(Unit)
 
-                rig.shelfBooks.listByShelf(starter).map { it.bookId } shouldBe listOf("book-2")
+                rig.shelfBooks.listByShelf(starter).map { it.bookId } shouldBe ["book-2"]
                 rig.shelfEntries.recordFor(USER, BOOK) shouldBe null
             }
         }
@@ -156,7 +156,7 @@ class HardcoverKeepOffTest :
                     }
 
                 changed shouldBe USER
-                rig.outbox.pendingFor(USER) shouldBe emptyList()
+                rig.outbox.pendingFor(USER) shouldBe []
                 rig.sql.hardcoverHistoryQueries
                     .selectHistory(USER)
                     .executeAsOne()
@@ -205,8 +205,8 @@ class HardcoverKeepOffTest :
                 keepOff() shouldBe AppResult.Success(Unit)
                 keepOff("book-2") shouldBe AppResult.Success(Unit)
 
-                keepOff.keptOffBooks(USER, UserRole.ROOT) shouldBe listOf("book-2", "book-1")
-                keepOff.keptOffBooks(USER, UserRole.MEMBER) shouldBe emptyList()
+                keepOff.keptOffBooks(USER, UserRole.ROOT) shouldBe ["book-2", "book-1"]
+                keepOff.keptOffBooks(USER, UserRole.MEMBER) shouldBe []
             }
         }
 
@@ -230,10 +230,10 @@ class HardcoverKeepOffTest :
 
                 exclusions.isExcluded(USER, BOOK) shouldBe false
                 rig.outbox.pendingFor(USER).map { it.payload } shouldBe
-                    listOf(HardcoverPushPayload.History(startedAt = T0 + 4 * DAY, finishedAt = T0 + 5 * DAY, readId = "while"))
-                pulls.fullPulls shouldBe listOf(USER)
-                nudged shouldBe listOf(USER)
-                rig.hardcover.operations shouldBe emptyList()
+                    [HardcoverPushPayload.History(startedAt = T0 + 4 * DAY, finishedAt = T0 + 5 * DAY, readId = "while")]
+                pulls.fullPulls shouldBe [USER]
+                nudged shouldBe [USER]
+                rig.hardcover.operations shouldBe []
             }
         }
 
@@ -244,9 +244,9 @@ class HardcoverKeepOffTest :
 
                 syncAgain() shouldBe AppResult.Success(Unit)
 
-                rig.outbox.pendingFor(USER) shouldBe emptyList()
-                pulls.fullPulls shouldBe listOf(USER)
-                nudged shouldBe emptyList()
+                rig.outbox.pendingFor(USER) shouldBe []
+                pulls.fullPulls shouldBe [USER]
+                nudged shouldBe []
             }
         }
 
@@ -256,7 +256,7 @@ class HardcoverKeepOffTest :
                 rig.hardcover.seedShelf(HC_BOOK, HardcoverStatus.READ, "2017-01-02" to "2017-03-01", editionId = 9_001L)
                 rig.pullAll()
                 keepOff() shouldBe AppResult.Success(Unit)
-                rig.store.pulledReads(USER) shouldBe emptyList()
+                rig.store.pulledReads(USER) shouldBe []
 
                 syncAgain() shouldBe AppResult.Success(Unit)
                 // What the pull worker does for fullPullNow, which RecordingPullRequests only records.
@@ -290,7 +290,7 @@ class HardcoverKeepOffTest :
                 rig.store.requestFullPull(USER)
                 rig.pullAll()
 
-                rig.shelfBooks.listByShelf(starter) shouldBe emptyList()
+                rig.shelfBooks.listByShelf(starter) shouldBe []
             }
         }
 
@@ -298,8 +298,8 @@ class HardcoverKeepOffTest :
             keepOffTest {
                 rig.connect()
                 syncAgain() shouldBe AppResult.Success(Unit)
-                pulls.fullPulls shouldBe emptyList()
-                nudged shouldBe emptyList()
+                pulls.fullPulls shouldBe []
+                nudged shouldBe []
             }
         }
 
@@ -312,10 +312,10 @@ class HardcoverKeepOffTest :
                 syncAgain() shouldBe AppResult.Success(Unit)
 
                 exclusions.isExcluded(USER, BOOK) shouldBe false
-                rig.outbox.pendingFor(USER) shouldBe emptyList()
-                pulls.fullPulls shouldBe emptyList()
+                rig.outbox.pendingFor(USER) shouldBe []
+                pulls.fullPulls shouldBe []
                 rig.connect()
-                rig.sql.unsentHardcoverHistory(USER, connectedAt = T0 + 2 * DAY).map { it.readId } shouldBe listOf("while")
+                rig.sql.unsentHardcoverHistory(USER, connectedAt = T0 + 2 * DAY).map { it.readId } shouldBe ["while"]
             }
         }
 

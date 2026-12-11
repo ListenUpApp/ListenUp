@@ -105,7 +105,7 @@ class AccessChangedReconcileTest :
                 handler.onCatchUpItem(bookPayload("b1"), isTombstone = false)
                 handler.onCatchUpItem(bookPayload("b2"), isTombstone = false)
                 db.bookReadershipDao().upsertAll(
-                    listOf(readershipRow("b1", "u1"), readershipRow("b2", "u1")),
+                    [readershipRow("b1", "u1"), readershipRow("b2", "u1")],
                 )
 
                 // Server now reports only b1 accessible — b2's share was revoked.
@@ -185,7 +185,7 @@ class AccessChangedReconcileTest :
                 // a2 is tombstoned (soft-deleted), a1 remains live — same shape as books/collections.
                 db.activityDao().getById("a1")!!.deletedAt shouldBe null
                 db.activityDao().getById("a2")!!.deletedAt shouldNotBe null
-                db.activityDao().liveIds() shouldBe listOf("a1")
+                db.activityDao().liveIds() shouldBe ["a1"]
             }
         }
 
@@ -206,7 +206,7 @@ class AccessChangedReconcileTest :
                 harness.engine.handleAccessChanged(null)
 
                 db.activityDao().digestRows(Long.MAX_VALUE).toSet() shouldBe digestAfterFirst
-                db.activityDao().liveIds() shouldBe listOf("a1")
+                db.activityDao().liveIds() shouldBe ["a1"]
             }
         }
 
@@ -225,7 +225,7 @@ class AccessChangedReconcileTest :
                 handler.onCatchUpItem(activityPayload("a1", bookId = "b1"), isTombstone = false)
 
                 db.activityDao().getById("a1")!!.deletedAt shouldBe null
-                db.activityDao().liveIds() shouldBe listOf("a1")
+                db.activityDao().liveIds() shouldBe ["a1"]
             }
         }
 
@@ -273,15 +273,15 @@ class AccessChangedReconcileTest :
                 harness.fakeCatchUp.returnedByDomain["collections"] = setOf("c1")
                 harness.fakeCatchUp.returnedByDomain["books"] = setOf("b1")
 
-                harness.engine.handleAccessChanged(AccessScope(collectionIds = listOf("c1"), bookIds = listOf("b1")))
+                harness.engine.handleAccessChanged(AccessScope(collectionIds = ["c1"], bookIds = ["b1"]))
 
                 harness.fakeCatchUp.fetches shouldBe
-                    listOf(
-                        RecordedFetch("collections", TargetedFetch.ByIds(listOf("c1"))),
-                        RecordedFetch("collection_books", TargetedFetch.ByCollectionIds(listOf("c1"))),
-                        RecordedFetch("books", TargetedFetch.ByIds(listOf("b1"))),
-                        RecordedFetch("activities", TargetedFetch.ByBookIds(listOf("b1"))),
-                    )
+                    [
+                        RecordedFetch("collections", TargetedFetch.ByIds(["c1"])),
+                        RecordedFetch("collection_books", TargetedFetch.ByCollectionIds(["c1"])),
+                        RecordedFetch("books", TargetedFetch.ByIds(["b1"])),
+                        RecordedFetch("activities", TargetedFetch.ByBookIds(["b1"])),
+                    ]
                 // A scoped delta never re-derives the whole library — the coarse sweep must not run.
                 harness.fakeCatchUp.coarseCalls.shouldBeEmpty()
             }
@@ -300,7 +300,7 @@ class AccessChangedReconcileTest :
                         .map { it.domainName }
                         .toSet()
 
-                harness.engine.handleAccessChanged(AccessScope(collectionIds = listOf("c1"), bookIds = listOf("b1")))
+                harness.engine.handleAccessChanged(AccessScope(collectionIds = ["c1"], bookIds = ["b1"]))
 
                 harness.fakeCatchUp.fetches
                     .map { it.domain }
@@ -317,14 +317,14 @@ class AccessChangedReconcileTest :
                 // The fake applies these payloads through the real handler (exactly like the production
                 // fetchTransient), so a returned-and-applied row lands LIVE in Room.
                 harness.fakeCatchUp.fetchPayloadsByDomain["activities"] =
-                    listOf(activityPayload("aGranted", bookId = "bGranted"))
+                    [activityPayload("aGranted", bookId = "bGranted")]
 
-                harness.engine.handleAccessChanged(AccessScope(collectionIds = emptyList(), bookIds = listOf("bGranted")))
+                harness.engine.handleAccessChanged(AccessScope(collectionIds = [], bookIds = ["bGranted"]))
 
                 // Convergence happened in the delta pass itself — no digest/coarse backstop was needed.
                 harness.fakeCatchUp.coarseCalls.shouldBeEmpty()
                 db.activityDao().getById("aGranted")!!.deletedAt shouldBe null
-                db.activityDao().liveIds() shouldBe listOf("aGranted")
+                db.activityDao().liveIds() shouldBe ["aGranted"]
             }
         }
 
@@ -341,7 +341,7 @@ class AccessChangedReconcileTest :
 
                 // Both are in scope, but only b1 comes back accessible — b2's share was revoked.
                 harness.fakeCatchUp.returnedByDomain["books"] = setOf("b1")
-                harness.engine.handleAccessChanged(AccessScope(collectionIds = emptyList(), bookIds = listOf("b1", "b2")))
+                harness.engine.handleAccessChanged(AccessScope(collectionIds = [], bookIds = ["b1", "b2"]))
 
                 db.bookDao().getById(BookId("b1"))!!.deletedAt shouldBe null
                 db.bookDao().getById(BookId("b2"))!!.deletedAt shouldNotBe null
@@ -363,7 +363,7 @@ class AccessChangedReconcileTest :
 
                 // b1 revoked → returns nothing. The scope names ONLY b1, so bSubstrate is not a candidate.
                 harness.fakeCatchUp.returnedByDomain["books"] = emptySet()
-                harness.engine.handleAccessChanged(AccessScope(collectionIds = emptyList(), bookIds = listOf("b1")))
+                harness.engine.handleAccessChanged(AccessScope(collectionIds = [], bookIds = ["b1"]))
 
                 db.bookDao().getById(BookId("b1"))!!.deletedAt shouldNotBe null
                 // The load-bearing assertion: a book outside the delta scope is untouched — no over-prune.
@@ -383,11 +383,11 @@ class AccessChangedReconcileTest :
                 handler.onCatchUpItem(bookPayload("b1"), isTombstone = false)
                 handler.onCatchUpItem(bookPayload("b2"), isTombstone = false)
                 db.bookReadershipDao().upsertAll(
-                    listOf(readershipRow("b1", "u1"), readershipRow("b2", "u1")),
+                    [readershipRow("b1", "u1"), readershipRow("b2", "u1")],
                 )
 
                 harness.fakeCatchUp.returnedByDomain["books"] = setOf("b1")
-                harness.engine.handleAccessChanged(AccessScope(collectionIds = emptyList(), bookIds = listOf("b1", "b2")))
+                harness.engine.handleAccessChanged(AccessScope(collectionIds = [], bookIds = ["b1", "b2"]))
 
                 db.bookReadershipDao().observeForBook("b1").first() shouldHaveSize 1
                 db
@@ -411,7 +411,7 @@ class AccessChangedReconcileTest :
                 // the requested-but-not-returned a2 is tombstoned by pruneWithin against the b2-scoped
                 // candidate set. This is the new mechanism — no books afterPrune cascade is involved.
                 harness.fakeCatchUp.returnedByDomain["activities"] = emptySet()
-                harness.engine.handleAccessChanged(AccessScope(collectionIds = emptyList(), bookIds = listOf("b2")))
+                harness.engine.handleAccessChanged(AccessScope(collectionIds = [], bookIds = ["b2"]))
 
                 db.activityDao().getById("a2")!!.deletedAt shouldNotBe null
                 db.activityDao().getById("aNoBook")!!.deletedAt shouldBe null
@@ -462,12 +462,12 @@ class AccessChangedReconcileTest :
                 harness.presence.signal.test {
                     coroutineScope {
                         // Leader reconciles [ba] and parks on the gate at its books fetch.
-                        val leader = launch { harness.engine.handleAccessChanged(AccessScope(emptyList(), listOf("ba"))) }
+                        val leader = launch { harness.engine.handleAccessChanged(AccessScope([], ["ba"])) }
                         while (harness.fakeCatchUp.fetches.isEmpty()) yield()
                         // Two more frames land while the leader is parked → they fold into its follow-up pass,
                         // NOT their own leader activation (and NOT their own presence refresh).
-                        harness.engine.handleAccessChanged(AccessScope(emptyList(), listOf("bb")))
-                        harness.engine.handleAccessChanged(AccessScope(emptyList(), listOf("bc")))
+                        harness.engine.handleAccessChanged(AccessScope([], ["bb"]))
+                        harness.engine.handleAccessChanged(AccessScope([], ["bc"]))
                         gate.complete(Unit)
                         leader.join()
                     }
@@ -488,11 +488,11 @@ class AccessChangedReconcileTest :
 
                 coroutineScope {
                     // Leader pass reconciles [ba] and parks on the gate at its books fetch.
-                    val leader = launch { harness.engine.handleAccessChanged(AccessScope(emptyList(), listOf("ba"))) }
+                    val leader = launch { harness.engine.handleAccessChanged(AccessScope([], ["ba"])) }
                     while (harness.fakeCatchUp.fetches.isEmpty()) yield()
                     // Two frames land while the leader is parked → they accumulate together.
-                    harness.engine.handleAccessChanged(AccessScope(emptyList(), listOf("bb")))
-                    harness.engine.handleAccessChanged(AccessScope(emptyList(), listOf("bc")))
+                    harness.engine.handleAccessChanged(AccessScope([], ["bb"]))
+                    harness.engine.handleAccessChanged(AccessScope([], ["bc"]))
                     gate.complete(Unit)
                     leader.join()
                 }
@@ -502,7 +502,7 @@ class AccessChangedReconcileTest :
                 // filtered out here — the coalescing invariant is about the axis, not the domain count.
                 val bookFetches = harness.fakeCatchUp.fetches.filter { it.domain == "books" }
                 bookFetches shouldHaveSize 2
-                bookFetches[0].fetch shouldBe TargetedFetch.ByIds(listOf("ba"))
+                bookFetches[0].fetch shouldBe TargetedFetch.ByIds(["ba"])
                 (bookFetches[1].fetch as TargetedFetch.ByIds).ids.toSet() shouldBe setOf("bb", "bc")
             }
         }
@@ -514,11 +514,11 @@ class AccessChangedReconcileTest :
                 harness.fakeCatchUp.gate = gate
 
                 coroutineScope {
-                    val leader = launch { harness.engine.handleAccessChanged(AccessScope(emptyList(), listOf("ba"))) }
+                    val leader = launch { harness.engine.handleAccessChanged(AccessScope([], ["ba"])) }
                     while (harness.fakeCatchUp.fetches.isEmpty()) yield()
                     // A coarse frame AND another delta land — coarse must win the follow-up.
                     harness.engine.handleAccessChanged(null)
-                    harness.engine.handleAccessChanged(AccessScope(emptyList(), listOf("bb")))
+                    harness.engine.handleAccessChanged(AccessScope([], ["bb"]))
                     gate.complete(Unit)
                     leader.join()
                 }
@@ -527,7 +527,7 @@ class AccessChangedReconcileTest :
                 // sweep, NOT a targeted fetch of bb. (Activities shares the Books axis; filter to books.)
                 val bookFetches = harness.fakeCatchUp.fetches.filter { it.domain == "books" }
                 bookFetches shouldHaveSize 1
-                bookFetches[0].fetch shouldBe TargetedFetch.ByIds(listOf("ba"))
+                bookFetches[0].fetch shouldBe TargetedFetch.ByIds(["ba"])
                 harness.fakeCatchUp.coarseCalls shouldHaveSize 5
             }
         }
@@ -539,7 +539,7 @@ class AccessChangedReconcileTest :
                 harness.fakeCatchUp.gate = gate
 
                 coroutineScope {
-                    val leader = launch { harness.engine.handleAccessChanged(AccessScope(emptyList(), listOf("ba"))) }
+                    val leader = launch { harness.engine.handleAccessChanged(AccessScope([], ["ba"])) }
                     while (harness.fakeCatchUp.fetches.isEmpty()) yield()
                     // Cancel mid-reconcile (parked on the gate). The NonCancellable finally must reset the flags.
                     leader.cancelAndJoin()
@@ -548,11 +548,11 @@ class AccessChangedReconcileTest :
                 // If accessChangedRunning were stranded true, this frame would find a "running" leader and
                 // no-op — no fetch. It leading + fetching proves the mutex state was cleaned up.
                 harness.fakeCatchUp.fetches.clear()
-                harness.engine.handleAccessChanged(AccessScope(emptyList(), listOf("bb")))
+                harness.engine.handleAccessChanged(AccessScope([], ["bb"]))
 
                 val bookFetches = harness.fakeCatchUp.fetches.filter { it.domain == "books" }
                 bookFetches shouldHaveSize 1
-                bookFetches[0].fetch shouldBe TargetedFetch.ByIds(listOf("bb"))
+                bookFetches[0].fetch shouldBe TargetedFetch.ByIds(["bb"])
             }
         }
 
@@ -576,23 +576,23 @@ class AccessChangedReconcileTest :
                         },
                     refreshOnAccessChanged = true,
                 )
-            withReconcileEngine(extraRefreshed = listOf(gatedRefresh)) { harness, _, _ ->
+            withReconcileEngine(extraRefreshed = [gatedRefresh]) { harness, _, _ ->
                 val fetchGate = CompletableDeferred<Unit>()
                 coroutineScope {
                     val leader1 =
-                        launch { harness.engine.handleAccessChanged(AccessScope(emptyList(), listOf("b1"))) }
+                        launch { harness.engine.handleAccessChanged(AccessScope([], ["b1"])) }
                     refreshStarted.await() // leader 1 has left its loop and is suspended in the refresh
 
                     harness.fakeCatchUp.gate = fetchGate
                     val leader2 =
-                        launch { harness.engine.handleAccessChanged(AccessScope(emptyList(), listOf("b2"))) }
+                        launch { harness.engine.handleAccessChanged(AccessScope([], ["b2"])) }
                     while (harness.fakeCatchUp.inFlight == 0) yield() // leader 2 is parked in its fetch
 
                     refreshGate.complete(Unit)
                     leader1.join()
 
                     val leader3 =
-                        launch { harness.engine.handleAccessChanged(AccessScope(emptyList(), listOf("b3"))) }
+                        launch { harness.engine.handleAccessChanged(AccessScope([], ["b3"])) }
                     repeat(20) { yield() }
 
                     fetchGate.complete(Unit)
@@ -610,7 +610,7 @@ class AccessChangedReconcileTest :
                     harness.fakeCatchUp.fetches
                         .filter { it.domain == "books" }
                         .flatMap { (it.fetch as TargetedFetch.ByIds).ids }
-                bookFetchIds shouldBe listOf("b1", "b2", "b3")
+                bookFetchIds shouldBe ["b1", "b2", "b3"]
             }
         }
 
@@ -630,7 +630,7 @@ class AccessChangedReconcileTest :
                 // First books fetch fails (transient); the retry succeeds returning only b1.
                 harness.fakeCatchUp.failNextByDomain["books"] = 1
                 harness.fakeCatchUp.returnedByDomain["books"] = setOf("b1")
-                harness.engine.handleAccessChanged(AccessScope(collectionIds = emptyList(), bookIds = listOf("b1", "b2")))
+                harness.engine.handleAccessChanged(AccessScope(collectionIds = [], bookIds = ["b1", "b2"]))
 
                 // Two books attempts were made over the same scope (activities rides the same axis)...
                 val bookFetches = harness.fakeCatchUp.fetches.filter { it.domain == "books" }
@@ -671,14 +671,14 @@ class AccessChangedReconcileTest :
 
                 // Every attempt fails: leader + exactly one retry, then give up (reconnect backstop owns it).
                 harness.fakeCatchUp.failNextByDomain["books"] = 10
-                harness.engine.handleAccessChanged(AccessScope(emptyList(), listOf("b1")))
+                harness.engine.handleAccessChanged(AccessScope([], ["b1"]))
                 harness.fakeCatchUp.fetches.count { it.domain == "books" } shouldBe 2
 
                 // A fresh frame gets a fresh leader with a fresh retry budget — nothing is wedged.
                 harness.fakeCatchUp.fetches.clear()
                 harness.fakeCatchUp.failNextByDomain.clear()
                 harness.fakeCatchUp.returnedByDomain["books"] = setOf("b1")
-                harness.engine.handleAccessChanged(AccessScope(emptyList(), listOf("b1")))
+                harness.engine.handleAccessChanged(AccessScope([], ["b1"]))
                 harness.fakeCatchUp.fetches.count { it.domain == "books" } shouldBe 1
             }
         }
@@ -692,12 +692,12 @@ class AccessChangedReconcileTest :
                 harness.fakeCatchUp.returnedByDomain["books"] = setOf("b1")
                 harness.fakeCatchUp.failNextByDomain["books"] = 1
 
-                harness.engine.handleAccessChanged(AccessScope(collectionIds = listOf("c1"), bookIds = listOf("b1")))
+                harness.engine.handleAccessChanged(AccessScope(collectionIds = ["c1"], bookIds = ["b1"]))
 
                 // Pass 1: collections + collection_books + books(FAILED) + activities. Pass 2 (Books-axis
                 // requeue): books + activities only — collections/collection_books do not run again.
                 harness.fakeCatchUp.fetches.map { it.domain } shouldBe
-                    listOf("collections", "collection_books", "books", "activities", "books", "activities")
+                    ["collections", "collection_books", "books", "activities", "books", "activities"]
             }
         }
     })
@@ -724,10 +724,10 @@ private class FakeReconcileCatchUp : CatchUp {
      * — so a granted row actually lands live in Room. Domains without an entry use [returnedByDomain].
      */
     val fetchPayloadsByDomain: MutableMap<String, List<SyncPayload>> = mutableMapOf()
-    val fetches: MutableList<RecordedFetch> = mutableListOf()
+    val fetches: MutableList<RecordedFetch> = []
 
     /** The domain names the coarse pass ([catchUpTransient]) re-derived, in order — for the 5-domain sweep assertion. */
-    val coarseCalls: MutableList<String> = mutableListOf()
+    val coarseCalls: MutableList<String> = []
 
     /** When set, the FIRST fetchTransient awaits this before returning — a hook to interleave a second frame. */
     @Volatile
@@ -798,7 +798,7 @@ private class FakeReconcileCatchUp : CatchUp {
         return AppResult.Success(returned)
     }
 
-    override suspend fun domains(): AppResult<List<String>> = AppResult.Success(emptyList())
+    override suspend fun domains(): AppResult<List<String>> = AppResult.Success([])
 }
 
 /** Minimal SSE fake — the reconcile path never touches it. */
@@ -835,7 +835,7 @@ private data class ReconcileHarness(
 )
 
 private fun withReconcileEngine(
-    extraRefreshed: List<RefreshedDomain> = emptyList(),
+    extraRefreshed: List<RefreshedDomain> = [],
     block: suspend (ReconcileHarness, ListenUpDatabase, SyncCursorStore) -> Unit,
 ) = runBlocking {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -890,14 +890,14 @@ private fun withReconcileEngine(
                 // observe the refresh (via the signal) and the reconcile state at refresh time.
                 refreshedRouter =
                     RefreshedDomainRouter(
-                        listOf(
+                        [
                             presenceDomain(
                                 ping = {
                                     coarseCallsAtPresenceRefresh += fakeCatchUp.coarseCalls.toList()
                                     presence.ping()
                                 },
                             ),
-                        ) + extraRefreshed,
+                        ] + extraRefreshed,
                     ),
             )
         block(

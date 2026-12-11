@@ -7,7 +7,7 @@ import io.kotest.matchers.shouldBe
 
 private val AUDIBLE = MetadataSource(id = "audible", label = "Audible")
 private val HARDCOVER = MetadataSource(id = "hardcover", label = "Hardcover")
-private val KEY = PersonCandidateKey(listOf(ExternalRef("audible", "B001"), ExternalRef("hardcover", "250716")))
+private val KEY = PersonCandidateKey([ExternalRef("audible", "B001"), ExternalRef("hardcover", "250716")])
 
 private val REVIEW =
     PersonMatchReview(
@@ -17,13 +17,13 @@ private val REVIEW =
             PhotoReview(
                 current = "contributors/abc.jpg",
                 setByHand = true,
-                options = listOf(PhotoCandidate("hardcover:1234", HARDCOVER, "https://example.test/p.jpg")),
+                options = [PhotoCandidate("hardcover:1234", HARDCOVER, "https://example.test/p.jpg")],
                 defaultChoice = ImageChoice.KeepCurrent,
             ),
         biography =
             BiographyReview(
                 current = "Old bio.",
-                options = listOf(FieldOption("audible:5678", FieldValue.Text("New bio."), listOf(AUDIBLE))),
+                options = [FieldOption("audible:5678", FieldValue.Text("New bio."), [AUDIBLE])],
                 defaultChoice = FieldChoice.KeepCurrent,
                 state = FieldState.USER_EDITED,
                 handEdit = HandEdit(byUserId = "u1", byName = "Sam", at = 12L),

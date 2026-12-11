@@ -15,11 +15,11 @@ class TranscodeErrorTest :
         }
 
         test("messages are user-facing sentences") {
-            listOf(
+            [
                 TranscodeError.TranscoderBusy(),
                 TranscodeError.TranscoderUnavailable(),
                 TranscodeError.TranscodeFailed(),
-            ).forEach {
+            ].forEach {
                 it.message shouldEndWith "."
             }
         }
@@ -34,11 +34,11 @@ class TranscodeErrorTest :
         // other.
         test("a correlation id can be stamped onto every variant") {
             val stamped =
-                listOf(
+                [
                     TranscodeError.TranscoderBusy(),
                     TranscodeError.TranscoderUnavailable(),
                     TranscodeError.TranscodeFailed(debugInfo = "ffmpeg: no such file"),
-                ).map { (it as AppError).withCorrelationId("req-1") }
+                ].map { (it as AppError).withCorrelationId("req-1") }
 
             stamped.forEach { it.correlationId shouldBe "req-1" }
         }

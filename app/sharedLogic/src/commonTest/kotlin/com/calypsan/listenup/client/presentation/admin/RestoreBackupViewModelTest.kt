@@ -223,7 +223,7 @@ private class FakeRestoreBackupRepository(
 
     override suspend fun createBackup(includeImages: Boolean): AppResult<BackupSummary> = AppResult.Failure(stubError)
 
-    override suspend fun listBackups(): AppResult<List<BackupSummary>> = AppResult.Success(emptyList())
+    override suspend fun listBackups(): AppResult<List<BackupSummary>> = AppResult.Success([])
 
     override suspend fun deleteBackup(id: BackupId): AppResult<Unit> = AppResult.Success(Unit)
 

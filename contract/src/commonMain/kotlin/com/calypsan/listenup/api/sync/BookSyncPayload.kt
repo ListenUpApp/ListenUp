@@ -52,9 +52,9 @@ data class BookSyncPayload(
     val scannedAt: Long,
     val contributors: List<BookContributorPayload>,
     val series: List<BookSeriesPayload>,
-    @SerialName("genres") val genres: List<BookGenrePayload> = emptyList(),
+    @SerialName("genres") val genres: List<BookGenrePayload> = [],
     val audioFiles: List<BookAudioFilePayload>,
-    val documents: List<BookDocumentPayload> = emptyList(),
+    val documents: List<BookDocumentPayload> = [],
     val chapters: List<BookChapterPayload>,
     /**
      * Provenance of [chapters]; [ChapterSource.USER] is rescan-protected. Defaults to EMBEDDED for forward-compat.
@@ -98,7 +98,7 @@ data class BookSyncPayload(
      * Every catalogue that knows this book, one ref per provider. The `audible` ref always mirrors [asin]:
      * the server reconciles it on every write, so an older client editing [asin] moves it too.
      */
-    @SerialName("externalRefs") val externalRefs: List<ExternalRef> = emptyList(),
+    @SerialName("externalRefs") val externalRefs: List<ExternalRef> = [],
     /**
      * The full release date (ISO `yyyy-mm-dd`) when a catalogue supplied one. Its year always equals
      * [publishYear]; a write that changes the year without a date clears it. Clients display the year only.

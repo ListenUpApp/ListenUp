@@ -138,10 +138,10 @@ fun bookPayloadFixture(
     id: String,
     title: String,
     rootRelPath: String = "books/$id",
-    contributors: List<BookContributorPayload> = emptyList(),
-    series: List<BookSeriesPayload> = emptyList(),
-    chapters: List<BookChapterPayload> = emptyList(),
-    audioFiles: List<BookAudioFilePayload> = emptyList(),
+    contributors: List<BookContributorPayload> = [],
+    series: List<BookSeriesPayload> = [],
+    chapters: List<BookChapterPayload> = [],
+    audioFiles: List<BookAudioFilePayload> = [],
     cover: CoverPayload? = null,
 ): BookSyncPayload =
     BookSyncPayload(

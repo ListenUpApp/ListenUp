@@ -41,53 +41,53 @@ class HomeAndLeaderboardWeekParityTest :
         )
 
         val scenarios =
-            listOf(
+            [
                 // Simon's account on 2026-10-02: Home showed 6h 8m, the Leaderboard 6h 35m.
                 Scenario(
                     name = "Edmonton, the reported week",
                     timeZone = "America/Edmonton",
                     now = "2026-10-02T16:20:00Z",
                     spans =
-                        listOf(
+                        [
                             Span("2026-09-25T19:33:00Z", "2026-09-25T20:00:00Z"), // Sep 25 MDT: outside the week
                             Span("2026-09-26T05:40:00Z", "2026-09-26T06:20:00Z"), // straddles local midnight Sep 26
                             Span("2026-10-02T09:52:00Z", "2026-10-02T15:20:00Z"),
-                        ),
+                        ],
                 ),
                 Scenario(
                     name = "UTC listener",
                     timeZone = "UTC",
                     now = "2026-10-02T16:20:00Z",
                     spans =
-                        listOf(
+                        [
                             Span("2026-09-25T23:00:00Z", "2026-09-25T23:30:00Z"),
                             Span("2026-09-26T00:10:00Z", "2026-09-26T00:30:00Z"),
                             Span("2026-10-01T12:00:00Z", "2026-10-01T13:00:00Z"),
-                        ),
+                        ],
                 ),
                 Scenario(
                     name = "Edmonton across spring-forward",
                     timeZone = "America/Edmonton",
                     now = "2026-03-10T18:00:00Z",
                     spans =
-                        listOf(
+                        [
                             Span("2026-03-04T06:00:00Z", "2026-03-04T06:30:00Z"), // Mar 3 23:30 MST: outside
                             Span("2026-03-04T07:15:00Z", "2026-03-04T07:30:00Z"), // Mar 4 00:30 MST: inside
                             Span("2026-03-08T08:30:00Z", "2026-03-08T09:30:00Z"), // spans the 02:00 jump
-                        ),
+                        ],
                 ),
                 Scenario(
                     name = "Edmonton across fall-back",
                     timeZone = "America/Edmonton",
                     now = "2026-11-03T18:00:00Z",
                     spans =
-                        listOf(
+                        [
                             Span("2026-10-28T05:00:00Z", "2026-10-28T05:45:00Z"), // Oct 27 23:45 MDT: outside
                             Span("2026-10-28T06:05:00Z", "2026-10-28T06:25:00Z"), // Oct 28 00:25 MDT: inside
                             Span("2026-11-01T07:30:00Z", "2026-11-01T08:30:00Z"), // spans the repeated hour
-                        ),
+                        ],
                 ),
-            )
+            ]
 
         for (scenario in scenarios) {
             test("Home and the server count the same week: ${scenario.name}") {

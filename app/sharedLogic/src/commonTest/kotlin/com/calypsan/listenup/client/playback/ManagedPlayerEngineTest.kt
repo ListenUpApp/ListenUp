@@ -166,10 +166,10 @@ class ManagedPlayerEngineTest :
                     rig.engine.beginLoad(BookId("b1"))
                     rig.engine.load(BookId("b1"), start = PlaybackStart.At(5_000)) shouldBe
                         AppResult.Success(EngineLoad(ServerConversion.COVERED))
-                    rig.manager.prepareForPlaybackStarts shouldContainExactly listOf(PlaybackStart.At(5_000))
-                    rig.manager.activatedBookIds shouldContainExactly listOf(BookId("b1"))
+                    rig.manager.prepareForPlaybackStarts shouldContainExactly [PlaybackStart.At(5_000)]
+                    rig.manager.activatedBookIds shouldContainExactly [BookId("b1")]
                     rig.controller.startPlaybackCalls.size shouldBe 1
-                    rig.gate.calls shouldContainExactly listOf("prime")
+                    rig.gate.calls shouldContainExactly ["prime"]
                 } finally {
                     scope.cancel()
                 }
@@ -188,7 +188,7 @@ class ManagedPlayerEngineTest :
                     rig.engine.beginLoad(BookId("b"))
                     rig.controller.pauseCount shouldBe 1
                     pausesWhenPrimed shouldBe 1
-                    rig.gate.calls shouldContainExactly listOf("prime")
+                    rig.gate.calls shouldContainExactly ["prime"]
                 } finally {
                     scope.cancel()
                 }
@@ -206,7 +206,7 @@ class ManagedPlayerEngineTest :
                     rig.manager.playingFlow.value = true
                     rig.engine.beginLoad(BookId("a"))
                     rig.controller.pauseCount shouldBe 0
-                    rig.gate.calls shouldContainExactly listOf("prime", "prime", "prime")
+                    rig.gate.calls shouldContainExactly ["prime", "prime", "prime"]
                 } finally {
                     scope.cancel()
                 }
@@ -219,9 +219,9 @@ class ManagedPlayerEngineTest :
                 try {
                     val rig = Rig(scope)
                     rig.manager.stubbedPrepareResult = prepareResultFor("b1")
-                    val moved = PlaybackStart.Moved(listOf(PlaybackMove.Skip(-10_000)))
+                    val moved = PlaybackStart.Moved([PlaybackMove.Skip(-10_000)])
                     rig.engine.load(BookId("b1"), start = moved) shouldBe AppResult.Success(EngineLoad(ServerConversion.COVERED))
-                    rig.manager.prepareForPlaybackStarts shouldContainExactly listOf(moved)
+                    rig.manager.prepareForPlaybackStarts shouldContainExactly [moved]
                 } finally {
                     scope.cancel()
                 }
@@ -251,7 +251,7 @@ class ManagedPlayerEngineTest :
                     rig.manager.stubbedPrepareError = PlaybackError.CouldNotStart()
                     val result = rig.engine.load(BookId("b1"), start = PlaybackStart.Resume)
                     result.shouldBeInstanceOf<AppResult.Failure>().error shouldBe PlaybackError.CouldNotStart()
-                    rig.manager.activatedBookIds shouldBe emptyList()
+                    rig.manager.activatedBookIds shouldBe []
                 } finally {
                     scope.cancel()
                 }
@@ -267,7 +267,7 @@ class ManagedPlayerEngineTest :
                     rig.engine.abandonLoad()
                     rig.manager.playingFlow.value = true
                     rig.engine.stop()
-                    rig.gate.calls shouldContainExactly listOf("prime", "withdraw", "release")
+                    rig.gate.calls shouldContainExactly ["prime", "withdraw", "release"]
                     rig.controller.stopCount shouldBe 1
                     rig.manager.clearPlaybackCalls shouldBe 1
                     rig.manager.setPlaybackStateCalls.last() shouldBe PlaybackState.Paused
@@ -391,16 +391,16 @@ class ManagedPlayerEngineTest :
                     rig.engine.setBoost(6f)
                     rig.engine.resetBoost(0f)
                     rig.engine.setVolume(0.5f)
-                    rig.controller.seekCalls shouldContainExactly listOf(42_000L)
-                    rig.manager.updatedPositions shouldContainExactly listOf(42_000L)
+                    rig.controller.seekCalls shouldContainExactly [42_000L]
+                    rig.manager.updatedPositions shouldContainExactly [42_000L]
                     // From where the playhead was before the player moved: the edge the listening span splits at.
-                    rig.manager.seeks shouldContainExactly listOf(0L to 42_000L)
-                    rig.controller.speedCalls shouldContainExactly listOf(1.25f, 1.0f)
-                    rig.manager.speedChanges shouldContainExactly listOf(1.25f)
-                    rig.manager.speedResets shouldContainExactly listOf(1.0f)
-                    rig.manager.boostChanges shouldContainExactly listOf(6f)
-                    rig.manager.boostResets shouldContainExactly listOf(0f)
-                    rig.controller.volumeCalls shouldContainExactly listOf(0.5f)
+                    rig.manager.seeks shouldContainExactly [0L to 42_000L]
+                    rig.controller.speedCalls shouldContainExactly [1.25f, 1.0f]
+                    rig.manager.speedChanges shouldContainExactly [1.25f]
+                    rig.manager.speedResets shouldContainExactly [1.0f]
+                    rig.manager.boostChanges shouldContainExactly [6f]
+                    rig.manager.boostResets shouldContainExactly [0f]
+                    rig.controller.volumeCalls shouldContainExactly [0.5f]
                 } finally {
                     scope.cancel()
                 }

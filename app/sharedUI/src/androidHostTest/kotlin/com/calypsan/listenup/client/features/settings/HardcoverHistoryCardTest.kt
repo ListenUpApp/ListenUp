@@ -49,7 +49,7 @@ class HardcoverHistoryCardTest {
 
     private fun render(
         history: HardcoverHistory,
-        books: List<HardcoverBookToMatch> = emptyList(),
+        books: List<HardcoverBookToMatch> = [],
     ) {
         composeRule.setContent {
             MaterialTheme {
@@ -209,6 +209,6 @@ class HardcoverHistoryCardTest {
     @Test
     fun `every history action is at least 48dp tall`() {
         render(HardcoverHistory.Offer(74))
-        listOf("Send 74 books", "Not now").forEach { button(it).performScrollTo().assertHeightIsAtLeast(48.dp) }
+        ["Send 74 books", "Not now"].forEach { button(it).performScrollTo().assertHeightIsAtLeast(48.dp) }
     }
 }

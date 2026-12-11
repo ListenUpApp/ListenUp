@@ -101,13 +101,13 @@ class ContributorsDomainTest :
                         payload(
                             "c1",
                             "Stephen King",
-                            aliases = listOf("Richard Bachman", "John Swithen"),
+                            aliases = ["Richard Bachman", "John Swithen"],
                         ),
                     ),
                 )
 
                 db.contributorAliasDao().getForContributor("c1") shouldBe
-                    listOf("John Swithen", "Richard Bachman")
+                    ["John Swithen", "Richard Bachman"]
             }
         }
 
@@ -118,7 +118,7 @@ class ContributorsDomainTest :
                         payload(
                             "c1",
                             "Stephen King",
-                            aliases = listOf("Richard Bachman", "John Swithen"),
+                            aliases = ["Richard Bachman", "John Swithen"],
                         ),
                     ),
                 )
@@ -129,18 +129,18 @@ class ContributorsDomainTest :
                         revision = 2,
                         occurredAt = 200L,
                         clientOpId = null,
-                        payload = payload("c1", "Stephen King", revision = 2, aliases = listOf("Beryl Evans")),
+                        payload = payload("c1", "Stephen King", revision = 2, aliases = ["Beryl Evans"]),
                     ),
                 )
 
-                db.contributorAliasDao().getForContributor("c1") shouldBe listOf("Beryl Evans")
+                db.contributorAliasDao().getForContributor("c1") shouldBe ["Beryl Evans"]
             }
         }
 
         test("an Updated event with empty aliases clears the junction") {
             withHandler { handler, db ->
                 handler.onEvent(
-                    created(payload("c1", "Stephen King", aliases = listOf("Richard Bachman"))),
+                    created(payload("c1", "Stephen King", aliases = ["Richard Bachman"])),
                 )
 
                 handler.onEvent(
@@ -149,7 +149,7 @@ class ContributorsDomainTest :
                         revision = 2,
                         occurredAt = 200L,
                         clientOpId = null,
-                        payload = payload("c1", "Stephen King", revision = 2, aliases = emptyList()),
+                        payload = payload("c1", "Stephen King", revision = 2, aliases = []),
                     ),
                 )
 
@@ -160,7 +160,7 @@ class ContributorsDomainTest :
         test("a Deleted event clears the alias junction (soft delete does not cascade)") {
             withHandler { handler, db ->
                 handler.onEvent(
-                    created(payload("c1", "Stephen King", aliases = listOf("Richard Bachman"))),
+                    created(payload("c1", "Stephen King", aliases = ["Richard Bachman"])),
                 )
 
                 handler.onEvent(
@@ -195,7 +195,7 @@ class ContributorsDomainTest :
         test("onCatchUpItem with isTombstone clears the alias junction") {
             withHandler { handler, db ->
                 handler.onEvent(
-                    created(payload("c1", "Stephen King", aliases = listOf("Richard Bachman"))),
+                    created(payload("c1", "Stephen King", aliases = ["Richard Bachman"])),
                 )
 
                 handler.onCatchUpItem(
@@ -351,7 +351,7 @@ private fun payload(
     name: String,
     revision: Long = 1L,
     deletedAt: Long? = null,
-    aliases: List<String> = emptyList(),
+    aliases: List<String> = [],
 ) = ContributorSyncPayload(
     id = id,
     name = name,

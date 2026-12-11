@@ -47,7 +47,7 @@ class V101MigrationTest :
 
             MigrationRunner(path).migrate()
 
-            ds.column("SELECT id FROM listening_events") shouldBe listOf("e1")
+            ds.column("SELECT id FROM listening_events") shouldBe ["e1"]
             // The SQL of selectUnfinishedListensExcluding (ListeningEvents.sq), with literals for its two parameters.
             val plan =
                 ds

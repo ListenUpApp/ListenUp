@@ -40,7 +40,7 @@ private class FakeAdminSettingsService : AdminSettingsService {
     }
 
     var ratingSources =
-        listOf(RatingSourceStatus(ExternalRatingSource.AUDIBLE, enabled = true, lastFetchedAt = 1L, lastError = null))
+        [RatingSourceStatus(ExternalRatingSource.AUDIBLE, enabled = true, lastFetchedAt = 1L, lastError = null)]
 
     override suspend fun getRatingSources(): AppResult<List<RatingSourceStatus>> = AppResult.Success(ratingSources)
 
@@ -176,7 +176,7 @@ class AdminRepositoryImplSettingsTest :
             (repo.getHardcoverSource() as AppResult.Success).data shouldBe HardcoverSourceStatus()
             val saved = (repo.setHardcoverApiToken("hc_client_test_token") as AppResult.Success).data
 
-            svc.tokensSent shouldBe listOf("hc_client_test_token")
+            svc.tokensSent shouldBe ["hc_client_test_token"]
             saved.apiToken shouldBe HardcoverApiTokenStatus.Saved("simon", 1L)
             saved.toString().contains("hc_client_test_token") shouldBe false
         }

@@ -78,12 +78,12 @@ class LeaderboardViewModelTest :
             booksUserId: String = "u-books",
             streakUserId: String = "u-streak",
         ) = LeaderboardSnapshot(
-            time = listOf(entry(timeUserId)),
-            books = listOf(entry(booksUserId)),
-            streak = listOf(entry(streakUserId)),
+            time = [entry(timeUserId)],
+            books = [entry(booksUserId)],
+            streak = [entry(streakUserId)],
         )
 
-        val emptySnapshot = LeaderboardSnapshot(emptyList(), emptyList(), emptyList())
+        val emptySnapshot = LeaderboardSnapshot([], [], [])
 
         // Simple fake — swappable per-test
         class FakeLeaderboardRepository(
@@ -341,7 +341,7 @@ class LeaderboardViewModelTest :
 
         test("a period with nobody listening is Empty, even though the roster has people") {
             runTest {
-                val zero = LeaderboardSnapshot(time = listOf(entry("ada", totalSeconds = 0L)), books = emptyList(), streak = emptyList())
+                val zero = LeaderboardSnapshot(time = [entry("ada", totalSeconds = 0L)], books = [], streak = [])
                 val vm = vm(FakeLeaderboardRepository { _, _ -> flowOf(zero) })
                 backgroundScope.launch(testDispatcher) { vm.uiState.collect {} }
                 advanceUntilIdle()

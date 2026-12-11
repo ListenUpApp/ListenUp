@@ -168,7 +168,7 @@ class AppErrorStatusPagesTest :
 
         test("ReadingOrderError subtypes map to their statuses") {
             val cases: List<Pair<AppError, HttpStatusCode>> =
-                listOf(
+                [
                     ReadingOrderError.NotFound() to HttpStatusCode.NotFound,
                     ReadingOrderError.Forbidden() to HttpStatusCode.Forbidden,
                     ReadingOrderError.InvalidName() to HttpStatusCode.BadRequest,
@@ -176,7 +176,7 @@ class AppErrorStatusPagesTest :
                     ReadingOrderError.BookOutsideSeries() to HttpStatusCode.BadRequest,
                     ReadingOrderError.ChoiceUnavailable() to HttpStatusCode.BadRequest,
                     ReadingOrderError.InvalidInput() to HttpStatusCode.BadRequest,
-                )
+                ]
             cases.forEach { [error, status] -> error.toHttpStatus() shouldBe status }
         }
 

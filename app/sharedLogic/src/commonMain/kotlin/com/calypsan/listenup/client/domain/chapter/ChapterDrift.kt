@@ -47,7 +47,7 @@ fun correctDrift(
     chapters: List<Chapter>,
     anchors: List<ChapterAnchor>,
     bookDurationMs: Long,
-    lockedIds: Set<String> = emptySet(),
+    lockedIds: Set<String> = [],
 ): DriftResult {
     if (chapters.isEmpty()) return DriftResult.Corrected(chapters)
     if (anchors.isEmpty() || anchors.size > 2) return DriftResult.Rejected.BadAnchors

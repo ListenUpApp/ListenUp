@@ -44,7 +44,7 @@ class AnalyzedBookMapperTest :
                         CandidateBook(
                             rootRelPath = "books/minimal",
                             isFile = false,
-                            files = emptyList(),
+                            files = [],
                         ),
                     title = "Minimal Book",
                 )
@@ -55,8 +55,8 @@ class AnalyzedBookMapperTest :
                     libraryId = LibraryId("lib-1"),
                     folderId = FolderId("folder-1"),
                     analyzed = analyzed,
-                    resolvedContributors = emptyList(),
-                    resolvedSeries = emptyList(),
+                    resolvedContributors = [],
+                    resolvedSeries = [],
                 )
 
             payload.id shouldBe "b-minimal"
@@ -75,10 +75,10 @@ class AnalyzedBookMapperTest :
             payload.rootRelPath shouldBe "books/minimal"
             payload.inode shouldBe null
             payload.scannedAt shouldBe fixedNow.toEpochMilliseconds()
-            payload.contributors shouldBe emptyList()
-            payload.series shouldBe emptyList()
-            payload.audioFiles shouldBe emptyList()
-            payload.chapters shouldBe emptyList()
+            payload.contributors shouldBe []
+            payload.series shouldBe []
+            payload.audioFiles shouldBe []
+            payload.chapters shouldBe []
             payload.revision shouldBe 0L
             payload.updatedAt shouldBe 0L
             payload.createdAt shouldBe 0L
@@ -92,7 +92,7 @@ class AnalyzedBookMapperTest :
                         CandidateBook(
                             rootRelPath = "books/gain",
                             isFile = false,
-                            files = emptyList(),
+                            files = [],
                         ),
                     title = "Gain Book",
                     normalizationGainDb = -6.48f,
@@ -104,8 +104,8 @@ class AnalyzedBookMapperTest :
                     libraryId = LibraryId("lib-1"),
                     folderId = FolderId("folder-1"),
                     analyzed = analyzed,
-                    resolvedContributors = emptyList(),
-                    resolvedSeries = emptyList(),
+                    resolvedContributors = [],
+                    resolvedSeries = [],
                 )
 
             payload.normalizationGainDb shouldBe -6.48f
@@ -118,16 +118,16 @@ class AnalyzedBookMapperTest :
                         CandidateBook(
                             rootRelPath = "books/sanderson",
                             isFile = false,
-                            files = emptyList(),
+                            files = [],
                         ),
                     title = "Way of Kings",
-                    authors = listOf("Brandon Sanderson"),
+                    authors = ["Brandon Sanderson"],
                 )
 
             // Caller-supplied resolved list — mimics what BookRepository overlays
             // after resolving names through ContributorRepository.
             val resolvedContributors =
-                listOf(
+                [
                     BookContributorPayload(
                         id = "contributor-1",
                         name = "Brandon Sanderson",
@@ -135,7 +135,7 @@ class AnalyzedBookMapperTest :
                         role = "author",
                         creditedAs = null,
                     ),
-                )
+                ]
 
             val payload =
                 mapper.toBookSyncPayload(
@@ -144,7 +144,7 @@ class AnalyzedBookMapperTest :
                     folderId = FolderId("folder-1"),
                     analyzed = analyzed,
                     resolvedContributors = resolvedContributors,
-                    resolvedSeries = emptyList(),
+                    resolvedSeries = [],
                 )
 
             payload.contributors shouldBe resolvedContributors
@@ -157,15 +157,15 @@ class AnalyzedBookMapperTest :
                         CandidateBook(
                             rootRelPath = "books/x",
                             isFile = false,
-                            files = emptyList(),
+                            files = [],
                         ),
                     title = "X",
-                    authors = listOf("Author One", "Author Two"),
-                    narrators = listOf("Narrator One"),
+                    authors = ["Author One", "Author Two"],
+                    narrators = ["Narrator One"],
                 )
 
             mapper.buildContributors(analyzed) shouldBe
-                listOf(
+                [
                     BookContributorPayload(
                         id = "",
                         name = "Author One",
@@ -187,66 +187,66 @@ class AnalyzedBookMapperTest :
                         role = "narrator",
                         creditedAs = null,
                     ),
-                )
+                ]
         }
 
         test("buildContributors splits multi-person strings and extracts roles") {
             val analyzed =
                 analyzedBook(
-                    authors = listOf("Stephen King; Joe Hill - Introduction"),
-                    narrators = listOf("Michael Kramer; Kate Reading"),
+                    authors = ["Stephen King; Joe Hill - Introduction"],
+                    narrators = ["Michael Kramer; Kate Reading"],
                 )
 
             val contributors = mapper.buildContributors(analyzed)
 
             contributors.map { it.name to it.role } shouldBe
-                listOf(
+                [
                     "Stephen King" to "author",
                     "Joe Hill" to "introduction",
                     "Michael Kramer" to "narrator",
                     "Kate Reading" to "narrator",
-                )
+                ]
         }
 
         test("buildContributors keeps a person credited as both author and narrator as two rows") {
-            val analyzed = analyzedBook(authors = listOf("Brandon Sanderson"), narrators = listOf("Brandon Sanderson"))
+            val analyzed = analyzedBook(authors = ["Brandon Sanderson"], narrators = ["Brandon Sanderson"])
 
             mapper.buildContributors(analyzed).map { it.name to it.role } shouldBe
-                listOf("Brandon Sanderson" to "author", "Brandon Sanderson" to "narrator")
+                ["Brandon Sanderson" to "author", "Brandon Sanderson" to "narrator"]
         }
 
         test("buildContributors de-dupes an identical name and role") {
-            val analyzed = analyzedBook(authors = listOf("Stephen King, Stephen King"))
+            val analyzed = analyzedBook(authors = ["Stephen King, Stephen King"])
 
             mapper.buildContributors(analyzed).map { it.name to it.role } shouldBe
-                listOf("Stephen King" to "author")
+                ["Stephen King" to "author"]
         }
 
         test("contributor sortName uses embedded authorsSort zipped by index") {
-            val a = analyzedBook(authors = listOf("Brandon Sanderson"), authorsSort = "Sanderson, Brandon")
+            val a = analyzedBook(authors = ["Brandon Sanderson"], authorsSort = "Sanderson, Brandon")
             val c = mapper.buildContributors(a).single()
             c.name shouldBe "Brandon Sanderson"
             c.sortName shouldBe "Sanderson, Brandon"
         }
 
         test("contributor sortName falls back to derivation when no tag") {
-            val c = mapper.buildContributors(analyzedBook(authors = listOf("Brandon Sanderson"))).single()
+            val c = mapper.buildContributors(analyzedBook(authors = ["Brandon Sanderson"])).single()
             c.sortName shouldBe "Sanderson, Brandon"
         }
 
         test("count mismatch between authors and authorsSort falls back to derivation for all") {
             val a =
                 analyzedBook(
-                    authors = listOf("Brandon Sanderson", "Stephen King"),
+                    authors = ["Brandon Sanderson", "Stephen King"],
                     authorsSort = "Sanderson, Brandon",
                 )
-            mapper.buildContributors(a).map { it.sortName } shouldBe listOf("Sanderson, Brandon", "King, Stephen")
+            mapper.buildContributors(a).map { it.sortName } shouldBe ["Sanderson, Brandon", "King, Stephen"]
         }
 
         test("narrators get derived sortName") {
             val c =
                 mapper
-                    .buildContributors(analyzedBook(narrators = listOf("Kate Reading")))
+                    .buildContributors(analyzedBook(narrators = ["Kate Reading"]))
                     .single { it.role == "narrator" }
             c.sortName shouldBe "Reading, Kate"
         }
@@ -258,16 +258,16 @@ class AnalyzedBookMapperTest :
                         CandidateBook(
                             rootRelPath = "books/x",
                             isFile = false,
-                            files = emptyList(),
+                            files = [],
                         ),
                     title = "X",
-                    series = listOf(SeriesEntry(name = "Stormlight Archive", sequence = "1")),
+                    series = [SeriesEntry(name = "Stormlight Archive", sequence = "1")],
                 )
 
             mapper.buildSeries(analyzed) shouldBe
-                listOf(
+                [
                     BookSeriesPayload(id = "", name = "Stormlight Archive", sequence = 1.0),
-                )
+                ]
         }
 
         test("should assign each track its own duration and sum them for the book total when multiple tracks are present") {
@@ -297,14 +297,14 @@ class AnalyzedBookMapperTest :
                         CandidateBook(
                             rootRelPath = "books/x",
                             isFile = false,
-                            files = listOf(firstFile, secondFile),
+                            files = [firstFile, secondFile],
                         ),
                     title = "X",
                     tracks =
-                        listOf(
+                        [
                             TrackEntry(file = firstFile, durationMs = 12_345L),
                             TrackEntry(file = secondFile, durationMs = 67_890L),
-                        ),
+                        ],
                     // Primary-only embedded duration is no longer the source of truth for a
                     // multi-file book; per-track durations are.
                     embedded = embeddedMeta(durationMs = 12_345L),
@@ -329,8 +329,8 @@ class AnalyzedBookMapperTest :
                     libraryId = LibraryId("lib-1"),
                     folderId = FolderId("folder-1"),
                     analyzed = analyzed,
-                    resolvedContributors = emptyList(),
-                    resolvedSeries = emptyList(),
+                    resolvedContributors = [],
+                    resolvedSeries = [],
                 )
             payload.totalDuration shouldBe 12_345L + 67_890L
         }
@@ -342,14 +342,14 @@ class AnalyzedBookMapperTest :
                         CandidateBook(
                             rootRelPath = "books/x",
                             isFile = false,
-                            files = emptyList(),
+                            files = [],
                         ),
                     title = "X",
                     chapters =
-                        listOf(
+                        [
                             Chapter(index = 1, title = "Prologue", startMs = 0L, endMs = 60_000L),
                             Chapter(index = 2, title = "Chapter 1", startMs = 60_000L, endMs = 180_000L),
-                        ),
+                        ],
                 )
 
             val chapters = mapper.buildChapters(analyzed)
@@ -369,7 +369,7 @@ class AnalyzedBookMapperTest :
                         CandidateBook(
                             rootRelPath = "books/hobbit",
                             isFile = false,
-                            files = emptyList(),
+                            files = [],
                         ),
                     title = "The Hobbit",
                 )
@@ -380,8 +380,8 @@ class AnalyzedBookMapperTest :
                     libraryId = LibraryId("lib-1"),
                     folderId = FolderId("folder-1"),
                     analyzed = analyzed,
-                    resolvedContributors = emptyList(),
-                    resolvedSeries = emptyList(),
+                    resolvedContributors = [],
+                    resolvedSeries = [],
                 )
 
             payload.sortTitle shouldBe "Hobbit"
@@ -404,10 +404,10 @@ class AnalyzedBookMapperTest :
                         CandidateBook(
                             rootRelPath = "books/hobbit",
                             isFile = false,
-                            files = listOf(file),
+                            files = [file],
                         ),
                     title = "The Hobbit",
-                    tracks = listOf(TrackEntry(file = file)),
+                    tracks = [TrackEntry(file = file)],
                     embedded = embeddedMeta(durationMs = 1_000L, titleSort = "Hobbit, The"),
                 )
 
@@ -417,8 +417,8 @@ class AnalyzedBookMapperTest :
                     libraryId = LibraryId("lib-1"),
                     folderId = FolderId("folder-1"),
                     analyzed = analyzed,
-                    resolvedContributors = emptyList(),
-                    resolvedSeries = emptyList(),
+                    resolvedContributors = [],
+                    resolvedSeries = [],
                 )
 
             payload.sortTitle shouldBe "Hobbit, The"
@@ -441,10 +441,10 @@ class AnalyzedBookMapperTest :
                         CandidateBook(
                             rootRelPath = "books/x",
                             isFile = false,
-                            files = listOf(file),
+                            files = [file],
                         ),
                     title = "X",
-                    tracks = listOf(TrackEntry(file = file)),
+                    tracks = [TrackEntry(file = file)],
                     embedded = embeddedMeta(durationMs = 7_777L),
                     hasScanWarning = true,
                 )
@@ -455,8 +455,8 @@ class AnalyzedBookMapperTest :
                     libraryId = LibraryId("lib-1"),
                     folderId = FolderId("folder-1"),
                     analyzed = analyzed,
-                    resolvedContributors = emptyList(),
-                    resolvedSeries = emptyList(),
+                    resolvedContributors = [],
+                    resolvedSeries = [],
                 )
 
             payload.inode shouldBe 999L
@@ -487,9 +487,9 @@ class AnalyzedBookMapperTest :
                 )
             val analyzed =
                 AnalyzedBook(
-                    candidate = CandidateBook(rootRelPath = "b", isFile = false, files = listOf(f0, f1)),
+                    candidate = CandidateBook(rootRelPath = "b", isFile = false, files = [f0, f1]),
                     title = "B",
-                    tracks = listOf(TrackEntry(file = f0), TrackEntry(file = f1)),
+                    tracks = [TrackEntry(file = f0), TrackEntry(file = f1)],
                     embedded =
                         embeddedMeta(durationMs = 100L).copy(
                             audioStream =
@@ -518,8 +518,8 @@ class AnalyzedBookMapperTest :
     })
 
 private fun analyzedBook(
-    authors: List<String> = emptyList(),
-    narrators: List<String> = emptyList(),
+    authors: List<String> = [],
+    narrators: List<String> = [],
     authorsSort: String? = null,
 ): AnalyzedBook =
     AnalyzedBook(
@@ -527,7 +527,7 @@ private fun analyzedBook(
             CandidateBook(
                 rootRelPath = "books/x",
                 isFile = false,
-                files = emptyList(),
+                files = [],
             ),
         title = "X",
         authors = authors,
@@ -547,10 +547,10 @@ private fun embeddedMeta(
             AudioTags(
                 title = null,
                 subtitle = null,
-                authors = emptyList(),
-                narrators = emptyList(),
-                series = emptyList(),
-                genres = emptyList(),
+                authors = [],
+                narrators = [],
+                series = [],
+                genres = [],
                 description = null,
                 publisher = null,
                 publishedYear = null,
@@ -563,7 +563,7 @@ private fun embeddedMeta(
                 titleSort = titleSort,
                 authorsSort = authorsSort,
             ),
-        chapters = emptyList(),
+        chapters = [],
         chaptersSource = ChapterSource.None,
         artwork = null,
     )

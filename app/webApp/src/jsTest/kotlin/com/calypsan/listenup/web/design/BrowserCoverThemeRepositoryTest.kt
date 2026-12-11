@@ -16,9 +16,9 @@ class BrowserCoverThemeRepositoryTest :
             val repository = browserCoverThemeRepository { _, _ -> dataUrl(GREEN_8X8) }
             val themes = repository.observe(BookId("b1"), "h1", WebCoverThemeStyle).first().shouldNotBeNull()
             // Light is mixed into the warm paper, so green ties red there (#E6E6DE); dark leads with green (#2E312D).
-            val [lightRed, lightGreen, lightBlue] = listOf(16, 8, 0).map { (themes.light.washArgb shr it) and 0xFF }
+            val [lightRed, lightGreen, lightBlue] = [16, 8, 0].map { (themes.light.washArgb shr it) and 0xFF }
             (lightGreen >= lightRed && lightGreen > lightBlue) shouldBe true
-            val [darkRed, darkGreen, darkBlue] = listOf(16, 8, 0).map { (themes.dark.washArgb shr it) and 0xFF }
+            val [darkRed, darkGreen, darkBlue] = [16, 8, 0].map { (themes.dark.washArgb shr it) and 0xFF }
             (darkGreen > darkRed && darkGreen > darkBlue) shouldBe true
         }
 

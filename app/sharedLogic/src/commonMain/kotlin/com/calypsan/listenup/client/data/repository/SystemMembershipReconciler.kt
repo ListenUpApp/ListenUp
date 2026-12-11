@@ -78,7 +78,7 @@ internal class SystemMembershipReconciler(
         val hasNormalMembership = collectionBookDao.hasLiveNormalMembership(bookId)
         if (hasNormalMembership || held) {
             collectionBookDao.tombstoneAllBooksRowsLocally(bookId, now)
-            if (hasNormalMembership && held) collectionBookDao.tombstoneHeldRows(listOf(bookId), now)
+            if (hasNormalMembership && held) collectionBookDao.tombstoneHeldRows([bookId], now)
             return
         }
         val allBooksId = collectionBookDao.allBooksCollectionIdForBook(bookId) ?: return

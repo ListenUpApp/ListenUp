@@ -43,7 +43,7 @@ class SyncableRepositoryFirehoseSuppressionTest :
 
                     // ...yet REST catch-up sees the committed row (revision was still bumped).
                     val page = repo.pullSince(userId = null, cursor = 0, limit = 10)
-                    page.items.map { it.id.value } shouldContainExactly listOf("sup")
+                    page.items.map { it.id.value } shouldContainExactly ["sup"]
                 }
             }
         }
@@ -61,7 +61,7 @@ class SyncableRepositoryFirehoseSuppressionTest :
                     )
                     advanceUntilIdle()
 
-                    bus.subscribe().replayCache.map { it.event.id } shouldContainExactly listOf("norm")
+                    bus.subscribe().replayCache.map { it.event.id } shouldContainExactly ["norm"]
                 }
             }
         }
@@ -79,7 +79,7 @@ class SyncableRepositoryFirehoseSuppressionTest :
                         clientOpId = "op-seed",
                     )
                     advanceUntilIdle()
-                    bus.subscribe().replayCache.map { it.event.id } shouldContainExactly listOf("gone")
+                    bus.subscribe().replayCache.map { it.event.id } shouldContainExactly ["gone"]
 
                     withContext(FirehoseSuppressed) {
                         repo.softDelete(FixtureId("gone"), clientOpId = "op-del")
@@ -87,7 +87,7 @@ class SyncableRepositoryFirehoseSuppressionTest :
                     advanceUntilIdle()
 
                     // The Deleted event was suppressed — the tail still shows only the seed Created.
-                    bus.subscribe().replayCache.map { it.event.id } shouldContainExactly listOf("gone")
+                    bus.subscribe().replayCache.map { it.event.id } shouldContainExactly ["gone"]
                     bus.subscribe().replayCache.size shouldBe 1
                 }
             }

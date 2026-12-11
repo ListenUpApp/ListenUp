@@ -84,7 +84,7 @@ private fun audioEntries(files: List<AudioFile>): List<MetaEntry> {
 }
 
 private val FILE_COLUMNS =
-    listOf(
+    [
         TableColumn<AudioFile>("file", "File", mono = true) { Text(it.filename) },
         TableColumn("duration", "Duration", width = 96, align = ColumnAlign.End, mono = true) {
             Text(DurationFormatter.playbackClock((it.duration / MILLIS_PER_SECOND).toInt().seconds))
@@ -95,7 +95,7 @@ private val FILE_COLUMNS =
         TableColumn("codec", "Codec", width = 108, align = ColumnAlign.End, mono = true) {
             Text(codecLabel(it))
         },
-    )
+    ]
 
 /** "AAC 64k" — the codec and, when the file knows it, the bitrate that distinguishes two rips. */
 private fun codecLabel(file: AudioFile): String {

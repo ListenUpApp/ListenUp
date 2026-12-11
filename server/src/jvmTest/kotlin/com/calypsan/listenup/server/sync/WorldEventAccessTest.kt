@@ -60,7 +60,7 @@ class WorldEventAccessTest :
                         .toSet() shouldBe setOf("unanchored", "at-open")
                     repo.digest(userId = "viewer", cursor = Long.MAX_VALUE, extraWhere = filter).count shouldBe 2
                     repo
-                        .pullByIds(userId = "viewer", matchColumn = "book_id", matchValues = listOf("open", "hidden"), extraWhere = filter)
+                        .pullByIds(userId = "viewer", matchColumn = "book_id", matchValues = ["open", "hidden"], extraWhere = filter)
                         .items
                         .map { it.id }
                         .toSet() shouldBe setOf("unanchored", "at-open")
@@ -143,7 +143,7 @@ class WorldEventAccessTest :
                         frames
                             .map { contractJson.decodeFromString(SyncEvent.serializer(WorldEventSyncPayload.serializer()), it.json) }
                             .filter { it.id == "w1" }
-                    w1.map { it::class } shouldBe listOf(SyncEvent.Created::class, SyncEvent.Deleted::class)
+                    w1.map { it::class } shouldBe [SyncEvent.Created::class, SyncEvent.Deleted::class]
                     frames.none { it.json.contains("hidden") || it.json.contains("Eo sings") } shouldBe true
                 }
             }
@@ -158,7 +158,7 @@ class WorldEventAccessTest :
                     val mixed = seedSeriesWithBooks("Mixed", "open")
                     makeBookAccessible(sql, driver, bookId = "open", viewerId = "viewer")
                     repo.record(eventUpsert("gone", text = "Eo dies", homeSeriesId = mixed.value, bookId = "open", positionMs = 5L))
-                    repo.applyBatch(listOf(WorldEventOp.Delete(WorldEventId("gone"))), ACTOR)
+                    repo.applyBatch([WorldEventOp.Delete(WorldEventId("gone"))], ACTOR)
                     val filter = accessFilterFor("world_events", "viewer", UserRole.MEMBER) { BookAccessPolicy(sql, driver) }
 
                     val tombstone = repo.pullSince(userId = "viewer", cursor = 0L, limit = 50, extraWhere = filter).items.single()

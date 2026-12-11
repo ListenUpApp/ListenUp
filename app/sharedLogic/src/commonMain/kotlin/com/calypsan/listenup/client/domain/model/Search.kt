@@ -61,7 +61,7 @@ data class SearchHit(
      * For a series hit, the series above it, root first — shown as "in Cosmere › Mistborn". Empty for
      * a top-level series and for every other kind of hit.
      */
-    val seriesPath: List<String> = emptyList(),
+    val seriesPath: List<String> = [],
     /** For a contributor hit, their photo's path (null when they have none); null for every other kind of hit. */
     val imagePath: String? = null,
     /** For a contributor hit, how their photo is framed; null is the centre crop, and null for other kinds of hit. */
@@ -87,10 +87,10 @@ data class FacetCount(
  * Used to power dynamic filter chips (e.g., "Fantasy (47)").
  */
 data class SearchFacets(
-    val types: List<FacetCount> = emptyList(),
-    val genres: List<FacetCount> = emptyList(),
-    val authors: List<FacetCount> = emptyList(),
-    val narrators: List<FacetCount> = emptyList(),
+    val types: List<FacetCount> = [],
+    val genres: List<FacetCount> = [],
+    val authors: List<FacetCount> = [],
+    val narrators: List<FacetCount> = [],
 )
 
 /**

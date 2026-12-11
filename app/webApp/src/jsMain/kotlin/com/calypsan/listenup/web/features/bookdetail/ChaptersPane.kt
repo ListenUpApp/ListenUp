@@ -111,7 +111,7 @@ private fun Inspector(
         when {
             single != null -> {
                 MetaList(
-                    listOf(
+                    [
                         MetaEntry("Title", single.title),
                         MetaEntry("Starts", DurationFormatter.playbackClock(single.startSec.seconds), machine = true),
                         MetaEntry("Ends", DurationFormatter.playbackClock(single.endSec.seconds), machine = true),
@@ -120,7 +120,7 @@ private fun Inspector(
                             DurationFormatter.playbackClock(single.durationSec.seconds),
                             machine = true,
                         ),
-                    ),
+                    ],
                 )
             }
 
@@ -197,7 +197,7 @@ private fun ChapterMap(
 private fun Set<Int>.toggled(number: Int): Set<Int> = if (number in this) this - number else this + number
 
 private val CHAPTER_COLUMNS =
-    listOf(
+    [
         TableColumn<WebChapter>("n", "#", width = 46, mono = true) { Text(it.number.toString()) },
         TableColumn("title", "Title") { Text(it.title) },
         TableColumn("start", "Start", width = 96, align = ColumnAlign.End, mono = true) {
@@ -206,7 +206,7 @@ private val CHAPTER_COLUMNS =
         TableColumn("length", "Length", width = 88, align = ColumnAlign.End, mono = true) {
             Text(DurationFormatter.playbackClock(it.durationSec.seconds))
         },
-    )
+    ]
 
 /** The way from reading the chapters to changing them. */
 @Composable

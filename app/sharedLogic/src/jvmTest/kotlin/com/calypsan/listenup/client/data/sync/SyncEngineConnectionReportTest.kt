@@ -23,7 +23,7 @@ private class FailingCatchUp : CatchUp {
 
     override suspend fun <T : Any> catchUpTransient(handler: SyncDomainHandler<T>): AppResult<Set<String>> = AppResult.Success(emptySet())
 
-    override suspend fun domains(): AppResult<List<String>> = AppResult.Success(emptyList())
+    override suspend fun domains(): AppResult<List<String>> = AppResult.Success([])
 }
 
 class SyncEngineConnectionReportTest :
@@ -65,7 +65,7 @@ class SyncEngineConnectionReportTest :
                 engine.handleCursorStale() // SyncEngine.kt:554-561 site
 
                 reported.map { it.code } shouldContainExactly
-                    listOf("AUTH_SESSION_EXPIRED", "AUTH_SESSION_EXPIRED")
+                    ["AUTH_SESSION_EXPIRED", "AUTH_SESSION_EXPIRED"]
 
                 db.close()
             }

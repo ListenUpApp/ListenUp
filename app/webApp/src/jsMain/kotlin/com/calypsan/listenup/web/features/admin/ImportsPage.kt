@@ -43,7 +43,7 @@ fun ImportsPage(
     onOpenAdmin: () -> Unit,
 ) {
     Div(attrs = { classes("imp") }) {
-        Breadcrumb(trail = listOf("Admin", "Imports"), onNavigate = { onOpenAdmin() })
+        Breadcrumb(trail = ["Admin", "Imports"], onNavigate = { onOpenAdmin() })
 
         PageHeader(title = "Imports", subtitle = "Bring listening history over from an Audiobookshelf backup.")
 

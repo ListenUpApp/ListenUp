@@ -46,7 +46,7 @@ class MergeHistoryListTest {
 
     @Test
     fun `each merge names what was merged in, how many books, and who did it`() {
-        render(MergeHistoryState.Ready(listOf(receipt)))
+        render(MergeHistoryState.Ready([receipt]))
 
         composeRule.onNodeWithText("Stormlite").assertIsDisplayed()
         composeRule.onNodeWithText("Up to 4 books", substring = true).assertIsDisplayed()
@@ -56,7 +56,7 @@ class MergeHistoryListTest {
     @Test
     fun `undo asks first, and only the confirmation undoes`() {
         val undone = mutableListOf<MergeReceiptId>()
-        render(MergeHistoryState.Ready(listOf(receipt)), onUndo = { undone += it })
+        render(MergeHistoryState.Ready([receipt]), onUndo = { undone += it })
 
         composeRule.onNodeWithText("Undo").performClick()
         composeRule.onNodeWithText("Undo this merge?").assertIsDisplayed()
@@ -64,14 +64,14 @@ class MergeHistoryListTest {
 
         composeRule.onNodeWithText("Undo merge").performClick()
 
-        assert(undone == listOf(MergeReceiptId("r1"))) { "the confirmed receipt is undone, got $undone" }
+        assert(undone == [MergeReceiptId("r1")]) { "the confirmed receipt is undone, got $undone" }
     }
 
     @Test
     fun `what came back is said plainly, including what stayed`() {
         render(
             MergeHistoryState.Ready(
-                receipts = emptyList(),
+                receipts = [],
                 outcome = MergeUndoOutcome("Stormlite", booksRestored = 3, booksSkipped = 1, restoredAtTopLevel = false),
             ),
         )
@@ -82,7 +82,7 @@ class MergeHistoryListTest {
 
     @Test
     fun `nothing merged says so, and says older merges cannot be undone`() {
-        render(MergeHistoryState.Ready(emptyList()))
+        render(MergeHistoryState.Ready([]))
 
         composeRule.onNodeWithText("Nothing has been merged into this.").assertIsDisplayed()
         composeRule.onNodeWithText("Merges made before this version can't be undone.").assertIsDisplayed()

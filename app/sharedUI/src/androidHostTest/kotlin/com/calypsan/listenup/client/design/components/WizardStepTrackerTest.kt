@@ -16,7 +16,7 @@ class WizardStepTrackerTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private val steps = listOf("Upload", "Review", "Apply", "Done")
+    private val steps = ["Upload", "Review", "Apply", "Done"]
 
     @Test
     fun rendersEveryStepLabel() {
@@ -34,7 +34,7 @@ class WizardStepTrackerTest {
     fun rendersWithoutLabelsWhenEmpty() {
         composeRule.setContent {
             MaterialTheme {
-                WizardStepTracker(steps = emptyList(), currentStep = 0)
+                WizardStepTracker(steps = [], currentStep = 0)
             }
         }
         // No crash, nothing to assert beyond composition succeeding.

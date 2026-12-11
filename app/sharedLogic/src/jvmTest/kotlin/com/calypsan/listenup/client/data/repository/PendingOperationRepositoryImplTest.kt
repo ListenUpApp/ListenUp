@@ -75,7 +75,7 @@ class PendingOperationRepositoryImplTest :
                 failed.forEach { it.status shouldBe PendingOperationStatus.FAILED }
                 failed.forEach { it.lastError shouldBe error.code }
                 failed.map { it.operationType } shouldContainExactlyInAnyOrder
-                    listOf(PendingOperationType.BOOK_UPDATE, PendingOperationType.OTHER)
+                    [PendingOperationType.BOOK_UPDATE, PendingOperationType.OTHER]
                 db.close()
             }
         }
@@ -98,7 +98,7 @@ class PendingOperationRepositoryImplTest :
 
                 repo.retry(opId)
 
-                db.pendingOperationV2Dao().nextDispatchable().map { it.clientOpId } shouldContainExactlyInAnyOrder listOf(opId)
+                db.pendingOperationV2Dao().nextDispatchable().map { it.clientOpId } shouldContainExactlyInAnyOrder [opId]
 
                 repo.dismiss(opId)
 

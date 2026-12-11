@@ -69,27 +69,27 @@ internal object Mp4ChapterExtractor {
                 start = moovAtom.dataOffset,
                 end = moovAtom.end,
                 type = "udta",
-            ) ?: return emptyList()
+            ) ?: return []
         val chpl =
             AtomWalker.findChild(
                 bytes = bytes,
                 start = udta.dataOffset,
                 end = udta.end,
                 type = "chpl",
-            ) ?: return emptyList()
+            ) ?: return []
 
         // chpl layout: version(1) + flags(3) + reserved(4) + count(1) + entries.
         var p = chpl.dataOffset
         val end = chpl.end
-        if (p + 9 > end) return emptyList()
+        if (p + 9 > end) return []
         // val version = bytes[p].toInt() and 0xFF
         p += 1 // version
         p += 3 // flags
         p += 4 // reserved
-        if (p >= end) return emptyList()
+        if (p >= end) return []
         val count = bytes[p].toInt() and 0xFF
         p += 1
-        if (count == 0) return emptyList()
+        if (count == 0) return []
 
         val starts = mutableListOf<Pair<Long, String>>()
         for (ignored in 0 until count) {
@@ -131,8 +131,8 @@ internal object Mp4ChapterExtractor {
         durationMs: Long,
         source: SeekableSource,
     ): List<Chapter> {
-        val chapterTrackId = findChapterTrackRef(bytes, moovAtom) ?: return emptyList()
-        val chapterTrak = findTrackById(bytes, moovAtom, chapterTrackId) ?: return emptyList()
+        val chapterTrackId = findChapterTrackRef(bytes, moovAtom) ?: return []
+        val chapterTrak = findTrackById(bytes, moovAtom, chapterTrackId) ?: return []
         return parseTextTrackChapters(bytes = bytes, trakAtom = chapterTrak, durationMs = durationMs, source = source)
     }
 
@@ -207,28 +207,28 @@ internal object Mp4ChapterExtractor {
                 start = trakAtom.dataOffset,
                 end = trakAtom.end,
                 type = "mdia",
-            ) ?: return emptyList()
+            ) ?: return []
         val minf =
             AtomWalker.findChild(
                 bytes = bytes,
                 start = mdia.dataOffset,
                 end = mdia.end,
                 type = "minf",
-            ) ?: return emptyList()
+            ) ?: return []
         val stbl =
             AtomWalker.findChild(
                 bytes = bytes,
                 start = minf.dataOffset,
                 end = minf.end,
                 type = "stbl",
-            ) ?: return emptyList()
+            ) ?: return []
 
         val timescale = parseTrackTimescale(bytes, mdia)
         val sampleStartsMs = parseSampleStartsMs(bytes, stbl, timescale)
         val sampleSizes = parseSampleSizes(bytes, stbl)
         val chunkOffsets = parseChunkOffsets(bytes, stbl)
 
-        if (sampleStartsMs.isEmpty() || sampleSizes.isEmpty() || chunkOffsets.isEmpty()) return emptyList()
+        if (sampleStartsMs.isEmpty() || sampleSizes.isEmpty() || chunkOffsets.isEmpty()) return []
 
         // Build absolute sample offsets. Single-chunk layout (the only one the
         // fixtures emit, and the only one this extractor handles fully):
@@ -308,10 +308,10 @@ internal object Mp4ChapterExtractor {
                 start = stblAtom.dataOffset,
                 end = stblAtom.end,
                 type = "stts",
-            ) ?: return emptyList()
+            ) ?: return []
         var p = stts.dataOffset + 4 // skip version+flags
         val end = stts.end
-        if (p + 4 > end) return emptyList()
+        if (p + 4 > end) return []
         val entryCount = AtomWalker.readBeInt32(bytes, p)
         p += 4
         val starts = mutableListOf<Long>()
@@ -432,7 +432,7 @@ internal object Mp4ChapterExtractor {
         starts: List<Pair<Long, String>>,
         durationMs: Long,
     ): List<Chapter> {
-        if (starts.isEmpty()) return emptyList()
+        if (starts.isEmpty()) return []
         val sorted = starts.sortedBy { it.first }
         return sorted.mapIndexed { i, [startMs, title] ->
             val endMs =
@@ -478,5 +478,5 @@ internal fun extractMp4Chapters(
             source = source,
         )
     if (apple.isNotEmpty()) return Mp4ChapterResult(apple, ChapterSource.Mp4TextTrack)
-    return Mp4ChapterResult(emptyList(), ChapterSource.None)
+    return Mp4ChapterResult([], ChapterSource.None)
 }

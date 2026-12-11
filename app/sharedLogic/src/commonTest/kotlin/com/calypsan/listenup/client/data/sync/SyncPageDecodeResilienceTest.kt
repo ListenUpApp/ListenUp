@@ -41,11 +41,11 @@ class SyncPageDecodeResilienceTest :
             SyncPage(
                 domain = "tags",
                 items =
-                    listOf(
+                    [
                         contractJson.encodeToString(Tag.serializer(), Tag("a", "alpha", "alpha", 1L, 100L)),
                         undecodableRow,
                         contractJson.encodeToString(Tag.serializer(), Tag("c", "gamma", "gamma", 3L, 300L)),
-                    ),
+                    ],
                 nextCursor = 3L,
                 hasMore = false,
             )
@@ -71,7 +71,7 @@ class SyncPageDecodeResilienceTest :
                     return AppResult.Success(Unit)
                 }
 
-                override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>>? = if (hasBackstop) emptyList() else null
+                override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>>? = if (hasBackstop) [] else null
             }
 
         fun clientFor(
@@ -104,7 +104,7 @@ class SyncPageDecodeResilienceTest :
                 val result = clientFor(store, mutableListOf()).catchUp(tagHandler(seenItems, hasBackstop = true))
 
                 result.shouldBeInstanceOf<AppResult.Success<Unit>>()
-                seenItems.map { it.id } shouldContainExactly listOf("a", "c")
+                seenItems.map { it.id } shouldContainExactly ["a", "c"]
                 store.getCursor("tags") shouldBe 3L
             }
         }
@@ -121,7 +121,7 @@ class SyncPageDecodeResilienceTest :
                 // Rev 1 applied cleanly; rev 2 is the hole. Holding at 1 is what makes the next
                 // pullSince(1) redeliver the row once the client understands it.
                 store.getCursor("tags") shouldBe 1L
-                requestedSince shouldContainExactly listOf(0L)
+                requestedSince shouldContainExactly [0L]
             }
         }
     })

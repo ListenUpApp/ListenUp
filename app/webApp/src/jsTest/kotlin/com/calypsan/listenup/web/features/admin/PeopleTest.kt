@@ -74,7 +74,7 @@ internal fun permissionsReady(
     role = role,
     flags = flags,
     sections =
-        listOf(
+        [
             PermissionSection(
                 PermissionGroup.LIBRARY,
                 buildList {
@@ -84,7 +84,7 @@ internal fun permissionsReady(
                     }
                 },
             ),
-        ),
+        ],
     preset = preset,
     presetsShown = presetsShown,
     curateWarningShown = curateWarning,
@@ -212,7 +212,7 @@ class PeopleTest :
             // ⛔ Arrives trimmed, and this spec is what holds the field to `InputType.Email`: the
             // browser sanitises an email input's value itself. A pasted address routinely carries
             // a trailing space, and the server would reject it for a reason the reader cannot see.
-            made shouldContainExactly listOf(Triple("ada@example.com", "member", 7))
+            made shouldContainExactly [Triple("ada@example.com", "member", 7)]
         }
 
         test("the access level and expiry are both changeable, and say which is chosen") {
@@ -234,7 +234,7 @@ class PeopleTest :
             button(host, "Create invite").shouldNotBeNull().click()
             awaitFrame()
 
-            made shouldContainExactly listOf(Triple("ada@example.com", "admin", 30))
+            made shouldContainExactly [Triple("ada@example.com", "admin", 30)]
         }
 
         test("a day is a day, not 1 days") {
@@ -308,7 +308,7 @@ class PeopleTest :
             button(host, "Copy").shouldNotBeNull().click()
             awaitFrame()
 
-            copied shouldContainExactly listOf("https://listen.example/join?code=ABC123")
+            copied shouldContainExactly ["https://listen.example/join?code=ABC123"]
         }
 
         test("a made invite offers both of the things you might do next") {
@@ -362,10 +362,10 @@ class PeopleTest :
                             ready.sections +
                                 PermissionSection(
                                     PermissionGroup.STORY_WORLD,
-                                    listOf(
+                                    [
                                         PermissionRow(Permission.CONTRIBUTE_STORY_WORLD, granted = true, isUnsaved = false),
                                         PermissionRow(Permission.CURATE_STORY_WORLD, granted = false, isUnsaved = false),
-                                    ),
+                                    ],
                                 ),
                     )
                 }
@@ -383,7 +383,7 @@ class PeopleTest :
             switches(host)[3].click()
             awaitFrame()
 
-            presses shouldBe listOf("set:CURATE_STORY_WORLD=true")
+            presses shouldBe ["set:CURATE_STORY_WORLD=true"]
         }
 
         test("choosing a preset and flipping a switch reach the ViewModel") {
@@ -403,7 +403,7 @@ class PeopleTest :
             switches(host)[1].click()
             awaitFrame()
 
-            presses shouldBe listOf("preset:LIBRARIAN", "set:CURATE_LIBRARY=true")
+            presses shouldBe ["preset:LIBRARIAN", "set:CURATE_LIBRARY=true"]
         }
 
         test("an unsaved curate grant warns, tags the row Unsaved, and the save bar counts the change") {
@@ -435,7 +435,7 @@ class PeopleTest :
             button(host, "Discard").shouldNotBeNull().click()
             button(host, "Save changes").shouldNotBeNull().click()
             awaitFrame()
-            presses shouldBe listOf("discard", "save")
+            presses shouldBe ["discard", "save"]
 
             val clean = userPage(readyUser(adminUser()))
             clean.querySelector(".perm-bar").shouldBeNull()
@@ -454,7 +454,7 @@ class PeopleTest :
             role.value = "ADMIN"
             role.dispatchEvent(Event("change", org.w3c.dom.EventInit(bubbles = true)))
             awaitFrame()
-            presses shouldBe listOf("role:ADMIN")
+            presses shouldBe ["role:ADMIN"]
 
             val asking =
                 userPage(
@@ -465,7 +465,7 @@ class PeopleTest :
             asking.textContent.orEmpty() shouldContain "Make Quinn an admin?"
             button(asking, "Make admin").shouldNotBeNull().click()
             awaitFrame()
-            presses shouldBe listOf("role:ADMIN", "confirm")
+            presses shouldBe ["role:ADMIN", "confirm"]
         }
 
         test("an admin's page says admins can do everything, with no presets or switches") {
@@ -548,7 +548,7 @@ class PeopleTest :
             pressEnterIn(host.querySelector("input[type=email]") as HTMLInputElement)
             awaitFrame()
 
-            made shouldBe listOf("ada@example.com")
+            made shouldBe ["ada@example.com"]
         }
 
         test("Enter in an empty email field creates nothing") {
@@ -558,7 +558,7 @@ class PeopleTest :
             pressEnterIn(host.querySelector("input[type=email]") as HTMLInputElement)
             awaitFrame()
 
-            made shouldBe emptyList()
+            made shouldBe []
         }
 
         test("the trail names the member once known, and the page until then") {

@@ -8,14 +8,14 @@ import io.kotest.matchers.shouldBe
 class ChapterInfoAtTest :
     FunSpec({
         val chapters =
-            listOf(
+            [
                 Chapter(id = "c0", title = "Prologue", duration = 60_000, startTime = 0),
                 Chapter(id = "c1", title = "Chapter 1", duration = 60_000, startTime = 60_000),
                 Chapter(id = "c2", title = "Bridge Four", duration = 80_000, startTime = 120_000),
-            )
+            ]
 
         test("no chapters means no chapter") {
-            chapterInfoAt(positionMs = 5_000, chapters = emptyList(), totalDurationMs = 200_000).shouldBeNull()
+            chapterInfoAt(positionMs = 5_000, chapters = [], totalDurationMs = 200_000).shouldBeNull()
         }
         test("the chapter that contains the playhead, with its end and the time left") {
             val info = chapterInfoAt(positionMs = 130_000, chapters = chapters, totalDurationMs = 200_000)!!
@@ -30,7 +30,7 @@ class ChapterInfoAtTest :
             chapterInfoAt(positionMs = 60_000, chapters = chapters, totalDurationMs = 200_000)!!.index shouldBe 1
         }
         test("before the first start reads as the first chapter") {
-            val late = listOf(Chapter(id = "a", title = "A", duration = 10, startTime = 500))
+            val late = [Chapter(id = "a", title = "A", duration = 10, startTime = 500)]
             chapterInfoAt(positionMs = 0, chapters = late, totalDurationMs = 1_000)!!.index shouldBe 0
         }
         test("generic titles are recognised") {

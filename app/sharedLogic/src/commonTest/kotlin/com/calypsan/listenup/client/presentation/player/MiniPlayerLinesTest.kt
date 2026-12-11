@@ -72,16 +72,16 @@ class MiniPlayerLinesTest :
             val format = PlaybackError.UnsupportedFormat()
             MiniPlayerLines.of(loaded(PlayerPhase.Failed(format))) shouldBe MiniPlayerLine.Problem(format, isTinted = true)
 
-            listOf(PlaybackError.AutoplayBlocked(), PlaybackError.BlockedInBackground(), AuthError.SessionExpired()).forEach { refusal ->
+            [PlaybackError.AutoplayBlocked(), PlaybackError.BlockedInBackground(), AuthError.SessionExpired()].forEach { refusal ->
                 MiniPlayerLines.of(loaded(PlayerPhase.Failed(refusal))) shouldBe MiniPlayerLine.Problem(refusal, isTinted = false)
             }
-            listOf(
+            [
                 PlaybackError.OfflineNotDownloaded(),
                 PlaybackError.ServerUnreachable(),
                 PlaybackError.NoLongerAvailable(),
                 BookError.HeldForReview(),
                 AuthError.SessionExpired(),
-            ).forEach { reason ->
+            ].forEach { reason ->
                 MiniPlayerLines.of(loaded(PlayerPhase.Unavailable(reason))) shouldBe MiniPlayerLine.Problem(reason, isTinted = false)
             }
         }
@@ -96,7 +96,7 @@ private fun loaded(
     sleepTimer: SleepTimerState = SleepTimerState.Inactive,
 ): PlayerUiState.Loaded =
     PlayerUiState.Loaded(
-        book = PlayerBook("b1", "The Way of Kings", emptyList(), emptyList(), null, null, emptyList(), 163_800_000, null),
+        book = PlayerBook("b1", "The Way of Kings", [], [], null, null, [], 163_800_000, null),
         phase = phase,
         chapter =
             if (isWholeBook) {
@@ -104,7 +104,7 @@ private fun loaded(
             } else {
                 PlayerChapter(5, 6, 75, title, isGenericTitle = isGenericTitle, isWholeBook = false, startMs = 0, durationMs = 1_235_000)
             },
-        chapters = emptyList(),
+        chapters = [],
         source = source,
         settings = PlayerSettings(1f, 1f, 0f, 0f, 10, 30, null),
         sleepTimer = sleepTimer,

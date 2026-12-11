@@ -77,6 +77,6 @@ class SeriesHierarchy(
 
     companion object {
         /** No series at all. */
-        val Empty = SeriesHierarchy(emptyList(), emptyList())
+        val Empty = SeriesHierarchy([], [])
     }
 }

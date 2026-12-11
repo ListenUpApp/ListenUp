@@ -63,7 +63,7 @@ internal fun readingOrderBooksDomain(database: ListenUpDatabase): MirroredDomain
         outboxKeying =
             OutboxKeying(
                 keysOf = { setOf(junctionOutboxKey(it.bookId, it.readingOrderId)) },
-                refetchFor = { key -> TargetedFetch.ByBookIds(listOf(junctionOutboxParent(key))) },
+                refetchFor = { key -> TargetedFetch.ByBookIds([junctionOutboxParent(key)]) },
             ),
     )
 }

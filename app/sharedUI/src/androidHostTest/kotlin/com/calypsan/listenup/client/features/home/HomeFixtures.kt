@@ -36,7 +36,7 @@ import com.calypsan.listenup.core.ShelfId
 internal fun homeReady(
     slot: HomeSlot,
     everythingInProgress: List<ContinueListeningItem>,
-    shelves: List<Shelf> = emptyList(),
+    shelves: List<Shelf> = [],
     connectivity: HomeConnectivity = HomeConnectivity.Online,
     isLibraryArriving: Boolean = false,
     continueListeningError: AppError? = null,
@@ -84,18 +84,18 @@ internal fun weekWithStreak() =
         currentStreakDays = 5,
         longestStreakDays = 12,
         dailyBuckets =
-            listOf(4_800L, 5_520L, 0L, 1_500L, 6_000L, 7_500L, 4_200L).mapIndexed {
+            [4_800L, 5_520L, 0L, 1_500L, 6_000L, 7_500L, 4_200L].mapIndexed {
                 i,
                 s,
                 ->
                 DayBucket(i, s)
             },
         topGenres =
-            listOf(
+            [
                 GenreShare("Fantasy", 6_000L),
                 GenreShare("History", 4_000L),
                 GenreShare("Mystery", 2_000L),
-            ),
+            ],
     )
 
 /** "Shelf 1" … "Shelf 4", one cover each. */
@@ -112,7 +112,7 @@ internal fun fourShelves() =
             totalDurationSeconds = 36_000L,
             createdAtMs = 0L,
             updatedAtMs = 0L,
-            covers = listOf(ShelfCover("c$n", coverPath = "/tmp/cover-c$n.webp", coverHash = "h$n")),
+            covers = [ShelfCover("c$n", coverPath = "/tmp/cover-c$n.webp", coverHash = "h$n")],
         )
     }
 
@@ -154,7 +154,7 @@ internal fun nextBook(
 internal fun finishedSlot(
     id: String = "wok",
     next: NextInSeries? = nextBook(),
-    names: List<String> = listOf("Maya", "Tom"),
+    names: List<String> = ["Maya", "Tom"],
     more: Int = 0,
     halfStars: Int? = null,
     startedAtMs: Long? = BOARD_NOW - 34 * DAY,

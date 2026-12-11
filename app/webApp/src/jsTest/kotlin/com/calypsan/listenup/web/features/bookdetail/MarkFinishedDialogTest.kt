@@ -77,11 +77,11 @@ class MarkFinishedDialogTest :
         }
 
         test("a book never started opens on today for both") {
-            dateInputs(dialog(startedAt = null)).map { it.value } shouldBe listOf("2026-09-29", "2026-09-29")
+            dateInputs(dialog(startedAt = null)).map { it.value } shouldBe ["2026-09-29", "2026-09-29"]
         }
 
         test("neither picker offers a day after today") {
-            dateInputs(dialog()).map { it.getAttribute("max") } shouldBe listOf("2026-09-29", "2026-09-29")
+            dateInputs(dialog()).map { it.getAttribute("max") } shouldBe ["2026-09-29", "2026-09-29"]
         }
 
         test("confirming untouched dates claims no start and finishes now, as Android does") {

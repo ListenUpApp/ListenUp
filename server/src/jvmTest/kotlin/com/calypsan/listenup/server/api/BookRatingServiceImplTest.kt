@@ -89,7 +89,7 @@ class BookRatingServiceImplTest :
                     val result = service.rate(BookId("b1"), RateBookRequest(candidateId = "c1", halfStars = 7, note = null))
 
                     result.shouldBeInstanceOf<AppResult.Failure>().error.shouldBeInstanceOf<SyncError.NotFound>()
-                    repo.findForBook("b1") shouldBe emptyList()
+                    repo.findForBook("b1") shouldBe []
                 }
             }
         }
@@ -112,7 +112,7 @@ class BookRatingServiceImplTest :
                     u1.clearRating(BookId("b1")).shouldBeInstanceOf<AppResult.Success<Unit>>()
                     u1.clearRating(BookId("b1")).shouldBeInstanceOf<AppResult.Success<Unit>>()
 
-                    repo.findForBook("b1").map { it.userId } shouldBe listOf("u2")
+                    repo.findForBook("b1").map { it.userId } shouldBe ["u2"]
                 }
             }
         }
@@ -164,7 +164,7 @@ class BookRatingServiceImplTest :
 
                     service.refreshExternalRatings(BookId("b1")).shouldBeInstanceOf<AppResult.Success<Unit>>()
 
-                    seenLocales shouldBe listOf(MetadataLocale("uk"))
+                    seenLocales shouldBe [MetadataLocale("uk")]
                 }
             }
         }
@@ -250,7 +250,7 @@ class BookRatingServiceImplTest :
                         awaitItem() shouldBe RpcEvent.Data(ExternalRatingsCheck.DONE)
                         awaitComplete()
                     }
-                    asked shouldBe listOf("b1")
+                    asked shouldBe ["b1"]
                 }
             }
         }
@@ -359,7 +359,7 @@ class BookRatingServiceImplTest :
                 val service = BookRatingServiceImpl(repo, BookAccessPolicy(sql, driver), principal("u1"), onOpen = onOpen)
                 runTest {
                     service.checkExternalRatings(BookId("b1")).test { awaitComplete() }
-                    asked shouldBe emptyList()
+                    asked shouldBe []
                 }
             }
         }
@@ -369,7 +369,7 @@ class BookRatingServiceImplTest :
 private fun fetcherOf(
     db: SqlTestDatabases,
     result: AppResult<ExternalRatingMeta?>,
-    seenLocales: MutableList<MetadataLocale> = mutableListOf(),
+    seenLocales: MutableList<MetadataLocale> = [],
 ): ExternalRatingsFetcher {
     val bus = ChangeBus()
     val registry = SyncRegistry()
@@ -398,7 +398,7 @@ private fun fetcherOf(
             }
         }
     return ExternalRatingsFetcher(
-        registry = MetadataProviderRegistry(listOf(fake)),
+        registry = MetadataProviderRegistry([fake]),
         ratings = externalRatings(db),
         sourceSettings = RatingSourceSettings(ServerSettingsRepository(db.sql, RegistrationPolicy.CLOSED)),
         books = books,

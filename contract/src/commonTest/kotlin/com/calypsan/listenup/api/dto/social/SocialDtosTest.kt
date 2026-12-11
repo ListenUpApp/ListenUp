@@ -37,16 +37,16 @@ class SocialDtosTest :
             val original =
                 BookReadership(
                     readers =
-                        listOf(
-                            BookReaderEntry("u1", "Jake", "auto", currentProgressPct = 43, finishes = emptyList()),
+                        [
+                            BookReaderEntry("u1", "Jake", "auto", currentProgressPct = 43, finishes = []),
                             BookReaderEntry(
                                 "u2",
                                 "You",
                                 "image",
                                 currentProgressPct = null,
-                                finishes = listOf(1_777_000_000_000L, 1_610_000_000_000L),
+                                finishes = [1_777_000_000_000L, 1_610_000_000_000L],
                             ),
-                        ),
+                        ],
                 )
             contractJson.decodeFromString<BookReadership>(contractJson.encodeToString(original)) shouldBe original
         }
@@ -58,15 +58,15 @@ class SocialDtosTest :
                     "Ada",
                     "auto",
                     currentProgressPct = null,
-                    finishes = listOf(1_777_000_000_000L),
-                    hardcoverFinishes = listOf(1_488_369_600_000L),
+                    finishes = [1_777_000_000_000L],
+                    hardcoverFinishes = [1_488_369_600_000L],
                 )
             contractJson.decodeFromString<BookReaderEntry>(contractJson.encodeToString(original)) shouldBe original
         }
 
         test("an entry from a server without Hardcover finishes decodes with none") {
             val json = """{"userId":"u1","displayName":"Ada","avatarType":"auto","currentProgressPct":null,"finishes":[5]}"""
-            contractJson.decodeFromString<BookReaderEntry>(json).hardcoverFinishes shouldBe emptyList()
+            contractJson.decodeFromString<BookReaderEntry>(json).hardcoverFinishes shouldBe []
         }
 
         test("a finish also logged on Hardcover round-trips flagged as one") {
@@ -76,8 +76,8 @@ class SocialDtosTest :
                     "Ada",
                     "auto",
                     currentProgressPct = null,
-                    finishes = listOf(1_777_000_000_000L, 1_488_369_600_000L),
-                    finishesAlsoOnHardcover = listOf(1_777_000_000_000L),
+                    finishes = [1_777_000_000_000L, 1_488_369_600_000L],
+                    finishesAlsoOnHardcover = [1_777_000_000_000L],
                 )
             contractJson.decodeFromString<BookReaderEntry>(contractJson.encodeToString(original)) shouldBe original
         }
@@ -86,7 +86,7 @@ class SocialDtosTest :
             val json =
                 """{"userId":"u1","displayName":"Ada","avatarType":"auto","currentProgressPct":null,""" +
                     """"finishes":[5],"hardcoverFinishes":[3]}"""
-            contractJson.decodeFromString<BookReaderEntry>(json).finishesAlsoOnHardcover shouldBe emptyList()
+            contractJson.decodeFromString<BookReaderEntry>(json).finishesAlsoOnHardcover shouldBe []
         }
 
         test("a reader's exact position and when they last played round-trip") {
@@ -96,7 +96,7 @@ class SocialDtosTest :
                     "Ada",
                     "auto",
                     currentProgressPct = 41,
-                    finishes = emptyList(),
+                    finishes = [],
                     currentPositionMs = 1_234_567L,
                     lastPlayedAtMs = 1_777_000_000_000L,
                 )

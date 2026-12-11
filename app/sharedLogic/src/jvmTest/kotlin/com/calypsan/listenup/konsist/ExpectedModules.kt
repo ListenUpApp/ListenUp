@@ -18,7 +18,7 @@ package com.calypsan.listenup.konsist
  * convention plugins are not the kind of code these client/server rules describe.
  */
 internal val EXPECTED_MODULE_DIRS: List<String> =
-    listOf(
+    [
         "app/androidApp",
         "app/baselineprofile",
         "app/sharedLogic",
@@ -28,7 +28,7 @@ internal val EXPECTED_MODULE_DIRS: List<String> =
         "contract",
         "server",
         "tools/rpc-guard-ksp",
-    )
+    ]
 
 /** [EXPECTED_MODULE_DIRS] as `src/` paths — the exact shape `discoverModuleSrcDirs` returns. */
 internal val EXPECTED_MODULE_SRC_DIRS: List<String> = EXPECTED_MODULE_DIRS.map { "$it/src" }

@@ -52,7 +52,7 @@ class ContrastTest :
             test("$theme: every tier of ink reads at 4.5:1 on paper and on every surface") {
                 val palette = palette(theme)
 
-                listOf("--ink", "--ink-2", "--ink-3").forEach { ink ->
+                ["--ink", "--ink-2", "--ink-3"].forEach { ink ->
                     GROUNDS.forEach { ground -> palette.assertContrast(ink, ground, AA_TEXT) }
                 }
             }
@@ -73,7 +73,7 @@ class ContrastTest :
             test("$theme: coral as text reads at 4.5:1 on paper and on a card") {
                 val palette = palette(theme)
 
-                listOf("--paper", "--surface").forEach { palette.assertContrast("--coral-text", it, AA_TEXT) }
+                ["--paper", "--surface"].forEach { palette.assertContrast("--coral-text", it, AA_TEXT) }
             }
 
             test("$theme: the label on a coral fill reads at 4.5:1") {
@@ -91,7 +91,7 @@ class ContrastTest :
             test("$theme: a leaderboard medal's rank reads at 4.5:1 on gold, silver and bronze") {
                 val palette = palette(theme)
 
-                listOf("--medal-gold", "--medal-silver", "--medal-bronze").forEach {
+                ["--medal-gold", "--medal-silver", "--medal-bronze"].forEach {
                     palette.assertContrast("--medal-ink", it, AA_TEXT)
                 }
             }
@@ -99,7 +99,7 @@ class ContrastTest :
             test("$theme: your own leaderboard row's words read at 4.5:1 on its tint") {
                 val palette = palette(theme)
 
-                listOf("--ink", "--ink-2").forEach { palette.assertContrast(it, "--you-tint", AA_TEXT) }
+                ["--ink", "--ink-2"].forEach { palette.assertContrast(it, "--you-tint", AA_TEXT) }
             }
 
             test("$theme: a warning reads at 4.5:1 on its own wash") {
@@ -120,7 +120,7 @@ class ContrastTest :
                 val palette = palette(theme)
                 val star = palette.frame.find(".rs-s.is-empty")
 
-                listOf("--surface", "--surface-2").forEach { ground ->
+                ["--surface", "--surface-2"].forEach { ground ->
                     palette.assertContrast(palette.elementColour(star, "color"), ground, AA_NON_TEXT, ".rs-s.is-empty")
                 }
             }
@@ -211,7 +211,7 @@ class ContrastTest :
 private enum class Theme { Light, Dark }
 
 /** What text and controls are drawn on. */
-private val GROUNDS = listOf("--paper", "--surface", "--surface-2")
+private val GROUNDS = ["--paper", "--surface", "--surface-2"]
 
 private const val AA_TEXT = 4.5
 private const val AA_NON_TEXT = 3.0

@@ -74,10 +74,10 @@ internal fun LazyListScope.candidateGroups(
     results.partialFailure?.let { partial ->
         item(key = "partial", contentType = "partial") { PartialBanner(partial, onRetrySources) }
     }
-    listOf(
+    [
         "strong" to results.strong,
         "maybe" to results.maybe,
-    ).filter { it.second.isNotEmpty() }.forEach { [key, candidates] ->
+    ].filter { it.second.isNotEmpty() }.forEach { [key, candidates] ->
         item(key = key, contentType = "candidate-group") {
             SectionGroup(
                 label =

@@ -181,10 +181,10 @@ private fun ServerSetupNavigation() {
     NavDisplay(
         backStack = backStack,
         entryDecorators =
-            listOf(
+            [
                 rememberSaveableStateHolderNavEntryDecorator(),
                 rememberViewModelStoreNavEntryDecorator(),
-            ),
+            ],
         onBack = {
             if (backStack.size > 1) {
                 backStack.removeAt(backStack.lastIndex)
@@ -229,10 +229,10 @@ private fun SetupNavigation() {
     NavDisplay(
         backStack = backStack,
         entryDecorators =
-            listOf(
+            [
                 rememberSaveableStateHolderNavEntryDecorator(),
                 rememberViewModelStoreNavEntryDecorator(),
-            ),
+            ],
         predictivePopTransitionSpec = {
             slideInHorizontally { width -> -width } togetherWith slideOutHorizontally { width -> width }
         },
@@ -272,10 +272,10 @@ private fun LoginNavigation(
     NavDisplay(
         backStack = backStack,
         entryDecorators =
-            listOf(
+            [
                 rememberSaveableStateHolderNavEntryDecorator(),
                 rememberViewModelStoreNavEntryDecorator(),
-            ),
+            ],
         onBack = {
             if (backStack.size > 1) {
                 backStack.removeAt(backStack.lastIndex)

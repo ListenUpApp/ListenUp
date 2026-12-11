@@ -37,7 +37,7 @@ internal fun Application.resolveLibraryPaths(): List<Path> {
             .propertyOrNull("scanner.libraryPath")
             ?.getString()
             .orEmpty()
-    if (raw.isBlank()) return emptyList()
+    if (raw.isBlank()) return []
     return raw
         .split(':')
         .map { it.trim() }

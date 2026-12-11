@@ -62,7 +62,7 @@ class MediaControllerHolderTest :
                 holder.playerListener.onIsPlayingChanged(true)
                 holder.playerListener.onIsPlayingChanged(false)
 
-                writer.playingHistory shouldBe listOf(true, false)
+                writer.playingHistory shouldBe [true, false]
             }
         }
 
@@ -77,7 +77,7 @@ class MediaControllerHolderTest :
 
                 holder.playerListener.onPlaybackStateChanged(Player.STATE_BUFFERING)
 
-                writer.bufferingHistory shouldBe listOf(true)
+                writer.bufferingHistory shouldBe [true]
                 writer.playbackStateHistory shouldBe listOf<PlaybackState>(PlaybackState.Buffering)
             }
         }
@@ -93,7 +93,7 @@ class MediaControllerHolderTest :
                 // connectedController is null at this point — toCommonPlaybackState returns Paused
                 holder.playerListener.onPlaybackStateChanged(Player.STATE_READY)
 
-                writer.bufferingHistory shouldBe listOf(false)
+                writer.bufferingHistory shouldBe [false]
                 writer.playbackStateHistory shouldBe listOf<PlaybackState>(PlaybackState.Paused)
             }
         }
@@ -114,7 +114,7 @@ class MediaControllerHolderTest :
 
                 holder.playerListener.onPlaybackParametersChanged(PlaybackParameters(1.5f))
 
-                writer.speedHistory shouldBe listOf(1.5f)
+                writer.speedHistory shouldBe [1.5f]
             }
         }
 
@@ -207,18 +207,18 @@ class MediaControllerHolderTest :
             // Through the code, not the listener: PlaybackException's constructor reads SystemClock,
             // which a plain JVM host test does not have.
             val typed =
-                listOf(
+                [
                     PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
                     PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
                     PlaybackException.ERROR_CODE_DRM_UNSPECIFIED,
-                ).map { code -> playbackErrorFor(code, localizedMessage = "boom") }
+                ].map { code -> playbackErrorFor(code, localizedMessage = "boom") }
 
             typed.map { it::class } shouldBe
-                listOf(
+                [
                     PlaybackError.ConnectionLost::class,
                     PlaybackError.UnsupportedFormat::class,
                     PlaybackError.CouldNotStart::class,
-                )
+                ]
             typed[0].debugInfo shouldBe "ERROR_CODE_IO_NETWORK_CONNECTION_FAILED"
         }
 

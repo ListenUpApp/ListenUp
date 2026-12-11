@@ -45,7 +45,7 @@ class ListeningEventRecorderInterleavingTest :
                         val play = launch { recorder.onPlay(BOOK_ID, 60_000L, SPEED) }
                         withTimeoutOrNull(CHANCE_TO_INTERLEAVE_MS) { spans.written.await() }
                         spans.release.complete(Unit)
-                        listOf(pause, play).forEach { it.join() }
+                        [pause, play].forEach { it.join() }
                     }
 
                     db.tentativeSpanDao().countRows() shouldBe 1
@@ -81,7 +81,7 @@ class ListeningEventRecorderInterleavingTest :
                         val pause: Job = launch { recorder.onPause(BOOK_ID, positionMs = 60_000L) }
                         withTimeoutOrNull(CHANCE_TO_INTERLEAVE_MS) { pause.join() }
                         spans.release.complete(Unit)
-                        listOf(tick, pause).forEach { it.join() }
+                        [tick, pause].forEach { it.join() }
                     }
 
                     db.tentativeSpanDao().get().shouldBeNull()

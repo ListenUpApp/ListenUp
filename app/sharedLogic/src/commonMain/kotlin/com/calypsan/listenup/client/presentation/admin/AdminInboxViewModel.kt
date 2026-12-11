@@ -69,7 +69,7 @@ private sealed interface HeldLoad {
 
 /** What the admin has done on top of the inbox: the selection, and the release in flight and its outcome. */
 private data class InboxOverlay(
-    val selected: Set<String> = emptySet(),
+    val selected: Set<String> = [],
     val isReleasing: Boolean = false,
     val lastReleasedCount: Int? = null,
     val lastUnreleasedCount: Int = 0,
@@ -212,7 +212,7 @@ class AdminInboxViewModel internal constructor(
             .distinctUntilChanged()
             .flatMapLatest { ids ->
                 if (ids.isEmpty()) {
-                    flowOf(HeldBooks(ids, emptyList()))
+                    flowOf(HeldBooks(ids, []))
                 } else {
                     bookDao
                         .observeByIdsWithContributors(ids.map { BookId(it) })
@@ -385,9 +385,9 @@ sealed interface AdminInboxUiState {
      * sync into Room). Also carries selection, the release overlay, and a transient `error`.
      */
     data class Ready(
-        val bookIds: List<String> = emptyList(),
-        val books: List<InboxBookItem> = emptyList(),
-        val selectedBookIds: Set<String> = emptySet(),
+        val bookIds: List<String> = [],
+        val books: List<InboxBookItem> = [],
+        val selectedBookIds: Set<String> = [],
         val isReleasing: Boolean = false,
         val lastReleasedCount: Int? = null,
         /**
@@ -403,7 +403,7 @@ sealed interface AdminInboxUiState {
          * awaiting a decision, it is a thing that went wrong and produced no book at all — so the
          * inbox has content even when nothing is being held for review.
          */
-        val scanIssues: List<ScanIssue> = emptyList(),
+        val scanIssues: List<ScanIssue> = [],
     ) : AdminInboxUiState {
         val hasBooks: Boolean get() = bookIds.isNotEmpty()
         val hasIssues: Boolean get() = scanIssues.isNotEmpty()

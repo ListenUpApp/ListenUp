@@ -614,7 +614,7 @@ class CollectionRepositoryTest :
                     )
 
                 runTest {
-                    repo.findByIds(emptyList()) shouldBe emptyMap()
+                    repo.findByIds([]) shouldBe emptyMap()
 
                     repo.upsert(
                         CollectionSyncPayload(
@@ -648,7 +648,7 @@ class CollectionRepositoryTest :
                     )
                     repo.softDelete("col3")
 
-                    val found = repo.findByIds(listOf("col1", "col2", "col1", "col3", "missing"))
+                    val found = repo.findByIds(["col1", "col2", "col1", "col3", "missing"])
                     found.keys shouldBe setOf("col1", "col2")
                     found.getValue("col1").name shouldBe "One"
                     found.getValue("col2").name shouldBe "Two"
@@ -669,7 +669,7 @@ class CollectionRepositoryTest :
                     CollectionGrantRepository(db = sql, bus = bus, registry = registry, driver = driver)
 
                 runTest {
-                    grantRepo.listActiveGrantsForCollections(emptyList()).shouldBeEmpty()
+                    grantRepo.listActiveGrantsForCollections([]).shouldBeEmpty()
 
                     collectionRepo.upsert(
                         CollectionSyncPayload(
@@ -696,7 +696,7 @@ class CollectionRepositoryTest :
                     grantRepo.upsert(CollectionShareSyncPayload("s3", "col2", "user2", "user1", SharePermission.Read, 0L, 0L))
                     grantRepo.softDeleteGrant("col2", "user2")
 
-                    val active = grantRepo.listActiveGrantsForCollections(listOf("col1", "col2", "col1", "missing"))
+                    val active = grantRepo.listActiveGrantsForCollections(["col1", "col2", "col1", "missing"])
                     active.map { it.id }.toSet() shouldBe setOf("s1", "s2")
                 }
             }

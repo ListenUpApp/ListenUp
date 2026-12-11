@@ -53,7 +53,7 @@ class VolumeGainTest :
 
         test("applySample: never exceeds full scale, however hard it is driven") {
             val absurd = VolumeGain.dbToLinear(60f)
-            for (sample in listOf(0.01f, 0.2f, 0.708f, 0.9f, 1f)) {
+            for (sample in [0.01f, 0.2f, 0.708f, 0.9f, 1f]) {
                 abs(VolumeGain.applySample(sample, absurd)) shouldBeLessThan 1f
                 abs(VolumeGain.applySample(-sample, absurd)) shouldBeLessThan 1f
                 abs(VolumeGain.applySample(sample, absurd)) shouldBeLessThan VolumeGain.CEILING_LINEAR + 1e-6f
@@ -85,7 +85,7 @@ class VolumeGainTest :
                 return sqrt(sumSquares / signal.size)
             }
 
-            val levels = listOf(0f, 3f, 6f, 9f, 12f).map(::rmsAtBoost)
+            val levels = [0f, 3f, 6f, 9f, 12f].map(::rmsAtBoost)
             levels.zipWithNext().forAll { [quieter, louder] ->
                 louder shouldBeGreaterThan quieter
             }
@@ -97,7 +97,7 @@ class VolumeGainTest :
             // The property that actually matters and that the curve really has: raising a sample
             // never lowers its output. Strict increase is impossible near the ceiling — see the
             // plateau note on VolumeGain.applySample.
-            for (db in listOf(0f, 6f, 12f, 24f)) {
+            for (db in [0f, 6f, 12f, 24f]) {
                 val gain = VolumeGain.dbToLinear(db)
                 var previous = -1f
                 for (step in 0..1000) {

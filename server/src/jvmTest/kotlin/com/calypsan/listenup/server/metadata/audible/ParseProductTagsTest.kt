@@ -21,7 +21,7 @@ class ParseProductTagsTest :
             val html =
                 """<a href="/tag/mood/Witty-Audiobooks/adbl_rec_tag_001?ref=a_pd_Dungeo">Witty</a>"""
             val tags = parseProductTags(html)
-            tags shouldBe listOf(ProductTag(type = "mood", name = "Witty"))
+            tags shouldBe [ProductTag(type = "mood", name = "Witty")]
         }
 
         test("dedupes identical type+name anchors that repeat across impressions") {
@@ -30,17 +30,17 @@ class ParseProductTagsTest :
                 <a href="/tag/mood/Scary-Audiobooks/adbl_rec_tag_010?ref=x">Scary</a>
                 <a href="/tag/mood/Scary-Audiobooks/adbl_rec_tag_010?ref=y">Scary</a>
                 """.trimIndent()
-            parseProductTags(html) shouldBe listOf(ProductTag(type = "mood", name = "Scary"))
+            parseProductTags(html) shouldBe [ProductTag(type = "mood", name = "Scary")]
         }
 
         test("decodes &lt; and &gt; entities in tag labels (shared strip helper)") {
             val html =
                 """<a href="/tag/theme/AB-Audiobooks/adbl_rec_tag_020?ref=x">A &lt;B&gt; C</a>"""
-            parseProductTags(html) shouldBe listOf(ProductTag(type = "theme", name = "A <B> C"))
+            parseProductTags(html) shouldBe [ProductTag(type = "theme", name = "A <B> C")]
         }
 
         test("returns empty when the page has no topic-tag anchors") {
-            parseProductTags("<html><body><p>nothing here</p></body></html>") shouldBe emptyList()
+            parseProductTags("<html><body><p>nothing here</p></body></html>") shouldBe []
         }
     })
 

@@ -26,7 +26,7 @@ internal data class ServerConfigDefault(
  * reads the HOCON file.
  */
 internal val SERVER_CONFIG_DEFAULTS: List<ServerConfigDefault> =
-    listOf(
+    [
         ServerConfigDefault("ktor.deployment.port", "8080", "PORT"),
         ServerConfigDefault("app.serverName", "ListenUp", "LISTENUP_SERVER_NAME"),
         ServerConfigDefault("database.jdbcUrl", "", "LISTENUP_DB_URL"),
@@ -71,4 +71,4 @@ internal val SERVER_CONFIG_DEFAULTS: List<ServerConfigDefault> =
         // Where the Hardcover clients send requests. Only a test (pointing a real server at a fake
         // Hardcover) or an operator trying a Hardcover staging instance changes it; no env var.
         ServerConfigDefault("hardcover.apiBaseUrl", HARDCOVER_API_BASE_URL, null),
-    )
+    ]

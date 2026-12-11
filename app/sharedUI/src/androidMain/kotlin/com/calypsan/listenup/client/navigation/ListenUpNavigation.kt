@@ -345,13 +345,13 @@ private fun AuthenticatedNavigation(
                                 backStack = backStack,
                                 sharedTransitionScope = this@SharedTransitionLayout,
                                 entryDecorators =
-                                    listOf(
+                                    [
                                         rememberSaveableStateHolderNavEntryDecorator(),
                                         rememberViewModelStoreNavEntryDecorator(),
-                                    ),
+                                    ],
                                 // From the two-pane width a book opened from a series or contributor sits
                                 // beside it; below that (and for every other stack) the single pane.
-                                sceneStrategies = listOf(rememberListDetailSceneStrategy()),
+                                sceneStrategies = [rememberListDetailSceneStrategy()],
                                 // Only handle back if we're not at root - at size 1 the system's back-to-home
                                 // animation takes over.
                                 onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },

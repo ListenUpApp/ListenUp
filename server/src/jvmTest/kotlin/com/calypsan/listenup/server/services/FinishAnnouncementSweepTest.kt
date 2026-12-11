@@ -34,7 +34,7 @@ class FinishAnnouncementSweepTest :
 
                     fixture.sweep.run() shouldBe 1
 
-                    fixture.liveFinishes() shouldContainExactlyInAnyOrder listOf(kept)
+                    fixture.liveFinishes() shouldContainExactlyInAnyOrder [kept]
                     val tombstone = fixture.row(merged)
                     tombstone.deleted_at.shouldNotBeNull()
                     tombstone.revision.shouldNotBeNull() shouldBeGreaterThan revisionBefore
@@ -53,7 +53,7 @@ class FinishAnnouncementSweepTest :
 
                     fixture.sweep.run() shouldBe 0
 
-                    fixture.liveFinishes() shouldContainExactlyInAnyOrder listOf(first, second)
+                    fixture.liveFinishes() shouldContainExactlyInAnyOrder [first, second]
                 }
             }
         }
@@ -69,7 +69,7 @@ class FinishAnnouncementSweepTest :
 
                     fixture.sweep.run() shouldBe 1
 
-                    fixture.liveFinishes() shouldContainExactlyInAnyOrder listOf(redated)
+                    fixture.liveFinishes() shouldContainExactlyInAnyOrder [redated]
                 }
             }
         }
@@ -90,7 +90,7 @@ class FinishAnnouncementSweepTest :
 
                     fixture.sweep.run() shouldBe 2
 
-                    fixture.liveFinishes() shouldContainExactlyInAnyOrder listOf(first, second, theirs)
+                    fixture.liveFinishes() shouldContainExactlyInAnyOrder [first, second, theirs]
                 }
             }
         }
@@ -103,7 +103,7 @@ class FinishAnnouncementSweepTest :
 
                     fixture.sweep.run() shouldBe 0
 
-                    fixture.liveFinishes() shouldContainExactlyInAnyOrder listOf(seeded)
+                    fixture.liveFinishes() shouldContainExactlyInAnyOrder [seeded]
                 }
             }
         }
@@ -122,7 +122,7 @@ class FinishAnnouncementSweepTest :
 
                     fixture.sweep.run() shouldBe 0
 
-                    fixture.liveFinishes() shouldContainExactlyInAnyOrder listOf(kept)
+                    fixture.liveFinishes() shouldContainExactlyInAnyOrder [kept]
                     fixture.row(kept).revision shouldBe revisionAfterFirst
                 }
             }

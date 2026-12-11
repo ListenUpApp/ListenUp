@@ -19,7 +19,7 @@ class SeriesSequenceTest :
 
         test("isFirstInSeries keeps the starter heuristic it had as a string") {
             val cases =
-                listOf(
+                [
                     // was null / "" / "   " / "Prequel" / "Book 1" — everything unparseable now
                     // arrives as null, and an unknown position still counts as a starter so
                     // discovery includes rather than hides.
@@ -32,7 +32,7 @@ class SeriesSequenceTest :
                     2.5 to false, // was "2.5"
                     10.0 to false, // was "10" — and the string version had to work to keep this
                     11.0 to false, // was "11"
-                )
+                ]
             for ([input, expected] in cases) {
                 withClue("isFirstInSeries(${input ?: "null"}) should be $expected") {
                     isFirstInSeries(input) shouldBe expected
@@ -55,7 +55,7 @@ class SeriesSequenceTest :
         // text field, and what comes back parses to the same number. If this ever stopped holding,
         // opening a book and saving it unchanged would silently move it in its series.
         test("a formatted sequence parses back to the number it came from") {
-            for (value in listOf(0.0, 0.5, 1.0, 1.5, 2.0, 10.0, 42.75)) {
+            for (value in [0.0, 0.5, 1.0, 1.5, 2.0, 10.0, 42.75]) {
                 withClue("round trip for $value") {
                     formatSeriesSequence(value).toDoubleOrNull() shouldBe value
                 }

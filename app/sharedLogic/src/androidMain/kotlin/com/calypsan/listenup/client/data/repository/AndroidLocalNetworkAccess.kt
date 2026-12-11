@@ -91,6 +91,6 @@ private suspend fun resolveAddresses(
             InetAddress.getAllByName(host).mapNotNull { it.hostAddress }
         } catch (e: UnknownHostException) {
             logger.debug(e) { "$host does not resolve; the local-network gate cannot be what blocked it" }
-            emptyList()
+            []
         }
     }

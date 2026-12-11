@@ -163,7 +163,7 @@ internal class HtmlAudioPlayer(
     override val durationMs: StateFlow<Long>
         field = MutableStateFlow(0L)
 
-    private var segments: List<AudioSegment> = emptyList()
+    private var segments: List<AudioSegment> = []
     private var currentIndex: Int = 0
     private var hlsHandle: HlsHandle? = null
 
@@ -482,7 +482,7 @@ internal class HtmlAudioPlayer(
         // because `onPaused` never consults it.
         element.removeAttribute("src")
         element.load()
-        segments = emptyList()
+        segments = []
         currentIndex = 0
         speed = 1.0f
         element.playbackRate = 1.0

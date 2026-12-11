@@ -122,7 +122,7 @@ class DigestParityE2ETest :
                         )
                     val registry = ClientSyncDomainRegistry()
                     val runner = RoomTransactionRunner(db)
-                    val emptyHash = DigestComputer.compute(cursor = Long.MAX_VALUE, rows = emptyList()).hash
+                    val emptyHash = DigestComputer.compute(cursor = Long.MAX_VALUE, rows = []).hash
 
                     for (domain in catalog.mirrored) {
                         val handler = domain.toHandler(runner, registry)
@@ -321,7 +321,7 @@ class DigestParityE2ETest :
                         0,
                     )
                     // Minimal books rows — include all NOT NULL columns.
-                    for (bid in listOf("book-1", "book-2", "book-3")) {
+                    for (bid in ["book-1", "book-2", "book-3"]) {
                         serverDriver.execute(
                             null,
                             "INSERT INTO books(id, library_id, folder_id, title, " +
@@ -331,7 +331,7 @@ class DigestParityE2ETest :
                         )
                     }
                     // Minimal tags rows.
-                    for ([tid, slug] in listOf("tag-a" to "ta", "tag-b" to "tb", "tag-c" to "tc")) {
+                    for ([tid, slug] in ["tag-a" to "ta", "tag-b" to "tb", "tag-c" to "tc"]) {
                         serverDriver.execute(
                             null,
                             "INSERT INTO tags(id, name, slug, revision, created_at, updated_at) " +
@@ -430,7 +430,7 @@ class DigestParityE2ETest :
                         0,
                     )
                     // Collections rows.
-                    for (cid in listOf("col-1", "col-2")) {
+                    for (cid in ["col-1", "col-2"]) {
                         serverDriver.execute(
                             null,
                             "INSERT INTO collections(id, library_id, owner_id, name, revision, created_at, updated_at) " +
@@ -439,7 +439,7 @@ class DigestParityE2ETest :
                         )
                     }
                     // Books rows — include all NOT NULL columns.
-                    for (bid in listOf("book-1", "book-2", "book-3")) {
+                    for (bid in ["book-1", "book-2", "book-3"]) {
                         serverDriver.execute(
                             null,
                             "INSERT INTO books(id, library_id, folder_id, title, " +

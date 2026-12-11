@@ -160,7 +160,7 @@ private fun RegistrationPolicyControl(
     modifier: Modifier = Modifier,
 ) {
     val haptics = LocalHaptics.current
-    val options = listOf(RegistrationPolicy.OPEN, RegistrationPolicy.APPROVAL_QUEUE, RegistrationPolicy.CLOSED)
+    val options = [RegistrationPolicy.OPEN, RegistrationPolicy.APPROVAL_QUEUE, RegistrationPolicy.CLOSED]
     Column(
         modifier = modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),

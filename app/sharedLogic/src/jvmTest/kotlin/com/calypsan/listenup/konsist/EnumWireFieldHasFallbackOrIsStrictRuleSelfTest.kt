@@ -17,7 +17,7 @@ import io.kotest.matchers.shouldBe
 class EnumWireFieldHasFallbackOrIsStrictRuleSelfTest :
     FunSpec({
         val declarations =
-            listOf(
+            [
                 ContractType("InviteStatus", "api.dto.invite.InviteStatus", isEnum = true, isLenient = false),
                 ContractType("ContributorRole", "api.dto.ContributorRole", isEnum = true, isLenient = true),
                 ContractType("BookField", "api.metadata.BookField", isEnum = true, isLenient = false),
@@ -26,14 +26,14 @@ class EnumWireFieldHasFallbackOrIsStrictRuleSelfTest :
                 ContractType("MatchTier", "api.dto.match.MatchTier", isEnum = true, isLenient = false),
                 ContractType("ChapterSource", "api.sync.ChapterSource", isEnum = true, isLenient = false),
                 ContractType("ChapterSource", "domain.embeddedmeta.ChapterSource", isEnum = false, isLenient = false),
-            )
+            ]
 
         fun verdict(
             type: String,
             hasDefault: Boolean = false,
             hasOwnSerializer: Boolean = false,
             packageName: String = "api.dto",
-            imports: List<String> = emptyList(),
+            imports: List<String> = [],
         ) = classify(type, hasDefault, hasOwnSerializer, enumsNamedBy(type, declarations, packageName, imports))
 
         context("a field with nowhere for an unknown literal to land needs a decision") {
@@ -68,7 +68,7 @@ class EnumWireFieldHasFallbackOrIsStrictRuleSelfTest :
         }
 
         context("a type that names no enum is not this rule's business") {
-            listOf("String", "List<String>", "BookFieldValue", "List<BookWithContributorRole>", "InviteStatusEvent?").forEach { type ->
+            ["String", "List<String>", "BookFieldValue", "List<BookWithContributorRole>", "InviteStatusEvent?"].forEach { type ->
                 test(type) { verdict(type) shouldBe Verdict.NOT_AN_ENUM_FIELD }
             }
         }
@@ -79,7 +79,7 @@ class EnumWireFieldHasFallbackOrIsStrictRuleSelfTest :
                 verdict("MatchTier", packageName = "api.dto.match") shouldBe Verdict.NEEDS_DECISION
             }
             test("an import wins over the package") {
-                verdict("MatchTier", packageName = "api.dto.imports", imports = listOf("api.dto.match.MatchTier")) shouldBe
+                verdict("MatchTier", packageName = "api.dto.imports", imports = ["api.dto.match.MatchTier"]) shouldBe
                     Verdict.NEEDS_DECISION
             }
             test("an unresolvable name is strict unless every enum of that name is lenient") {
@@ -87,7 +87,7 @@ class EnumWireFieldHasFallbackOrIsStrictRuleSelfTest :
             }
             test("a name that resolves to a sealed interface is not an enum field") {
                 verdict("ChapterSource", packageName = "domain.embeddedmeta") shouldBe Verdict.NOT_AN_ENUM_FIELD
-                verdict("ChapterSource", imports = listOf("domain.embeddedmeta.ChapterSource")) shouldBe Verdict.NOT_AN_ENUM_FIELD
+                verdict("ChapterSource", imports = ["domain.embeddedmeta.ChapterSource"]) shouldBe Verdict.NOT_AN_ENUM_FIELD
             }
             test("the same name resolving to the enum still is") {
                 verdict("ChapterSource", packageName = "api.sync") shouldBe Verdict.NEEDS_DECISION

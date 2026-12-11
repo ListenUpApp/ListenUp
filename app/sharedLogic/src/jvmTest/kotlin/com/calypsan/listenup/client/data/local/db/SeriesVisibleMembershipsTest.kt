@@ -35,16 +35,16 @@ class SeriesVisibleMembershipsTest :
                     ),
                 )
                 db.bookSeriesDao().insertAll(
-                    listOf("visible", "held", "deleted").map {
+                    ["visible", "held", "deleted"].map {
                         BookSeriesCrossRef(bookId = BookId(it), seriesId = SeriesId("s1"), sequence = 1.0)
                     },
                 )
 
                 db.seriesDao().observeVisibleMemberships().map { rows -> rows.map { it.seriesId to it.bookId } }.test {
-                    awaitItem() shouldContainExactly listOf("s1" to "visible")
+                    awaitItem() shouldContainExactly ["s1" to "visible"]
                     HeldBookFixture.applyReleaseEcho(db, "held")
                     awaitItemMatching { "s1" to "held" in it } shouldContainExactlyInAnyOrder
-                        listOf("s1" to "visible", "s1" to "held")
+                        ["s1" to "visible", "s1" to "held"]
                     cancelAndIgnoreRemainingEvents()
                 }
             }

@@ -66,7 +66,7 @@ fun FullCastSheetFor(
     narrators: List<BookContributor>,
     onContributorClick: (String) -> Unit,
     onDismiss: () -> Unit,
-    everyone: List<BookContributor> = emptyList(),
+    everyone: List<BookContributor> = [],
 ) {
     val contributors =
         when (role) {
@@ -115,7 +115,7 @@ private fun castSections(
     if (byRole) {
         groupContributorsByRole(contributors).map { CastSection(it.roleLabel, it.contributors) }
     } else {
-        listOf(CastSection(heading = null, contributors = contributors))
+        [CastSection(heading = null, contributors = contributors)]
     }
 
 /**

@@ -81,7 +81,7 @@ class BookIdentityStabilityTest :
                     // Re-register under the reused id (revives the folder row) and revive its books.
                     folderRepo.upsert(folderPayload(FolderId(reused.id), libId, rootPath))
                     val revivedIds = repo.idsByFolder(FolderId(reused.id))
-                    revivedIds shouldBe listOf(originalId)
+                    revivedIds shouldBe [originalId]
                     for (id in revivedIds) repo.reviveById(id)
 
                     // The book is live again under its ORIGINAL id — no fresh UUID, no stranded tombstone.
@@ -127,7 +127,7 @@ class BookIdentityStabilityTest :
                     val cascadeFloor = reused!!.deletedAt!!
 
                     val toRevive = repo.idsByFolderDeletedSince(folderId, cascadeFloor)
-                    toRevive shouldBe listOf(live)
+                    toRevive shouldBe [live]
                     repo.reviveByIds(toRevive, cascadeFloor)
 
                     // Only the folder-removal book is back; the earlier zombie stays dead.
@@ -181,7 +181,7 @@ class BookIdentityStabilityTest :
                     // Ingest a book carrying a scanned tag → a live book_tags junction.
                     val id =
                         repo
-                            .resolveOrInsert(libId, folder, analyzedFor("Book A", inode = 1L, tags = listOf("favorite")))
+                            .resolveOrInsert(libId, folder, analyzedFor("Book A", inode = 1L, tags = ["favorite"]))
                             .resolved()
                     bookTagRepo.findAllForBook(id.value) shouldHaveSize 1
 
@@ -192,7 +192,7 @@ class BookIdentityStabilityTest :
                     // Folder re-add revives the book — and must revive its tags too, or the user's tag is
                     // permanently lost (the asymmetric-cascade bug). Floor 0 revives all tombstones (no
                     // earlier manual removal to exclude in this scenario).
-                    repo.reviveByIds(listOf(id), cascadeFloor = 0L)
+                    repo.reviveByIds([id], cascadeFloor = 0L)
                     repo.findById(id)?.deletedAt shouldBe null
                     bookTagRepo.findAllForBook(id.value) shouldHaveSize 1
                 }
@@ -368,7 +368,7 @@ private fun folderPayload(
 private fun analyzedFor(
     rootRelPath: String,
     inode: Long?,
-    tags: List<String> = emptyList(),
+    tags: List<String> = [],
 ): AnalyzedBook {
     val file =
         FileEntry(
@@ -384,12 +384,12 @@ private fun analyzedFor(
         CandidateBook(
             rootRelPath = rootRelPath,
             isFile = false,
-            files = listOf(file),
+            files = [file],
         )
     return AnalyzedBook(
         candidate = candidate,
         title = rootRelPath.substringAfterLast('/'),
-        tracks = listOf(TrackEntry(file = file)),
+        tracks = [TrackEntry(file = file)],
         tags = tags,
     )
 }

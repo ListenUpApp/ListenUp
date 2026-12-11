@@ -21,10 +21,10 @@ class BookDetailGenreTest :
             val book =
                 TestData.bookDetail(
                     genres =
-                        listOf(
+                        [
                             g("Fantasy", "/fiction/fantasy"),
                             g("LitRPG", "/fiction/fantasy/litrpg"),
-                        ),
+                        ],
                 )
 
             book.mostSpecificGenre()?.name shouldBe "LitRPG"
@@ -34,17 +34,17 @@ class BookDetailGenreTest :
             val book =
                 TestData.bookDetail(
                     genres =
-                        listOf(
+                        [
                             g("Fantasy", "/fantasy"),
                             g("Adventure", "/adventure"),
-                        ),
+                        ],
                 )
 
             book.mostSpecificGenre()?.name shouldBe "Fantasy"
         }
 
         test("returns null when there are no genres") {
-            val book = TestData.bookDetail(genres = emptyList())
+            val book = TestData.bookDetail(genres = [])
 
             book.mostSpecificGenre().shouldBeNull()
         }

@@ -21,7 +21,7 @@ class HardcoverCatalogTokenTest :
 
                 catalog.read { token -> HardcoverCall.Ok(token).also { asked += token } }.shouldBeNull()
 
-                asked shouldBe emptyList()
+                asked shouldBe []
                 catalog.isAvailable() shouldBe false
                 catalog.accountName().shouldBeNull()
             }
@@ -61,7 +61,7 @@ class HardcoverCatalogTokenTest :
                     }
 
                 answer shouldBe HardcoverCall.Ok("rating")
-                asked shouldBe listOf(ADMIN_TOKEN, "at-admin")
+                asked shouldBe [ADMIN_TOKEN, "at-admin"]
                 apiTokens.status() shouldBe HardcoverApiTokenStatus.Rejected("simon")
                 catalog.apiToken().shouldBeNull()
                 catalog.accountName() shouldBe "hc-admin"
@@ -77,7 +77,7 @@ class HardcoverCatalogTokenTest :
 
                 catalog.read { token -> HardcoverCall.Ok(token).also { asked += token } }
 
-                asked shouldBe listOf("at-member")
+                asked shouldBe ["at-member"]
             }
         }
 

@@ -39,7 +39,7 @@ data class MetadataLocale(
 
         /** The markets offered in the region-selection UI, in display order. */
         val SUPPORTED: List<MetadataLocale> =
-            listOf("us", "uk", "de", "fr", "au", "ca", "jp", "it", "in", "es").map { MetadataLocale(it) }
+            ["us", "uk", "de", "fr", "au", "ca", "jp", "it", "in", "es"].map { MetadataLocale(it) }
 
         private val DISPLAY_NAMES: Map<String, String> =
             mapOf(

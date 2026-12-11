@@ -31,12 +31,12 @@ class DownloadManifestTest {
                 .toList()
 
         requested shouldContainAll
-            listOf(
+            [
                 Manifest.permission.FOREGROUND_SERVICE_DATA_SYNC,
                 Manifest.permission.RUN_USER_INITIATED_JOBS,
                 Manifest.permission.RECEIVE_BOOT_COMPLETED,
                 Manifest.permission.POST_NOTIFICATIONS,
-            )
+            ]
     }
 
     @Test

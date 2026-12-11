@@ -571,7 +571,7 @@ class BookPersister internal constructor(
             }
             try {
                 tombstoned += ingest.softDeleteByPath(folderId, change.rootRelPath)
-                persistRetries.markSettled(root, listOf(change.rootRelPath))
+                persistRetries.markSettled(root, [change.rootRelPath])
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {

@@ -78,7 +78,7 @@ class ScannerInboxIngestTest :
                     require(outcome is AppResult.Success)
 
                     fx.collectionBookRepo.findBookIdsForCollection(inboxId) shouldContainExactly
-                        listOf(outcome.data.bookId.value)
+                        [outcome.data.bookId.value]
                 }
             }
         }
@@ -114,7 +114,7 @@ class ScannerInboxIngestTest :
 
                     // Still exactly one membership — the update path must not re-add membership.
                     fx.collectionBookRepo.findBookIdsForCollection(inboxId) shouldContainExactly
-                        listOf(first.data.bookId.value)
+                        [first.data.bookId.value]
                 }
             }
         }

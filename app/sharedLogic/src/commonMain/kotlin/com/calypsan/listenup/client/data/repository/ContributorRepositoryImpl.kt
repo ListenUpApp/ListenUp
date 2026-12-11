@@ -207,7 +207,7 @@ internal class ContributorRepositoryImpl(
         val sanitizedQuery = QueryUtils.sanitize(query)
         if (sanitizedQuery.isBlank() || sanitizedQuery.length < MIN_SEARCH_QUERY_LENGTH) {
             return ContributorSearchResponse(
-                contributors = emptyList(),
+                contributors = [],
                 isOfflineResult = false,
                 tookMs = 0,
             )
@@ -233,7 +233,7 @@ internal class ContributorRepositoryImpl(
                         throw e
                     } catch (e: Exception) {
                         logger.warn(e) { "Contributor FTS search failed" }
-                        emptyList()
+                        []
                     }
                 }
 
@@ -278,7 +278,7 @@ private fun ContributorEntity.toDomain(): Contributor =
         website = website,
         birthDate = birthDate,
         deathDate = deathDate,
-        aliases = emptyList(),
+        aliases = [],
         sortName = sortName,
         asin = asin,
         imageFrame = imageFrame?.frame,

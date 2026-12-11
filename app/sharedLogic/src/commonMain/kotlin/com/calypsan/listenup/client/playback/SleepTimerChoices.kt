@@ -7,10 +7,10 @@ package com.calypsan.listenup.client.playback
  */
 object SleepTimerChoices {
     /** The durations, in minutes, in the order every sheet lists them after End of chapter. */
-    val DURATION_MINUTES: List<Int> = listOf(15, 30, 45, 60, 120)
+    val DURATION_MINUTES: List<Int> = [15, 30, 45, 60, 120]
 
     /** What a running duration timer can be extended by, in minutes. */
-    val EXTEND_MINUTES: List<Int> = listOf(5, 10, 15)
+    val EXTEND_MINUTES: List<Int> = [5, 10, 15]
 
     /** The fewest minutes a custom timer takes. */
     const val CUSTOM_MIN_MINUTES: Int = 1
@@ -78,6 +78,6 @@ object SleepTimerChoices {
             } else {
                 (DURATION_MINUTES + current).sorted()
             }
-        return listOf(null) + durations
+        return [null] + durations
     }
 }

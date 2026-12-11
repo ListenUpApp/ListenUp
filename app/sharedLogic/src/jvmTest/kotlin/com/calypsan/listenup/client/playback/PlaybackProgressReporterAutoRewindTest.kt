@@ -140,7 +140,7 @@ class PlaybackProgressReporterAutoRewindTest :
             now += 10 * 60_000L // 10 min away -> short-break rung
             reporter.notePlaybackResumed()
 
-            seeks shouldBe listOf(15_000L, 5_000L)
+            seeks shouldBe [15_000L, 5_000L]
         }
 
         // ── never persisted ───────────────────────────────────────────────────────────────
@@ -154,8 +154,8 @@ class PlaybackProgressReporterAutoRewindTest :
             now += 2 * 86_400_000L
             reporter.notePlaybackResumed()
 
-            tracker.onPlaybackStartedCalls shouldBe emptyList()
-            tracker.onPlaybackPausedCalls shouldBe emptyList()
+            tracker.onPlaybackStartedCalls shouldBe []
+            tracker.onPlaybackPausedCalls shouldBe []
         }
 
         test("a computed rewind with no actuator registered is a silent no-op") {

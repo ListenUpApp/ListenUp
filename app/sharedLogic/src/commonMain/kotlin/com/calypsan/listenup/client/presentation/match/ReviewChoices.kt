@@ -28,7 +28,7 @@ internal data class ReviewChoices(
     internal val removedYours: Map<LabelKind, Set<String>> = emptyMap(),
     internal val deselectedSuggestions: Map<LabelKind, Set<String>> = emptyMap(),
     internal val chapterNamesIncluded: Boolean = true,
-    internal val deselectedChapters: Set<Int> = emptySet(),
+    internal val deselectedChapters: Set<Int> = [],
 ) {
     fun choose(
         field: BookField,
@@ -194,7 +194,7 @@ internal fun ReviewChoices.project(
     val chapterNames = chapterNamesFor(review.chapterNames)
     val chapterCount = (chapterNames as? ChapterNamesUi.Available)?.applyCount ?: 0
     val tickedFields = (changes + fillsGap + youEdited).count { it.isTicked }
-    val labelFields = listOf(genres, moods).count { it.changes }
+    val labelFields = [genres, moods].count { it.changes }
     return ReviewUiState.Ready(
         candidate = candidate,
         summary =

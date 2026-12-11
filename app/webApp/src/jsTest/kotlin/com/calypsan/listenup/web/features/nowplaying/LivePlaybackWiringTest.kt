@@ -109,7 +109,7 @@ class LivePlaybackWiringTest :
                 session.onCloseBook()
 
                 // Filed under the book while it was still the current one: on web only the manager persists a pause.
-                manager.recordedStates shouldBe listOf(BookId(BOOK_ID) to PlaybackState.Paused)
+                manager.recordedStates shouldBe [BookId(BOOK_ID) to PlaybackState.Paused]
                 player.state.value shouldBe PlaybackState.Idle
                 player.isPaused shouldBe true
                 withTimeout(TIMEOUT_MS) { session.state.first { it == PlayerUiState.NothingLoaded } }
@@ -178,7 +178,7 @@ class LivePlaybackWiringTest :
 
             session.close()
             val unrelated = silentSegment(SEGMENT_MS)
-            player.load(listOf(unrelated))
+            player.load([unrelated])
 
             player.awaitState(PlaybackState.Paused)
             URL.revokeObjectURL(pending.url)
@@ -254,8 +254,8 @@ private fun duneDetail(): BookDetail =
         libraryId = LibraryId("library-1"),
         folderId = FolderId("folder-1"),
         title = DUNE,
-        authors = listOf(BookContributor(id = "c1", name = "Frank Herbert")),
-        narrators = emptyList(),
+        authors = [BookContributor(id = "c1", name = "Frank Herbert")],
+        narrators = [],
         duration = SEGMENT_MS,
         coverPath = null,
         addedAt = Timestamp(0L),

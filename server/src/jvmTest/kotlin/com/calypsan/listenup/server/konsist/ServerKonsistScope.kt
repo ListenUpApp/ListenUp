@@ -14,13 +14,13 @@ import java.io.File
  */
 private val serverProductionScopeInstance: KoScope by lazy {
     val root = File(Konsist.projectRootPath)
-    val dirs = listOf("server/src").filter { File(root, it).isDirectory }
+    val dirs = ["server/src"].filter { File(root, it).isDirectory }
     Konsist.scopeFromDirectories(dirs).slice { "test" !in it.sourceSetName.lowercase() }
 }
 
 private val serverAndContractProductionScopeInstance: KoScope by lazy {
     val root = File(Konsist.projectRootPath)
-    val dirs = listOf("server/src", "contract/src").filter { File(root, it).isDirectory }
+    val dirs = ["server/src", "contract/src"].filter { File(root, it).isDirectory }
     Konsist.scopeFromDirectories(dirs).slice { "test" !in it.sourceSetName.lowercase() }
 }
 

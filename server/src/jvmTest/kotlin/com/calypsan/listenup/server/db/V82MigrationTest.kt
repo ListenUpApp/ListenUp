@@ -64,8 +64,8 @@ class V82MigrationTest :
             ds.columns("users") shouldNotContain "can_share"
             ds.columns("admin_user_roster") shouldNotContain "can_share"
             ds.rows("SELECT id, display_name, role, can_edit FROM users ORDER BY id") shouldBe
-                listOf(listOf("u1", "Alice", "MEMBER", 0), listOf("u2", "Bob", "ADMIN", 1))
+                [["u1", "Alice", "MEMBER", 0], ["u2", "Bob", "ADMIN", 1]]
             ds.rows("SELECT id, display_name, can_edit, revision FROM admin_user_roster") shouldBe
-                listOf(listOf("u1", "Alice", 0, 7))
+                [["u1", "Alice", 0, 7]]
         }
     })

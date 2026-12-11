@@ -18,7 +18,7 @@ class PlayerSessionNativeEngineTest :
     FunSpec({
         /** A rig whose engine is a real [NativePlayerEngine] that prepares every book successfully, into [prepared]. */
         fun TestScope.nativeRig(
-            prepared: MutableList<Pair<BookId, PlaybackStart>> = mutableListOf(),
+            prepared: MutableList<Pair<BookId, PlaybackStart>> = [],
         ): Pair<PlayerSessionRig, () -> NativePlayerEngine> {
             var engine: NativePlayerEngine? = null
             val rig =
@@ -76,7 +76,7 @@ class PlayerSessionNativeEngineTest :
                     rig.loaded.phase shouldBe PlayerPhase.Paused
                     rig.session.playPause()
                     runCurrent()
-                    prepared shouldBe listOf(BookId("a") to PlaybackStart.Resume, BookId("a") to PlaybackStart.Resume)
+                    prepared shouldBe [BookId("a") to PlaybackStart.Resume, BookId("a") to PlaybackStart.Resume]
                     rig.loaded.phase shouldBe PlayerPhase.Buffering
                     engine().onPhase(2, EnginePhase.PLAYING)
                     runCurrent()

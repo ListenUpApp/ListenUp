@@ -40,7 +40,7 @@ class TwoTabSessionTest :
                     assertSoftly {
                         probe.failure shouldBe null
                         probe.bothSignedIn shouldBe true
-                        probe.refreshOutcomes shouldBe listOf("ok", "ok", "ok", "ok")
+                        probe.refreshOutcomes shouldBe ["ok", "ok", "ok", "ok"]
                         probe.finalStateOfA shouldBe "Authenticated"
                         probe.finalStateOfB shouldBe "Authenticated"
                         probe.authedCallOnASucceeded shouldBe true

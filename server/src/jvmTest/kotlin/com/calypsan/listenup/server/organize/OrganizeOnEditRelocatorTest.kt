@@ -367,7 +367,7 @@ private fun bookPayload(
         title = title,
         rootRelPath = rootRelPath,
         contributors =
-            listOf(
+            [
                 BookContributorPayload(
                     id = "c1",
                     name = "Brandon Sanderson",
@@ -375,9 +375,9 @@ private fun bookPayload(
                     role = "author",
                     creditedAs = null,
                 ),
-            ),
+            ],
         audioFiles =
-            listOf(
+            [
                 BookAudioFilePayload(
                     id = "af1",
                     index = 0,
@@ -387,5 +387,5 @@ private fun bookPayload(
                     duration = 1_000L,
                     size = 1_000L,
                 ),
-            ),
+            ],
     )

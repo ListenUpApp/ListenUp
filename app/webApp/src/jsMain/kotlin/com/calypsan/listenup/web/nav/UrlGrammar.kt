@@ -47,70 +47,70 @@ private fun List<String>.isAdminShape(): Boolean =
 internal object Routes {
     // Properties with getters, not stored values: `Route` compares by identity, and the router only
     // announces a navigation whose route is a different instance from the current one.
-    val home: Route get() = Route(emptyList())
+    val home: Route get() = Route([])
 
     /** `/playing`: Now Playing, a page at every width (S4). */
-    val playing: Route get() = Route(listOf(PLAYING_KEY))
+    val playing: Route get() = Route([PLAYING_KEY])
 
-    val library: Route get() = Route(listOf(LIBRARY_KEY))
-    val libraryContributors: Route get() = Route(listOf(LIBRARY_KEY, CONTRIBUTORS_KEY))
-    val librarySeries: Route get() = Route(listOf(LIBRARY_KEY, SERIES_KEY))
+    val library: Route get() = Route([LIBRARY_KEY])
+    val libraryContributors: Route get() = Route([LIBRARY_KEY, CONTRIBUTORS_KEY])
+    val librarySeries: Route get() = Route([LIBRARY_KEY, SERIES_KEY])
 
     /** `/discover?section=leaderboard`: Discover with its leaderboard in view on Week (spec §6.4). */
-    val discoverLeaderboard: Route get() = Route(listOf(DISCOVER_KEY), mapOf(SECTION_QUERY_KEY to LEADERBOARD_SECTION))
+    val discoverLeaderboard: Route get() = Route([DISCOVER_KEY], mapOf(SECTION_QUERY_KEY to LEADERBOARD_SECTION))
 
     /** `/library?sort=added-desc`: the Books grid, newest first, for this visit (spec §6.4, plan Q6). */
-    val libraryNewestFirst: Route get() = Route(listOf(LIBRARY_KEY), mapOf(SORT_QUERY_KEY to NEWEST_SORT))
+    val libraryNewestFirst: Route get() = Route([LIBRARY_KEY], mapOf(SORT_QUERY_KEY to NEWEST_SORT))
 
     /** `/library?status=in-progress`: the Books grid filtered to In progress, for this visit (spec §6.4). */
-    val libraryInProgress: Route get() = Route(listOf(LIBRARY_KEY), mapOf(STATUS_QUERY_KEY to IN_PROGRESS_STATUS))
+    val libraryInProgress: Route get() = Route([LIBRARY_KEY], mapOf(STATUS_QUERY_KEY to IN_PROGRESS_STATUS))
 
     /** `/shelves`: the reader's own shelves, reached from Home's See all (spec §3.2 H24). */
-    val shelves: Route get() = Route(listOf(SHELVES_KEY))
+    val shelves: Route get() = Route([SHELVES_KEY])
 
-    val search: Route get() = Route(listOf(SEARCH_KEY))
+    val search: Route get() = Route([SEARCH_KEY])
 
-    val discover: Route get() = Route(listOf(DISCOVER_KEY))
+    val discover: Route get() = Route([DISCOVER_KEY])
 
     /** See all activity: the full community feed (X33). */
-    val discoverActivity: Route get() = Route(listOf(DISCOVER_KEY, ACTIVITY_KEY))
+    val discoverActivity: Route get() = Route([DISCOVER_KEY, ACTIVITY_KEY])
 
-    val settings: Route get() = Route(listOf(SETTINGS_KEY))
-    val settingsCategories: Route get() = Route(listOf(SETTINGS_KEY, CATEGORIES_KEY))
-    val settingsDevices: Route get() = Route(listOf(SETTINGS_KEY, DEVICES_KEY))
-    val settingsHardcover: Route get() = Route(listOf(SETTINGS_KEY, HARDCOVER_KEY))
-    val settingsHardcoverKeptOff: Route get() = Route(listOf(SETTINGS_KEY, HARDCOVER_KEY, KEPT_OFF_KEY))
-    val settingsLicences: Route get() = Route(listOf(SETTINGS_KEY, LICENCES_KEY))
-    val settingsNotifications: Route get() = Route(listOf(SETTINGS_KEY, NOTIFICATIONS_KEY))
+    val settings: Route get() = Route([SETTINGS_KEY])
+    val settingsCategories: Route get() = Route([SETTINGS_KEY, CATEGORIES_KEY])
+    val settingsDevices: Route get() = Route([SETTINGS_KEY, DEVICES_KEY])
+    val settingsHardcover: Route get() = Route([SETTINGS_KEY, HARDCOVER_KEY])
+    val settingsHardcoverKeptOff: Route get() = Route([SETTINGS_KEY, HARDCOVER_KEY, KEPT_OFF_KEY])
+    val settingsLicences: Route get() = Route([SETTINGS_KEY, LICENCES_KEY])
+    val settingsNotifications: Route get() = Route([SETTINGS_KEY, NOTIFICATIONS_KEY])
 
-    val newShelf: Route get() = Route(listOf(SHELF_KEY, NEW_KEY))
+    val newShelf: Route get() = Route([SHELF_KEY, NEW_KEY])
 
-    fun genre(id: String): Route = Route(listOf(GENRE_KEY, id))
+    fun genre(id: String): Route = Route([GENRE_KEY, id])
 
-    fun mood(id: String): Route = Route(listOf(MOOD_KEY, id))
+    fun mood(id: String): Route = Route([MOOD_KEY, id])
 
-    fun tag(id: String): Route = Route(listOf(TAG_KEY, id))
+    fun tag(id: String): Route = Route([TAG_KEY, id])
 
-    fun profile(id: String): Route = Route(listOf(PROFILE_KEY, id))
+    fun profile(id: String): Route = Route([PROFILE_KEY, id])
 
-    fun profileEdit(id: String): Route = Route(listOf(PROFILE_KEY, id, EDIT_KEY))
+    fun profileEdit(id: String): Route = Route([PROFILE_KEY, id, EDIT_KEY])
 
-    fun series(id: String): Route = Route(listOf(SERIES_KEY, id))
+    fun series(id: String): Route = Route([SERIES_KEY, id])
 
-    fun seriesEdit(id: String): Route = Route(listOf(SERIES_KEY, id, EDIT_KEY))
+    fun seriesEdit(id: String): Route = Route([SERIES_KEY, id, EDIT_KEY])
 
-    fun shelf(id: String): Route = Route(listOf(SHELF_KEY, id))
+    fun shelf(id: String): Route = Route([SHELF_KEY, id])
 
-    fun shelfEdit(id: String): Route = Route(listOf(SHELF_KEY, id, EDIT_KEY))
+    fun shelfEdit(id: String): Route = Route([SHELF_KEY, id, EDIT_KEY])
 
     /** `/search?q=…`: the search page seeded with [query]. */
-    fun searchFor(query: String): Route = Route(listOf(SEARCH_KEY), mapOf(SEARCH_QUERY_KEY to query))
+    fun searchFor(query: String): Route = Route([SEARCH_KEY], mapOf(SEARCH_QUERY_KEY to query))
 
     /** `/search/{type}`: the single-type page, carrying [query] (the URL's own parameters). */
     fun searchType(
         slug: String,
         query: Map<String, String>,
-    ): Route = Route(listOf(SEARCH_KEY, slug), query)
+    ): Route = Route([SEARCH_KEY, slug], query)
 
     /**
      * `/books/edit?ids=…`: the bulk editor over [bookIds]; above [MAX_IDS_IN_URL] books, `?held=…` naming the
@@ -126,7 +126,7 @@ internal object Routes {
             } else {
                 mapOf(IDS_QUERY_KEY to bookIds.joinToString(","))
             }
-        return Route(listOf(BOOKS_KEY, EDIT_KEY), query)
+        return Route([BOOKS_KEY, EDIT_KEY], query)
     }
 
     /** `/book/{id}` and the pages under it. */
@@ -135,57 +135,57 @@ internal object Routes {
         fun detail(
             id: String,
             section: String? = null,
-        ): Route = Route(listOf(BOOK_KEY, id), section?.let { mapOf(SECTION_QUERY_KEY to it) }.orEmpty())
+        ): Route = Route([BOOK_KEY, id], section?.let { mapOf(SECTION_QUERY_KEY to it) }.orEmpty())
 
-        fun chapters(id: String): Route = Route(listOf(BOOK_KEY, id, CHAPTERS_KEY))
+        fun chapters(id: String): Route = Route([BOOK_KEY, id, CHAPTERS_KEY])
 
         /** `/book/{id}/map`: the chapter map, its selection inspector and the full chapter table. */
-        fun chapterMap(id: String): Route = Route(listOf(BOOK_KEY, id, CHAPTER_MAP_KEY))
+        fun chapterMap(id: String): Route = Route([BOOK_KEY, id, CHAPTER_MAP_KEY])
 
         /** `/book/{id}/files`: the audio files, their specs and the book's documents. */
-        fun files(id: String): Route = Route(listOf(BOOK_KEY, id, FILES_KEY))
+        fun files(id: String): Route = Route([BOOK_KEY, id, FILES_KEY])
 
-        fun edit(id: String): Route = Route(listOf(BOOK_KEY, id, EDIT_KEY))
+        fun edit(id: String): Route = Route([BOOK_KEY, id, EDIT_KEY])
 
-        fun hardcover(id: String): Route = Route(listOf(BOOK_KEY, id, HARDCOVER_KEY))
+        fun hardcover(id: String): Route = Route([BOOK_KEY, id, HARDCOVER_KEY])
 
-        fun match(id: String): Route = Route(listOf(BOOK_KEY, id, MATCH_KEY))
+        fun match(id: String): Route = Route([BOOK_KEY, id, MATCH_KEY])
 
-        fun readers(id: String): Route = Route(listOf(BOOK_KEY, id, READERS_KEY))
+        fun readers(id: String): Route = Route([BOOK_KEY, id, READERS_KEY])
     }
 
     /** `/contributor/{id}` and the pages under it. */
     object Contributor {
-        fun detail(id: String): Route = Route(listOf(CONTRIBUTOR_KEY, id))
+        fun detail(id: String): Route = Route([CONTRIBUTOR_KEY, id])
 
-        fun edit(id: String): Route = Route(listOf(CONTRIBUTOR_KEY, id, EDIT_KEY))
+        fun edit(id: String): Route = Route([CONTRIBUTOR_KEY, id, EDIT_KEY])
 
-        fun match(id: String): Route = Route(listOf(CONTRIBUTOR_KEY, id, MATCH_KEY))
+        fun match(id: String): Route = Route([CONTRIBUTOR_KEY, id, MATCH_KEY])
     }
 
     /** `/admin` and the pages under it. */
     object Admin {
-        val root: Route get() = Route(listOf(ADMIN_KEY))
-        val backups: Route get() = Route(listOf(ADMIN_KEY, BACKUPS_KEY))
-        val categories: Route get() = Route(listOf(ADMIN_KEY, CATEGORIES_KEY))
-        val collections: Route get() = Route(listOf(ADMIN_KEY, COLLECTIONS_KEY))
-        val imports: Route get() = Route(listOf(ADMIN_KEY, IMPORTS_KEY))
-        val newImport: Route get() = Route(listOf(ADMIN_KEY, IMPORTS_KEY, NEW_KEY))
-        val inbox: Route get() = Route(listOf(ADMIN_KEY, INBOX_KEY))
-        val invite: Route get() = Route(listOf(ADMIN_KEY, INVITE_KEY))
-        val library: Route get() = Route(listOf(ADMIN_KEY, LIBRARY_KEY))
-        val organize: Route get() = Route(listOf(ADMIN_KEY, ORGANIZE_KEY))
-        val serverSettings: Route get() = Route(listOf(ADMIN_KEY, SETTINGS_KEY))
-        val upload: Route get() = Route(listOf(ADMIN_KEY, UPLOAD_KEY))
+        val root: Route get() = Route([ADMIN_KEY])
+        val backups: Route get() = Route([ADMIN_KEY, BACKUPS_KEY])
+        val categories: Route get() = Route([ADMIN_KEY, CATEGORIES_KEY])
+        val collections: Route get() = Route([ADMIN_KEY, COLLECTIONS_KEY])
+        val imports: Route get() = Route([ADMIN_KEY, IMPORTS_KEY])
+        val newImport: Route get() = Route([ADMIN_KEY, IMPORTS_KEY, NEW_KEY])
+        val inbox: Route get() = Route([ADMIN_KEY, INBOX_KEY])
+        val invite: Route get() = Route([ADMIN_KEY, INVITE_KEY])
+        val library: Route get() = Route([ADMIN_KEY, LIBRARY_KEY])
+        val organize: Route get() = Route([ADMIN_KEY, ORGANIZE_KEY])
+        val serverSettings: Route get() = Route([ADMIN_KEY, SETTINGS_KEY])
+        val upload: Route get() = Route([ADMIN_KEY, UPLOAD_KEY])
 
         /** Admin opened on the pending-requests section (`?section=pending`). */
-        val pending: Route get() = Route(listOf(ADMIN_KEY), mapOf(SECTION_QUERY_KEY to PENDING_SECTION))
+        val pending: Route get() = Route([ADMIN_KEY], mapOf(SECTION_QUERY_KEY to PENDING_SECTION))
 
-        fun backup(id: String): Route = Route(listOf(ADMIN_KEY, BACKUPS_KEY, id))
+        fun backup(id: String): Route = Route([ADMIN_KEY, BACKUPS_KEY, id])
 
-        fun collection(id: String): Route = Route(listOf(ADMIN_KEY, COLLECTIONS_KEY, id))
+        fun collection(id: String): Route = Route([ADMIN_KEY, COLLECTIONS_KEY, id])
 
-        fun user(id: String): Route = Route(listOf(ADMIN_KEY, USER_KEY, id))
+        fun user(id: String): Route = Route([ADMIN_KEY, USER_KEY, id])
     }
 }
 
@@ -222,7 +222,7 @@ private val ROUTE_SHAPES: Map<String, (List<String>) -> Boolean> =
  * or a new tab, because a URL carrying thousands of ids is longer than the server will read.
  */
 internal fun Route.bulkEditIds(): List<String> {
-    if (!isBulkEdit()) return emptyList()
+    if (!isBulkEdit()) return []
     val held = query[HELD_QUERY_KEY]
     if (held != null) return SelectionToken.read(held).orEmpty()
     return query[IDS_QUERY_KEY]

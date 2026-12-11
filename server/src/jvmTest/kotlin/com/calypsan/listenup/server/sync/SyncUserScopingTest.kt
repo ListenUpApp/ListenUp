@@ -41,11 +41,11 @@ class SyncUserScopingTest :
                 val u1Page =
                     syncService("u1").pullDomain("user_scoped_fixtures", since = 0, limit = 100).shouldSucceed()
                 u1Page.rows(UserScopedPayload.serializer()).map { it.id } shouldContainExactlyInAnyOrder
-                    listOf("a", "b")
+                    ["a", "b"]
 
                 val u2Page =
                     syncService("u2").pullDomain("user_scoped_fixtures", since = 0, limit = 100).shouldSucceed()
-                u2Page.rows(UserScopedPayload.serializer()).map { it.id } shouldContainExactlyInAnyOrder listOf("c")
+                u2Page.rows(UserScopedPayload.serializer()).map { it.id } shouldContainExactlyInAnyOrder ["c"]
             }
         }
 
@@ -74,7 +74,7 @@ class SyncUserScopingTest :
 
                 // Catch-up: both users see every global row.
                 val u1Tags = syncService("u1").pullDomain("tags", since = 0, limit = 100).shouldSucceed()
-                u1Tags.rows(Tag.serializer()).map { it.id } shouldContainExactlyInAnyOrder listOf("a", "b")
+                u1Tags.rows(Tag.serializer()).map { it.id } shouldContainExactlyInAnyOrder ["a", "b"]
                 val u2Tags = syncService("u2").pullDomain("tags", since = 0, limit = 100).shouldSucceed()
                 u2Tags.rows(Tag.serializer()) shouldHaveSize 2
 

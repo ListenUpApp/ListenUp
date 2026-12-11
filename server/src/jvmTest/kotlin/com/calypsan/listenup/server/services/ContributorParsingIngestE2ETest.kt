@@ -57,7 +57,7 @@ class ContributorParsingIngestE2ETest :
                         genreRepository = GenreRepository(sql, bus, registry),
                     )
                 runTest {
-                    val analyzed = analyzedWith(authors = listOf("Stephen King; Joe Hill - Introduction"))
+                    val analyzed = analyzedWith(authors = ["Stephen King; Joe Hill - Introduction"])
 
                     val result =
                         bookRepo.upsertFromAnalyzed(
@@ -106,7 +106,7 @@ class ContributorParsingIngestE2ETest :
                         LibraryId("test-library"),
                         FolderId("test-folder"),
                         analyzedWith(
-                            authors = listOf("Brandon Sanderson"),
+                            authors = ["Brandon Sanderson"],
                             rootRelPath = "Sanderson/Way of Kings",
                         ),
                     )
@@ -117,7 +117,7 @@ class ContributorParsingIngestE2ETest :
                         LibraryId("test-library"),
                         FolderId("test-folder"),
                         analyzedWith(
-                            authors = listOf("Sanderson, Brandon"),
+                            authors = ["Sanderson, Brandon"],
                             rootRelPath = "Sanderson/Words of Radiance",
                         ),
                     )
@@ -159,7 +159,7 @@ class ContributorParsingIngestE2ETest :
                     // embedded authorsSort tag, so resolveOrCreate returns the same id for both.
                     val analyzed =
                         analyzedWith(
-                            authors = listOf("Brandon Sanderson", "B. Sanderson"),
+                            authors = ["Brandon Sanderson", "B. Sanderson"],
                             authorsSort = "Sanderson, Brandon; Sanderson, Brandon",
                             rootRelPath = "Sanderson/Dup Contributors",
                         )
@@ -213,7 +213,7 @@ class ContributorParsingIngestE2ETest :
                         LibraryId("test-library"),
                         FolderId("test-folder"),
                         analyzedWith(
-                            authors = listOf("Brandon Sanderson"),
+                            authors = ["Brandon Sanderson"],
                             rootRelPath = "Sanderson/Mistborn",
                         ),
                     )
@@ -225,7 +225,7 @@ class ContributorParsingIngestE2ETest :
                         LibraryId("test-library"),
                         FolderId("test-folder"),
                         analyzedWith(
-                            authors = listOf("B. Sanderson"),
+                            authors = ["B. Sanderson"],
                             authorsSort = "Sanderson, Brandon",
                             rootRelPath = "Sanderson/Elantris",
                         ),
@@ -266,11 +266,11 @@ private fun analyzedWith(
             CandidateBook(
                 rootRelPath = rootRelPath,
                 isFile = false,
-                files = listOf(file),
+                files = [file],
             ),
         title = rootRelPath.substringAfterLast('/'),
         authors = authors,
-        tracks = listOf(TrackEntry(file = file)),
+        tracks = [TrackEntry(file = file)],
         embedded =
             authorsSort?.let { sort ->
                 EmbeddedAudioMetadata(
@@ -280,10 +280,10 @@ private fun analyzedWith(
                         AudioTags(
                             title = null,
                             subtitle = null,
-                            authors = emptyList(),
-                            narrators = emptyList(),
-                            series = emptyList(),
-                            genres = emptyList(),
+                            authors = [],
+                            narrators = [],
+                            series = [],
+                            genres = [],
                             description = null,
                             publisher = null,
                             publishedYear = null,
@@ -296,7 +296,7 @@ private fun analyzedWith(
                             titleSort = null,
                             authorsSort = sort,
                         ),
-                    chapters = emptyList(),
+                    chapters = [],
                     chaptersSource = ChapterSource.None,
                     artwork = null,
                 )

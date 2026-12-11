@@ -17,7 +17,7 @@ class MutatingRpcsAreGatedRuleSelfTest :
                     "server/src/jvmTest/kotlin/com/calypsan/listenup/server/konsist/fixtures/RogueCatalogueServiceImplFixture.kt",
                 )
             MutatingRpcsAreGatedRule.findOffenders(scope).map { it.substringBefore(" @") } shouldContainExactlyInAnyOrder
-                listOf(
+                [
                     "RogueCatalogueServiceImpl.deleteThing",
                     "RogueCatalogueServiceImpl.clearThing",
                     "RogueCatalogueServiceImpl.mergeThings",
@@ -25,6 +25,6 @@ class MutatingRpcsAreGatedRuleSelfTest :
                     "RogueCatalogueServiceImpl.getOrCreateThing",
                     "RogueCatalogueServiceImpl.findAndAnnounceThing",
                     "RogueCatalogueServiceImpl.archiveThing",
-                )
+                ]
         }
     })

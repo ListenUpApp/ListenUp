@@ -33,7 +33,7 @@ class HtmlAudioPlayerLifecycleTest :
             val first = silentSegment(FIRST_SEGMENT_MS, offsetMs = 0)
             val second = silentSegment(SECOND_SEGMENT_MS, offsetMs = FIRST_SEGMENT_MS)
             val player = HtmlAudioPlayer()
-            player.load(listOf(first, second))
+            player.load([first, second])
 
             player.play()
             player.awaitState(PlaybackState.Ended)
@@ -56,7 +56,7 @@ class HtmlAudioPlayerLifecycleTest :
             val segment = silentSegment(SINGLE_SEGMENT_MS)
             val player = HtmlAudioPlayer()
 
-            player.load(listOf(segment))
+            player.load([segment])
 
             // `attach` publishes Buffering optimistically. Nothing sends a `pause` to an element
             // that was never playing, so before `canplay` was subscribed this sat on Buffering for
@@ -70,7 +70,7 @@ class HtmlAudioPlayerLifecycleTest :
         test("release zeroes everything a UI might still be observing") {
             val segment = silentSegment(SINGLE_SEGMENT_MS)
             val player = HtmlAudioPlayer()
-            player.load(listOf(segment))
+            player.load([segment])
             player.seekTo(SEEK_MS)
             player.awaitState(PlaybackState.Paused)
 

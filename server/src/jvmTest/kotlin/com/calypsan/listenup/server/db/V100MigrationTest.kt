@@ -40,6 +40,6 @@ class V100MigrationTest :
 
             ds.rows(
                 "SELECT book_id, typeof(finished_at), typeof(finished_card_dismissed_at) FROM playback_positions",
-            ) shouldBe listOf(listOf("b1", "integer", "null"))
+            ) shouldBe [["b1", "integer", "null"]]
         }
     })

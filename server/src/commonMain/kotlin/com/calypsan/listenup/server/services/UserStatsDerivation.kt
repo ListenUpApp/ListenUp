@@ -119,7 +119,7 @@ suspend fun deriveUserStats(
     //    show this one (pinned by UserStatsDerivationStreakDivergenceTest).
     val streakDays =
         listeningDays +
-            streakDayInstantsMs(sql, userId, listeningEndedAtMs = emptyList()).map { localDayOf(it, userTz) }
+            streakDayInstantsMs(sql, userId, listeningEndedAtMs = []).map { localDayOf(it, userTz) }
 
     // 6. Current + longest streak via the shared reducer, resolved as-of-today in the home timezone.
     val today = now.toLocalDateTime(userTz).date

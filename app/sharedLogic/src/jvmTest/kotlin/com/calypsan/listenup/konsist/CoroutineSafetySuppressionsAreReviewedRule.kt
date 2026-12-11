@@ -83,6 +83,6 @@ class CoroutineSafetySuppressionsAreReviewedRule :
                     .map { [path, allowed] -> "$path is reviewed for $allowed but has ${actual[path] ?: 0}" }
 
             val problems = unreviewedOrOver + deadEntries
-            problems shouldBe emptyList()
+            problems shouldBe []
         }
     })

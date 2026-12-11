@@ -91,7 +91,7 @@ fun AdminScreen(
     onHoldNewBooksForReviewChange: (Boolean) -> Unit = {},
     pushNotificationsEnabled: Boolean = true,
     onPushNotificationsEnabledChange: (Boolean) -> Unit = {},
-    ratingSources: List<RatingSourceStatus> = emptyList(),
+    ratingSources: List<RatingSourceStatus> = [],
     onRatingSourceEnabledChange: (ExternalRatingSource, Boolean) -> Unit = { _, _ -> },
     metadataRegion: String = MetadataLocale.DEFAULT.region,
     onMetadataRegionChange: (String) -> Unit = {},

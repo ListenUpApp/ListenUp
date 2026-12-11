@@ -56,7 +56,7 @@ class PlayerSettingsRowTest {
         composeRule.onNodeWithText("1.25×").performClick()
         composeRule.onNodeWithContentDescription("Sleep timer").performClick()
         composeRule.onNodeWithContentDescription("Chapters").performClick()
-        opened shouldBe listOf("speed", "sleep", "chapters")
+        opened shouldBe ["speed", "sleep", "chapters"]
     }
 
     @Test

@@ -36,7 +36,7 @@ class BooksContentArrivingTest {
 
     @Test
     fun `an empty grid while arriving says it is arriving, with placeholders, never empty`() {
-        render(books = emptyList(), strip = LibraryStatusStrip.Arriving(booksSoFar = 0))
+        render(books = [], strip = LibraryStatusStrip.Arriving(booksSoFar = 0))
 
         composeRule.onNodeWithText("Building your library", useUnmergedTree = true).assertExists()
         composeRule.onAllNodesWithContentDescription(PLACEHOLDER).fetchSemanticsNodes().size shouldBe 1
@@ -45,7 +45,7 @@ class BooksContentArrivingTest {
 
     @Test
     fun `a settled empty library still says it is empty`() {
-        render(books = emptyList(), strip = LibraryStatusStrip.Hidden)
+        render(books = [], strip = LibraryStatusStrip.Hidden)
 
         composeRule.onNodeWithText("No audiobooks yet").assertExists()
         composeRule.onAllNodesWithTag(PLACEHOLDER_TAG, useUnmergedTree = true).fetchSemanticsNodes().size shouldBe 0
@@ -53,7 +53,7 @@ class BooksContentArrivingTest {
 
     @Test
     fun `books while arriving are followed by four placeholders, one named for TalkBack`() {
-        render(books = listOf(book("b1", "Babel"), book("b2", "Circe")), strip = LibraryStatusStrip.Arriving(booksSoFar = 2))
+        render(books = [book("b1", "Babel"), book("b2", "Circe")], strip = LibraryStatusStrip.Arriving(booksSoFar = 2))
 
         composeRule.onNodeWithText("Babel").assertExists()
         composeRule.onNodeWithText("Building your library", useUnmergedTree = true).assertExists()
@@ -63,7 +63,7 @@ class BooksContentArrivingTest {
 
     @Test
     fun `a settled grid has no placeholders`() {
-        render(books = listOf(book("b1", "Babel")), strip = LibraryStatusStrip.Hidden)
+        render(books = [book("b1", "Babel")], strip = LibraryStatusStrip.Hidden)
 
         composeRule.onNodeWithText("Babel").assertExists()
         composeRule.onAllNodesWithTag(PLACEHOLDER_TAG, useUnmergedTree = true).fetchSemanticsNodes().size shouldBe 0
@@ -101,8 +101,8 @@ class BooksContentArrivingTest {
         libraryId = LibraryId("lib"),
         folderId = FolderId("folder"),
         title = title,
-        authors = emptyList(),
-        narrators = emptyList(),
+        authors = [],
+        narrators = [],
         duration = 3_600_000L,
         // A local path keeps BookCoverImage off the Koin-backed async fallback.
         coverPath = "/tmp/cover-$id.webp",

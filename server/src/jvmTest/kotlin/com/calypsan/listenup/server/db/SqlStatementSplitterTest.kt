@@ -10,7 +10,7 @@ class SqlStatementSplitterTest :
 
         test("splits two simple statements and drops the terminating semicolons") {
             val out = SqlStatementSplitter.split("CREATE TABLE a (x INT);\nCREATE TABLE b (y INT);")
-            out shouldBe listOf("CREATE TABLE a (x INT)", "CREATE TABLE b (y INT)")
+            out shouldBe ["CREATE TABLE a (x INT)", "CREATE TABLE b (y INT)"]
         }
 
         test("a semicolon inside a string literal is not a terminator") {
@@ -54,6 +54,6 @@ class SqlStatementSplitterTest :
 
         test("a final statement with no trailing semicolon is still emitted") {
             val out = SqlStatementSplitter.split("CREATE TABLE z (w INT)")
-            out shouldBe listOf("CREATE TABLE z (w INT)")
+            out shouldBe ["CREATE TABLE z (w INT)"]
         }
     })

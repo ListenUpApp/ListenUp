@@ -95,6 +95,6 @@ class ChapterEditorContentLockTest {
 
         composeRule.onNodeWithContentDescription("Unlock chapter").performClick()
 
-        assertEquals(listOf("c1"), toggled)
+        assertEquals(["c1"], toggled)
     }
 }

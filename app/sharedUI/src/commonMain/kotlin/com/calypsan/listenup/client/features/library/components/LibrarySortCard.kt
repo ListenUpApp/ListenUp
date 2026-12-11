@@ -309,7 +309,7 @@ private fun SortMenu(
 
         // Both directions as a choice, each named for this category ("A–Z" / "Z–A", "Shortest" /
         // "Longest"); picking the current one does nothing. The menu stays open so the effect shows.
-        listOf(SortDirection.ASCENDING, SortDirection.DESCENDING).forEach { direction ->
+        [SortDirection.ASCENDING, SortDirection.DESCENDING].forEach { direction ->
             CheckableMenuItem(
                 label = state.category.catalogDirectionLabel(direction),
                 checked = direction == state.direction,

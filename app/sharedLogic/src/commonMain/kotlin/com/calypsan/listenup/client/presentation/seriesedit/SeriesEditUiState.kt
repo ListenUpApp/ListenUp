@@ -90,7 +90,7 @@ data class SeriesEditForm(
     /** The parent series' name, for display. */
     val parentName: String? = null,
     /** This series' sub-series, in sibling order, each with the book count of its own subtree. */
-    val childSeries: List<SeriesCandidate> = emptyList(),
+    val childSeries: List<SeriesCandidate> = [],
     /** Whether the parent picker is open — candidates are computed only while true. */
     val parentPickerVisible: Boolean = false,
     /** The parent picker's search text. */

@@ -66,7 +66,7 @@ internal fun collectionBooksDomain(database: ListenUpDatabase): MirroredDomain<C
             OutboxKeying(
                 keysOf = { setOf(junctionOutboxKey(it.collectionId, it.bookId)) },
                 // Correct but coarse: re-pulls the whole collection's membership per wave, costly on a large one.
-                refetchFor = { key -> TargetedFetch.ByCollectionIds(listOf(junctionOutboxParent(key))) },
+                refetchFor = { key -> TargetedFetch.ByCollectionIds([junctionOutboxParent(key)]) },
             ),
     )
 }

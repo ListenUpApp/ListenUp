@@ -11,11 +11,11 @@ import kotlinx.serialization.json.jsonPrimitive
 class NotificationEventContractTest :
     FunSpec({
         val cases: List<NotificationEvent> =
-            listOf(
+            [
                 NotificationEvent.CampfireInvite(campfireId = "cf-1", bookId = "b-1", inviterUserId = "u-1"),
                 NotificationEvent.RegistrationDecision(userId = "u-7", approved = true),
                 NotificationEvent.RegistrationApproval(userId = "u-9"),
-            )
+            ]
 
         test("the fixture list covers every registered type") {
             cases.map { it.wireType }.toSet() shouldBe NotificationTypes.all.keys
@@ -35,7 +35,7 @@ class NotificationEventContractTest :
                     .encodeToJsonElement(NotificationEvent.serializer(), event)
                     .jsonObject["type"]!!
                     .jsonPrimitive.content
-            } shouldContainExactlyInAnyOrder listOf("campfire_invite", "registration_decision", "registration_approval")
+            } shouldContainExactlyInAnyOrder ["campfire_invite", "registration_decision", "registration_approval"]
         }
 
         test("only the case's own fields and the discriminator cross the wire") {

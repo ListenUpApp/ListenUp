@@ -53,7 +53,7 @@ class BookModuleVerifyTest :
         test("bookModule wires up against its declared external dependencies") {
             bookModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         BookDao::class,
                         ChapterDao::class,
                         AudioFileDao::class,
@@ -72,7 +72,7 @@ class BookModuleVerifyTest :
                         ImageStagingRepository::class,
                         PendingImageUploads::class,
                         SyncDomainHandler::class,
-                    ) + RPC_CHANNEL_INLINE_ARGUMENTS,
+                    ] + RPC_CHANNEL_INLINE_ARGUMENTS,
             )
         }
     })

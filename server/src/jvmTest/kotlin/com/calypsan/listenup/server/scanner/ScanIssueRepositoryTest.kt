@@ -89,9 +89,9 @@ class ScanIssueRepositoryTest :
                     // Scan one: the folder fails. The scanner reports an absolute path.
                     repo.reconcile(
                         libraryId = LIBRARY,
-                        folderRoots = listOf(ROOT),
-                        importedRelPaths = emptyList(),
-                        errors = listOf(failure("Author/Fixable Book")),
+                        folderRoots = [ROOT],
+                        importedRelPaths = [],
+                        errors = [failure("Author/Fixable Book")],
                     )
                     withClue("the failure must be recorded, and under a path the user recognises") {
                         repo.listOpen(LIBRARY).single().rootRelPath shouldBe "Author/Fixable Book"
@@ -101,9 +101,9 @@ class ScanIssueRepositoryTest :
                     // the imported book by its LIBRARY-RELATIVE path.
                     repo.reconcile(
                         libraryId = LIBRARY,
-                        folderRoots = listOf(ROOT),
-                        importedRelPaths = listOf("Author/Fixable Book"),
-                        errors = emptyList(),
+                        folderRoots = [ROOT],
+                        importedRelPaths = ["Author/Fixable Book"],
+                        errors = [],
                     )
 
                     withClue("a notice list that keeps showing fixed problems trains you to ignore it") {
@@ -121,12 +121,12 @@ class ScanIssueRepositoryTest :
 
                     repo.reconcile(
                         libraryId = LIBRARY,
-                        folderRoots = listOf(ROOT),
-                        importedRelPaths = listOf("Author/Now Fine"),
-                        errors = listOf(failure("Author/Now Broken")),
+                        folderRoots = [ROOT],
+                        importedRelPaths = ["Author/Now Fine"],
+                        errors = [failure("Author/Now Broken")],
                     )
 
-                    repo.listOpen(LIBRARY).map { it.rootRelPath } shouldBe listOf("Author/Now Broken")
+                    repo.listOpen(LIBRARY).map { it.rootRelPath } shouldBe ["Author/Now Broken"]
                 }
             }
         }
@@ -185,9 +185,9 @@ class ScanIssueRepositoryTest :
 
                     repo.reconcile(
                         libraryId = LIBRARY,
-                        folderRoots = listOf(ROOT),
-                        importedRelPaths = emptyList(),
-                        errors = listOf(ScanError.FileUnreadable(path = "/somewhere/else/Book")),
+                        folderRoots = [ROOT],
+                        importedRelPaths = [],
+                        errors = [ScanError.FileUnreadable(path = "/somewhere/else/Book")],
                     )
 
                     withClue("an ugly path beats a lost failure") {
@@ -204,9 +204,9 @@ class ScanIssueRepositoryTest :
 
                     repo.reconcile(
                         libraryId = LIBRARY,
-                        folderRoots = listOf(ROOT),
-                        importedRelPaths = emptyList(),
-                        errors = listOf(ScanError.LibraryPathNotFound(path = ROOT)),
+                        folderRoots = [ROOT],
+                        importedRelPaths = [],
+                        errors = [ScanError.LibraryPathNotFound(path = ROOT)],
                     )
 
                     withClue("an unreachable library is a server problem, not one broken book") {

@@ -80,10 +80,10 @@ class BookDetailViewModelLastMatchTest :
                 appliedBy = "me",
                 revision = 7L,
                 changes =
-                    listOf(
+                    [
                         AppliedChange.Cover(hardcover),
                         AppliedChange.ChapterNames(count = 16, source = hardcover),
-                    ),
+                    ],
             )
 
         class Fixture {
@@ -98,12 +98,12 @@ class BookDetailViewModelLastMatchTest :
                 val bookRepository: BookRepository =
                     mock {
                         every { observeBookDetail("book-1") } returns flowOf(TestData.bookDetail(id = "book-1"))
-                        every { observeChapters("book-1") } returns flowOf(emptyList())
+                        every { observeChapters("book-1") } returns flowOf([])
                         every { observeMatchRecord(any()) } returns books.observeMatchRecord("book-1")
                     }
                 return BookDetailViewModel(
                     bookRepository = bookRepository,
-                    tagRepository = mock<TagRepository> { every { observeAll() } returns flowOf(emptyList()) },
+                    tagRepository = mock<TagRepository> { every { observeAll() } returns flowOf([]) },
                     playbackPositionRepository =
                         mock<PlaybackPositionRepository> {
                             every { observe(any()) } returns flowOf(null)
@@ -112,11 +112,11 @@ class BookDetailViewModelLastMatchTest :
                     permissionsRepository = permissions,
                     shelfRepository =
                         mock<ShelfRepository> {
-                            every { observeMyShelves(any()) } returns flowOf(emptyList())
-                            every { observeShelvesContainingBook(any()) } returns flowOf(emptyList())
+                            every { observeMyShelves(any()) } returns flowOf([])
+                            every { observeShelvesContainingBook(any()) } returns flowOf([])
                         },
                     collectionRepository =
-                        mock<CollectionRepository> { every { observeCollections() } returns flowOf(emptyList()) },
+                        mock<CollectionRepository> { every { observeCollections() } returns flowOf([]) },
                     addBooksToShelfUseCase = mock(),
                     createShelfUseCase = mock(),
                     errorBus = errorBus,
@@ -143,7 +143,7 @@ class BookDetailViewModelLastMatchTest :
                             override suspend fun retry() = Unit
                         },
                     documentRepository =
-                        mock<DocumentRepository> { every { observeDocuments(any()) } returns flowOf(emptyList()) },
+                        mock<DocumentRepository> { every { observeDocuments(any()) } returns flowOf([]) },
                     inboxRepository = FakeInboxRepository(),
                     bookVisibilityRepository = FakeBookVisibilityRepository(),
                     bookEditRepository = mock(),
@@ -290,7 +290,7 @@ class BookDetailViewModelLastMatchTest :
 
                     gate.complete(Unit)
                     dispatcher.scheduler.advanceUntilIdle()
-                    f.matching.undoRequests shouldBe listOf("receipt-1")
+                    f.matching.undoRequests shouldBe ["receipt-1"]
                     events.awaitItem() shouldBe LastMatchEvent.Undone
                     rows.expectMostRecentItem().shouldBeNull()
                     rows.cancelAndIgnoreRemainingEvents()

@@ -133,10 +133,10 @@ private fun audioFixture(
         rootRelPath = "books/$bookId",
         inode = null,
         scannedAt = 1_730_000_000_000L,
-        contributors = emptyList(),
-        series = emptyList(),
+        contributors = [],
+        series = [],
         audioFiles =
-            listOf(
+            [
                 BookAudioFilePayload(
                     id = fileId,
                     index = 0,
@@ -146,8 +146,8 @@ private fun audioFixture(
                     duration = 3_600_000L,
                     size = 256L,
                 ),
-            ),
-        chapters = emptyList(),
+            ],
+        chapters = [],
         revision = 0L,
         updatedAt = 0L,
         createdAt = 0L,

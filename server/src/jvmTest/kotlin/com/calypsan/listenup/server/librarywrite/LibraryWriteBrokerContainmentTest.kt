@@ -47,7 +47,7 @@ class LibraryWriteBrokerContainmentTest :
         test("CONTROL — the same broker, same fixture, writes happily INSIDE the library root") {
             runTest {
                 val [root, _, _] = escapeFixture()
-                val broker = testBroker(roots = listOf(root))
+                val broker = testBroker(roots = [root])
                 SystemFileSystem.createDirectories(Path(root, "Book"))
                 val legitimate = Path(Path(root, "Book"), "listenup.json")
 
@@ -65,7 +65,7 @@ class LibraryWriteBrokerContainmentTest :
         test("writeFile must refuse a target that escapes the library root via ..") {
             runTest {
                 val [root, _, victim] = escapeFixture()
-                val broker = testBroker(roots = listOf(root))
+                val broker = testBroker(roots = [root])
                 // The book directory must really exist. With a missing intermediate segment the
                 // kernel rejects the path for its own reasons (ENOENT) and the broker *looks*
                 // contained when it is not — a false green. A real library folder has real book
@@ -89,12 +89,12 @@ class LibraryWriteBrokerContainmentTest :
             runTest {
                 val [root, _, victim] = escapeFixture()
                 val journal = WriteJournal(tempJournalDir())
-                val broker = testBroker(journal = journal, roots = listOf(root))
+                val broker = testBroker(journal = journal, roots = [root])
                 val escaping = Path(root, "..", "outside", "precious.txt")
 
                 val result =
                     broker.executeManifest(
-                        WriteManifest(opId = "escape-write", ops = listOf(WriteOp.WriteFile(escaping, CLOBBER))),
+                        WriteManifest(opId = "escape-write", ops = [WriteOp.WriteFile(escaping, CLOBBER)]),
                     )
 
                 result.shouldBeInstanceOf<AppResult.Failure>()
@@ -105,12 +105,12 @@ class LibraryWriteBrokerContainmentTest :
         test("a manifest DeleteFile op must refuse a target that escapes the library root via ..") {
             runTest {
                 val [root, _, victim] = escapeFixture()
-                val broker = testBroker(roots = listOf(root))
+                val broker = testBroker(roots = [root])
                 val escaping = Path(root, "..", "outside", "precious.txt")
 
                 val result =
                     broker.executeManifest(
-                        WriteManifest(opId = "escape-delete", ops = listOf(WriteOp.DeleteFile(escaping))),
+                        WriteManifest(opId = "escape-delete", ops = [WriteOp.DeleteFile(escaping)]),
                     )
 
                 result.shouldBeInstanceOf<AppResult.Failure>()
@@ -124,7 +124,7 @@ class LibraryWriteBrokerContainmentTest :
         test("a manifest DeleteDirIfEmpty op must refuse a directory that escapes the library root via ..") {
             runTest {
                 val [root, outside, _] = escapeFixture()
-                val broker = testBroker(roots = listOf(root))
+                val broker = testBroker(roots = [root])
                 // Deliberately EMPTY. A non-empty directory survives via the op's own
                 // leave-it-alone branch, which would make this pass with no containment at all —
                 // the same false green the `..` write test's KDoc warns about. Empty means only
@@ -135,7 +135,7 @@ class LibraryWriteBrokerContainmentTest :
 
                 val result =
                     broker.executeManifest(
-                        WriteManifest(opId = "escape-rmdir", ops = listOf(WriteOp.DeleteDirIfEmpty(escaping))),
+                        WriteManifest(opId = "escape-rmdir", ops = [WriteOp.DeleteDirIfEmpty(escaping)]),
                     )
 
                 result.shouldBeInstanceOf<AppResult.Failure>()
@@ -160,7 +160,7 @@ class LibraryWriteBrokerContainmentTest :
                         .of(root.toString(), "Book"),
                     realBook,
                 )
-                val broker = testBroker(roots = listOf(root))
+                val broker = testBroker(roots = [root])
                 val throughLink = Path(Path(root, "Book"), "listenup.json")
 
                 val result = broker.writeFile(throughLink, CLOBBER)
@@ -187,13 +187,13 @@ class LibraryWriteBrokerContainmentTest :
                         .of(root.toString(), "Book"),
                     realBook,
                 )
-                val broker = testBroker(roots = listOf(root))
+                val broker = testBroker(roots = [root])
 
                 val result =
                     broker.executeManifest(
                         WriteManifest(
                             opId = "escape-symlink-delete",
-                            ops = listOf(WriteOp.DeleteFile(Path(Path(root, "Book"), "cover.jpg"))),
+                            ops = [WriteOp.DeleteFile(Path(Path(root, "Book"), "cover.jpg"))],
                         ),
                     )
 

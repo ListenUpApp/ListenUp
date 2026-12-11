@@ -61,11 +61,11 @@ internal class FrameStageGestures(
         stage = element
         element.addEventListener("pointerdown", onPointerDown)
         element.addEventListener("pointermove", onPointerMove)
-        listOf(
+        [
             "pointerup",
             "pointercancel",
             "lostpointercapture",
-        ).forEach { element.addEventListener(it, onPointerEnd) }
+        ].forEach { element.addEventListener(it, onPointerEnd) }
         // Not passive: the wheel zooms the photo, and must not also scroll the page under the dialog.
         element.addEventListener("wheel", onWheel, AddEventListenerOptions(passive = false))
         element.addEventListener("keydown", onKeyDown)
@@ -77,11 +77,11 @@ internal class FrameStageGestures(
         val element = stage ?: return
         element.removeEventListener("pointerdown", onPointerDown)
         element.removeEventListener("pointermove", onPointerMove)
-        listOf(
+        [
             "pointerup",
             "pointercancel",
             "lostpointercapture",
-        ).forEach { element.removeEventListener(it, onPointerEnd) }
+        ].forEach { element.removeEventListener(it, onPointerEnd) }
         element.removeEventListener("wheel", onWheel)
         element.removeEventListener("keydown", onKeyDown)
         resizes?.disconnect()
@@ -123,9 +123,9 @@ internal class FrameStageGestures(
         }
         val [first, second] = pointers.entries.take(2).map { it.key }
         if (pointer.pointerId != first && pointer.pointerId != second) return
-        val before = listOf(pointers.getValue(first), pointers.getValue(second))
+        val before = [pointers.getValue(first), pointers.getValue(second)]
         pointers[pointer.pointerId] = now
-        val after = listOf(pointers.getValue(first), pointers.getValue(second))
+        val after = [pointers.getValue(first), pointers.getValue(second)]
         val spreadBefore = distance(before)
         val spreadAfter = distance(after)
         val [midX, midY] = midpoint(after)

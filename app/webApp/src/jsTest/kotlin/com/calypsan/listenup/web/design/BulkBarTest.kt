@@ -50,7 +50,7 @@ class BulkBarTest :
                     BulkBar(
                         count = 3,
                         label = "3 books selected",
-                        actions = listOf(BulkAction("Merge", WebIcon.Merge) { fired++ }),
+                        actions = [BulkAction("Merge", WebIcon.Merge) { fired++ }],
                         onClear = {},
                     )
                 }
@@ -75,7 +75,7 @@ class BulkBarTest :
                     BulkBar(
                         count = 2,
                         label = "2 books selected",
-                        actions = listOf(BulkAction("Add to shelf") {}),
+                        actions = [BulkAction("Add to shelf") {}],
                         onClear = {},
                     )
                 }
@@ -98,17 +98,17 @@ class BulkBarTest :
                     BulkBar(
                         count = 2,
                         label = "2 books selected",
-                        actions = listOf(BulkAction("Add to shelf") {}, BulkAction("Edit") {}),
+                        actions = [BulkAction("Add to shelf") {}, BulkAction("Edit") {}],
                         onClear = {},
                     )
                 }
             val buttons = host.querySelectorAll(".bulk button").asList().map { it as HTMLElement }
-            buttons.map { it.tabIndex } shouldBe listOf(0, -1, -1)
+            buttons.map { it.tabIndex } shouldBe [0, -1, -1]
             buttons[0].focus()
             buttons[0].dispatchEvent(KeyboardEvent("keydown", KeyboardEventInit(key = "ArrowRight", bubbles = true)))
             awaitFrame()
             document.activeElement shouldBe buttons[1]
-            buttons.map { it.tabIndex } shouldBe listOf(-1, 0, -1)
+            buttons.map { it.tabIndex } shouldBe [-1, 0, -1]
             buttons[1].dispatchEvent(KeyboardEvent("keydown", KeyboardEventInit(key = "End", bubbles = true)))
             awaitFrame()
             document.activeElement shouldBe buttons[2]
@@ -121,7 +121,7 @@ class BulkBarTest :
                     BulkBar(
                         count = 1,
                         label = "1 book selected",
-                        actions = listOf(BulkAction("Add to collection", WebIcon.Layers) {}),
+                        actions = [BulkAction("Add to collection", WebIcon.Layers) {}],
                         onClear = {},
                     )
                 }
@@ -138,13 +138,13 @@ class BulkBarTest :
                     BulkBar(
                         count = 1,
                         label = "1 book selected",
-                        actions = listOf(BulkAction("Add to shelf") {}),
+                        actions = [BulkAction("Add to shelf") {}],
                         onClear = {},
                         selectAll = BulkAction("Select all 248") { selectAlls++ },
                     )
                 }
             val buttons = host.querySelectorAll(".bulk button").asList().map { it as HTMLElement }
-            buttons.map { it.getAttribute("aria-label") } shouldBe listOf("Cancel selection", "Select all 248", "Add to shelf")
+            buttons.map { it.getAttribute("aria-label") } shouldBe ["Cancel selection", "Select all 248", "Add to shelf"]
             buttons[0].focus()
             buttons[0].dispatchEvent(KeyboardEvent("keydown", KeyboardEventInit(key = "ArrowRight", bubbles = true)))
             awaitFrame()

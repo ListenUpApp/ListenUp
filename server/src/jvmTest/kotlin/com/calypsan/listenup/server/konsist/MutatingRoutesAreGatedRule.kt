@@ -62,12 +62,12 @@ class MutatingRoutesAreGatedRule :
 
         /** Gates that authorise: each denies a caller who may not perform the mutation. */
         private val AUTHORISING_GATES =
-            listOf(
+            [
                 Regex("""\brequire\w*Permission\("""),
                 Regex("""\brequire\w*Admin\("""),
                 ADMIN_DENIAL_SHAPE,
                 Regex("""\bcheckCanEdit\("""),
-            )
+            ]
 
         /** Binds the caller to a scoped service whose methods gate themselves — enough only for a body-less handler. */
         private val SCOPED_SERVICE = Regex("""\bscoped\(""")

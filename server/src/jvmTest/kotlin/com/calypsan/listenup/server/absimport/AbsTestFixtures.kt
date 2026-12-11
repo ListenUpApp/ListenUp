@@ -154,7 +154,7 @@ private fun java.sql.Connection.insertAbsRows() {
                 "${AbsSchema.PROGRESS_IS_FINISHED}, ${AbsSchema.PROGRESS_UPDATED_AT}) " +
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         ).use { ps ->
-            listOf(
+            [
                 ProgressRow(
                     "mp-1",
                     "book-1",
@@ -193,7 +193,7 @@ private fun java.sql.Connection.insertAbsRows() {
                     finished = false,
                     "2022-01-18T04:33:12.000Z",
                 ),
-            ).forEach { insertProgress(ps, it) }
+            ].forEach { insertProgress(ps, it) }
         }
 
     insertAbsSessions()
@@ -221,7 +221,7 @@ private fun java.sql.Connection.insertAbsSessions() {
             "${AbsSchema.SESSION_STARTED_AT}, ${AbsSchema.SESSION_DEVICE}) " +
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
     ).use { ps ->
-        listOf(
+        [
             SessionRow(
                 "sess-kings",
                 "user-simon",
@@ -302,7 +302,7 @@ private fun java.sql.Connection.insertAbsSessions() {
                 startedAt = "2022-01-22T04:33:12.000Z",
                 device = "Web",
             ),
-        ).forEach { insertSession(ps, it) }
+        ].forEach { insertSession(ps, it) }
     }
 }
 

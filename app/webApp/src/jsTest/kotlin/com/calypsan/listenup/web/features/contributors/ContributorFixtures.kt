@@ -23,7 +23,7 @@ internal fun testContributorsPage(
     onOpenContributor: (String) -> Unit = {},
     sortState: SortState = SortState(SortCategory.NAME, SortDirection.ASCENDING),
     onEvent: (LibraryUiEvent) -> Unit = {},
-    letters: List<LetterSection> = emptyList(),
+    letters: List<LetterSection> = [],
 ) {
     ContributorsPage(
         state = state,

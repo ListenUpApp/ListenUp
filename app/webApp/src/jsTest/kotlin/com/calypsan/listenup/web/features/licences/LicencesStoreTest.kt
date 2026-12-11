@@ -66,7 +66,7 @@ class LicencesStoreTest :
             val session = graphLicences()()
             try {
                 val ready = settled(session).shouldBeInstanceOf<LicencesUiState.Ready>()
-                ready.libraries.map { it.name } shouldBe listOf("ws")
+                ready.libraries.map { it.name } shouldBe ["ws"]
             } finally {
                 session.close()
             }

@@ -27,14 +27,14 @@ class EntityModuleVerifyTest :
         test("entityModule wires up against its declared external dependencies") {
             entityModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         EntityDao::class,
                         OfflineEditor::class,
                         ApiClientFactory::class,
                         ServerConfig::class,
                         RpcAuthRecovery::class,
                         AuthSession::class,
-                    ) + RPC_CHANNEL_INLINE_ARGUMENTS,
+                    ] + RPC_CHANNEL_INLINE_ARGUMENTS,
             )
         }
     })

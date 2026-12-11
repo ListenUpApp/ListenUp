@@ -113,5 +113,5 @@ internal suspend fun WorldEventRepository.record(
     upsert: WorldEventUpsert,
     actor: UserId = UserId("u1"),
 ) {
-    applyBatch(listOf(WorldEventOp.Upsert(upsert)), actor) shouldBe AppResult.Success(Unit)
+    applyBatch([WorldEventOp.Upsert(upsert)], actor) shouldBe AppResult.Success(Unit)
 }

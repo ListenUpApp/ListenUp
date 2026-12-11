@@ -65,7 +65,7 @@ class HardcoverPullSpecsTest :
 
                 pullAll()
 
-                store.pulledReads(USER) shouldBe emptyList()
+                store.pulledReads(USER) shouldBe []
             }
         }
 
@@ -84,7 +84,7 @@ class HardcoverPullSpecsTest :
 
                 pullAll()
 
-                store.pulledReads(USER) shouldBe emptyList()
+                store.pulledReads(USER) shouldBe []
             }
         }
 
@@ -104,7 +104,7 @@ class HardcoverPullSpecsTest :
 
                 pullAll()
 
-                store.pulledReads(USER) shouldBe listOf(PulledReadRow(BOOK, noonUtc("2016-02-01"), paperback.id))
+                store.pulledReads(USER) shouldBe [PulledReadRow(BOOK, noonUtc("2016-02-01"), paperback.id)]
             }
         }
 
@@ -158,9 +158,9 @@ class HardcoverPullSpecsTest :
 
                 connect(hcUserId = 99)
 
-                store.pulledReads(USER) shouldBe emptyList()
+                store.pulledReads(USER) shouldBe []
                 links.linkFor(USER, BOOK).shouldBeNull()
-                sql.bookReadsQueries.finishesForBook(BOOK).executeAsList() shouldBe emptyList()
+                sql.bookReadsQueries.finishesForBook(BOOK).executeAsList() shouldBe []
             }
         }
 
@@ -176,7 +176,7 @@ class HardcoverPullSpecsTest :
                 stats.booksFinished shouldBe 0
                 stats.currentStreakDays shouldBe 0
                 sql.activitiesQueries.hasAnyForUser(USER).executeAsOne() shouldBe false
-                outbox.pendingFor(USER) shouldBe emptyList()
+                outbox.pendingFor(USER) shouldBe []
             }
         }
 
@@ -198,7 +198,7 @@ class HardcoverPullSpecsTest :
                 pullAll()
                 hardcover.deleteRead(shelf.reads.single().id)
                 pullAll()
-                store.pulledReads(USER) shouldBe emptyList()
+                store.pulledReads(USER) shouldBe []
             }
         }
 
@@ -213,7 +213,7 @@ class HardcoverPullSpecsTest :
 
                 aDayLater()
                 pullAll()
-                store.pulledReads(USER) shouldBe emptyList()
+                store.pulledReads(USER) shouldBe []
             }
         }
 
@@ -228,7 +228,7 @@ class HardcoverPullSpecsTest :
 
                 aDayLater()
                 pullAll()
-                store.pulledReads(USER) shouldBe emptyList()
+                store.pulledReads(USER) shouldBe []
             }
         }
 
@@ -237,12 +237,12 @@ class HardcoverPullSpecsTest :
                 connect()
                 val shelf = hardcover.seedShelf(HC_BOOK, HardcoverStatus.READ, "2026-05-01" to "2026-05-25", editionId = 9_001L)
                 pullAll()
-                store.pulledReads(USER) shouldBe emptyList()
+                store.pulledReads(USER) shouldBe []
 
                 // 2026-05-25 00:30 UTC: the finish date is today now.
                 clock.instant = Instant.fromEpochMilliseconds(T0 + 60.hours.inWholeMilliseconds + 30.minutes.inWholeMilliseconds)
                 pullAll()
-                store.pulledReads(USER) shouldBe listOf(PulledReadRow(BOOK, noonUtc("2026-05-25"), shelf.reads.single().id))
+                store.pulledReads(USER) shouldBe [PulledReadRow(BOOK, noonUtc("2026-05-25"), shelf.reads.single().id)]
             }
         }
 
@@ -266,8 +266,8 @@ class HardcoverPullSpecsTest :
 
                 aDayLater()
                 pullAll()
-                store.pulledReads(USER) shouldBe emptyList()
-                sql.bookReadsQueries.finishesForUserBook(USER, BOOK).executeAsList() shouldBe listOf(T0)
+                store.pulledReads(USER) shouldBe []
+                sql.bookReadsQueries.finishesForUserBook(USER, BOOK).executeAsList() shouldBe [T0]
             }
         }
     })

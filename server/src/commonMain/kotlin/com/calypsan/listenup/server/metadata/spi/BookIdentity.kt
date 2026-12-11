@@ -31,12 +31,12 @@ data class BookIdentity(
      */
     val bookId: String? = null,
     /** The book's narrators, as credited, when known — they feed the match scorer (the matching redesign). */
-    val narrators: List<String> = emptyList(),
+    val narrators: List<String> = [],
     /**
      * The book as each catalogue knows it, when a Review names the edition (a Find candidate's key). A provider
      * with a ref here fetches that ref and nothing else; [asin] carries the `audible` ref for the ASIN-keyed ones.
      */
-    val refs: List<ExternalRef> = emptyList(),
+    val refs: List<ExternalRef> = [],
 ) {
     /** This identity's ref at [provider], or null. */
     fun refFor(provider: MetadataProviderId): ExternalRef? = refs.firstOrNull { it.provider == provider.value }

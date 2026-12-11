@@ -31,10 +31,10 @@ class FakeProgressTracker(
         scope = scope,
         errorBus = ErrorBus(),
     ) {
-    private val _onPlaybackStartedCalls: MutableList<Triple<BookId, Long, Float>> = mutableListOf()
+    private val _onPlaybackStartedCalls: MutableList<Triple<BookId, Long, Float>> = []
     val onPlaybackStartedCalls: List<Triple<BookId, Long, Float>> get() = _onPlaybackStartedCalls.toList()
 
-    private val _onPlaybackPausedCalls: MutableList<Triple<BookId, Long, Float>> = mutableListOf()
+    private val _onPlaybackPausedCalls: MutableList<Triple<BookId, Long, Float>> = []
     val onPlaybackPausedCalls: List<Triple<BookId, Long, Float>> get() = _onPlaybackPausedCalls.toList()
 
     /** Returned from [getResumePosition]. Default `null` mirrors a never-played book. */

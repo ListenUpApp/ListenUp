@@ -69,7 +69,7 @@ class SeriesTree(
     /** [id] and every descendant. */
     fun subtreeOf(id: String): Set<String> {
         val seen = linkedSetOf(id)
-        val pending = ArrayDeque(listOf(id))
+        val pending = ArrayDeque([id])
         while (pending.isNotEmpty()) {
             for (child in childrenOf(pending.removeFirst())) {
                 if (seen.add(child)) pending += child

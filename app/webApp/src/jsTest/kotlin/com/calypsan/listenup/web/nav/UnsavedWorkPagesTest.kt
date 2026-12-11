@@ -96,7 +96,7 @@ class UnsavedWorkPagesTest :
                 registry.mount {
                     ContributorEditPage(
                         state = editingContributor(hasChanges = dirty),
-                        mergeCandidates = emptyList(),
+                        mergeCandidates = [],
                         onEvent = { if (it is ContributorEditUiEvent.Cancel) onLeave() },
                         onMergeQuery = {},
                     )
@@ -214,7 +214,7 @@ class UnsavedWorkPagesTest :
                 registry.mount {
                     BulkEditPage(
                         state = BulkEditUiState.Editing(bookCount = 3, changedBookCount = if (dirty) 2 else 0),
-                        catalog = BulkEditCatalog(emptyList(), emptyList(), emptyList(), emptyList(), emptyList()),
+                        catalog = BulkEditCatalog([], [], [], [], []),
                         actions = bulkActions(onLeave),
                     )
                 }

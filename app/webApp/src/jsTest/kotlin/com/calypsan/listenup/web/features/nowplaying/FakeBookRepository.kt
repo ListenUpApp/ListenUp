@@ -40,9 +40,9 @@ internal class FakeBookRepository(
 
     override suspend fun refreshBooks(): AppResult<Unit> = AppResult.Success(Unit)
 
-    override suspend fun getChapters(bookId: String): List<Chapter> = emptyList()
+    override suspend fun getChapters(bookId: String): List<Chapter> = []
 
-    override fun observeChapters(bookId: String): Flow<List<Chapter>> = flowOf(emptyList())
+    override fun observeChapters(bookId: String): Flow<List<Chapter>> = flowOf([])
 
     override fun observeBookTierLabels(bookId: String): Flow<TierLabels> = flowOf(TierLabels.None)
 
@@ -51,19 +51,19 @@ internal class FakeBookRepository(
     // A book this mirror holds is live, so the shared player's liveness watch keeps it loaded.
     override fun observeIsBookLive(id: String): Flow<Boolean> = flowOf(id in details)
 
-    override fun observeRandomUnstartedBooks(limit: Int): Flow<List<DiscoveryPick>> = flowOf(emptyList())
+    override fun observeRandomUnstartedBooks(limit: Int): Flow<List<DiscoveryPick>> = flowOf([])
 
-    override fun observeRecentlyAddedBooks(limit: Int): Flow<List<DiscoveryBook>> = flowOf(emptyList())
+    override fun observeRecentlyAddedBooks(limit: Int): Flow<List<DiscoveryBook>> = flowOf([])
 
-    override fun observeBookListItems(): Flow<List<BookListItem>> = flowOf(emptyList())
+    override fun observeBookListItems(): Flow<List<BookListItem>> = flowOf([])
 
     override suspend fun getBookListItem(id: String): BookListItem? = null
 
-    override suspend fun getBookListItems(ids: List<String>): List<BookListItem> = emptyList()
+    override suspend fun getBookListItems(ids: List<String>): List<BookListItem> = []
 
-    override fun observeBookListItems(ids: List<String>): Flow<List<BookListItem>> = flowOf(emptyList())
+    override fun observeBookListItems(ids: List<String>): Flow<List<BookListItem>> = flowOf([])
 
-    override fun search(query: String): Flow<List<BookListItem>> = flowOf(emptyList())
+    override fun search(query: String): Flow<List<BookListItem>> = flowOf([])
 
     override suspend fun deleteBook(id: BookId): AppResult<Unit> = AppResult.Success(Unit)
 }

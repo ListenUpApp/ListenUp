@@ -68,7 +68,7 @@ class ContributorEditDelegateTest :
                 val fixture = Fixture()
                 everySuspend { fixture.contributorRepository.searchContributors(any(), any()) } returns
                     ContributorSearchResponse(
-                        contributors = listOf(ContributorSearchResult(id = "contrib-1", name = "Brandon", bookCount = 5)),
+                        contributors = [ContributorSearchResult(id = "contrib-1", name = "Brandon", bookCount = 5)],
                         isOfflineResult = true,
                         tookMs = 1L,
                     )
@@ -82,7 +82,7 @@ class ContributorEditDelegateTest :
                 verifySuspend { fixture.contributorRepository.searchContributors("bra", limit = 10) }
                 fixture.state.value
                     .searchResultsForRole(ContributorRole.AUTHOR)
-                    .map { it.id } shouldContainExactly listOf("contrib-1")
+                    .map { it.id } shouldContainExactly ["contrib-1"]
             }
         }
     })

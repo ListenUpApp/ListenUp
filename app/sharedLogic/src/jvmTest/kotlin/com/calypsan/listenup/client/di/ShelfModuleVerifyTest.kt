@@ -37,7 +37,7 @@ class ShelfModuleVerifyTest :
         test("shelfModule wires up against its declared external dependencies") {
             shelfModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         ShelfDao::class,
                         UserDao::class,
                         CollectionBookDao::class,
@@ -49,7 +49,7 @@ class ShelfModuleVerifyTest :
                         OfflineEditor::class,
                         AuthSession::class,
                         ImageStorage::class,
-                    ) + RPC_CHANNEL_INLINE_ARGUMENTS,
+                    ] + RPC_CHANNEL_INLINE_ARGUMENTS,
             )
         }
     })

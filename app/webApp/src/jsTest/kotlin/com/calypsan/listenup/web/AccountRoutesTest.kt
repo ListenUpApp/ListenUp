@@ -98,7 +98,7 @@ class AccountRoutesTest :
                     "/settings/notifications",
                     openNotificationPrefs =
                         fixedNotificationPrefs(
-                            NotificationPrefsUiState.Data(listOf(pref(type = "campfire_invite"))),
+                            NotificationPrefsUiState.Data([pref(type = "campfire_invite")]),
                         ),
                 )
 
@@ -184,7 +184,7 @@ class AccountRoutesTest :
             try {
                 awaitFrame()
 
-                toasts shouldBe listOf(InternalError().message)
+                toasts shouldBe [InternalError().message]
             } finally {
                 router.dispose()
             }
@@ -250,7 +250,7 @@ class AccountRoutesTest :
             val [host, router] =
                 mountAt(
                     "/admin/inbox",
-                    openAdminInbox = fixedAdminInbox(readyInbox(scanIssues = listOf(scanIssue()))),
+                    openAdminInbox = fixedAdminInbox(readyInbox(scanIssues = [scanIssue()])),
                 )
 
             try {
@@ -269,7 +269,7 @@ class AccountRoutesTest :
             val [host, router] =
                 mountAt(
                     "/admin/inbox",
-                    openAdminInbox = fixedAdminInbox(readyInbox(books = listOf(inboxBook(id = "b7")))),
+                    openAdminInbox = fixedAdminInbox(readyInbox(books = [inboxBook(id = "b7")])),
                 )
 
             try {
@@ -278,7 +278,7 @@ class AccountRoutesTest :
                 (host.querySelectorAll(".inbox-book-row .menu-i").item(0) as HTMLElement).click()
                 awaitFrame()
 
-                router.current.segments shouldBe listOf("book", "b7", "edit")
+                router.current.segments shouldBe ["book", "b7", "edit"]
             } finally {
                 router.dispose()
             }
@@ -288,14 +288,14 @@ class AccountRoutesTest :
             val [host, router] =
                 mountAt(
                     "/admin/inbox",
-                    openAdminInbox = fixedAdminInbox(readyInbox(books = listOf(inboxBook(id = "b7")))),
+                    openAdminInbox = fixedAdminInbox(readyInbox(books = [inboxBook(id = "b7")])),
                 )
 
             try {
                 (host.querySelector(".inbox-book") as HTMLElement).click()
                 awaitFrame()
 
-                router.current.segments shouldBe listOf("book", "b7")
+                router.current.segments shouldBe ["book", "b7"]
             } finally {
                 router.dispose()
             }
@@ -341,7 +341,7 @@ class AccountRoutesTest :
                 strip.click()
                 awaitFrame()
 
-                router.current.segments shouldBe listOf("admin", "inbox")
+                router.current.segments shouldBe ["admin", "inbox"]
             } finally {
                 router.dispose()
             }
@@ -351,7 +351,7 @@ class AccountRoutesTest :
             val [host, router] =
                 mountAt(
                     "/admin/inbox",
-                    openAdminInbox = fixedAdminInbox(readyInbox(books = listOf(inboxBook(id = "b7")))),
+                    openAdminInbox = fixedAdminInbox(readyInbox(books = [inboxBook(id = "b7")])),
                 )
 
             try {
@@ -360,7 +360,7 @@ class AccountRoutesTest :
                 (host.querySelectorAll(".inbox-book-row .menu-i").item(1) as HTMLElement).click()
                 awaitFrame()
 
-                router.current.segments shouldBe listOf("book", "b7", "match")
+                router.current.segments shouldBe ["book", "b7", "match"]
             } finally {
                 router.dispose()
             }
@@ -390,7 +390,7 @@ class AccountRoutesTest :
             val [host, router] =
                 mountAt(
                     "/admin?section=pending",
-                    openAdmin = fixedAdmin(AdminUiState.Ready(pendingUsers = listOf(adminUser(id = "u-wait")))),
+                    openAdmin = fixedAdmin(AdminUiState.Ready(pendingUsers = [adminUser(id = "u-wait")])),
                 )
 
             try {
@@ -411,7 +411,7 @@ class AccountRoutesTest :
             val [host, router] =
                 mountAt(
                     "/admin",
-                    openAdmin = fixedAdmin(AdminUiState.Ready(pendingUsers = listOf(adminUser(id = "u-wait")))),
+                    openAdmin = fixedAdmin(AdminUiState.Ready(pendingUsers = [adminUser(id = "u-wait")])),
                 )
 
             try {
@@ -470,7 +470,7 @@ class AccountRoutesTest :
                 mountAt(
                     "/admin/categories",
                     openCategories =
-                        fixedCategories(readyCategories(tree = listOf(node(genre(name = "Fiction"))))),
+                        fixedCategories(readyCategories(tree = [node(genre(name = "Fiction"))])),
                 )
 
             try {
@@ -484,7 +484,7 @@ class AccountRoutesTest :
             val [host, router] =
                 mountAt(
                     "/admin/collections",
-                    openCollections = fixedCollections(readyCollections(listOf(collection(name = "Bedtime")))),
+                    openCollections = fixedCollections(readyCollections([collection(name = "Bedtime")])),
                 )
 
             try {
@@ -525,12 +525,12 @@ class AccountRoutesTest :
                 )
 
             try {
-                requested shouldContainExactly listOf("c1")
+                requested shouldContainExactly ["c1"]
 
-                router.navigate(Route(listOf("admin", "collections", "c2")))
+                router.navigate(Route(["admin", "collections", "c2"]))
                 awaitFrame()
 
-                requested shouldContainExactly listOf("c1", "c2")
+                requested shouldContainExactly ["c1", "c2"]
             } finally {
                 router.dispose()
             }
@@ -540,7 +540,7 @@ class AccountRoutesTest :
             val [host, router] =
                 mountAt(
                     "/admin/collections",
-                    openCollections = fixedCollections(readyCollections(listOf(collection(id = "c7")))),
+                    openCollections = fixedCollections(readyCollections([collection(id = "c7")])),
                 )
 
             try {
@@ -770,12 +770,12 @@ class AccountRoutesTest :
                 )
 
             try {
-                requested shouldBe listOf("u1")
+                requested shouldBe ["u1"]
 
-                router.navigate(Route(listOf("profile", "u2")))
+                router.navigate(Route(["profile", "u2"]))
                 awaitFrame()
 
-                requested shouldBe listOf("u1", "u2")
+                requested shouldBe ["u1", "u2"]
             } finally {
                 router.dispose()
             }
@@ -789,12 +789,12 @@ class AccountRoutesTest :
                     openNotifications =
                         fixedNotifications(
                             NotificationsUiState.Data(
-                                listOf(
+                                [
                                     notification(
                                         id = "n1",
                                         event = NotificationEvent.CampfireInvite("c1", "b1", "u5"),
                                     ),
-                                ),
+                                ],
                             ),
                         ),
                 )

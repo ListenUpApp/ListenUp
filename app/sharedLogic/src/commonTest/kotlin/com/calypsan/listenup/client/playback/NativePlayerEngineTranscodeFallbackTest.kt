@@ -80,7 +80,7 @@ class NativePlayerEngineTranscodeFallbackTest :
                         reload.prepared.timeline.files
                             .single()
                             .hlsUrl shouldBe "https://example.test/master.m3u8"
-                        prepares.transcoded shouldBe listOf(PlaybackStart.Resume)
+                        prepares.transcoded shouldBe [PlaybackStart.Resume]
                         engine.error.value shouldBe null
                     }
                 } finally {
@@ -150,7 +150,7 @@ class NativePlayerEngineTranscodeFallbackTest :
                         engine.play()
                         runCurrent()
                         awaitItem().shouldBeInstanceOf<EngineCommand.Load>().generation shouldBe 3
-                        prepares.direct shouldBe listOf(PlaybackStart.Resume)
+                        prepares.direct shouldBe [PlaybackStart.Resume]
                         prepares.transcoded.size shouldBe 2
                     }
                 } finally {
@@ -199,7 +199,7 @@ class NativePlayerEngineTranscodeFallbackTest :
                         engine.reportUnsupportedFormat(1, "AVFoundationErrorDomain -11800")
                         runCurrent()
                         engine.error.value.shouldBeInstanceOf<PlaybackError.UnsupportedFormat>()
-                        prepares.transcoded shouldBe emptyList()
+                        prepares.transcoded shouldBe []
                         expectNoEvents()
                     }
                 } finally {
@@ -217,7 +217,7 @@ class NativePlayerEngineTranscodeFallbackTest :
                     engine.load(BookId("b1"), start = PlaybackStart.Resume)
                     engine.reportConnectionLost(1, "NSURLErrorDomain -1005")
                     runCurrent()
-                    prepares.transcoded shouldBe emptyList()
+                    prepares.transcoded shouldBe []
                 } finally {
                     scope.cancel()
                 }

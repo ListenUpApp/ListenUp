@@ -81,9 +81,9 @@ class HardcoverShelfEntryStoreTest :
                 store.putOnShelf(USER, "b2", toRead, hcUserBookId = 8L, seenAt = 100L)
                 store.markSeen(USER, "b2", hcUserBookId = 8L, seenAt = 300L)
 
-                store.notSeenSince(USER, since = 200L).map { it.bookId } shouldBe listOf("b1")
-                store.recordsFromEntries(USER, listOf(8L, 99L)).map { it.bookId } shouldBe listOf("b2")
-                store.recordsFromEntries(USER, emptyList()) shouldBe emptyList()
+                store.notSeenSince(USER, since = 200L).map { it.bookId } shouldBe ["b1"]
+                store.recordsFromEntries(USER, [8L, 99L]).map { it.bookId } shouldBe ["b2"]
+                store.recordsFromEntries(USER, []) shouldBe []
             }
         }
 
@@ -95,7 +95,7 @@ class HardcoverShelfEntryStoreTest :
                 store.markRemovedByHand(USER, toRead, "b1")
                 sql.seedExclusion(USER, "b1", at = 150L)
 
-                store.notSeenSince(USER, since = 200L).map { it.bookId } shouldBe listOf("b2")
+                store.notSeenSince(USER, since = 200L).map { it.bookId } shouldBe ["b2"]
             }
         }
 
@@ -108,7 +108,7 @@ class HardcoverShelfEntryStoreTest :
 
                 store.putOnShelf(USER, "b1", starter, hcUserBookId = 7L, seenAt = 1L)
                 store.forgetAll(USER)
-                store.records(USER) shouldBe emptyList()
+                store.records(USER) shouldBe []
             }
         }
     })

@@ -193,7 +193,7 @@ internal class MetadataService(
     /** [preferred] first, then US/CA/UK/AU, then every remaining [AudibleRegion] entry — no duplicates. */
     private fun regionWalkOrder(preferred: AudibleRegion): List<AudibleRegion> {
         val priority =
-            listOf(preferred, AudibleRegion.US, AudibleRegion.CA, AudibleRegion.UK, AudibleRegion.AU).distinct()
+            [preferred, AudibleRegion.US, AudibleRegion.CA, AudibleRegion.UK, AudibleRegion.AU].distinct()
         return priority + AudibleRegion.entries.filterNot { it in priority }
     }
 

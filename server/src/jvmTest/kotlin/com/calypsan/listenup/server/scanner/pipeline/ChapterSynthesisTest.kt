@@ -79,11 +79,11 @@ class ChapterSynthesisTest :
 
         test("synthesizeChapters: cumulative startMs/endMs follow track durations") {
             val tracks =
-                listOf(
+                [
                     trackEntry("01 Foreword.mp3"),
                     trackEntry("02 Prologue.mp3"),
                     trackEntry("03 Chapter One.mp3"),
-                )
+                ]
             val perTrackMetadata =
                 mapOf(
                     tracks[0] to embeddedDuration(60_000L),
@@ -115,11 +115,11 @@ class ChapterSynthesisTest :
 
         test("synthesizeChapters: parse-failed track's zero-length ghost chapter is dropped") {
             val tracks =
-                listOf(
+                [
                     trackEntry("01 First.mp3"),
                     trackEntry("02 Failed.mp3"),
                     trackEntry("03 Third.mp3"),
-                )
+                ]
             val perTrackMetadata =
                 mapOf(
                     tracks[0] to embeddedDuration(60_000L),
@@ -149,16 +149,16 @@ class ChapterSynthesisTest :
 
         test("dropGhostChapters: drops sub-0.1s ghosts, re-numbers, and keeps boundaries gap-free") {
             val chapters =
-                listOf(
+                [
                     Chapter(index = 1, title = "Real", startMs = 0L, endMs = 100L),
                     Chapter(index = 2, title = "Ghost", startMs = 100L, endMs = 199L), // 99ms, dropped
                     Chapter(index = 3, title = "Also Real", startMs = 199L, endMs = 5_000L),
-                )
+                ]
 
             val kept = chapters.dropGhostChapters()
 
-            kept.map { it.title } shouldBe listOf("Real", "Also Real")
-            kept.map { it.index } shouldBe listOf(1, 2)
+            kept.map { it.title } shouldBe ["Real", "Also Real"]
+            kept.map { it.index } shouldBe [1, 2]
             // The previous survivor absorbs the dropped ghost's span — no coverage hole.
             kept[0].endMs shouldBe kept[1].startMs
             kept[0].endMs shouldBe 199L
@@ -167,10 +167,10 @@ class ChapterSynthesisTest :
 
         test("dropGhostChapters: a leading ghost is absorbed so the first survivor still starts at 0") {
             val chapters =
-                listOf(
+                [
                     Chapter(index = 1, title = "Intro blip", startMs = 0L, endMs = 40L), // 40ms, dropped
                     Chapter(index = 2, title = "Real", startMs = 40L, endMs = 5_000L),
-                )
+                ]
 
             val kept = chapters.dropGhostChapters()
 
@@ -203,10 +203,10 @@ private fun embeddedTagsTitle(title: String?): EmbeddedAudioMetadata =
             AudioTags(
                 title = title,
                 subtitle = null,
-                authors = emptyList(),
-                narrators = emptyList(),
-                series = emptyList(),
-                genres = emptyList(),
+                authors = [],
+                narrators = [],
+                series = [],
+                genres = [],
                 description = null,
                 publisher = null,
                 publishedYear = null,
@@ -217,7 +217,7 @@ private fun embeddedTagsTitle(title: String?): EmbeddedAudioMetadata =
                 discNumber = null,
                 custom = emptyMap(),
             ),
-        chapters = emptyList(),
+        chapters = [],
         chaptersSource = ChapterSource.None,
         artwork = null,
     )

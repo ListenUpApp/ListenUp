@@ -59,14 +59,14 @@ internal fun PageArrival(
 
 /** Fades the content region in. Opacity only, never a transform — see [PageArrival]. */
 internal fun fadePageIn(region: Element) {
-    animateComposited(region, listOf(Keyframe.opacity(0.0), Keyframe.opacity(1.0)), MotionToken.QUICK)
+    animateComposited(region, [Keyframe.opacity(0.0), Keyframe.opacity(1.0)], MotionToken.QUICK)
 }
 
 /** Rises the page's content box into place from [SETTLE_RISE_PX] below. */
 internal fun settleContentIn(body: Element) {
     animateComposited(
         body,
-        listOf(Keyframe.transform("translateY(${SETTLE_RISE_PX}px)"), Keyframe.transform("none")),
+        [Keyframe.transform("translateY(${SETTLE_RISE_PX}px)"), Keyframe.transform("none")],
         MotionToken.MOVE,
     )
 }

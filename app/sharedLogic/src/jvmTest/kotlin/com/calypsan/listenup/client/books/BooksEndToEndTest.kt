@@ -69,7 +69,7 @@ class BooksEndToEndTest :
                     bookPayload(
                         id = "b1",
                         title = "The Way of Kings",
-                        contributors = listOf(authorContributor(contributorId.value, "Brandon Sanderson")),
+                        contributors = [authorContributor(contributorId.value, "Brandon Sanderson")],
                     ),
                 )
 
@@ -166,11 +166,11 @@ private fun clientBookRepository(database: ListenUpDatabase): BookRepository {
     val imageStorage: ImageStorage = mock()
     every { imageStorage.exists(any()) } returns false
     val genreRepository: GenreRepository = mock()
-    every { genreRepository.observeGenresForBook(any()) } returns MutableStateFlow(emptyList())
+    every { genreRepository.observeGenresForBook(any()) } returns MutableStateFlow([])
     val tagRepository: TagRepository = mock()
-    every { tagRepository.observeTagsForBook(any()) } returns MutableStateFlow(emptyList())
+    every { tagRepository.observeTagsForBook(any()) } returns MutableStateFlow([])
     val moodRepository: MoodRepository = mock()
-    every { moodRepository.observeMoodsForBook(any()) } returns MutableStateFlow(emptyList())
+    every { moodRepository.observeMoodsForBook(any()) } returns MutableStateFlow([])
 
     val transactionRunner = RoomTransactionRunner(database)
     val syncHandler =
@@ -210,7 +210,7 @@ private fun authorContributor(
 private fun bookPayload(
     id: String,
     title: String,
-    contributors: List<BookContributorPayload> = emptyList(),
+    contributors: List<BookContributorPayload> = [],
 ): BookSyncPayload =
     BookSyncPayload(
         id = id,
@@ -233,9 +233,9 @@ private fun bookPayload(
         inode = null,
         scannedAt = 1L,
         contributors = contributors,
-        series = emptyList(),
-        audioFiles = emptyList(),
-        chapters = emptyList(),
+        series = [],
+        audioFiles = [],
+        chapters = [],
         revision = 0L,
         updatedAt = 0L,
         createdAt = 0L,

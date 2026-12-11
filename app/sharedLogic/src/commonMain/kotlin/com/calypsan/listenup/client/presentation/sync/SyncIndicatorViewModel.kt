@@ -51,7 +51,7 @@ data class SyncIndicatorUiState(
     /**
      * Failed operations that need user attention.
      */
-    val failedOperations: List<PendingOperationUi> = emptyList(),
+    val failedOperations: List<PendingOperationUi> = [],
     /**
      * Whether there are any failed operations.
      */

@@ -234,7 +234,7 @@ class AdminRosterRealtimeE2ETest :
                     // ── Admin sees the roster, live, via the real consumption path ──
                     awaitUntil { adminDb.adminUserRosterDao().findById(CLAIMED_USER_ID) != null }
                     val adminRoster = adminRepositoryOver(adminDb).observeRoster().first()
-                    adminRoster.map { it.id } shouldBe listOf(CLAIMED_USER_ID)
+                    adminRoster.map { it.id } shouldBe [CLAIMED_USER_ID]
                     adminRoster.single().email shouldBe "$CLAIMED_USER_ID@example.com"
 
                     // ── Member never does — proven via the sentinel witness (see class KDoc) ──

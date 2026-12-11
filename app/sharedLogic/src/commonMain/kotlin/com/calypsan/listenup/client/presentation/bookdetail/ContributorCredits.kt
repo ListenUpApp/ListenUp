@@ -42,7 +42,7 @@ fun groupContributorsByRole(contributors: List<BookContributor>): List<CreditRol
     // LinkedHashMap keeps first-appearance role order; the per-role list keeps contributor order.
     val byRole = LinkedHashMap<String, MutableList<BookContributor>>()
     for (contributor in contributors) {
-        val roles = contributor.roles.ifEmpty { listOf(GENERIC_CONTRIBUTOR_ROLE) }
+        val roles = contributor.roles.ifEmpty { [GENERIC_CONTRIBUTOR_ROLE] }
         for (role in roles) {
             byRole.getOrPut(role) { mutableListOf() }.add(contributor)
         }

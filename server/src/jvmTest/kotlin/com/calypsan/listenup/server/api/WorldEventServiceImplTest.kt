@@ -68,11 +68,11 @@ private class EventWorld(
 
 private suspend fun SqlTestDatabases.storyWorld(): EventWorld {
     sql.seedTestLibraryAndFolder()
-    listOf("member", "nocontrib").forEach { sql.seedTestUser(it) }
+    ["member", "nocontrib"].forEach { sql.seedTestUser(it) }
     sql.seedTestUser("root", UserRoleColumn.ROOT)
     val redRising = seedSeriesWithBooks("Red Rising", "open", "hidden")
     val sealed = seedSeriesWithBooks("Sealed", "hidden2")
-    listOf("member", "nocontrib").forEach { makeBookAccessible(sql, driver, bookId = "open", viewerId = it) }
+    ["member", "nocontrib"].forEach { makeBookAccessible(sql, driver, bookId = "open", viewerId = it) }
     val _ = sql.usersQueries.updateStoryWorldPermissionFlags(can_contribute_story_world = 0L, can_curate_story_world = 0L, id = "nocontrib")
     val entities = entityRepository()
     entities
@@ -123,7 +123,7 @@ class WorldEventServiceImplTest :
                         .failure()
                         .shouldBeInstanceOf<WorldEventError.NotFound>()
                     member
-                        .applyBatch(EventsBatch(listOf(WorldEventOp.Delete(WorldEventId("secret")))))
+                        .applyBatch(EventsBatch([WorldEventOp.Delete(WorldEventId("secret"))]))
                         .failure()
                         .shouldBeInstanceOf<WorldEventError.NotFound>()
                     member.listHistory(WorldEventId("secret")).failure().shouldBeInstanceOf<WorldEventError.NotFound>()
@@ -136,7 +136,7 @@ class WorldEventServiceImplTest :
                 runTest {
                     val world = storyWorld()
                     val member = world.asMember()
-                    member.applyBatch(EventsBatch(emptyList())).failure().shouldBeInstanceOf<ValidationError>()
+                    member.applyBatch(EventsBatch([])).failure().shouldBeInstanceOf<ValidationError>()
                     val tooMany = (0..WorldEventRules.MAX_BATCH).map { eventUpsert("w$it", homeSeriesId = world.redRising.value) }
                     member.applyBatch(batchOf(*tooMany.toTypedArray())).failure().shouldBeInstanceOf<ValidationError>()
                     member
@@ -154,7 +154,7 @@ class WorldEventServiceImplTest :
                     val saga = world.redRising.value
                     val member = world.asMember()
                     member.applyBatch(batchOf(eventUpsert("w1", homeSeriesId = saga)))
-                    member.applyBatch(EventsBatch(listOf(WorldEventOp.Delete(WorldEventId("w1")))))
+                    member.applyBatch(EventsBatch([WorldEventOp.Delete(WorldEventId("w1"))]))
                     val deletion = world.newestChange("w1")
                     deletion.op shouldBe StoryWorldOp.DELETE
 
@@ -191,10 +191,10 @@ class WorldEventServiceImplTest :
                             .shouldBeInstanceOf<AppResult.Success<List<WorldEventChange>>>()
                             .data
 
-                    history.map { it.op } shouldBe listOf(StoryWorldOp.UPDATE, StoryWorldOp.CREATE)
+                    history.map { it.op } shouldBe [StoryWorldOp.UPDATE, StoryWorldOp.CREATE]
                     history.forEach { it.actorId shouldBe "root" }
                     val snapshots = history.flatMap { listOfNotNull(it.before, it.after) }
-                    snapshots.map { it.bookId } shouldBe listOf("open")
+                    snapshots.map { it.bookId } shouldBe ["open"]
                     snapshots.none { it.text == "the hidden truth" } shouldBe true
                     history.first().before.shouldBeNull()
                     history.last().after.shouldBeNull()

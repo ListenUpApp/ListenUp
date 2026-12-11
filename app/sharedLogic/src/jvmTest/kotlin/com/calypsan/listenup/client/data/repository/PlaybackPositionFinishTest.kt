@@ -241,8 +241,8 @@ class PlaybackPositionFinishTest :
                         // the raw row regardless of tombstone status; see PlaybackPositionDao.get's
                         // KDoc).
                         db.playbackPositionDao().getLive(bookId) shouldBe null
-                        db.playbackPositionDao().observeContinueListeningCandidates().first() shouldBe emptyList()
-                        db.playbackPositionDao().observeListenedDayTimestamps().first() shouldBe emptyList()
+                        db.playbackPositionDao().observeContinueListeningCandidates().first() shouldBe []
+                        db.playbackPositionDao().observeListenedDayTimestamps().first() shouldBe []
 
                         // An active local write heals it.
                         repo

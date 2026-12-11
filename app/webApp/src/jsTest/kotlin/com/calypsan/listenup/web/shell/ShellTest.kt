@@ -16,20 +16,20 @@ import org.w3c.dom.events.MouseEventInit
 private val PRIMARY =
     NavSection(
         entries =
-            listOf(
+            [
                 NavEntry("home", "Home", WebIcon.Home),
                 NavEntry("library", "Library", WebIcon.Book),
                 NavEntry("discover", "Discover", WebIcon.Compass),
-            ),
+            ],
     )
 
 private val YOURS =
     NavSection(
         label = "Yours",
-        entries = listOf(NavEntry("shelves", "Shelves", WebIcon.Bookmark)),
+        entries = [NavEntry("shelves", "Shelves", WebIcon.Bookmark)],
     )
 
-private val FOOTER = listOf(NavEntry("settings", "Settings", WebIcon.Cog))
+private val FOOTER = [NavEntry("settings", "Settings", WebIcon.Cog)]
 
 class ShellTest :
     FunSpec({
@@ -41,7 +41,7 @@ class ShellTest :
         test("exactly one nav item is active") {
             val host =
                 mount {
-                    Shell(sections = listOf(PRIMARY), footer = FOOTER, active = "library") {}
+                    Shell(sections = [PRIMARY], footer = FOOTER, active = "library") {}
                 }
 
             host.querySelectorAll(".nav-i").length shouldBe 4
@@ -56,7 +56,7 @@ class ShellTest :
             val host =
                 mount {
                     Shell(
-                        sections = listOf(PRIMARY),
+                        sections = [PRIMARY],
                         active = "home",
                         onNavigate = { selected = it },
                     ) {}
@@ -72,19 +72,19 @@ class ShellTest :
             // what lets a reader open Library in a new tab, which a div could never offer.
             val host =
                 mount {
-                    Shell(sections = listOf(PRIMARY), footer = FOOTER, active = "library", onNavigate = {}) {}
+                    Shell(sections = [PRIMARY], footer = FOOTER, active = "library", onNavigate = {}) {}
                 }
 
             val items = host.querySelectorAll(".nav-i").asList().filterIsInstance<HTMLElement>()
             items.map { it.tagName } shouldBe List(4) { "A" }
-            items.map { it.getAttribute("href") } shouldBe listOf("/home", "/library", "/discover", "/settings")
+            items.map { it.getAttribute("href") } shouldBe ["/home", "/library", "/discover", "/settings"]
         }
 
         test("an entry can name its own address") {
             val host =
                 mount {
                     Shell(
-                        sections = listOf(NavSection(listOf(NavEntry("home", "Home", WebIcon.Home, href = "/")))),
+                        sections = [NavSection([NavEntry("home", "Home", WebIcon.Home, href = "/")])],
                         active = "home",
                     ) {}
                 }
@@ -95,11 +95,11 @@ class ShellTest :
         test("only the active item says it is the current page") {
             val host =
                 mount {
-                    Shell(sections = listOf(PRIMARY), footer = FOOTER, active = "library") {}
+                    Shell(sections = [PRIMARY], footer = FOOTER, active = "library") {}
                 }
 
             val current = host.querySelectorAll("[aria-current]").asList().filterIsInstance<HTMLElement>()
-            current.map { it.textContent.orEmpty().trim() } shouldBe listOf("Library")
+            current.map { it.textContent.orEmpty().trim() } shouldBe ["Library"]
             current.single().getAttribute("aria-current") shouldBe "page"
         }
 
@@ -107,7 +107,7 @@ class ShellTest :
             var selected: String? = null
             val host =
                 mount {
-                    Shell(sections = listOf(PRIMARY), active = "home", onNavigate = { selected = it }) {}
+                    Shell(sections = [PRIMARY], active = "home", onNavigate = { selected = it }) {}
                 }
 
             // Read on the way up, then swallowed, so a broken handler fails this spec rather than
@@ -129,7 +129,7 @@ class ShellTest :
             var selected: String? = null
             val host =
                 mount {
-                    Shell(sections = listOf(PRIMARY), active = "home", onNavigate = { selected = it }) {}
+                    Shell(sections = [PRIMARY], active = "home", onNavigate = { selected = it }) {}
                 }
             // Swallow the default in a later listener: the spec must not actually navigate the
             // runner, and a synthetic ctrl-click would otherwise follow the href.
@@ -146,7 +146,7 @@ class ShellTest :
                 mount {
                     Shell(
                         sections =
-                            listOf(NavSection(listOf(NavEntry("notifications", "Notifications", WebIcon.Bell, badge = 3)))),
+                            [NavSection([NavEntry("notifications", "Notifications", WebIcon.Bell, badge = 3)])],
                         active = "home",
                     ) {}
                 }
@@ -160,13 +160,13 @@ class ShellTest :
                 mount {
                     Shell(
                         sections =
-                            listOf(
+                            [
                                 NavSection(
-                                    listOf(
+                                    [
                                         NavEntry("library", "Library", WebIcon.Book, badge = 3, badgeKind = NavBadgeKind.Held),
-                                    ),
+                                    ],
                                 ),
-                            ),
+                            ],
                         active = "home",
                     ) {}
                 }
@@ -182,14 +182,14 @@ class ShellTest :
                 mount {
                     Shell(
                         sections =
-                            listOf(
+                            [
                                 NavSection(
-                                    listOf(
+                                    [
                                         NavEntry("library", "Library", WebIcon.Book, badge = 1, badgeKind = NavBadgeKind.Held),
                                         NavEntry("shelves", "Shelves", WebIcon.Bookmark, badge = 120, badgeKind = NavBadgeKind.Held),
-                                    ),
+                                    ],
                                 ),
-                            ),
+                            ],
                         active = "home",
                     ) {}
                 }
@@ -203,7 +203,7 @@ class ShellTest :
         test("the content slot renders inside the scrolling main region") {
             val host =
                 mount {
-                    Shell(sections = listOf(PRIMARY), active = "home") { Text("BODY") }
+                    Shell(sections = [PRIMARY], active = "home") { Text("BODY") }
                 }
 
             val main = host.querySelector(".shell-main") as HTMLElement
@@ -216,7 +216,7 @@ class ShellTest :
             // only style what is rendered.
             val host =
                 mount {
-                    Shell(sections = listOf(PRIMARY), active = "home", collapsed = true) {}
+                    Shell(sections = [PRIMARY], active = "home", collapsed = true) {}
                 }
 
             host.querySelectorAll(".sidebar.clpsd").length shouldBe 1
@@ -229,17 +229,17 @@ class ShellTest :
         }
 
         test("labels are visible when expanded") {
-            val host = mount { Shell(sections = listOf(PRIMARY), active = "home") {} }
+            val host = mount { Shell(sections = [PRIMARY], active = "home") {} }
 
             computedDisplay(host.querySelector(".nav-i .lb") as HTMLElement) shouldBe "block"
         }
 
         test("a group label shows expanded and hides collapsed") {
             val expanded =
-                mount { Shell(sections = listOf(PRIMARY, YOURS), active = "home") {} }
+                mount { Shell(sections = [PRIMARY, YOURS], active = "home") {} }
             val collapsed =
                 mount {
-                    Shell(sections = listOf(PRIMARY, YOURS), active = "home", collapsed = true) {}
+                    Shell(sections = [PRIMARY, YOURS], active = "home", collapsed = true) {}
                 }
 
             expanded.querySelectorAll(".sb-group").length shouldBe 1
@@ -251,12 +251,12 @@ class ShellTest :
             var toggles = 0
             val expanded =
                 mount {
-                    Shell(sections = listOf(PRIMARY), active = "home", onToggleCollapse = { toggles++ }) {}
+                    Shell(sections = [PRIMARY], active = "home", onToggleCollapse = { toggles++ }) {}
                 }
             val collapsed =
                 mount {
                     Shell(
-                        sections = listOf(PRIMARY),
+                        sections = [PRIMARY],
                         active = "home",
                         collapsed = true,
                         onToggleCollapse = { toggles++ },

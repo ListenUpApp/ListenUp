@@ -78,7 +78,7 @@ class AdminPresentationModuleVerifyTest :
         test("adminPresentationModule wires up against its declared external dependencies") {
             adminPresentationModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         GetRegistrationPolicyUseCase::class,
                         LoadInvitesUseCase::class,
                         DeleteUserUseCase::class,
@@ -110,7 +110,7 @@ class AdminPresentationModuleVerifyTest :
                         OrganizeRepository::class,
                         BookVisibilityRepository::class,
                         InstanceRepository::class,
-                    ),
+                    ],
             )
         }
     })

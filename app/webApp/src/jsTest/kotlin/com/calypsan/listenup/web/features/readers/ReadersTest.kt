@@ -26,10 +26,10 @@ internal fun reader(
     displayName: String = "Ada Lovelace",
     isYou: Boolean = false,
     progressPct: Int? = null,
-    finishes: List<Long> = emptyList(),
+    finishes: List<Long> = [],
     rating: ListenerRating? = null,
-    hardcoverFinishes: List<Long> = emptyList(),
-    finishesAlsoOnHardcover: List<Long> = emptyList(),
+    hardcoverFinishes: List<Long> = [],
+    finishesAlsoOnHardcover: List<Long> = [],
 ) = Reader(
     userId = userId,
     displayName = displayName,
@@ -119,7 +119,7 @@ class ReadersTest :
             var landed = 0
             mounts.mount {
                 ReadersPanel(
-                    state = readersData(reader(finishes = listOf(READERS_NOW - DAY))),
+                    state = readersData(reader(finishes = [READERS_NOW - DAY])),
                     nowMs = READERS_NOW,
                     onOpenProfile = {},
                     onSeeAll = {},
@@ -156,13 +156,13 @@ class ReadersTest :
                 panel(
                     readersData(
                         reader(userId = "u1", displayName = "Ada Lovelace", progressPct = 42),
-                        reader(userId = "u2", displayName = "Grace Hopper", finishes = listOf(READERS_NOW - DAY)),
+                        reader(userId = "u2", displayName = "Grace Hopper", finishes = [READERS_NOW - DAY]),
                     ),
                 )
 
             // Progress is not presence: someone partway through is Listening, never Listening now.
             rows(host).map { it.textContent?.trim() } shouldContainExactly
-                listOf("Ada LovelaceListening · 42%", "Grace HopperFinished yesterday")
+                ["Ada LovelaceListening · 42%", "Grace HopperFinished yesterday"]
         }
 
         test("a reading row prints its percent and draws the bar beneath it, hidden from screen readers") {
@@ -180,9 +180,9 @@ class ReadersTest :
             // `flattenToLines` keys a Reading line on a non-null percentage, so this reader has
             // only the finish. The no-percentage Reading case is pinned directly below — it cannot
             // be reached through the panel, and that is exactly why it needs its own spec.
-            val host = panel(readersData(reader(progressPct = null, finishes = listOf(READERS_NOW - DAY))))
+            val host = panel(readersData(reader(progressPct = null, finishes = [READERS_NOW - DAY])))
 
-            rows(host).map { it.textContent?.trim() } shouldContainExactly listOf("Ada LovelaceFinished yesterday")
+            rows(host).map { it.textContent?.trim() } shouldContainExactly ["Ada LovelaceFinished yesterday"]
         }
 
         test("reading with no known position still says so") {
@@ -205,18 +205,18 @@ class ReadersTest :
             val host =
                 panel(
                     readersData(
-                        reader(userId = "u2", displayName = "Grace Hopper", hardcoverFinishes = listOf(READERS_NOW - DAY)),
+                        reader(userId = "u2", displayName = "Grace Hopper", hardcoverFinishes = [READERS_NOW - DAY]),
                     ),
                 )
 
             // " on" is said, not drawn: "Read yesterday on Hardcover" rather than a run-on "yesterdayHardcover".
-            rows(host).map { it.textContent?.trim() } shouldContainExactly listOf("Grace HopperRead yesterday onHardcover")
+            rows(host).map { it.textContent?.trim() } shouldContainExactly ["Grace HopperRead yesterday onHardcover"]
             (host.querySelector(".rdr-s .sr-only") as HTMLElement).textContent shouldBe " on"
             text(host, ".rdr-src") shouldBe "Hardcover"
         }
 
         test("a ListenUp finish wears no Hardcover label") {
-            val host = panel(readersData(reader(userId = "u2", displayName = "Grace Hopper", finishes = listOf(READERS_NOW - DAY))))
+            val host = panel(readersData(reader(userId = "u2", displayName = "Grace Hopper", finishes = [READERS_NOW - DAY])))
             host.querySelector(".rdr-src").shouldBeNull()
         }
 
@@ -227,8 +227,8 @@ class ReadersTest :
                         reader(
                             userId = "u2",
                             displayName = "Grace Hopper",
-                            finishes = listOf(READERS_NOW - DAY),
-                            finishesAlsoOnHardcover = listOf(READERS_NOW - DAY),
+                            finishes = [READERS_NOW - DAY],
+                            finishesAlsoOnHardcover = [READERS_NOW - DAY],
                         ),
                     ),
                 )
@@ -246,8 +246,8 @@ class ReadersTest :
                         reader(
                             userId = "u2",
                             displayName = "Grace Hopper",
-                            finishes = listOf(READERS_NOW - DAY),
-                            hardcoverFinishes = listOf(READERS_NOW - DAY),
+                            finishes = [READERS_NOW - DAY],
+                            hardcoverFinishes = [READERS_NOW - DAY],
                         ),
                     ),
                 )
@@ -266,7 +266,7 @@ class ReadersTest :
                 )
 
             rows(host).map { it.textContent?.trim() } shouldContainExactly
-                listOf("Grace HopperListening · 10%", "YouListening · 80%")
+                ["Grace HopperListening · 10%", "YouListening · 80%"]
         }
 
         test("only your own row is Listening now, live and marked, while the player is playing this book") {
@@ -292,7 +292,7 @@ class ReadersTest :
                 panel(readersData(reader(userId = "u1", progressPct = 10), reader(userId = "u2", progressPct = 90)))
             text(reading, ".rdr-now") shouldBe "2 reading"
 
-            val finished = panel(readersData(reader(finishes = listOf(READERS_NOW - DAY))))
+            val finished = panel(readersData(reader(finishes = [READERS_NOW - DAY])))
             finished.querySelector(".rdr-now").shouldBeNull()
         }
 
@@ -304,13 +304,13 @@ class ReadersTest :
                     readersData(
                         reader(
                             displayName = "Ada Lovelace",
-                            finishes = listOf(READERS_NOW - DAY, READERS_NOW - 40 * DAY),
+                            finishes = [READERS_NOW - DAY, READERS_NOW - 40 * DAY],
                         ),
                     ),
                 )
 
             rows(host).map { it.textContent?.trim() } shouldContainExactly
-                listOf("Ada LovelaceFinished yesterday", "Ada LovelaceFinished December 2026")
+                ["Ada LovelaceFinished yesterday", "Ada LovelaceFinished December 2026"]
         }
 
         test("the panel caps at three and offers the rest, counted") {
@@ -339,7 +339,7 @@ class ReadersTest :
             rows(host).first().click()
             awaitFrame()
 
-            opened shouldContainExactly listOf("u-ada")
+            opened shouldContainExactly ["u-ada"]
         }
 
         test("someone who only rated the book reads Rated, with their stars and no progress") {
@@ -362,7 +362,7 @@ class ReadersTest :
                             userId = "u1",
                             displayName = "Ada Lovelace",
                             progressPct = 40,
-                            finishes = listOf(READERS_NOW - DAY),
+                            finishes = [READERS_NOW - DAY],
                             rating = readerRating("u1", 8, note = "A classic"),
                         ),
                     ),

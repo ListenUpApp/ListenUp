@@ -37,9 +37,9 @@ import com.calypsan.listenup.client.presentation.match.PhotoUi
 internal fun personHeader(name: String = "Andy Weir"): PersonHeaderUi = PersonHeaderUi(name = name, imagePath = null)
 
 internal fun inLibrary(
-    titles: List<String> = listOf("Project Hail Mary", "The Martian", "Artemis"),
+    titles: List<String> = ["Project Hail Mary", "The Martian", "Artemis"],
     bookCount: Int = titles.size,
-    credits: List<LibraryCredit> = listOf(LibraryCredit(ContributorRole.AUTHOR, bookCount)),
+    credits: List<LibraryCredit> = [LibraryCredit(ContributorRole.AUTHOR, bookCount)],
 ): InLibraryUi =
     InLibraryUi(
         credits = credits,
@@ -58,21 +58,21 @@ internal fun person(
     id: String = "P1",
     name: String = "Andy Weir",
     shownRole: ContributorRole? = ContributorRole.AUTHOR,
-    knownWorks: List<String> = listOf("The Martian", "Artemis"),
+    knownWorks: List<String> = ["The Martian", "Artemis"],
     worksCount: Int? = null,
     libraryCount: Int = 3,
-    foundIn: List<MetadataSource> = listOf(AUDIBLE, HARDCOVER),
+    foundIn: List<MetadataSource> = [AUDIBLE, HARDCOVER],
     tier: MatchTier = MatchTier.STRONG,
     isBest: Boolean = false,
     isCurrentLink: Boolean = false,
     libraryCredits: List<LibraryCredit> =
-        if (libraryCount > 0) listOf(LibraryCredit(ContributorRole.AUTHOR, libraryCount)) else emptyList(),
+        if (libraryCount > 0) [LibraryCredit(ContributorRole.AUTHOR, libraryCount)] else [],
     noBooksInLibrary: Boolean = false,
     photoUrl: String? = "https://example.invalid/$id.jpg",
 ): PersonCandidateUi =
     PersonCandidateUi(
         id = "audible:$id",
-        key = PersonCandidateKey(listOf(ExternalRef("audible", id))),
+        key = PersonCandidateKey([ExternalRef("audible", id)]),
         name = name,
         photoUrl = photoUrl,
         shownRole = shownRole,
@@ -89,30 +89,30 @@ internal fun person(
 
 /** W-06: Andy Weir, who wrote three of your books — one Strong match, two Maybes. */
 internal fun andyResults(
-    strong: List<PersonCandidateUi> = listOf(person(isBest = true)),
+    strong: List<PersonCandidateUi> = [person(isBest = true)],
     maybe: List<PersonCandidateUi> =
-        listOf(
+        [
             person(
                 id = "P2",
-                knownWorks = listOf("Local history"),
+                knownWorks = ["Local history"],
                 libraryCount = 0,
                 noBooksInLibrary = true,
-                foundIn = listOf(HARDCOVER),
+                foundIn = [HARDCOVER],
                 tier = MatchTier.MAYBE,
                 photoUrl = null,
             ),
             person(
                 id = "P3",
                 name = "Andrew Weir",
-                knownWorks = emptyList(),
+                knownWorks = [],
                 worksCount = 1,
                 libraryCount = 0,
                 noBooksInLibrary = true,
-                foundIn = listOf(AUDIBLE),
+                foundIn = [AUDIBLE],
                 tier = MatchTier.MAYBE,
                 photoUrl = null,
             ),
-        ),
+        ],
     pickedKey: PersonCandidateKey? = null,
     partialFailure: PartialFailure? = null,
 ): PersonFindUiState.Results =
@@ -120,7 +120,7 @@ internal fun andyResults(
         header = personHeader(),
         inLibrary = inLibrary(),
         query = "Andy Weir",
-        steps = listOf(PersonSearchStep.ViaYourBooks(3)),
+        steps = [PersonSearchStep.ViaYourBooks(3)],
         strong = strong,
         maybe = maybe,
         partialFailure = partialFailure,
@@ -132,14 +132,14 @@ internal val RAY =
         id = "R1",
         name = "Ray Porter",
         shownRole = ContributorRole.NARRATOR,
-        knownWorks = listOf("Project Hail Mary", "Bobiverse"),
+        knownWorks = ["Project Hail Mary", "Bobiverse"],
         libraryCount = 5,
         libraryCredits =
-            listOf(
+            [
                 LibraryCredit(ContributorRole.NARRATOR, 4),
                 LibraryCredit(ContributorRole.TRANSLATOR, 1),
-            ),
-        foundIn = listOf(HARDCOVER),
+            ],
+        foundIn = [HARDCOVER],
         isBest = true,
     )
 
@@ -148,10 +148,10 @@ internal val RAY_THE_AUTHOR =
         id = "R2",
         name = "Ray Porter",
         shownRole = ContributorRole.AUTHOR,
-        knownWorks = emptyList(),
+        knownWorks = [],
         worksCount = 1,
         libraryCount = 0,
-        foundIn = listOf(HARDCOVER),
+        foundIn = [HARDCOVER],
         tier = MatchTier.MAYBE,
         noBooksInLibrary = true,
         photoUrl = null,
@@ -159,17 +159,17 @@ internal val RAY_THE_AUTHOR =
 
 /** The strip for Ray Porter: narrated five of your books, translated one. */
 internal val RAY_LIBRARY: List<LibraryCredit> =
-    listOf(LibraryCredit(ContributorRole.NARRATOR, 5), LibraryCredit(ContributorRole.TRANSLATOR, 1))
+    [LibraryCredit(ContributorRole.NARRATOR, 5), LibraryCredit(ContributorRole.TRANSLATOR, 1)]
 
 /** W-07: Ray Porter, who narrated five of your books and translated one — one Strong match, one Maybe. */
 internal fun rayResults(): PersonFindUiState.Results =
     PersonFindUiState.Results(
         header = personHeader("Ray Porter"),
-        inLibrary = inLibrary(listOf("Project Hail Mary", "Bobiverse"), bookCount = 6, credits = RAY_LIBRARY),
+        inLibrary = inLibrary(["Project Hail Mary", "Bobiverse"], bookCount = 6, credits = RAY_LIBRARY),
         query = "Ray Porter",
-        steps = listOf(PersonSearchStep.ViaYourBooks(5)),
-        strong = listOf(RAY),
-        maybe = listOf(RAY_THE_AUTHOR),
+        steps = [PersonSearchStep.ViaYourBooks(5)],
+        strong = [RAY],
+        maybe = [RAY_THE_AUTHOR],
         partialFailure = null,
         pickedKey = null,
     )
@@ -190,10 +190,10 @@ internal fun photo(
     choice: ImageChoice = ImageChoice.Candidate("ph-a"),
 ): PhotoUi {
     val options =
-        listOf(
+        [
             PhotoOptionUi("ph-a", AUDIBLE, "https://example.invalid/a.jpg"),
             PhotoOptionUi("ph-h", HARDCOVER, "https://example.invalid/h.jpg"),
-        )
+        ]
     return PhotoUi(
         currentPath = currentPath,
         setByHand = setByHand,
@@ -216,10 +216,10 @@ internal fun biography(
     handEdit: HandEdit? = null,
 ): BiographyUi {
     val options =
-        listOf(
-            FieldOptionUi("bio-a", FieldValue.Text(BIO_A), listOf(AUDIBLE)),
-            FieldOptionUi("bio-h", FieldValue.Text("Andy Weir writes science fiction."), listOf(HARDCOVER)),
-        )
+        [
+            FieldOptionUi("bio-a", FieldValue.Text(BIO_A), [AUDIBLE]),
+            FieldOptionUi("bio-h", FieldValue.Text("Andy Weir writes science fiction."), [HARDCOVER]),
+        ]
     return BiographyUi(
         state = state,
         current = current,

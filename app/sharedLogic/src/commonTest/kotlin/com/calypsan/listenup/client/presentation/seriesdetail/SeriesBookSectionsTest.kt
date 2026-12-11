@@ -23,8 +23,8 @@ class SeriesBookSectionsTest :
                 folderId = FolderId("folder"),
                 title = id,
                 subtitle = null,
-                authors = listOf(BookContributor(id = "a", name = "Author", roles = listOf("Author"))),
-                narrators = emptyList(),
+                authors = [BookContributor(id = "a", name = "Author", roles = ["Author"])],
+                narrators = [],
                 duration = 1_000L,
                 coverPath = null,
                 addedAt = Timestamp(0),
@@ -36,7 +36,7 @@ class SeriesBookSectionsTest :
             name: String,
         ) = Series(id = SeriesId(id), name = name)
 
-        val books = listOf("fe", "well", "alloy", "sh", "wok", "elantris", "warbreaker").associateWith(::book)
+        val books = ["fe", "well", "alloy", "sh", "wok", "elantris", "warbreaker"].associateWith(::book)
 
         // Cosmere ─┬─ Mistborn ─┬─ Era 1 (fe, well)
         //          │            ├─ Era 2 (alloy)
@@ -46,34 +46,34 @@ class SeriesBookSectionsTest :
         //          └─ own (warbreaker)
         val lineage =
             SeriesLineage(
-                ancestors = emptyList(),
+                ancestors = [],
                 children =
-                    listOf(
+                    [
                         SeriesChild(
                             series = series("mistborn", "Mistborn"),
-                            bookIds = listOf("fe", "well", "alloy", "sh"),
-                            ownBookIds = listOf("sh"),
+                            bookIds = ["fe", "well", "alloy", "sh"],
+                            ownBookIds = ["sh"],
                             children =
-                                listOf(
-                                    SeriesChild(series("era1", "Mistborn Era 1"), listOf("fe", "well"), listOf("fe", "well")),
-                                    SeriesChild(series("era2", "Mistborn Era 2"), listOf("alloy"), listOf("alloy")),
-                                ),
+                                [
+                                    SeriesChild(series("era1", "Mistborn Era 1"), ["fe", "well"], ["fe", "well"]),
+                                    SeriesChild(series("era2", "Mistborn Era 2"), ["alloy"], ["alloy"]),
+                                ],
                         ),
-                        SeriesChild(series("stormlight", "Stormlight"), listOf("wok"), listOf("wok")),
-                        SeriesChild(series("elantris", "Elantris"), listOf("elantris"), listOf("elantris")),
-                    ),
+                        SeriesChild(series("stormlight", "Stormlight"), ["wok"], ["wok"]),
+                        SeriesChild(series("elantris", "Elantris"), ["elantris"], ["elantris"]),
+                    ],
                 subtreeBooks = books.values.toList(),
-                ownBookIds = listOf("warbreaker"),
+                ownBookIds = ["warbreaker"],
             )
 
         fun build(
-            finished: Set<String> = emptySet(),
+            finished: Set<String> = [],
             overrides: Map<String, Boolean> = emptyMap(),
         ) = seriesBookSections(
             pageId = "cosmere",
             pageName = "Cosmere",
             lineage = lineage,
-            flatBooks = emptyList(),
+            flatBooks = [],
             booksById = books,
             finishedBookIds = finished.mapTo(HashSet(), ::BookId),
             expandOverrides = overrides,
@@ -83,7 +83,7 @@ class SeriesBookSectionsTest :
             val sections = build()
 
             sections.map { Triple(it.kind, it.title, it.depth) } shouldContainExactly
-                listOf(
+                [
                     Triple(SeriesSectionKind.SUB_SERIES, "Mistborn", 1),
                     Triple(SeriesSectionKind.SUB_SERIES, "Mistborn Era 1", 2),
                     Triple(SeriesSectionKind.SUB_SERIES, "Mistborn Era 2", 2),
@@ -91,12 +91,12 @@ class SeriesBookSectionsTest :
                     Triple(SeriesSectionKind.SUB_SERIES, "Stormlight", 1),
                     Triple(SeriesSectionKind.SUB_SERIES, "Elantris", 1),
                     Triple(SeriesSectionKind.OWN_BOOKS, "Cosmere", 1),
-                )
-            sections[0].books shouldBe emptyList()
+                ]
+            sections[0].books shouldBe []
             sections[0].bookCount shouldBe 4
-            sections[1].books.map { it.id.value } shouldContainExactly listOf("fe", "well")
-            sections[1].path shouldContainExactly listOf("Mistborn", "Mistborn Era 1")
-            sections.last().books.map { it.id.value } shouldContainExactly listOf("warbreaker")
+            sections[1].books.map { it.id.value } shouldContainExactly ["fe", "well"]
+            sections[1].path shouldContainExactly ["Mistborn", "Mistborn Era 1"]
+            sections.last().books.map { it.id.value } shouldContainExactly ["warbreaker"]
         }
 
         test("a fully finished sub-series starts collapsed, and its sub-sections are hidden with it") {
@@ -127,13 +127,13 @@ class SeriesBookSectionsTest :
                     pageId = "narnia",
                     pageName = "Narnia",
                     lineage = SeriesLineage.Flat,
-                    flatBooks = listOf(book("lion"), book("caspian")),
+                    flatBooks = [book("lion"), book("caspian")],
                     booksById = emptyMap(),
                     finishedBookIds = emptySet(),
                     expandOverrides = emptyMap(),
                 )
 
             flat.single().kind shouldBe SeriesSectionKind.OWN_BOOKS
-            flat.single().books.map { it.id.value } shouldContainExactly listOf("lion", "caspian")
+            flat.single().books.map { it.id.value } shouldContainExactly ["lion", "caspian"]
         }
     })

@@ -44,10 +44,10 @@ class BuildMp4FileTest :
                         udta {
                             chpl(
                                 chapters =
-                                    listOf(
+                                    [
                                         NeroChapter(startMs = 0, title = "Prologue"),
                                         NeroChapter(startMs = 250, title = "Chapter 1"),
-                                    ),
+                                    ],
                             )
                         }
                         audioTrack()

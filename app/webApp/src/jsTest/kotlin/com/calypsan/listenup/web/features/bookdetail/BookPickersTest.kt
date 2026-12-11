@@ -80,10 +80,10 @@ class BookPickersTest :
             val host =
                 dialogs(
                     readyBook().copy(showShelfPicker = true),
-                    bookPickers(myShelves = listOf(shelf(name = "Bedtime"), shelf("s2", "Commute"))),
+                    bookPickers(myShelves = [shelf(name = "Bedtime"), shelf("s2", "Commute")]),
                 )
 
-            targets(host) shouldContainExactly listOf("Bedtime", "Commute")
+            targets(host) shouldContainExactly ["Bedtime", "Commute"]
             closeAny(host)
         }
 
@@ -92,13 +92,13 @@ class BookPickersTest :
             val host =
                 dialogs(
                     readyBook().copy(showShelfPicker = true),
-                    bookPickers(myShelves = listOf(shelf("s-bedtime")), onAddToShelf = { picked += it }),
+                    bookPickers(myShelves = [shelf("s-bedtime")], onAddToShelf = { picked += it }),
                 )
 
             (host.querySelector(".sel-target") as HTMLElement).click()
             awaitFrame()
 
-            picked shouldContainExactly listOf("s-bedtime")
+            picked shouldContainExactly ["s-bedtime"]
             closeAny(host)
         }
 
@@ -107,8 +107,8 @@ class BookPickersTest :
                 dialogs(
                     readyBook().copy(showShelfPicker = true),
                     bookPickers(
-                        myShelves = listOf(shelf("s1", "Bedtime"), shelf("s2", "Commute")),
-                        shelvesContainingBook = listOf(shelf("s1", "Bedtime")),
+                        myShelves = [shelf("s1", "Bedtime"), shelf("s2", "Commute")],
+                        shelvesContainingBook = [shelf("s1", "Bedtime")],
                     ),
                 )
 
@@ -127,8 +127,8 @@ class BookPickersTest :
                 dialogs(
                     readyBook().copy(showShelfPicker = true),
                     bookPickers(
-                        myShelves = listOf(shelf("s1")),
-                        shelvesContainingBook = listOf(shelf("s1")),
+                        myShelves = [shelf("s1")],
+                        shelvesContainingBook = [shelf("s1")],
                         onAddToShelf = { picked += it },
                     ),
                 )
@@ -136,7 +136,7 @@ class BookPickersTest :
             (host.querySelector(".sel-target") as HTMLButtonElement).click()
             awaitFrame()
 
-            picked shouldContainExactly listOf("s1")
+            picked shouldContainExactly ["s1"]
             closeAny(host)
         }
 
@@ -155,7 +155,7 @@ class BookPickersTest :
             val host =
                 dialogs(
                     readyBook().copy(showCollectionPicker = true, isAdmin = false),
-                    bookPickers(collections = listOf(collectionOf())),
+                    bookPickers(collections = [collectionOf()]),
                 )
 
             host.querySelector("dialog").shouldBeNull()
@@ -165,10 +165,10 @@ class BookPickersTest :
             val host =
                 dialogs(
                     readyBook().copy(showCollectionPicker = true, isAdmin = true),
-                    bookPickers(collections = listOf(collectionOf(name = "Staff picks"))),
+                    bookPickers(collections = [collectionOf(name = "Staff picks")]),
                 )
 
-            targets(host) shouldContainExactly listOf("Staff picks")
+            targets(host) shouldContainExactly ["Staff picks"]
             closeAny(host)
         }
 
@@ -209,7 +209,7 @@ class BookPickersTest :
             val host =
                 dialogs(
                     readyBook().copy(showShelfPicker = true, isAddingToShelf = true),
-                    bookPickers(myShelves = listOf(shelf())),
+                    bookPickers(myShelves = [shelf()]),
                 )
 
             (host.querySelector(".sel-target") as HTMLButtonElement).hasAttribute("disabled") shouldBe true

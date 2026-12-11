@@ -23,6 +23,6 @@ class MediaButtonResumptionManifestTest {
 
         val receivers = application.packageManager.queryBroadcastReceivers(mediaButton, 0)
 
-        receivers.map { it.activityInfo.name } shouldBe listOf("androidx.media3.session.MediaButtonReceiver")
+        receivers.map { it.activityInfo.name } shouldBe ["androidx.media3.session.MediaButtonReceiver"]
     }
 }

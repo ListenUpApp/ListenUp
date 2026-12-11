@@ -122,7 +122,7 @@ class StatsRecorderIsSoleStatsWriterRule :
                     "forgets the pulled Hardcover reads when the account is disconnected — the mirror's own lifecycle",
             )
 
-        private val SQ_FILES = listOf("BookReads.sq", "UserStats.sq")
+        private val SQ_FILES = ["BookReads.sq", "UserStats.sq"]
 
         private val LABEL = Regex("""^(\w+):\s*$""", RegexOption.MULTILINE)
 
@@ -162,7 +162,7 @@ class StatsRecorderIsSoleStatsWriterRule :
                     .findAll(code)
                     .map { it.groupValues[1] }
                     .toList()
-            val receivers = listOf("bookReadsQueries", "userStatsQueries") + aliases
+            val receivers = ["bookReadsQueries", "userStatsQueries"] + aliases
             return writeLabels.filter { label ->
                 receivers.any { receiver -> Regex("""\b$receiver\s*\.\s*$label\s*\(""").containsMatchIn(code) }
             }

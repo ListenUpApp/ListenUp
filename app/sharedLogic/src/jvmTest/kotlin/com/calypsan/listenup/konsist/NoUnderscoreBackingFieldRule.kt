@@ -34,7 +34,7 @@ class NoUnderscoreBackingFieldRule :
         // The explicit-backing-field idiom is canonical across the client KMP modules: the 2a
         // sweep covered :app:sharedLogic; :app:sharedUI, :app:webApp and :contract are folded in here,
         // and :server now follows the same idiom.
-        val inScope = listOf("/sharedLogic/", "/sharedUI/", "/webApp/", "/contract/", "/server/")
+        val inScope = ["/sharedLogic/", "/sharedUI/", "/webApp/", "/contract/", "/server/"]
 
         fun clientClasses(): List<KoClassDeclaration> {
             val classes =
@@ -62,22 +62,22 @@ class NoUnderscoreBackingFieldRule :
         test(
             "no production class uses the underscore Mutable(StateFlow|SharedFlow) backing pattern; use explicit `field =`",
         ) {
-            offendersOf(underscoreBacking, allowed) shouldBe emptyList()
+            offendersOf(underscoreBacking, allowed) shouldBe []
         }
 
         test("no production class names a private Channel with a leading underscore; call it xChannel") {
-            offendersOf(underscoreChannel, emptySet()) shouldBe emptyList()
+            offendersOf(underscoreChannel, emptySet()) shouldBe []
         }
 
         test("no production class declares a private var with a leading underscore") {
-            offendersOf(underscoreVar, emptySet()) shouldBe emptyList()
+            offendersOf(underscoreVar, emptySet()) shouldBe []
         }
 
         test("no production class exposes a StateFlow property as `mutable.asStateFlow()`; use explicit `field =`") {
-            offendersOf(stateFlowDual, emptySet()) shouldBe emptyList()
+            offendersOf(stateFlowDual, emptySet()) shouldBe []
         }
 
         test("no production class exposes a SharedFlow as `mutable.asSharedFlow()`; use explicit `field =`") {
-            offendersOf(sharedFlowDual, emptySet()) shouldBe emptyList()
+            offendersOf(sharedFlowDual, emptySet()) shouldBe []
         }
     })

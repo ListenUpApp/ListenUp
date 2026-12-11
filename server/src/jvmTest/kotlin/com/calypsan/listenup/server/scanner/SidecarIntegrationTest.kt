@@ -52,17 +52,17 @@ class SidecarIntegrationTest :
 private fun newScannerWithSidecars(fixture: AudioLibraryFixture): Scanner {
     val eventBus = MutableSharedFlow<ScanEvent>(replay = 64, extraBufferCapacity = 64)
     return Scanner(
-        library = testLibrary(folders = listOf(fixture.root.toString())),
+        library = testLibrary(folders = [fixture.root.toString()]),
         metadataReader = AbsMetadataReader(contractJson),
         embeddedMetadataParser =
             com.calypsan.listenup.server.embeddedmeta.EmbeddedMetadataParser(
                 detector =
                     com.calypsan.listenup.server.embeddedmeta
                         .AudioFormatDetector(),
-                parsers = emptyList(),
+                parsers = [],
             ),
         eventBus = eventBus,
         scanResultBus = MutableSharedFlow<ScanResult>(replay = 1),
-        sidecarParsers = listOf(NfoParser(), OpfParser(), ReaderTxtParser(), DescTxtParser()),
+        sidecarParsers = [NfoParser(), OpfParser(), ReaderTxtParser(), DescTxtParser()],
     )
 }

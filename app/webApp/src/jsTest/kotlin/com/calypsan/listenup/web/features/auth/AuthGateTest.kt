@@ -213,7 +213,7 @@ private fun Gate(
                 openDiscover = fixedDiscover(),
                 openActivityFeed = fixedActivityFeed(),
                 openSettings = fixedSettings(),
-                openLicences = fixedLicences(LicencesUiState.Ready(emptyList())),
+                openLicences = fixedLicences(LicencesUiState.Ready([])),
                 openDevices = fixedDevices(),
                 openHardcover = fixedHardcover(),
                 openAdmin = fixedAdmin(),
@@ -293,7 +293,7 @@ class AuthGateTest :
         // ADDED to a shell that is already one viewport tall: the whole document scrolled by the
         // notice's height, at every width. Inside the surface it divides the screen with the shell,
         // the way the lapsed-session banner does.
-        listOf(PHONE, TABLET, DESKTOP_WIDTH).forEach { width ->
+        [PHONE, TABLET, DESKTOP_WIDTH].forEach { width ->
             test("at ${width}px the storage notice and the app share one screen") {
                 val frames = ViewportFrames()
                 try {
@@ -355,7 +355,7 @@ class AuthGateTest :
                     .asList()
                     .filterIsInstance<HTMLElement>()
                     .map { it.textContent?.trim() }
-            labels shouldBe listOf("Sign in")
+            labels shouldBe ["Sign in"]
         }
 
         test("Sign in opens the form over the app rather than replacing it") {
@@ -421,7 +421,7 @@ class AuthGateTest :
                     .asList()
                     .filterIsInstance<HTMLElement>()
                     .map { it.textContent?.trim() }
-            labels shouldBe listOf("Dismiss")
+            labels shouldBe ["Dismiss"]
 
             (host.querySelector(".lapse-act") as HTMLElement).click()
             awaitFrame()
@@ -702,7 +702,7 @@ class AuthGateTest :
             awaitFrame()
 
             (host.querySelector(".page-t") as HTMLElement).textContent.orEmpty() shouldContain "Join"
-            graph.invitesLookedUp shouldBe listOf("TREEHOUSE-42")
+            graph.invitesLookedUp shouldBe ["TREEHOUSE-42"]
         }
 
         test("an arriving code is looked up once, not on every recomposition") {
@@ -713,7 +713,7 @@ class AuthGateTest :
             awaitFrame()
             awaitFrame()
 
-            graph.invitesLookedUp shouldBe listOf("TREEHOUSE-42")
+            graph.invitesLookedUp shouldBe ["TREEHOUSE-42"]
         }
 
         test("with no code the gate opens on sign in, not on the claim pane") {
@@ -733,7 +733,7 @@ class AuthGateTest :
             awaitFrame()
 
             (host.querySelector(".page-t") as HTMLElement).textContent.orEmpty() shouldContain "Join"
-            graph.invitesLookedUp shouldBe emptyList()
+            graph.invitesLookedUp shouldBe []
         }
 
         test("leaving NeedsLogin clears the claim sub-state, and tears its ViewModel down") {
@@ -885,7 +885,7 @@ class AuthGateTest :
             // Disposal rides the recomposition that swaps the branch out.
             awaitFrame()
 
-            graph.closed shouldBe listOf("login")
+            graph.closed shouldBe ["login"]
         }
         test("the reader's theme reaches the document, from the gate up") {
             // The link nothing else covers. `shouldUseDarkTheme` and `applyTheme` are proved on

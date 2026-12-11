@@ -20,20 +20,20 @@ class SleepTimerActionReceiverTest :
         test("Add 10 min extends the timer by ten minutes") {
             val controls = RecordingControls()
             handleSleepTimerAction(SleepTimerActionReceiver.ACTION_ADD_TEN, controls)
-            controls.calls shouldBe listOf("extend 10")
+            controls.calls shouldBe ["extend 10"]
         }
 
         test("Cancel and Keep listening both cancel, which during the fade restores the volume") {
             val controls = RecordingControls()
             handleSleepTimerAction(SleepTimerActionReceiver.ACTION_CANCEL, controls)
             handleSleepTimerAction(SleepTimerActionReceiver.ACTION_KEEP_LISTENING, controls)
-            controls.calls shouldBe listOf("cancel", "cancel")
+            controls.calls shouldBe ["cancel", "cancel"]
         }
 
         test("an unknown action does nothing") {
             val controls = RecordingControls()
             handleSleepTimerAction("com.example.SOMETHING", controls)
             handleSleepTimerAction(null, controls)
-            controls.calls shouldBe emptyList()
+            controls.calls shouldBe []
         }
     })

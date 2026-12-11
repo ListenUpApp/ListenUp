@@ -221,7 +221,7 @@ class CollectionRepositoryOfflineTest :
                 row.syncId shouldNotBe clientMintedSyncId
                 row.revision shouldBe 1L
                 // Still exactly one row for the natural pair — no duplicate.
-                db.collectionBookDao().liveSyncIds() shouldBe listOf(serverSyncId)
+                db.collectionBookDao().liveSyncIds() shouldBe [serverSyncId]
                 db.close()
             }
         }

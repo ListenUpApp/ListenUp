@@ -57,6 +57,6 @@ private val ANONYMOUS_REGISTRATION = Regex("""registerService<(\w+)>""")
  * The services callable before sign-in: instance discovery, and the public halves of auth and
  * invites (their signed-in halves are separate `@Rpc` interfaces, registered scoped).
  */
-private val ANONYMOUS_SERVICES = listOf("InstanceService", "AuthServicePublic", "InviteServicePublic")
+private val ANONYMOUS_SERVICES = ["InstanceService", "AuthServicePublic", "InviteServicePublic"]
 
 private const val MINIMUM_RPC_INTERFACES = 30

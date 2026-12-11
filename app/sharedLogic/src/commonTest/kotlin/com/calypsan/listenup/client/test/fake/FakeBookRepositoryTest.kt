@@ -15,13 +15,13 @@ class FakeBookRepositoryTest :
         test("observeBookListItemsEmitsSeededThenUpdated") {
             runTest {
                 val first = TestData.bookListItem(id = "book-1", title = "Dune")
-                val repo = FakeBookRepository(initialBooks = listOf(first))
+                val repo = FakeBookRepository(initialBooks = [first])
 
                 repo.observeBookListItems().test {
-                    awaitItem() shouldBe listOf(first)
+                    awaitItem() shouldBe [first]
 
                     val second = TestData.bookListItem(id = "book-2", title = "Neuromancer")
-                    repo.setBooks(listOf(first, second))
+                    repo.setBooks([first, second])
 
                     awaitItem().size shouldBe 2
                     cancelAndIgnoreRemainingEvents()
@@ -32,7 +32,7 @@ class FakeBookRepositoryTest :
         test("getBookListItemLooksUpById") {
             runTest {
                 val book = TestData.bookListItem(id = "book-1", title = "Dune")
-                val repo = FakeBookRepository(initialBooks = listOf(book))
+                val repo = FakeBookRepository(initialBooks = [book])
 
                 val fetched = repo.getBookListItem("book-1")
                 val missing = repo.getBookListItem("nope")
@@ -48,9 +48,9 @@ class FakeBookRepositoryTest :
                 val a = TestData.bookListItem(id = "a", title = "A")
                 val b = TestData.bookListItem(id = "b", title = "B")
                 val c = TestData.bookListItem(id = "c", title = "C")
-                val repo = FakeBookRepository(initialBooks = listOf(a, b, c))
+                val repo = FakeBookRepository(initialBooks = [a, b, c])
 
-                val found = repo.getBookListItems(listOf("a", "c", "missing"))
+                val found = repo.getBookListItems(["a", "c", "missing"])
 
                 found.size shouldBe 2
                 found.any { it.id == BookId("a") } shouldBe true
@@ -72,7 +72,7 @@ class FakeBookRepositoryTest :
         test("chaptersRoundTripThroughSetChapters") {
             runTest {
                 val repo = FakeBookRepository()
-                val chapters = listOf(Chapter(id = "c1", title = "Ch 1", duration = 1_000L, startTime = 0L))
+                val chapters = [Chapter(id = "c1", title = "Ch 1", duration = 1_000L, startTime = 0L)]
 
                 repo.setChapters("book-1", chapters)
 
@@ -94,7 +94,7 @@ class FakeBookRepositoryTest :
                             com.calypsan.listenup.core
                                 .Timestamp(epochMillis = 2_000L),
                     )
-                val repo = FakeBookRepository(initialBooks = listOf(older, newer))
+                val repo = FakeBookRepository(initialBooks = [older, newer])
 
                 repo.observeRecentlyAddedBooks(limit = 10).test {
                     val first = awaitItem()

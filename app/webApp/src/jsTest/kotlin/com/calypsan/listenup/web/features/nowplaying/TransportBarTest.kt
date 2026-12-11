@@ -76,13 +76,13 @@ private fun chaptered(
         phase = phase,
         primary =
             primary ?: if (phase == PlayerPhase.Playing || phase == PlayerPhase.SleepFading) PrimaryControl.Pause else PrimaryControl.Play,
-        authors = listOf(PlayerContributor("c1", "Brandon Sanderson", 1)),
+        authors = [PlayerContributor("c1", "Brandon Sanderson", 1)],
         durationMs = 600_000,
         chapters =
-            listOf(
+            [
                 PlayerChapterRow(0, 1, "Prelude", 0, 300_000, isCurrent = false),
                 PlayerChapterRow(1, 2, "Bridge Four", 300_000, 300_000, isCurrent = false),
-            ),
+            ],
         currentChapterIndex = 1,
         skipBackSec = 10,
         skipForwardSec = 30,
@@ -313,7 +313,7 @@ class TransportBarTest :
             val segment = silentSegment(AUDIO_SEGMENT_MS)
 
             player.primeForPlayback()
-            player.load(listOf(segment))
+            player.load([segment])
 
             player.awaitState(PlaybackState.Playing)
 
@@ -384,7 +384,7 @@ class TransportBarTest :
                     .filter { it.tabIndex >= 0 }
                     .map { it.getAttribute("aria-label") }
             order shouldBe
-                listOf(
+                [
                     KINGS_BODY_LABEL,
                     "Skip back 10 seconds",
                     "Pause",
@@ -395,7 +395,7 @@ class TransportBarTest :
                     "Chapters",
                     "Keyboard shortcuts",
                     "Open Now Playing",
-                )
+                ]
         }
 
         test("every control a key presses names its key, to a screen reader and in its tooltip") {
@@ -457,7 +457,7 @@ class TransportBarTest :
         test("the right-hand time is the chapter's remaining, signed") {
             val host = bar(chaptered(), CHAPTER_PROGRESS)
             val times = host.querySelectorAll(".tport-head .tport-time").asList().map { it.textContent.orEmpty() }
-            times shouldBe listOf("1:00", "\u22124:00")
+            times shouldBe ["1:00", "\u22124:00"]
         }
 
         test("volume boost is not on the bar") {

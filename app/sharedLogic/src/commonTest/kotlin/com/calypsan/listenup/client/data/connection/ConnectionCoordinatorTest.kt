@@ -58,14 +58,14 @@ class ConnectionCoordinatorTest :
         /** A no-op discovery mock — never finds anything, never expected to be driven. */
         fun idleDiscovery(): ServerDiscoveryService =
             mock {
-                every { discover() } returns flowOf(emptyList())
+                every { discover() } returns flowOf([])
                 every { startDiscovery() } returns Unit
                 every { stopDiscovery() } returns Unit
             }
 
         /** A fallback gate that admits exactly the addresses the instance repository can reach. */
         fun reachableViaInstance(instance: InstanceRepository): suspend (String, String?, Boolean) -> Boolean =
-            { candidate, _, _ -> instance.findReachableUrl(listOf(candidate)) == candidate }
+            { candidate, _, _ -> instance.findReachableUrl([candidate]) == candidate }
 
         /** Local unreachable, no relocation: the remote is the only candidate left. */
         fun remoteOnlyConfig(): ServerConfig =
@@ -260,7 +260,7 @@ class ConnectionCoordinatorTest :
                 }
             val instance =
                 mock<InstanceRepository> {
-                    everySuspend { findReachableUrl(listOf(local)) } returns local
+                    everySuspend { findReachableUrl([local]) } returns local
                 }
             val networkMonitor =
                 mock<NetworkMonitor> {
@@ -296,7 +296,7 @@ class ConnectionCoordinatorTest :
                 mock<ServerDiscoveryService> {
                     every { discover() } returns
                         flowOf(
-                            listOf(
+                            [
                                 DiscoveredServer(
                                     id = "abc",
                                     name = "s",
@@ -305,7 +305,7 @@ class ConnectionCoordinatorTest :
                                     apiVersion = "v1",
                                     serverVersion = "1",
                                 ),
-                            ),
+                            ],
                         )
                     every { startDiscovery() } returns Unit
                     every { stopDiscovery() } returns Unit
@@ -322,7 +322,7 @@ class ConnectionCoordinatorTest :
             val instance =
                 mock<InstanceRepository> {
                     everySuspend { findReachableUrl(any()) } calls { [urls: List<String>] ->
-                        if (urls == listOf(newLocal)) newLocal else null
+                        if (urls == [newLocal]) newLocal else null
                     }
                 }
             val networkMonitor =
@@ -366,7 +366,7 @@ class ConnectionCoordinatorTest :
                         flow {
                             delay(7_000)
                             emit(
-                                listOf(
+                                [
                                     DiscoveredServer(
                                         id = "abc",
                                         name = "s",
@@ -375,7 +375,7 @@ class ConnectionCoordinatorTest :
                                         apiVersion = "v1",
                                         serverVersion = "1",
                                     ),
-                                ),
+                                ],
                             )
                         }
                     every { startDiscovery() } returns Unit
@@ -393,7 +393,7 @@ class ConnectionCoordinatorTest :
             val instance =
                 mock<InstanceRepository> {
                     everySuspend { findReachableUrl(any()) } calls { [urls: List<String>] ->
-                        if (urls == listOf(newLocal)) newLocal else null
+                        if (urls == [newLocal]) newLocal else null
                     }
                 }
             val networkMonitor =
@@ -438,7 +438,7 @@ class ConnectionCoordinatorTest :
             val instance =
                 mock<InstanceRepository> {
                     everySuspend { findReachableUrl(any()) } calls { [urls: List<String>] ->
-                        if (urls == listOf(remote)) remote else null
+                        if (urls == [remote]) remote else null
                     }
                 }
             val networkMonitor =
@@ -671,7 +671,7 @@ class ConnectionCoordinatorTest :
                 mock<ServerDiscoveryService> {
                     every { discover() } returns
                         flowOf(
-                            listOf(
+                            [
                                 DiscoveredServer(
                                     id = "abc",
                                     name = "s",
@@ -680,7 +680,7 @@ class ConnectionCoordinatorTest :
                                     apiVersion = "v1",
                                     serverVersion = "1",
                                 ),
-                            ),
+                            ],
                         )
                     every { startDiscovery() } returns Unit
                     every { stopDiscovery() } returns Unit

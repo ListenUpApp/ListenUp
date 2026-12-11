@@ -170,9 +170,9 @@ class PlaybackPositionPickedFinishDateTest :
 
                 record(finished = true, lastPlayedAt = PRESSED_AT, finishedAt = SEP_30)
 
-                readsFinishedAt() shouldBe listOf(SEP_30)
-                finishedActivitiesAt() shouldBe listOf(SEP_30)
-                queuedFinishes() shouldBe listOf(SEP_30)
+                readsFinishedAt() shouldBe [SEP_30]
+                finishedActivitiesAt() shouldBe [SEP_30]
+                queuedFinishes() shouldBe [SEP_30]
                 positions.getPosition(USER, BOOK).shouldNotBeNull().finishedAt shouldBe SEP_30
             }
         }
@@ -183,8 +183,8 @@ class PlaybackPositionPickedFinishDateTest :
 
                 record(finished = true, lastPlayedAt = PRESSED_AT, finishedAt = PRESSED_AT + THREE_DAYS_MS)
 
-                readsFinishedAt() shouldBe listOf(ceiling)
-                finishedActivitiesAt() shouldBe listOf(ceiling)
+                readsFinishedAt() shouldBe [ceiling]
+                finishedActivitiesAt() shouldBe [ceiling]
                 positions.getPosition(USER, BOOK).shouldNotBeNull().finishedAt shouldBe ceiling
             }
         }
@@ -193,8 +193,8 @@ class PlaybackPositionPickedFinishDateTest :
             finishTest {
                 record(finished = true, lastPlayedAt = PRESSED_AT - ONE_MINUTE_MS)
 
-                readsFinishedAt() shouldBe listOf(PRESSED_AT - ONE_MINUTE_MS)
-                finishedActivitiesAt() shouldBe listOf(PRESSED_AT - ONE_MINUTE_MS)
+                readsFinishedAt() shouldBe [PRESSED_AT - ONE_MINUTE_MS]
+                finishedActivitiesAt() shouldBe [PRESSED_AT - ONE_MINUTE_MS]
             }
         }
 
@@ -202,8 +202,8 @@ class PlaybackPositionPickedFinishDateTest :
             finishTest {
                 record(finished = true, lastPlayedAt = PRESSED_AT, finishedAt = 0L)
 
-                readsFinishedAt() shouldBe listOf(PRESSED_AT)
-                finishedActivitiesAt() shouldBe listOf(PRESSED_AT)
+                readsFinishedAt() shouldBe [PRESSED_AT]
+                finishedActivitiesAt() shouldBe [PRESSED_AT]
             }
         }
 
@@ -212,7 +212,7 @@ class PlaybackPositionPickedFinishDateTest :
                 connectHardcover()
 
                 positions.recordAllForImport(
-                    listOf(
+                    [
                         ImportPositionWrite(
                             userId = USER,
                             bookId = BOOK,
@@ -223,12 +223,12 @@ class PlaybackPositionPickedFinishDateTest :
                             currentChapterId = null,
                             finishedAt = SEP_30,
                         ),
-                    ),
+                    ],
                 )
 
-                readsFinishedAt() shouldBe listOf(SEP_30)
-                finishedActivitiesAt() shouldBe listOf(SEP_30)
-                queuedFinishes() shouldBe listOf(SEP_30)
+                readsFinishedAt() shouldBe [SEP_30]
+                finishedActivitiesAt() shouldBe [SEP_30]
+                queuedFinishes() shouldBe [SEP_30]
                 positions.getPosition(USER, BOOK).shouldNotBeNull().finishedAt shouldBe SEP_30
             }
         }
@@ -259,7 +259,7 @@ class PlaybackPositionPickedFinishDateTest :
 
                 reconcileBookReadsFromPositions(sql, USER, nowMs = PRESSED_AT)
 
-                readsFinishedAt() shouldBe listOf(SEP_30)
+                readsFinishedAt() shouldBe [SEP_30]
             }
         }
 
@@ -277,7 +277,7 @@ class PlaybackPositionPickedFinishDateTest :
                 clock.instant = Instant.fromEpochMilliseconds(PRESSED_AT + 2 * ONE_MINUTE_MS)
                 record(finished = true, lastPlayedAt = PRESSED_AT + 2 * ONE_MINUTE_MS, finishedAt = SEP_30)
 
-                readsFinishedAt() shouldBe listOf(SEP_30)
+                readsFinishedAt() shouldBe [SEP_30]
             }
         }
 
@@ -291,8 +291,8 @@ class PlaybackPositionPickedFinishDateTest :
 
                 record(finished = true, lastPlayedAt = PRESSED_AT, finishedAt = SEP_30, startedAt = SEP_1)
 
-                queuedFinishes() shouldBe listOf(SEP_30)
-                queuedFinishStarts() shouldBe listOf(SEP_1)
+                queuedFinishes() shouldBe [SEP_30]
+                queuedFinishStarts() shouldBe [SEP_1]
             }
         }
 
@@ -302,8 +302,8 @@ class PlaybackPositionPickedFinishDateTest :
 
                 record(finished = true, lastPlayedAt = PRESSED_AT, finishedAt = SEP_1, startedAt = SEP_30)
 
-                queuedFinishes() shouldBe listOf(SEP_1)
-                queuedFinishStarts() shouldBe listOf(null)
+                queuedFinishes() shouldBe [SEP_1]
+                queuedFinishStarts() shouldBe [null]
             }
         }
 
@@ -313,7 +313,7 @@ class PlaybackPositionPickedFinishDateTest :
 
                 record(finished = true, lastPlayedAt = PRESSED_AT, startedAt = PRESSED_AT + THREE_DAYS_MS)
 
-                queuedFinishStarts() shouldBe listOf(null)
+                queuedFinishStarts() shouldBe [null]
             }
         }
 
@@ -323,7 +323,7 @@ class PlaybackPositionPickedFinishDateTest :
 
                 record(finished = true, lastPlayedAt = PRESSED_AT, finishedAt = SEP_30, startedAt = 0L)
 
-                queuedFinishStarts() shouldBe listOf(null)
+                queuedFinishStarts() shouldBe [null]
             }
         }
 
@@ -333,7 +333,7 @@ class PlaybackPositionPickedFinishDateTest :
 
                 record(finished = true, lastPlayedAt = PRESSED_AT, finishedAt = SEP_30)
 
-                queuedFinishStarts() shouldBe listOf(null)
+                queuedFinishStarts() shouldBe [null]
             }
         }
 
@@ -341,7 +341,7 @@ class PlaybackPositionPickedFinishDateTest :
             finishTest {
                 record(finished = true, lastPlayedAt = PRESSED_AT, finishedAt = SEP_30, startedAt = SEP_1)
 
-                historyStartsBefore(PRESSED_AT + ONE_MINUTE_MS) shouldBe listOf(SEP_1)
+                historyStartsBefore(PRESSED_AT + ONE_MINUTE_MS) shouldBe [SEP_1]
             }
         }
 
@@ -349,7 +349,7 @@ class PlaybackPositionPickedFinishDateTest :
             finishTest {
                 record(finished = true, lastPlayedAt = PRESSED_AT, finishedAt = SEP_30)
 
-                historyStartsBefore(PRESSED_AT + ONE_MINUTE_MS) shouldBe listOf(null)
+                historyStartsBefore(PRESSED_AT + ONE_MINUTE_MS) shouldBe [null]
             }
         }
     })

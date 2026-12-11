@@ -95,7 +95,7 @@ internal class SeriesEditDelegate(
                 // Already added - just clear search
                 return@update current.copy(
                     seriesSearchQuery = "",
-                    seriesSearchResults = emptyList(),
+                    seriesSearchResults = [],
                 )
             }
 
@@ -109,7 +109,7 @@ internal class SeriesEditDelegate(
             current.copy(
                 series = current.series + newSeries,
                 seriesSearchQuery = "",
-                seriesSearchResults = emptyList(),
+                seriesSearchResults = [],
             )
         }
 
@@ -135,7 +135,7 @@ internal class SeriesEditDelegate(
                 // Already added - just clear search
                 return@update current.copy(
                     seriesSearchQuery = "",
-                    seriesSearchResults = emptyList(),
+                    seriesSearchResults = [],
                 )
             }
 
@@ -149,7 +149,7 @@ internal class SeriesEditDelegate(
             current.copy(
                 series = current.series + newSeries,
                 seriesSearchQuery = "",
-                seriesSearchResults = emptyList(),
+                seriesSearchResults = [],
             )
         }
 
@@ -203,7 +203,7 @@ internal class SeriesEditDelegate(
                 when (result) {
                     is SeriesSearchFlowResult.Empty -> {
                         state.update {
-                            it.copy(seriesSearchResults = emptyList(), seriesSearchLoading = false)
+                            it.copy(seriesSearchResults = [], seriesSearchLoading = false)
                         }
                     }
 

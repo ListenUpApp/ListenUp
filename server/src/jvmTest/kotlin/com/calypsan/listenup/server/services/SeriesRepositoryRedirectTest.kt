@@ -47,7 +47,7 @@ class SeriesRepositoryRedirectTest :
                     val target = repo.resolveOrCreate("The Wheel of Time")
                     repo.softDeleteMergedInto(source, target)
 
-                    val resolved = repo.resolveOrCreateAll(listOf("Wheel of Time"))
+                    val resolved = repo.resolveOrCreateAll(["Wheel of Time"])
 
                     resolved.values.single() shouldBe target
                     repo
@@ -126,7 +126,7 @@ class SeriesRepositoryRedirectTest :
                     repo.softDeleteMergedInto(source, target)
                     repo.softDelete(target)
 
-                    val resolved = repo.resolveOrCreateAll(listOf("Wheel of Time"))
+                    val resolved = repo.resolveOrCreateAll(["Wheel of Time"])
 
                     resolved.values.single() shouldBe source
                     repo

@@ -26,14 +26,14 @@ import org.robolectric.annotation.Config
 
 /** Section headings top to bottom; each section's task adds its own as it takes the spec's wording. */
 private val DISCOVER_HEADINGS_IN_ORDER =
-    listOf(
+    [
         "Listening now",
         "Something new",
         "Leaderboard",
         "Activity",
         "Shelves by others",
         "Recently added",
-    )
+    ]
 
 /** Discover is one stateless layout: every section draws from [DiscoverState] alone, in reading order. */
 @RunWith(RobolectricTestRunner::class)
@@ -64,7 +64,7 @@ class DiscoverLayoutTest {
 
     @Test
     fun discoverLeadsWithPeopleAndEndsWithRecentlyAdded() {
-        render(discoverState(shelves = DiscoverShelvesUiState.Ready(listOf(shelfOwner("maya", "Maya Chen", shelf("sh1", "Space"))))))
+        render(discoverState(shelves = DiscoverShelvesUiState.Ready([shelfOwner("maya", "Maya Chen", shelf("sh1", "Space"))])))
         val tops =
             DISCOVER_HEADINGS_IN_ORDER
                 .map { composeRule.onNode(hasText(it) and isHeading()).getUnclippedBoundsInRoot().top }

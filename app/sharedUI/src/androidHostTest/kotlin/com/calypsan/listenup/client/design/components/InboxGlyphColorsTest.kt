@@ -10,7 +10,7 @@ import org.junit.Test
 class InboxGlyphColorsTest {
     @Test
     fun `on the amber strip the tile is a different colour from the strip`() {
-        listOf(LightExtendedColors, DarkExtendedColors).forEach { held ->
+        [LightExtendedColors, DarkExtendedColors].forEach { held ->
             val colors = inboxGlyphColors(held, onAmber = true)
             colors.tile shouldNotBe held.heldContainer
             colors.glyph shouldNotBe colors.tile

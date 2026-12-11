@@ -5,7 +5,7 @@ import io.ktor.utils.io.ClosedByteChannelException
 import java.io.IOException
 
 /** Substrings (case-insensitive) that mark a socket write failing because the peer closed it. */
-private val CLIENT_DISCONNECT_MARKERS = listOf("broken pipe", "connection reset")
+private val CLIENT_DISCONNECT_MARKERS = ["broken pipe", "connection reset"]
 
 /**
  * JVM actual. Matches Ktor's closed-channel families structurally — [ClosedByteChannelException]

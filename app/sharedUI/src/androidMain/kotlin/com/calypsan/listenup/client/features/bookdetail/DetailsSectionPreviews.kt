@@ -10,7 +10,7 @@ import com.calypsan.listenup.client.features.bookdetail.components.DetailsSectio
 import com.calypsan.listenup.client.presentation.bookdetail.BookDetailRow
 
 private val PREVIEW_ROWS =
-    listOf(
+    [
         BookDetailRow.Publisher("Tor Books"),
         BookDetailRow.Released(2010),
         BookDetailRow.GenreLine(genreName = "Epic fantasy", abridged = false),
@@ -22,7 +22,7 @@ private val PREVIEW_ROWS =
         BookDetailRow.AllCredits(6),
         BookDetailRow.FilesAndAudio(format = "AAC", bitrate = "64 kbps"),
         BookDetailRow.MapsAndIllustrations(count = 1, onlyDocumentId = "d1", format = "PDF", totalBytes = 18_874_368L),
-    )
+    ]
 
 @Composable
 private fun PreviewTheme(

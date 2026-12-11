@@ -88,7 +88,7 @@ class SetBookCollectionsReconcileE2ETest :
                         .requireSuccess()
 
                     // The book starts in A only → reachable by the member.
-                    adminCollections.setBookCollections(BookId("book-revoke"), listOf(shared)).requireSuccess()
+                    adminCollections.setBookCollections(BookId("book-revoke"), [shared]).requireSuccess()
 
                     engine.start(currentUserId = COLLECTION_E2E_MEMBER_ID)
 
@@ -107,7 +107,7 @@ class SetBookCollectionsReconcileE2ETest :
                     // prunes the book — bookDao.getById does NOT filter tombstones, so the prune
                     // surfaces as a non-null deletedAt on the still-present row.
                     adminCollections
-                        .setBookCollections(BookId("book-revoke"), listOf(privateColl))
+                        .setBookCollections(BookId("book-revoke"), [privateColl])
                         .requireSuccess()
 
                     awaitBookTombstoned(clientDatabase, "book-revoke")
@@ -133,7 +133,7 @@ class SetBookCollectionsReconcileE2ETest :
                         .requireSuccess()
 
                     // The book starts in B only → unreachable by the member.
-                    adminCollections.setBookCollections(BookId("book-grant"), listOf(privateColl)).requireSuccess()
+                    adminCollections.setBookCollections(BookId("book-grant"), [privateColl]).requireSuccess()
 
                     engine.start(currentUserId = COLLECTION_E2E_MEMBER_ID)
 
@@ -149,7 +149,7 @@ class SetBookCollectionsReconcileE2ETest :
                     // member re-derives a larger accessible set and upserts the now-reachable book
                     // as a LIVE (non-tombstoned) row.
                     adminCollections
-                        .setBookCollections(BookId("book-grant"), listOf(shared))
+                        .setBookCollections(BookId("book-grant"), [shared])
                         .requireSuccess()
 
                     awaitBookLive(clientDatabase, "book-grant")

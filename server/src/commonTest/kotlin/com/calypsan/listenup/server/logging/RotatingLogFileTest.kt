@@ -58,7 +58,7 @@ class RotatingLogFileTest :
             repeat(6) { file.append("line-$it----") } // 11 bytes each with its newline: every line rotates the last out
             file.close()
 
-            logs.files() shouldContainExactly listOf("server.log", "server.log.1", "server.log.2")
+            logs.files() shouldContainExactly ["server.log", "server.log.1", "server.log.2"]
             Path(logs, "server.log").text() shouldBe "line-5----\n"
             Path(logs, "server.log.1").text() shouldBe "line-4----\n"
             Path(logs, "server.log.2").text() shouldBe "line-3----\n"

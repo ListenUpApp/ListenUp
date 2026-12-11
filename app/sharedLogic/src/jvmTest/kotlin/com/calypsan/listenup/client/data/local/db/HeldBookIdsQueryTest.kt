@@ -35,7 +35,7 @@ class HeldBookIdsQueryTest :
                     HeldBookFixture.membership(HeldBookFixture.INBOX, "released-1", deletedAt = 50L),
                 )
 
-                db.collectionBookDao().heldBookIds() shouldContainExactlyInAnyOrder listOf("held-1", "held-2")
+                db.collectionBookDao().heldBookIds() shouldContainExactlyInAnyOrder ["held-1", "held-2"]
             }
         }
 
@@ -77,7 +77,7 @@ class HeldBookIdsQueryTest :
                 HeldBookFixture.hold(db, "older", heldAt = 10L)
 
                 db.collectionBookDao().observeHeldBookIds().test {
-                    awaitItem() shouldContainExactly listOf("older", "newer")
+                    awaitItem() shouldContainExactly ["older", "newer"]
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -89,7 +89,7 @@ class HeldBookIdsQueryTest :
                     awaitItem().shouldBeEmpty()
 
                     HeldBookFixture.hold(db, "b1")
-                    awaitItemMatching { it == listOf("b1") }
+                    awaitItemMatching { it == ["b1"] }
 
                     HeldBookFixture.applyReleaseEcho(db, "b1")
                     awaitItemMatching { it.isEmpty() }
@@ -104,9 +104,9 @@ class HeldBookIdsQueryTest :
                 HeldBookFixture.hold(db, "b2")
                 HeldBookFixture.publish(db, "b3")
 
-                db.collectionBookDao().tombstoneHeldRows(listOf("b1", "b3"), now = 900L)
+                db.collectionBookDao().tombstoneHeldRows(["b1", "b3"], now = 900L)
 
-                db.collectionBookDao().heldBookIds() shouldContainExactly listOf("b2")
+                db.collectionBookDao().heldBookIds() shouldContainExactly ["b2"]
                 db
                     .collectionBookDao()
                     .findByKey(HeldBookFixture.ALL_BOOKS, "b3")
@@ -124,7 +124,7 @@ class HeldBookIdsQueryTest :
                 HeldBookFixture.hold(db, "b1")
                 HeldBookFixture.applyReleaseEcho(db, "b1")
 
-                db.collectionBookDao().tombstoneHeldRows(listOf("b1"), now = 900L)
+                db.collectionBookDao().tombstoneHeldRows(["b1"], now = 900L)
 
                 val echoed = db.collectionBookDao().findByKey(HeldBookFixture.INBOX, "b1").shouldNotBeNull()
                 echoed.deletedAt shouldBe 5_000L
@@ -149,7 +149,7 @@ class HeldBookIdsQueryTest :
                 HeldBookFixture.hold(db, "b1")
                 db.collectionBookDao().upsert(HeldBookFixture.membership("col-scifi", "b1"))
 
-                db.collectionBookDao().tombstoneHeldRows(listOf("b1"), now = 900L)
+                db.collectionBookDao().tombstoneHeldRows(["b1"], now = 900L)
 
                 db.collectionBookDao().heldBookIds().shouldBeEmpty()
                 db

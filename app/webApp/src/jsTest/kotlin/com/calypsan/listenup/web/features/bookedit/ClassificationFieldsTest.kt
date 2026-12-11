@@ -38,14 +38,14 @@ class ClassificationFieldsTest :
             }
 
         test("attached genres render as removable chips") {
-            val root = page(ready().copy(genres = listOf(EditableGenre("g1", "Science Fiction", "/sf"))))
+            val root = page(ready().copy(genres = [EditableGenre("g1", "Science Fiction", "/sf")]))
 
             root.textContent!! shouldContain "Science Fiction"
             root.querySelector(".rel-chip .rel-x")!!.getAttribute("aria-label") shouldBe "Remove Science Fiction"
         }
 
         test("a chip's remove control draws the shared X icon, not a typed × glyph") {
-            val root = page(ready().copy(genres = listOf(EditableGenre("g1", "Science Fiction", "/sf"))))
+            val root = page(ready().copy(genres = [EditableGenre("g1", "Science Fiction", "/sf")]))
             val remove = root.querySelector(".rel-chip .rel-x")!!
 
             (remove.querySelector("svg") != null) shouldBe true
@@ -55,7 +55,7 @@ class ClassificationFieldsTest :
         test("removing a chip reports the relation it belongs to, not just its label") {
             val genre = EditableGenre("g1", "Science Fiction", "/sf")
             val events = mutableListOf<BookEditUiEvent>()
-            val root = page(ready().copy(genres = listOf(genre))) { events += it }
+            val root = page(ready().copy(genres = [genre])) { events += it }
 
             (root.querySelector(".rel-chip .rel-x") as HTMLElement).click()
 
@@ -76,7 +76,7 @@ class ClassificationFieldsTest :
         }
 
         test("a tag with no match offers to create it") {
-            val root = page(ready().copy(tagSearchQuery = "slow-burn", tagSearchResults = emptyList()))
+            val root = page(ready().copy(tagSearchQuery = "slow-burn", tagSearchResults = []))
 
             root.querySelector("#edit-tags")!!.let { }
             root.textContent!! shouldContain "Create \"slow-burn\""
@@ -92,14 +92,14 @@ class ClassificationFieldsTest :
         }
 
         test("a genre with no match cannot be created, because genres are system-controlled") {
-            val root = page(ready().copy(genreSearchQuery = "Sci-Fi-ish", genreSearchResults = emptyList()))
+            val root = page(ready().copy(genreSearchQuery = "Sci-Fi-ish", genreSearchResults = []))
 
             root.querySelectorAll(".rel-create").length shouldBe 0
             root.textContent!! shouldContain "No matches."
         }
 
         test("collections are hidden from a reader who may not attach one") {
-            val root = page(ready().copy(isAdmin = false, collections = listOf(EditableCollection("c1", "Staff Picks"))))
+            val root = page(ready().copy(isAdmin = false, collections = [EditableCollection("c1", "Staff Picks")]))
 
             root.querySelectorAll("#edit-collections").length shouldBe 0
         }
@@ -117,7 +117,7 @@ class ClassificationFieldsTest :
         }
 
         test("a tag's slug is title-cased on its chip") {
-            val root = page(ready().copy(tags = listOf(EditableTag("t1", "found-family"))))
+            val root = page(ready().copy(tags = [EditableTag("t1", "found-family")]))
 
             root.querySelector(".rel-chip")!!.textContent!! shouldContain "Found Family"
         }

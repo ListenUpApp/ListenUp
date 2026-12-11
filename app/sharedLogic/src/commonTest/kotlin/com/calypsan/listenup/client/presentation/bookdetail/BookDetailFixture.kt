@@ -74,7 +74,7 @@ internal class BookDetailFixture {
             ),
         )
     val adminStatus = MutableStateFlow(false)
-    val allTags = MutableStateFlow<List<Tag>>(emptyList())
+    val allTags = MutableStateFlow<List<Tag>>([])
     val hierarchy = MutableStateFlow(SeriesHierarchy.Empty)
     val permissions = FakePermissionsRepository(Permission.EDIT_METADATA)
     val inbox = FakeInboxRepository()
@@ -97,7 +97,7 @@ internal class BookDetailFixture {
     val playhead = MutableStateFlow<BookPlayhead?>(null)
 
     /** The book's chapters as Room holds them. */
-    val chapters = MutableStateFlow<List<Chapter>>(emptyList())
+    val chapters = MutableStateFlow<List<Chapter>>([])
 
     var markCompleteGate: CompletableDeferred<AppResult<Unit>>? = null
     var addToShelfGate: CompletableDeferred<AppResult<Int>>? = null
@@ -147,7 +147,7 @@ internal class BookDetailFixture {
         }
     val collectionRepository: CollectionRepository =
         mock<CollectionRepository> {
-            every { observeCollections() } returns flowOf(emptyList())
+            every { observeCollections() } returns flowOf([])
             everySuspend { addBook(any(), any()) } returns AppResult.Success(true)
         }
     val bookEditRepository: BookEditRepository =
@@ -162,15 +162,15 @@ internal class BookDetailFixture {
     private val tagRepository: TagRepository = mock<TagRepository> { every { observeAll() } returns allTags }
     private val shelfRepository: ShelfRepository =
         mock<ShelfRepository> {
-            every { observeMyShelves(any()) } returns flowOf(emptyList())
-            every { observeShelvesContainingBook(any()) } returns flowOf(emptyList())
+            every { observeMyShelves(any()) } returns flowOf([])
+            every { observeShelvesContainingBook(any()) } returns flowOf([])
         }
     private val addBooksToShelfUseCase: AddBooksToShelfUseCase =
         mock<AddBooksToShelfUseCase> {
             everySuspend { invoke(any(), any()) } calls { addToShelfGate?.await() ?: addToShelfResult }
         }
     private val documentRepository: DocumentRepository =
-        mock<DocumentRepository> { every { observeDocuments(any()) } returns flowOf(emptyList()) }
+        mock<DocumentRepository> { every { observeDocuments(any()) } returns flowOf([]) }
     private val seriesRepository: SeriesRepository =
         mock<SeriesRepository> {
             every { observeHierarchy() } returns hierarchy

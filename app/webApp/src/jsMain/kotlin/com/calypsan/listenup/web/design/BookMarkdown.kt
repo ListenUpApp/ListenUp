@@ -205,7 +205,7 @@ private fun normalizeHtml(input: String): String {
 private val BLOCK_BREAK_TAG = Regex("""<\s*(br|/p|/div|/li)\b[^>]*>""", RegexOption.IGNORE_CASE)
 
 private val EMPHASIS_TAGS =
-    listOf(
+    [
         "<i>" to "*",
         "</i>" to "*",
         "<em>" to "*",
@@ -214,7 +214,7 @@ private val EMPHASIS_TAGS =
         "</b>" to "**",
         "<strong>" to "**",
         "</strong>" to "**",
-    )
+    ]
 
 private val ANY_TAG = Regex("<[^>]*>")
 

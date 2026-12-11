@@ -55,7 +55,7 @@ class LibraryPresentationModuleVerifyTest :
         test("libraryPresentationModule wires up against its declared external dependencies") {
             libraryPresentationModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         BookRepository::class,
                         SeriesRepository::class,
                         ContributorRepository::class,
@@ -74,7 +74,7 @@ class LibraryPresentationModuleVerifyTest :
                         CreateCollectionUseCase::class,
                         ErrorBus::class,
                         SearchRepository::class,
-                    ),
+                    ],
             )
         }
     })

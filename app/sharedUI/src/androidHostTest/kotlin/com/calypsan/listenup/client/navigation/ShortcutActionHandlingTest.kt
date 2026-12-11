@@ -36,47 +36,47 @@ class ShortcutActionHandlingTest :
 
         test("Search selects the Library and asks the shell to open search once") {
             runTest {
-                val harness = Harness(recentBooks = emptyList())
+                val harness = Harness(recentBooks = [])
 
                 harness.handle(ShortcutAction.Search)
 
                 harness.searchRequests shouldBe 1
-                harness.selectedDestinations shouldBe listOf(ShellDestination.Library)
+                harness.selectedDestinations shouldBe [ShellDestination.Library]
             }
         }
 
         test("SleepTimer with a book already active sets the default timer without restarting playback") {
             runTest {
-                val harness = Harness(recentBooks = listOf(book("b1")), activeBookId = "b0")
+                val harness = Harness(recentBooks = [book("b1")], activeBookId = "b0")
 
                 harness.handle(ShortcutAction.SleepTimer(timerMinutes = null))
 
-                harness.playback.events shouldBe listOf("timer:Duration(minutes=30)", "expand")
+                harness.playback.events shouldBe ["timer:Duration(minutes=30)", "expand"]
             }
         }
 
         test("SleepTimer with nothing loaded plays the latest book and sets the timer only once it is current") {
             runTest {
-                val harness = Harness(recentBooks = listOf(book("b1")))
+                val harness = Harness(recentBooks = [book("b1")])
 
                 val handling = launch { harness.handle(ShortcutAction.SleepTimer(timerMinutes = 45)) }
                 runCurrent()
 
                 // playBook has been asked for, but the book is not current yet: a timer set now
                 // would be cancelled by the book change.
-                harness.playback.events shouldBe listOf("play:b1", "expand")
+                harness.playback.events shouldBe ["play:b1", "expand"]
 
                 harness.playback.activeBookIdFlow.value = "b1"
                 runCurrent()
                 handling.join()
 
-                harness.playback.events shouldBe listOf("play:b1", "expand", "timer:Duration(minutes=45)")
+                harness.playback.events shouldBe ["play:b1", "expand", "timer:Duration(minutes=45)"]
             }
         }
 
         test("SleepTimer whose book never becomes current sets no timer") {
             runTest {
-                val harness = Harness(recentBooks = listOf(book("b1")))
+                val harness = Harness(recentBooks = [book("b1")])
 
                 val handling = launch { harness.handle(ShortcutAction.SleepTimer(timerMinutes = null)) }
                 runCurrent()
@@ -84,54 +84,54 @@ class ShortcutActionHandlingTest :
                 runCurrent()
                 handling.join()
 
-                harness.playback.events shouldBe listOf("play:b1", "expand")
+                harness.playback.events shouldBe ["play:b1", "expand"]
             }
         }
 
         test("a navigating shortcut keeps an editor open and lands on top of it while work is held") {
             runTest {
-                val harness = Harness(recentBooks = emptyList(), stack = listOf(Shell, BookEdit("a")), holdsUnsavedWork = true)
+                val harness = Harness(recentBooks = [], stack = [Shell, BookEdit("a")], holdsUnsavedWork = true)
 
                 harness.handle(ShortcutAction.NavigateToBook(bookId = "b"))
 
-                harness.stack shouldBe listOf(Shell, BookEdit("a"), BookDetail("b"))
+                harness.stack shouldBe [Shell, BookEdit("a"), BookDetail("b")]
             }
         }
 
         test("a navigating shortcut with nothing held starts from the shell") {
             runTest {
-                val harness = Harness(recentBooks = emptyList(), stack = listOf(Shell, BookEdit("a")))
+                val harness = Harness(recentBooks = [], stack = [Shell, BookEdit("a")])
 
                 harness.handle(ShortcutAction.NavigateToBook(bookId = "b"))
 
-                harness.stack shouldBe listOf(Shell, BookDetail("b"))
+                harness.stack shouldBe [Shell, BookDetail("b")]
             }
         }
 
         test("Search while work is held does not reset the stack, switch tabs or open search") {
             runTest {
-                val harness = Harness(recentBooks = emptyList(), stack = listOf(Shell, BookEdit("a")), holdsUnsavedWork = true)
+                val harness = Harness(recentBooks = [], stack = [Shell, BookEdit("a")], holdsUnsavedWork = true)
 
                 harness.handle(ShortcutAction.Search)
 
-                harness.stack shouldBe listOf(Shell, BookEdit("a"))
-                harness.selectedDestinations shouldBe emptyList()
+                harness.stack shouldBe [Shell, BookEdit("a")]
+                harness.selectedDestinations shouldBe []
                 harness.searchRequests shouldBe 0
             }
         }
 
         test("a navigating shortcut closes Now Playing before landing") {
-            listOf(
+            [
                 ShortcutAction.NavigateToBook(bookId = "b1") to listOf<NavKey>(Shell, BookDetail("b1")),
                 ShortcutAction.NavigateToPendingApprovals(userId = "u1") to null,
                 ShortcutAction.NavigateToUserProfile(userId = "u1") to null,
-            ).forEach { [action, expectedStack] ->
+            ].forEach { [action, expectedStack] ->
                 runTest {
-                    val harness = Harness(recentBooks = emptyList())
+                    val harness = Harness(recentBooks = [])
 
                     harness.handle(action)
 
-                    harness.playback.events shouldBe listOf("collapse")
+                    harness.playback.events shouldBe ["collapse"]
                     if (expectedStack != null) harness.stack shouldBe expectedStack
                 }
             }
@@ -139,34 +139,34 @@ class ShortcutActionHandlingTest :
 
         test("Search closes Now Playing") {
             runTest {
-                val harness = Harness(recentBooks = emptyList())
+                val harness = Harness(recentBooks = [])
 
                 harness.handle(ShortcutAction.Search)
 
-                harness.playback.events shouldBe listOf("collapse")
+                harness.playback.events shouldBe ["collapse"]
                 harness.searchRequests shouldBe 1
             }
         }
 
         test("Resume and PlayBook still open Now Playing without closing it") {
             runTest {
-                val harness = Harness(recentBooks = listOf(book("b1")))
+                val harness = Harness(recentBooks = [book("b1")])
 
                 harness.handle(ShortcutAction.Resume)
                 harness.handle(ShortcutAction.PlayBook(bookId = "b2"))
 
-                harness.playback.events shouldBe listOf("play:b1", "expand", "play:b2", "expand")
+                harness.playback.events shouldBe ["play:b1", "expand", "play:b2", "expand"]
             }
         }
 
         test("SleepTimer with no recent book sets no timer and lands on the Library") {
             runTest {
-                val harness = Harness(recentBooks = emptyList())
+                val harness = Harness(recentBooks = [])
 
                 harness.handle(ShortcutAction.SleepTimer(timerMinutes = null))
 
-                harness.playback.events shouldBe emptyList()
-                harness.selectedDestinations shouldBe listOf(ShellDestination.Library)
+                harness.playback.events shouldBe []
+                harness.selectedDestinations shouldBe [ShellDestination.Library]
             }
         }
     })
@@ -174,7 +174,7 @@ class ShortcutActionHandlingTest :
 private class Harness(
     recentBooks: List<ContinueListeningBook>,
     activeBookId: String? = null,
-    stack: List<NavKey> = listOf(Shell),
+    stack: List<NavKey> = [Shell],
     private val holdsUnsavedWork: Boolean = false,
 ) {
     val playback = RecordingPlayback(activeBookId)
@@ -231,7 +231,7 @@ private class FakeHome(
 
     override fun observeLibraryShowcase(coverLimit: Int): Flow<LibraryShowcase> = emptyFlow()
 
-    override fun observeContinueListening(limit: Int): Flow<List<ContinueListeningItem>> = flowOf(emptyList())
+    override fun observeContinueListening(limit: Int): Flow<List<ContinueListeningItem>> = flowOf([])
 }
 
 private fun book(id: String) =

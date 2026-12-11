@@ -60,8 +60,8 @@ class GenreAliasSeededTargetsTest :
             val thrillerAndSuspense = GenreNormalizer.normalizeToSlugs("Thriller & Suspense")
             val suspense = GenreNormalizer.normalizeToSlugs("Suspense")
 
-            thrillerAndSuspense shouldBe listOf("mystery-thriller")
-            suspense shouldBe listOf("mystery-thriller")
+            thrillerAndSuspense shouldBe ["mystery-thriller"]
+            suspense shouldBe ["mystery-thriller"]
             thrillerAndSuspense shouldBe suspense
         }
     })

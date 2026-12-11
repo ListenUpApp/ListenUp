@@ -21,7 +21,7 @@ object TranscodeCommand {
     private const val MILLIS_PER_SECOND = 1_000L
 
     /** Quiet, non-interactive, warnings only — the same posture on every stage. */
-    private val BASE = listOf("-nostdin", "-hide_banner", "-loglevel", "warning")
+    private val BASE = ["-nostdin", "-hide_banner", "-loglevel", "warning"]
 
     /**
      * Whether FFmpeg's own decoder can be trusted with this source.
@@ -58,13 +58,13 @@ object TranscodeCommand {
                 bitrateKbps = bitrateKbps,
             )
         if (!requiresExternalDecoder(session.codec, session.codecProfile)) {
-            return listOf(listOf(ffmpegPath) + BASE + seekAndOpen(session, startSeconds) + encode)
+            return [[ffmpegPath] + BASE + seekAndOpen(session, startSeconds) + encode]
         }
         if (decoderPath == null) return null
-        return listOf(
+        return [
             // Demux and seek only. `-c:a copy` moves the original frames without ever handing them
             // to the decoder that cannot read them, which is why the seek stays cheap on a long book.
-            listOf(ffmpegPath) + BASE + seekAndOpen(session, startSeconds) +
+            [ffmpegPath] + BASE + seekAndOpen(session, startSeconds) +
                 // `pipe:` rather than a bare `-`: the minimal FFmpeg this image builds resolves the
                 // explicit protocol name, while `-` needs a mapping that a `--disable-everything`
                 // build does not carry ("Protocol not found. Did you mean file:fd:?").
@@ -73,8 +73,8 @@ object TranscodeCommand {
             // ("Muxing MPEG-4 AOT 42 in LATM is not supported"), and fragmented MP4 over a pipe
             // fails in qtdemux because its moof size is unknowable on a non-seekable stream.
             decoderPipeline(decoderPath, session),
-            listOf(ffmpegPath) + BASE + rawPcmInput(session) + exactRun(session, plan) + encode,
-        )
+            [ffmpegPath] + BASE + rawPcmInput(session) + exactRun(session, plan) + encode,
+        ]
     }
 
     /**
@@ -101,7 +101,7 @@ object TranscodeCommand {
     ): List<String> {
         val start = fdkLookaheadSamples(session.sampleRate)
         val end = start + plan.samplesFrom(session.startSegment)
-        return listOf("-af", "atrim=start_sample=$start:end_sample=$end")
+        return ["-af", "atrim=start_sample=$start:end_sample=$end"]
     }
 
     /**
@@ -117,7 +117,7 @@ object TranscodeCommand {
         session: TranscodeSession,
         startSeconds: Double,
     ): List<String> =
-        listOf(
+        [
             // -ss BEFORE -i seeks by index rather than decoding to the point: the difference between
             // starting a 90-hour book's last chapter in a second and in a minute.
             "-ss",
@@ -127,13 +127,13 @@ object TranscodeCommand {
             "-vn",
             "-map",
             "0:a:0",
-        )
+        ]
 
     private fun decoderPipeline(
         decoderPath: String,
         session: TranscodeSession,
     ): List<String> =
-        listOf(
+        [
             decoderPath,
             "-q",
             "fdsrc",
@@ -153,11 +153,11 @@ object TranscodeCommand {
             "!",
             "fdsink",
             "fd=1",
-        )
+        ]
 
     /** Raw PCM carries no header, so the encoder has to be told exactly what it is being handed. */
     private fun rawPcmInput(session: TranscodeSession): List<String> =
-        listOf(
+        [
             "-f",
             "s16le",
             "-ar",
@@ -166,7 +166,7 @@ object TranscodeCommand {
             session.channels.toString(),
             "-i",
             "pipe:",
-        )
+        ]
 
     private fun encodeArgs(
         plan: HlsPlaylist.Plan,
@@ -175,7 +175,7 @@ object TranscodeCommand {
         session: TranscodeSession,
         bitrateKbps: Int,
     ): List<String> =
-        listOf(
+        [
             "-c:a",
             "aac",
             "-b:a",
@@ -203,5 +203,5 @@ object TranscodeCommand {
             "-segment_list_flags",
             "+live",
             outputPattern,
-        )
+        ]
 }

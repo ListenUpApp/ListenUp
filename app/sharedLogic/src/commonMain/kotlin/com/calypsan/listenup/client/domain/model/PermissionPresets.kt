@@ -27,7 +27,7 @@ enum class PermissionPreset {
     /** The presets an admin can pick, in screen order. */
     companion object {
         /** [LISTENER], [CONTRIBUTOR] and [LIBRARIAN] — never [CUSTOM]. */
-        val pickable: List<PermissionPreset> = listOf(LISTENER, CONTRIBUTOR, LIBRARIAN)
+        val pickable: List<PermissionPreset> = [LISTENER, CONTRIBUTOR, LIBRARIAN]
     }
 }
 

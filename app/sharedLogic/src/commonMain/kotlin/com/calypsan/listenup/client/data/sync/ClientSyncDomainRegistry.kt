@@ -77,11 +77,11 @@ internal class ClientSyncDomainRegistry : SynchronizedObject() {
          * not merely out of date.
          */
         private val CATCH_UP_PRIORITY =
-            listOf(
+            [
                 SyncDomains.PLAYBACK_POSITIONS.name,
                 SyncDomains.COLLECTIONS.name,
                 SyncDomains.COLLECTION_BOOKS.name,
-            )
+            ]
     }
 
     /**

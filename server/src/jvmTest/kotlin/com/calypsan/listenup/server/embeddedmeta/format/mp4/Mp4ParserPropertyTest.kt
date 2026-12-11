@@ -81,7 +81,7 @@ class Mp4ParserPropertyTest :
                         }
                     val result = parser.parse(byteSource(bytes))
                     require(result is AppResult.Success<EmbeddedAudioMetadata>)
-                    result.data.tags.authors shouldBe listOf(artist)
+                    result.data.tags.authors shouldBe [artist]
                 }
             }
         }
@@ -134,7 +134,7 @@ class Mp4ParserPropertyTest :
                         }
                     val result = parser.parse(byteSource(bytes))
                     require(result is AppResult.Success<EmbeddedAudioMetadata>)
-                    result.data.tags.narrators shouldBe listOf(narrator)
+                    result.data.tags.narrators shouldBe [narrator]
                     result.data.tags.asin shouldBe asinValue
                 }
             }
@@ -232,10 +232,10 @@ class Mp4ParserPropertyTest :
                                     trackId = 2,
                                     timescale = 1000,
                                     chapters =
-                                        listOf(
+                                        [
                                             TextTrackChapter(startMs = 0, title = "Apple-Should-Lose"),
                                             TextTrackChapter(startMs = 30_000L, title = "Apple-Should-Lose-2"),
-                                        ),
+                                        ],
                                 )
                             }
                         }
@@ -329,8 +329,8 @@ class Mp4ParserPropertyTest :
                     val result = parser.parse(byteSource(bytes))
                     require(result is AppResult.Success<EmbeddedAudioMetadata>)
                     result.data.tags.title shouldBe null
-                    result.data.tags.authors shouldBe emptyList()
-                    result.data.chapters shouldBe emptyList()
+                    result.data.tags.authors shouldBe []
+                    result.data.chapters shouldBe []
                     result.data.chaptersSource shouldBe ChapterSource.None
                     result.data.artwork shouldBe null
                     result.data.durationMs shouldBe seconds * 1000L

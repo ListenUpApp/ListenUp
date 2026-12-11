@@ -18,7 +18,7 @@ class FacetIdentityTest :
     FunSpec({
 
         val palette =
-            listOf(
+            [
                 "#2E5AA0",
                 "#B04A66",
                 "#8A5A20",
@@ -31,7 +31,7 @@ class FacetIdentityTest :
                 "#1F6A74",
                 "#A6602E",
                 "#5B3A8A",
-            )
+            ]
 
         test("hue is stable across repeated calls for the same name") {
             val first = FacetIdentity.hue("Fantasy")

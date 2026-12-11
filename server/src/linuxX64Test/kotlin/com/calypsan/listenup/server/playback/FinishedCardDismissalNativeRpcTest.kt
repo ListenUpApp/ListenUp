@@ -85,7 +85,7 @@ class FinishedCardDismissalNativeRpcTest :
                             ),
                         )
 
-                    received.map { it.finishedCardDismissedAt } shouldBe listOf(9L)
+                    received.map { it.finishedCardDismissedAt } shouldBe [9L]
                     (answer as AppResult.Success).data.position.finishedCardDismissedAt shouldBe 9L
                 } finally {
                     client.close()

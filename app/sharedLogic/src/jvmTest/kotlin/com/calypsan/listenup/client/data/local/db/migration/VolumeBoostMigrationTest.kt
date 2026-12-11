@@ -44,7 +44,7 @@ class VolumeBoostMigrationTest :
 
                 // Runs the migration AND validates the migrated schema against the exported 2.json
                 // (identity hash + table shape) — proving the ALTERs match what Room expects.
-                val v2 = helper.runMigrationsAndValidate(version = 2, migrations = listOf(MIGRATION_1_2))
+                val v2 = helper.runMigrationsAndValidate(version = 2, migrations = [MIGRATION_1_2])
 
                 v2.withStatement(
                     """
@@ -95,7 +95,7 @@ class VolumeBoostMigrationTest :
 
                 // Runs the migration AND validates the migrated schema against the exported 3.json
                 // (identity hash + table shape) — proving the ALTER matches what Room expects.
-                val v3 = helper.runMigrationsAndValidate(version = 3, migrations = listOf(MIGRATION_2_3))
+                val v3 = helper.runMigrationsAndValidate(version = 3, migrations = [MIGRATION_2_3])
 
                 v3.withStatement(
                     "SELECT title, normalizationGainDb FROM books WHERE id = 'book1'",

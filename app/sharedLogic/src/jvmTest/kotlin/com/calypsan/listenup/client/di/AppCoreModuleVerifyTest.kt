@@ -21,7 +21,7 @@ class AppCoreModuleVerifyTest :
 
         test("appCoreModule wires up against its declared external dependencies") {
             appCoreModule.verify(
-                extraTypes = listOf(AuthSession::class, Function1::class),
+                extraTypes = [AuthSession::class, Function1::class],
             )
         }
     })

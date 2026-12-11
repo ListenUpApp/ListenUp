@@ -15,16 +15,16 @@ class MatchFactsTest :
         )
 
         val cases =
-            listOf(
-                Case(emptyList(), EditionFormat.DRAMATIZED, NarratorCredit.FullCast, false),
-                Case(emptyList(), EditionFormat.UNABRIDGED, NarratorCredit.None, true),
-                Case(emptyList(), null, NarratorCredit.None, false),
-                Case(listOf("A"), EditionFormat.UNABRIDGED, NarratorCredit.Names, true),
-                Case(listOf("A", "B"), null, NarratorCredit.Names, false),
-                Case(listOf("A", "B", "C"), EditionFormat.UNABRIDGED, NarratorCredit.FullCast, true),
-                Case(listOf("A", "B", "C"), EditionFormat.DRAMATIZED, NarratorCredit.FullCast, true),
-                Case(listOf("A"), EditionFormat.DRAMATIZED, NarratorCredit.Names, true),
-            )
+            [
+                Case([], EditionFormat.DRAMATIZED, NarratorCredit.FullCast, false),
+                Case([], EditionFormat.UNABRIDGED, NarratorCredit.None, true),
+                Case([], null, NarratorCredit.None, false),
+                Case(["A"], EditionFormat.UNABRIDGED, NarratorCredit.Names, true),
+                Case(["A", "B"], null, NarratorCredit.Names, false),
+                Case(["A", "B", "C"], EditionFormat.UNABRIDGED, NarratorCredit.FullCast, true),
+                Case(["A", "B", "C"], EditionFormat.DRAMATIZED, NarratorCredit.FullCast, true),
+                Case(["A"], EditionFormat.DRAMATIZED, NarratorCredit.Names, true),
+            ]
 
         cases.forEach { case ->
             val format = case.format?.name ?: "no format"

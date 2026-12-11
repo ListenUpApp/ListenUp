@@ -145,7 +145,7 @@ class BookDetailStateTest :
             }
 
             test("the account's facts land on Ready") {
-                val tags = listOf(TestData.tag(id = "t1"))
+                val tags = [TestData.tag(id = "t1")]
                 val ready =
                     snapshot().toReady(BookDetailAmbient(isAdmin = true, canEditMetadata = true, allTags = tags))
                 ready.isAdmin shouldBe true
@@ -155,7 +155,7 @@ class BookDetailStateTest :
 
             test("the chapter you are in is marked once you have started, and none before") {
                 snapshot(position = position(1_000_000L)).toReady(BookDetailAmbient()).chapters.map { it.isCurrent } shouldBe
-                    listOf(false, true, false, false)
+                    [false, true, false, false]
                 snapshot().toReady(BookDetailAmbient()).chapters.none { it.isCurrent } shouldBe true
             }
 
@@ -177,7 +177,7 @@ class BookDetailStateTest :
             }
 
             test("a finished book marks no chapter as current, wherever its position was left") {
-                listOf(0L, 1_000_000L, 3_600_000L).forEach { ms ->
+                [0L, 1_000_000L, 3_600_000L].forEach { ms ->
                     val ready = snapshot(position = position(ms, finished = true)).toReady(BookDetailAmbient())
                     ready.chapters.none { it.isCurrent } shouldBe true
                     ready.currentChapter shouldBe null
@@ -395,7 +395,7 @@ class BookDetailStateTest :
                     id: String,
                     size: Long,
                 ) = AudioFile(id = id, index = 0, filename = "$id.m4b", format = "m4b", codec = "aac", duration = 1_000L, size = size)
-                val files = listOf(file("a", 1_000L), file("b", 2_500L))
+                val files = [file("a", 1_000L), file("b", 2_500L)]
                 snapshot(detail = TestData.bookDetail(id = "book-1").copy(audioFiles = files))
                     .toReady(BookDetailAmbient())
                     .downloadSizeBytes shouldBe 3_500L

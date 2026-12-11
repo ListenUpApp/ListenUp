@@ -45,7 +45,7 @@ class NowPlayingWashContrastTest :
             return frame
         }
 
-        listOf(false to LIGHT_COVER_WASHES, true to DARK_COVER_WASHES).forEach { [dark, covers] ->
+        [false to LIGHT_COVER_WASHES, true to DARK_COVER_WASHES].forEach { [dark, covers] ->
             val theme = if (dark) "dark" else "light"
             test("$theme: every quiet ink on the page reads at 4.5:1 on the neutral and on every cover wash") {
                 (listOf<String?>(null) + covers).forEach { wash ->
@@ -65,8 +65,8 @@ class NowPlayingWashContrastTest :
     })
 
 /** The page's quieter text, ink-2 and ink-3 alike. */
-private val QUIET_INK = listOf("np-time", "np-by-k", "np-row-n")
+private val QUIET_INK = ["np-time", "np-by-k", "np-row-n"]
 
 /** The shared cover rule's washes around the hue circle: tone 91 (light) and tone 20 (dark) fix the luminance. */
-internal val LIGHT_COVER_WASHES = listOf("#F1E1E5", "#EAE5DA", "#D9E9E5", "#E0E6F1")
-internal val DARK_COVER_WASHES = listOf("#3C2C31", "#353025", "#223430", "#2A313C")
+internal val LIGHT_COVER_WASHES = ["#F1E1E5", "#EAE5DA", "#D9E9E5", "#E0E6F1"]
+internal val DARK_COVER_WASHES = ["#3C2C31", "#353025", "#223430", "#2A313C"]

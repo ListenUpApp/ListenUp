@@ -107,9 +107,9 @@ private fun bookWith(
             fileType = FileType.AUDIO,
         )
     return AnalyzedBook(
-        candidate = CandidateBook(rootRelPath = rootRelPath, isFile = false, files = listOf(cover, audio)),
+        candidate = CandidateBook(rootRelPath = rootRelPath, isFile = false, files = [cover, audio]),
         title = rootRelPath.substringAfterLast('/'),
-        tracks = listOf(TrackEntry(file = audio)),
+        tracks = [TrackEntry(file = audio)],
     )
 }
 

@@ -34,7 +34,7 @@ internal data class BookDetailAmbient(
     val isAdmin: Boolean = false,
     val canEditMetadata: Boolean = false,
     val hierarchy: SeriesHierarchy = SeriesHierarchy.Empty,
-    val allTags: List<Tag> = emptyList(),
+    val allTags: List<Tag> = [],
     /** The player's loaded book on this device, and whether it is playing: your avatar is live only for it. */
     val loaded: LoadedBook = LoadedBook.NothingLoaded,
     /** Who is signed in, for your avatar on your chapter; null until known. */
@@ -175,7 +175,7 @@ private fun isSubtitleRedundant(
 
     // Remove common book number patterns
     val bookNumberPatterns =
-        listOf(
+        [
             // "Book 1", "Book One", "Book I"
             Regex(
                 """book\s*[#]?\s*(\d+|one|two|three|four|five|six|seven|eight|nine|ten|i{1,3}|iv|v|vi{0,3}|ix|x)""",
@@ -189,7 +189,7 @@ private fun isSubtitleRedundant(
             Regex("""vol(ume|\.?)?\s*[#]?\s*\d+""", RegexOption.IGNORE_CASE),
             // Just a number (if sequence matches)
             seriesSequence?.let { Regex("""\b${Regex.escape(it)}\b""") },
-        ).filterNotNull()
+        ].filterNotNull()
 
     for (pattern in bookNumberPatterns) {
         remaining = remaining.replace(pattern, "")

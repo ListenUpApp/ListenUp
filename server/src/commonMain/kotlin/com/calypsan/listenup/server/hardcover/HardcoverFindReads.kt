@@ -112,9 +112,9 @@ internal data class FindResponse(
 
 @Serializable
 internal data class FindData(
-    @SerialName("books") val books: List<FindBookWire> = emptyList(),
-    @SerialName("byAsin") val byAsin: List<FindEditionWire> = emptyList(),
-    @SerialName("byIsbn") val byIsbn: List<FindEditionWire> = emptyList(),
+    @SerialName("books") val books: List<FindBookWire> = [],
+    @SerialName("byAsin") val byAsin: List<FindEditionWire> = [],
+    @SerialName("byIsbn") val byIsbn: List<FindEditionWire> = [],
 )
 
 @Serializable
@@ -124,7 +124,7 @@ internal data class FindBookWire(
     @SerialName("subtitle") val subtitle: String? = null,
     @SerialName("release_year") val releaseYear: Int? = null,
     @SerialName("image") val image: ImageWire? = null,
-    @SerialName("contributions") val contributions: List<RoleCreditWire> = emptyList(),
+    @SerialName("contributions") val contributions: List<RoleCreditWire> = [],
     @SerialName("default_audio_edition") val defaultAudioEdition: FindEditionWire? = null,
 )
 
@@ -139,7 +139,7 @@ internal data class FindEditionWire(
     @SerialName("release_date") val releaseDate: String? = null,
     @SerialName("reading_format_id") val readingFormatId: Int? = null,
     @SerialName("image") val image: ImageWire? = null,
-    @SerialName("contributions") val contributions: List<RoleCreditWire> = emptyList(),
+    @SerialName("contributions") val contributions: List<RoleCreditWire> = [],
     @SerialName("book") val book: FindBookWire? = null,
 )
 

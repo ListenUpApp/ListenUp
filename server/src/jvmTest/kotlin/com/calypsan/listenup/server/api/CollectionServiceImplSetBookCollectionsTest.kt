@@ -133,16 +133,16 @@ class CollectionServiceImplSetBookCollectionsTest :
                     admin.addBookToCollection(c1.data.id, BookId("book1")) shouldBe AppResult.Success(Unit)
 
                     // set [c1, c2] → c1 kept, c2 added.
-                    admin.setBookCollections(BookId("book1"), listOf(c1.data.id, c2.data.id)) shouldBe
+                    admin.setBookCollections(BookId("book1"), [c1.data.id, c2.data.id]) shouldBe
                         AppResult.Success(Unit)
-                    db.collectionBookIds(c1.data.id) shouldBe listOf(BookId("book1"))
-                    db.collectionBookIds(c2.data.id) shouldBe listOf(BookId("book1"))
+                    db.collectionBookIds(c1.data.id) shouldBe [BookId("book1")]
+                    db.collectionBookIds(c2.data.id) shouldBe [BookId("book1")]
 
                     // set [c2] → c1 removed.
-                    admin.setBookCollections(BookId("book1"), listOf(c2.data.id)) shouldBe
+                    admin.setBookCollections(BookId("book1"), [c2.data.id]) shouldBe
                         AppResult.Success(Unit)
                     db.collectionBookIds(c1.data.id) shouldHaveSize 0
-                    db.collectionBookIds(c2.data.id) shouldBe listOf(BookId("book1"))
+                    db.collectionBookIds(c2.data.id) shouldBe [BookId("book1")]
                 }
             }
         }
@@ -160,7 +160,7 @@ class CollectionServiceImplSetBookCollectionsTest :
                     require(c1 is AppResult.Success)
 
                     val member = service.actAs("u1", UserRole.MEMBER)
-                    val result = member.setBookCollections(BookId("book1"), listOf(c1.data.id))
+                    val result = member.setBookCollections(BookId("book1"), [c1.data.id])
                     require(result is AppResult.Failure)
                     result.error.shouldBeInstanceOf<AuthError.PermissionDenied>()
                 }
@@ -177,7 +177,7 @@ class CollectionServiceImplSetBookCollectionsTest :
                     val (service) = makeHarness(db)
                     val admin = service.actAs("admin", UserRole.ADMIN)
 
-                    val result = admin.setBookCollections(BookId("book1"), listOf(CollectionId("ghost")))
+                    val result = admin.setBookCollections(BookId("book1"), [CollectionId("ghost")])
                     require(result is AppResult.Failure)
                     result.error.shouldBeInstanceOf<CollectionError.NotFound>()
 
@@ -186,7 +186,7 @@ class CollectionServiceImplSetBookCollectionsTest :
                     require(c1 is AppResult.Success)
                     admin.deleteCollection(c1.data.id) shouldBe AppResult.Success(Unit)
 
-                    val deleted = admin.setBookCollections(BookId("book1"), listOf(c1.data.id))
+                    val deleted = admin.setBookCollections(BookId("book1"), [c1.data.id])
                     require(deleted is AppResult.Failure)
                     deleted.error.shouldBeInstanceOf<CollectionError.NotFound>()
                 }
@@ -204,7 +204,7 @@ class CollectionServiceImplSetBookCollectionsTest :
                     val c1 = admin.createCollection("test-library", "C1")
                     require(c1 is AppResult.Success)
 
-                    val result = admin.setBookCollections(BookId("ghost-book"), listOf(c1.data.id))
+                    val result = admin.setBookCollections(BookId("ghost-book"), [c1.data.id])
                     require(result is AppResult.Failure)
                     result.error.shouldBeInstanceOf<CollectionError.BookNotFound>()
                 }
@@ -244,7 +244,7 @@ class CollectionServiceImplSetBookCollectionsTest :
                     // can reject the call — nothing downstream would.
                     val targets = admin.createCollections(MAX_COLLECTIONS_PER_BOOK + 1)
                     val settled = targets.first()
-                    admin.setBookCollections(BookId("book1"), listOf(settled)) shouldBe AppResult.Success(Unit)
+                    admin.setBookCollections(BookId("book1"), [settled]) shouldBe AppResult.Success(Unit)
 
                     val result = admin.setBookCollections(BookId("book1"), targets)
                     require(result is AppResult.Failure)
@@ -252,7 +252,7 @@ class CollectionServiceImplSetBookCollectionsTest :
 
                     // A bound that rejects after writing is not a bound: membership is untouched.
                     membership.findCollectionIdsForBook("book1") shouldContainExactlyInAnyOrder
-                        listOf(settled.value)
+                        [settled.value]
                 }
             }
         }
@@ -275,7 +275,7 @@ class CollectionServiceImplSetBookCollectionsTest :
                     admin.addBookToCollection(allBooksId, BookId("book1")) shouldBe AppResult.Success(Unit)
 
                     // Precondition: book is in ALL_BOOKS.
-                    db.collectionBookIds(allBooksId) shouldBe listOf(BookId("book1"))
+                    db.collectionBookIds(allBooksId) shouldBe [BookId("book1")]
 
                     // Create a NORMAL collection and set the book's collections to [normal only].
                     // Under the exclusivity invariant, curating the book OUT of the everyone-collection
@@ -285,15 +285,15 @@ class CollectionServiceImplSetBookCollectionsTest :
                     require(normal is AppResult.Success)
                     val normalId = normal.data.id
 
-                    admin.setBookCollections(BookId("book1"), listOf(normalId)) shouldBe AppResult.Success(Unit)
+                    admin.setBookCollections(BookId("book1"), [normalId]) shouldBe AppResult.Success(Unit)
 
                     // The book must have LEFT ALL_BOOKS — it now lives only in its explicit collection.
                     db.collectionBookIds(allBooksId) shouldHaveSize 0
-                    db.collectionBookIds(normalId) shouldBe listOf(BookId("book1"))
+                    db.collectionBookIds(normalId) shouldBe [BookId("book1")]
 
                     // Clearing every real membership must RETURN the book to ALL_BOOKS (never orphaned).
-                    admin.setBookCollections(BookId("book1"), emptyList()) shouldBe AppResult.Success(Unit)
-                    db.collectionBookIds(allBooksId) shouldBe listOf(BookId("book1"))
+                    admin.setBookCollections(BookId("book1"), []) shouldBe AppResult.Success(Unit)
+                    db.collectionBookIds(allBooksId) shouldBe [BookId("book1")]
                     db.collectionBookIds(normalId) shouldHaveSize 0
                 }
             }
@@ -312,11 +312,11 @@ class CollectionServiceImplSetBookCollectionsTest :
                     // Stranded: the book has never had (or has lost every) junction row — the residue
                     // of an inbox release that failed between the inbox tombstone and the target write.
                     // ALL_BOOKS does not exist yet either, so the reconcile must lazily create it.
-                    admin.setBookCollections(BookId("book1"), emptyList()) shouldBe AppResult.Success(Unit)
+                    admin.setBookCollections(BookId("book1"), []) shouldBe AppResult.Success(Unit)
 
                     val allBooks = admin.getOrCreateSystemCollection("test-library", SystemCollectionType.ALL_BOOKS)
                     require(allBooks is AppResult.Success)
-                    db.collectionBookIds(allBooks.data.id) shouldBe listOf(BookId("book1"))
+                    db.collectionBookIds(allBooks.data.id) shouldBe [BookId("book1")]
                 }
             }
         }
@@ -344,7 +344,7 @@ class CollectionServiceImplSetBookCollectionsTest :
                     u1.shareCollection(c2.data.id, "u3", SharePermission.Read).let { require(it is AppResult.Success) }
 
                     // Book starts in c1.
-                    admin.setBookCollections(BookId("book1"), listOf(c1.data.id)) shouldBe AppResult.Success(Unit)
+                    admin.setBookCollections(BookId("book1"), [c1.data.id]) shouldBe AppResult.Success(Unit)
 
                     // Subscribe only after the initial placement so we observe the move's frames alone.
                     val frames = mutableListOf<ControlFrame>()
@@ -353,17 +353,17 @@ class CollectionServiceImplSetBookCollectionsTest :
 
                     // Move book [c1] → [c2]: u2 loses access (c1 removed), u3 gains access (c2 added),
                     // plus the owner (u1) of both touched collections.
-                    admin.setBookCollections(BookId("book1"), listOf(c2.data.id)) shouldBe AppResult.Success(Unit)
+                    admin.setBookCollections(BookId("book1"), [c2.data.id]) shouldBe AppResult.Success(Unit)
                     drainControlFrames()
 
-                    frames.map { it.userId } shouldContainExactlyInAnyOrder listOf("u1", "u2", "u3")
+                    frames.map { it.userId } shouldContainExactlyInAnyOrder ["u1", "u2", "u3"]
                     // Recipient-agnostic scope: every frame names both touched collections and the book.
                     frames.forEach { frame ->
                         val control = frame.control
                         require(control is SyncControl.AccessChanged)
                         control.scope!!.collectionIds shouldContainExactlyInAnyOrder
-                            listOf(c1.data.id.value, c2.data.id.value)
-                        control.scope!!.bookIds shouldBe listOf("book1")
+                            [c1.data.id.value, c2.data.id.value]
+                        control.scope!!.bookIds shouldBe ["book1"]
                     }
                 }
             }

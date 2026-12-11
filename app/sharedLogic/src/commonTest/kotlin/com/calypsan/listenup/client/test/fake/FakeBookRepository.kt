@@ -28,7 +28,7 @@ import kotlinx.coroutines.flow.map
  * production for seam verification.
  */
 class FakeBookRepository(
-    initialBooks: List<BookListItem> = emptyList(),
+    initialBooks: List<BookListItem> = [],
     initialChapters: Map<String, List<Chapter>> = emptyMap(),
 ) : BookRepository {
     private val books = MutableStateFlow(initialBooks)
@@ -124,7 +124,7 @@ class FakeBookRepository(
     override fun observeFirstSeriesId(id: String): Flow<String?> =
         details.asStateFlow().map { it[id]?.series?.firstOrNull()?.seriesId }
 
-    override fun search(query: String): Flow<List<BookListItem>> = MutableStateFlow(emptyList())
+    override fun search(query: String): Flow<List<BookListItem>> = MutableStateFlow([])
 
     override suspend fun getBookDetail(id: String): BookDetail? = details.value[id]
 

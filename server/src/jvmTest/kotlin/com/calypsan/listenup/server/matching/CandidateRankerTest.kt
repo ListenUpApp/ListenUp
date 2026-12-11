@@ -15,20 +15,20 @@ import io.kotest.matchers.shouldBe
 private fun audible(
     key: String,
     minutes: Long = 970,
-    narrators: List<String> = listOf("Ray Porter"),
+    narrators: List<String> = ["Ray Porter"],
     title: String = "Project Hail Mary",
     chapters: Int? = null,
     region: String = "us",
     format: EditionFormat? = EditionFormat.UNABRIDGED,
     viaLink: Boolean = false,
 ) = MergedHits(
-    listOf(
+    [
         SourcedHit(
             MetadataProviderId.AUDIBLE,
             FoundBook(
                 key = key,
                 title = title,
-                authors = listOf("Andy Weir"),
+                authors = ["Andy Weir"],
                 narrators = narrators,
                 durationMs = minutes * MINUTE_MS,
                 releaseDate = "2021-05-04",
@@ -40,7 +40,7 @@ private fun audible(
                 viaLink = viaLink,
             ),
         ),
-    ),
+    ],
 )
 
 private fun rank(vararg groups: MergedHits) = CandidateRanker.rank(yourCopyOfPhm(), "us", groups.toList())
@@ -53,8 +53,8 @@ class CandidateRankerTest :
             best.tier shouldBe MatchTier.STRONG
             best.isBest shouldBe true
             best.isCurrentLink shouldBe true
-            best.reasons shouldBe listOf(MatchReason.SameNarrator, MatchReason.SameLength, MatchReason.SameChapterCount(36))
-            best.key.refs shouldBe listOf(ExternalRef("audible", "B1", "us"))
+            best.reasons shouldBe [MatchReason.SameNarrator, MatchReason.SameLength, MatchReason.SameChapterCount(36)]
+            best.key.refs shouldBe [ExternalRef("audible", "B1", "us")]
             best.year shouldBe 2021
         }
 
@@ -64,7 +64,7 @@ class CandidateRankerTest :
                     audible(
                         "B9",
                         minutes = 584,
-                        narrators = listOf("Full Cast"),
+                        narrators = ["Full Cast"],
                         title = "Project Hail Mary [Dramatized Adaptation]",
                         format = EditionFormat.DRAMATIZED,
                     ),
@@ -72,18 +72,18 @@ class CandidateRankerTest :
             drama.tier shouldBe MatchTier.MAYBE
             drama.isBest shouldBe false
             drama.reasons shouldBe
-                listOf(
+                [
                     MatchReason.DifferentNarrators,
                     MatchReason.LengthDiffers(-386),
                     MatchReason.DifferentEdition(EditionFormat.DRAMATIZED),
-                )
+                ]
         }
 
         test("length: within 30 s is the same, up to 5 min is 'within', beyond is the signed difference") {
             rank(audible("B1", minutes = 971)).single().reasons[1] shouldBe MatchReason.LengthWithin(1)
             rank(audible("B1", minutes = 975)).single().reasons[1] shouldBe MatchReason.LengthWithin(5)
             rank(audible("B1", minutes = 1000)).single().reasons shouldBe
-                listOf(MatchReason.SameNarrator, MatchReason.LengthDiffers(30))
+                [MatchReason.SameNarrator, MatchReason.LengthDiffers(30)]
         }
 
         test("a candidate found only in another store says so") {
@@ -96,27 +96,27 @@ class CandidateRankerTest :
                 entry.key.refs
                     .single()
                     .id
-            } shouldBe listOf("EXACT", "NEAR", "LINK")
-            ranked.map { it.isBest } shouldBe listOf(true, false, false)
+            } shouldBe ["EXACT", "NEAR", "LINK"]
+            ranked.map { it.isBest } shouldBe [true, false, false]
             ranked.last().tier shouldBe MatchTier.MAYBE
             ranked.last().isCurrentLink shouldBe true
         }
 
         test("the tier line sits at 0.8") {
             rank(audible("B1")).single().score shouldBeGreaterThanOrEqual CandidateRanker.STRONG_SCORE
-            rank(audible("B1", minutes = 700, narrators = listOf("Someone Else"))).single().score shouldBeLessThan
+            rank(audible("B1", minutes = 700, narrators = ["Someone Else"])).single().score shouldBeLessThan
                 CandidateRanker.STRONG_SCORE
         }
 
         test("a candidate with no length evidence is never Strong, and says its length is unknown") {
             val lengthless =
                 MergedHits(
-                    listOf(
+                    [
                         SourcedHit(
                             MetadataProviderId.HARDCOVER,
-                            FoundBook("427578", "Project Hail Mary", authors = listOf("Andy Weir")),
+                            FoundBook("427578", "Project Hail Mary", authors = ["Andy Weir"]),
                         ),
-                    ),
+                    ],
                 )
             val ranked = rank(audible("B1", minutes = 971), lengthless)
 
@@ -124,7 +124,7 @@ class CandidateRankerTest :
                 entry.key.refs
                     .single()
                     .provider
-            } shouldBe listOf("audible", "hardcover")
+            } shouldBe ["audible", "hardcover"]
             ranked[0].tier shouldBe MatchTier.STRONG
             ranked[0].isBest shouldBe true
             ranked[1].tier shouldBe MatchTier.MAYBE
@@ -135,7 +135,7 @@ class CandidateRankerTest :
             val other = rank(audible("B1", region = "uk")).single()
             other.tier shouldBe MatchTier.STRONG
             other.reasons shouldBe
-                listOf(MatchReason.SameNarrator, MatchReason.SameLength, MatchReason.DifferentStore(MetadataLocale("uk")))
+                [MatchReason.SameNarrator, MatchReason.SameLength, MatchReason.DifferentStore(MetadataLocale("uk"))]
         }
 
         test("a merged candidate lists every source it was found in, and every ref in its key") {
@@ -145,19 +145,19 @@ class CandidateRankerTest :
                         audible("B1").members +
                             SourcedHit(
                                 MetadataProviderId.HARDCOVER,
-                                FoundBook("427578", "Project Hail Mary", authors = listOf("Andy Weir")),
+                                FoundBook("427578", "Project Hail Mary", authors = ["Andy Weir"]),
                             ),
                     attached =
-                        listOf(
+                        [
                             SourcedHit(
                                 MetadataProviderId.ITUNES,
                                 FoundBook("111", "Project Hail Mary", coverUrl = "https://itunes/7000.jpg"),
                             ),
-                        ),
+                        ],
                 )
             val candidate = rank(merged).single()
-            candidate.foundIn.map { it.source.label } shouldBe listOf("Audible", "Hardcover", "iTunes")
-            candidate.key.refs.map { it.provider } shouldBe listOf("audible", "hardcover", "itunes")
+            candidate.foundIn.map { it.source.label } shouldBe ["Audible", "Hardcover", "iTunes"]
+            candidate.key.refs.map { it.provider } shouldBe ["audible", "hardcover", "itunes"]
             candidate.coverUrl shouldBe "https://img/B1.jpg"
         }
     })

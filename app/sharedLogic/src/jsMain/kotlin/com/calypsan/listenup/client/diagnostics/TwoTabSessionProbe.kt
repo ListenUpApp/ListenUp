@@ -133,7 +133,7 @@ private class SimulatedTab(
 
     suspend fun <T> act(step: suspend KoinApplication.() -> T): T {
         clock += RECENT_REFRESH_WINDOW + 1.seconds
-        val app = browserGraph(worker, dbName, listOf(bindings()))
+        val app = browserGraph(worker, dbName, [bindings()])
         return try {
             app.koin.get<ServerConfig>().seedFromOrigin()
             app.koin.get<AuthSession>().initializeAuthState()

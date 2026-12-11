@@ -47,8 +47,8 @@ class UploadRepositoryImplTest :
                 AppResult.Success(UploadSessionSummary("s1", 0, 0)),
             private val uploadResults: Map<String, AppResult<UploadSessionSummary>> = emptyMap(),
             private val finalizeResult: AppResult<UploadFinalizeResult> =
-                AppResult.Success(UploadFinalizeResult(books = emptyList())),
-            private val progressChunks: List<Long> = emptyList(),
+                AppResult.Success(UploadFinalizeResult(books = [])),
+            private val progressChunks: List<Long> = [],
             /** relPath -> how many leading attempts should fail before it succeeds. */
             private val transientFailures: Map<String, Int> = emptyMap(),
         ) : UploadApiContract {
@@ -95,23 +95,23 @@ class UploadRepositoryImplTest :
                             AppResult.Success(
                                 UploadFinalizeResult(
                                     books =
-                                        listOf(
+                                        [
                                             UploadedBook(
                                                 title = "The Land: Founding",
                                                 status = UploadedBookStatus.IMPORTED,
                                                 rootRelPath = "Aleron Kong/The Land Founding",
                                             ),
-                                        ),
+                                        ],
                                 ),
                             ),
                     )
 
                 val steps =
                     UploadRepositoryImpl(api)
-                        .upload(listOf(candidate("01.m4b", 10), candidate("02.m4b", 10)))
+                        .upload([candidate("01.m4b", 10), candidate("02.m4b", 10)])
                         .toList()
 
-                api.uploadedRelPaths shouldContainExactly listOf("01.m4b", "02.m4b")
+                api.uploadedRelPaths shouldContainExactly ["01.m4b", "02.m4b"]
                 api.finalizeCount shouldBe 1
                 withClue("finalize already removed staging — abandoning again would be noise") {
                     api.abandonCount shouldBe 0
@@ -130,15 +130,15 @@ class UploadRepositoryImplTest :
 
                 UploadRepositoryImpl(api)
                     .upload(
-                        listOf(
+                        [
                             candidate("Chaos Seeds/Book 1/01.m4b", 4),
                             candidate("Chaos Seeds/Book 1/cover.jpg", 4),
-                        ),
+                        ],
                     ).toList()
 
                 withClue("the client transmits structure faithfully; grouping is the server's call") {
                     api.uploadedRelPaths shouldContainExactly
-                        listOf("Chaos Seeds/Book 1/01.m4b", "Chaos Seeds/Book 1/cover.jpg")
+                        ["Chaos Seeds/Book 1/01.m4b", "Chaos Seeds/Book 1/cover.jpg"]
                 }
             }
         }
@@ -154,11 +154,11 @@ class UploadRepositoryImplTest :
                 val steps =
                     UploadRepositoryImpl(api)
                         .upload(
-                            listOf(candidate("01.m4b", 10), candidate("02.m4b", 10), candidate("03.m4b", 10)),
+                            [candidate("01.m4b", 10), candidate("02.m4b", 10), candidate("03.m4b", 10)],
                         ).toList()
 
                 withClue("a dead transfer must not keep pushing the REMAINING files at it") {
-                    api.uploadedRelPaths.distinct() shouldContainExactly listOf("01.m4b", "02.m4b")
+                    api.uploadedRelPaths.distinct() shouldContainExactly ["01.m4b", "02.m4b"]
                 }
                 withClue("but the failing file itself is retried before the session is given up") {
                     api.attemptsPerPath["02.m4b"] shouldBe MAX_FILE_ATTEMPTS
@@ -175,7 +175,7 @@ class UploadRepositoryImplTest :
             runTest {
                 val api = RecordingApi(finalizeResult = AppResult.Failure(UploadError.SessionNotFound()))
 
-                val steps = UploadRepositoryImpl(api).upload(listOf(candidate("01.m4b", 10))).toList()
+                val steps = UploadRepositoryImpl(api).upload([candidate("01.m4b", 10)]).toList()
 
                 api.abandonCount shouldBe 1
                 steps.last().shouldBeInstanceOf<UploadStep.Failed>()
@@ -186,29 +186,29 @@ class UploadRepositoryImplTest :
             runTest {
                 val api = RecordingApi(createResult = AppResult.Failure(TransportError.NetworkUnavailable()))
 
-                val steps = UploadRepositoryImpl(api).upload(listOf(candidate("01.m4b", 10))).toList()
+                val steps = UploadRepositoryImpl(api).upload([candidate("01.m4b", 10)]).toList()
 
                 withClue("there is no session to abandon if one was never minted") {
                     api.abandonCount shouldBe 0
                 }
-                api.uploadedRelPaths.shouldContainExactly(emptyList())
-                steps shouldContainExactly listOf(UploadStep.Failed(TransportError.NetworkUnavailable()))
+                api.uploadedRelPaths.shouldContainExactly([])
+                steps shouldContainExactly [UploadStep.Failed(TransportError.NetworkUnavailable())]
             }
         }
 
         test("counts bytes across file boundaries rather than restarting at each file") {
             runTest {
                 // Each file reports 5 then 10 bytes sent; two 10-byte files.
-                val api = RecordingApi(progressChunks = listOf(5L, 10L))
+                val api = RecordingApi(progressChunks = [5L, 10L])
 
                 val staging =
                     UploadRepositoryImpl(api)
-                        .upload(listOf(candidate("01.m4b", 10), candidate("02.m4b", 10)))
+                        .upload([candidate("01.m4b", 10), candidate("02.m4b", 10)])
                         .toList()
                         .filterIsInstance<UploadStep.Staging>()
 
                 withClue("a progress bar over bytesSent must never travel backwards") {
-                    staging.map { it.bytesSent } shouldContainExactly listOf(0L, 5L, 10L, 10L, 15L, 20L)
+                    staging.map { it.bytesSent } shouldContainExactly [0L, 5L, 10L, 10L, 15L, 20L]
                 }
                 staging.forEach { it.totalBytes shouldBe 20L }
             }
@@ -218,13 +218,13 @@ class UploadRepositoryImplTest :
             runTest {
                 val api = RecordingApi()
 
-                val steps = UploadRepositoryImpl(api).upload(emptyList()).toList()
+                val steps = UploadRepositoryImpl(api).upload([]).toList()
 
-                api.uploadedRelPaths.shouldContainExactly(emptyList())
+                api.uploadedRelPaths.shouldContainExactly([])
                 api.abandonCount shouldBe 0
                 withClue("zero files is zero books — true, and not a failure to report") {
                     steps shouldContainExactly
-                        listOf(UploadStep.Done(UploadFinalizeResult(books = emptyList())))
+                        [UploadStep.Done(UploadFinalizeResult(books = []))]
                 }
             }
         }
@@ -238,7 +238,7 @@ class UploadRepositoryImplTest :
 
                 val steps =
                     UploadRepositoryImpl(api)
-                        .upload(listOf(candidate("01.m4b", 10), candidate("02.m4b", 10), candidate("03.m4b", 10)))
+                        .upload([candidate("01.m4b", 10), candidate("02.m4b", 10), candidate("03.m4b", 10)])
                         .toList()
 
                 api.attemptsPerPath["02.m4b"] shouldBe 2
@@ -254,7 +254,7 @@ class UploadRepositoryImplTest :
             runTest {
                 val api = RecordingApi(transientFailures = mapOf("01.m4b" to Int.MAX_VALUE))
 
-                val steps = UploadRepositoryImpl(api).upload(listOf(candidate("01.m4b", 10))).toList()
+                val steps = UploadRepositoryImpl(api).upload([candidate("01.m4b", 10)]).toList()
 
                 withClue("retrying forever is its own failure mode") {
                     api.attemptsPerPath["01.m4b"] shouldBe MAX_FILE_ATTEMPTS
@@ -286,7 +286,7 @@ class UploadRepositoryImplTest :
                         }
                     }
 
-                val steps = UploadRepositoryImpl(api).upload(listOf(candidate("01.m4b", 10))).toList()
+                val steps = UploadRepositoryImpl(api).upload([candidate("01.m4b", 10)]).toList()
 
                 steps.last().shouldBeInstanceOf<UploadStep.Failed>()
                 api.abandoned shouldBe 1
@@ -300,7 +300,7 @@ class UploadRepositoryImplTest :
                         uploadResults = mapOf("01.m4b" to AppResult.Failure(UploadError.SessionTooLarge())),
                     )
 
-                UploadRepositoryImpl(api).upload(listOf(candidate("01.m4b", 10))).toList()
+                UploadRepositoryImpl(api).upload([candidate("01.m4b", 10)]).toList()
 
                 withClue("re-sending a file that broke the quota just breaks it again") {
                     api.attemptsPerPath["01.m4b"] shouldBe 1
@@ -318,7 +318,7 @@ class UploadRepositoryImplTest :
                         uploadResults = mapOf("01.m4b" to AppResult.Failure(UploadError.FileUnreadable())),
                     )
 
-                val steps = UploadRepositoryImpl(api).upload(listOf(candidate("01.m4b", 10))).toList()
+                val steps = UploadRepositoryImpl(api).upload([candidate("01.m4b", 10)]).toList()
 
                 api.attemptsPerPath["01.m4b"] shouldBe 1
                 api.abandonCount shouldBe 1
@@ -338,7 +338,7 @@ class UploadRepositoryImplTest :
                         uploadResults = mapOf("01.m4b" to AppResult.Failure(TransportError.NetworkUnavailable())),
                     )
 
-                UploadRepositoryImpl(api).upload(listOf(candidate("01.m4b", 10))).toList()
+                UploadRepositoryImpl(api).upload([candidate("01.m4b", 10)]).toList()
 
                 api.attemptsPerPath["01.m4b"] shouldBe MAX_FILE_ATTEMPTS
             }

@@ -59,7 +59,7 @@ class NowPlayingPagePhoneTest :
             frame.isShown(narrated) shouldBe true
             narrated.textContent.orEmpty() shouldStartWith "Narrated by"
             narrated.querySelector("a")?.getAttribute("href") shouldBe "/contributor/n1"
-            listOf(".np-series", ".np-by", ".np-read-by").forEach { hidden ->
+            [".np-series", ".np-by", ".np-read-by"].forEach { hidden ->
                 withClue(hidden) { frame.isShown(frame.find(hidden)) shouldBe false }
             }
             val title = frame.rect(frame.find(".np-title"))
@@ -72,10 +72,10 @@ class NowPlayingPagePhoneTest :
             val two =
                 wayOfKings(
                     authors =
-                        listOf(
+                        [
                             PlayerContributor("c1", "Brandon Sanderson", 14),
                             PlayerContributor("c2", "Dan Wells", 6),
-                        ),
+                        ],
                 )
             val frame = phonePage(two, actions = nowPlayingActions(onOpenContributor = { opened += it }))
             awaitFrame()
@@ -94,9 +94,9 @@ class NowPlayingPagePhoneTest :
                     .querySelectorAll(".author-dlg a")
                     .asList()
                     .map { it as HTMLElement }
-            links.map { it.getAttribute("href") } shouldBe listOf("/contributor/c1", "/contributor/c2")
+            links.map { it.getAttribute("href") } shouldBe ["/contributor/c1", "/contributor/c2"]
             links[1].click()
-            opened shouldBe listOf("c2")
+            opened shouldBe ["c2"]
         }
 
         test("the phone page draws its own transport: previous, back, a 76px play, forward, next") {
@@ -186,7 +186,7 @@ class NowPlayingPagePhoneTest :
 
         test("the settings are Speed, Sleep and Chapters; boost is not among them") {
             val frame = phonePage(wayOfKings(chapters = chapterRows(3), currentChapterIndex = 0, boostDb = 6f))
-            frame.findAll(".np-mob .np-pill").map { it.textContent } shouldBe listOf("1.0×", "Sleep", "Chapters")
+            frame.findAll(".np-mob .np-pill").map { it.textContent } shouldBe ["1.0×", "Sleep", "Chapters"]
         }
 
         test("Speed opens its picker over the page, and closing it leaves the page") {
@@ -232,7 +232,7 @@ class NowPlayingPagePhoneTest :
             val frame =
                 frames.mount(width = PHONE, height = PHONE_HEIGHT) {
                     Shell(
-                        sections = listOf(NavSection(listOf(NavEntry("library", "Library", WebIcon.Book)))),
+                        sections = [NavSection([NavEntry("library", "Library", WebIcon.Book)])],
                         active = "library",
                         immersive = true,
                     ) { Div(attrs = { classes("tport") }) }

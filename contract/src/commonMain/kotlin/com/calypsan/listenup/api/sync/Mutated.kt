@@ -23,5 +23,5 @@ data class Mutated<out T>(
     /** The value the mutation produced — what the caller would have received without echo-apply. */
     @SerialName("value") val value: T,
     /** The sync frames this mutation emitted, applied client-side for read-your-writes. */
-    val frames: List<SyncFrame> = emptyList(),
+    val frames: List<SyncFrame> = [],
 )

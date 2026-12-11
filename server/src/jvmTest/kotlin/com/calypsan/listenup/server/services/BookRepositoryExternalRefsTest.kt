@@ -40,9 +40,9 @@ class BookRepositoryExternalRefsTest :
                 sql.seedTestLibraryAndFolder()
                 val repo = repoFor(this)
                 runTest {
-                    repo.upsert(bookPayloadFixture("b1", "Project Hail Mary").copy(asin = "B08G9PRS1K", externalRefs = listOf(hardcover)))
+                    repo.upsert(bookPayloadFixture("b1", "Project Hail Mary").copy(asin = "B08G9PRS1K", externalRefs = [hardcover]))
 
-                    repo.findById(BookId("b1"))!!.externalRefs shouldBe listOf(ExternalRef("audible", "B08G9PRS1K"), hardcover)
+                    repo.findById(BookId("b1"))!!.externalRefs shouldBe [ExternalRef("audible", "B08G9PRS1K"), hardcover]
                 }
             }
         }
@@ -52,11 +52,11 @@ class BookRepositoryExternalRefsTest :
                 sql.seedTestLibraryAndFolder()
                 val repo = repoFor(this)
                 runTest {
-                    repo.upsert(bookPayloadFixture("b1", "Project Hail Mary").copy(asin = "B0OLD", externalRefs = listOf(hardcover)))
+                    repo.upsert(bookPayloadFixture("b1", "Project Hail Mary").copy(asin = "B0OLD", externalRefs = [hardcover]))
                     // An older client sends only the ASIN; the server builds the write from the stored book.
                     repo.upsert(repo.findById(BookId("b1"))!!.copy(asin = "B0NEW"))
 
-                    repo.findById(BookId("b1"))!!.externalRefs shouldBe listOf(ExternalRef("audible", "B0NEW"), hardcover)
+                    repo.findById(BookId("b1"))!!.externalRefs shouldBe [ExternalRef("audible", "B0NEW"), hardcover]
                 }
             }
         }
@@ -69,7 +69,7 @@ class BookRepositoryExternalRefsTest :
                     repo.upsert(bookPayloadFixture("b1", "Project Hail Mary").copy(asin = "B0OLD"))
                     repo.upsert(repo.findById(BookId("b1"))!!.copy(asin = null))
 
-                    repo.findById(BookId("b1"))!!.externalRefs shouldBe emptyList()
+                    repo.findById(BookId("b1"))!!.externalRefs shouldBe []
                 }
             }
         }

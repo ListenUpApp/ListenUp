@@ -44,7 +44,7 @@ class NotificationPrefsViewModelTest :
 
         test("load maps to Data with one row per repository DTO, pushEligible mirrored") {
             runTest {
-                val prefs = listOf(pref("campfire_invite"), pref("registration_decision", pushEligible = false))
+                val prefs = [pref("campfire_invite"), pref("registration_decision", pushEligible = false)]
                 val repo = FakeNotificationRepository()
                 repo.preferencesResult = AppResult.Success(prefs)
                 val viewModel = NotificationPrefsViewModel(repo, ErrorBus())
@@ -62,7 +62,7 @@ class NotificationPrefsViewModelTest :
         test("setPreference applies the toggle optimistically and delegates to the repository") {
             runTest {
                 val repo = FakeNotificationRepository()
-                repo.preferencesResult = AppResult.Success(listOf(pref("campfire_invite"), pref("registration_approval")))
+                repo.preferencesResult = AppResult.Success([pref("campfire_invite"), pref("registration_approval")])
                 val viewModel = NotificationPrefsViewModel(repo, ErrorBus())
                 val muted = NotificationPreference(inApp = false, push = true)
 
@@ -79,7 +79,7 @@ class NotificationPrefsViewModelTest :
                     cancelAndIgnoreRemainingEvents()
                 }
 
-                repo.updatePreferenceCalls shouldContainExactly listOf("campfire_invite" to muted)
+                repo.updatePreferenceCalls shouldContainExactly ["campfire_invite" to muted]
             }
         }
 
@@ -87,7 +87,7 @@ class NotificationPrefsViewModelTest :
             runTest {
                 val error: AppError = TransportError.Timeout()
                 val repo = FakeNotificationRepository()
-                repo.preferencesResult = AppResult.Success(listOf(pref("campfire_invite")))
+                repo.preferencesResult = AppResult.Success([pref("campfire_invite")])
                 repo.updatePreferenceResult = AppResult.Failure(error)
                 val errorBus = ErrorBus()
                 val viewModel = NotificationPrefsViewModel(repo, errorBus)

@@ -122,7 +122,7 @@ class ImportRoutesTest :
                     // The partial import directory must have been cleaned up — only .tmp remains.
                     val importsDir = homeDir.resolve("imports")
                     val leftover = importsDir.listImportSubdirs()
-                    leftover shouldBe emptyList()
+                    leftover shouldBe []
                 }
             } finally {
                 homeDir.toFile().deleteRecursively()
@@ -148,7 +148,7 @@ class ImportRoutesTest :
                     response.status shouldBe HttpStatusCode.UnprocessableEntity
                     val error = contractJson.decodeFromString<AppError>(response.readRawBytes().decodeToString())
                     error.shouldBeInstanceOf<ImportError.UploadFailed>()
-                    homeDir.resolve("imports").listImportSubdirs() shouldBe emptyList()
+                    homeDir.resolve("imports").listImportSubdirs() shouldBe []
                 }
             } finally {
                 homeDir.toFile().deleteRecursively()
@@ -270,7 +270,7 @@ private const val OVER_DB_BUDGET = 2L * 1024 * 1024 * 1024 + 1
 
 /** Lists `imports/` subdirectories that are real import jobs (excludes the `.tmp` scratch dir). */
 private fun Path.listImportSubdirs(): List<String> {
-    if (!exists()) return emptyList()
+    if (!exists()) return []
     return Files.newDirectoryStream(this).use { stream ->
         stream
             .filter { Files.isDirectory(it) && it.fileName.toString() != ".tmp" }

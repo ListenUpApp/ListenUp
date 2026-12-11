@@ -50,7 +50,7 @@ class SectionTitleTest {
                 DetailHero(
                     collapseFraction = { 0f },
                     collapsing = false,
-                    gradientColors = listOf(Color.DarkGray, Color.Black),
+                    gradientColors = [Color.DarkGray, Color.Black],
                     navigation = {},
                     title = "The Way of Kings",
                     backdropMedia = {},

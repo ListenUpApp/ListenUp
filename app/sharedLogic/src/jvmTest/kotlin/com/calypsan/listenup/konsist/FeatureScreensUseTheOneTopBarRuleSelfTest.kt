@@ -17,7 +17,7 @@ class FeatureScreensUseTheOneTopBarRuleSelfTest :
                 |CenterAlignedTopAppBar(title = {})
                 |androidx.compose.material3.LargeTopAppBar(title = {})
                 """.trimMargin()
-            rawTopAppBarLines(source) shouldBe listOf(2, 6, 7)
+            rawTopAppBarLines(source) shouldBe [2, 6, 7]
         }
 
         test("the one bar and Material's bar defaults are not reported") {
@@ -27,7 +27,7 @@ class FeatureScreensUseTheOneTopBarRuleSelfTest :
                 |colors = TopAppBarDefaults.topAppBarColors(containerColor = surface)
                 |val behavior = TopAppBarDefaults.pinnedScrollBehavior()
                 """.trimMargin()
-            rawTopAppBarLines(source) shouldBe emptyList()
+            rawTopAppBarLines(source) shouldBe []
         }
 
         test("a bar named in a comment is not reported") {
@@ -36,6 +36,6 @@ class FeatureScreensUseTheOneTopBarRuleSelfTest :
                 |// was TopAppBar(title = { … })
                 |/* not a Material `TopAppBar(`, a header band */
                 """.trimMargin()
-            rawTopAppBarLines(source) shouldBe emptyList()
+            rawTopAppBarLines(source) shouldBe []
         }
     })

@@ -47,7 +47,7 @@ class BookReadersHeadingFocusTest {
     }
 
     private val readers =
-        listOf(ReaderRowUi(userId = "u1", name = "Maya", isReading = false, progressPct = null, finishedWhen = "Yesterday"))
+        [ReaderRowUi(userId = "u1", name = "Maya", isReading = false, progressPct = null, finishedWhen = "Yesterday")]
 
     private fun show(
         isCard: Boolean,

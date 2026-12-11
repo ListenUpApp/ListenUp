@@ -228,13 +228,13 @@ class HardcoverPullWorkerTest :
                 connect()
                 sql.seedTestBook("book-read", asin = "B0READ0001")
                 sql.seedTestBook("book-tbr", asin = "B0TBR00001")
-                listOf(Triple(9_001L, 501L, "B0READ0001"), Triple(9_002L, 502L, "B0TBR00001")).forEach { [edition, book, asin] ->
+                [Triple(9_001L, 501L, "B0READ0001"), Triple(9_002L, 502L, "B0TBR00001")].forEach { [edition, book, asin] ->
                     hardcover.addEdition(
                         FakeHardcoverLibrary.Edition(
                             id = edition,
                             bookId = book,
                             title = asin,
-                            authors = listOf("An Author"),
+                            authors = ["An Author"],
                             asin = asin,
                             readingFormatId = 2,
                             defaultAudioEditionId = edition,
@@ -262,7 +262,7 @@ class HardcoverPullWorkerTest :
                     disconnecting.await()
                 }
 
-                store.pulledReads(USER) shouldBe emptyList()
+                store.pulledReads(USER) shouldBe []
                 links.linkFor(USER, "book-read") shouldBe null
                 links.linkFor(USER, "book-tbr") shouldBe null
                 shelfEntries.recordFor(USER, "book-tbr") shouldBe null
@@ -327,7 +327,7 @@ class HardcoverPullWorkerTest :
                 connect()
                 connections.markBroken(USER, HardcoverBrokenReason.REVOKED)
                 worker.step(USER) shouldBe LaneStep.Stop
-                hardcover.operations shouldBe emptyList()
+                hardcover.operations shouldBe []
             }
         }
 
@@ -358,8 +358,8 @@ class HardcoverPullWorkerTest :
                     .shouldBeInstanceOf<AppResult.Failure>()
                     .error
                     .shouldBeInstanceOf<HardcoverError.ConnectionBroken>()
-                pushNudges shouldBe emptyList()
-                hardcover.operations shouldBe emptyList()
+                pushNudges shouldBe []
+                hardcover.operations shouldBe []
             }
         }
 
@@ -372,7 +372,7 @@ class HardcoverPullWorkerTest :
 
                 worker.syncNow(USER) shouldBe AppResult.Success(Unit)
 
-                pushNudges shouldBe listOf(USER)
+                pushNudges shouldBe [USER]
                 worker.step(USER).shouldBeInstanceOf<LaneStep.Sleep>()
                 pulls() shouldBe 2
                 lastAfter() shouldBe PULL_EPOCH
@@ -417,7 +417,7 @@ class HardcoverPullWorkerTest :
         test("a foreground with no connection is quietly nothing") {
             pullWorkerTest {
                 worker.syncIfStale(USER)
-                hardcover.operations shouldBe emptyList()
+                hardcover.operations shouldBe []
             }
         }
 
@@ -425,12 +425,12 @@ class HardcoverPullWorkerTest :
             pullWorkerTest {
                 connect()
                 worker.step(USER)
-                store.commitPage(USER, listOf(PulledBook("book-x", listOf(PulledRead(7L, 100L)), null)), "c", 1L, T0)
+                store.commitPage(USER, [PulledBook("book-x", [PulledRead(7L, 100L)], null)], "c", 1L, T0)
                 at(T0 + 60_000L)
 
                 worker.onMatchChanged(USER, "book-x")
 
-                store.pulledReads(USER) shouldBe emptyList()
+                store.pulledReads(USER) shouldBe []
                 worker.step(USER).shouldBeInstanceOf<LaneStep.Sleep>()
                 lastAfter() shouldBe PULL_EPOCH
             }
@@ -440,7 +440,7 @@ class HardcoverPullWorkerTest :
             pullWorkerTest {
                 connect()
                 worker.step(USER)
-                store.commitPage(USER, emptyList(), "c", 1L, T0)
+                store.commitPage(USER, [], "c", 1L, T0)
                 at(T0 + 60_000L)
 
                 worker.fullPullNow(USER)

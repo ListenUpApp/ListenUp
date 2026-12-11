@@ -36,10 +36,10 @@ internal suspend fun loadShellShortcutLabels(): ShellShortcutLabels =
  * Keep this in step with [ShellShortcut]: one entry per key, and search appears twice (`/` and Ctrl+F).
  */
 internal fun shellShortcutHelp(labels: ShellShortcutLabels): List<KeyboardShortcutInfo> =
-    listOf(
+    [
         KeyboardShortcutInfo(labels.playPause, KeyEvent.KEYCODE_SPACE, 0),
         KeyboardShortcutInfo(labels.skipBack, KeyEvent.KEYCODE_DPAD_LEFT, 0),
         KeyboardShortcutInfo(labels.skipForward, KeyEvent.KEYCODE_DPAD_RIGHT, 0),
         KeyboardShortcutInfo(labels.search, KeyEvent.KEYCODE_SLASH, 0),
         KeyboardShortcutInfo(labels.search, KeyEvent.KEYCODE_F, KeyEvent.META_CTRL_ON),
-    )
+    ]

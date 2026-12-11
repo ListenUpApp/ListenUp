@@ -38,7 +38,7 @@ class BookChaptersGroupedTest {
     val composeRule = createComposeRule()
 
     private val book: List<Chapter> =
-        listOf("Credits", "Part I", "1", "2", "3", "4", "5", "6", "Part II", "7", "8", "9").mapIndexed { i, title ->
+        ["Credits", "Part I", "1", "2", "3", "4", "5", "6", "Part II", "7", "8", "9"].mapIndexed { i, title ->
             Chapter(
                 id = "c$i",
                 title = title,
@@ -179,7 +179,7 @@ class BookChaptersGroupedTest {
 
         chapterRow("Play from chapter 9: Part II").performClick()
 
-        plays shouldBe listOf(8 * SPAN_MS)
+        plays shouldBe [8 * SPAN_MS]
     }
 
     @Test
@@ -201,6 +201,6 @@ class BookChaptersGroupedTest {
         chapterRow("Play from chapter 1: Part II").assertIsDisplayed()
         // Indexed by its place in the whole list, not by its number: the row plays its own chapter (yours, here).
         chapterRow("Play from chapter 2: 7. You're here.").performClick()
-        plays shouldBe listOf(9 * SPAN_MS)
+        plays shouldBe [9 * SPAN_MS]
     }
 }

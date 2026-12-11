@@ -155,7 +155,7 @@ class NotificationEmitter(
     private suspend fun resolve(to: NotificationAudience): List<String> =
         when (to) {
             is NotificationAudience.User -> {
-                listOf(to.userId)
+                [to.userId]
             }
 
             is NotificationAudience.Users -> {

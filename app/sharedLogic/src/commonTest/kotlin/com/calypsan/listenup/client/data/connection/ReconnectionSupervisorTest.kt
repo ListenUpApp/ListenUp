@@ -205,7 +205,7 @@ class ReconnectionSupervisorTest :
             supervisor.start()
             scope.testScheduler.advanceUntilIdle()
 
-            replacedWith shouldBe listOf(activeUrl to "inst-NEW")
+            replacedWith shouldBe [activeUrl to "inst-NEW"]
             verify(exactly(0)) { syncStreamClient.reconnectNow() }
             emitted.map { it.code } shouldContain AuthError.ServerInstanceChanged().code
         }

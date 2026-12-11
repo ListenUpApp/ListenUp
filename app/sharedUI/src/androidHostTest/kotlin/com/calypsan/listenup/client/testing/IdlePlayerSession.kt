@@ -68,7 +68,7 @@ private object IdlePlayerEngine : PlayerEngine {
     override val durationMs: StateFlow<Long> = MutableStateFlow(0L)
     override val speed: StateFlow<Float> = MutableStateFlow(1.0f)
     override val boostDb: StateFlow<Float> = MutableStateFlow(0f)
-    override val chapters: StateFlow<List<Chapter>> = MutableStateFlow(emptyList())
+    override val chapters: StateFlow<List<Chapter>> = MutableStateFlow([])
     override val currentChapter: StateFlow<ChapterInfo?> = MutableStateFlow(null)
     override val timeline: StateFlow<PlaybackTimeline?> = MutableStateFlow(null)
     override val outputDeviceName: StateFlow<String?> = MutableStateFlow(null)

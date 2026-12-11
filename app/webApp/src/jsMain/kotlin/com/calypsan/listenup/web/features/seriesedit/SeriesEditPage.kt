@@ -62,7 +62,7 @@ fun SeriesEditPage(
     mergeHistory: MergeHistoryState,
     onEvent: (SeriesEditUiEvent) -> Unit,
     onMergeQuery: (String) -> Unit,
-    parentPickerRows: List<ParentPickerRow> = emptyList(),
+    parentPickerRows: List<ParentPickerRow> = [],
     addSubSeries: AddSubSeriesUiState = AddSubSeriesUiState.Closed(),
     onAddSubSeriesEvent: (AddSubSeriesEvent) -> Unit,
 ) {

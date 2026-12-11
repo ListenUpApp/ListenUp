@@ -44,27 +44,27 @@ internal const val PERSON = "person-1"
 internal fun personKey(
     provider: String = "hardcover",
     id: String = "hc-ray",
-): PersonCandidateKey = PersonCandidateKey(listOf(ExternalRef(provider, id)))
+): PersonCandidateKey = PersonCandidateKey([ExternalRef(provider, id)])
 
 internal fun personCandidate(
     key: PersonCandidateKey = personKey(),
     name: String = "Ray Porter",
-    roles: List<ContributorRole> = listOf(ContributorRole.NARRATOR),
+    roles: List<ContributorRole> = [ContributorRole.NARRATOR],
     tier: MatchTier = MatchTier.STRONG,
     isBest: Boolean = false,
     libraryCount: Int = 5,
-    reasons: List<PersonReason> = emptyList(),
-    libraryCredits: List<LibraryCredit> = listOf(LibraryCredit(ContributorRole.NARRATOR, libraryCount)),
+    reasons: List<PersonReason> = [],
+    libraryCredits: List<LibraryCredit> = [LibraryCredit(ContributorRole.NARRATOR, libraryCount)],
 ): PersonCandidate =
     PersonCandidate(
         key = key,
         name = name,
         roles = roles,
         photoUrl = "https://img/${key.refs.first().id}.jpg",
-        knownWorks = listOf("Project Hail Mary", "Bobiverse"),
+        knownWorks = ["Project Hail Mary", "Bobiverse"],
         worksCount = 120,
         libraryCount = libraryCount,
-        foundIn = listOf(HARDCOVER),
+        foundIn = [HARDCOVER],
         tier = tier,
         isBest = isBest,
         isCurrentLink = false,
@@ -75,24 +75,24 @@ internal fun personCandidate(
 /** Ray Porter: one Strong match who narrated five of your books, one Maybe — an author at Hardcover — on none. */
 internal fun personFindResult(
     candidates: List<PersonCandidate> =
-        listOf(
+        [
             personCandidate(isBest = true),
             personCandidate(
                 key = personKey(id = "hc-ray-author"),
-                roles = listOf(ContributorRole.AUTHOR),
+                roles = [ContributorRole.AUTHOR],
                 tier = MatchTier.MAYBE,
                 libraryCount = 0,
-                libraryCredits = emptyList(),
-                reasons = listOf(PersonReason.NoBooksInLibrary),
+                libraryCredits = [],
+                reasons = [PersonReason.NoBooksInLibrary],
             ),
-        ),
+        ],
     sources: List<SourceStatus> =
-        listOf(SourceStatus.Answered(AUDIBLE, 0), SourceStatus.Answered(HARDCOVER, candidates.size)),
+        [SourceStatus.Answered(AUDIBLE, 0), SourceStatus.Answered(HARDCOVER, candidates.size)],
 ): PersonFindResult =
     PersonFindResult(
-        steps = listOf(PersonSearchStep.ViaYourBooks(5), PersonSearchStep.ByName("Ray Porter")),
-        inLibrary = InLibrary(5, listOf("Project Hail Mary")),
-        coverage = listOf(RoleCoverage(AUDIBLE, true), RoleCoverage(HARDCOVER, true)),
+        steps = [PersonSearchStep.ViaYourBooks(5), PersonSearchStep.ByName("Ray Porter")],
+        inLibrary = InLibrary(5, ["Project Hail Mary"]),
+        coverage = [RoleCoverage(AUDIBLE, true), RoleCoverage(HARDCOVER, true)],
         candidates = candidates,
         sources = sources,
     )
@@ -108,12 +108,12 @@ internal fun personReview(
     key: PersonCandidateKey = personKey(),
     currentPhoto: String? = null,
     photoSetByHand: Boolean = false,
-    photoOptions: List<PhotoCandidate> = listOf(PhotoCandidate("p-hc", HARDCOVER, "https://img/hc.jpg")),
+    photoOptions: List<PhotoCandidate> = [PhotoCandidate("p-hc", HARDCOVER, "https://img/hc.jpg")],
     photoDefault: ImageChoice = ImageChoice.Candidate("p-hc"),
     biography: BiographyReview? =
         BiographyReview(
             current = null,
-            options = listOf(bioOption("b-hc", "Ray Porter is an actor and narrator.", HARDCOVER)),
+            options = [bioOption("b-hc", "Ray Porter is an actor and narrator.", HARDCOVER)],
             defaultChoice = FieldChoice.Option("b-hc"),
             state = FieldState.FILLS_GAP,
             handEdit = null,
@@ -132,10 +132,10 @@ internal fun editedBiography(): BiographyReview =
     BiographyReview(
         current = "My own words about Ray.",
         options =
-            listOf(
+            [
                 bioOption("b-au", "Audible's Ray.", AUDIBLE),
                 bioOption("b-hc", "Hardcover's Ray.", HARDCOVER),
-            ),
+            ],
         defaultChoice = FieldChoice.KeepCurrent,
         state = FieldState.USER_EDITED,
         handEdit = HandEdit(byUserId = "u-1", byName = "Simon", at = 1_000L),
@@ -145,7 +145,7 @@ internal fun personReceipt(id: String = "pr-1"): MatchReceipt =
     MatchReceipt(
         receiptId = id,
         appliedAt = 1L,
-        changes = listOf(AppliedChange.Photo(HARDCOVER), AppliedChange.Biography(HARDCOVER)),
+        changes = [AppliedChange.Photo(HARDCOVER), AppliedChange.Biography(HARDCOVER)],
         undoable = true,
     )
 
@@ -163,8 +163,8 @@ internal fun libraryBook(
                 libraryId = LibraryId("lib-1"),
                 folderId = FolderId("folder-1"),
                 title = title,
-                authors = emptyList(),
-                narrators = emptyList(),
+                authors = [],
+                narrators = [],
                 duration = 1L,
                 coverPath = "covers/$id.jpg",
                 coverHash = "h-$id",
@@ -177,12 +177,12 @@ internal fun libraryBook(
 /** [ContributorRepository] with in-memory state for the reads person matching makes. */
 internal class FakeContributorRepository : ContributorRepository {
     val contributor = MutableStateFlow<Contributor?>(contributor())
-    val roles = MutableStateFlow(listOf(RoleWithBookCount("narrator", 5), RoleWithBookCount("author", 1)))
+    val roles = MutableStateFlow([RoleWithBookCount("narrator", 5), RoleWithBookCount("author", 1)])
     val booksByRole =
         MutableStateFlow(
             mapOf(
                 "narrator" to (1..5).map { libraryBook("n-$it", "Narrated $it") },
-                "author" to listOf(libraryBook("a-1", "Written 1")),
+                "author" to [libraryBook("a-1", "Written 1")],
             ),
         )
 

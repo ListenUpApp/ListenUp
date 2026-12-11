@@ -79,7 +79,7 @@ class RpcChannelTest :
 
                 val events = RpcChannel.forTest(service).stream { it.observe() }.toList()
 
-                events shouldContainExactly listOf(RpcEvent.Data(1), RpcEvent.Data(2))
+                events shouldContainExactly [RpcEvent.Data(1), RpcEvent.Data(2)]
             }
         }
 
@@ -121,7 +121,7 @@ class RpcChannelTest :
                 val channel =
                     RpcChannel.forTestScripted(
                         mock<AuthServicePublic>(),
-                        faults = listOf(WebSocketException("expected status code 101 but was 401")),
+                        faults = [WebSocketException("expected status code 101 but was 401")],
                         policy = RpcPolicy.Public,
                     )
 

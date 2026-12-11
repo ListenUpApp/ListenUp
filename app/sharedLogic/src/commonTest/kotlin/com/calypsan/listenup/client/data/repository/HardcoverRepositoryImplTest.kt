@@ -51,13 +51,13 @@ class HardcoverRepositoryImplTest :
                 val service =
                     FakeHardcoverService(
                         subscriptions =
-                            listOf(
+                            [
                                 flowOf(
                                     RpcEvent.Data(HardcoverConnection.NotConnected()),
                                     RpcEvent.Data(HardcoverConnection.Linking(prompt)),
                                     RpcEvent.Data(HardcoverConnection.Connected("reader", since = 42L)),
                                 ),
-                            ),
+                            ],
                     )
                 val repository = HardcoverRepositoryImpl(RpcChannel.forTest(service))
 
@@ -75,14 +75,14 @@ class HardcoverRepositoryImplTest :
                 val service =
                     FakeHardcoverService(
                         subscriptions =
-                            listOf(
+                            [
                                 flowOf(
                                     RpcEvent.Data(HardcoverConnection.NotConnected()),
                                     RpcEvent.Error(TransportError.NetworkUnavailable()),
                                     RpcEvent.Complete,
                                 ),
                                 flowOf(RpcEvent.Data(HardcoverConnection.Broken(HardcoverBrokenReason.REVOKED))),
-                            ),
+                            ],
                     )
                 val repository = HardcoverRepositoryImpl(RpcChannel.forTest(service))
 
@@ -101,10 +101,10 @@ class HardcoverRepositoryImplTest :
                 val service =
                     FakeHardcoverService(
                         subscriptions =
-                            listOf(
+                            [
                                 flowOf(RpcEvent.Data(HardcoverConnection.NotConnected(HardcoverLinkFailure.EXPIRED))),
                                 flowOf(RpcEvent.Data(HardcoverConnection.NotOffered)),
-                            ),
+                            ],
                     )
                 val repository = HardcoverRepositoryImpl(RpcChannel.forTest(service))
 
@@ -196,7 +196,7 @@ class HardcoverRepositoryImplTest :
                     awaitItem() shouldBe BookId("b3")
                 }
                 service.linked shouldBe
-                    listOf(Triple(BookId("b1"), 427_578L, 9_001L), Triple(BookId("b2"), 1L, null))
+                    [Triple(BookId("b1"), 427_578L, 9_001L), Triple(BookId("b2"), 1L, null)]
             }
         }
 
@@ -228,7 +228,7 @@ class HardcoverRepositoryImplTest :
                         AppResult.Success(Unit)
                     awaitItem() shouldBe BookId("b1")
                 }
-                service.restored shouldBe listOf(BookId("b1") to HardcoverMatchMethod.ASIN)
+                service.restored shouldBe [BookId("b1") to HardcoverMatchMethod.ASIN]
                 dispatch.lastIdempotent shouldBe true
                 repository.linkedAt(BookId("b1")) shouldBe null
             }
@@ -238,17 +238,17 @@ class HardcoverRepositoryImplTest :
             runTest {
                 val service =
                     FakeHardcoverService().apply {
-                        booksNeedingMatchResult = AppResult.Success(listOf(BookId("b1")))
+                        booksNeedingMatchResult = AppResult.Success([BookId("b1")])
                         bookMatchResult = AppResult.Success(HardcoverBookMatch.NeedsMatch)
                     }
                 val dispatch = IdempotenceRecordingDispatch<HardcoverService>(service)
                 val repository = HardcoverRepositoryImpl(RpcChannel(dispatch, RpcPolicy.Authed))
 
-                repository.booksNeedingMatch() shouldBe AppResult.Success(listOf(BookId("b1")))
+                repository.booksNeedingMatch() shouldBe AppResult.Success([BookId("b1")])
                 dispatch.lastIdempotent shouldBe true
                 repository.bookMatch(BookId("b1")) shouldBe AppResult.Success(HardcoverBookMatch.NeedsMatch)
                 dispatch.lastIdempotent shouldBe true
-                repository.searchCatalog("hail mary") shouldBe AppResult.Success(emptyList())
+                repository.searchCatalog("hail mary") shouldBe AppResult.Success([])
                 dispatch.lastIdempotent shouldBe true
                 repository.syncNow() shouldBe AppResult.Success(Unit)
                 dispatch.lastIdempotent shouldBe true
@@ -266,7 +266,7 @@ class HardcoverRepositoryImplTest :
 
                 repository.setShareMode(HardcoverShareMode.FINISHED_ONLY) shouldBe AppResult.Success(Unit)
 
-                service.shareModes shouldBe listOf(HardcoverShareMode.FINISHED_ONLY)
+                service.shareModes shouldBe [HardcoverShareMode.FINISHED_ONLY]
                 dispatch.lastIdempotent shouldBe true
             }
         }
@@ -310,17 +310,17 @@ class HardcoverRepositoryImplTest :
                     repository.setBookSynced(BookId("b2"), synced = true)
                     expectNoEvents()
                 }
-                service.syncedChoices shouldBe listOf(BookId("b1") to false, BookId("b2") to true)
+                service.syncedChoices shouldBe [BookId("b1") to false, BookId("b2") to true]
             }
         }
 
         test("the kept-off books are read from the server, a safe blind retry") {
             runTest {
-                val service = FakeHardcoverService().apply { keptOffBooksResult = AppResult.Success(listOf(BookId("b1"))) }
+                val service = FakeHardcoverService().apply { keptOffBooksResult = AppResult.Success([BookId("b1")]) }
                 val dispatch = IdempotenceRecordingDispatch<HardcoverService>(service)
                 val repository = HardcoverRepositoryImpl(RpcChannel(dispatch, RpcPolicy.Authed))
 
-                repository.keptOffBooks() shouldBe AppResult.Success(listOf(BookId("b1")))
+                repository.keptOffBooks() shouldBe AppResult.Success([BookId("b1")])
                 dispatch.lastIdempotent shouldBe true
             }
         }
@@ -328,7 +328,7 @@ class HardcoverRepositoryImplTest :
 
 /** In-memory [HardcoverService]: each subscribe pops the next scripted stream; unary calls return what they were given. */
 private class FakeHardcoverService(
-    subscriptions: List<Flow<RpcEvent<HardcoverConnection>>> = emptyList(),
+    subscriptions: List<Flow<RpcEvent<HardcoverConnection>>> = [],
     private val startLinkResult: AppResult<HardcoverLinkPrompt> = AppResult.Failure(HardcoverError.NotConfigured()),
     private val disconnectResult: AppResult<Unit> = AppResult.Success(Unit),
 ) : HardcoverService {
@@ -372,10 +372,10 @@ private class FakeHardcoverService(
         return AppResult.Success(Unit)
     }
 
-    var searchResult: AppResult<List<HardcoverBookCandidate>> = AppResult.Success(emptyList())
+    var searchResult: AppResult<List<HardcoverBookCandidate>> = AppResult.Success([])
     var linkResult: AppResult<Unit> = AppResult.Success(Unit)
     var unlinkResult: AppResult<Unit> = AppResult.Success(Unit)
-    var booksNeedingMatchResult: AppResult<List<BookId>> = AppResult.Success(emptyList())
+    var booksNeedingMatchResult: AppResult<List<BookId>> = AppResult.Success([])
     var bookMatchResult: AppResult<HardcoverBookMatch> = AppResult.Success(HardcoverBookMatch.Unmatched)
     var syncNowCount = 0
         private set
@@ -417,7 +417,7 @@ private class FakeHardcoverService(
 
     val syncedChoices = mutableListOf<Pair<BookId, Boolean>>()
     var setBookSyncedResult: AppResult<Unit> = AppResult.Success(Unit)
-    var keptOffBooksResult: AppResult<List<BookId>> = AppResult.Success(emptyList())
+    var keptOffBooksResult: AppResult<List<BookId>> = AppResult.Success([])
 
     override suspend fun setBookSynced(
         bookId: BookId,

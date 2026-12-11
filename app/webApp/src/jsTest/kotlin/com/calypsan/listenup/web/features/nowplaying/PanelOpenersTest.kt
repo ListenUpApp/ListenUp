@@ -89,7 +89,7 @@ class PanelOpenersTest :
             minOf(abs(box.bottom - anchor.top), abs(box.top - anchor.bottom)) shouldBeLessThanOrEqual 8.0
         }
 
-        listOf(".tport-speed" to ".speed-dlg", ".tport-sleep" to ".sleep-dlg").forEach { [control, panelClass] ->
+        [".tport-speed" to ".speed-dlg", ".tport-sleep" to ".sleep-dlg"].forEach { [control, panelClass] ->
             test("the bar's $control opens a popover hung from it, and Escape returns focus to it") {
                 val frame = wideBar()
                 val opener = frame.find(control)

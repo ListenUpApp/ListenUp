@@ -23,7 +23,7 @@ internal class LogLevelConfig(
 
     companion object {
         /** INFO everywhere, no overrides — preserves the pre-config behaviour. */
-        val DEFAULT = LogLevelConfig(Level.INFO, emptyList())
+        val DEFAULT = LogLevelConfig(Level.INFO, [])
 
         private const val LEVEL_KEY = "LISTENUP_LOG_LEVEL"
         private const val PREFIX_KEY = "LISTENUP_LOG_LEVEL_"

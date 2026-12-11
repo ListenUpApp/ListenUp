@@ -36,7 +36,7 @@ private val logger = KotlinLogging.logger {}
  */
 class ProjectConfig : AbstractProjectConfig() {
     override val extensions: List<Extension> =
-        listOf(GlobalKoinIsolationListener, HeavyweightE2ERetryExtension)
+        [GlobalKoinIsolationListener, HeavyweightE2ERetryExtension]
     override val failOnEmptyTestSuite: Boolean = true
     override val duplicateTestNameMode: DuplicateTestNameMode = DuplicateTestNameMode.Error
 }
@@ -232,13 +232,13 @@ private object HeavyweightE2ERetryExtension :
                 .take(MAX_ERROR_CHARS)
         retriedTestsBySpec.getOrPut(specName) { ConcurrentHashMap.newKeySet() }.add(testName)
         val line =
-            listOf(
+            [
                 Instant.now().toString(),
                 specName,
                 testName,
                 "attempt=$attempt/$MAX_ATTEMPTS",
                 error,
-            ).joinToString(separator = "\t", postfix = "\n")
+            ].joinToString(separator = "\t", postfix = "\n")
         synchronized(ledgerFile) {
             ledgerFile.appendText(line)
         }
@@ -292,4 +292,4 @@ internal val RETRY_COVERED_NAMES =
         "SyncEngineLifecycleTest",
     )
 
-internal val RETRY_COVERED_SUFFIXES = listOf("E2ETest", "EndToEndTest")
+internal val RETRY_COVERED_SUFFIXES = ["E2ETest", "EndToEndTest"]

@@ -36,7 +36,7 @@ internal class HardcoverPeople(
         val name = lookup.name.trim()
         val hits =
             if (name.isEmpty()) {
-                emptyList()
+                []
             } else {
                 steps += PersonStep.NAME
                 when (val answer = read { token -> graphQl.searchPeople(token, name) }) {
@@ -55,7 +55,7 @@ internal class HardcoverPeople(
         val bookIds = lookup.books.flatMap { it.hardcoverBookIds() }.distinct()
         if (asins.isNotEmpty() || isbns.isNotEmpty() || bookIds.isNotEmpty()) steps += PersonStep.VIA_BOOKS
         val ids = (linked + hits.map { it.id }).distinct()
-        if (ids.isEmpty() && PersonStep.VIA_BOOKS !in steps) return AppResult.Success(PersonAnswer(emptyList(), steps))
+        if (ids.isEmpty() && PersonStep.VIA_BOOKS !in steps) return AppResult.Success(PersonAnswer([], steps))
         val details =
             when (
                 val answer =

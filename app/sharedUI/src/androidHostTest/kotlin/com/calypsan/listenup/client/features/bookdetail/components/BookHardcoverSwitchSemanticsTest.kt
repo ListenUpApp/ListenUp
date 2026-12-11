@@ -24,7 +24,7 @@ class BookHardcoverSwitchSemanticsTest {
 
     @Test
     fun `Sync with Hardcover is one switch, named and stateful`() {
-        val match = HardcoverMatchedBook(427_578L, "Project Hail Mary", listOf("Andy Weir"), 2021, chosenByYou = true)
+        val match = HardcoverMatchedBook(427_578L, "Project Hail Mary", ["Andy Weir"], 2021, chosenByYou = true)
         composeRule.setContent {
             MaterialTheme {
                 BookHardcoverContent(

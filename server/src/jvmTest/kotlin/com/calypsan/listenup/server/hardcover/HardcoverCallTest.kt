@@ -26,8 +26,8 @@ private fun clientAnswering(
                     status,
                     headersOf(
                         *(
-                            headers.map { [name, value] -> name to listOf(value) } +
-                                (HttpHeaders.ContentType to listOf("application/json"))
+                            headers.map { [name, value] -> name to [value] } +
+                                (HttpHeaders.ContentType to ["application/json"])
                         ).toTypedArray(),
                     ),
                 )

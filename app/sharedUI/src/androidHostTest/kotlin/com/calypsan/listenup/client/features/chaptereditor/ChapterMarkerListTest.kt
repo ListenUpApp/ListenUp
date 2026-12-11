@@ -40,11 +40,11 @@ class ChapterMarkerListTest {
     private var lateSuggestion by mutableStateOf<PartSuggestion?>(null)
 
     private val marked =
-        listOf(
+        [
             Chapter(id = "c1", title = "Credits", duration = 15_000L, startTime = 0L),
             Chapter(id = "c2", title = "Dawn", duration = 15_000L, startTime = 15_000L, partTitle = "The First Part"),
             Chapter(id = "c3", title = "Dusk", duration = 15_000L, startTime = 30_000L, bookTitle = "Omnibus One"),
-        )
+        ]
 
     private fun render(
         chapters: List<Chapter> = marked,
@@ -91,7 +91,7 @@ class ChapterMarkerListTest {
         render()
 
         val tops =
-            listOf("Credits", "The First Part", "Dawn", "Omnibus One", "Dusk").map {
+            ["Credits", "The First Part", "Dawn", "Omnibus One", "Dusk"].map {
                 text(it).assertIsDisplayed().getUnclippedBoundsInRoot().top
             }
 
@@ -105,7 +105,7 @@ class ChapterMarkerListTest {
         text("The First Part").performClick()
         text("Omnibus One").performClick()
 
-        calls shouldBe listOf("edit:c2:${ChapterMarkerTier.Part}", "edit:c3:${ChapterMarkerTier.Book}")
+        calls shouldBe ["edit:c2:${ChapterMarkerTier.Part}", "edit:c3:${ChapterMarkerTier.Book}"]
     }
 
     @Test
@@ -120,7 +120,7 @@ class ChapterMarkerListTest {
     fun `the offer names the chapters it would mark`() {
         render(
             chapters = marked.map { it.copy(partTitle = null, bookTitle = null) },
-            suggestion = PartSuggestion(listOf("Part I", "Part II", "Part III")),
+            suggestion = PartSuggestion(["Part I", "Part II", "Part III"]),
         )
 
         text("3 chapters look like parts").assertIsDisplayed()
@@ -129,12 +129,12 @@ class ChapterMarkerListTest {
 
     @Test
     fun `the offer takes its answer in place`() {
-        render(suggestion = PartSuggestion(listOf("Part I", "Part II")))
+        render(suggestion = PartSuggestion(["Part I", "Part II"]))
 
         text("Use as parts").performClick()
         text("Not now").performClick()
 
-        calls shouldBe listOf("accept", "dismiss")
+        calls shouldBe ["accept", "dismiss"]
     }
 
     @Test
@@ -143,7 +143,7 @@ class ChapterMarkerListTest {
         render(chapters = List(80) { Chapter(id = "c$it", title = "Chapter $it", duration = 500L, startTime = it * 500L) })
         composeRule.onNodeWithText("Chapter 0").assertIsDisplayed()
 
-        lateSuggestion = PartSuggestion(listOf("Part I", "Part II"))
+        lateSuggestion = PartSuggestion(["Part I", "Part II"])
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("Use as parts").assertIsDisplayed()
@@ -151,7 +151,7 @@ class ChapterMarkerListTest {
 
     @Test
     fun `no offer is drawn while searching, and none without one`() {
-        render(query = "Daw", suggestion = PartSuggestion(listOf("Part I", "Part II")))
+        render(query = "Daw", suggestion = PartSuggestion(["Part I", "Part II"]))
 
         text("Use as parts").assertDoesNotExist()
     }

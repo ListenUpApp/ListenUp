@@ -20,10 +20,10 @@ private fun entry(
     userBookId: Long = 1L,
     hcBookId: Long = HC_BOOK,
     title: String? = "11/22/63",
-    authors: List<String> = listOf("Stephen King"),
+    authors: List<String> = ["Stephen King"],
     asin: String? = null,
-    isbns: List<String> = emptyList(),
-    finished: List<HardcoverFinishedRead> = listOf(HardcoverFinishedRead(7L, "2017-03-01")),
+    isbns: List<String> = [],
+    finished: List<HardcoverFinishedRead> = [HardcoverFinishedRead(7L, "2017-03-01")],
     statusId: Int = HardcoverStatus.READ,
 ) = HardcoverShelfEntry(
     userBookId = userBookId,
@@ -75,7 +75,7 @@ class HardcoverShelfResolverTest :
             resolverTest { resolver ->
                 sql.seedTestBook("book-1")
                 HardcoverBookLinkStore(sql).recordAutomaticMatch(USER, "book-1", HardcoverMatch(HC_BOOK, null, HardcoverMatchMethod.ASIN))
-                resolver.resolve(USER, listOf(entry(finished = emptyList()))) shouldBe mapOf(1L to ShelfResolution.Linked("book-1"))
+                resolver.resolve(USER, [entry(finished = [])]) shouldBe mapOf(1L to ShelfResolution.Linked("book-1"))
             }
         }
 
@@ -85,7 +85,7 @@ class HardcoverShelfResolverTest :
                 HardcoverBookLinkStore(sql).recordAutomaticMatch(USER, "book-1", HardcoverMatch(HC_BOOK, null, HardcoverMatchMethod.ASIN))
                 sql.seedExclusion(USER, "book-1", at = 1L)
 
-                resolver.resolve(USER, listOf(entry(finished = emptyList()))) shouldBe emptyMap()
+                resolver.resolve(USER, [entry(finished = [])]) shouldBe emptyMap()
             }
         }
 
@@ -94,15 +94,15 @@ class HardcoverShelfResolverTest :
                 sql.seedTestBook("book-1", asin = "B005UR3VFO")
                 sql.seedExclusion(USER, "book-1", at = 1L)
 
-                resolver.resolve(USER, listOf(entry(asin = "B005UR3VFO"))) shouldBe emptyMap()
-                resolver.resolve(USER, listOf(entry(asin = "B005UR3VFO", statusId = HardcoverStatus.WANT_TO_READ))) shouldBe emptyMap()
+                resolver.resolve(USER, [entry(asin = "B005UR3VFO")]) shouldBe emptyMap()
+                resolver.resolve(USER, [entry(asin = "B005UR3VFO", statusId = HardcoverStatus.WANT_TO_READ)]) shouldBe emptyMap()
             }
         }
 
         test("an unlinked book matches by the logged edition's ASIN") {
             resolverTest { resolver ->
                 sql.seedTestBook("book-1", asin = "B005UR3VFO")
-                resolver.resolve(USER, listOf(entry(asin = "B005UR3VFO"))) shouldBe
+                resolver.resolve(USER, [entry(asin = "B005UR3VFO")]) shouldBe
                     mapOf(1L to ShelfResolution.Matched("book-1", HardcoverMatch(HC_BOOK, 9_001L, HardcoverMatchMethod.ASIN)))
             }
         }
@@ -111,7 +111,7 @@ class HardcoverShelfResolverTest :
             resolverTest { resolver ->
                 sql.seedTestBook("book-1")
                 driver.execute(null, "UPDATE books SET isbn = '9781451627282' WHERE id = 'book-1'", 0)
-                resolver.resolve(USER, listOf(entry(isbns = listOf("9781451627282")))) shouldBe
+                resolver.resolve(USER, [entry(isbns = ["9781451627282"])]) shouldBe
                     mapOf(1L to ShelfResolution.Matched("book-1", HardcoverMatch(HC_BOOK, 9_001L, HardcoverMatchMethod.ISBN)))
             }
         }
@@ -120,7 +120,7 @@ class HardcoverShelfResolverTest :
             resolverTest { resolver ->
                 sql.seedTestBook("book-1")
                 titleAndAuthor("book-1", "11/22/63", "Stephen King")
-                resolver.resolve(USER, listOf(entry())) shouldBe
+                resolver.resolve(USER, [entry()]) shouldBe
                     mapOf(1L to ShelfResolution.Matched("book-1", HardcoverMatch(HC_BOOK, 9_001L, HardcoverMatchMethod.SEARCH)))
             }
         }
@@ -129,8 +129,8 @@ class HardcoverShelfResolverTest :
             resolverTest { resolver ->
                 sql.seedTestBook("book-1")
                 titleAndAuthor("book-1", "Alice's Adventures in Wonderland", "Lewis Carroll")
-                val alice = entry(title = "Alice's Adventures in Wonderland", authors = listOf("John Tenniel", "Lewis Carroll"))
-                resolver.resolve(USER, listOf(alice)) shouldBe
+                val alice = entry(title = "Alice's Adventures in Wonderland", authors = ["John Tenniel", "Lewis Carroll"])
+                resolver.resolve(USER, [alice]) shouldBe
                     mapOf(1L to ShelfResolution.Matched("book-1", HardcoverMatch(HC_BOOK, 9_001L, HardcoverMatchMethod.SEARCH)))
             }
         }
@@ -139,7 +139,7 @@ class HardcoverShelfResolverTest :
             resolverTest { resolver ->
                 sql.seedTestBook("book-1")
                 titleAndAuthor("book-1", "11/22/63", "Someone Else")
-                resolver.resolve(USER, listOf(entry())).shouldBeEmpty()
+                resolver.resolve(USER, [entry()]).shouldBeEmpty()
             }
         }
 
@@ -148,7 +148,7 @@ class HardcoverShelfResolverTest :
                 sql.seedTestBook("book-1", asin = "B005UR3VFO")
                 sql.seedTestBook("book-2", asin = "B005UR3VFO")
                 titleAndAuthor("book-1", "11/22/63", "Stephen King")
-                resolver.resolve(USER, listOf(entry(asin = "B005UR3VFO"))).shouldBeEmpty()
+                resolver.resolve(USER, [entry(asin = "B005UR3VFO")]).shouldBeEmpty()
             }
         }
 
@@ -156,7 +156,7 @@ class HardcoverShelfResolverTest :
             resolverTest { resolver ->
                 sql.seedTestBook("book-1", asin = "B005UR3VFO")
                 HardcoverBookLinkStore(sql).recordAutomaticMatch(USER, "book-1", null)
-                resolver.resolve(USER, listOf(entry(asin = "B005UR3VFO"))).shouldBeEmpty()
+                resolver.resolve(USER, [entry(asin = "B005UR3VFO")]).shouldBeEmpty()
             }
         }
 
@@ -166,21 +166,21 @@ class HardcoverShelfResolverTest :
                 val links = HardcoverBookLinkStore(sql)
                 links.linkManually(USER, "book-1", HC_BOOK, 9_001L)
                 links.unlink(USER, "book-1")
-                resolver.resolve(USER, listOf(entry(asin = "B005UR3VFO"))).shouldBeEmpty()
+                resolver.resolve(USER, [entry(asin = "B005UR3VFO")]).shouldBeEmpty()
             }
         }
 
         test("a book the user can't see is never matched") {
             resolverTest(role = UserRoleColumn.MEMBER) { resolver ->
                 sql.seedTestBook("book-1", asin = "B005UR3VFO")
-                resolver.resolve(USER, listOf(entry(asin = "B005UR3VFO"))).shouldBeEmpty()
+                resolver.resolve(USER, [entry(asin = "B005UR3VFO")]).shouldBeEmpty()
             }
         }
 
         test("an unlinked entry with no finished read isn't worth matching") {
             resolverTest { resolver ->
                 sql.seedTestBook("book-1", asin = "B005UR3VFO")
-                resolver.resolve(USER, listOf(entry(asin = "B005UR3VFO", finished = emptyList()))).shouldBeEmpty()
+                resolver.resolve(USER, [entry(asin = "B005UR3VFO", finished = [])]).shouldBeEmpty()
             }
         }
 
@@ -190,10 +190,10 @@ class HardcoverShelfResolverTest :
                 val resolved =
                     resolver.resolve(
                         USER,
-                        listOf(
+                        [
                             entry(userBookId = 1L, hcBookId = 1L, asin = "B005UR3VFO"),
                             entry(userBookId = 2L, hcBookId = 2L, asin = "B005UR3VFO"),
-                        ),
+                        ],
                     )
                 resolved.keys shouldBe setOf(1L)
             }
@@ -204,7 +204,7 @@ class HardcoverShelfResolverTest :
                 sql.seedTestBook("book-1", asin = "B005UR3VFO")
                 resolver.resolve(
                     USER,
-                    listOf(entry(asin = "B005UR3VFO", finished = emptyList(), statusId = HardcoverStatus.WANT_TO_READ)),
+                    [entry(asin = "B005UR3VFO", finished = [], statusId = HardcoverStatus.WANT_TO_READ)],
                 ) shouldBe mapOf(1L to ShelfResolution.Matched("book-1", HardcoverMatch(HC_BOOK, 9_001L, HardcoverMatchMethod.ASIN)))
             }
         }
@@ -213,7 +213,7 @@ class HardcoverShelfResolverTest :
             resolverTest { resolver ->
                 sql.seedTestBook("book-1", asin = "B005UR3VFO")
                 resolver
-                    .resolve(USER, listOf(entry(asin = "B005UR3VFO", finished = emptyList(), statusId = HardcoverStatus.READING)))
+                    .resolve(USER, [entry(asin = "B005UR3VFO", finished = [], statusId = HardcoverStatus.READING)])
                     .shouldBeEmpty()
             }
         }

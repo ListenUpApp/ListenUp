@@ -104,16 +104,16 @@ internal class ScannerServiceImpl(
 private fun ScanResult.withoutLibraryContent(): ScanResult =
     copy(
         rootPath = "",
-        books = emptyList(),
-        changes = emptyList(),
-        errors = emptyList(),
-        failedPaths = emptyList(),
+        books = [],
+        changes = [],
+        errors = [],
+        failedPaths = [],
         scope = ScanScope.Full,
     )
 
 private fun ScanEvent.withoutLibraryContent(): ScanEvent =
     when (this) {
         is ScanEvent.Started -> copy(rootPath = "")
-        is ScanEvent.Progress -> copy(currentFile = null, recentBooks = emptyList())
+        is ScanEvent.Progress -> copy(currentFile = null, recentBooks = [])
         is ScanEvent.Change, is ScanEvent.Completed -> this
     }

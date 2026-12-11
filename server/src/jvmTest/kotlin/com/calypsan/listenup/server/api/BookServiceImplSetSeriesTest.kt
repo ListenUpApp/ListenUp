@@ -80,10 +80,10 @@ class BookServiceImplSetSeriesTest :
                     val result =
                         service.setBookSeries(
                             BookId("b1"),
-                            listOf(
+                            [
                                 BookSeriesInput(id = s1, name = "The Stormlight Archive", position = 1.0),
                                 BookSeriesInput(id = s2, name = "The Cosmere", position = 2.0),
-                            ),
+                            ],
                         )
 
                     result.shouldBeInstanceOf<AppResult.Success<Unit>>()
@@ -139,10 +139,10 @@ class BookServiceImplSetSeriesTest :
                     val result =
                         service.setBookSeries(
                             BookId("b1"),
-                            listOf(
+                            [
                                 BookSeriesInput(id = s1, name = "The Stormlight Archive", position = 1.0),
                                 BookSeriesInput(id = null, name = "A Brand New Saga", position = 2.0),
-                            ),
+                            ],
                         )
 
                     result.shouldBeInstanceOf<AppResult.Success<Unit>>()
@@ -194,14 +194,14 @@ class BookServiceImplSetSeriesTest :
                     repo.upsert(
                         bookFixture(id = "b1", title = "The Way of Kings").copy(
                             series =
-                                listOf(
+                                [
                                     BookSeriesPayload(id = s1.value, name = "The Stormlight Archive", sequence = 1.0),
                                     BookSeriesPayload(id = s2.value, name = "The Cosmere", sequence = null),
-                                ),
+                                ],
                         ),
                     )
 
-                    val result = service.setBookSeries(BookId("b1"), emptyList())
+                    val result = service.setBookSeries(BookId("b1"), [])
 
                     result.shouldBeInstanceOf<AppResult.Success<Unit>>()
 
@@ -249,7 +249,7 @@ class BookServiceImplSetSeriesTest :
                     val result =
                         service.setBookSeries(
                             BookId("does-not-exist"),
-                            listOf(BookSeriesInput(name = "The Stormlight Archive", position = 1.0)),
+                            [BookSeriesInput(name = "The Stormlight Archive", position = 1.0)],
                         )
 
                     val failure = result.shouldBeInstanceOf<AppResult.Failure>()
@@ -345,11 +345,11 @@ class BookServiceImplSetSeriesTest :
                     val result =
                         service.setBookSeries(
                             BookId("b1"),
-                            listOf(
+                            [
                                 BookSeriesInput(id = null, name = "Mistborn", position = 1.0),
                                 BookSeriesInput(id = null, name = "Mistborn", position = 2.0),
                                 BookSeriesInput(id = existing, name = "The Cosmere", position = 3.0),
-                            ),
+                            ],
                         )
 
                     result.shouldBeInstanceOf<AppResult.Success<Unit>>()
@@ -397,10 +397,10 @@ private fun bookFixture(
         rootRelPath = rootRelPath,
         inode = null,
         scannedAt = 1_730_000_000_000L,
-        contributors = emptyList(),
-        series = emptyList(),
+        contributors = [],
+        series = [],
         audioFiles =
-            listOf(
+            [
                 BookAudioFilePayload(
                     id = "af-$id",
                     index = 0,
@@ -410,11 +410,11 @@ private fun bookFixture(
                     duration = 3_600_000L,
                     size = 500_000_000L,
                 ),
-            ),
+            ],
         chapters =
-            listOf(
+            [
                 BookChapterPayload(id = "ch-$id", title = "Prologue", duration = 1_000_000L, startTime = 0L),
-            ),
+            ],
         revision = 0L,
         updatedAt = 0L,
         createdAt = 0L,

@@ -11,10 +11,10 @@ class AudioTagsRoundTripTest :
                 AudioTags(
                     title = "The Way of Kings",
                     subtitle = "Book One of the Stormlight Archive",
-                    authors = listOf("Brandon Sanderson"),
-                    narrators = listOf("Michael Kramer", "Kate Reading"),
-                    series = listOf(SeriesEntry("The Stormlight Archive", "1")),
-                    genres = listOf("Fantasy"),
+                    authors = ["Brandon Sanderson"],
+                    narrators = ["Michael Kramer", "Kate Reading"],
+                    series = [SeriesEntry("The Stormlight Archive", "1")],
+                    genres = ["Fantasy"],
                     description = "A long book.",
                     publisher = "Tor",
                     publishedYear = 2010,
@@ -42,14 +42,14 @@ class AudioTagsRoundTripTest :
 
         test("ChapterSource subtypes round-trip") {
             val sources: List<ChapterSource> =
-                listOf(
+                [
                     ChapterSource.Mp4Chpl,
                     ChapterSource.Mp4TextTrack,
                     ChapterSource.Id3v2Chap,
                     ChapterSource.FlacCuesheet,
                     ChapterSource.OggVorbisComment,
                     ChapterSource.None,
-                )
+                ]
             sources.forEach { source ->
                 val decoded =
                     contractJson.decodeFromString(

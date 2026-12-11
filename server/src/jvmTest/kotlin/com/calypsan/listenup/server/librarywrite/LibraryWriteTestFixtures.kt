@@ -77,5 +77,5 @@ internal fun tempJournalDir(): Path {
 internal fun testBroker(
     registry: SelfWriteRegistry = SelfWriteRegistry { 0L },
     journal: WriteJournal = WriteJournal(tempJournalDir()),
-    roots: List<Path> = listOf(Path(System.getProperty("java.io.tmpdir"))),
+    roots: List<Path> = [Path(System.getProperty("java.io.tmpdir"))],
 ): LibraryWriteBroker = LibraryWriteBroker(registry, journal, { roots })

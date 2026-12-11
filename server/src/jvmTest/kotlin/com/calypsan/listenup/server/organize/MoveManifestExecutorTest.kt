@@ -80,18 +80,18 @@ class MoveManifestExecutorTest :
                             id = "b1",
                             title = "The Way of Kings",
                             rootRelPath = "messy",
-                            contributors = listOf(authorPayload("c1", "Brandon Sanderson")),
+                            contributors = [authorPayload("c1", "Brandon Sanderson")],
                             audioFiles =
-                                listOf(
+                                [
                                     audioFilePayload("af1", "01.m4b"),
                                     audioFilePayload("af2", "02.m4b", index = 1),
-                                ),
+                                ],
                         ),
                     )
                     seedPlaybackPosition(sql, userId = "u1", bookId = "b1")
                     seedCollectionMembership(sql, collectionId = "coll1", ownerId = "u1", bookId = "b1")
                     val membershipBefore = collectionIdsForBook(driver, "b1")
-                    membershipBefore shouldBe listOf("coll1")
+                    membershipBefore shouldBe ["coll1"]
 
                     val plan = OrganizePlanBuilder(sql).build(LibraryId("test-library"), settings)
                     val entry = plan.entries.single()
@@ -140,8 +140,8 @@ class MoveManifestExecutorTest :
                             id = "b1",
                             title = "The Way of Kings",
                             rootRelPath = canonical,
-                            contributors = listOf(authorPayload("c1", "Brandon Sanderson")),
-                            audioFiles = listOf(audioFilePayload("af1", "The Way - Kings.m4b")),
+                            contributors = [authorPayload("c1", "Brandon Sanderson")],
+                            audioFiles = [audioFilePayload("af1", "The Way - Kings.m4b")],
                         ),
                     )
 
@@ -167,7 +167,7 @@ class MoveManifestExecutorTest :
                         .executeAsOne() shouldBe "The Way of Kings.m4b"
 
                     // And the sweep has converged: a re-plan finds nothing left to do.
-                    OrganizePlanBuilder(sql).build(LibraryId("test-library"), settings).entries shouldBe emptyList()
+                    OrganizePlanBuilder(sql).build(LibraryId("test-library"), settings).entries shouldBe []
                 }
             }
         }
@@ -190,13 +190,13 @@ class MoveManifestExecutorTest :
                             id = "b1",
                             title = "The Way of Kings",
                             rootRelPath = "messy",
-                            contributors = listOf(authorPayload("c1", "Brandon Sanderson")),
+                            contributors = [authorPayload("c1", "Brandon Sanderson")],
                             audioFiles =
-                                listOf(
+                                [
                                     audioFilePayload("af1", "01.m4b"),
                                     audioFilePayload("af2", "02.m4b", index = 1),
                                     audioFilePayload("af3", "03.m4b", index = 2),
-                                ),
+                                ],
                         ),
                     )
 
@@ -265,8 +265,8 @@ class MoveManifestExecutorTest :
                             id = "b1",
                             title = "The Way of Kings",
                             rootRelPath = oldBookPath,
-                            contributors = listOf(authorPayload("c1", "Brandon Sanderson")),
-                            audioFiles = listOf(audioFilePayload("af1", "01.m4b")),
+                            contributors = [authorPayload("c1", "Brandon Sanderson")],
+                            audioFiles = [audioFilePayload("af1", "01.m4b")],
                         ),
                     )
 
@@ -308,8 +308,8 @@ class MoveManifestExecutorTest :
                             id = "b1",
                             title = "The Way of Kings",
                             rootRelPath = oldBookPath,
-                            contributors = listOf(authorPayload("c1", "Brandon Sanderson")),
-                            audioFiles = listOf(audioFilePayload("af1", "01.m4b")),
+                            contributors = [authorPayload("c1", "Brandon Sanderson")],
+                            audioFiles = [audioFilePayload("af1", "01.m4b")],
                         ),
                     )
 
@@ -344,8 +344,8 @@ class MoveManifestExecutorTest :
                             id = "b1",
                             title = "The Way of Kings",
                             rootRelPath = oldBookPath,
-                            contributors = listOf(authorPayload("c1", "Brandon Sanderson")),
-                            audioFiles = listOf(audioFilePayload("af1", "01.m4b")),
+                            contributors = [authorPayload("c1", "Brandon Sanderson")],
+                            audioFiles = [audioFilePayload("af1", "01.m4b")],
                         ),
                     )
 
@@ -359,7 +359,7 @@ class MoveManifestExecutorTest :
                     executor.execute(entry) shouldBe AppResult.Success(Unit)
 
                     val newDir = libraryRoot.resolve("Brandon Sanderson/The Way of Kings")
-                    newDir.toFile().listFiles()?.map { it.name } shouldBe listOf("The Way of Kings.m4b")
+                    newDir.toFile().listFiles()?.map { it.name } shouldBe ["The Way of Kings.m4b"]
                     libraryRoot.resolve("Arthur C. Clarke").toFile().exists() shouldBe false
                     libraryRoot.toFile().exists() shouldBe true
                     sql.booksQueries
@@ -386,8 +386,8 @@ class MoveManifestExecutorTest :
                             id = "b1",
                             title = "The Way of Kings",
                             rootRelPath = "messy",
-                            contributors = listOf(authorPayload("c1", "Brandon Sanderson")),
-                            audioFiles = listOf(audioFilePayload("af1", "01.m4b")),
+                            contributors = [authorPayload("c1", "Brandon Sanderson")],
+                            audioFiles = [audioFilePayload("af1", "01.m4b")],
                         ),
                     )
 
@@ -438,12 +438,12 @@ class MoveManifestExecutorTest :
                                 id = "b1",
                                 title = "The Way of Kings",
                                 rootRelPath = "messy",
-                                contributors = listOf(authorPayload("c1", "Brandon Sanderson")),
+                                contributors = [authorPayload("c1", "Brandon Sanderson")],
                                 audioFiles =
-                                    listOf(
+                                    [
                                         audioFilePayload("af1", "01.m4b"),
                                         audioFilePayload("af2", "02.m4b", index = 1),
-                                    ),
+                                    ],
                             ),
                         )
 
@@ -462,7 +462,7 @@ class MoveManifestExecutorTest :
                         // what a normal rescan would produce, no organizer knowledge involved.
                         val libraryPath = IoPath(fixture.root.toString())
                         val metadataReader = AbsMetadataReader(contractJson)
-                        val embeddedParser = EmbeddedMetadataParser(detector = AudioFormatDetector(), parsers = emptyList())
+                        val embeddedParser = EmbeddedMetadataParser(detector = AudioFormatDetector(), parsers = [])
                         val files = Walker().walk(libraryPath)
                         val candidates = Grouper().group(files)
                         val analyzer = Analyzer(libraryPath, metadataReader, embeddedParser)

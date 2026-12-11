@@ -76,21 +76,21 @@ class CoverThemeRuleTest :
         // to it. The green board barely turned it at all (0.6°, and away from green), which no rule that turns toward
         // the cover can reach: ΔE 9.5 holds it to "a few degrees toward green", nothing further.
         test("the action lands where the boards put it: The Way of Kings within ΔE 4.5 of #D2342A") {
-            listOf(IOS_STYLE, WEB_STYLE).forEach { style ->
+            [IOS_STYLE, WEB_STYLE].forEach { style ->
                 val action = themes(WAY_OF_KINGS, style).shouldNotBeNull().light.actionArgb
                 withClue("action ${cssLike(action)}") { deltaE(action, hex("#D2342A")) shouldBeLessThanOrEqual 4.5 }
             }
         }
 
         test("the action lands where the boards put it: the green cover within ΔE 9.5 of #D63E1E") {
-            listOf(IOS_STYLE, WEB_STYLE).forEach { style ->
+            [IOS_STYLE, WEB_STYLE].forEach { style ->
                 val action = themes(GREEN, style).shouldNotBeNull().light.actionArgb
                 withClue("action ${cssLike(action)}") { deltaE(action, hex("#D63E1E")) shouldBeLessThanOrEqual 9.5 }
             }
         }
 
         test("the progress fill reads on its track at 3:1, on both platforms, in both appearances") {
-            listOf(WAY_OF_KINGS, GREEN).forEach { cover ->
+            [WAY_OF_KINGS, GREEN].forEach { cover ->
                 mapOf("iOS" to IOS_STYLE, "web" to WEB_STYLE).forEach { [platform, style] ->
                     val themes = themes(cover, style).shouldNotBeNull()
                     mapOf("light" to themes.light, "dark" to themes.dark).forEach { [appearance, theme] ->
@@ -117,10 +117,10 @@ class CoverThemeRuleTest :
         }
 
         test("every pair a reader sees clears 4.5:1, on both platforms, in both appearances") {
-            listOf(WAY_OF_KINGS, GREEN).forEach { cover ->
+            [WAY_OF_KINGS, GREEN].forEach { cover ->
                 mapOf("iOS" to IOS_STYLE, "web" to WEB_STYLE).forEach { [platform, style] ->
                     val themes = themes(cover, style).shouldNotBeNull()
-                    listOf("light" to (themes.light to style.light), "dark" to (themes.dark to style.dark))
+                    ["light" to (themes.light to style.light), "dark" to (themes.dark to style.dark)]
                         .forEach { [appearance, pair] ->
                             val [theme: CoverTheme, tokens: CoverThemeTokens] = pair
                             withClue("$platform $appearance ink on wash") {

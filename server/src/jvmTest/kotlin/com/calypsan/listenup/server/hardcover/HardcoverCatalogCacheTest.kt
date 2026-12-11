@@ -7,7 +7,7 @@ import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
 
 private fun edition(bookId: Long) =
-    FakeHardcoverLibrary.Edition(bookId * 10, bookId, "Book $bookId", listOf("Author $bookId"), releaseYear = 2000 + bookId.toInt())
+    FakeHardcoverLibrary.Edition(bookId * 10, bookId, "Book $bookId", ["Author $bookId"], releaseYear = 2000 + bookId.toInt())
 
 /** Book Detail names a linked book without asking Hardcover on every visit. */
 class HardcoverCatalogCacheTest :
@@ -19,7 +19,7 @@ class HardcoverCatalogCacheTest :
                 val cache = HardcoverCatalogCache(hardcover.client(), NoWaitRateLimiter())
                 cache.describe("hc_at_1", 7L)?.title shouldBe "Book 7"
                 cache.describe("hc_at_1", 7L)?.releaseYear shouldBe 2007
-                hardcover.operations shouldBe listOf("books_by_ids")
+                hardcover.operations shouldBe ["books_by_ids"]
             }
         }
 
@@ -27,9 +27,9 @@ class HardcoverCatalogCacheTest :
             runTest {
                 val hardcover = FakeHardcoverLibrary()
                 val cache = HardcoverCatalogCache(hardcover.client(), NoWaitRateLimiter())
-                cache.remember(listOf(HardcoverCatalogBook(7L, "Book 7", listOf("A"), null, 0, 2007, null)))
+                cache.remember([HardcoverCatalogBook(7L, "Book 7", ["A"], null, 0, 2007, null)])
                 cache.describe("hc_at_1", 7L)?.title shouldBe "Book 7"
-                hardcover.operations shouldBe emptyList()
+                hardcover.operations shouldBe []
             }
         }
 
@@ -45,7 +45,7 @@ class HardcoverCatalogCacheTest :
 
         test("past its capacity the oldest book goes first") {
             val cache = HardcoverCatalogCache(FakeHardcoverLibrary().client(), NoWaitRateLimiter(), capacity = 2)
-            cache.remember((1L..3L).map { HardcoverCatalogBook(it, "Book $it", emptyList(), null, 0, null, null) })
+            cache.remember((1L..3L).map { HardcoverCatalogBook(it, "Book $it", [], null, 0, null, null) })
             cache.cached(1L).shouldBeNull()
             cache.cached(3L)?.title shouldBe "Book 3"
         }

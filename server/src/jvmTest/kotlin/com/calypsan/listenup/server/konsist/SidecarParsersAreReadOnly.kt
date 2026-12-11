@@ -33,7 +33,7 @@ class SidecarParsersAreReadOnly :
          * itself — that rule allows a broker write, but a parser must not write at all.
          */
         val forbiddenWriteTokens =
-            listOf(
+            [
                 "SystemFileSystem.sink(",
                 "SystemFileSystem.atomicMove(",
                 "SystemFileSystem.delete(",
@@ -45,7 +45,7 @@ class SidecarParsersAreReadOnly :
                 "createTempFileIn(",
                 "LibraryWriteBroker",
                 "WriteOp.",
-            )
+            ]
 
         test("SidecarParser implementations never write to disk") {
             val implementations =

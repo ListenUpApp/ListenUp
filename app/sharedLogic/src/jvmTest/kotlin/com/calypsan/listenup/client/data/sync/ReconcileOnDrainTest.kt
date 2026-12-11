@@ -222,7 +222,7 @@ private class RecordingCatchUp(
         return AppResult.Success(ids.toSet())
     }
 
-    override suspend fun domains(): AppResult<List<String>> = AppResult.Success(emptyList())
+    override suspend fun domains(): AppResult<List<String>> = AppResult.Success([])
 }
 
 private object ReconcileTagHandler : SyncDomainHandler<Tag> {
@@ -238,7 +238,7 @@ private object ReconcileTagHandler : SyncDomainHandler<Tag> {
         isTombstone: Boolean,
     ): AppResult<Unit> = AppResult.Success(Unit)
 
-    override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = emptyList()
+    override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = []
 }
 
 /**
@@ -261,11 +261,11 @@ private object ReconcileGatedHandler :
         isTombstone: Boolean,
     ): AppResult<Unit> = AppResult.Success(Unit)
 
-    override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = emptyList()
+    override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = []
 
     override val deltaPolicy: AccessDeltaPolicy = AccessDeltaPolicy.LiveTailOnly("reconcile-on-drain test fake")
 
-    override suspend fun localLiveIds(): Set<String> = emptySet()
+    override suspend fun localLiveIds(): Set<String> = []
 
     override suspend fun pruneTo(
         accessibleIds: Set<String>,

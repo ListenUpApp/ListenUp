@@ -45,7 +45,7 @@ class RoutesTest :
                 "bookHardcover" to Routes.Book.hardcover(id),
                 "bookMatch" to Routes.Book.match(id),
                 "bookReaders" to Routes.Book.readers(id),
-                "bulkEdit" to Routes.bulkEdit(listOf("1", "2")),
+                "bulkEdit" to Routes.bulkEdit(["1", "2"]),
                 "contributor" to Routes.Contributor.detail(id),
                 "contributorEdit" to Routes.Contributor.edit(id),
                 "contributorMatch" to Routes.Contributor.match(id),

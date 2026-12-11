@@ -41,7 +41,7 @@ fun UploadPage(
     onOpenAdmin: () -> Unit,
 ) {
     Div(attrs = { classes("upl") }) {
-        Breadcrumb(trail = listOf("Admin", "Upload books"), onNavigate = { onOpenAdmin() })
+        Breadcrumb(trail = ["Admin", "Upload books"], onNavigate = { onOpenAdmin() })
         PageHeader(title = "Upload books")
 
         when (state) {

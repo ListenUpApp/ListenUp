@@ -220,13 +220,13 @@ class ForgotPasswordPanelTest :
         }
 
         test("every step keeps a way back to sign in, except the one that is already done") {
-            listOf(
+            [
                 ForgotPasswordUiState.EnterEmail,
                 ForgotPasswordUiState.AwaitingApproval("t1"),
                 ForgotPasswordUiState.EnterCode("t1"),
                 ForgotPasswordUiState.Denied,
                 ForgotPasswordUiState.Error("nope"),
-            ).forEach { state ->
+            ].forEach { state ->
                 var backs = 0
                 val host = panel(state, onBackToSignIn = { backs++ })
 

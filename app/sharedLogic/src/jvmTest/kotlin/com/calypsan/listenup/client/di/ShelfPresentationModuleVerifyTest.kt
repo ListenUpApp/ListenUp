@@ -37,7 +37,7 @@ class ShelfPresentationModuleVerifyTest :
         test("shelfPresentationModule wires up against its declared external dependencies") {
             shelfPresentationModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         LoadShelfDetailUseCase::class,
                         RemoveBookFromShelfUseCase::class,
                         ReorderShelfBooksUseCase::class,
@@ -48,7 +48,7 @@ class ShelfPresentationModuleVerifyTest :
                         UserRepository::class,
                         SyncRepository::class,
                         ErrorBus::class,
-                    ),
+                    ],
             )
         }
     })

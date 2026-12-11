@@ -110,10 +110,10 @@ class GenreRepositoryImplTest :
                 val service = mock<GenreService>()
                 val receipt = MergeReceipt(MergeReceiptId("r1"), "Scifi", 1_700_000_000_000L, null, 12)
                 val undone = MergeUndoResult("g-old", booksRestored = 12, booksSkipped = 0, restoredAtTopLevel = true)
-                everySuspend { service.listMergeReceipts(GenreId("g1")) } returns WireAppResult.Success(listOf(receipt))
+                everySuspend { service.listMergeReceipts(GenreId("g1")) } returns WireAppResult.Success([receipt])
                 everySuspend { service.undoGenreMerge(MergeReceiptId("r1")) } returns WireAppResult.Success(undone)
 
-                repo(service = service).listMergeReceipts(GenreId("g1")) shouldBe AppResult.Success(listOf(receipt))
+                repo(service = service).listMergeReceipts(GenreId("g1")) shouldBe AppResult.Success([receipt])
                 repo(service = service).undoMerge(MergeReceiptId("r1")) shouldBe AppResult.Success(undone)
             }
         }

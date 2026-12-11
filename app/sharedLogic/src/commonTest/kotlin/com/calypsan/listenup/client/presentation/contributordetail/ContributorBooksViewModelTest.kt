@@ -50,7 +50,7 @@ class ContributorBooksViewModelTest :
             val playbackPositionRepository: PlaybackPositionRepository = mock()
 
             val contributorFlow = MutableStateFlow<Contributor?>(null)
-            val booksFlow = MutableStateFlow<List<BookWithContributorRole>>(emptyList())
+            val booksFlow = MutableStateFlow<List<BookWithContributorRole>>([])
 
             fun build(): ContributorBooksViewModel =
                 ContributorBooksViewModel(
@@ -83,7 +83,7 @@ class ContributorBooksViewModelTest :
                 website = null,
                 birthDate = null,
                 deathDate = null,
-                aliases = emptyList(),
+                aliases = [],
             )
 
         fun createBook(
@@ -91,7 +91,7 @@ class ContributorBooksViewModelTest :
             title: String = "Test Book",
             duration: Long = 3_600_000L,
             coverPath: String? = null,
-            series: List<BookSeries> = emptyList(),
+            series: List<BookSeries> = [],
         ): BookListItem =
             BookListItem(
                 id = BookId(id),
@@ -100,8 +100,8 @@ class ContributorBooksViewModelTest :
                 title = title,
                 coverPath = coverPath,
                 duration = duration,
-                authors = emptyList(),
-                narrators = emptyList(),
+                authors = [],
+                narrators = [],
                 addedAt = Timestamp(1_704_067_200_000L),
                 updatedAt = Timestamp(1_704_067_200_000L),
                 series = series,
@@ -193,13 +193,13 @@ class ContributorBooksViewModelTest :
                     createBook(
                         id = "book-1",
                         title = "The Dark Tower",
-                        series = listOf(BookSeries(seriesId = "dark-tower-series", seriesName = "Dark Tower", sequence = 1.0)),
+                        series = [BookSeries(seriesId = "dark-tower-series", seriesName = "Dark Tower", sequence = 1.0)],
                     )
                 val book2 =
                     createBook(
                         id = "book-2",
                         title = "The Drawing of the Three",
-                        series = listOf(BookSeries(seriesId = "dark-tower-series", seriesName = "Dark Tower", sequence = 2.0)),
+                        series = [BookSeries(seriesId = "dark-tower-series", seriesName = "Dark Tower", sequence = 2.0)],
                     )
                 val viewModel = fixture.build()
                 backgroundScope.launch { viewModel.state.collect { } }
@@ -207,10 +207,10 @@ class ContributorBooksViewModelTest :
                 viewModel.loadBooks("contributor-1", ContributorRole.AUTHOR.apiValue)
                 fixture.contributorFlow.value = createContributor()
                 fixture.booksFlow.value =
-                    listOf(
+                    [
                         createBookWithContributorRole(book1),
                         createBookWithContributorRole(book2),
-                    )
+                    ]
                 advanceUntilIdle()
 
                 val state = viewModel.state.value as ContributorBooksUiState.Ready
@@ -228,7 +228,7 @@ class ContributorBooksViewModelTest :
                     createBook(
                         id = "book-1",
                         title = "Series Book",
-                        series = listOf(BookSeries(seriesId = "a-series", seriesName = "A Series", sequence = null)),
+                        series = [BookSeries(seriesId = "a-series", seriesName = "A Series", sequence = null)],
                     )
                 val standaloneBook = createBook(id = "book-2", title = "Standalone Book")
                 val viewModel = fixture.build()
@@ -237,10 +237,10 @@ class ContributorBooksViewModelTest :
                 viewModel.loadBooks("contributor-1", ContributorRole.AUTHOR.apiValue)
                 fixture.contributorFlow.value = createContributor()
                 fixture.booksFlow.value =
-                    listOf(
+                    [
                         createBookWithContributorRole(seriesBook),
                         createBookWithContributorRole(standaloneBook),
-                    )
+                    ]
                 advanceUntilIdle()
 
                 val state = viewModel.state.value as ContributorBooksUiState.Ready
@@ -257,19 +257,19 @@ class ContributorBooksViewModelTest :
                     createBook(
                         id = "book-1",
                         title = "Book One",
-                        series = listOf(BookSeries(seriesId = "test-series", seriesName = "Series", sequence = 2.0)),
+                        series = [BookSeries(seriesId = "test-series", seriesName = "Series", sequence = 2.0)],
                     )
                 val book2 =
                     createBook(
                         id = "book-2",
                         title = "Book Two",
-                        series = listOf(BookSeries(seriesId = "test-series", seriesName = "Series", sequence = 1.0)),
+                        series = [BookSeries(seriesId = "test-series", seriesName = "Series", sequence = 1.0)],
                     )
                 val book3 =
                     createBook(
                         id = "book-3",
                         title = "Book Three",
-                        series = listOf(BookSeries(seriesId = "test-series", seriesName = "Series", sequence = 1.5)),
+                        series = [BookSeries(seriesId = "test-series", seriesName = "Series", sequence = 1.5)],
                     )
                 val viewModel = fixture.build()
                 backgroundScope.launch { viewModel.state.collect { } }
@@ -277,11 +277,11 @@ class ContributorBooksViewModelTest :
                 viewModel.loadBooks("contributor-1", ContributorRole.AUTHOR.apiValue)
                 fixture.contributorFlow.value = createContributor()
                 fixture.booksFlow.value =
-                    listOf(
+                    [
                         createBookWithContributorRole(book1),
                         createBookWithContributorRole(book2),
                         createBookWithContributorRole(book3),
-                    )
+                    ]
                 advanceUntilIdle()
 
                 val state = viewModel.state.value as ContributorBooksUiState.Ready
@@ -304,11 +304,11 @@ class ContributorBooksViewModelTest :
                 viewModel.loadBooks("contributor-1", ContributorRole.AUTHOR.apiValue)
                 fixture.contributorFlow.value = createContributor()
                 fixture.booksFlow.value =
-                    listOf(
+                    [
                         createBookWithContributorRole(book1),
                         createBookWithContributorRole(book2),
                         createBookWithContributorRole(book3),
-                    )
+                    ]
                 advanceUntilIdle()
 
                 val state = viewModel.state.value as ContributorBooksUiState.Ready
@@ -325,13 +325,13 @@ class ContributorBooksViewModelTest :
                     createBook(
                         id = "book-1",
                         title = "Book",
-                        series = listOf(BookSeries(seriesId = "zebra-series", seriesName = "Zebra Series", sequence = null)),
+                        series = [BookSeries(seriesId = "zebra-series", seriesName = "Zebra Series", sequence = null)],
                     )
                 val book2 =
                     createBook(
                         id = "book-2",
                         title = "Book",
-                        series = listOf(BookSeries(seriesId = "alpha-series", seriesName = "Alpha Series", sequence = null)),
+                        series = [BookSeries(seriesId = "alpha-series", seriesName = "Alpha Series", sequence = null)],
                     )
                 val viewModel = fixture.build()
                 backgroundScope.launch { viewModel.state.collect { } }
@@ -339,10 +339,10 @@ class ContributorBooksViewModelTest :
                 viewModel.loadBooks("contributor-1", ContributorRole.AUTHOR.apiValue)
                 fixture.contributorFlow.value = createContributor()
                 fixture.booksFlow.value =
-                    listOf(
+                    [
                         createBookWithContributorRole(book1),
                         createBookWithContributorRole(book2),
-                    )
+                    ]
                 advanceUntilIdle()
 
                 val state = viewModel.state.value as ContributorBooksUiState.Ready
@@ -365,7 +365,7 @@ class ContributorBooksViewModelTest :
 
                 viewModel.loadBooks("contributor-1", ContributorRole.AUTHOR.apiValue)
                 fixture.contributorFlow.value = createContributor()
-                fixture.booksFlow.value = listOf(createBookWithContributorRole(book))
+                fixture.booksFlow.value = [createBookWithContributorRole(book)]
                 advanceUntilIdle()
 
                 val state = viewModel.state.value as ContributorBooksUiState.Ready
@@ -384,7 +384,7 @@ class ContributorBooksViewModelTest :
 
                 viewModel.loadBooks("contributor-1", ContributorRole.AUTHOR.apiValue)
                 fixture.contributorFlow.value = createContributor()
-                fixture.booksFlow.value = listOf(createBookWithContributorRole(book))
+                fixture.booksFlow.value = [createBookWithContributorRole(book)]
                 advanceUntilIdle()
 
                 val state = viewModel.state.value as ContributorBooksUiState.Ready
@@ -401,13 +401,13 @@ class ContributorBooksViewModelTest :
                     createBook(
                         id = "book-1",
                         title = "Series 1",
-                        series = listOf(BookSeries(seriesId = "s-series", seriesName = "S", sequence = null)),
+                        series = [BookSeries(seriesId = "s-series", seriesName = "S", sequence = null)],
                     )
                 val seriesBook2 =
                     createBook(
                         id = "book-2",
                         title = "Series 2",
-                        series = listOf(BookSeries(seriesId = "s-series", seriesName = "S", sequence = null)),
+                        series = [BookSeries(seriesId = "s-series", seriesName = "S", sequence = null)],
                     )
                 val standalone = createBook(id = "book-3", title = "Standalone")
                 val viewModel = fixture.build()
@@ -416,11 +416,11 @@ class ContributorBooksViewModelTest :
                 viewModel.loadBooks("contributor-1", ContributorRole.AUTHOR.apiValue)
                 fixture.contributorFlow.value = createContributor()
                 fixture.booksFlow.value =
-                    listOf(
+                    [
                         createBookWithContributorRole(seriesBook1),
                         createBookWithContributorRole(seriesBook2),
                         createBookWithContributorRole(standalone),
-                    )
+                    ]
                 advanceUntilIdle()
 
                 val state = viewModel.state.value as ContributorBooksUiState.Ready
@@ -437,7 +437,7 @@ class ContributorBooksViewModelTest :
 
                 viewModel.loadBooks("contributor-1", ContributorRole.AUTHOR.apiValue)
                 fixture.contributorFlow.value = createContributor()
-                fixture.booksFlow.value = listOf(createBookWithContributorRole(book))
+                fixture.booksFlow.value = [createBookWithContributorRole(book)]
                 advanceUntilIdle()
 
                 val state = viewModel.state.value as ContributorBooksUiState.Ready
@@ -451,14 +451,14 @@ class ContributorBooksViewModelTest :
                 val book =
                     createBook(
                         id = "book-1",
-                        series = listOf(BookSeries(seriesId = "test-series", seriesName = "Series", sequence = null)),
+                        series = [BookSeries(seriesId = "test-series", seriesName = "Series", sequence = null)],
                     )
                 val viewModel = fixture.build()
                 backgroundScope.launch { viewModel.state.collect { } }
 
                 viewModel.loadBooks("contributor-1", ContributorRole.AUTHOR.apiValue)
                 fixture.contributorFlow.value = createContributor()
-                fixture.booksFlow.value = listOf(createBookWithContributorRole(book))
+                fixture.booksFlow.value = [createBookWithContributorRole(book)]
                 advanceUntilIdle()
 
                 val state = viewModel.state.value as ContributorBooksUiState.Ready
@@ -477,7 +477,7 @@ class ContributorBooksViewModelTest :
 
                 viewModel.loadBooks("contributor-1", ContributorRole.AUTHOR.apiValue)
                 fixture.contributorFlow.value = createContributor()
-                fixture.booksFlow.value = listOf(createBookWithContributorRole(book))
+                fixture.booksFlow.value = [createBookWithContributorRole(book)]
                 advanceUntilIdle()
 
                 val state = viewModel.state.value as ContributorBooksUiState.Ready
@@ -495,7 +495,7 @@ class ContributorBooksViewModelTest :
 
                 viewModel.loadBooks("contributor-1", ContributorRole.AUTHOR.apiValue)
                 fixture.contributorFlow.value = createContributor()
-                fixture.booksFlow.value = emptyList()
+                fixture.booksFlow.value = []
                 advanceUntilIdle()
 
                 val state = viewModel.state.value as ContributorBooksUiState.Ready

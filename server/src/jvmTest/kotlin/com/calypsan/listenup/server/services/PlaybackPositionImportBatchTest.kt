@@ -50,7 +50,7 @@ class PlaybackPositionImportBatchTest :
 
                         // Identical pre-existing baseline in both DBs — the wins-guard needs a row that
                         // is already fresher (lastPlayedAt 5000) than an incoming import row.
-                        listOf(single, batch).forEach { repo ->
+                        [single, batch].forEach { repo ->
                             repo.recordPosition(
                                 userId = "uA",
                                 bookId = "book-stale",
@@ -65,7 +65,7 @@ class PlaybackPositionImportBatchTest :
                         // Note: the position batch writes in fixture order (it groups only for the read),
                         // so users may interleave freely without diverging revisions from the single loop.
                         val fixture =
-                            listOf(
+                            [
                                 ImportPositionWrite("uA", "book-fresh", 200L, 1_000L, false, 1.0f, null),
                                 ImportPositionWrite("uA", "book-stale", 999L, 3_000L, false, 1.0f, null),
                                 ImportPositionWrite("uA", "book-flip", 300L, 1_000L, false, 1.0f, null),
@@ -76,7 +76,7 @@ class PlaybackPositionImportBatchTest :
                                 ImportPositionWrite("uA", "book-finished", 600L, 9_000L, true, 1.0f, null),
                                 ImportPositionWrite("uA", "book-plain", 700L, 4_000L, false, 1.25f, "chap-2"),
                                 ImportPositionWrite("uB", "book-x", 800L, 7_000L, true, 1.0f, null),
-                            )
+                            ]
 
                         fixture.forEach { row ->
                             single.recordPosition(
@@ -92,7 +92,7 @@ class PlaybackPositionImportBatchTest :
                         }
                         batch.recordAllForImport(fixture)
 
-                        listOf("uA", "uB").forEach { user ->
+                        ["uA", "uB"].forEach { user ->
                             positionSnapshot(single, user) shouldBe positionSnapshot(batch, user)
                         }
                     }
@@ -113,7 +113,7 @@ private suspend fun positionSnapshot(
     repo
         .listForUser(UserId(userId), limit = 1_000)
         .map { position ->
-            listOf(
+            [
                 position.bookId,
                 position.positionMs,
                 position.lastPlayedAt,
@@ -124,5 +124,5 @@ private suspend fun positionSnapshot(
                 position.createdAt,
                 position.updatedAt,
                 position.deletedAt,
-            ).joinToString("|")
+            ].joinToString("|")
         }.sorted()

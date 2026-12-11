@@ -22,13 +22,13 @@ class ShelfTileFactsTest :
         )
 
         test("covers are the first four books with a cover hash by sortOrder, whatever order the rows arrive in") {
-            val rows = listOf(fact("e", 4), fact("c", 2), fact("a", 0), fact("d", 3, coverHash = null), fact("b", 1), fact("f", 5))
+            val rows = [fact("e", 4), fact("c", 2), fact("a", 0), fact("d", 3, coverHash = null), fact("b", 1), fact("f", 5)]
 
-            shelfTileFactsOf(rows).covers.map { it.bookId } shouldBe listOf("a", "b", "c", "e")
+            shelfTileFactsOf(rows).covers.map { it.bookId } shouldBe ["a", "b", "c", "e"]
         }
 
         test("the total counts every book present in Room, covered or not") {
-            val rows = listOf(fact("a", 0, durationMs = 1_000L), fact("b", 1, coverHash = null, durationMs = 2_500L))
+            val rows = [fact("a", 0, durationMs = 1_000L), fact("b", 1, coverHash = null, durationMs = 2_500L)]
 
             shelfTileFactsOf(rows).totalDurationMs shouldBe 3_500L
         }
@@ -36,10 +36,10 @@ class ShelfTileFactsTest :
         test("a cover row keeps its download time") {
             val row = fact("a", 0).copy(coverDownloadedAt = Timestamp(7L))
 
-            shelfTileFactsOf(listOf(row)).covers.single().coverDownloadedAt shouldBe Timestamp(7L)
+            shelfTileFactsOf([row]).covers.single().coverDownloadedAt shouldBe Timestamp(7L)
         }
 
         test("a shelf with no books present is empty") {
-            shelfTileFactsOf(emptyList()) shouldBe ShelfTileFacts.Empty
+            shelfTileFactsOf([]) shouldBe ShelfTileFacts.Empty
         }
     })

@@ -19,7 +19,7 @@ internal data class DownloadTaskTag(
     val filename: String,
 ) {
     /** `v2|bookId|audioFileId|filename`. The filename is last, so a separator inside it survives. */
-    fun encode(): String = listOf(VERSION_2, bookId, audioFileId, filename).joinToString(SEPARATOR)
+    fun encode(): String = [VERSION_2, bookId, audioFileId, filename].joinToString(SEPARATOR)
 
     companion object {
         /**

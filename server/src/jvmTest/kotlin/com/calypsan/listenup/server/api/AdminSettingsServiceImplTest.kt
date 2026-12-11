@@ -187,7 +187,7 @@ class AdminSettingsServiceImplTest :
         }
 
         // (e2) a remote URL that is not a plain http(s) URL is refused and the stored value is untouched
-        listOf("example.com", "https://exa mple.com", "https://user:pw@example.com").forEach { bad ->
+        ["example.com", "https://exa mple.com", "https://user:pw@example.com"].forEach { bad ->
             test("updateServerSettings refuses remoteUrl '$bad' and keeps the previous value") {
                 withSqlDatabase {
                     runTest {
@@ -447,14 +447,14 @@ class AdminSettingsServiceImplTest :
                     val sources = svc.getRatingSources().shouldSucceed()
 
                     sources shouldBe
-                        listOf(
+                        [
                             RatingSourceStatus(
                                 source = ExternalRatingSource.AUDIBLE,
                                 enabled = true,
                                 lastFetchedAt = null,
                                 lastError = null,
                             ),
-                        )
+                        ]
                 }
             }
         }
@@ -552,14 +552,14 @@ class AdminSettingsServiceImplTest :
                     val updated = svc.setRatingSourceEnabled(ExternalRatingSource.AUDIBLE, enabled = false).shouldSucceed()
 
                     updated shouldBe
-                        listOf(
+                        [
                             RatingSourceStatus(
                                 source = ExternalRatingSource.AUDIBLE,
                                 enabled = false,
                                 lastFetchedAt = null,
                                 lastError = null,
                             ),
-                        )
+                        ]
                     ratingsRepo.findForBook("book1").single().enabled shouldBe false
                     ratingsRepo.findForBook("book2").single().enabled shouldBe false
 
@@ -780,7 +780,7 @@ private fun singleRatingSourceRegistry(
     source: ExternalRatingSource = ExternalRatingSource.AUDIBLE,
 ): MetadataProviderRegistry =
     MetadataProviderRegistry(
-        listOf(
+        [
             object : RatingSource {
                 override val id: MetadataProviderId = MetadataProviderId.AUDIBLE
                 override val ratingSource: ExternalRatingSource = source
@@ -793,7 +793,7 @@ private fun singleRatingSourceRegistry(
                     refresh: Boolean,
                 ): AppResult<ExternalRatingMeta?> = AppResult.Success(null)
             },
-        ),
+        ],
     )
 
 /**
@@ -854,9 +854,9 @@ private fun noOpOrchestrator(): ScanOrchestrator =
                         ScanResult(
                             correlationId = "test",
                             rootPath = library.folders.firstOrNull()?.rootPath ?: "/tmp",
-                            books = emptyList(),
-                            changes = emptyList(),
-                            errors = emptyList(),
+                            books = [],
+                            changes = [],
+                            errors = [],
                             durationMs = 0,
                             filesWalked = 0,
                             filesSkipped = 0,

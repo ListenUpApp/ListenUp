@@ -50,7 +50,7 @@ class UserDetailViewModelTest :
 
         fun viewModel(
             adminRepository: AdminRepository,
-            advertised: Set<String> = setOf("canEdit", "canCurateLibrary"),
+            advertised: Set<String> = ["canEdit", "canCurateLibrary"],
         ) = UserDetailViewModel(
             userId = "user-1",
             adminRepository = adminRepository,

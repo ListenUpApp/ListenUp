@@ -54,7 +54,7 @@ sealed interface BookReadersUiState {
          * The other readers listening to this book right now, by user id: fresh presence only, so empty while the
          * server is known to be unreachable. Never includes you; [youAreLive] says that.
          */
-        val liveUserIds: Set<String> = emptySet(),
+        val liveUserIds: Set<String> = [],
         /** The rows every platform draws, in order, each reading line live per [isLive]. */
         val lines: List<ReaderLine> = flattenToLines(readers.readers, youAreLive, liveUserIds),
         /** Where everyone else is in the book, for the chapter list's avatars. */
@@ -128,7 +128,7 @@ class BookReadersViewModel(
                     if (auth is AuthState.Authenticated) {
                         activeSessions.observeActiveSessions(auth.userId.value)
                     } else {
-                        flowOf(emptyList())
+                        flowOf([])
                     }
                 }.map { sessions ->
                     sessions.filter { it.isLive && it.bookId == bookId }.map { it.userId }.toSet()

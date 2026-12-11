@@ -17,25 +17,25 @@ class AccessScopeForTest :
         test("a small change yields a scoped, de-duplicated delta") {
             val scope =
                 accessScopeFor(
-                    collectionIds = listOf("c1", "c1", "c2"),
-                    bookIds = listOf("b1", "b2"),
+                    collectionIds = ["c1", "c1", "c2"],
+                    bookIds = ["b1", "b2"],
                 )
             scope.shouldNotBeNull()
-            scope.collectionIds shouldContainExactlyInAnyOrder listOf("c1", "c2")
-            scope.bookIds shouldContainExactlyInAnyOrder listOf("b1", "b2")
+            scope.collectionIds shouldContainExactlyInAnyOrder ["c1", "c2"]
+            scope.bookIds shouldContainExactlyInAnyOrder ["b1", "b2"]
         }
 
         test("an empty change is a valid (non-null) empty scope") {
-            val scope = accessScopeFor(collectionIds = emptyList(), bookIds = emptyList())
+            val scope = accessScopeFor(collectionIds = [], bookIds = [])
             scope.shouldNotBeNull()
-            scope.collectionIds shouldBe emptyList()
-            scope.bookIds shouldBe emptyList()
+            scope.collectionIds shouldBe []
+            scope.bookIds shouldBe []
         }
 
         test("more than DELTA_MAX_BOOKS affected books degrades to coarse (null)") {
             val scope =
                 accessScopeFor(
-                    collectionIds = listOf("c1"),
+                    collectionIds = ["c1"],
                     bookIds = (1..DELTA_MAX_BOOKS + 1).map { "b$it" },
                 )
             scope shouldBe null
@@ -45,7 +45,7 @@ class AccessScopeForTest :
             val scope =
                 accessScopeFor(
                     collectionIds = (1..DELTA_MAX_BOOKS + 1).map { "c$it" },
-                    bookIds = listOf("b1"),
+                    bookIds = ["b1"],
                 )
             scope shouldBe null
         }
@@ -53,7 +53,7 @@ class AccessScopeForTest :
         test("exactly DELTA_MAX_BOOKS books is still a scoped delta") {
             val scope =
                 accessScopeFor(
-                    collectionIds = listOf("c1"),
+                    collectionIds = ["c1"],
                     bookIds = (1..DELTA_MAX_BOOKS).map { "b$it" },
                 )
             scope.shouldNotBeNull()

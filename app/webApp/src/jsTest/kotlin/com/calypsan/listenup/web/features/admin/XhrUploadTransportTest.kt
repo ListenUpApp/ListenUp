@@ -102,7 +102,7 @@ class XhrUploadTransportTest :
                 },
             ).upload("s1", "01.m4b", picked, picked.name) { sent, total -> unknown += sent to total }
 
-            unknown shouldContainExactly listOf(3L to null)
+            unknown shouldContainExactly [3L to null]
         }
 
         test("a refused file is a typed failure, mapped the way the Ktor path maps a status") {
@@ -166,7 +166,7 @@ class XhrUploadTransportTest :
 
             result.shouldBeInstanceOf<AppResult.Success<UploadSessionSummary>>()
             requests.map { it.headers["Authorization"] } shouldContainExactly
-                listOf("Bearer stale-token", "Bearer fresh-token")
+                ["Bearer stale-token", "Bearer fresh-token"]
         }
 
         test("a 401 the refresh cannot heal is the session ending, sent once") {
@@ -229,7 +229,7 @@ class XhrUploadTransportTest :
 
             healed shouldBe AppResult.Success(ARCHIVE_JSON)
             requests.take(2).map { it.headers["Authorization"] } shouldContainExactly
-                listOf("Bearer stale-token", "Bearer fresh-token")
+                ["Bearer stale-token", "Bearer fresh-token"]
             refused
                 .shouldBeInstanceOf<AppResult.Failure>()
                 .error

@@ -19,7 +19,7 @@ class BookEditUiStateRoleAccessorsTest :
                     roleSearchQueries = mapOf(ContributorRole.EDITOR to "carol"),
                     roleSearchLoading = mapOf(ContributorRole.EDITOR to true),
                     roleSearchResults =
-                        mapOf(ContributorRole.EDITOR to listOf(ContributorSearchResult(id = "e1", name = "Carol", bookCount = 2))),
+                        mapOf(ContributorRole.EDITOR to [ContributorSearchResult(id = "e1", name = "Carol", bookCount = 2)]),
                 )
 
             state.searchQueryForRole(ContributorRole.EDITOR) shouldBe "carol"
@@ -39,14 +39,14 @@ class BookEditUiStateRoleAccessorsTest :
                 )
 
             state.orderedVisibleRoles shouldBe
-                listOf(ContributorRole.AUTHOR, ContributorRole.NARRATOR, ContributorRole.EDITOR)
+                [ContributorRole.AUTHOR, ContributorRole.NARRATOR, ContributorRole.EDITOR]
         }
 
         test("availableRolesToAdd excludes the visible roles") {
             val state = BookEditForm(visibleRoles = setOf(ContributorRole.AUTHOR, ContributorRole.NARRATOR))
 
             state.availableRolesToAdd shouldBe
-                listOf(
+                [
                     ContributorRole.EDITOR,
                     ContributorRole.TRANSLATOR,
                     ContributorRole.FOREWORD,
@@ -55,6 +55,6 @@ class BookEditUiStateRoleAccessorsTest :
                     ContributorRole.PRODUCER,
                     ContributorRole.ADAPTER,
                     ContributorRole.ILLUSTRATOR,
-                )
+                ]
         }
     })

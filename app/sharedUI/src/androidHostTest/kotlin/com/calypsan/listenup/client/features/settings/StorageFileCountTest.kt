@@ -45,7 +45,7 @@ class StorageFileCountTest {
                             totalStorageUsed = 18_000_000L,
                             availableStorage = 8_000_000_000L,
                             downloadedBooks =
-                                listOf(
+                                [
                                     DownloadedBookSummary(
                                         bookId = "b1",
                                         title = "The Art of War",
@@ -55,7 +55,7 @@ class StorageFileCountTest {
                                         // A local path takes the cover's synchronous path; a null one resolves through Koin, absent here.
                                         coverPath = "/tmp/cover-b1.webp",
                                     ),
-                                ),
+                                ],
                         ),
                     onDeleteBook = {},
                 )

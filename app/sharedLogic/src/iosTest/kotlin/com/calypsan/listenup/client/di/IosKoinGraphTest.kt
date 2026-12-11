@@ -39,7 +39,7 @@ class IosKoinGraphTest :
                             // Koin wraps the missing definition; the innermost cause names it.
                             ?.let { failure -> "$name: ${generateSequence(failure) { it.cause }.last().message}" }
                     }
-                unresolved shouldBe emptyList()
+                unresolved shouldBe []
             } finally {
                 stopIosGraph()
             }
@@ -85,7 +85,7 @@ private const val ID = "00000000-0000-0000-0000-000000000001"
 /** Each `KoinHelper` ViewModel accessor, called exactly as Swift calls it. */
 private val swiftViewModelAccessors: List<Pair<String, () -> ViewModel>> =
     with(KoinHelper) {
-        listOf(
+        [
             "ServerConnect" to ::getServerConnectViewModel,
             "Login" to ::getLoginViewModel,
             "Register" to ::getRegisterViewModel,
@@ -134,7 +134,7 @@ private val swiftViewModelAccessors: List<Pair<String, () -> ViewModel>> =
             "UserPermissions" to { getUserPermissionsViewModel(userId = ID) },
             "BookDetail" to ::getBookDetailViewModel,
             "BookMultiSelect" to ::getBookMultiSelectViewModel,
-            "BulkEdit" to { getBulkEditViewModel(bookIds = listOf(ID)) },
+            "BulkEdit" to { getBulkEditViewModel(bookIds = [ID]) },
             "BookReaders" to { getBookReadersViewModel(bookId = ID) },
             "BookRatings" to { getBookRatingsViewModel(bookId = ID) },
             "HardcoverMatch" to { getHardcoverMatchViewModel(bookId = ID) },
@@ -158,5 +158,5 @@ private val swiftViewModelAccessors: List<Pair<String, () -> ViewModel>> =
             "PersonMatch" to { getPersonMatchViewModel(contributorId = ID) },
             "MatchReceipt" to { getMatchReceiptViewModel(subjectId = ID) },
             "Player" to ::getPlayerViewModel,
-        )
+        ]
     }

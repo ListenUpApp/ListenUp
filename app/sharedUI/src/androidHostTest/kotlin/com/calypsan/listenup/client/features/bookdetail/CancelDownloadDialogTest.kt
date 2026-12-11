@@ -46,6 +46,6 @@ class CancelDownloadDialogTest {
 
         composeRule.onNodeWithText("Keep downloading").performClick()
         composeRule.onNodeWithText("Cancel download").performClick()
-        taps shouldBe listOf("keep", "cancel")
+        taps shouldBe ["keep", "cancel"]
     }
 }

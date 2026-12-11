@@ -129,11 +129,11 @@ private fun analyzedFor(
             CandidateBook(
                 rootRelPath = rootRelPath,
                 isFile = false,
-                files = listOf(file),
+                files = [file],
             ),
         title = rootRelPath.substringAfterLast('/'),
-        authors = listOf(author),
-        series = seriesName?.let { listOf(SeriesEntry(name = it, sequence = "1")) }.orEmpty(),
-        tracks = listOf(TrackEntry(file = file)),
+        authors = [author],
+        series = seriesName?.let { [SeriesEntry(name = it, sequence = "1")] }.orEmpty(),
+        tracks = [TrackEntry(file = file)],
     )
 }

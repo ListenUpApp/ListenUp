@@ -63,26 +63,26 @@ private const val MOCK_BOOK_ID = "the-way-of-kings"
 private const val MOCK_TITLE = "The Way of Kings"
 
 private val mockAuthors =
-    listOf(PlayerContributor(id = "auth-sanderson", name = "Brandon Sanderson", bookCount = 14))
+    [PlayerContributor(id = "auth-sanderson", name = "Brandon Sanderson", bookCount = 14)]
 
 // Four narrators so the fold line ("{lead}, N other narrators") renders in both layouts.
 private val mockNarrators =
-    listOf(
+    [
         PlayerContributor(id = "narr-kramer", name = "Michael Kramer", bookCount = 120),
         PlayerContributor(id = "narr-reading", name = "Kate Reading", bookCount = 98),
         PlayerContributor(id = "narr-vance", name = "Simon Vance", bookCount = 64),
         PlayerContributor(id = "narr-maarleveld", name = "Saskia Maarleveld", bookCount = 41),
-    )
+    ]
 
 private val mockChapterTitles =
-    listOf(
+    [
         "Prologue: To Kill" to 1_122_000L,
         "Honor Is Dead" to 2_469_000L,
         "The Shattered Plains" to 3_331_000L,
         "The Glory of Ignorance" to 2_238_000L,
         "Bridge Four" to 3_775_000L,
         "Assassin's Mark" to 1_980_000L,
-    )
+    ]
 
 // Six chapters for the phone states; the wide previews play deep in the 75-chapter book (mockLongBookChapters).
 private fun mockChapterRows(current: Int): List<PlayerChapterRow> {
@@ -139,7 +139,7 @@ private val mockActiveState =
                 narrators = mockNarrators,
                 coverPath = null,
                 coverHash = null,
-                series = listOf(PlayerSeriesRef("ser-stormlight", "The Stormlight Archive", "1")),
+                series = [PlayerSeriesRef("ser-stormlight", "The Stormlight Archive", "1")],
                 durationMs = 46_800_000L,
                 firstPdfDocId = null,
             ),
@@ -211,7 +211,7 @@ private val mockFinished =
     )
 
 private val compactCases: List<Pair<String, PlayerUiState.Loaded>> =
-    listOf(
+    [
         "Compact — playing, 4 narrators (fold shows)" to mockActiveState,
         "Compact — paused, sleep armed" to
             mockActiveState.copy(
@@ -263,7 +263,7 @@ private val compactCases: List<Pair<String, PlayerUiState.Loaded>> =
                 chapter = mockChapter(0).copy(title = "", isGenericTitle = true, isWholeBook = true),
             ),
         "Compact — casting" to mockActiveState.copy(source = AudioSource.Casting("Living Room")),
-    )
+    ]
 
 // ── Gallery ─────────────────────────────────────────────────────────────────────
 
@@ -348,11 +348,11 @@ private fun CompactCase(
 
 /** The wide previews' window sizes: three columns, an upright tablet's column and panel, and no panel. */
 private val wideWindows =
-    listOf(
+    [
         "1280×800 — three columns" to (1280.dp to 800.dp),
         "900×1200 — the player column beside the panel" to (900.dp to 1200.dp),
         "1000×700 — cover and controls, Chapters as a sheet" to (1000.dp to 700.dp),
-    )
+    ]
 
 /** The 75-chapter book, playing chapter 38, "Bridge Four", so the panel opens centred deep in its list. */
 private val mockWideState =
@@ -372,7 +372,7 @@ private val mockWideState =
 @Composable
 private fun WideSection() {
     wideWindows.forEach { [label, size] ->
-        listOf(false, true).forEach { dark ->
+        [false, true].forEach { dark ->
             WideCase(
                 label = "Wide $label — playing, ${if (dark) "dark" else "light"} →",
                 state = mockWideState,
@@ -398,7 +398,7 @@ private fun WideSection() {
         state =
             mockActiveState.copy(
                 chapter = mockChapter(0).copy(title = "", isGenericTitle = true, isWholeBook = true),
-                chapters = emptyList(),
+                chapters = [],
             ),
         size = threeColumns,
         dark = true,
@@ -541,7 +541,7 @@ private fun PanelsSection() {
         modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        listOf(false, true).forEach { darkChip ->
+        [false, true].forEach { darkChip ->
             ListenUpTheme(darkTheme = darkChip, dynamicColor = false) {
                 Surface(color = MaterialTheme.colorScheme.surface) {
                     CastConnectedButton(

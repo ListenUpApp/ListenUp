@@ -119,7 +119,7 @@ internal fun MoveDialog(
             label = "New parent",
             value = target,
             options =
-                listOf(SelectOption(TOP_LEVEL, "Top level")) +
+                [SelectOption(TOP_LEVEL, "Top level")] +
                     genreMoveCandidates(all, genre).map { SelectOption(it.id, it.pathLabel()) },
             onSelect = { target = it.orEmpty() },
             id = "cat-move-target",

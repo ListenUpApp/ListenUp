@@ -46,7 +46,7 @@ class CollectionDaoTest :
                 collectionDao.upsert(collection("c1", "Alpha"))
                 collectionDao.upsert(collection("c2", "Beta", deletedAt = 999L))
                 collectionDao.observeAllWithBookCount().test {
-                    awaitItem().map { it.collection.id } shouldContainExactly listOf("c1")
+                    awaitItem().map { it.collection.id } shouldContainExactly ["c1"]
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -56,7 +56,7 @@ class CollectionDaoTest :
             runTest {
                 collectionDao.upsert(collection("c1", "Alpha"))
                 collectionDao.observeAllWithBookCount().test {
-                    awaitItem().map { it.collection.id } shouldContainExactly listOf("c1")
+                    awaitItem().map { it.collection.id } shouldContainExactly ["c1"]
                     collectionDao.softDelete("c1", deletedAt = 500L, revision = 2L)
                     awaitItem().shouldBeEmpty()
                     cancelAndIgnoreRemainingEvents()
@@ -101,9 +101,9 @@ class CollectionDaoTest :
                 collectionDao.upsert(collection("c3", "Gamma"))
                 collectionDao.liveIds().toSet() shouldBe setOf("c1", "c2", "c3")
 
-                collectionDao.tombstoneByIds(listOf("c1", "c2"), now = 777L)
+                collectionDao.tombstoneByIds(["c1", "c2"], now = 777L)
 
-                collectionDao.liveIds() shouldBe listOf("c3")
+                collectionDao.liveIds() shouldBe ["c3"]
                 collectionDao.getById("c1") shouldBe null
                 collectionDao.getById("c2") shouldBe null
                 collectionDao.getById("c3") shouldNotBe null
@@ -117,9 +117,9 @@ class CollectionDaoTest :
                 bookDao.upsert(member("c1", "b3"))
                 bookDao.liveSyncIds().toSet() shouldBe setOf("c1:b1", "c1:b2", "c1:b3")
 
-                bookDao.tombstoneByIds(listOf("c1:b1", "c1:b2"), now = 777L)
+                bookDao.tombstoneByIds(["c1:b1", "c1:b2"], now = 777L)
 
-                bookDao.liveSyncIds() shouldBe listOf("c1:b3")
+                bookDao.liveSyncIds() shouldBe ["c1:b3"]
                 bookDao.findByKey("c1", "b1")!!.deletedAt shouldNotBe null
                 bookDao.findByKey("c1", "b2")!!.deletedAt shouldNotBe null
                 bookDao.findByKey("c1", "b3")!!.deletedAt shouldBe null
@@ -150,7 +150,7 @@ class CollectionDaoTest :
                 bookDao.tombstone(collectionId = "c1", bookId = "b1", deletedAt = 1L, revision = 1L)
 
                 // c1's row is tombstoned; c2 is in scope; c3 is never named — neither survives the filter.
-                bookDao.liveSyncIdsForCollections(listOf("c1", "c2")).toSet() shouldBe setOf("opaque-2")
+                bookDao.liveSyncIdsForCollections(["c1", "c2"]).toSet() shouldBe setOf("opaque-2")
             }
         }
 
@@ -173,9 +173,9 @@ class CollectionDaoTest :
                 shareDao.upsert(share("s3", "c1", "u3"))
                 shareDao.liveIds().toSet() shouldBe setOf("s1", "s2", "s3")
 
-                shareDao.tombstoneByIds(listOf("s1", "s2"), now = 777L)
+                shareDao.tombstoneByIds(["s1", "s2"], now = 777L)
 
-                shareDao.liveIds() shouldBe listOf("s3")
+                shareDao.liveIds() shouldBe ["s3"]
                 shareDao.getById("s1") shouldBe null
                 shareDao.getById("s2") shouldBe null
                 shareDao.getById("s3") shouldNotBe null
@@ -187,7 +187,7 @@ class CollectionDaoTest :
                 collectionDao.upsert(collection("c1", "Alpha"))
                 collectionDao.upsert(collection("c2", "Beta"))
 
-                collectionDao.tombstoneByIds(emptyList(), now = 777L)
+                collectionDao.tombstoneByIds([], now = 777L)
 
                 collectionDao.liveIds().toSet() shouldBe setOf("c1", "c2")
             }
@@ -206,7 +206,7 @@ class CollectionDaoTest :
             runTest {
                 bookDao.upsert(member("c1", "b1"))
                 bookDao.observeBookIds("c1").test {
-                    awaitItem() shouldContainExactly listOf("b1")
+                    awaitItem() shouldContainExactly ["b1"]
                     bookDao.tombstone("c1", "b1", deletedAt = 50L, revision = 2L)
                     awaitItem().shouldBeEmpty()
                     cancelAndIgnoreRemainingEvents()
@@ -221,7 +221,7 @@ class CollectionDaoTest :
                 shareDao.upsert(share("s1", "c1", "u1"))
                 shareDao.upsert(share("s2", "c1", "u2", deletedAt = 5L))
                 shareDao.observeForCollection("c1").test {
-                    awaitItem().map { it.id } shouldContainExactly listOf("s1")
+                    awaitItem().map { it.id } shouldContainExactly ["s1"]
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -231,7 +231,7 @@ class CollectionDaoTest :
             runTest {
                 shareDao.upsert(share("s1", "c1", "u1"))
                 shareDao.observeForCollection("c1").test {
-                    awaitItem().map { it.id } shouldContainExactly listOf("s1")
+                    awaitItem().map { it.id } shouldContainExactly ["s1"]
                     shareDao.softDelete("s1", deletedAt = 9L, revision = 2L)
                     awaitItem().shouldBeEmpty()
                     cancelAndIgnoreRemainingEvents()

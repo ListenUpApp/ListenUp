@@ -70,7 +70,7 @@ class SomethingNewSectionTest {
 
     @Test
     fun theHeadingIsOneWordingWithItsSubtitle() {
-        show(listOf(pick("p1", "Mistborn", "Mistborn", "1")))
+        show([pick("p1", "Mistborn", "Mistborn", "1")])
         composeRule.onNode(hasText("Something new") and isHeading()).assertExists()
         composeRule.onNodeWithText("Books you haven't started, first in their series").assertExists()
     }
@@ -78,10 +78,10 @@ class SomethingNewSectionTest {
     @Test
     fun aPickSaysWhichBookOfItsSeriesAndItsLength() {
         show(
-            listOf(
+            [
                 pick("p1", "Mistborn", "Mistborn", "1", durationMs = 88_740_000),
                 pick("p2", "Klara and the Sun", null, null, durationMs = 36_960_000),
-            ),
+            ],
         )
         composeRule.onNodeWithText("Book 1 of Mistborn", useUnmergedTree = true).assertExists()
         composeRule.onAllNodesWithText("24h 39m", useUnmergedTree = true).onFirst().assertExists()
@@ -89,7 +89,7 @@ class SomethingNewSectionTest {
 
     @Test
     fun aBookOutsideASeriesShowsOnlyItsLength() {
-        show(listOf(pick("p2", "Klara and the Sun", null, null, durationMs = 36_960_000)))
+        show([pick("p2", "Klara and the Sun", null, null, durationMs = 36_960_000)])
         composeRule.onNodeWithText("10h 16m", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithText("Standalone", useUnmergedTree = true).assertDoesNotExist()
     }
@@ -111,7 +111,7 @@ class SomethingNewSectionTest {
     @Test
     fun shuffleIsNamedForWhatItDoesAndAsksOnce() {
         var shuffles = 0
-        show(listOf(pick("p1", "Mistborn", "Mistborn", "1")), onShuffle = { shuffles++ })
+        show([pick("p1", "Mistborn", "Mistborn", "1")], onShuffle = { shuffles++ })
         composeRule
             .onNodeWithContentDescription("Shuffle: draw ten different books")
             .assertHasClickAction()
@@ -121,7 +121,7 @@ class SomethingNewSectionTest {
 
     @Test
     fun shuffleIsAtLeastFortyEightDp() {
-        show(listOf(pick("p1", "Mistborn", "Mistborn", "1")))
+        show([pick("p1", "Mistborn", "Mistborn", "1")])
         composeRule
             .onNodeWithContentDescription("Shuffle: draw ten different books")
             .assertTouchHeightIsEqualTo(48.dp)

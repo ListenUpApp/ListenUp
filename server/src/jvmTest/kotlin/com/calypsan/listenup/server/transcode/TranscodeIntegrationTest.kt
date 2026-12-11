@@ -131,7 +131,7 @@ private suspend fun assertEverySegmentAsDeclared(
     withClue("the fixture must end in a sub-second segment for this test to mean anything") {
         plan.segmentDurations.last() shouldBeLessThan 1.0
     }
-    for (fromSegment in listOf(0, last - 1)) {
+    for (fromSegment in [0, last - 1]) {
         val spawners = mutableListOf<ProcessTranscodeSpawner>()
         withEngine(targetSeconds = SHORT_TAIL_TARGET_SECONDS, decoderPath = decoderPath, onSpawn = spawners::add) { engine, cache ->
             engine.ensureRunning(session, fromSegment) shouldBe SessionAdmission.Admitted

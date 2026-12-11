@@ -25,7 +25,7 @@ private val payload =
         detail = "Primus",
         subjectEntityId = "c1",
         objectEntityId = "g1",
-        mentionIds = listOf("c1", "g1"),
+        mentionIds = ["c1", "g1"],
         createdBy = "u1",
         updatedBy = "u2",
         revision = 7L,
@@ -47,7 +47,7 @@ class WorldEventSyncPayloadContractTest :
         test("a batch of both op variants round-trips polymorphically") {
             val batch =
                 EventsBatch(
-                    listOf(
+                    [
                         WorldEventOp.Upsert(
                             WorldEventUpsert(
                                 id = WorldEventId("w1"),
@@ -60,7 +60,7 @@ class WorldEventSyncPayloadContractTest :
                             ),
                         ),
                         WorldEventOp.Delete(WorldEventId("w2")),
-                    ),
+                    ],
                 )
             contractJson.decodeFromString<EventsBatch>(contractJson.encodeToString(batch)) shouldBe batch
         }

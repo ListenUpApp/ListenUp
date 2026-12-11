@@ -36,7 +36,7 @@ class ContributorModuleVerifyTest :
         test("contributorModule wires up against its declared external dependencies") {
             contributorModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         ContributorDao::class,
                         BookDao::class,
                         SearchDao::class,
@@ -47,7 +47,7 @@ class ContributorModuleVerifyTest :
                         ApiClientFactory::class,
                         ServerConfig::class,
                         PendingImageUploadDao::class,
-                    ) + RPC_CHANNEL_INLINE_ARGUMENTS,
+                    ] + RPC_CHANNEL_INLINE_ARGUMENTS,
             )
         }
     })

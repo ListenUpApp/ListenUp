@@ -40,7 +40,7 @@ class ChapterEditorDialogsEnterTest :
 
             typeAndPressEnter(host, "The Gunslinger")
 
-            renamed shouldBe listOf("The Gunslinger")
+            renamed shouldBe ["The Gunslinger"]
         }
 
         test("Enter on a blank chapter title renames nothing") {
@@ -50,7 +50,7 @@ class ChapterEditorDialogsEnterTest :
 
             typeAndPressEnter(host, "   ")
 
-            renamed shouldBe emptyList()
+            renamed shouldBe []
         }
 
         test("Enter names a new marker, once") {
@@ -68,7 +68,7 @@ class ChapterEditorDialogsEnterTest :
 
             typeAndPressEnter(host, " Part One ")
 
-            named shouldBe listOf("Part One")
+            named shouldBe ["Part One"]
         }
 
         test("Enter sets a typed start time, and not one that is not a time") {
@@ -76,9 +76,9 @@ class ChapterEditorDialogsEnterTest :
             val host = mounts.mount { ChapterTimeDialog(initialMs = 0L, onConfirm = { set += it }, onDismiss = {}) }
 
             typeAndPressEnter(host, "nonsense")
-            set shouldBe emptyList()
+            set shouldBe []
 
             typeAndPressEnter(host, "1:00")
-            set shouldBe listOf(60_000L)
+            set shouldBe [60_000L]
         }
     })

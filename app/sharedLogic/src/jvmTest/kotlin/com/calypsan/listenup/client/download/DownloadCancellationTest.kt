@@ -72,7 +72,7 @@ class DownloadCancellationTest :
                 try {
                     val repo =
                         object : FakeDownloadRepository(
-                            initial = listOf(entity("file-1", state = DownloadState.DOWNLOADING)),
+                            initial = [entity("file-1", state = DownloadState.DOWNLOADING)],
                         ) {
                             override suspend fun markPaused(
                                 audioFileId: String,
@@ -114,7 +114,7 @@ class DownloadCancellationTest :
             runTest {
                 val tmpRoot = tempDir()
                 try {
-                    val repo = FakeDownloadRepository(initial = listOf(entity("file-1", state = DownloadState.DOWNLOADING)))
+                    val repo = FakeDownloadRepository(initial = [entity("file-1", state = DownloadState.DOWNLOADING)])
                     val fileManager = fileManagerFor(tmpRoot)
                     val tempPath = fileManager.getAudioFilePath("book-1", "file-1", "file-1.mp3", isTemp = true)
                     SystemFileSystem.sink(tempPath).buffered().use { sink -> sink.write(ByteArray(128) { 0x41 }) }

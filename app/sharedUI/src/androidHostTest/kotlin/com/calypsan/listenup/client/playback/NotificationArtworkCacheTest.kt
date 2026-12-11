@@ -40,12 +40,12 @@ class NotificationArtworkCacheTest {
             val artwork = artwork(this, bitmap, decodes)
 
             artwork.load(cover) { decoded += it }.shouldBeNull()
-            decodes shouldBe emptyList()
+            decodes shouldBe []
 
             testScheduler.advanceUntilIdle()
 
-            decodes shouldBe listOf(cover)
-            decoded shouldBe listOf(cover)
+            decodes shouldBe [cover]
+            decoded shouldBe [cover]
         }
 
     @Test
@@ -61,8 +61,8 @@ class NotificationArtworkCacheTest {
             artwork.load(cover) { decoded += it } shouldBe bitmap
 
             testScheduler.advanceUntilIdle()
-            decodes shouldBe listOf(cover)
-            decoded shouldBe emptyList()
+            decodes shouldBe [cover]
+            decoded shouldBe []
         }
 
     @Test
@@ -75,7 +75,7 @@ class NotificationArtworkCacheTest {
             val _ = artwork.load(cover) { }
             testScheduler.advanceUntilIdle()
 
-            decodes shouldBe listOf(cover)
+            decodes shouldBe [cover]
         }
 
     @Test
@@ -87,6 +87,6 @@ class NotificationArtworkCacheTest {
             artwork.load(cover) { decoded += it }.shouldBeNull()
             testScheduler.advanceUntilIdle()
 
-            decoded shouldBe emptyList()
+            decoded shouldBe []
         }
 }

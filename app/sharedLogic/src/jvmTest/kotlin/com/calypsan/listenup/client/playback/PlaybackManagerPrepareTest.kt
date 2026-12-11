@@ -82,11 +82,11 @@ class PlaybackManagerPrepareTest :
                 ),
             )
             db.audioFileDao().upsertAll(
-                listOf(
+                [
                     audioFile(index = 0, id = "af-0"),
                     audioFile(index = 1, id = "af-1"),
                     audioFile(index = 2, id = "af-2"),
-                ),
+                ],
             )
         }
 

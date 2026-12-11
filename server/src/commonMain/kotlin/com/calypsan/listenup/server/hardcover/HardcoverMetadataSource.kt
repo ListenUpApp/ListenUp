@@ -152,7 +152,7 @@ class HardcoverMetadataSource(
         locale: MetadataLocale,
     ): AppResult<List<CoverMeta>> =
         details(book).map { found ->
-            found?.imageUrl?.let { listOf(CoverMeta(url = it, sourceKey = found.hcBookId.toString())) }.orEmpty()
+            found?.imageUrl?.let { [CoverMeta(url = it, sourceKey = found.hcBookId.toString())] }.orEmpty()
         }
 
     override suspend fun getMoods(
@@ -167,7 +167,7 @@ class HardcoverMetadataSource(
         name: String,
         locale: MetadataLocale,
     ): AppResult<List<ContributorHitMeta>> {
-        if (name.isBlank() || !canRun()) return AppResult.Success(emptyList())
+        if (name.isBlank() || !canRun()) return AppResult.Success([])
         val answer =
             catalogToken.read { token ->
                 rateLimiter.await()
@@ -175,7 +175,7 @@ class HardcoverMetadataSource(
             }
         return when (answer) {
             null -> {
-                AppResult.Success(emptyList())
+                AppResult.Success([])
             }
 
             is HardcoverCall.Ok -> {
@@ -360,7 +360,7 @@ class HardcoverMetadataSource(
  * tenth of the top mood's, most voted first, at most [MAX_MOODS], each capitalised ("adventurous" → "Adventurous").
  */
 internal fun wellSupportedMoods(moods: List<HardcoverTag>): List<String> {
-    val top = moods.maxOfOrNull { it.count } ?: return emptyList()
+    val top = moods.maxOfOrNull { it.count } ?: return []
     return moods
         .asSequence()
         .filter { it.count >= MIN_MOOD_VOTES && it.count * TOP_MOOD_SHARE_DIVISOR >= top }

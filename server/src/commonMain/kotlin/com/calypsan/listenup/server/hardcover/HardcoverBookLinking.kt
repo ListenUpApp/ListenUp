@@ -67,7 +67,7 @@ class HardcoverBookLinking(
             }
         val session = SearchSession(userId, token)
         val hits = session.call { graphQl.searchBooks(it, trimmed) }.valueOr { return it.toFailure("searchBooks") }
-        if (hits.isEmpty()) return AppResult.Success(emptyList())
+        if (hits.isEmpty()) return AppResult.Success([])
         val books =
             session
                 .call { graphQl.booksByIds(it, hits.map { hit -> hit.bookId }) }

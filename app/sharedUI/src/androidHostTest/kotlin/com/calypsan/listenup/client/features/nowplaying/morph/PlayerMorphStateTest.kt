@@ -86,7 +86,7 @@ class PlayerMorphStateTest {
         morph.release(MorphEnd.NowPlaying, velocity = 0f)
         composeRule.mainClock.advanceTimeBy(1_500)
         morph.progress shouldBe 1f
-        destinations shouldBe listOf(false, true)
+        destinations shouldBe [false, true]
         recording.cancel()
     }
 

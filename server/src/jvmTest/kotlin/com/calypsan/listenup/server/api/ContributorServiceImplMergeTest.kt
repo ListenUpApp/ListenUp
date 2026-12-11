@@ -162,7 +162,7 @@ class ContributorServiceImplMergeTest :
                     // Junction relink: source has no rows; target has every book.
                     readBookIdsForContributor(db, sourceId.value).shouldBeEmpty()
                     readBookIdsForContributor(db, targetId.value) shouldContainExactlyInAnyOrder
-                        listOf("b1", "b2", "b3")
+                        ["b1", "b2", "b3"]
 
                     // creditedAs preservation: b1/b2 captured source name; b3 kept its override.
                     creditedAsFor(db, "b1", targetId.value) shouldBe "Richard Bachman"
@@ -201,7 +201,7 @@ class ContributorServiceImplMergeTest :
                     // Pre-seed target with a lowercased alias that should collide with source.name
                     val targetPayload = contributorRepo.findById(targetId.value)!!
                     contributorRepo
-                        .upsert(targetPayload.copy(aliases = listOf("richard bachman")))
+                        .upsert(targetPayload.copy(aliases = ["richard bachman"]))
                         .shouldBeInstanceOf<AppResult.Success<Unit>>()
 
                     val result = service.mergeContributors(sourceId, targetId)
@@ -230,7 +230,7 @@ class ContributorServiceImplMergeTest :
                     val sourcePayload = contributorRepo.findById(sourceId.value)!!
                     contributorRepo
                         .upsert(
-                            sourcePayload.copy(aliases = listOf("stephen king", "Maddrax")),
+                            sourcePayload.copy(aliases = ["stephen king", "Maddrax"]),
                         ).shouldBeInstanceOf<AppResult.Success<Unit>>()
 
                     val result = service.mergeContributors(sourceId, targetId)
@@ -239,7 +239,7 @@ class ContributorServiceImplMergeTest :
                     val targetAfter = contributorRepo.findById(targetId.value).shouldNotBeNull()
                     // Target gained only the non-self-matching pre-existing source alias —
                     // never source's own name.
-                    targetAfter.aliases shouldContainExactlyInAnyOrder listOf("Maddrax")
+                    targetAfter.aliases shouldContainExactlyInAnyOrder ["Maddrax"]
                 }
             }
         }
@@ -255,7 +255,7 @@ class ContributorServiceImplMergeTest :
                     val sourceId = contributorRepo.resolveOrCreate("Source Person", sortName = null)
                     val sourcePayload = contributorRepo.findById(sourceId.value)!!
                     contributorRepo
-                        .upsert(sourcePayload.copy(aliases = listOf("Source Alias 1", "Source Alias 2")))
+                        .upsert(sourcePayload.copy(aliases = ["Source Alias 1", "Source Alias 2"]))
                         .shouldBeInstanceOf<AppResult.Success<Unit>>()
                     val targetId = contributorRepo.resolveOrCreate("Target Person", sortName = null)
 
@@ -266,7 +266,7 @@ class ContributorServiceImplMergeTest :
                     // Only the source's pre-existing (user-curated) aliases transfer —
                     // its name is never manufactured into one.
                     targetAfter.aliases shouldContainExactlyInAnyOrder
-                        listOf("Source Alias 1", "Source Alias 2")
+                        ["Source Alias 1", "Source Alias 2"]
                 }
             }
         }
@@ -327,7 +327,7 @@ class ContributorServiceImplMergeTest :
                     val sourceId = contributorRepo.resolveOrCreate("George R. R. Martin", sortName = null)
                     val sourcePayload = contributorRepo.findById(sourceId.value)!!
                     contributorRepo
-                        .upsert(sourcePayload.copy(aliases = listOf("GRRM")))
+                        .upsert(sourcePayload.copy(aliases = ["GRRM"]))
                         .shouldBeInstanceOf<AppResult.Success<Unit>>()
                     val targetId = contributorRepo.resolveOrCreate("George R.R. Martin", sortName = null)
 
@@ -336,7 +336,7 @@ class ContributorServiceImplMergeTest :
 
                     val targetAfter = contributorRepo.findById(targetId.value).shouldNotBeNull()
                     // The punctuation-variant name itself is skipped, but the genuine alias survives.
-                    targetAfter.aliases shouldContainExactlyInAnyOrder listOf("GRRM")
+                    targetAfter.aliases shouldContainExactlyInAnyOrder ["GRRM"]
                 }
             }
         }
@@ -436,7 +436,7 @@ class ContributorServiceImplMergeTest :
                         bookFixtureWithContributors(
                             "b1",
                             "A Game of Thrones",
-                            listOf(
+                            [
                                 BookContributorPayload(
                                     id = sourceId.value,
                                     name = "George R. R. Martin",
@@ -451,7 +451,7 @@ class ContributorServiceImplMergeTest :
                                     role = "author",
                                     creditedAs = null,
                                 ),
-                            ),
+                            ],
                         ),
                     )
 
@@ -481,7 +481,7 @@ class ContributorServiceImplMergeTest :
                         bookFixtureWithContributors(
                             "b1",
                             "It",
-                            listOf(
+                            [
                                 BookContributorPayload(
                                     id = sourceId.value,
                                     name = "Stephen King",
@@ -496,7 +496,7 @@ class ContributorServiceImplMergeTest :
                                     role = "narrator",
                                     creditedAs = null,
                                 ),
-                            ),
+                            ],
                         ),
                     )
 
@@ -529,7 +529,7 @@ class ContributorServiceImplMergeTest :
                         bookFixtureWithContributors(
                             "book-a",
                             "The Long Walk",
-                            listOf(
+                            [
                                 BookContributorPayload(
                                     id = sourceId.value,
                                     name = "Richard Bachman",
@@ -544,7 +544,7 @@ class ContributorServiceImplMergeTest :
                                     role = "author",
                                     creditedAs = null,
                                 ),
-                            ),
+                            ],
                             rootRelPath = "Bachman/TheLongWalk",
                         ),
                     )
@@ -637,7 +637,7 @@ private fun bookFixtureForMerge(
         inode = null,
         scannedAt = 1_730_000_000_000L,
         contributors =
-            listOf(
+            [
                 BookContributorPayload(
                     id = contributorId.value,
                     name = contributorName,
@@ -645,10 +645,10 @@ private fun bookFixtureForMerge(
                     role = "author",
                     creditedAs = creditedAs,
                 ),
-            ),
-        series = emptyList(),
+            ],
+        series = [],
         audioFiles =
-            listOf(
+            [
                 BookAudioFilePayload(
                     id = "af-$id",
                     index = 0,
@@ -658,11 +658,11 @@ private fun bookFixtureForMerge(
                     duration = 3_600_000L,
                     size = 500_000_000L,
                 ),
-            ),
+            ],
         chapters =
-            listOf(
+            [
                 BookChapterPayload(id = "ch-$id", title = "Prologue", duration = 1_000_000L, startTime = 0L),
-            ),
+            ],
         revision = 0L,
         updatedAt = 0L,
         createdAt = 0L,
@@ -701,9 +701,9 @@ private fun bookFixtureWithContributors(
         inode = null,
         scannedAt = 1_730_000_000_000L,
         contributors = contributors,
-        series = emptyList(),
+        series = [],
         audioFiles =
-            listOf(
+            [
                 BookAudioFilePayload(
                     id = "af-$id",
                     index = 0,
@@ -713,11 +713,11 @@ private fun bookFixtureWithContributors(
                     duration = 3_600_000L,
                     size = 500_000_000L,
                 ),
-            ),
+            ],
         chapters =
-            listOf(
+            [
                 BookChapterPayload(id = "ch-$id", title = "Prologue", duration = 1_000_000L, startTime = 0L),
-            ),
+            ],
         revision = 0L,
         updatedAt = 0L,
         createdAt = 0L,
@@ -733,7 +733,7 @@ private suspend fun bookContributorRowCount(
 ): Int =
     withContext(Dispatchers.IO) {
         db.sql.bookContributorsQueries
-            .selectByBookIds(listOf(bookId))
+            .selectByBookIds([bookId])
             .executeAsList()
             .count { it.contributor_id == contributorId && it.role == role }
     }
@@ -751,7 +751,7 @@ private suspend fun creditedAsForRole(
 ): String? =
     withContext(Dispatchers.IO) {
         db.sql.bookContributorsQueries
-            .selectByBookIds(listOf(bookId))
+            .selectByBookIds([bookId])
             .executeAsList()
             .firstOrNull { it.contributor_id == contributorId && it.role == role }
             ?.credited_as

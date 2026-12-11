@@ -18,7 +18,7 @@ object TitleSortUtils {
      * English articles to ignore when sorting.
      * Structured as a list for future i18n expansion (German: Der/Die/Das, etc.)
      */
-    private val ENGLISH_ARTICLES = listOf("the", "a", "an")
+    private val ENGLISH_ARTICLES = ["the", "a", "an"]
 
     /**
      * Pattern matches leading articles followed by whitespace.

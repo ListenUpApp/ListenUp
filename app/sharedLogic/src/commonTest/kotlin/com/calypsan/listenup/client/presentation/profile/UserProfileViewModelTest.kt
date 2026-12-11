@@ -153,10 +153,10 @@ class UserProfileViewModelTest :
                 every { fixture.publicProfileDao.observeById(ownId) } returns MutableStateFlow(row)
                 every { fixture.shelfRepository.observeMyShelves(ownId) } returns
                     MutableStateFlow(
-                        listOf(
+                        [
                             shelf("s1", ownerId = ownId),
                             shelf("s2", ownerId = ownId),
-                        ),
+                        ],
                     )
                 fixture.recentlyListened(ownId, wayOfKings, elantris)
 
@@ -175,7 +175,7 @@ class UserProfileViewModelTest :
                 ready.currentStreak shouldBe 5
                 ready.longestStreak shouldBe 14
                 ready.publicShelves.size shouldBe 2
-                ready.recentBooks shouldBe listOf(wayOfKings, elantris)
+                ready.recentBooks shouldBe [wayOfKings, elantris]
             }
         }
 
@@ -196,10 +196,10 @@ class UserProfileViewModelTest :
                 every { fixture.publicProfileDao.observeById(otherId) } returns MutableStateFlow(row)
                 everySuspend { fixture.shelfRepository.getUserShelves(otherId) } returns
                     AppResult.Success(
-                        listOf(
+                        [
                             shelf("s1", ownerId = otherId),
                             shelf("s2", ownerId = otherId),
-                        ),
+                        ],
                     )
                 fixture.recentlyListened(otherId, elantris)
 
@@ -218,7 +218,7 @@ class UserProfileViewModelTest :
                 ready.currentStreak shouldBe 2
                 ready.longestStreak shouldBe 7
                 ready.publicShelves.size shouldBe 2
-                ready.recentBooks shouldBe listOf(elantris)
+                ready.recentBooks shouldBe [elantris]
             }
         }
 
@@ -230,7 +230,7 @@ class UserProfileViewModelTest :
                 everySuspend { fixture.userRepository.getCurrentUser() } returns ownUser
                 every { fixture.userRepository.observeCurrentUser() } returns MutableStateFlow(ownUser)
                 every { fixture.publicProfileDao.observeById(ownId) } returns MutableStateFlow(publicProfile(id = ownId))
-                every { fixture.shelfRepository.observeMyShelves(ownId) } returns MutableStateFlow(emptyList())
+                every { fixture.shelfRepository.observeMyShelves(ownId) } returns MutableStateFlow([])
                 val recent = fixture.recentlyListened(ownId, elantris)
 
                 val viewModel = fixture.build()
@@ -238,12 +238,12 @@ class UserProfileViewModelTest :
                 viewModel.loadProfile(ownId)
                 advanceUntilIdle()
 
-                recent.value = listOf(wayOfKings, elantris)
+                recent.value = [wayOfKings, elantris]
                 advanceUntilIdle()
 
                 viewModel.state.value
                     .shouldBeInstanceOf<UserProfileUiState.Ready>()
-                    .recentBooks shouldBe listOf(wayOfKings, elantris)
+                    .recentBooks shouldBe [wayOfKings, elantris]
             }
         }
 
@@ -253,7 +253,7 @@ class UserProfileViewModelTest :
                 val fixture = Fixture()
                 everySuspend { fixture.userRepository.getCurrentUser() } returns user(id = "me")
                 every { fixture.publicProfileDao.observeById(otherId) } returns MutableStateFlow(publicProfile(id = otherId))
-                everySuspend { fixture.shelfRepository.getUserShelves(otherId) } returns AppResult.Success(emptyList())
+                everySuspend { fixture.shelfRepository.getUserShelves(otherId) } returns AppResult.Success([])
                 val recent = fixture.recentlyListened(otherId)
 
                 val viewModel = fixture.build()
@@ -262,14 +262,14 @@ class UserProfileViewModelTest :
                 advanceUntilIdle()
                 viewModel.state.value
                     .shouldBeInstanceOf<UserProfileUiState.Ready>()
-                    .recentBooks shouldBe emptyList()
+                    .recentBooks shouldBe []
 
-                recent.value = listOf(elantris)
+                recent.value = [elantris]
                 advanceUntilIdle()
 
                 viewModel.state.value
                     .shouldBeInstanceOf<UserProfileUiState.Ready>()
-                    .recentBooks shouldBe listOf(elantris)
+                    .recentBooks shouldBe [elantris]
             }
         }
 
@@ -293,7 +293,7 @@ class UserProfileViewModelTest :
                 val ready = viewModel.state.value.shouldBeInstanceOf<UserProfileUiState.Ready>()
                 ready.displayName shouldBe "Bob"
                 ready.totalListenTimeMs shouldBe 60_000L
-                ready.publicShelves shouldBe emptyList()
+                ready.publicShelves shouldBe []
             }
         }
 

@@ -63,8 +63,8 @@ internal fun bookDetail(title: String = "Project Hail Mary"): BookDetail =
         libraryId = LibraryId("lib"),
         folderId = FolderId("folder"),
         title = title,
-        authors = listOf(BookContributor(id = "a1", name = "Andy Weir")),
-        narrators = listOf(BookContributor(id = "n1", name = "Ray Porter")),
+        authors = [BookContributor(id = "a1", name = "Andy Weir")],
+        narrators = [BookContributor(id = "n1", name = "Ray Porter")],
         duration = 58_200_000L,
         coverPath = "/covers/phm.jpg",
         addedAt = Timestamp(0L),
@@ -75,27 +75,27 @@ internal fun bookDetail(title: String = "Project Hail Mary"): BookDetail =
 internal fun key(
     provider: String,
     id: String,
-): BookCandidateKey = BookCandidateKey(listOf(ExternalRef(provider, id)))
+): BookCandidateKey = BookCandidateKey([ExternalRef(provider, id)])
 
 internal fun candidate(
     key: BookCandidateKey,
     tier: MatchTier = MatchTier.STRONG,
     isBest: Boolean = false,
     title: String = "Project Hail Mary",
-    reasons: List<MatchReason> = listOf(MatchReason.SameNarrator, MatchReason.SameLength),
+    reasons: List<MatchReason> = [MatchReason.SameNarrator, MatchReason.SameLength],
 ): BookCandidate =
     BookCandidate(
         key = key,
         title = title,
         subtitle = null,
-        authors = listOf("Andy Weir"),
-        narrators = listOf("Ray Porter"),
+        authors = ["Andy Weir"],
+        narrators = ["Ray Porter"],
         durationMs = 58_200_000L,
         year = 2021,
         format = null,
         chapterCount = 36,
         coverUrl = null,
-        foundIn = listOf(FoundIn(AUDIBLE)),
+        foundIn = [FoundIn(AUDIBLE)],
         tier = tier,
         score = 0.9,
         isBest = isBest,
@@ -109,17 +109,17 @@ internal val DRAMATIZED = key("audible", "B0DRAMA")
 
 internal fun findResult(
     candidates: List<BookCandidate> =
-        listOf(
+        [
             candidate(BEST, isBest = true),
             candidate(HC_ONLY),
             candidate(DRAMATIZED, tier = MatchTier.MAYBE, title = "Project Hail Mary [Dramatized Adaptation]"),
-        ),
+        ],
     sources: List<SourceStatus> =
-        listOf(SourceStatus.Answered(AUDIBLE, 2), SourceStatus.Answered(HARDCOVER, 1)),
+        [SourceStatus.Answered(AUDIBLE, 2), SourceStatus.Answered(HARDCOVER, 1)],
 ): BookFindResult =
     BookFindResult(
-        yourCopy = YourCopy(58_200_000L, listOf("Ray Porter"), 36, 2021, null),
-        steps = listOf(SearchStep.TitleAuthorLength),
+        yourCopy = YourCopy(58_200_000L, ["Ray Porter"], 36, 2021, null),
+        steps = [SearchStep.TitleAuthorLength],
         candidates = candidates,
         sources = sources,
         region = RegionContext(AUDIBLE, MetadataLocale("us"), RegionOrigin.LIBRARY, MetadataLocale.SUPPORTED),
@@ -141,17 +141,17 @@ internal fun review(
     candidate: BookCandidateKey = BEST,
     revision: Long = 7L,
     descriptionOptions: List<FieldOption> =
-        listOf(
+        [
             option("audible:d1", text("Ryland Grace…"), AUDIBLE),
             option("hardcover:d2", text("A lone…"), HARDCOVER),
-        ),
+        ],
 ): BookMatchReview =
     BookMatchReview(
         candidate = candidate,
         region = null,
         basedOnRevision = revision,
         fields =
-            listOf(
+            [
                 FieldReview(
                     field = BookField.DESCRIPTION,
                     current = text("A lone astronaut wakes…"),
@@ -163,7 +163,7 @@ internal fun review(
                 FieldReview(
                     BookField.PUBLISHER,
                     null,
-                    listOf(option("audible:p", text("Audible Studios"), AUDIBLE)),
+                    [option("audible:p", text("Audible Studios"), AUDIBLE)],
                     FieldChoice.Option("audible:p"),
                     FieldState.FILLS_GAP,
                     null,
@@ -171,7 +171,7 @@ internal fun review(
                 FieldReview(
                     BookField.PUBLISH_YEAR,
                     null,
-                    listOf(option("audible:y", FieldValue.Year(2021), AUDIBLE)),
+                    [option("audible:y", FieldValue.Year(2021), AUDIBLE)],
                     FieldChoice.Option("audible:y"),
                     FieldState.FILLS_GAP,
                     null,
@@ -179,7 +179,7 @@ internal fun review(
                 FieldReview(
                     BookField.TITLE,
                     text("Project Hail Mary"),
-                    listOf(option("audible:t", text("Project Hail Mary: A Novel"), AUDIBLE)),
+                    [option("audible:t", text("Project Hail Mary: A Novel"), AUDIBLE)],
                     FieldChoice.KeepCurrent,
                     FieldState.USER_EDITED,
                     HandEdit(byUserId = "me", byName = "Simon", at = 1_000L),
@@ -187,32 +187,32 @@ internal fun review(
                 FieldReview(
                     BookField.SUBTITLE,
                     text("A Novel"),
-                    listOf(option("audible:s", text("A Novel"), AUDIBLE, HARDCOVER)),
+                    [option("audible:s", text("A Novel"), AUDIBLE, HARDCOVER)],
                     FieldChoice.KeepCurrent,
                     FieldState.SAME,
                     null,
                 ),
-            ),
+            ],
         cover =
             CoverReview(
                 current = CurrentCover(hash = "h", setByHand = false),
                 options =
-                    listOf(
+                    [
                         CoverCandidate("audible:c", AUDIBLE, "https://a/c.jpg", 2400, 2400),
                         CoverCandidate("hardcover:c", HARDCOVER, "https://h/c.jpg", 1600, 2400),
-                    ),
+                    ],
                 defaultChoice = ImageChoice.Candidate("hardcover:c"),
             ),
         genres =
             LabelSetReview(
-                yours = listOf("Science Fiction", "Space Opera"),
+                yours = ["Science Fiction", "Space Opera"],
                 suggested =
-                    listOf(
-                        LabelSuggestion("Hard Science Fiction", listOf(AUDIBLE)),
-                        LabelSuggestion("Thriller", listOf(HARDCOVER)),
-                    ),
+                    [
+                        LabelSuggestion("Hard Science Fiction", [AUDIBLE]),
+                        LabelSuggestion("Thriller", [HARDCOVER]),
+                    ],
             ),
-        moods = LabelSetReview(yours = emptyList(), suggested = listOf(LabelSuggestion("Hopeful", listOf(HARDCOVER)))),
+        moods = LabelSetReview(yours = [], suggested = [LabelSuggestion("Hopeful", [HARDCOVER])]),
         chapterNames =
             ChapterNamesReview.Available(
                 source = AUDIBLE,
@@ -226,15 +226,15 @@ internal fun receipt(id: String = "r-1"): MatchReceipt =
         receiptId = id,
         appliedAt = 1L,
         changes =
-            listOf(
+            [
                 AppliedChange.Field(BookField.DESCRIPTION, AUDIBLE),
                 AppliedChange.Field(BookField.PUBLISHER, AUDIBLE),
                 AppliedChange.Field(BookField.PUBLISH_YEAR, AUDIBLE),
-                AppliedChange.Genres(added = listOf("Thriller"), removed = emptyList()),
-                AppliedChange.Moods(added = listOf("Hopeful"), removed = emptyList()),
+                AppliedChange.Genres(added = ["Thriller"], removed = []),
+                AppliedChange.Moods(added = ["Hopeful"], removed = []),
                 AppliedChange.Cover(HARDCOVER),
                 AppliedChange.ChapterNames(16, AUDIBLE),
-            ),
+            ],
         undoable = true,
     )
 
@@ -248,7 +248,7 @@ internal class FakeMatchingRepository : MatchingRepository {
     var findReply: suspend (BookFindRequest) -> AppResult<BookFindResult> = { AppResult.Success(findResult()) }
     var reviewReply: suspend (BookCandidateKey) -> AppResult<BookMatchReview> = { AppResult.Success(review(it)) }
     var applyReply: suspend (BookMatchApply) -> AppResult<MatchReceipt> = { AppResult.Success(receipt()) }
-    var undoReply: suspend (String) -> AppResult<UndoResult> = { AppResult.Success(UndoResult(it, emptyList())) }
+    var undoReply: suspend (String) -> AppResult<UndoResult> = { AppResult.Success(UndoResult(it, [])) }
 
     val personFindRequests = mutableListOf<PersonFindRequest>()
     val personReviewRequests = mutableListOf<PersonCandidateKey>()

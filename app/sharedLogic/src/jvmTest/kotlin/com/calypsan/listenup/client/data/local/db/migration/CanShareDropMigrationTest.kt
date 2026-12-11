@@ -33,9 +33,9 @@ class CanShareDropMigrationTest :
                 )
                 v12.close()
 
-                val v13 = helper.runMigrationsAndValidate(version = 13, migrations = listOf(MIGRATION_12_13))
+                val v13 = helper.runMigrationsAndValidate(version = 13, migrations = [MIGRATION_12_13])
 
-                listOf("users", "admin_user_roster").forEach { table ->
+                ["users", "admin_user_roster"].forEach { table ->
                     val columns = mutableListOf<String>()
                     v13.withStatement("PRAGMA table_info('$table')") { statement ->
                         while (statement.step()) columns += statement.getText(1)

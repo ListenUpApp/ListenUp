@@ -76,7 +76,7 @@ class FramedImgTest :
 
             // Read at once, from the first composition: the avatar endpoint 404s in a spec, and the
             // monogram that replaces the photo on error is the right answer, just not this one.
-            asked shouldBe listOf("u1")
+            asked shouldBe ["u1"]
             host.querySelector(".uav .framed img.framed-img").shouldNotBeNull()
         }
 

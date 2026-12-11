@@ -64,8 +64,8 @@ class HardcoverCatalogReadsTest :
                             FakeHardcoverCatalog.Book(
                                 id = 1L,
                                 title = "Project Hail Mary",
-                                authors = listOf(WEIR),
-                                narrators = listOf(FakeHardcoverCatalog.Author(8L, "Ray Porter")),
+                                authors = [WEIR],
+                                narrators = [FakeHardcoverCatalog.Author(8L, "Ray Porter")],
                             ),
                         )
                     }
@@ -77,7 +77,7 @@ class HardcoverCatalogReadsTest :
                         .shouldBeInstanceOf<HardcoverCall.Ok<HardcoverBookDetails?>>()
                         .value!!
 
-                details.authors shouldBe listOf(WEIR_PROFILE)
+                details.authors shouldBe [WEIR_PROFILE]
             }
         }
 
@@ -91,15 +91,15 @@ class HardcoverCatalogReadsTest :
             val asObject = Json.parseToJsonElement("""{"Mood":[{"tag":"hopeful","count":12}]}""")
             val asString = JsonPrimitive("""{"Mood":[{"tag":"hopeful","count":12}]}""")
 
-            cachedTagsIn(asObject, MOOD_CATEGORY) shouldBe listOf(HardcoverTag("hopeful", 12))
-            cachedTagsIn(asString, MOOD_CATEGORY) shouldBe listOf(HardcoverTag("hopeful", 12))
-            cachedTagsIn(null, MOOD_CATEGORY) shouldBe emptyList()
+            cachedTagsIn(asObject, MOOD_CATEGORY) shouldBe [HardcoverTag("hopeful", 12)]
+            cachedTagsIn(asString, MOOD_CATEGORY) shouldBe [HardcoverTag("hopeful", 12)]
+            cachedTagsIn(null, MOOD_CATEGORY) shouldBe []
         }
 
         test("a tag with no label is skipped, and a tag with no count counts zero") {
             val tags = Json.parseToJsonElement("""{"Genre":[{"count":3},{"tag":" Fantasy "}]}""")
 
-            cachedTagsIn(tags, GENRE_CATEGORY) shouldBe listOf(HardcoverTag("Fantasy", 0))
+            cachedTagsIn(tags, GENRE_CATEGORY) shouldBe [HardcoverTag("Fantasy", 0)]
         }
 
         test("a whole-number series position reads without a decimal; a half keeps it; none is none") {
@@ -112,12 +112,12 @@ class HardcoverCatalogReadsTest :
             runTest {
                 val client =
                     FakeHardcoverCatalog()
-                        .apply { add(FakeHardcoverCatalog.Book(1L, "Project Hail Mary", listOf(WEIR))) }
+                        .apply { add(FakeHardcoverCatalog.Book(1L, "Project Hail Mary", [WEIR])) }
                         .client()
 
                 client.authorsNamed("t", "Andy Weir") shouldBe
-                    HardcoverCall.Ok(listOf(WEIR_PROFILE))
-                client.authorsNamed("t", "Andy Weird") shouldBe HardcoverCall.Ok(emptyList())
+                    HardcoverCall.Ok([WEIR_PROFILE])
+                client.authorsNamed("t", "Andy Weird") shouldBe HardcoverCall.Ok([])
                 client.authorById("t", 7L) shouldBe HardcoverCall.Ok(WEIR_PROFILE)
             }
         }
@@ -151,7 +151,7 @@ class HardcoverCatalogReadsTest :
 
                 client.bookDetails("t", 1L)
 
-                listOf("description", "cached_tags", "book_series", "position", "contributions", "contribution", "bio", "image")
+                ["description", "cached_tags", "book_series", "position", "contributions", "contribution", "bio", "image"]
                     .forEach { field -> (field in query) shouldBe true }
             }
         }

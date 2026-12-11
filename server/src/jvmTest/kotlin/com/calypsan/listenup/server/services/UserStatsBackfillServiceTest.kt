@@ -73,7 +73,7 @@ class UserStatsBackfillServiceTest :
 
                     // Events for book-a (7 events) and book-b (3 events)
                     val events =
-                        listOf(
+                        [
                             // 4 older than 30 days (outside last30 window)
                             event("e1", "book-a", endedAtMs = nowMs - 35 * dayMs, wallSeconds = 60L),
                             event("e2", "book-a", endedAtMs = nowMs - 33 * dayMs, wallSeconds = 60L),
@@ -88,7 +88,7 @@ class UserStatsBackfillServiceTest :
                             event("e8", "book-a", endedAtMs = nowMs - 5 * dayMs, wallSeconds = 60L),
                             event("e9", "book-a", endedAtMs = nowMs - 3 * dayMs, wallSeconds = 60L),
                             event("e10", "book-b", endedAtMs = nowMs - 2 * dayMs, wallSeconds = 60L),
-                        )
+                        ]
                     events.forEach { eventRepo.upsert(it, clientOpId = null, userId = "u1") }
 
                     // 1 finished position for book-a
@@ -145,11 +145,11 @@ class UserStatsBackfillServiceTest :
                     // day-90, day-89, day-88 → consecutive 3-day run → longestStreak = 3.
                     // Last event is day-88 ago — neither today nor yesterday → currentStreak should lapse to 0.
                     val base = nowMs - 90 * dayMs
-                    listOf(
+                    [
                         event("e1", "book-a", endedAtMs = base, wallSeconds = 60L),
                         event("e2", "book-a", endedAtMs = base + dayMs, wallSeconds = 60L),
                         event("e3", "book-a", endedAtMs = base + 2 * dayMs, wallSeconds = 60L),
-                    ).forEach { eventRepo.upsert(it, clientOpId = null, userId = "u1") }
+                    ].forEach { eventRepo.upsert(it, clientOpId = null, userId = "u1") }
 
                     backfillService.backfillFor("u1")
 
@@ -172,11 +172,11 @@ class UserStatsBackfillServiceTest :
                 runTest {
                     // 3 consecutive days ending today (nowMs is 2026-05-22 12:00 UTC).
                     // day-2, day-1, today → consecutive → currentStreak = 3.
-                    listOf(
+                    [
                         event("e1", "book-a", endedAtMs = nowMs - 2 * dayMs, wallSeconds = 60L),
                         event("e2", "book-a", endedAtMs = nowMs - dayMs, wallSeconds = 60L),
                         event("e3", "book-a", endedAtMs = nowMs, wallSeconds = 60L),
-                    ).forEach { eventRepo.upsert(it, clientOpId = null, userId = "u1") }
+                    ].forEach { eventRepo.upsert(it, clientOpId = null, userId = "u1") }
 
                     backfillService.backfillFor("u1")
 

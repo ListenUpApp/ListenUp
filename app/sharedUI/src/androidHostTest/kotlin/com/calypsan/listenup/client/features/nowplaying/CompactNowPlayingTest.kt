@@ -110,7 +110,7 @@ class CompactNowPlayingTest {
         )
         composeRule.onNodeWithText("Dismiss").performScrollTo().performClick()
         composeRule.onNodeWithContentDescription("Chapters").performScrollTo().performClick()
-        cardActions shouldBe listOf(PlayerCardAction.Dismiss)
+        cardActions shouldBe [PlayerCardAction.Dismiss]
         chaptersOpened shouldBe 1
     }
 

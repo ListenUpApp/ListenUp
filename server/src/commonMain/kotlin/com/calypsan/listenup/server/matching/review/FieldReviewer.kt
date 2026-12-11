@@ -76,7 +76,7 @@ internal data class ReviewedField(
 internal object FieldReviewer {
     /** The fields Review offers, in display order. Length is never written; ISBN and ASIN are identity. */
     val REVIEWABLE: List<BookField> =
-        listOf(
+        [
             BookField.TITLE,
             BookField.SUBTITLE,
             BookField.DESCRIPTION,
@@ -86,7 +86,7 @@ internal object FieldReviewer {
             BookField.AUTHORS,
             BookField.NARRATORS,
             BookField.SERIES,
-        )
+        ]
 
     fun review(
         book: BookSyncPayload,

@@ -156,7 +156,7 @@ class BookDetailTest :
                                 openDiscover = fixedDiscover(),
                                 openActivityFeed = fixedActivityFeed(),
                                 openSettings = fixedSettings(),
-                                openLicences = fixedLicences(LicencesUiState.Ready(emptyList())),
+                                openLicences = fixedLicences(LicencesUiState.Ready([])),
                                 openDevices = fixedDevices(),
                                 openHardcover = fixedHardcover(),
                                 openAdmin = fixedAdmin(),
@@ -406,7 +406,7 @@ class BookDetailTest :
             val [host, router] =
                 mountAt(
                     "/book/42/map",
-                    fixedBookDetail(readyBook(chapters = emptyList())),
+                    fixedBookDetail(readyBook(chapters = [])),
                 )
 
             try {

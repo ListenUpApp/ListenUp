@@ -58,7 +58,7 @@ private fun SubPageHeader(
     onOpenBook: () -> Unit,
     onOpenLibrary: () -> Unit,
 ) {
-    Breadcrumb(listOf("Library", ready?.book?.title ?: "Book", title)) { index ->
+    Breadcrumb(["Library", ready?.book?.title ?: "Book", title]) { index ->
         if (index == 0) onOpenLibrary() else onOpenBook()
     }
     PageHeader(title = title)

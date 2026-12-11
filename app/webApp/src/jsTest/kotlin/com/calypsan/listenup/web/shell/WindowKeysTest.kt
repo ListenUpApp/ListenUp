@@ -23,7 +23,7 @@ class WindowKeysTest :
             keys.dispatch(keydown("/"))
             keys.dispatch(keydown(" "))
 
-            heard shouldBe listOf("page ←", "palette /", "player  ")
+            heard shouldBe ["page ←", "palette /", "player  "]
         }
 
         test("a handler that is removed hears nothing more") {
@@ -65,7 +65,7 @@ class WindowKeysTest :
                 host.innerHTML = html
                 return host.firstElementChild as HTMLElement
             }
-            listOf(
+            [
                 "<input type='text'>",
                 "<input type='range'>",
                 "<textarea></textarea>",
@@ -73,7 +73,7 @@ class WindowKeysTest :
                 "<div contenteditable='true'></div>",
                 "<div role='textbox'></div>",
                 "<div role='combobox'></div>",
-            ).forEach { html -> isEditableTarget(element(html)) shouldBe true }
+            ].forEach { html -> isEditableTarget(element(html)) shouldBe true }
             isEditableTarget(element("<button>Play</button>")) shouldBe false
             isEditableTarget(element("<div contenteditable='false'></div>")) shouldBe false
             host.remove()

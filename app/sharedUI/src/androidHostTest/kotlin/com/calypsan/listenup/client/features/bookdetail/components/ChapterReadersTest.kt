@@ -101,7 +101,7 @@ class ChapterReadersTest {
     @Test
     fun `with you on the chapter, the row says You're here before naming anyone else`() {
         val you = ChapterReaderFace("me", "Simon Hull", isLive = true, isYou = true)
-        row(ChapterReaders(ReadersPlace.ThisChapter, listOf(you, face("Maya", isLive = true), face("Tom"))))
+        row(ChapterReaders(ReadersPlace.ThisChapter, [you, face("Maya", isLive = true), face("Tom")]))
         composeRule
             .onNodeWithContentDescription(
                 "Play from chapter 7: Chapter title 7. You're here. Maya is listening now. Tom is on this chapter.",
@@ -110,7 +110,7 @@ class ChapterReadersTest {
 
     @Test
     fun `the row says who is listening now, then who else is on the chapter, after what it does`() {
-        row(ChapterReaders(ReadersPlace.ThisChapter, listOf(face("Maya", isLive = true), face("Tom"))))
+        row(ChapterReaders(ReadersPlace.ThisChapter, [face("Maya", isLive = true), face("Tom")]))
         composeRule
             .onNodeWithContentDescription(
                 "Play from chapter 7: Chapter title 7. Maya is listening now. Tom is on this chapter.",
@@ -125,7 +125,7 @@ class ChapterReadersTest {
 
     @Test
     fun `four readers draw two faces and a +2 disc, which a screen reader never meets`() {
-        row(ChapterReaders(ReadersPlace.ThisChapter, listOf(face("Priya"), face("Tom"), face("Sam"), face("Lee"))))
+        row(ChapterReaders(ReadersPlace.ThisChapter, [face("Priya"), face("Tom"), face("Sam"), face("Lee")]))
         composeRule
             .onNodeWithContentDescription("Play from chapter 7: Chapter title 7. Priya, Tom and 2 others are on this chapter.")
             .assertExists()
@@ -154,12 +154,12 @@ class ChapterReadersTest {
                 displayName = "Maya Okafor",
                 isYou = false,
                 currentProgressPct = 90,
-                finishes = emptyList(),
+                finishes = [],
                 currentPositionMs = index * SPAN_MS + 1_000L,
             )
         val repo =
             mock<BookReadersRepository>(MockMode.autoUnit) {
-                every { observeReadersFor(any()) } returns flowOf(BookReaders(listOf(maya)))
+                every { observeReadersFor(any()) } returns flowOf(BookReaders([maya]))
             }
         val viewModel = bookReadersViewModel(readers = repo, bookId = "b1", chapters = chapters)
         composeRule.setContent {
@@ -198,7 +198,7 @@ class ChapterReadersTest {
     fun `a reader on a part's own chapter sits on that row, and the divider above it carries nobody`() {
         // Credits, Part I with its own chapter and 1 to 6, Part II with its own chapter and 7 to 9.
         val marked =
-            listOf("Credits", "Part I", "1", "2", "3", "4", "5", "6", "Part II", "7", "8", "9").mapIndexed { i, title ->
+            ["Credits", "Part I", "1", "2", "3", "4", "5", "6", "Part II", "7", "8", "9"].mapIndexed { i, title ->
                 Chapter(
                     id = "c$i",
                     title = title,

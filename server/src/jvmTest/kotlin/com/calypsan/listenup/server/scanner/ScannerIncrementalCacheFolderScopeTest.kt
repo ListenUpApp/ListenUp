@@ -44,12 +44,12 @@ class ScannerIncrementalCacheFolderScopeTest :
 
                         val counter = AtomicInteger(0)
                         val realParser =
-                            EmbeddedMetadataParser(detector = AudioFormatDetector(), parsers = listOf(Mp3Parser()))
+                            EmbeddedMetadataParser(detector = AudioFormatDetector(), parsers = [Mp3Parser()])
                         val scanner =
                             Scanner(
                                 library =
                                     testLibrary(
-                                        folders = listOf(folderA.root.toString(), folderB.root.toString()),
+                                        folders = [folderA.root.toString(), folderB.root.toString()],
                                     ),
                                 metadataReader = AbsMetadataReader(contractJson),
                                 embeddedMetadataParser = CountingEmbeddedMetadataParser(realParser, counter),

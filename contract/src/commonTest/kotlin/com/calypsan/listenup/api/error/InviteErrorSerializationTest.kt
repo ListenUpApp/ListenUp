@@ -9,13 +9,13 @@ class InviteErrorSerializationTest :
     FunSpec({
         test("every InviteError subtype round-trips as AppError") {
             val errors: List<InviteError> =
-                listOf(
+                [
                     InviteError.NotFound(),
                     InviteError.Expired(),
                     InviteError.AlreadyClaimed(),
                     InviteError.EmailInUse(),
                     InviteError.InvalidInput(debugInfo = "bad email"),
-                )
+                ]
             errors.forEach { e ->
                 val decoded =
                     contractJson.decodeFromString<AppError>(

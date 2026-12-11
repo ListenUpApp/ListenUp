@@ -37,7 +37,7 @@ internal fun VirtualBookGrid(
     books: List<BookListItem>,
     statusOf: (BookListItem) -> BookCardStatus?,
     onOpenBook: (String) -> Unit,
-    letters: List<LetterSection> = emptyList(),
+    letters: List<LetterSection> = [],
     heroBookId: String? = null,
     selecting: Boolean = false,
     isSelected: (String) -> Boolean = { false },

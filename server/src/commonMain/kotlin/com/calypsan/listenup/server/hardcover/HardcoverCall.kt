@@ -120,7 +120,7 @@ private inline fun <reified T> decodeOrNull(body: String): T? =
 
 @Serializable
 private data class GraphQlErrorBody(
-    @SerialName("errors") val errors: List<GraphQlErrorWire> = emptyList(),
+    @SerialName("errors") val errors: List<GraphQlErrorWire> = [],
 )
 
 @Serializable

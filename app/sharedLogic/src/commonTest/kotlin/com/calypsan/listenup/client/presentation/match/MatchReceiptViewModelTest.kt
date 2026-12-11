@@ -52,7 +52,7 @@ class MatchReceiptViewModelTest :
                 backgroundScope.launch { vm.state.collect {} }
                 vm.undo()
                 advanceUntilIdle()
-                repo.undoRequests shouldBe listOf("r-9")
+                repo.undoRequests shouldBe ["r-9"]
                 vm.state.value shouldBe MatchReceiptUiState.Undone
                 store.all.value shouldBe emptyMap()
                 vm.dismiss()
@@ -102,7 +102,7 @@ class MatchReceiptViewModelTest :
                 vm.undo()
                 advanceUntilIdle()
                 vm.state.value shouldBe MatchReceiptUiState.Undone
-                repo.undoRequests shouldBe listOf("pr-1")
+                repo.undoRequests shouldBe ["pr-1"]
             }
         }
 
@@ -114,7 +114,7 @@ class MatchReceiptViewModelTest :
                 repo.undoReply = { receiptId ->
                     gate.await()
                     answered = true
-                    AppResult.Success(UndoResult(receiptId, emptyList()))
+                    AppResult.Success(UndoResult(receiptId, []))
                 }
                 val store = MatchReceiptStore().apply { put(BOOK, receipt("r-9")) }
                 val vm = MatchReceiptViewModel(BOOK, store, UndoMatch(repo), ErrorBus())

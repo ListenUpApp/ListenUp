@@ -100,7 +100,7 @@ class PlaybackPositionRepositoryQueryTest :
                     val result =
                         repo.findByBookIds(
                             UserId("user-a"),
-                            listOf(BookId("book-1"), BookId("book-2"), BookId("book-3")),
+                            [BookId("book-1"), BookId("book-2"), BookId("book-3")],
                         )
                     result shouldHaveSize 2
                     result.map { it.bookId }.toSet() shouldBe setOf("book-1", "book-3")
@@ -113,7 +113,7 @@ class PlaybackPositionRepositoryQueryTest :
                 val repo = PlaybackPositionRepository(db = sql, bus = ChangeBus(), registry = SyncRegistry())
                 runTest {
                     repo.recordPosition("user-a", "book-1", 1_000L, 1_730_000_000_001L, false, 1.0f, null)
-                    repo.findByBookIds(UserId("user-a"), emptyList()).shouldBeEmpty()
+                    repo.findByBookIds(UserId("user-a"), []).shouldBeEmpty()
                 }
             }
         }
@@ -131,7 +131,7 @@ class PlaybackPositionRepositoryQueryTest :
                     val result =
                         repo.findByBookIds(
                             UserId("user-a"),
-                            listOf(BookId("book-live"), BookId("book-dead")),
+                            [BookId("book-live"), BookId("book-dead")],
                         )
                     result shouldHaveSize 1
                     result.first().bookId shouldBe "book-live"
@@ -146,7 +146,7 @@ class PlaybackPositionRepositoryQueryTest :
                     // user-b has progress on book-1; user-a does not
                     repo.recordPosition("user-b", "book-1", 5_000L, 1_730_000_000_001L, false, 1.0f, null)
 
-                    val result = repo.findByBookIds(UserId("user-a"), listOf(BookId("book-1")))
+                    val result = repo.findByBookIds(UserId("user-a"), [BookId("book-1")])
                     result.shouldBeEmpty()
                 }
             }

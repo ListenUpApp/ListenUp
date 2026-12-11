@@ -33,7 +33,7 @@ import kotlinx.io.files.Path
 class ScannerIncrementalPartitionTest :
     FunSpec({
 
-        fun noOpParser(): EmbeddedMetadataParser = EmbeddedMetadataParser(detector = AudioFormatDetector(), parsers = emptyList())
+        fun noOpParser(): EmbeddedMetadataParser = EmbeddedMetadataParser(detector = AudioFormatDetector(), parsers = [])
 
         test("an incremental scan under folder A's root does not mark folder B's books as Removed (empty-prefix case)") {
             runTest {
@@ -47,7 +47,7 @@ class ScannerIncrementalPartitionTest :
                             Scanner(
                                 library =
                                     testLibrary(
-                                        folders = listOf(folderA.root.toString(), folderB.root.toString()),
+                                        folders = [folderA.root.toString(), folderB.root.toString()],
                                     ),
                                 metadataReader = AbsMetadataReader(contractJson),
                                 embeddedMetadataParser = noOpParser(),
@@ -71,7 +71,7 @@ class ScannerIncrementalPartitionTest :
                                 .map { it.rootRelPath }
 
                         // Folder B's book must NOT be tombstoned by a folder-A incremental.
-                        removed shouldBe emptyList()
+                        removed shouldBe []
                     }
                 }
             }
@@ -89,7 +89,7 @@ class ScannerIncrementalPartitionTest :
                             Scanner(
                                 library =
                                     testLibrary(
-                                        folders = listOf(folderA.root.toString(), folderB.root.toString()),
+                                        folders = [folderA.root.toString(), folderB.root.toString()],
                                     ),
                                 metadataReader = AbsMetadataReader(contractJson),
                                 embeddedMetadataParser = noOpParser(),

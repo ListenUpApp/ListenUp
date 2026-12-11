@@ -168,7 +168,7 @@ class BookTransferRunTest :
 
                     run.run("b1", host) shouldBe BookTransferOutcome.COMPLETED
 
-                    downloader.order shouldContainExactly listOf("f1", "f3")
+                    downloader.order shouldContainExactly ["f1", "f3"]
                     row("f1").state shouldBe DownloadState.COMPLETED
                     row("f3").state shouldBe DownloadState.COMPLETED
                     row("f2").state shouldBe DownloadState.CANCELLED
@@ -216,7 +216,7 @@ class BookTransferRunTest :
 
                     run.run("b1", host)
 
-                    host.progress.filter { it.resolving }.map { it.fileNumber } shouldContainExactly listOf(1)
+                    host.progress.filter { it.resolving }.map { it.fileNumber } shouldContainExactly [1]
                 }
             }
         }
@@ -230,7 +230,7 @@ class BookTransferRunTest :
 
                     run.run("b1", RecordingHost())
 
-                    downloader.order shouldContainExactly listOf("f2")
+                    downloader.order shouldContainExactly ["f2"]
                     row("f0").state shouldBe DownloadState.PAUSED
                     row("f1").state shouldBe DownloadState.PAUSED
                 }
@@ -247,12 +247,12 @@ class BookTransferRunTest :
                             if (it.audioFileId == "f0") it.copy(startedAt = 1_000L, downloadedBytes = 40) else it
                         },
                     )
-                    processExits = listOf(ProcessExit(at = 4_000L, reason = 13), ProcessExit(at = 2_000L, reason = 10))
+                    processExits = [ProcessExit(at = 4_000L, reason = 13), ProcessExit(at = 2_000L, reason = 10)]
                     val host = RecordingHost()
 
                     run.run("b1", host) shouldBe BookTransferOutcome.COMPLETED
 
-                    downloader.order shouldContainExactly listOf("f0", "f1")
+                    downloader.order shouldContainExactly ["f0", "f1"]
                     host.progress.first().downloadedBytes shouldBe 40
                     row("f0").state shouldBe DownloadState.COMPLETED
                     row("f0").stopReason shouldBe DownloadStopReason.PROCESS_DEATH
@@ -271,15 +271,15 @@ class BookTransferRunTest :
                         rows("f0" to DownloadState.DOWNLOADING).map { it.copy(startedAt = 1_000L) } +
                             rows("g0" to DownloadState.DOWNLOADING).map { it.copy(bookId = "b2", startedAt = 3_000L) },
                     )
-                    processExits = listOf(ProcessExit(at = 4_000L, reason = 13), ProcessExit(at = 2_000L, reason = 10))
+                    processExits = [ProcessExit(at = 4_000L, reason = 13), ProcessExit(at = 2_000L, reason = 10)]
 
-                    run.releaseOrphans(DownloadTransport.UIDT).map { it.audioFileId } shouldContainExactly listOf("f0", "g0")
+                    run.releaseOrphans(DownloadTransport.UIDT).map { it.audioFileId } shouldContainExactly ["f0", "g0"]
 
                     row("f0").state shouldBe DownloadState.PAUSED
                     row("f0").pauseReason shouldBe DownloadPauseReason.INTERRUPTED
                     row("f0").stopReasonCode shouldBe 10
                     row("g0").stopReasonCode shouldBe 13
-                    run.releaseOrphans(DownloadTransport.UIDT) shouldBe emptyList()
+                    run.releaseOrphans(DownloadTransport.UIDT) shouldBe []
                 }
             }
         }
@@ -299,12 +299,12 @@ class BookTransferRunTest :
                     val transferring = async { run.run("b2", RecordingHost()) }
                     started.await()
 
-                    run.releaseOrphans(DownloadTransport.UIDT) shouldBe emptyList()
+                    run.releaseOrphans(DownloadTransport.UIDT) shouldBe []
                     row("g0").state shouldBe DownloadState.DOWNLOADING
 
                     release.complete(Unit)
                     transferring.await() shouldBe BookTransferOutcome.COMPLETED
-                    downloader.order shouldContainExactly listOf("g0")
+                    downloader.order shouldContainExactly ["g0"]
                 }
             }
         }
@@ -468,7 +468,7 @@ class BookTransferRunTest :
 
                     row("f0").pauseReason shouldBe DownloadPauseReason.SIGN_IN_REQUIRED
                     row("f0").stopReason shouldBe DownloadStopReason.AUTH_EXPIRED
-                    downloader.order shouldContainExactly listOf("f0")
+                    downloader.order shouldContainExactly ["f0"]
                 }
             }
         }
@@ -485,7 +485,7 @@ class BookTransferRunTest :
 
                     run.run("b1", RecordingHost()) shouldBe BookTransferOutcome.COMPLETED
 
-                    downloader.order shouldContainExactly listOf("f0", "f1")
+                    downloader.order shouldContainExactly ["f0", "f1"]
                 }
             }
         }
@@ -507,12 +507,12 @@ class BookTransferRunTest :
                     val first = async { run.run("b1", RecordingHost()) }
                     val second = async { run.run("b2", RecordingHost()) }
                     firstStarted.await()
-                    downloader.order shouldContainExactly listOf("f0")
+                    downloader.order shouldContainExactly ["f0"]
 
                     releaseFirst.complete(Unit)
                     first.await()
                     second.await()
-                    downloader.order shouldContainExactly listOf("f0", "g0")
+                    downloader.order shouldContainExactly ["f0", "g0"]
                 }
             }
         }
@@ -580,10 +580,10 @@ class BookTransferRunTest :
                     releaseFirst.complete(Unit)
 
                     first.await() shouldBe BookTransferOutcome.COMPLETED
-                    downloader.order shouldContainExactly listOf("f0")
+                    downloader.order shouldContainExactly ["f0"]
                     row("g0").state shouldBe DownloadState.QUEUED
                     row("g0").pauseReason shouldBe null
-                    secondHost.ends shouldBe emptyList()
+                    secondHost.ends shouldBe []
                 }
             }
         }

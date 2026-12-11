@@ -87,7 +87,7 @@ interface TranscodeSpawner {
      * The last lines the child wrote to stderr, oldest first — what explains a segment that came out
      * wrong. Bounded, so a chatty encoder cannot grow it. Empty for a spawner that keeps none.
      */
-    val stderrTail: List<String> get() = emptyList()
+    val stderrTail: List<String> get() = []
 
     suspend fun start(commands: List<List<String>>)
 

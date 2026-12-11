@@ -86,35 +86,35 @@ class MyShelvesViewModelTest :
         test("loading until a user is known, then the reader's own shelves") {
             runTest {
                 val user = MutableStateFlow<User?>(null)
-                val shelves = MutableStateFlow(listOf(shelf("s1", "Winter")))
+                val shelves = MutableStateFlow([shelf("s1", "Winter")])
                 build(user, shelves).state.test {
                     awaitItem() shouldBe MyShelvesUiState.Loading
                     user.value = user("u1")
                     awaitItem().shouldBeInstanceOf<MyShelvesUiState.Ready>().shelves.map { it.name } shouldBe
-                        listOf("Winter")
+                        ["Winter"]
                 }
             }
         }
 
         test("no shelves is Ready with an empty list, not Loading") {
             runTest {
-                build(MutableStateFlow(user("u1")), MutableStateFlow(emptyList())).state.test {
+                build(MutableStateFlow(user("u1")), MutableStateFlow([])).state.test {
                     awaitUntil { it !is MyShelvesUiState.Loading }.shouldBeInstanceOf<MyShelvesUiState.Ready>().shelves shouldBe
-                        emptyList()
+                        []
                 }
             }
         }
 
         test("while the library arrives an empty list stays Loading, and a shelf that lands is shown at once") {
             runTest {
-                val shelves = MutableStateFlow<List<Shelf>>(emptyList())
+                val shelves = MutableStateFlow<List<Shelf>>([])
                 build(MutableStateFlow(user("u1")), shelves, arriving = MutableStateFlow(true)).state.test {
                     awaitItem() shouldBe MyShelvesUiState.Loading
                     expectNoEvents()
-                    shelves.value = listOf(shelf("s1", "Winter"))
+                    shelves.value = [shelf("s1", "Winter")]
                     awaitUntil { it is MyShelvesUiState.Ready }.shouldBeInstanceOf<MyShelvesUiState.Ready>().shelves.map {
                         it.name
-                    } shouldBe listOf("Winter")
+                    } shouldBe ["Winter"]
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -123,12 +123,12 @@ class MyShelvesViewModelTest :
         test("once the library has arrived, no shelves is the reader's own empty list") {
             runTest {
                 val arriving = MutableStateFlow(true)
-                build(MutableStateFlow(user("u1")), MutableStateFlow(emptyList()), arriving).state.test {
+                build(MutableStateFlow(user("u1")), MutableStateFlow([]), arriving).state.test {
                     awaitItem() shouldBe MyShelvesUiState.Loading
                     expectNoEvents()
                     arriving.value = false
                     awaitUntil { it is MyShelvesUiState.Ready }.shouldBeInstanceOf<MyShelvesUiState.Ready>().shelves shouldBe
-                        emptyList()
+                        []
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -143,7 +143,7 @@ class MyShelvesViewModelTest :
                         every { firstCatchUpRunning } returns catchingUp
                     }
                 val users: UserRepository = mock { every { observeCurrentUser() } returns MutableStateFlow(user("u1")) }
-                val repo: ShelfRepository = mock { every { observeMyShelves(any()) } returns MutableStateFlow(emptyList()) }
+                val repo: ShelfRepository = mock { every { observeMyShelves(any()) } returns MutableStateFlow([]) }
                 MyShelvesViewModel(users, repo, sync).state.test {
                     awaitItem() shouldBe MyShelvesUiState.Loading
                     expectNoEvents()
@@ -162,7 +162,7 @@ class MyShelvesViewModelTest :
                     mock {
                         every { observeMyShelves(any()) } calls {
                             reads++
-                            if (reads == 1) flow { throw SimulatedFailure("db") } else flowOf(listOf(shelf("s1", "Winter")))
+                            if (reads == 1) flow { throw SimulatedFailure("db") } else flowOf([shelf("s1", "Winter")])
                         }
                     }
                 val vm = MyShelvesViewModel(users, repo, syncRepository(MutableStateFlow(false)))
@@ -171,7 +171,7 @@ class MyShelvesViewModelTest :
                     vm.refresh()
                     awaitUntil { it is MyShelvesUiState.Ready }.shouldBeInstanceOf<MyShelvesUiState.Ready>().shelves.map {
                         it.name
-                    } shouldBe listOf("Winter")
+                    } shouldBe ["Winter"]
                     cancelAndIgnoreRemainingEvents()
                 }
             }

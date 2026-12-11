@@ -19,7 +19,7 @@ import io.kotest.matchers.shouldBe
 private fun payload(
     bookTierLabel: String? = null,
     partTierLabel: String? = null,
-    chapters: List<BookChapterPayload> = emptyList(),
+    chapters: List<BookChapterPayload> = [],
 ) = BookSyncPayload(
     id = "book-1",
     libraryId = LibraryId("lib-1"),
@@ -40,9 +40,9 @@ private fun payload(
     rootRelPath = "Sanderson/The Way of Kings",
     inode = null,
     scannedAt = 0L,
-    contributors = emptyList(),
-    series = emptyList(),
-    audioFiles = emptyList(),
+    contributors = [],
+    series = [],
+    audioFiles = [],
     chapters = chapters,
     bookTierLabel = bookTierLabel,
     partTierLabel = partTierLabel,
@@ -64,7 +64,7 @@ class BookTierLabelsContractTest :
             val v =
                 payload(
                     chapters =
-                        listOf(
+                        [
                             BookChapterPayload(
                                 id = "ch-1",
                                 title = "Prologue",
@@ -73,7 +73,7 @@ class BookTierLabelsContractTest :
                                 partTitle = "The Way of Kings",
                                 bookTitle = "Book One",
                             ),
-                        ),
+                        ],
                 )
             contractJson.decodeFromString<BookSyncPayload>(contractJson.encodeToString(v)) shouldBe v
         }

@@ -154,7 +154,7 @@ class ShelfDiscoverRpcTest :
                             .single()
 
                     discovered.shelf.bookCount shouldBe 1
-                    discovered.coverBookIds shouldBe listOf("public-book")
+                    discovered.coverBookIds shouldBe ["public-book"]
                 }
             } finally {
                 libraryRoot.toFile().deleteRecursively()

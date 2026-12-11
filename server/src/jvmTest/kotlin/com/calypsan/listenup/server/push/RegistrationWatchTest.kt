@@ -223,7 +223,7 @@ class RegistrationWatchTest :
                     .shouldBeInstanceOf<AppResult.Success<*>>()
                 advanceUntilIdle() // let the fire-and-forget push land
 
-                delivered shouldBe listOf(listOf("tok-1") to PushPayload.RegistrationDecision(userId, approved = true))
+                delivered shouldBe [["tok-1"] to PushPayload.RegistrationDecision(userId, approved = true)]
                 fix.watchCount() shouldBe 0
             }
         }

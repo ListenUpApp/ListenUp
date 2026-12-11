@@ -60,7 +60,7 @@ class NonBlockingLogSinkTest :
             gate.complete(Unit)
             sink.closeAndDrain(timeout = 5.seconds) shouldBe true
 
-            written shouldContainExactly listOf("line 0", "line 1", "line 2", "3 dropped")
+            written shouldContainExactly ["line 0", "line 1", "line 2", "3 dropped"]
             scope.cancel()
         }
 

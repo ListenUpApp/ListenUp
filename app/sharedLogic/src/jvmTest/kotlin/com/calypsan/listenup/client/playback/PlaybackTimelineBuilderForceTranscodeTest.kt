@@ -48,17 +48,17 @@ class PlaybackTimelineBuilderForceTranscodeTest :
             runTest {
                 val asked = mutableListOf<Boolean>()
                 recordingBuilder(asked)
-                    .build(BookId("book-1"), listOf(file), "https://example.test", forceTranscode = true)
+                    .build(BookId("book-1"), [file], "https://example.test", forceTranscode = true)
                     .shouldBeSuccess()
-                asked shouldBe listOf(true)
+                asked shouldBe [true]
             }
         }
 
         test("an ordinary build leaves the decision to the device's declared codecs") {
             runTest {
                 val asked = mutableListOf<Boolean>()
-                recordingBuilder(asked).build(BookId("book-1"), listOf(file), "https://example.test").shouldBeSuccess()
-                asked shouldBe listOf(false)
+                recordingBuilder(asked).build(BookId("book-1"), [file], "https://example.test").shouldBeSuccess()
+                asked shouldBe [false]
             }
         }
     })

@@ -15,18 +15,18 @@ class BookFieldTest :
         }
 
         test("every book-core text field maps to BOOK_CORE") {
-            listOf(
+            [
                 BookField.TITLE,
                 BookField.SUBTITLE,
                 BookField.DESCRIPTION,
                 BookField.PUBLISHER,
                 BookField.PUBLISH_YEAR,
                 BookField.LANGUAGE,
-            ).forEach { it.domain shouldBe MetadataDomain.BOOK_CORE }
+            ].forEach { it.domain shouldBe MetadataDomain.BOOK_CORE }
         }
 
         test("genre-family fields all map to the GENRES domain") {
-            listOf(BookField.GENRES, BookField.MOODS, BookField.TAGS)
+            [BookField.GENRES, BookField.MOODS, BookField.TAGS]
                 .forEach { it.domain shouldBe MetadataDomain.GENRES }
         }
 

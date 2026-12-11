@@ -37,7 +37,7 @@ private class ExclusionsRig(
         sql.seedTestUser(USER)
         sql.seedTestUser(OTHER)
         sql.seedTestLibraryAndFolder()
-        listOf("book-1", "book-2").forEach { sql.seedTestBook(it) }
+        ["book-1", "book-2"].forEach { sql.seedTestBook(it) }
     }
 }
 

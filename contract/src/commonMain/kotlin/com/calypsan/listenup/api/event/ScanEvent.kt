@@ -66,7 +66,7 @@ sealed interface ScanEvent {
         /** Most-recently-analyzed file (library-relative path), sampled onto this throttled tick. */
         val currentFile: String? = null,
         /** Up to ~8 most-recently-matched books, newest last, for the marquee. */
-        val recentBooks: List<ScanBookRef> = emptyList(),
+        val recentBooks: List<ScanBookRef> = [],
     ) : ScanEvent
 
     /**

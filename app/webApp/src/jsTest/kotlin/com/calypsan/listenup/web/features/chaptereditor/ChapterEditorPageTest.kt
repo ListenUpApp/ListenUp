@@ -54,11 +54,11 @@ internal fun chapter(
 
 /** Three chapters, a minute apart — enough for order, numbering and neighbours to be real. */
 internal fun threeChapters() =
-    listOf(
+    [
         chapter("c1", "The Boy Who Lived", 0L, 60_000L),
         chapter("c2", "The Vanishing Glass", 60_000L, 60_000L),
         chapter("c3", "The Letters from No One", 120_000L, 60_000L),
-    )
+    ]
 
 @Suppress("LongParameterList")
 internal fun editingChapters(
@@ -70,7 +70,7 @@ internal fun editingChapters(
     canUndo: Boolean = false,
     isSaving: Boolean = false,
     changedElsewhere: Boolean = false,
-    lockedChapterIds: Set<String> = emptySet(),
+    lockedChapterIds: Set<String> = [],
     drift: ChapterEditorUiState.DriftState? = null,
 ) = ChapterEditorUiState.Editing(
     bookTitle = bookTitle,
@@ -191,11 +191,11 @@ private fun markerRows(host: HTMLElement) = host.querySelectorAll(".chm").asList
 
 /** Three chapters, the middle opening a part and the last opening a book. */
 private fun markedChapters() =
-    listOf(
+    [
         chapter("c1", "Credits", 0L),
         chapter("c2", "Dawn", 60_000L).copy(partTitle = "The First Part"),
         chapter("c3", "Dusk", 120_000L).copy(bookTitle = "Omnibus One"),
-    )
+    ]
 
 private fun button(
     host: HTMLElement,
@@ -257,8 +257,8 @@ class ChapterEditorPageTest :
             val host = page(editingChapters())
 
             rows(host).map { it.querySelector(".chr-t")?.textContent } shouldContainExactly
-                listOf("The Boy Who Lived", "The Vanishing Glass", "The Letters from No One")
-            rows(host).map { it.querySelector(".chr-n")?.textContent } shouldContainExactly listOf("1", "2", "3")
+                ["The Boy Who Lived", "The Vanishing Glass", "The Letters from No One"]
+            rows(host).map { it.querySelector(".chr-n")?.textContent } shouldContainExactly ["1", "2", "3"]
             rows(host)[1].querySelector(".chr-at")?.textContent shouldBe "0:01:00.0"
         }
 
@@ -274,7 +274,7 @@ class ChapterEditorPageTest :
             awaitFrame()
 
             rows(host).map { it.querySelector(".chr-t")?.textContent } shouldContainExactly
-                listOf("The Letters from No One")
+                ["The Letters from No One"]
             rows(host).single().querySelector(".chr-n")?.textContent shouldBe "3"
         }
 
@@ -291,7 +291,7 @@ class ChapterEditorPageTest :
             search.dispatchEvent(Event("input", EventInit(bubbles = true)))
             awaitFrame()
 
-            rows(host).map { it.querySelector(".chr-n")?.textContent } shouldContainExactly listOf("3")
+            rows(host).map { it.querySelector(".chr-n")?.textContent } shouldContainExactly ["3"]
         }
 
         // ⛔ The titles carry NO digits. With "Chapter 13" as a title, a number match and a title
@@ -307,7 +307,7 @@ class ChapterEditorPageTest :
             awaitFrame()
 
             // Chapter 1 only — never 10 through 19, whose numbers merely start with a 1.
-            rows(host).map { it.querySelector(".chr-n")?.textContent } shouldContainExactly listOf("1")
+            rows(host).map { it.querySelector(".chr-n")?.textContent } shouldContainExactly ["1"]
         }
 
         test("a search that matches nothing says so, and says what was searched for") {
@@ -326,12 +326,12 @@ class ChapterEditorPageTest :
             val selected = mutableListOf<String?>()
             val host = page(editingChapters(selectedChapterId = "c2"), onSelect = { selected += it })
 
-            rows(host).map { it.getAttribute("aria-current") } shouldContainExactly listOf("false", "true", "false")
+            rows(host).map { it.getAttribute("aria-current") } shouldContainExactly ["false", "true", "false"]
 
             rows(host)[0].click()
             awaitFrame()
 
-            selected shouldContainExactly listOf("c1")
+            selected shouldContainExactly ["c1"]
         }
 
         test("a row's title is the keyboard's way to select it") {
@@ -341,15 +341,15 @@ class ChapterEditorPageTest :
             val host = page(editingChapters(selectedChapterId = "c2"), onSelect = { selected += it })
 
             val titles = rows(host).map { it.querySelector(".chr-t") as HTMLElement }
-            titles.map { it.tagName } shouldContainExactly listOf("BUTTON", "BUTTON", "BUTTON")
-            titles.map { it.getAttribute("type") } shouldContainExactly listOf("button", "button", "button")
-            titles.map { it.getAttribute("aria-current") } shouldContainExactly listOf("false", "true", "false")
+            titles.map { it.tagName } shouldContainExactly ["BUTTON", "BUTTON", "BUTTON"]
+            titles.map { it.getAttribute("type") } shouldContainExactly ["button", "button", "button"]
+            titles.map { it.getAttribute("aria-current") } shouldContainExactly ["false", "true", "false"]
 
             titles[2].click()
             awaitFrame()
 
             // Once: the row's own click handler must not report it a second time.
-            selected shouldContainExactly listOf("c3")
+            selected shouldContainExactly ["c3"]
         }
 
         test("nudging moves a boundary a second in the direction pressed") {
@@ -360,7 +360,7 @@ class ChapterEditorPageTest :
             rowAction(host, 1, "Nudge forward").shouldNotBeNull().click()
             awaitFrame()
 
-            nudges shouldContainExactly listOf("c2" to -1_000L, "c2" to 1_000L)
+            nudges shouldContainExactly ["c2" to -1_000L, "c2" to 1_000L]
         }
 
         // ⛔ Pressing a row's own control must not also select the row. Without stopPropagation the
@@ -378,8 +378,8 @@ class ChapterEditorPageTest :
             rowAction(host, 2, "Nudge forward").shouldNotBeNull().click()
             awaitFrame()
 
-            nudges shouldContainExactly listOf("c3" to 1_000L)
-            selected shouldContainExactly emptyList()
+            nudges shouldContainExactly ["c3" to 1_000L]
+            selected shouldContainExactly []
         }
 
         // ⛔ Absent, not disabled. A position borrowed from a different book would write a number
@@ -398,13 +398,13 @@ class ChapterEditorPageTest :
             rowAction(host, 2, "Set start at playhead").shouldNotBeNull().click()
             awaitFrame()
 
-            snaps shouldContainExactly listOf("c3" to 61_500L)
+            snaps shouldContainExactly ["c3" to 61_500L]
         }
 
         test("the row the listener is inside is marked, and only that one") {
             val host = page(editingChapters(), playheadMs = 61_500L)
 
-            rows(host).map { it.querySelector(".chr-now") != null } shouldContainExactly listOf(false, true, false)
+            rows(host).map { it.querySelector(".chr-now") != null } shouldContainExactly [false, true, false]
         }
 
         test("a lock reads as state, not as a button that did nothing") {
@@ -418,7 +418,7 @@ class ChapterEditorPageTest :
             rowAction(host, 1, "Unlock chapter").shouldNotBeNull().click()
             awaitFrame()
 
-            toggled shouldContainExactly listOf("c2")
+            toggled shouldContainExactly ["c2"]
         }
 
         // Spec 7.4: "precise time (tap to type to the ms)". The time is its own control.
@@ -438,7 +438,7 @@ class ChapterEditorPageTest :
             dialogButton(host, "Set").shouldNotBeNull().click()
             awaitFrame()
 
-            retimes shouldContainExactly listOf("c2" to 62_345L)
+            retimes shouldContainExactly ["c2" to 62_345L]
         }
 
         test("something that is not a time is refused where it was typed") {
@@ -462,7 +462,7 @@ class ChapterEditorPageTest :
             rowMenuItem(host, 0, "Insert chapter below").shouldNotBeNull().click()
             awaitFrame()
 
-            inserts shouldContainExactly listOf("c1" to "New chapter")
+            inserts shouldContainExactly ["c1" to "New chapter"]
         }
 
         test("play from here is offered only while this book is the one playing") {
@@ -475,7 +475,7 @@ class ChapterEditorPageTest :
             rowAction(host, 2, "Play from here").shouldNotBeNull().click()
             awaitFrame()
 
-            plays shouldContainExactly listOf("c3")
+            plays shouldContainExactly ["c3"]
         }
 
         // ---- The timeline (spec §7.3), on the shared TimelineLane the phones use.
@@ -542,7 +542,7 @@ class ChapterEditorPageTest :
 
             lane.dispatchEvent(pointer("pointerup", x, y))
             awaitFrame()
-            retimes shouldBe emptyList()
+            retimes shouldBe []
         }
 
         test("the zoom buttons narrow and widen the window the lane shows") {
@@ -574,7 +574,7 @@ class ChapterEditorPageTest :
             document.body!!.dispatchEvent(key("ArrowLeft", shift = true))
             awaitFrame()
 
-            nudges shouldContainExactly listOf("c2" to 1_000L, "c2" to -100L)
+            nudges shouldContainExactly ["c2" to 1_000L, "c2" to -100L]
         }
 
         test("inside the shell's key dispatcher the editor's arrows nudge and never reach the player") {
@@ -620,12 +620,12 @@ class ChapterEditorPageTest :
                 document.body!!.dispatchEvent(key("ArrowLeft"))
                 awaitFrame()
 
-                nudges shouldContainExactly listOf("c2" to -1_000L)
-                playerKeys shouldBe emptyList()
+                nudges shouldContainExactly ["c2" to -1_000L]
+                playerKeys shouldBe []
 
                 // A key the editor does not own still reaches the player.
                 document.body!!.dispatchEvent(key(" "))
-                playerKeys shouldBe listOf(" ")
+                playerKeys shouldBe [" "]
             } finally {
                 removePlayer()
                 removeListener()
@@ -640,7 +640,7 @@ class ChapterEditorPageTest :
             document.body!!.dispatchEvent(key("["))
             awaitFrame()
 
-            selections shouldContainExactly listOf("c3", "c1")
+            selections shouldContainExactly ["c3", "c1"]
         }
 
         test("renaming opens on the chapter's current title and reports the new one") {
@@ -659,7 +659,7 @@ class ChapterEditorPageTest :
             dialogButton(host, "Rename").shouldNotBeNull().click()
             awaitFrame()
 
-            renames shouldContainExactly listOf("c2" to "The Vanishing Cabinet")
+            renames shouldContainExactly ["c2" to "The Vanishing Cabinet"]
         }
 
         // ⛔ Refused here rather than stored and caught at save. The ViewModel refuses it too, but a
@@ -688,12 +688,12 @@ class ChapterEditorPageTest :
 
             host.querySelector("dialog")?.textContent.shouldNotBeNull() shouldContain
                 "Its span joins the chapter before it. The audio is untouched."
-            removed shouldContainExactly emptyList()
+            removed shouldContainExactly []
 
             dialogButton(host, "Delete").shouldNotBeNull().click()
             awaitFrame()
 
-            removed shouldContainExactly listOf("c3")
+            removed shouldContainExactly ["c3"]
         }
 
         test("dismissing the delete confirmation removes nothing") {
@@ -705,7 +705,7 @@ class ChapterEditorPageTest :
             dialogButton(host, "Cancel").shouldNotBeNull().click()
             awaitFrame()
 
-            removed shouldContainExactly emptyList()
+            removed shouldContainExactly []
         }
 
         // ── markers ───────────────────────────────────────────────────────────────
@@ -721,7 +721,7 @@ class ChapterEditorPageTest :
             val host = page(editingChapters(chapters = markedChapters()))
 
             markerRows(host).map { it.querySelector(".chm-t")?.textContent } shouldContainExactly
-                listOf("The First Part", "Omnibus One")
+                ["The First Part", "Omnibus One"]
             val list =
                 host
                     .querySelector(".ched-list")
@@ -733,14 +733,14 @@ class ChapterEditorPageTest :
                 list.indexOf("Credits") shouldBeLessThan list.indexOf("The First Part")
             }
             markerRows(host)[0].querySelectorAll("button").asList().map { it.textContent?.trim() } shouldContainExactly
-                listOf("Rename", "Move", "Remove marker")
+                ["Rename", "Move", "Remove marker"]
         }
 
         test("a chapter opening both tiers draws the book above the part") {
-            val both = listOf(chapter("c1", "Dawn").copy(partTitle = "Part", bookTitle = "Book"))
+            val both = [chapter("c1", "Dawn").copy(partTitle = "Part", bookTitle = "Book")]
 
             markerRows(page(editingChapters(chapters = both))).map { it.querySelector(".chm-t")?.textContent } shouldContainExactly
-                listOf("Book", "Part")
+                ["Book", "Part"]
         }
 
         test("search is a flat result set, so marker rows step aside") {
@@ -779,7 +779,7 @@ class ChapterEditorPageTest :
             awaitFrame()
 
             withClue("renamed where it stands") {
-                saves shouldContainExactly listOf(listOf("c3", ChapterMarkerTier.Book, "Omnibus Two", "c3"))
+                saves shouldContainExactly [["c3", ChapterMarkerTier.Book, "Omnibus Two", "c3"]]
             }
         }
 
@@ -835,7 +835,7 @@ class ChapterEditorPageTest :
             awaitFrame()
 
             withClue("moved under the name it has") {
-                saves shouldContainExactly listOf(listOf("c2", ChapterMarkerTier.Part, "The First Part", "c3"))
+                saves shouldContainExactly [["c2", ChapterMarkerTier.Part, "The First Part", "c3"]]
             }
             host.querySelector("dialog").shouldBeNull()
         }
@@ -855,7 +855,7 @@ class ChapterEditorPageTest :
                 .click()
             awaitFrame()
 
-            removed shouldContainExactly listOf("c2" to ChapterMarkerTier.Part)
+            removed shouldContainExactly ["c2" to ChapterMarkerTier.Part]
         }
 
         test("a chapter's menu starts a part or a book, opening on the default name") {
@@ -878,7 +878,7 @@ class ChapterEditorPageTest :
             awaitFrame()
 
             started shouldContainExactly
-                listOf(listOf("c2", ChapterMarkerTier.Part, "Part 1"), listOf("c3", ChapterMarkerTier.Book, "Book 1"))
+                [["c2", ChapterMarkerTier.Part, "Part 1"], ["c3", ChapterMarkerTier.Book, "Book 1"]]
         }
 
         test("cancelling a new marker writes nothing") {
@@ -891,7 +891,7 @@ class ChapterEditorPageTest :
             dialogButton(host, "Cancel").shouldNotBeNull().click()
             awaitFrame()
 
-            started shouldContainExactly emptyList()
+            started shouldContainExactly []
         }
 
         test("a chapter already opening a tier is not offered that tier again") {
@@ -904,12 +904,12 @@ class ChapterEditorPageTest :
         // ⛔ In the browser, not only on the JVM: Kotlin/JS `Regex.matches` takes the first alternative
         // that matches and then checks the end, so an alternative that can match nothing hides every
         // one after it. No sharedLogic lane runs on JS, which is why this lives here.
-        listOf(
-            listOf("Part One", "Part Two"),
-            listOf("Part Ten", "Part Twenty-One"),
-            listOf("Part I", "Part II"),
-            listOf("Part 1", "Part 2"),
-        ).forEach { titles ->
+        [
+            ["Part One", "Part Two"],
+            ["Part Ten", "Part Twenty-One"],
+            ["Part I", "Part II"],
+            ["Part 1", "Part 2"],
+        ].forEach { titles ->
             test("a book with $titles earns the offer in the browser") {
                 val chapters = titles.mapIndexed { i, title -> chapter("c$i", title, i * 60_000L) }
 
@@ -926,7 +926,7 @@ class ChapterEditorPageTest :
 
         test("the offer steps aside during search, as it does on Android and iOS") {
             val host =
-                page(editingChapters().copy(partSuggestion = PartSuggestion(listOf("Part I", "Part II"))))
+                page(editingChapters().copy(partSuggestion = PartSuggestion(["Part I", "Part II"])))
 
             val search = host.querySelector("#ched-search") as HTMLInputElement
             search.value = "Glass"
@@ -943,14 +943,14 @@ class ChapterEditorPageTest :
             rowMenuItem(host, 1, "Rename chapter").shouldNotBeNull().click()
             awaitFrame()
 
-            selections shouldContainExactly emptyList()
+            selections shouldContainExactly []
         }
 
         test("the offer names what it would mark, and takes its answer in place") {
             val answers = mutableListOf<String>()
             val host =
                 page(
-                    editingChapters().copy(partSuggestion = PartSuggestion(listOf("Part I", "Part II", "Part III"))),
+                    editingChapters().copy(partSuggestion = PartSuggestion(["Part I", "Part II", "Part III"])),
                     markers =
                         chapterMarkerCalls(
                             onAcceptSuggestion = { answers += "accept" },
@@ -970,7 +970,7 @@ class ChapterEditorPageTest :
             button(host, "Use as parts").shouldNotBeNull().click()
             button(host, "Not now").shouldNotBeNull().click()
 
-            answers shouldContainExactly listOf("accept", "dismiss")
+            answers shouldContainExactly ["accept", "dismiss"]
         }
 
         test("Save is disabled until something changes, and says so while it is in flight") {
@@ -1019,7 +1019,7 @@ class ChapterEditorPageTest :
             val added = mutableListOf<Pair<Long, String>>()
             val host =
                 page(
-                    editingChapters(chapters = emptyList()),
+                    editingChapters(chapters = []),
                     playheadMs = 12_000L,
                     onAddAt = { at, title -> added += at to title },
                 )
@@ -1028,11 +1028,11 @@ class ChapterEditorPageTest :
             button(host, "Add first chapter at playhead").shouldNotBeNull().click()
             awaitFrame()
 
-            added shouldContainExactly listOf(12_000L to "New chapter")
+            added shouldContainExactly [12_000L to "New chapter"]
         }
 
         test("an unchaptered book with nothing playing says how to place the first boundary") {
-            val host = page(editingChapters(chapters = emptyList()), playheadMs = null)
+            val host = page(editingChapters(chapters = []), playheadMs = null)
 
             button(host, "Add first chapter at playhead").shouldBeNull()
             host.querySelector(".empty-line")?.textContent shouldBe "Play this book to place the first boundary."
@@ -1106,7 +1106,7 @@ class ChapterEditorPageTest :
             button(host, "Pin first anchor at playhead").shouldNotBeNull().click()
             awaitFrame()
 
-            pins shouldContainExactly listOf("c2" to 58_200L)
+            pins shouldContainExactly ["c2" to 58_200L]
         }
 
         test("the second pin asks for the second anchor, and both are named by their number") {
@@ -1124,7 +1124,7 @@ class ChapterEditorPageTest :
 
             button(host, "Pin second anchor at playhead").shouldNotBeNull()
             host.querySelectorAll(".drift-slot-v").asList().map { it.textContent } shouldContainExactly
-                listOf("Chapter 1 · 0:00:02.0", "Not pinned")
+                ["Chapter 1 · 0:00:02.0", "Not pinned"]
         }
 
         // ⛔ Nothing moves until Apply. The summary describes a proposal.
@@ -1232,7 +1232,7 @@ private fun List<HTMLElement>.shouldBeEmptyList() {
 
 /** A title with no digits anywhere in it, so a number search cannot match it by accident. */
 private fun numberless(n: Int): String =
-    listOf(
+    [
         "The Boy Who Lived",
         "The Vanishing Glass",
         "The Letters from No One",
@@ -1253,4 +1253,4 @@ private fun numberless(n: Int): String =
         "Dobby's Warning",
         "The Burrow",
         "The Whomping Willow",
-    )[(n - 1) % 20]
+    ][(n - 1) % 20]

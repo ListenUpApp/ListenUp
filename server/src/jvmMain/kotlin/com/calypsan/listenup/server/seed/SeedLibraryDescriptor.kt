@@ -91,19 +91,19 @@ private fun MutableList<SeedBook>.addRepresentativeBooks() {
         SeedBook(
             folderPath = "$AUTHOR_WREN_HALLOWAY/$SERIES_EMBER_CODEX/$SERIES_EMBER_CODEX",
             title = SERIES_EMBER_CODEX,
-            authors = listOf(AUTHOR_WREN_HALLOWAY),
-            narrators = listOf(NARRATOR_MARLOWE_FINCH),
+            authors = [AUTHOR_WREN_HALLOWAY],
+            narrators = [NARRATOR_MARLOWE_FINCH],
             series = SeedSeries(name = SERIES_EMBER_CODEX, sequence = "1"),
             tracks =
-                listOf(
+                [
                     SeedTrack(fileName = TRACK_SINGLE_M4B, durationSeconds = 18, trackNumber = 1),
-                ),
+                ],
             chapters =
-                listOf(
+                [
                     SeedChapter(title = "The First Flame", startSeconds = 0),
                     SeedChapter(title = "Ash and Ember", startSeconds = 6),
                     SeedChapter(title = "The Codex Revealed", startSeconds = 12),
-                ),
+                ],
             sidecar = SeedSidecar.METADATA_JSON,
             hasCover = true,
             description = "Lyra discovers a tome that should not exist — and a power she cannot name.",
@@ -115,16 +115,16 @@ private fun MutableList<SeedBook>.addRepresentativeBooks() {
         SeedBook(
             folderPath = "$AUTHOR_WREN_HALLOWAY/$SERIES_EMBER_CODEX/$SERIES_EMBER_CODEX - Shattered Sigil",
             title = "$SERIES_EMBER_CODEX: Shattered Sigil",
-            authors = listOf(AUTHOR_WREN_HALLOWAY),
-            narrators = listOf(NARRATOR_MARLOWE_FINCH),
+            authors = [AUTHOR_WREN_HALLOWAY],
+            narrators = [NARRATOR_MARLOWE_FINCH],
             series = SeedSeries(name = SERIES_EMBER_CODEX, sequence = "2"),
             tracks =
-                listOf(
+                [
                     SeedTrack(fileName = TRACK_01_MP3, durationSeconds = 5, trackNumber = 1),
                     SeedTrack(fileName = TRACK_02_MP3, durationSeconds = 6, trackNumber = 2),
                     SeedTrack(fileName = TRACK_03_MP3, durationSeconds = 5, trackNumber = 3),
-                ),
-            chapters = emptyList(),
+                ],
+            chapters = [],
             sidecar = SeedSidecar.NFO,
             hasCover = true,
             description = "The sigil fractures. The alliance splinters. Lyra stands alone.",
@@ -136,17 +136,17 @@ private fun MutableList<SeedBook>.addRepresentativeBooks() {
         SeedBook(
             folderPath = "$AUTHOR_WREN_HALLOWAY/$SERIES_EMBER_CODEX/$SERIES_EMBER_CODEX - The Final Pyre",
             title = "$SERIES_EMBER_CODEX: The Final Pyre",
-            authors = listOf(AUTHOR_WREN_HALLOWAY),
-            narrators = listOf(NARRATOR_MARLOWE_FINCH),
+            authors = [AUTHOR_WREN_HALLOWAY],
+            narrators = [NARRATOR_MARLOWE_FINCH],
             series = SeedSeries(name = SERIES_EMBER_CODEX, sequence = "3"),
             tracks =
-                listOf(
+                [
                     SeedTrack(fileName = TRACK_01_MP3, durationSeconds = 4, trackNumber = 1),
                     SeedTrack(fileName = TRACK_02_MP3, durationSeconds = 5, trackNumber = 2),
                     SeedTrack(fileName = TRACK_03_MP3, durationSeconds = 6, trackNumber = 3),
                     SeedTrack(fileName = "04.mp3", durationSeconds = 4, trackNumber = 4),
-                ),
-            chapters = emptyList(),
+                ],
+            chapters = [],
             sidecar = SeedSidecar.OPF,
             hasCover = true,
             description = "Fire must consume everything before something new can grow.",
@@ -160,18 +160,18 @@ private fun MutableList<SeedBook>.addRepresentativeBooks() {
         SeedBook(
             folderPath = "Cassia Vane/The Clockwork Archipelago",
             title = "The Clockwork Archipelago",
-            authors = listOf("Cassia Vane"),
-            narrators = listOf("Idris Okafor"),
+            authors = ["Cassia Vane"],
+            narrators = ["Idris Okafor"],
             series = null,
             tracks =
-                listOf(
+                [
                     SeedTrack(fileName = TRACK_01_MP3, durationSeconds = 5, trackNumber = 1),
                     SeedTrack(fileName = TRACK_02_MP3, durationSeconds = 6, trackNumber = 2),
                     SeedTrack(fileName = TRACK_03_MP3, durationSeconds = 5, trackNumber = 3),
                     SeedTrack(fileName = "04.mp3", durationSeconds = 6, trackNumber = 4),
                     SeedTrack(fileName = "05.mp3", durationSeconds = 5, trackNumber = 5),
-                ),
-            chapters = emptyList(),
+                ],
+            chapters = [],
             sidecar = SeedSidecar.DESC_TXT,
             hasCover = true,
             description = "Islands of brass and steam. A navigator who cannot forget. A chart that rewrites itself.",
@@ -184,19 +184,19 @@ private fun MutableList<SeedBook>.addRepresentativeBooks() {
         SeedBook(
             folderPath = "Theo Morrow/The Glass Meridian",
             title = "The Glass Meridian",
-            authors = listOf("Theo Morrow"),
-            narrators = listOf("Priya Sundaram"),
+            authors = ["Theo Morrow"],
+            narrators = ["Priya Sundaram"],
             series = null,
             tracks =
-                listOf(
+                [
                     SeedTrack(fileName = TRACK_SINGLE_M4B, durationSeconds = 20, trackNumber = 1),
-                ),
+                ],
             chapters =
-                listOf(
+                [
                     SeedChapter(title = "Zero Latitude", startSeconds = 0),
                     SeedChapter(title = "The Glass Line", startSeconds = 7),
                     SeedChapter(title = "True North", startSeconds = 14),
-                ),
+                ],
             sidecar = SeedSidecar.READER_TXT,
             hasCover = true,
             description = "A cartographer who maps places that do not yet exist.",
@@ -214,16 +214,16 @@ private fun MutableList<SeedBook>.addEdgeCaseBooks() {
         SeedBook(
             folderPath = "Aldric Penn/The Salt Roads",
             title = "The Salt Roads",
-            authors = listOf("Aldric Penn"),
-            narrators = listOf("Nora Vex"),
+            authors = ["Aldric Penn"],
+            narrators = ["Nora Vex"],
             series = null,
             tracks =
-                listOf(
+                [
                     SeedTrack(fileName = TRACK_01_MP3, durationSeconds = 4, trackNumber = 1),
                     SeedTrack(fileName = TRACK_02_MP3, durationSeconds = 5, trackNumber = 2),
                     SeedTrack(fileName = TRACK_03_MP3, durationSeconds = 4, trackNumber = 3),
-                ),
-            chapters = emptyList(),
+                ],
+            chapters = [],
             sidecar = SeedSidecar.NONE,
             hasCover = false,
             description = "Trade routes, betrayal, and a merchant who knows too much.",
@@ -235,19 +235,19 @@ private fun MutableList<SeedBook>.addEdgeCaseBooks() {
         SeedBook(
             folderPath = "Isolde Crane/A Treatise on the Peculiar Navigation of Unmapped Tidal Seas",
             title = "A Treatise on the Peculiar Navigation of Unmapped Tidal Seas and Their Inhabitants",
-            authors = listOf("Isolde Crane"),
-            narrators = listOf("Finn Maccabe"),
+            authors = ["Isolde Crane"],
+            narrators = ["Finn Maccabe"],
             series = null,
             tracks =
-                listOf(
+                [
                     SeedTrack(fileName = TRACK_SINGLE_M4B, durationSeconds = 15, trackNumber = 1),
-                ),
+                ],
             chapters =
-                listOf(
+                [
                     SeedChapter(title = "Prologue", startSeconds = 0),
                     SeedChapter(title = "On Currents Unseen", startSeconds = 6),
                     SeedChapter(title = "Afterword", startSeconds = 11),
-                ),
+                ],
             sidecar = SeedSidecar.METADATA_JSON,
             hasCover = true,
             description = "A Victorian scholar's field notes on seas that refuse to be charted.",
@@ -259,16 +259,16 @@ private fun MutableList<SeedBook>.addEdgeCaseBooks() {
         SeedBook(
             folderPath = "Sable Orin/The Fractured Court",
             title = "The Fractured Court",
-            authors = listOf("Sable Orin"),
-            narrators = listOf("Lena Vask", "Dex Orin"),
+            authors = ["Sable Orin"],
+            narrators = ["Lena Vask", "Dex Orin"],
             series = null,
             tracks =
-                listOf(
+                [
                     SeedTrack(fileName = TRACK_01_MP3, durationSeconds = 5, trackNumber = 1),
                     SeedTrack(fileName = TRACK_02_MP3, durationSeconds = 6, trackNumber = 2),
                     SeedTrack(fileName = TRACK_03_MP3, durationSeconds = 5, trackNumber = 3),
-                ),
-            chapters = emptyList(),
+                ],
+            chapters = [],
             sidecar = SeedSidecar.NFO,
             hasCover = true,
             description = "Two narrators voice a courtroom where no verdict is safe.",
@@ -280,18 +280,18 @@ private fun MutableList<SeedBook>.addEdgeCaseBooks() {
         SeedBook(
             folderPath = "Remy Vaux and Dalia Stern/The Iron Horizon",
             title = "The Iron Horizon",
-            authors = listOf("Remy Vaux", "Dalia Stern"),
-            narrators = listOf("Kit Harker"),
+            authors = ["Remy Vaux", "Dalia Stern"],
+            narrators = ["Kit Harker"],
             series = null,
             tracks =
-                listOf(
+                [
                     SeedTrack(fileName = TRACK_SINGLE_M4B, durationSeconds = 16, trackNumber = 1),
-                ),
+                ],
             chapters =
-                listOf(
+                [
                     SeedChapter(title = "Chapter 1", startSeconds = 0),
                     SeedChapter(title = "Chapter 2", startSeconds = 8),
-                ),
+                ],
             sidecar = SeedSidecar.OPF,
             hasCover = true,
             description = "Two engineers. One impossible bridge. A city that bets everything on them.",
@@ -304,18 +304,18 @@ private fun MutableList<SeedBook>.addEdgeCaseBooks() {
         SeedBook(
             folderPath = "Petra Lund/The Hollow Winter",
             title = "The Hollow Winter",
-            authors = listOf("Petra Lund"),
-            narrators = listOf("Soren Mast"),
+            authors = ["Petra Lund"],
+            narrators = ["Soren Mast"],
             series = null,
             tracks =
-                listOf(
+                [
                     SeedTrack(fileName = TRACK_SINGLE_M4B, durationSeconds = 14, trackNumber = 1),
-                ),
+                ],
             chapters =
-                listOf(
+                [
                     SeedChapter(title = "First Snow", startSeconds = 0),
                     SeedChapter(title = "The Long Dark", startSeconds = 7),
-                ),
+                ],
             sidecar = SeedSidecar.READER_TXT,
             hasCover = true,
             description = "A lighthouse keeper. Eleven months of silence. One letter that changes everything.",
@@ -334,21 +334,21 @@ private fun MutableList<SeedBook>.addTranscodeFixtureBook() {
         SeedBook(
             folderPath = "$AUTHOR_WREN_HALLOWAY/The Undecodable Hour",
             title = "The Undecodable Hour",
-            authors = listOf(AUTHOR_WREN_HALLOWAY),
-            narrators = listOf(NARRATOR_MARLOWE_FINCH),
+            authors = [AUTHOR_WREN_HALLOWAY],
+            narrators = [NARRATOR_MARLOWE_FINCH],
             series = null,
             // 20 seconds: the browser proof seeks to 10s and then asserts that decoding continues
             // past it. A shorter book leaves no room after the seek.
             tracks =
-                listOf(
+                [
                     SeedTrack(
                         fileName = TRACK_SINGLE_M4B,
                         durationSeconds = 20,
                         trackNumber = 1,
                         codecOverride = "eac3",
                     ),
-                ),
-            chapters = emptyList(),
+                ],
+            chapters = [],
             sidecar = SeedSidecar.NONE,
             hasCover = false,
             description = "A fixture whose only job is to be undecodable in a browser.",

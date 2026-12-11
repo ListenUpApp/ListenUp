@@ -26,7 +26,7 @@ class ScanEventContractTest :
                     authorsMatched = 21,
                     totalDurationMs = 252_000_000L,
                     currentFile = "Sanderson, Brandon/Mistborn/01.m4b",
-                    recentBooks = listOf(ScanBookRef("Mistborn", "Brandon Sanderson")),
+                    recentBooks = [ScanBookRef("Mistborn", "Brandon Sanderson")],
                 )
             val decoded = json.decodeFromString(ScanEvent.serializer(), json.encodeToString(ScanEvent.serializer(), event))
             decoded shouldBe event

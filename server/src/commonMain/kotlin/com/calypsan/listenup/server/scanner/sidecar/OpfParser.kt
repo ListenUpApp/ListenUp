@@ -66,8 +66,8 @@ private fun leadingYearOf(date: String): Int? {
  * namespace to a different prefix would not parse.
  */
 internal class OpfParser : SidecarParser {
-    override val supportedFilenames: Set<String> = emptySet()
-    override val supportedExtensions: Set<String> = setOf("opf")
+    override val supportedFilenames: Set<String> = []
+    override val supportedExtensions: Set<String> = ["opf"]
 
     override suspend fun parse(file: Path): SidecarMetadata? =
         try {
@@ -85,12 +85,12 @@ internal class OpfParser : SidecarParser {
                         .metaContent("calibre:series")
                         ?.let { seriesName ->
                             // calibre:series_index is optional; absent → null sequence (valid)
-                            listOf(
+                            [
                                 SeriesEntry(
                                     name = seriesName,
                                     sequence = root.metaContent("calibre:series_index"),
                                 ),
-                            )
+                            ]
                         }.orEmpty(),
                 genres = root.allText("dc:subject"),
                 isbn = ids.isbn,

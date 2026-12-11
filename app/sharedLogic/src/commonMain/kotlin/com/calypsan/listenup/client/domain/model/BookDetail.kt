@@ -32,20 +32,20 @@ data class BookDetail(
     val addedAt: Timestamp,
     val updatedAt: Timestamp,
     val description: String? = null,
-    override val series: List<BookSeries> = emptyList(),
+    override val series: List<BookSeries> = [],
     val publishYear: Int? = null,
     val publisher: String? = null,
     val language: String? = null,
     val isbn: String? = null,
     val asin: String? = null,
     val abridged: Boolean = false,
-    val allContributors: List<BookContributor> = emptyList(),
-    val genres: List<Genre> = emptyList(),
-    val tags: List<Tag> = emptyList(),
+    val allContributors: List<BookContributor> = [],
+    val genres: List<Genre> = [],
+    val tags: List<Tag> = [],
     val hasScanWarning: Boolean = false,
-    val moods: List<Mood> = emptyList(),
+    val moods: List<Mood> = [],
     /** Audio files for this book; hydrated only for the detail view. Used for the format summary. */
-    val audioFiles: List<AudioFile> = emptyList(),
+    val audioFiles: List<AudioFile> = [],
     /**
      * Server tag-read normalization gain (ReplayGain/iTunNORM) in dB; null when the file carries
      * no tag. The playback engine's fallback input when no client-measured gain exists yet.

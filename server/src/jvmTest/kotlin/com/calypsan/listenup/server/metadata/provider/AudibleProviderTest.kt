@@ -42,15 +42,15 @@ class AudibleProviderTest :
                 asin = "B01",
                 title = "The Way of Kings",
                 subtitle = "The Stormlight Archive, Book 1",
-                authors = listOf(AudibleContributor("a1", "Brandon Sanderson")),
-                narrators = listOf(AudibleContributor("", "Kate Reading"), AudibleContributor("n2", "Michael Kramer")),
+                authors = [AudibleContributor("a1", "Brandon Sanderson")],
+                narrators = [AudibleContributor("", "Kate Reading"), AudibleContributor("n2", "Michael Kramer")],
                 publisher = "Macmillan Audio",
                 releaseDate = "2010-08-31",
                 runtimeMinutes = 2734,
                 description = "Roshar is a world of stone and storms.",
                 coverUrl = "https://a/wok.jpg",
-                series = listOf(AudibleSeriesEntry(asin = "S1", name = "The Stormlight Archive", position = "1")),
-                genres = listOf("Fantasy", "Epic"),
+                series = [AudibleSeriesEntry(asin = "S1", name = "The Stormlight Archive", position = "1")],
+                genres = ["Fantasy", "Epic"],
                 language = "english",
                 rating = 4.8f,
                 ratingCount = 100,
@@ -62,8 +62,8 @@ class AudibleProviderTest :
                     asin = "B01",
                     title = "The Way of Kings",
                     subtitle = "",
-                    authors = listOf(AudibleContributor("a1", "Brandon Sanderson")),
-                    narrators = emptyList(),
+                    authors = [AudibleContributor("a1", "Brandon Sanderson")],
+                    narrators = [],
                     coverUrl = "https://a/c.jpg",
                     runtimeMinutes = 60,
                     releaseDate = "2010-08-31",
@@ -83,8 +83,8 @@ class AudibleProviderTest :
                     asin = "B02",
                     title = "T",
                     subtitle = "",
-                    authors = emptyList(),
-                    narrators = emptyList(),
+                    authors = [],
+                    narrators = [],
                     coverUrl = "",
                     runtimeMinutes = 0,
                     releaseDate = "",
@@ -107,10 +107,10 @@ class AudibleProviderTest :
             core.explicit.shouldBeNull()
             core.abridged.shouldBeNull()
 
-            core.authors.map { it.name to it.role } shouldBe listOf("Brandon Sanderson" to ContributorRole.AUTHOR)
+            core.authors.map { it.name to it.role } shouldBe ["Brandon Sanderson" to ContributorRole.AUTHOR]
             core.authors.single().key shouldBe "a1"
             core.narrators.map { it.name to it.role } shouldBe
-                listOf("Kate Reading" to ContributorRole.NARRATOR, "Michael Kramer" to ContributorRole.NARRATOR)
+                ["Kate Reading" to ContributorRole.NARRATOR, "Michael Kramer" to ContributorRole.NARRATOR]
             // Blank contributor ASIN becomes a null key.
             core.narrators
                 .first()
@@ -133,10 +133,10 @@ class AudibleProviderTest :
 
         test("Audible chapters map to an accurate ChapterListMeta") {
             val list =
-                listOf(
+                [
                     AudibleChapter(title = "Prologue", startMs = 0, durationMs = 120_000),
                     AudibleChapter(title = "", startMs = 120_000, durationMs = 0),
-                ).toChapterListMeta()
+                ].toChapterListMeta()
 
             list.shouldNotBeNull()
             list.accurate shouldBe true
@@ -160,8 +160,8 @@ class AudibleProviderTest :
         }
 
         test("Audible genres map to GENRE-kind terms, dropping blanks") {
-            val genres = listOf("Fantasy", "", "Epic").toGenreMetas()
-            genres.map { it.name } shouldBe listOf("Fantasy", "Epic")
+            val genres = ["Fantasy", "", "Epic"].toGenreMetas()
+            genres.map { it.name } shouldBe ["Fantasy", "Epic"]
             genres.all { it.kind == GenreKind.GENRE } shouldBe true
         }
 
@@ -173,16 +173,16 @@ class AudibleProviderTest :
                 asin = asin,
                 title = "T",
                 subtitle = "",
-                authors = emptyList(),
-                narrators = emptyList(),
+                authors = [],
+                narrators = [],
                 coverUrl = cover,
                 runtimeMinutes = 0,
                 releaseDate = "",
             )
 
-            listOf(hit("B1", ""), hit("B2", "https://a/cover.jpg")).toCoverMetas() shouldBe
-                listOf(CoverMeta(url = "https://a/cover.jpg", sourceKey = "B2"))
-            listOf(hit("B1", "")).toCoverMetas() shouldBe emptyList()
+            [hit("B1", ""), hit("B2", "https://a/cover.jpg")].toCoverMetas() shouldBe
+                [CoverMeta(url = "https://a/cover.jpg", sourceKey = "B2")]
+            [hit("B1", "")].toCoverMetas() shouldBe []
         }
 
         // ─── RatingSource ──────────────────────────────────────────────────────────
@@ -230,7 +230,7 @@ class AudibleProviderTest :
                         override suspend fun search(
                             region: AudibleRegion,
                             params: SearchParams,
-                        ): AppResult<List<AudibleSearchResult>> = AppResult.Success(emptyList())
+                        ): AppResult<List<AudibleSearchResult>> = AppResult.Success([])
 
                         override suspend fun getBook(
                             region: AudibleRegion,
@@ -240,12 +240,12 @@ class AudibleProviderTest :
                         override suspend fun getChapters(
                             region: AudibleRegion,
                             asin: String,
-                        ): AppResult<List<AudibleChapter>> = AppResult.Success(emptyList())
+                        ): AppResult<List<AudibleChapter>> = AppResult.Success([])
 
                         override suspend fun getProductTags(
                             region: AudibleRegion,
                             asin: String,
-                        ): AppResult<List<ProductTag>> = AppResult.Success(emptyList())
+                        ): AppResult<List<ProductTag>> = AppResult.Success([])
                     }
                 val provider = AudibleProvider(testMetadataService(audible, sql))
                 runTest {
@@ -292,9 +292,9 @@ private fun testMetadataService(
 
 /** Minimal hand-rolled [AudibleApi] fake — no network, no MockEngine needed at this layer. */
 private class FakeAudibleApi(
-    private val searchResult: AppResult<List<AudibleSearchResult>> = AppResult.Success(emptyList()),
+    private val searchResult: AppResult<List<AudibleSearchResult>> = AppResult.Success([]),
     private val bookResult: AppResult<AudibleBook?> = AppResult.Success(null),
-    private val chaptersResult: AppResult<List<AudibleChapter>> = AppResult.Success(emptyList()),
+    private val chaptersResult: AppResult<List<AudibleChapter>> = AppResult.Success([]),
 ) : AudibleApi {
     var bookCalls = 0
         private set
@@ -320,7 +320,7 @@ private class FakeAudibleApi(
     override suspend fun getProductTags(
         region: AudibleRegion,
         asin: String,
-    ): AppResult<List<ProductTag>> = AppResult.Success(emptyList())
+    ): AppResult<List<ProductTag>> = AppResult.Success([])
 }
 
 /** Minimal hand-rolled [ITunesApi] fake — [AudibleProvider] never calls it, but [MetadataService] requires one. */
@@ -333,5 +333,5 @@ private class FakeITunesApi : ITunesApi {
     override suspend fun searchCovers(
         title: String,
         author: String,
-    ): AppResult<List<ITunesCoverHit>> = AppResult.Success(emptyList())
+    ): AppResult<List<ITunesCoverHit>> = AppResult.Success([])
 }

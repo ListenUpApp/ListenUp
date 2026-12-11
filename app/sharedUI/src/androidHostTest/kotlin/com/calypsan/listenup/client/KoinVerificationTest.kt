@@ -18,19 +18,19 @@ class KoinVerificationTest :
         test("passes when all resolvers succeed") {
             // Should not throw — every resolver returns without error.
             checkCriticalKoinBindings(
-                listOf(
+                [
                     "A" to {},
                     "B" to {},
-                ),
+                ],
             )
         }
 
         test("throws IllegalStateException when a resolver fails") {
             shouldThrow<IllegalStateException> {
                 checkCriticalKoinBindings(
-                    listOf(
+                    [
                         "ServerConfig" to { error("binding missing") },
-                    ),
+                    ],
                 )
             }
         }
@@ -39,9 +39,9 @@ class KoinVerificationTest :
             val ex =
                 shouldThrow<IllegalStateException> {
                     checkCriticalKoinBindings(
-                        listOf(
+                        [
                             "PlaybackManager" to { error("no module") },
-                        ),
+                        ],
                     )
                 }
             ex.message shouldContain "PlaybackManager"
@@ -51,10 +51,10 @@ class KoinVerificationTest :
             var secondResolved = false
             shouldThrow<IllegalStateException> {
                 checkCriticalKoinBindings(
-                    listOf(
+                    [
                         "First" to { error("first fails") },
                         "Second" to { secondResolved = true },
-                    ),
+                    ],
                 )
             }
             // The second resolver must not have been invoked.
@@ -62,6 +62,6 @@ class KoinVerificationTest :
         }
 
         test("passes an empty resolver list without throwing") {
-            checkCriticalKoinBindings(emptyList())
+            checkCriticalKoinBindings([])
         }
     })

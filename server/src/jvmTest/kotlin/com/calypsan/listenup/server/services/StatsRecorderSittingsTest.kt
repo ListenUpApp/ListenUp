@@ -93,7 +93,7 @@ class StatsRecorderSittingsTest :
 
         test("the backfill builds every user's history, a page at a time, and a second run writes nothing") {
             withRecorder { scope ->
-                for (user in listOf("ann", "bea", "cy")) {
+                for (user in ["ann", "bea", "cy"]) {
                     sql.seedTestUser(user)
                     withContext(StatsCascadeDeferred) {
                         events.upsert(span("$user-1", from = 0, to = 10), clientOpId = null, userId = user)
@@ -108,7 +108,7 @@ class StatsRecorderSittingsTest :
                 backfill.run() shouldBe 3
                 backfill.run() shouldBe 0
 
-                listOf("ann", "bea", "cy").forEach { sittings.liveFor(it, BOOK) shouldHaveSize 1 }
+                ["ann", "bea", "cy"].forEach { sittings.liveFor(it, BOOK) shouldHaveSize 1 }
                 // One nudge per user whose sittings were written, none for the run that wrote nothing.
                 frames.map { it.control } shouldBe List(3) { SyncControl.LibraryDataChanged }
             }

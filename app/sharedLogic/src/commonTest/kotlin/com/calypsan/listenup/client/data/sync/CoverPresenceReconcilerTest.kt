@@ -35,7 +35,7 @@ class CoverPresenceReconcilerTest :
                     }
                 val bookDao =
                     mock<BookDao> {
-                        everySuspend { idsWithCoverMarked() } returns listOf(BookId("b"), BookId("c"))
+                        everySuspend { idsWithCoverMarked() } returns [BookId("b"), BookId("c")]
                         everySuspend { markCoversDownloaded(any(), any()) } returns Unit
                         everySuspend { clearCoversDownloaded(any()) } returns Unit
                     }
@@ -43,9 +43,9 @@ class CoverPresenceReconcilerTest :
                 reconciler(bookDao, imageStorage).reconcile()
 
                 // "a" is on disk but not marked → gets marked.
-                verifySuspend { bookDao.markCoversDownloaded(listOf(BookId("a")), any()) }
+                verifySuspend { bookDao.markCoversDownloaded([BookId("a")], any()) }
                 // "c" is marked but missing on disk → gets cleared.
-                verifySuspend { bookDao.clearCoversDownloaded(listOf(BookId("c"))) }
+                verifySuspend { bookDao.clearCoversDownloaded([BookId("c")]) }
             }
         }
 
@@ -57,7 +57,7 @@ class CoverPresenceReconcilerTest :
                     }
                 val bookDao =
                     mock<BookDao> {
-                        everySuspend { idsWithCoverMarked() } returns listOf(BookId("a"), BookId("b"))
+                        everySuspend { idsWithCoverMarked() } returns [BookId("a"), BookId("b")]
                     }
 
                 reconciler(bookDao, imageStorage).reconcile()
@@ -77,7 +77,7 @@ class CoverPresenceReconcilerTest :
                 val seenChunks = mutableListOf<List<BookId>>()
                 val bookDao =
                     mock<BookDao> {
-                        everySuspend { idsWithCoverMarked() } returns emptyList()
+                        everySuspend { idsWithCoverMarked() } returns []
                         everySuspend { markCoversDownloaded(any(), any()) } calls { args ->
                             seenChunks += args.arg<List<BookId>>(0)
                         }

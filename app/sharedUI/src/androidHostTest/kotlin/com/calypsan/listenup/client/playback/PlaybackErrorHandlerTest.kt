@@ -446,7 +446,7 @@ class PlaybackErrorHandlerTest {
                 )
 
             result shouldBe false
-            errors shouldBe listOf(refused)
+            errors shouldBe [refused]
             withClue("No re-prepare against a server that said it cannot") { player.prepareCount shouldBe 0 }
             player.playWhenReady shouldBe false
         }
@@ -772,14 +772,14 @@ class PlaybackErrorHandlerTest {
     fun `getErrorMessage returns distinct non-blank strings for all error types`() {
         val handler = makeHandler()
         val messages =
-            listOf(
+            [
                 handler.getErrorMessage(PlaybackErrorHandler.ClassifiedError.Network("n")),
                 handler.getErrorMessage(PlaybackErrorHandler.ClassifiedError.AuthExpired("a")),
                 handler.getErrorMessage(PlaybackErrorHandler.ClassifiedError.NotFound("nf")),
                 handler.getErrorMessage(PlaybackErrorHandler.ClassifiedError.Codec("c")),
                 handler.getErrorMessage(PlaybackErrorHandler.ClassifiedError.Stuck("s")),
                 handler.getErrorMessage(PlaybackErrorHandler.ClassifiedError.Unknown(RuntimeException())),
-            )
+            ]
 
         withClue("All messages must be non-blank") { messages.all { it.isNotBlank() } shouldBe true }
         withClue("Each error type must have a distinct message") { messages.distinct().size shouldBe messages.size }

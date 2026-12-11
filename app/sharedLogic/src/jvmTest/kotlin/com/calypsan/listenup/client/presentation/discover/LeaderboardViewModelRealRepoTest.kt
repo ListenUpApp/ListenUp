@@ -87,14 +87,14 @@ class LeaderboardViewModelRealRepoTest :
 
         test("initial state is Loading before any collection") {
             runTest {
-                val vm = vmOver(MutableStateFlow(emptyList()))
+                val vm = vmOver(MutableStateFlow([]))
                 vm.uiState.value.shouldBeInstanceOf<LeaderboardUiState.Loading>()
             }
         }
 
         test("repo emission through real impl transitions to Data with AllTime/Time defaults") {
             runTest {
-                val rows = MutableStateFlow(listOf(entity("alice", allTime = 500L)))
+                val rows = MutableStateFlow([entity("alice", allTime = 500L)])
                 val vm = vmOver(rows)
 
                 backgroundScope.launch(testDispatcher) { vm.uiState.collect {} }
@@ -116,9 +116,9 @@ class LeaderboardViewModelRealRepoTest :
             runTest {
                 val rows =
                     MutableStateFlow(
-                        listOf(
+                        [
                             entity("alice", allTime = 500L, booksFinished = 3, longestStreak = 10),
-                        ),
+                        ],
                     )
                 val vm = vmOver(rows)
 
@@ -149,10 +149,10 @@ class LeaderboardViewModelRealRepoTest :
             runTest {
                 val rows =
                     MutableStateFlow(
-                        listOf(
+                        [
                             entity("alice", allTime = 1000L, booksFinished = 5, longestStreak = 3),
                             entity("bob", allTime = 800L, booksFinished = 9, longestStreak = 1),
-                        ),
+                        ],
                     )
                 val vm = vmOver(rows)
 
@@ -185,7 +185,7 @@ class LeaderboardViewModelRealRepoTest :
             runTest {
                 val rows =
                     MutableStateFlow(
-                        listOf(entity("alice", last7 = 60L, booksFinished = 5, longestStreak = 3, booksW7 = 2, streakW7 = 4)),
+                        [entity("alice", last7 = 60L, booksFinished = 5, longestStreak = 3, booksW7 = 2, streakW7 = 4)],
                     )
                 val vm = vmOver(rows)
 
@@ -195,7 +195,7 @@ class LeaderboardViewModelRealRepoTest :
 
                 val data = vm.uiState.value.shouldBeInstanceOf<LeaderboardUiState.Data>()
                 // Bounded periods now carry the windowed values, not the all-time totals.
-                data.snapshot.books.map { it.userId } shouldBe listOf("alice")
+                data.snapshot.books.map { it.userId } shouldBe ["alice"]
                 data.snapshot.books
                     .first()
                     .booksFinished shouldBe 2
@@ -223,7 +223,7 @@ class LeaderboardViewModelRealRepoTest :
 
         test("roster update re-emits Data with new entries") {
             runTest {
-                val rows = MutableStateFlow(listOf(entity("alice", last7 = 50L)))
+                val rows = MutableStateFlow([entity("alice", last7 = 50L)])
                 val vm = vmOver(rows)
 
                 backgroundScope.launch(testDispatcher) { vm.uiState.collect {} }

@@ -26,37 +26,37 @@ class BookDetailMenuTest :
 
         test("a member who has not started gets Share, then Mark as finished alone") {
             ready().menu() shouldBe
-                listOf(
-                    BookDetailMenuGroup(heading = null, items = listOf(BookDetailMenuItem.Share)),
-                    BookDetailMenuGroup(BookDetailMenuHeading.Progress, listOf(BookDetailMenuItem.MarkFinished)),
-                )
+                [
+                    BookDetailMenuGroup(heading = null, items = [BookDetailMenuItem.Share]),
+                    BookDetailMenuGroup(BookDetailMenuHeading.Progress, [BookDetailMenuItem.MarkFinished]),
+                ]
         }
 
         test("in progress, Progress holds all three, in the spec's order") {
             ready(ReadingStage.InProgress).menu()[1].items shouldBe
-                listOf(BookDetailMenuItem.MarkFinished, BookDetailMenuItem.Restart, BookDetailMenuItem.MarkNotStarted)
+                [BookDetailMenuItem.MarkFinished, BookDetailMenuItem.Restart, BookDetailMenuItem.MarkNotStarted]
         }
 
         test("finished, Mark as finished leaves the menu and the two resets stay") {
             ready(ReadingStage.Finished).menu()[1].items shouldBe
-                listOf(BookDetailMenuItem.Restart, BookDetailMenuItem.MarkNotStarted)
+                [BookDetailMenuItem.Restart, BookDetailMenuItem.MarkNotStarted]
         }
 
         test("Edit metadata adds the Edit group; without it there is none") {
             ready(canEditMetadata = true).menu().map { it.heading } shouldBe
-                listOf(null, BookDetailMenuHeading.Progress, BookDetailMenuHeading.Edit)
+                [null, BookDetailMenuHeading.Progress, BookDetailMenuHeading.Edit]
             ready(canEditMetadata = true).menu()[2].items shouldBe
-                listOf(BookDetailMenuItem.EditDetails, BookDetailMenuItem.MatchDetails, BookDetailMenuItem.EditChapters)
+                [BookDetailMenuItem.EditDetails, BookDetailMenuItem.MatchDetails, BookDetailMenuItem.EditChapters]
             ready().menu().none { it.heading == BookDetailMenuHeading.Edit } shouldBe true
         }
 
         test("an admin gets Admin, then Delete alone and last, the only destructive group") {
             val groups = ready(isAdmin = true, canEditMetadata = true).menu()
             groups.map { it.heading } shouldBe
-                listOf(null, BookDetailMenuHeading.Progress, BookDetailMenuHeading.Edit, BookDetailMenuHeading.Admin, null)
-            groups[3].items shouldBe listOf(BookDetailMenuItem.AddToCollection)
+                [null, BookDetailMenuHeading.Progress, BookDetailMenuHeading.Edit, BookDetailMenuHeading.Admin, null]
+            groups[3].items shouldBe [BookDetailMenuItem.AddToCollection]
             groups.last() shouldBe
-                BookDetailMenuGroup(heading = null, items = listOf(BookDetailMenuItem.DeleteFromServer), isDestructive = true)
+                BookDetailMenuGroup(heading = null, items = [BookDetailMenuItem.DeleteFromServer], isDestructive = true)
             groups.count { it.isDestructive } shouldBe 1
         }
 
@@ -71,8 +71,8 @@ class BookDetailMenuTest :
         }
 
         test("no group is ever empty") {
-            listOf(ReadingStage.NotStarted, ReadingStage.InProgress, ReadingStage.Finished).forEach { stage ->
-                listOf(true, false).forEach { admin ->
+            [ReadingStage.NotStarted, ReadingStage.InProgress, ReadingStage.Finished].forEach { stage ->
+                [true, false].forEach { admin ->
                     ready(stage, isAdmin = admin).menu().none { it.items.isEmpty() } shouldBe true
                 }
             }

@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
 private val logger = KotlinLogging.logger {}
 
 /** Waits before each fresh prepare of a book a network drop took away; Android's service backs off the same way. */
-private val DROP_RECOVERY_BACKOFF = listOf(1.seconds, 2.seconds, 4.seconds, 8.seconds)
+private val DROP_RECOVERY_BACKOFF = [1.seconds, 2.seconds, 4.seconds, 8.seconds]
 
 /**
  * [PlayerEngine] for iOS. Kotlin prepares through the shared choke point and issues
@@ -68,7 +68,7 @@ class NativePlayerEngine internal constructor(
     override val boostDb: StateFlow<Float>
         field = MutableStateFlow(0f)
     override val chapters: StateFlow<List<Chapter>>
-        field = MutableStateFlow<List<Chapter>>(emptyList())
+        field = MutableStateFlow<List<Chapter>>([])
     override val timeline: StateFlow<PlaybackTimeline?>
         field = MutableStateFlow<PlaybackTimeline?>(null)
     override val outputDeviceName: StateFlow<String?>
@@ -494,7 +494,7 @@ class NativePlayerEngine internal constructor(
         phase.value = EnginePhase.IDLE
         positionMs.value = 0L
         durationMs.value = 0L
-        chapters.value = emptyList()
+        chapters.value = []
         timeline.value = null
         error.value = null
     }

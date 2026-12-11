@@ -59,14 +59,14 @@ class ShelvesByOthersSectionTest {
 
     @Test
     fun theHeadingIsShelvesByOthers() {
-        show(listOf(maya))
+        show([maya])
         composeRule.onNode(hasText("Shelves by others") and isHeading()).assertExists()
     }
 
     @Test
     fun theOwnerHeaderNamesThemCountsTheirShelvesAndOpensTheirProfile() {
         var opened: String? = null
-        show(listOf(maya), onUserClick = { opened = it })
+        show([maya], onUserClick = { opened = it })
         composeRule.onNode(hasText("Maya Chen") and hasText("2 shelves") and hasClickAction()).performClick()
         assertEquals("maya", opened)
     }
@@ -74,14 +74,14 @@ class ShelvesByOthersSectionTest {
     @Test
     fun aShelfCardNamesItCountsItsBooksAndOpensIt() {
         var opened: String? = null
-        show(listOf(maya), onShelfClick = { opened = it })
+        show([maya], onShelfClick = { opened = it })
         composeRule.onNode(hasText("Cosy mysteries") and hasText("8 books") and hasClickAction()).performClick()
         assertEquals("sh1", opened)
     }
 
     @Test
     fun anOwnerShowsEachOfTheirShelves() {
-        show(listOf(maya))
+        show([maya])
         composeRule.onAllNodes(hasText("books", substring = true) and hasClickAction()).assertCountEquals(2)
     }
 }

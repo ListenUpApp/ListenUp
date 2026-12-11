@@ -44,7 +44,7 @@ class OrganizePlanBuilder(
                     .selectLiveIdsAndPathsForLibrary(libraryId.value)
                     .executeAsList()
                     .sortedBy { it.id }
-            if (liveBooks.isEmpty()) return@suspendTransaction MovePlan(emptyList())
+            if (liveBooks.isEmpty()) return@suspendTransaction MovePlan([])
 
             val folderRoots =
                 sql.libraryFoldersQueries
@@ -146,7 +146,7 @@ class OrganizePlanBuilder(
             fromRootRelPath = rootRelPath,
             toDir = dir,
             toRootRelPath = rootRelPath,
-            files = listOf(FileMove(from = Path(dir, rename.from), to = Path(dir, rename.to))),
+            files = [FileMove(from = Path(dir, rename.from), to = Path(dir, rename.to))],
             collisionResolved = false,
             audioRename = rename,
         )
@@ -183,7 +183,7 @@ class OrganizePlanBuilder(
             val book = sql.booksQueries.selectById(bookId.value).executeAsOneOrNull() ?: return@suspendTransaction null
             if (book.deleted_at != null) return@suspendTransaction null
             val payload =
-                sql.readBookPayloads(listOf(bookId.value)).firstOrNull() ?: return@suspendTransaction null
+                sql.readBookPayloads([bookId.value]).firstOrNull() ?: return@suspendTransaction null
             val folderRoot =
                 sql.libraryFoldersQueries
                     .selectById(book.folder_id)
@@ -251,10 +251,10 @@ class OrganizePlanBuilder(
         }
 
     private fun listFilesRecursively(dir: Path): List<Path> {
-        if (!SystemFileSystem.exists(dir)) return emptyList()
+        if (!SystemFileSystem.exists(dir)) return []
         return SystemFileSystem.list(dir).flatMap { child ->
             val metadata = SystemFileSystem.metadataOrNull(child)
-            if (metadata?.isDirectory == true) listFilesRecursively(child) else listOf(child)
+            if (metadata?.isDirectory == true) listFilesRecursively(child) else [child]
         }
     }
 }

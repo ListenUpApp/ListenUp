@@ -161,7 +161,7 @@ class UserProfileRepositoryImplTest :
             repo.observeRosterUserIds().test {
                 awaitItem()?.toSet() shouldBe setOf("me", "ada")
                 rows.value = rows.value + ("ada" to publicProfile(id = "ada", deletedAt = 1L))
-                awaitItem() shouldBe listOf("me")
+                awaitItem() shouldBe ["me"]
                 cancelAndIgnoreRemainingEvents()
             }
         }
@@ -173,7 +173,7 @@ class UserProfileRepositoryImplTest :
             repo.observeRosterUserIds().test {
                 awaitItem() shouldBe null
                 cursor.value = 41L
-                awaitItem() shouldBe listOf("me")
+                awaitItem() shouldBe ["me"]
                 cancelAndIgnoreRemainingEvents()
             }
         }

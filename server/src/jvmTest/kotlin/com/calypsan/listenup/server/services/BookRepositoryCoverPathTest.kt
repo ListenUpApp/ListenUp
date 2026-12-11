@@ -121,7 +121,7 @@ class BookRepositoryCoverPathTest :
                         bookPayloadFixture(
                             id = "b1",
                             title = "Book One",
-                            series = listOf(BookSeriesPayload(id = sourceId.value, name = "Source Series", sequence = 1.0)),
+                            series = [BookSeriesPayload(id = sourceId.value, name = "Source Series", sequence = 1.0)],
                             cover = CoverPayload(source = CoverSource.EMBEDDED, hash = "abc123"),
                         ),
                     )
@@ -164,7 +164,7 @@ class BookRepositoryCoverPathTest :
                             id = "b1",
                             title = "Book One",
                             contributors =
-                                listOf(
+                                [
                                     BookContributorPayload(
                                         id = sourceId.value,
                                         name = "Source Person",
@@ -172,7 +172,7 @@ class BookRepositoryCoverPathTest :
                                         role = "author",
                                         creditedAs = null,
                                     ),
-                                ),
+                                ],
                             cover = CoverPayload(source = CoverSource.EMBEDDED, hash = "abc123"),
                         ),
                     )
@@ -354,8 +354,8 @@ private data class CoverSourceCase(
  * source.
  */
 private val coverSourceCases =
-    listOf(
+    [
         CoverSourceCase("filesystem", CoverSource.FILESYSTEM),
         CoverSourceCase("embedded", CoverSource.EMBEDDED),
         CoverSourceCase("enriched", CoverSource.ENRICHED),
-    )
+    ]

@@ -312,9 +312,9 @@ private fun minimalBook(
             fileType = FileType.AUDIO,
         )
     return AnalyzedBook(
-        candidate = CandidateBook(rootRelPath = rootRelPath, isFile = false, files = listOf(file)),
+        candidate = CandidateBook(rootRelPath = rootRelPath, isFile = false, files = [file]),
         title = title,
-        tracks = listOf(TrackEntry(file = file)),
+        tracks = [TrackEntry(file = file)],
         cover = cover,
     )
 }

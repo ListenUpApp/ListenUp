@@ -27,7 +27,7 @@ private class OutboxRig(
     init {
         sql.seedTestUser(USER)
         sql.seedTestLibraryAndFolder()
-        listOf("book-1", "book-2").forEach { sql.seedTestBook(it) }
+        ["book-1", "book-2"].forEach { sql.seedTestBook(it) }
         sql.seedHardcoverConnectionRow(USER)
     }
 
@@ -49,7 +49,7 @@ class HardcoverOutboxTest :
                 outbox.enqueueProgress(USER, "book-1", listenThrough = T0, positionSeconds = 60L, notBefore = T0)
                 outbox.enqueueFinish(USER, "book-1", listenThrough = T0, finishedAt = T0)
 
-                outbox.pendingFor(USER) shouldBe emptyList()
+                outbox.pendingFor(USER) shouldBe []
             }
         }
 
@@ -61,10 +61,10 @@ class HardcoverOutboxTest :
                 outbox.enqueueProgress(USER, "book-1", listenThrough = T0, positionSeconds = 1_800L, notBefore = T0)
 
                 outbox.pendingFor(USER).map { it.payload } shouldBe
-                    listOf(
+                    [
                         HardcoverPushPayload.Start(startedAt = T0, isReread = false),
                         HardcoverPushPayload.Progress(positionSeconds = 1_800L),
-                    )
+                    ]
             }
         }
 
@@ -97,7 +97,7 @@ class HardcoverOutboxTest :
             outboxTest {
                 outbox.enqueueProgress(USER, "book-1", T0, 60L, T0)
                 outbox.enqueueFinish(USER, "book-1", listenThrough = T0, finishedAt = T0 + 1_000L)
-                outbox.pendingFor(USER).map { it.payload } shouldBe listOf(HardcoverPushPayload.Finish(finishedAt = T0 + 1_000L))
+                outbox.pendingFor(USER).map { it.payload } shouldBe [HardcoverPushPayload.Finish(finishedAt = T0 + 1_000L)]
             }
         }
 
@@ -119,7 +119,7 @@ class HardcoverOutboxTest :
                 outbox.enqueueFinish(USER, "book-1", listenThrough = T0, finishedAt = T0 + 1L)
                 outbox.enqueueStart(USER, "book-1", listenThrough = T0 + 5L, startedAt = T0 + 5L, isReread = true)
                 outbox.dropListenThrough(USER, "book-1", T0)
-                outbox.pendingFor(USER).map { it.listenThrough } shouldBe listOf(T0 + 5L)
+                outbox.pendingFor(USER).map { it.listenThrough } shouldBe [T0 + 5L]
             }
         }
 
@@ -127,7 +127,7 @@ class HardcoverOutboxTest :
             outboxTest {
                 outbox.enqueueStart(USER, "book-1", T0, T0, false)
                 outbox.enqueueStart(USER, "book-2", T0, T0, false)
-                outbox.usersWithPending() shouldBe listOf(USER)
+                outbox.usersWithPending() shouldBe [USER]
             }
         }
 
@@ -136,7 +136,7 @@ class HardcoverOutboxTest :
                 connectAs(42L)
                 outbox.enqueueFinish(USER, "book-1", listenThrough = T0, finishedAt = T0 + 1L)
                 connections.delete(USER)
-                outbox.pendingFor(USER) shouldBe emptyList()
+                outbox.pendingFor(USER) shouldBe []
             }
         }
 
@@ -147,7 +147,7 @@ class HardcoverOutboxTest :
                 connectAs(42L)
                 outbox.pendingFor(USER).size shouldBe 1
                 connectAs(99L)
-                outbox.pendingFor(USER) shouldBe emptyList()
+                outbox.pendingFor(USER) shouldBe []
             }
         }
 
@@ -163,7 +163,7 @@ class HardcoverOutboxTest :
                     pending.listenThrough shouldBe T0 - 5_000L
                     pending.payload shouldBe HardcoverPushPayload.History(startedAt = T0 - 5_000L, finishedAt = T0 - 1_000L, readId = "r1")
                 }
-                sql.unsentHardcoverHistory(USER, connectedAt = T0) shouldBe emptyList()
+                sql.unsentHardcoverHistory(USER, connectedAt = T0) shouldBe []
             }
         }
 

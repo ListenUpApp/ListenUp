@@ -6,7 +6,7 @@ import io.kotest.matchers.shouldBe
 class VolumeBoostPresetsTest :
     FunSpec({
         test("presets span the full boost range in 3 dB steps") {
-            VolumeBoostPresets.presets shouldBe listOf(0f, 3f, 6f, 9f, 12f)
+            VolumeBoostPresets.presets shouldBe [0f, 3f, 6f, 9f, 12f]
         }
 
         test("format returns the off label at the floor") {

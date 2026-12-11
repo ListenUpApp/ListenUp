@@ -399,7 +399,7 @@ internal class ShelfServiceImpl(
     ): List<String> = if (accessible == null) bookIds else bookIds.filter { it in accessible }
 
     private suspend fun liveBookCount(shelfId: ShelfId): Int =
-        shelfBookRepo.countLiveForShelves(listOf(shelfId.value))[shelfId.value] ?: 0
+        shelfBookRepo.countLiveForShelves([shelfId.value])[shelfId.value] ?: 0
 
     private fun ShelfSyncPayload.toSummary(bookCount: Int): Shelf =
         Shelf(

@@ -27,7 +27,7 @@ class WorldEventsMigrationTest :
                 )
                 v21.close()
 
-                val v22 = helper.runMigrationsAndValidate(version = 22, migrations = listOf(MIGRATION_21_22))
+                val v22 = helper.runMigrationsAndValidate(version = 22, migrations = [MIGRATION_21_22])
 
                 v22.withStatement("SELECT COUNT(*) FROM world_events") { row ->
                     row.step() shouldBe true

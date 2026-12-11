@@ -19,18 +19,18 @@ class WriteJournalTest :
                     WriteManifest(
                         opId = "op-1",
                         ops =
-                            listOf(
+                            [
                                 WriteOp.EnsureDir(Path(journalDir, "book")),
                                 WriteOp.WriteFile(target, bytes),
-                            ),
+                            ],
                     )
 
                 journal.persist(manifest)
 
                 val pending = journal.listPending()
-                pending.map { it.manifest.opId } shouldContainExactly listOf("op-1")
+                pending.map { it.manifest.opId } shouldContainExactly ["op-1"]
                 val reloaded = pending.single()
-                reloaded.doneFlags shouldBe listOf(false, false)
+                reloaded.doneFlags shouldBe [false, false]
                 val writeOp = reloaded.manifest.ops[1] as WriteOp.WriteFile
                 writeOp.target shouldBe target
                 writeOp.bytes.contentEquals(bytes) shouldBe true
@@ -45,16 +45,16 @@ class WriteJournalTest :
                     WriteManifest(
                         opId = "op-2",
                         ops =
-                            listOf(
+                            [
                                 WriteOp.EnsureDir(Path(journalDir, "a")),
                                 WriteOp.EnsureDir(Path(journalDir, "b")),
-                            ),
+                            ],
                     )
                 journal.persist(manifest)
 
                 journal.markOpDone("op-2", 0)
 
-                journal.listPending().single().doneFlags shouldBe listOf(true, false)
+                journal.listPending().single().doneFlags shouldBe [true, false]
             }
         }
 
@@ -65,13 +65,13 @@ class WriteJournalTest :
                 val manifest =
                     WriteManifest(
                         opId = "op-3",
-                        ops = listOf(WriteOp.WriteFile(Path(journalDir, "x.json"), byteArrayOf(1, 2, 3))),
+                        ops = [WriteOp.WriteFile(Path(journalDir, "x.json"), byteArrayOf(1, 2, 3))],
                     )
                 journal.persist(manifest)
 
                 journal.delete("op-3")
 
-                journal.listPending() shouldBe emptyList()
+                journal.listPending() shouldBe []
                 SystemFileSystem.exists(Path(journalDir, "op-3.data")) shouldBe false
             }
         }
@@ -79,7 +79,7 @@ class WriteJournalTest :
         test("listPending is empty when the journal directory doesn't exist yet") {
             runTest {
                 val journalDir = Path(tempJournalDir(), "nonexistent")
-                WriteJournal(journalDir).listPending() shouldBe emptyList()
+                WriteJournal(journalDir).listPending() shouldBe []
             }
         }
     })

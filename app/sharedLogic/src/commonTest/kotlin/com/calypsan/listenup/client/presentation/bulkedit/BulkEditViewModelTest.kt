@@ -75,8 +75,8 @@ class BulkEditViewModelTest :
             libraryId = LibraryId("lib"),
             folderId = FolderId("folder"),
             title = id,
-            authors = emptyList(),
-            narrators = emptyList(),
+            authors = [],
+            narrators = [],
             duration = 1_000L,
             coverPath = null,
             addedAt = Timestamp(0L),
@@ -91,10 +91,10 @@ class BulkEditViewModelTest :
             books: List<BookDetail>,
             failOn: BookId? = null,
             requestedIds: List<String>? = null,
-            libraryGenres: List<Genre> = emptyList(),
-            libraryTags: List<Tag> = emptyList(),
-            libraryMoods: List<Mood> = emptyList(),
-            seriesMatches: List<SeriesSearchResult> = emptyList(),
+            libraryGenres: List<Genre> = [],
+            libraryTags: List<Tag> = [],
+            libraryMoods: List<Mood> = [],
+            seriesMatches: List<SeriesSearchResult> = [],
         ): BulkEditViewModel {
             val byId = books.associateBy { it.id.value }
             val repo = mock<BookRepository>(MockMode.autoUnit)
@@ -123,17 +123,17 @@ class BulkEditViewModelTest :
                 }
             val series =
                 mock<SeriesRepository>(MockMode.autoUnit) {
-                    every { observeAll() } returns flowOf(emptyList())
+                    every { observeAll() } returns flowOf([])
                 }
             everySuspend { series.searchSeries(any(), any()) } returns
                 SeriesSearchResponse(series = seriesMatches, isOfflineResult = true, tookMs = 0L)
 
             val contributors =
                 mock<ContributorRepository>(MockMode.autoUnit) {
-                    every { observeAll() } returns flowOf(emptyList())
+                    every { observeAll() } returns flowOf([])
                 }
             everySuspend { contributors.searchContributors(any(), any()) } returns
-                ContributorSearchResponse(contributors = emptyList(), isOfflineResult = true, tookMs = 0L)
+                ContributorSearchResponse(contributors = [], isOfflineResult = true, tookMs = 0L)
 
             return BulkEditViewModel(
                 bookIds = requestedIds ?: books.map { it.id.value },
@@ -151,7 +151,7 @@ class BulkEditViewModelTest :
         test("the preview counts only books that would actually change") {
             // One book already has the publisher, so it is not affected. Counting it would overstate
             // what Apply does, on an operation with no undo.
-            val vm = rig(listOf(book("b1", publisher = PUBLISHER), book("b2")))
+            val vm = rig([book("b1", publisher = PUBLISHER), book("b2")])
             runTest {
                 vm.state.test {
                     advanceUntilIdle()
@@ -166,8 +166,8 @@ class BulkEditViewModelTest :
         }
 
         test("a shared value is offered as context, and differing values are not") {
-            val agreeing = rig(listOf(book("b1", publisher = PUBLISHER), book("b2", publisher = PUBLISHER)))
-            val differing = rig(listOf(book("b1", publisher = PUBLISHER), book("b2", publisher = "Gollancz")))
+            val agreeing = rig([book("b1", publisher = PUBLISHER), book("b2", publisher = PUBLISHER)])
+            val differing = rig([book("b1", publisher = PUBLISHER), book("b2", publisher = "Gollancz")])
             runTest {
                 agreeing.state.test {
                     advanceUntilIdle()
@@ -189,7 +189,7 @@ class BulkEditViewModelTest :
         }
 
         test("clearing a field removes its instruction rather than writing an empty value") {
-            val vm = rig(listOf(book("b1")))
+            val vm = rig([book("b1")])
             runTest {
                 vm.state.test {
                     advanceUntilIdle()
@@ -214,7 +214,7 @@ class BulkEditViewModelTest :
         }
 
         test("hasChanges is true exactly when applying would change a book") {
-            val vm = rig(listOf(book("b1", publisher = PUBLISHER), book("b2")))
+            val vm = rig([book("b1", publisher = PUBLISHER), book("b2")])
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -234,7 +234,7 @@ class BulkEditViewModelTest :
         }
 
         test("apply reports how many books changed") {
-            val vm = rig(listOf(book("b1", publisher = PUBLISHER), book("b2")))
+            val vm = rig([book("b1", publisher = PUBLISHER), book("b2")])
             runTest {
                 vm.events.test {
                     vm.setPublisher(PUBLISHER)
@@ -251,7 +251,7 @@ class BulkEditViewModelTest :
         test("a mid-batch failure reports how many books were already committed") {
             // Books are applied in title order, so b1 is committed before b2 fails. Those commits
             // stand — there is no rollback — and the count is the only thing that tells the user so.
-            val vm = rig(listOf(book("b1"), book("b2")), failOn = BookId("b2"))
+            val vm = rig([book("b1"), book("b2")], failOn = BookId("b2"))
             runTest {
                 vm.events.test {
                     vm.setPublisher(PUBLISHER)
@@ -282,7 +282,7 @@ class BulkEditViewModelTest :
             // another device is the realistic way. bookCount must describe what Apply will touch,
             // while requestedCount remembers what the user actually selected, so the screen can own
             // up to the difference instead of quietly editing fewer books than were chosen.
-            val vm = rig(listOf(book("b1")), requestedIds = listOf("b1", "gone"))
+            val vm = rig([book("b1")], requestedIds = ["b1", "gone"])
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -301,7 +301,7 @@ class BulkEditViewModelTest :
             // The button must not say "Change 2 books" and then report "1 book updated". Both come
             // from the same planning function over the same books, so the promise the user reads
             // and the outcome they get cannot drift apart.
-            val vm = rig(listOf(book("b1", publisher = PUBLISHER), book("b2")))
+            val vm = rig([book("b1", publisher = PUBLISHER), book("b2")])
             runTest {
                 vm.events.test {
                     vm.state.test {
@@ -330,7 +330,7 @@ class BulkEditViewModelTest :
             // BulkEdit validates eagerly — which is what keeps actionsFor total — so an unguarded
             // setter would turn the 201st character into a crash mid-typing. Refusing the change
             // leaves the last good value in the field, which is what a length-capped field does.
-            val vm = rig(listOf(book("b1")))
+            val vm = rig([book("b1")])
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -366,15 +366,15 @@ class BulkEditViewModelTest :
             val fantasy = Genre(id = "g1", name = "Fantasy", slug = "fantasy", path = "/fantasy")
             val vm =
                 rig(
-                    listOf(
-                        book("b1").copy(genres = listOf(fantasy)),
+                    [
+                        book("b1").copy(genres = [fantasy]),
                         book("b2"),
-                    ),
+                    ],
                 )
             runTest {
                 vm.state.test {
                     advanceUntilIdle()
-                    vm.setGenres(listOf(BookGenreInput(genreId = GenreId(fantasy.id))))
+                    vm.setGenres([BookGenreInput(genreId = GenreId(fantasy.id))])
                     advanceUntilIdle()
 
                     val editing = vm.state.value.shouldBeInstanceOf<BulkEditUiState.Editing>()
@@ -391,27 +391,27 @@ class BulkEditViewModelTest :
             // A bulk edit adds existing things; the picker is where that constraint is felt.
             val vm =
                 rig(
-                    listOf(book("b1")),
-                    libraryGenres = listOf(Genre(id = "g1", name = "Fantasy", slug = "fantasy", path = "/fantasy")),
-                    libraryTags = listOf(Tag(id = "t1", name = "Found Family", slug = "found-family")),
-                    libraryMoods = listOf(Mood(id = "m1", name = "Feel-Good", slug = "feel-good")),
+                    [book("b1")],
+                    libraryGenres = [Genre(id = "g1", name = "Fantasy", slug = "fantasy", path = "/fantasy")],
+                    libraryTags = [Tag(id = "t1", name = "Found Family", slug = "found-family")],
+                    libraryMoods = [Mood(id = "m1", name = "Feel-Good", slug = "feel-good")],
                 )
             runTest {
                 // The catalogue starts empty and fills when the stream is collected, so the
                 // assertion is on where it settles, not on its first frame.
                 vm.genres.test {
                     advanceUntilIdle()
-                    expectMostRecentItem().map { it.name } shouldBe listOf("Fantasy")
+                    expectMostRecentItem().map { it.name } shouldBe ["Fantasy"]
                     cancelAndIgnoreRemainingEvents()
                 }
                 vm.tags.test {
                     advanceUntilIdle()
-                    expectMostRecentItem().map { it.name } shouldBe listOf("Found Family")
+                    expectMostRecentItem().map { it.name } shouldBe ["Found Family"]
                     cancelAndIgnoreRemainingEvents()
                 }
                 vm.moods.test {
                     advanceUntilIdle()
-                    expectMostRecentItem().map { it.name } shouldBe listOf("Feel-Good")
+                    expectMostRecentItem().map { it.name } shouldBe ["Feel-Good"]
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -419,7 +419,7 @@ class BulkEditViewModelTest :
 
         test("a series query too short to be a shortlist offers nothing") {
             val match = SeriesSearchResult(id = "s1", name = "The Stormlight Archive", bookCount = 5)
-            val vm = rig(listOf(book("b1")), seriesMatches = listOf(match))
+            val vm = rig([book("b1")], seriesMatches = [match])
             runTest {
                 vm.seriesMatches.test {
                     advanceUntilIdle()
@@ -433,7 +433,7 @@ class BulkEditViewModelTest :
 
                     vm.setSeriesQuery("Storm")
                     advanceUntilIdle()
-                    awaitItem().map { it.name } shouldBe listOf("The Stormlight Archive")
+                    awaitItem().map { it.name } shouldBe ["The Stormlight Archive"]
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -442,24 +442,24 @@ class BulkEditViewModelTest :
         test("the form reads its chosen relations back out of the instructions") {
             // The form holds no second copy of what was picked, so the chips and the instruction
             // list cannot drift apart.
-            val vm = rig(listOf(book("b1")))
+            val vm = rig([book("b1")])
             runTest {
                 vm.state.test {
                     advanceUntilIdle()
                     vm.setSeries(BookSeriesInput(name = "The Stormlight Archive"))
-                    vm.setGenres(listOf(BookGenreInput(genreId = GenreId("g1"))))
-                    vm.setTags(listOf("Found Family"))
-                    vm.setMoods(listOf("Feel-Good"))
+                    vm.setGenres([BookGenreInput(genreId = GenreId("g1"))])
+                    vm.setTags(["Found Family"])
+                    vm.setMoods(["Feel-Good"])
                     advanceUntilIdle()
 
                     val editing = vm.state.value.shouldBeInstanceOf<BulkEditUiState.Editing>()
                     editing.seriesInput?.name shouldBe "The Stormlight Archive"
-                    editing.genreInput.map { it.genreId.value } shouldBe listOf("g1")
-                    editing.tagInput shouldBe listOf("Found Family")
-                    editing.moodInput shouldBe listOf("Feel-Good")
+                    editing.genreInput.map { it.genreId.value } shouldBe ["g1"]
+                    editing.tagInput shouldBe ["Found Family"]
+                    editing.moodInput shouldBe ["Feel-Good"]
 
                     withClue("and clearing a picker removes its instruction rather than writing a blank") {
-                        vm.setTags(emptyList())
+                        vm.setTags([])
                         advanceUntilIdle()
                         vm.state.value
                             .shouldBeInstanceOf<BulkEditUiState.Editing>()

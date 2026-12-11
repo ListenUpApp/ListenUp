@@ -18,7 +18,7 @@ import java.io.File
 private const val SYNC_BASE_CLASS = "SqlSyncableRepository"
 
 /** Sync-substrate columns every syncable root table must carry for catch-up/digest to work. */
-val REQUIRED_SYNC_COLUMNS = listOf("revision", "created_at", "updated_at", "deleted_at", "client_op_id")
+val REQUIRED_SYNC_COLUMNS = ["revision", "created_at", "updated_at", "deleted_at", "client_op_id"]
 
 /**
  * The column that marks a row as belonging to one user. Exact-match matters:

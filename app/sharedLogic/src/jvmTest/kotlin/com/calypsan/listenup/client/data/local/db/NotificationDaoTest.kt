@@ -31,7 +31,7 @@ class NotificationDaoTest :
                 dao.upsert(notification("n2", createdAt = 200L, deletedAt = 999L))
 
                 dao.observeAll().test {
-                    awaitItem().map { it.id } shouldContainExactly listOf("n1")
+                    awaitItem().map { it.id } shouldContainExactly ["n1"]
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -43,7 +43,7 @@ class NotificationDaoTest :
                 dao.upsert(notification("newer", createdAt = 200L))
 
                 dao.observeAll().test {
-                    awaitItem().map { it.id } shouldContainExactly listOf("newer", "older")
+                    awaitItem().map { it.id } shouldContainExactly ["newer", "older"]
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -115,10 +115,10 @@ class NotificationDaoTest :
                 dao.upsert(notification("gone", revision = 2L, deletedAt = 999L))
 
                 dao.digestRows(max = 5L) shouldContainExactlyInAnyOrder
-                    listOf(
+                    [
                         IdRevision("n1", 1L),
                         IdRevision("n2", 3L),
-                    )
+                    ]
             }
         }
 
@@ -132,7 +132,7 @@ class NotificationDaoTest :
                 dao.deleteAll()
 
                 dao.observeAll().test {
-                    awaitItem() shouldBe emptyList()
+                    awaitItem() shouldBe []
                     cancelAndIgnoreRemainingEvents()
                 }
                 dao.revisionOf("n2") shouldBe null

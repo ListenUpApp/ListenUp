@@ -180,7 +180,7 @@ private fun List<BulkEdit>.genreMutation(book: BookDetail): BookMutation.SetGenr
  * typed `Found Family`. Same reasoning as the contributor name above.
  */
 private fun List<BulkEdit>.tagActions(book: BookDetail): List<BulkAction.AddTag> {
-    val existing = book.tags.flatMap { listOf(it.name.dedupKey(), it.slug.dedupKey()) }.toSet()
+    val existing = book.tags.flatMap { [it.name.dedupKey(), it.slug.dedupKey()] }.toSet()
     return asSequence()
         .filterIsInstance<BulkEdit.AddTags>()
         .flatMap { it.names }
@@ -193,7 +193,7 @@ private fun List<BulkEdit>.tagActions(book: BookDetail): List<BulkAction.AddTag>
 
 /** One action per mood the book does not already carry. Additive and name-carrying, like tags. */
 private fun List<BulkEdit>.moodActions(book: BookDetail): List<BulkAction.AddMood> {
-    val existing = book.moods.flatMap { listOf(it.name.dedupKey(), it.slug.dedupKey()) }.toSet()
+    val existing = book.moods.flatMap { [it.name.dedupKey(), it.slug.dedupKey()] }.toSet()
     return asSequence()
         .filterIsInstance<BulkEdit.AddMoods>()
         .flatMap { it.names }

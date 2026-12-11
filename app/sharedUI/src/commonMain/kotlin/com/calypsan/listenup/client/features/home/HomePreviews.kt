@@ -55,7 +55,7 @@ private fun mockBook(
 )
 
 private fun mockContinue() =
-    listOf(
+    [
         ContinueListeningItem.Ready(
             "1",
             mockBook(id = "1", title = "The Institute", author = "Stephen King", progress = 0.5f),
@@ -68,7 +68,7 @@ private fun mockContinue() =
             "3",
             mockBook(id = "3", title = "Project Hail Mary", author = "Andy Weir", progress = 0.22f),
         ),
-    )
+    ]
 
 private fun mockShelf(
     id: String,
@@ -88,11 +88,11 @@ private fun mockShelf(
 )
 
 private fun mockShelves() =
-    listOf(
+    [
         mockShelf("a", "Sci-Fi & Fantasy", 12),
         mockShelf("b", "Finished", 48),
         mockShelf("c", "Want to Listen", 7),
-    )
+    ]
 
 private fun mockStats() =
     HomeStatsUiState.Data(
@@ -100,7 +100,7 @@ private fun mockStats() =
         currentStreakDays = 5,
         longestStreakDays = 14,
         dailyBuckets =
-            listOf(
+            [
                 DayBucket(0, 4_200L),
                 DayBucket(1, 0L),
                 DayBucket(2, 1_680L),
@@ -108,13 +108,13 @@ private fun mockStats() =
                 DayBucket(4, 2_880L),
                 DayBucket(5, 720L),
                 DayBucket(6, 2_100L),
-            ),
+            ],
         topGenres =
-            listOf(
+            [
                 GenreShare("Fiction", 4_600L),
                 GenreShare("Sci-Fi & Fantasy", 3_100L),
                 GenreShare("Mystery & Thriller", 2_300L),
-            ),
+            ],
     )
 
 private val zeroStats =
@@ -123,7 +123,7 @@ private val zeroStats =
         currentStreakDays = 0,
         longestStreakDays = 0,
         dailyBuckets = List(7) { DayBucket(it, 0L) },
-        topGenres = emptyList(),
+        topGenres = [],
     )
 
 private fun mockReady(slot: HomeSlot) =

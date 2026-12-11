@@ -56,10 +56,10 @@ private fun scanWithoutAsin(
             fileType = FileType.AUDIO,
         )
     return AnalyzedBook(
-        candidate = CandidateBook(rootRelPath = rootRelPath, isFile = false, files = listOf(file)),
+        candidate = CandidateBook(rootRelPath = rootRelPath, isFile = false, files = [file]),
         title = title,
         asin = null,
-        tracks = listOf(TrackEntry(file = file)),
+        tracks = [TrackEntry(file = file)],
     )
 }
 
@@ -69,11 +69,11 @@ private suspend fun MatchRig.hardcoverDescriptionRequest(): com.calypsan.listenu
     val description = review().fields.single { it.field == BookField.DESCRIPTION }
     val option = description.options.single { option -> option.sources.any { it.label == "Hardcover" } }
     return fullRequest().copy(
-        fields = listOf(FieldDecision(BookField.DESCRIPTION, FieldChoice.Option(option.optionId))),
+        fields = [FieldDecision(BookField.DESCRIPTION, FieldChoice.Option(option.optionId))],
         cover = ImageChoice.KeepCurrent,
         genres = LabelSetChange(),
         moods = LabelSetChange(),
-        chapterOrdinals = emptyList(),
+        chapterOrdinals = [],
     )
 }
 
@@ -92,14 +92,14 @@ class BookMatchApplyTest :
                     after.publishYear shouldBe 2021
                     after.releaseDate shouldBe "2021-05-04"
                     after.contributors.filter { it.role == ContributorRole.NARRATOR.apiValue }.map { it.name } shouldBe
-                        listOf("Ray Porter")
-                    after.genres.map { it.name } shouldContainExactlyInAnyOrder listOf("Science Fiction", "Fiction")
-                    rig.moodNames() shouldContainExactly listOf("Tense")
-                    after.chapters.sortedBy { it.startTime }.map { it.title } shouldBe listOf("Opening", "Chapter 2", "Finale")
+                        ["Ray Porter"]
+                    after.genres.map { it.name } shouldContainExactlyInAnyOrder ["Science Fiction", "Fiction"]
+                    rig.moodNames() shouldContainExactly ["Tense"]
+                    after.chapters.sortedBy { it.startTime }.map { it.title } shouldBe ["Opening", "Chapter 2", "Finale"]
                     after.chapterSource shouldBe ChapterSource.USER
                     after.asin shouldBe "B0X"
                     after.externalRefs.map { it.provider to it.id } shouldContainExactlyInAnyOrder
-                        listOf("audible" to "B0X", "hardcover" to "77")
+                        ["audible" to "B0X", "hardcover" to "77"]
                     rig.coverColumns().cover_path!! shouldStartWith "covers/phm-"
 
                     applied.frames.count { it.domain == SyncDomains.BOOKS.name } shouldBe 1
@@ -118,7 +118,7 @@ class BookMatchApplyTest :
                     val book = rig.seedBook()
                     val request = rig.fullRequest()
                     val model = rig.reviewer.review(book, request.candidate, US).shouldSucceed()
-                    val draft = MatchPlanner.plan(model, request, emptyList()).shouldSucceed()
+                    val draft = MatchPlanner.plan(model, request, []).shouldSucceed()
                     val plan = rig.preparer.prepare(draft, book, model.currentMoods).shouldSucceed()
 
                     val mark = rig.bus.mark()
@@ -137,7 +137,7 @@ class BookMatchApplyTest :
                     rig.seedBook()
                     rig.applier.apply(rig.book(), rig.fullRequest(), US, "u1").shouldSucceed()
                     val provenance = rig.book().fieldProvenance
-                    listOf(BookField.DESCRIPTION, BookField.PUBLISHER, BookField.PUBLISH_YEAR, BookField.NARRATORS, BookField.COVER)
+                    [BookField.DESCRIPTION, BookField.PUBLISHER, BookField.PUBLISH_YEAR, BookField.NARRATORS, BookField.COVER]
                         .forEach { field ->
                             provenance[field]?.kind shouldBe FieldSourceKind.ENRICHMENT
                             provenance[field]?.provider shouldBe "audible"
@@ -175,9 +175,9 @@ class BookMatchApplyTest :
                     val receipt = rig.applier.apply(rig.book(), rig.fullRequest(), US, "u1").shouldSucceed()
                     receipt.undoable shouldBe true
                     receipt.changes.filterIsInstance<AppliedChange.Genres>().single() shouldBe
-                        AppliedChange.Genres(listOf("Science Fiction"), listOf("Fantasy"))
+                        AppliedChange.Genres(["Science Fiction"], ["Fantasy"])
                     receipt.changes.filterIsInstance<AppliedChange.Moods>().single() shouldBe
-                        AppliedChange.Moods(listOf("Tense"), listOf("Hopeful"))
+                        AppliedChange.Moods(["Tense"], ["Hopeful"])
                     receipt.changes
                         .filterIsInstance<AppliedChange.ChapterNames>()
                         .single()
@@ -196,7 +196,7 @@ class BookMatchApplyTest :
                     val rig = MatchRig(this@withSqlDatabase)
                     rig.seedBook()
                     rig.applier.apply(rig.book(), rig.fullRequest(), US, "u1").shouldSucceed()
-                    rig.tagNames() shouldBe listOf("Heist")
+                    rig.tagNames() shouldBe ["Heist"]
                 }
             }
         }
@@ -210,7 +210,7 @@ class BookMatchApplyTest :
                     val authors = review.fields.single { it.field == BookField.AUTHORS }
                     val request =
                         rig.fullRequest().copy(
-                            fields = listOf(FieldDecision(BookField.AUTHORS, FieldChoice.Option(authors.options.single().optionId))),
+                            fields = [FieldDecision(BookField.AUTHORS, FieldChoice.Option(authors.options.single().optionId))],
                         )
                     rig.applier.apply(rig.book(), request, US, "u1").shouldSucceed()
                     rig
@@ -218,13 +218,13 @@ class BookMatchApplyTest :
                         .contributors
                         .filter { it.role == ContributorRole.AUTHOR.apiValue }
                         .map { it.name } shouldBe
-                        listOf("Andy Weir")
+                        ["Andy Weir"]
                     rig
                         .book()
                         .contributors
                         .filter { it.role == ContributorRole.NARRATOR.apiValue }
                         .map { it.name } shouldBe
-                        listOf("Old Narrator")
+                        ["Old Narrator"]
                 }
             }
         }
@@ -254,7 +254,7 @@ class BookMatchApplyTest :
                     val authors = rig.review().fields.single { it.field == BookField.AUTHORS }
                     val request =
                         rig.fullRequest().copy(
-                            fields = listOf(FieldDecision(BookField.AUTHORS, FieldChoice.Option(authors.options.single().optionId))),
+                            fields = [FieldDecision(BookField.AUTHORS, FieldChoice.Option(authors.options.single().optionId))],
                         )
 
                     rig.applier.apply(rig.book(), request, US, "u1").shouldSucceed()
@@ -272,9 +272,9 @@ class BookMatchApplyTest :
                 runTest {
                     val rig = MatchRig(this@withSqlDatabase)
                     val book = rig.seedBook()
-                    val draft = MatchDraftBuilder().apply { authors = listOf("Andy Weir", "andy  WEIR") }.build()
+                    val draft = MatchDraftBuilder().apply { authors = ["Andy Weir", "andy  WEIR"] }.build()
 
-                    val plan = rig.preparer.prepare(draft, book, emptyList()).shouldSucceed()
+                    val plan = rig.preparer.prepare(draft, book, []).shouldSucceed()
 
                     plan.book.contributors.count { it.role == ContributorRole.AUTHOR.apiValue } shouldBe 1
                 }
@@ -298,7 +298,7 @@ class BookMatchApplyTest :
                         .error()
                         .shouldBeInstanceOf<MetadataError.ReviewOutdated>()
                     rig.book() shouldBe before
-                    rig.moodNames() shouldBe listOf("Hopeful")
+                    rig.moodNames() shouldBe ["Hopeful"]
                 }
             }
         }
@@ -310,7 +310,7 @@ class BookMatchApplyTest :
                     rig.seedBook()
                     val request =
                         rig.fullRequest().copy(
-                            fields = listOf(FieldDecision(BookField.DESCRIPTION, FieldChoice.Option("audible:gone"))),
+                            fields = [FieldDecision(BookField.DESCRIPTION, FieldChoice.Option("audible:gone"))],
                         )
                     rig.applier
                         .apply(rig.book(), request, US, "u1")
@@ -357,7 +357,7 @@ class BookMatchApplyTest :
                     rig.seedBook()
                     val request =
                         rig.hardcoverDescriptionRequest().copy(
-                            fields = listOf(FieldDecision(BookField.DESCRIPTION, FieldChoice.Option("hardcover:gone"))),
+                            fields = [FieldDecision(BookField.DESCRIPTION, FieldChoice.Option("hardcover:gone"))],
                         )
                     rig.applier
                         .apply(rig.book(), request, US, "u1")
@@ -372,10 +372,10 @@ class BookMatchApplyTest :
                 runTest {
                     val rig = MatchRig(this@withSqlDatabase)
                     rig.audible.covers =
-                        listOf(
+                        [
                             com.calypsan.listenup.server.metadata.spi
                                 .CoverMeta("https://example.test/broken.jpg", sourceKey = "B0X"),
-                        )
+                        ]
                     val before = rig.seedBook()
                     val request = rig.fullRequest(coverUrl = "https://example.test/broken.jpg")
                     rig.applier
@@ -383,7 +383,7 @@ class BookMatchApplyTest :
                         .error()
                         .shouldBeInstanceOf<MetadataError.CoverDownloadFailed>()
                     rig.book() shouldBe before
-                    rig.moodNames() shouldBe listOf("Hopeful")
+                    rig.moodNames() shouldBe ["Hopeful"]
                 }
             }
         }
@@ -398,11 +398,11 @@ class BookMatchApplyTest :
                     shouldThrowAny { rig.applier.apply(before, rig.fullRequest(), US, "u1") }
                     val after = rig.book()
                     after shouldBe before
-                    rig.moodNames() shouldBe listOf("Hopeful")
+                    rig.moodNames() shouldBe ["Hopeful"]
                     rig.coverColumns() shouldBe coverBefore
                     rig.db.sql.matchReceiptsQueries
-                        .selectLiveForEntities("book", listOf(BOOK))
-                        .executeAsList() shouldBe emptyList()
+                        .selectLiveForEntities("book", [BOOK])
+                        .executeAsList() shouldBe []
                 }
             }
         }
@@ -435,11 +435,11 @@ class BookMatchApplyTest :
                     val before = rig.seedBook()
                     val request =
                         rig.fullRequest().copy(
-                            fields = listOf(FieldDecision(BookField.DESCRIPTION, FieldChoice.KeepCurrent)),
+                            fields = [FieldDecision(BookField.DESCRIPTION, FieldChoice.KeepCurrent)],
                             cover = ImageChoice.KeepCurrent,
                             genres = LabelSetChange(),
                             moods = LabelSetChange(),
-                            chapterOrdinals = emptyList(),
+                            chapterOrdinals = [],
                         )
                     rig.applier.apply(before, request, US, "u1").shouldSucceed()
                     rig.book().description shouldBe "Old description."

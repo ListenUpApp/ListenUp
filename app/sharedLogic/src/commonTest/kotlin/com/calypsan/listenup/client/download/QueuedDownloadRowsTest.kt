@@ -56,9 +56,9 @@ class QueuedDownloadRowsTest :
             val row =
                 queuedDownloadRows(
                     bookId = "b1",
-                    audioFiles = listOf(first),
-                    toDownload = listOf(first),
-                    existing = listOf(paused),
+                    audioFiles = [first],
+                    toDownload = [first],
+                    existing = [paused],
                     queuedAt = 10L,
                 ).single()
 
@@ -79,7 +79,7 @@ class QueuedDownloadRowsTest :
         // Cancel and Remove delete the partial with the row's state; carrying its count forward made a fresh download
         // read "579 of 583 MB" with almost nothing on disk.
         test("a file cancelled or removed starts again from zero, while a failed one keeps its partial's bytes") {
-            val files = listOf(audioFile("af1", index = 0), audioFile("af2", index = 1), audioFile("af3", index = 2))
+            val files = [audioFile("af1", index = 0), audioFile("af2", index = 1), audioFile("af3", index = 2)]
 
             fun prior(
                 id: String,
@@ -105,11 +105,11 @@ class QueuedDownloadRowsTest :
                     audioFiles = files,
                     toDownload = files,
                     existing =
-                        listOf(
+                        [
                             prior("af1", DownloadState.CANCELLED),
                             prior("af2", DownloadState.DELETED),
                             prior("af3", DownloadState.FAILED),
-                        ),
+                        ],
                     queuedAt = 10L,
                 ).associate { it.audioFileId to it.downloadedBytes }
 
@@ -123,9 +123,9 @@ class QueuedDownloadRowsTest :
             val row =
                 queuedDownloadRows(
                     bookId = "b1",
-                    audioFiles = listOf(first, second),
-                    toDownload = listOf(second),
-                    existing = emptyList(),
+                    audioFiles = [first, second],
+                    toDownload = [second],
+                    existing = [],
                     queuedAt = 10L,
                 ).single()
 

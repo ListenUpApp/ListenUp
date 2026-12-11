@@ -182,7 +182,7 @@ fun scannerModule(
                             embeddedMetadataParser = embeddedMetadataParser,
                             eventBus = eventBus,
                             scanResultBus = scanResultBus,
-                            sidecarParsers = listOf(NfoParser(), OpfParser(), ReaderTxtParser(), DescTxtParser()),
+                            sidecarParsers = [NfoParser(), OpfParser(), ReaderTxtParser(), DescTxtParser()],
                             metadataPrecedence =
                                 resolveLibraryPrecedence(
                                     library.metadataPrecedence,

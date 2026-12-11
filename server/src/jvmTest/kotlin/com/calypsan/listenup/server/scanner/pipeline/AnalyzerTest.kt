@@ -38,7 +38,7 @@ class AnalyzerTest :
         // resolve to real audio bytes, so every parse attempt yields IoError /
         // UnsupportedFormat. Tests asserting on embedded enrichment live in
         // AnalyzerEnrichmentTest with the real parser graph + on-disk fixtures.
-        val embeddedParser = EmbeddedMetadataParser(detector = AudioFormatDetector(), parsers = emptyList())
+        val embeddedParser = EmbeddedMetadataParser(detector = AudioFormatDetector(), parsers = [])
 
         test("infers title, author, and series from folder shape alone") {
             audioLibrary {
@@ -52,10 +52,10 @@ class AnalyzerTest :
                         candidateOf(
                             "Sanderson/Stormlight/The Way of Kings",
                             files =
-                                listOf(
+                                [
                                     fileEntry("Sanderson/Stormlight/The Way of Kings/01 - Track.mp3", FileType.AUDIO),
                                     fileEntry("Sanderson/Stormlight/The Way of Kings/02 - Track.mp3", FileType.AUDIO),
-                                ),
+                                ],
                         )
                     val book =
                         analyzer
@@ -65,8 +65,8 @@ class AnalyzerTest :
                             .getOrThrow()
 
                     book.title shouldBe "The Way of Kings"
-                    book.authors shouldContainExactly listOf("Sanderson")
-                    book.series shouldContainExactly listOf(SeriesEntry("Stormlight"))
+                    book.authors shouldContainExactly ["Sanderson"]
+                    book.series shouldContainExactly [SeriesEntry("Stormlight")]
                     book.tracks.size shouldBe 2
                     // Winner-based provenance: authors + series come straight from the folder; the title
                     // is the folder leaf run through the title parser (FILENAME tier, which out-ranks FOLDER).
@@ -89,7 +89,7 @@ class AnalyzerTest :
                     val candidate =
                         candidateOf(
                             rel,
-                            files = listOf(fileEntry("$rel/01 - Track.mp3", FileType.AUDIO)),
+                            files = [fileEntry("$rel/01 - Track.mp3", FileType.AUDIO)],
                         )
                     val book =
                         analyzer
@@ -100,9 +100,9 @@ class AnalyzerTest :
 
                     book.title shouldBe "The Way of Kings"
                     book.asin shouldBe "B0015T963C"
-                    book.narrators shouldContainExactly listOf("Michael Kramer", "Kate Reading")
+                    book.narrators shouldContainExactly ["Michael Kramer", "Kate Reading"]
                     book.publishedYear shouldBe 2010
-                    book.series shouldContainExactly listOf(SeriesEntry("Stormlight", "1"))
+                    book.series shouldContainExactly [SeriesEntry("Stormlight", "1")]
                     // Winner-based provenance: title/series from the folder, narrators + year from the filename.
                     book.fieldProvenance[BookField.NARRATORS]?.kind shouldBe FieldSourceKind.FILENAME
                     book.fieldProvenance[BookField.PUBLISH_YEAR]?.kind shouldBe FieldSourceKind.FILENAME
@@ -148,10 +148,10 @@ class AnalyzerTest :
                         candidateOf(
                             rel,
                             files =
-                                listOf(
+                                [
                                     fileEntry("$rel/01 - Track.mp3", FileType.AUDIO),
                                     fileEntry("$rel/metadata.json", FileType.METADATA),
-                                ),
+                                ],
                         )
                     val book =
                         analyzer
@@ -162,17 +162,17 @@ class AnalyzerTest :
 
                     book.title shouldBe "Override Title"
                     book.subtitle shouldBe "From Sidecar"
-                    book.authors shouldContainExactly listOf("Brandon Sanderson")
-                    book.narrators shouldContainExactly listOf("Michael Kramer")
-                    book.series shouldContainExactly listOf(SeriesEntry("Stormlight Archive", "1"))
+                    book.authors shouldContainExactly ["Brandon Sanderson"]
+                    book.narrators shouldContainExactly ["Michael Kramer"]
+                    book.series shouldContainExactly [SeriesEntry("Stormlight Archive", "1")]
                     book.publishedYear shouldBe 2010
                     book.asin shouldBe "B0015T963C"
                     book.isbn shouldBe "9780765326355"
                     book.description shouldBe "Epic fantasy."
                     book.publisher shouldBe "Tor Books"
                     book.language shouldBe "en"
-                    book.genres shouldContainExactly listOf("Fantasy")
-                    book.tags shouldContainExactly listOf("epic")
+                    book.genres shouldContainExactly ["Fantasy"]
+                    book.tags shouldContainExactly ["epic"]
                     book.abridged shouldBe false
                     book.explicit shouldBe false
                     // metadata.json overrides every field, so it wins them all (winner-based provenance —
@@ -197,10 +197,10 @@ class AnalyzerTest :
                         candidateOf(
                             "Author/Title",
                             files =
-                                listOf(
+                                [
                                     fileEntry("Author/Title/01 - Track.mp3", FileType.AUDIO),
                                     fileEntry("Author/Title/metadata.json", FileType.METADATA),
-                                ),
+                                ],
                         )
                     val book =
                         analyzer
@@ -210,7 +210,7 @@ class AnalyzerTest :
                             .getOrThrow()
 
                     book.title shouldBe "Title"
-                    book.authors shouldContainExactly listOf("Author")
+                    book.authors shouldContainExactly ["Author"]
                     // Malformed metadata.json contributes nothing: author comes from the folder, the title
                     // from the folder leaf via the title parser (FILENAME tier).
                     book.fieldProvenance[BookField.AUTHORS]?.kind shouldBe FieldSourceKind.FOLDER
@@ -230,11 +230,11 @@ class AnalyzerTest :
                         candidateOf(
                             rel,
                             files =
-                                listOf(
+                                [
                                     firstImage,
                                     fileEntry("$rel/01 - Track.mp3", FileType.AUDIO),
                                     cover,
-                                ),
+                                ],
                         )
                     val book =
                         analyzer
@@ -258,11 +258,11 @@ class AnalyzerTest :
                         candidateOf(
                             rel,
                             files =
-                                listOf(
+                                [
                                     firstImage,
                                     fileEntry("$rel/01 - Track.mp3", FileType.AUDIO),
                                     fileEntry("$rel/back.jpg", FileType.IMAGE),
-                                ),
+                                ],
                         )
                     val book =
                         analyzer
@@ -284,7 +284,7 @@ class AnalyzerTest :
                     val candidate =
                         candidateOf(
                             rel,
-                            files = listOf(fileEntry("$rel/01 - Track.mp3", FileType.AUDIO)),
+                            files = [fileEntry("$rel/01 - Track.mp3", FileType.AUDIO)],
                         )
                     val book =
                         analyzer
@@ -307,16 +307,16 @@ class AnalyzerTest :
                         candidateOf(
                             rel,
                             isFile = false,
-                            discFolders = listOf("CD1", "CD2"),
+                            discFolders = ["CD1", "CD2"],
                             files =
-                                listOf(
+                                [
                                     // Walker would have surfaced these in arbitrary order;
                                     // the Analyzer sorts them.
                                     fileEntry("$rel/CD2/02.mp3", FileType.AUDIO),
                                     fileEntry("$rel/CD1/02.mp3", FileType.AUDIO),
                                     fileEntry("$rel/CD2/01.mp3", FileType.AUDIO),
                                     fileEntry("$rel/CD1/01.mp3", FileType.AUDIO),
-                                ),
+                                ],
                         )
                     val book =
                         analyzer
@@ -326,12 +326,12 @@ class AnalyzerTest :
                             .getOrThrow()
 
                     book.tracks.map { it.file.relPath } shouldContainExactly
-                        listOf(
+                        [
                             "$rel/CD1/01.mp3",
                             "$rel/CD1/02.mp3",
                             "$rel/CD2/01.mp3",
                             "$rel/CD2/02.mp3",
-                        )
+                        ]
                     book.tracks.first().discNumber shouldBe 1
                     book.tracks.first().trackNumber shouldBe 1
                     book.tracks.first().discSource shouldBe TrackNumberSource.FOLDER
@@ -348,7 +348,7 @@ class AnalyzerTest :
                     val candidate =
                         candidateOf(
                             rel,
-                            files = listOf(fileEntry("$rel/01.mp3", FileType.AUDIO)),
+                            files = [fileEntry("$rel/01.mp3", FileType.AUDIO)],
                         )
                     val book =
                         analyzer
@@ -372,7 +372,7 @@ class AnalyzerTest :
                         candidateOf(
                             "standalone.m4b",
                             isFile = true,
-                            files = listOf(fileEntry("standalone.m4b", FileType.AUDIO)),
+                            files = [fileEntry("standalone.m4b", FileType.AUDIO)],
                         )
                     val result = analyzer.analyze(flowOf(candidate)).toList().single()
 
@@ -390,16 +390,16 @@ class AnalyzerTest :
                     val a =
                         candidateOf(
                             "Author/Book A",
-                            files = listOf(fileEntry("Author/Book A/01.mp3", FileType.AUDIO)),
+                            files = [fileEntry("Author/Book A/01.mp3", FileType.AUDIO)],
                         )
                     val b =
                         candidateOf(
                             "Author/Book B",
-                            files = listOf(fileEntry("Author/Book B/01.mp3", FileType.AUDIO)),
+                            files = [fileEntry("Author/Book B/01.mp3", FileType.AUDIO)],
                         )
                     val books = analyzer.analyze(flowOf(a, b)).toList().map { it.getOrThrow() }
 
-                    books.map { it.title } shouldContainExactly listOf("Book A", "Book B")
+                    books.map { it.title } shouldContainExactly ["Book A", "Book B"]
                 }
             }
         }
@@ -418,13 +418,13 @@ class AnalyzerTest :
                         candidateOf(
                             rel,
                             files =
-                                listOf(
+                                [
                                     fileEntry(
                                         "$rel/01.mp3",
                                         FileType.AUDIO,
                                         size = Files.size(audioPath),
                                     ),
-                                ),
+                                ],
                         )
                     val book =
                         analyzer
@@ -448,7 +448,7 @@ class AnalyzerTest :
                     val realParser =
                         EmbeddedMetadataParser(
                             detector = AudioFormatDetector(),
-                            parsers = listOf(Mp3Parser()),
+                            parsers = [Mp3Parser()],
                         )
                     val analyzer = Analyzer(Path(fixture.root.toString()), metadataReader, realParser)
                     val rel = "Author/Clean Book"
@@ -462,13 +462,13 @@ class AnalyzerTest :
                         candidateOf(
                             rel,
                             files =
-                                listOf(
+                                [
                                     fileEntry(
                                         "$rel/01.mp3",
                                         FileType.AUDIO,
                                         size = Files.size(audioPath),
                                     ),
-                                ),
+                                ],
                         )
                     val book =
                         analyzer
@@ -495,7 +495,7 @@ class AnalyzerTest :
                     val candidate =
                         candidateOf(
                             rel,
-                            files = listOf(fileEntry("$rel/01 - Track.mp3", FileType.AUDIO)),
+                            files = [fileEntry("$rel/01 - Track.mp3", FileType.AUDIO)],
                         )
                     val book =
                         analyzer
@@ -530,10 +530,10 @@ class AnalyzerTest :
                         candidateOf(
                             rel,
                             files =
-                                listOf(
+                                [
                                     fileEntry("$rel/01 - Track.mp3", FileType.AUDIO),
                                     fileEntry("$rel/metadata.json", FileType.METADATA),
-                                ),
+                                ],
                         )
                     val book =
                         analyzer
@@ -558,10 +558,10 @@ class AnalyzerTest :
                         candidateOf(
                             rel,
                             files =
-                                listOf(
+                                [
                                     cover,
                                     fileEntry("$rel/01.mp3", FileType.AUDIO),
-                                ),
+                                ],
                         )
                     val book =
                         analyzer
@@ -600,17 +600,17 @@ class AnalyzerTest :
                             Path(fixture.root.toString()),
                             metadataReader,
                             embeddedParser,
-                            sidecarParsers = listOf(OpfParser()),
+                            sidecarParsers = [OpfParser()],
                         )
                     val rel = "Author/Words of Radiance"
                     val candidate =
                         candidateOf(
                             rel,
                             files =
-                                listOf(
+                                [
                                     fileEntry("$rel/01 - Track.mp3", FileType.AUDIO),
                                     fileEntry("$rel/metadata.opf", FileType.METADATA),
-                                ),
+                                ],
                         )
                     val book =
                         analyzer
@@ -619,7 +619,7 @@ class AnalyzerTest :
                             .single()
                             .getOrThrow()
 
-                    book.series shouldBe listOf(SeriesEntry(name = "The Stormlight Archive", sequence = "2"))
+                    book.series shouldBe [SeriesEntry(name = "The Stormlight Archive", sequence = "2")]
                 }
             }
         }
@@ -634,7 +634,7 @@ class AnalyzerTest :
                 val candidate =
                     candidateOf(
                         "Bill Johnson/Open Heavens",
-                        files = listOf(fileEntry("Bill Johnson/Open Heavens/Open Heavensm4b", FileType.UNKNOWN)),
+                        files = [fileEntry("Bill Johnson/Open Heavens/Open Heavensm4b", FileType.UNKNOWN)],
                     )
 
                 val result = analyzer.analyze(flowOf(candidate)).toList().single()
@@ -645,7 +645,7 @@ class AnalyzerTest :
                 // A typed skip (not a bare IllegalStateException) naming the unrecognized file, so the
                 // scanner can log it without a stacktrace and the operator can fix the extension.
                 val skip = failure.cause.shouldBeInstanceOf<NoRecognizedAudio>()
-                skip.files shouldContainExactly listOf("Open Heavensm4b")
+                skip.files shouldContainExactly ["Open Heavensm4b"]
                 failure.message.shouldNotBeNull()
                 failure.message!!.contains("check the file extension") shouldBe true
             }
@@ -656,7 +656,7 @@ private fun candidateOf(
     rootRelPath: String,
     files: List<FileEntry>,
     isFile: Boolean = false,
-    discFolders: List<String> = emptyList(),
+    discFolders: List<String> = [],
 ): CandidateBook =
     CandidateBook(
         rootRelPath = rootRelPath,

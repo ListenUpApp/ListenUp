@@ -80,38 +80,38 @@ private const val ROLE_AUTHOR = "Author"
 private const val ROLE_NARRATOR = "Narrator"
 
 private val mockAuthors =
-    listOf(BookContributor(id = "auth-sanderson", name = "Brandon Sanderson", roles = listOf(ROLE_AUTHOR)))
+    [BookContributor(id = "auth-sanderson", name = "Brandon Sanderson", roles = [ROLE_AUTHOR])]
 
 private val mockSeries =
-    listOf(
+    [
         BookSeriesPath(
             seriesId = "ser-stormlight",
             seriesName = "The Stormlight Archive",
             sequence = "1",
-            ancestors = listOf(SeriesCrumb(id = "ser-cosmere", name = "The Cosmere")),
+            ancestors = [SeriesCrumb(id = "ser-cosmere", name = "The Cosmere")],
         ),
-    )
+    ]
 
 // A full narrator cast (4) so the gallery shows the hero fold ("{lead}, N other narrators"),
 // the grouped "Narrators" credit row, and the full-cast overlay.
 private val mockNarrators =
-    listOf(
-        BookContributor(id = "narr-kramer", name = "Michael Kramer", roles = listOf(ROLE_NARRATOR)),
-        BookContributor(id = "narr-reading", name = "Kate Reading", roles = listOf(ROLE_NARRATOR)),
-        BookContributor(id = "narr-vance", name = "Simon Vance", roles = listOf(ROLE_NARRATOR)),
-        BookContributor(id = "narr-maarleveld", name = "Saskia Maarleveld", roles = listOf(ROLE_NARRATOR)),
-    )
+    [
+        BookContributor(id = "narr-kramer", name = "Michael Kramer", roles = [ROLE_NARRATOR]),
+        BookContributor(id = "narr-reading", name = "Kate Reading", roles = [ROLE_NARRATOR]),
+        BookContributor(id = "narr-vance", name = "Simon Vance", roles = [ROLE_NARRATOR]),
+        BookContributor(id = "narr-maarleveld", name = "Saskia Maarleveld", roles = [ROLE_NARRATOR]),
+    ]
 
 private val mockCredits =
-    listOf(BookContributor(id = "auth-sanderson", name = "Brandon Sanderson", roles = listOf(ROLE_AUTHOR))) +
+    [BookContributor(id = "auth-sanderson", name = "Brandon Sanderson", roles = [ROLE_AUTHOR])] +
         mockNarrators +
         listOf(
-            BookContributor(id = "trans-vega", name = "Isabel Vega", roles = listOf("Translator")),
-            BookContributor(id = "ed-okafor", name = "Daniel Okafor", roles = listOf("Editor", "Foreword")),
+            BookContributor(id = "trans-vega", name = "Isabel Vega", roles = ["Translator"]),
+            BookContributor(id = "ed-okafor", name = "Daniel Okafor", roles = ["Editor", "Foreword"]),
         )
 
 private val mockAudioFiles =
-    listOf(
+    [
         AudioFile(
             id = "1",
             index = 0,
@@ -125,32 +125,32 @@ private val mockAudioFiles =
             sampleRate = 48_000,
             channels = 6,
         ),
-    )
+    ]
 
-private val mockGenres = listOf("Fantasy", "Epic Fantasy", "Adventure", "Fiction")
+private val mockGenres = ["Fantasy", "Epic Fantasy", "Adventure", "Fiction"]
 
 private val mockGenreObjects =
-    listOf(
+    [
         Genre(id = "g1", name = "Fantasy", slug = "fantasy", path = "/fantasy"),
         Genre(id = "g2", name = "Epic Fantasy", slug = "epic-fantasy", path = "/fantasy/epic-fantasy"),
         Genre(id = "g3", name = "Adventure", slug = "adventure", path = "/adventure"),
         Genre(id = "g4", name = "Fiction", slug = "fiction", path = "/fiction"),
-    )
+    ]
 
 private val mockTags =
-    listOf(
+    [
         Tag(id = "t1", name = "Found Family", slug = "found-family"),
         Tag(id = "t2", name = "Slow Burn", slug = "slow-burn"),
         Tag(id = "t3", name = "Magic System", slug = "magic-system"),
         Tag(id = "t4", name = "Morally Grey", slug = "morally-grey"),
-    )
+    ]
 
 private val mockMoods =
-    listOf(
+    [
         Mood(id = "m1", name = "Epic", slug = "epic"),
         Mood(id = "m2", name = "Tense", slug = "tense"),
         Mood(id = "m3", name = "Hopeful", slug = "hopeful"),
-    )
+    ]
 
 private const val MOCK_DESCRIPTION =
     "Roshar is a world of stone and storms. Uncanny tempests of incredible power sweep across the " +
@@ -163,16 +163,16 @@ private const val MOCK_DESCRIPTION =
         "Shardblades. Wars were fought for them, and won by them."
 
 private val mockChapters =
-    listOf(
+    [
         ChapterUiModel(id = "c1", title = "Prologue: To Kill", duration = "18:42", imageUrl = null),
         ChapterUiModel(id = "c2", title = "Honor Is Dead", duration = "41:09", imageUrl = null),
         ChapterUiModel(id = "c3", title = "The Shattered Plains", duration = "55:31", imageUrl = null),
         ChapterUiModel(id = "c4", title = "The Glory of Ignorance", duration = "37:18", imageUrl = null),
         ChapterUiModel(id = "c5", title = "Bridge Four", duration = "1:02:55", imageUrl = null),
-    )
+    ]
 
 private val mockReaders =
-    listOf(
+    [
         ReaderRowUi(userId = "u1", name = "Simon Hull", isReading = true, progressPct = 62, finishedWhen = null),
         ReaderRowUi(userId = "u2", name = "Vin Venture", isReading = true, progressPct = null, finishedWhen = null),
         ReaderRowUi(
@@ -189,7 +189,7 @@ private val mockReaders =
             progressPct = null,
             finishedWhen = "Mar 03",
         ),
-    )
+    ]
 
 // ── Gallery ─────────────────────────────────────────────────────────────────────
 
@@ -357,14 +357,14 @@ private fun DetailsSectionGallery() {
     GalleryLabel("Details — the rows, then All credits, Files & audio, Maps & illustrations")
     DetailsSection(
         rows =
-            listOf(
+            [
                 BookDetailRow.Publisher("Tor Books"),
                 BookDetailRow.Released(MOCK_YEAR),
                 BookDetailRow.Language("English"),
                 BookDetailRow.Added(MOCK_ADDED_AT_MS),
                 BookDetailRow.AllCredits(mockCredits.size),
                 BookDetailRow.FilesAndAudio(format = "AAC", bitrate = "64 kbps"),
-            ),
+            ],
         onAllCredits = {},
         onFilesAndAudio = {},
         onMaps = {},
@@ -474,28 +474,28 @@ private fun OfflineSection() {
 /** The canvas's five Visibility states, admins-only card on Book Detail. */
 @Composable
 private fun VisibilitySectionGallery() {
-    val sciFi = listOf(CollectionRef("c1", "Sci-Fi Club"))
+    val sciFi = [CollectionRef("c1", "Sci-Fi Club")]
     val three =
-        listOf(
+        [
             CollectionRef("c1", "Bedtime Stories"),
             CollectionRef("c2", "Classics Shelf"),
             CollectionRef("c3", "Family"),
-        )
+        ]
     val states =
-        listOf(
+        [
             "Visibility — named members" to
                 BookVisibility.Restricted(
                     sciFi,
-                    HiddenFrom.Members(listOf("Alice", "Ben")),
+                    HiddenFrom.Members(["Alice", "Ben"]),
                 ),
             "Visibility — three collections, five names" to
-                BookVisibility.Restricted(three, HiddenFrom.Members(listOf("Alice", "Dev", "Hana", "Lee", "Zoe"))),
+                BookVisibility.Restricted(three, HiddenFrom.Members(["Alice", "Dev", "Hana", "Lee", "Zoe"])),
             "Visibility — every member" to
-                BookVisibility.Restricted(listOf(CollectionRef("c3", "Family")), HiddenFrom.Nobody),
+                BookVisibility.Restricted([CollectionRef("c3", "Family")], HiddenFrom.Nobody),
             "Visibility — all members" to
-                BookVisibility.Restricted(listOf(CollectionRef("c4", "Drafts")), HiddenFrom.Everyone),
+                BookVisibility.Restricted([CollectionRef("c4", "Drafts")], HiddenFrom.Everyone),
             "Visibility — stranded" to BookVisibility.Stranded,
-        )
+        ]
     states.forEach { [label, visibility] ->
         GalleryLabel(label)
         BookVisibilitySection(

@@ -149,7 +149,7 @@ class BookServiceImplSetTierLabelsTest :
                 service
                     .setBookChapters(
                         BookId("b1"),
-                        listOf(
+                        [
                             ChapterInput(
                                 id = "ch-1",
                                 title = "Prologue",
@@ -159,7 +159,7 @@ class BookServiceImplSetTierLabelsTest :
                                 partTitle = "The Way of Kings",
                             ),
                             ChapterInput(id = "ch-2", title = "Chapter 1", startTime = 300_000L, duration = 900_000L),
-                        ),
+                        ],
                     ).shouldBeInstanceOf<AppResult.Success<Unit>>()
 
                 val chapters = repo.findById(BookId("b1"))!!.chapters
@@ -238,10 +238,10 @@ private fun bookFixture(
         rootRelPath = "Sanderson/$id",
         inode = null,
         scannedAt = 1_730_000_000_000L,
-        contributors = emptyList(),
-        series = emptyList(),
+        contributors = [],
+        series = [],
         audioFiles =
-            listOf(
+            [
                 BookAudioFilePayload(
                     id = "af-$id",
                     index = 0,
@@ -251,11 +251,11 @@ private fun bookFixture(
                     duration = 1_200_000L,
                     size = 500_000_000L,
                 ),
-            ),
+            ],
         chapters =
-            listOf(
+            [
                 BookChapterPayload(id = "ch-$id", title = "Prologue", duration = 1_200_000L, startTime = 0L),
-            ),
+            ],
         revision = 0L,
         updatedAt = 0L,
         createdAt = 0L,

@@ -21,7 +21,7 @@ class ChapterWindowPlayerMetadataTest {
     private val timeline =
         PlaybackTimeline.build(
             bookId = BookId("way-of-kings"),
-            files = listOf(TimelineFileInput("af-1", "book.m4b", "m4b", 9_000_000L, 1L, null, "https://s/1")),
+            files = [TimelineFileInput("af-1", "book.m4b", "m4b", 9_000_000L, 1L, null, "https://s/1")],
         )
 
     private val bookMetadata =
@@ -71,7 +71,7 @@ class ChapterWindowPlayerMetadataTest {
 
     @Test
     fun `a chapterless book reads Whole book, with no track number`() {
-        val metadata = presented(emptyList(), positionMs = 0L)
+        val metadata = presented([], positionMs = 0L)
 
         assertEquals("The Way of Kings", metadata.title?.toString())
         assertEquals("Whole book · 2h 30m left", metadata.artist?.toString())

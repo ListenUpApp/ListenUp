@@ -27,7 +27,7 @@ class FcmRegistrationHandoffTest :
 
                 fid shouldBe "fid-1"
                 // Claimed by the waiting caller, so the service must not also treat it as a rotation.
-                claimed shouldBe listOf(true)
+                claimed shouldBe [true]
             }
         }
 

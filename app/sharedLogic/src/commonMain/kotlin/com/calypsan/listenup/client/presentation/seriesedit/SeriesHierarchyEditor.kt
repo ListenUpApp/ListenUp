@@ -68,7 +68,7 @@ internal class SeriesHierarchyEditor(
             .distinctUntilChanged()
             .flatMapLatest { pickerVisible ->
                 if (!pickerVisible) {
-                    flowOf(emptyList())
+                    flowOf([])
                 } else {
                     combine(
                         state.flow.map { it?.seriesId.orEmpty() to it?.parentQuery.orEmpty() }.distinctUntilChanged(),
@@ -79,7 +79,7 @@ internal class SeriesHierarchyEditor(
                         parentPickerRows(hierarchy = tree, currentId = currentId, query = query, expanded = open)
                     }
                 }
-            }.stateIn(scope, WhileSubscribedForUi, emptyList())
+            }.stateIn(scope, WhileSubscribedForUi, [])
 
     private var placementJob: Job? = null
 

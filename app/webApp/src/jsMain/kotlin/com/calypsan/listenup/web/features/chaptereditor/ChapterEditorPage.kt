@@ -484,7 +484,7 @@ private const val SMALL_ICON = 16
  * show. Numbered by position in the corrected set, so a ghost carries the number it would have.
  */
 private fun driftGhosts(state: ChapterEditorUiState.Editing): List<TimelineChapter> {
-    val ready = state.drift?.preview as? DriftPreview.Ready ?: return emptyList()
+    val ready = state.drift?.preview as? DriftPreview.Ready ?: return []
     return ready.corrected.mapIndexed { index, chapter ->
         TimelineChapter(id = chapter.id, number = index + 1, startMs = chapter.startTime)
     }

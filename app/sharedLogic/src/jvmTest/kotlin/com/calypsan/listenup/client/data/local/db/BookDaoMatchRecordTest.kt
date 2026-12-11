@@ -25,7 +25,7 @@ class BookDaoMatchRecordTest :
                 appliedAt = 1_000L,
                 appliedBy = "u1",
                 revision = 7L,
-                changes = listOf(AppliedChange.Cover(MetadataSource("hardcover", "Hardcover"))),
+                changes = [AppliedChange.Cover(MetadataSource("hardcover", "Hardcover"))],
             )
 
         test("carries the revision and the stored match, and follows a later write") {

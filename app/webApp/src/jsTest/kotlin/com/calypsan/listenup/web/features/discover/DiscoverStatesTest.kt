@@ -61,7 +61,7 @@ class DiscoverStatesTest :
             val host =
                 mounts.mount {
                     discoverPage(
-                        currentlyListening = readyListening(emptyList()),
+                        currentlyListening = readyListening([]),
                         communitySize = CommunitySize.JustYou,
                         onInvite = { invited++ },
                     )
@@ -79,7 +79,7 @@ class DiscoverStatesTest :
             val host =
                 mounts.mount {
                     discoverPage(
-                        currentlyListening = readyListening(emptyList()),
+                        currentlyListening = readyListening([]),
                         communitySize = CommunitySize.JustYou,
                         viewer = DiscoverViewer("me", "Simon", canInvite = false),
                     )
@@ -91,7 +91,7 @@ class DiscoverStatesTest :
         test("before the roster has synced, an empty Listening now is a skeleton, not a claim") {
             val host =
                 mounts.mount {
-                    discoverPage(currentlyListening = readyListening(emptyList()), communitySize = CommunitySize.Unknown)
+                    discoverPage(currentlyListening = readyListening([]), communitySize = CommunitySize.Unknown)
                 }
             host.querySelectorAll(".disc-a-listen .disc-skel-card").length shouldBe SKELETON_CARDS
             host.textContent.orEmpty() shouldNotContain "just you"
@@ -114,7 +114,7 @@ class DiscoverStatesTest :
         }
 
         test("others on the server but nobody listening says so") {
-            val host = mounts.mount { discoverPage(currentlyListening = readyListening(emptyList())) }
+            val host = mounts.mount { discoverPage(currentlyListening = readyListening([])) }
             host.querySelector(".disc-a-listen .disc-quiet")!!.textContent shouldBe
                 "Nobody's listening right now. When someone starts, they'll show up here."
         }
@@ -125,7 +125,7 @@ class DiscoverStatesTest :
                     discoverPage(
                         currentlyListening =
                             CurrentlyListeningUiState.Ready(
-                                listOf(listenerOf("u1", live = true)),
+                                [listenerOf("u1", live = true)],
                                 observedAtMs = DISCOVER_NOW_MS - 7_200_000,
                                 isStale = true,
                             ),
@@ -177,7 +177,7 @@ class DiscoverStatesTest :
         }
 
         test("no public shelves says where they will show up") {
-            val host = mounts.mount { discoverPage(shelves = DiscoverShelvesUiState.Ready(emptyList())) }
+            val host = mounts.mount { discoverPage(shelves = DiscoverShelvesUiState.Ready([])) }
             host.querySelector(".disc-a-shelves .disc-quiet")!!.textContent shouldBe "Shelves people make public show up here."
         }
 

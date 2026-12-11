@@ -29,7 +29,7 @@ class TransportBarDockTest :
 
         afterTest { frames.disposeAll() }
 
-        listOf(PHONE, TABLET, NARROW_DESKTOP, DESKTOP).forEach { width ->
+        [PHONE, TABLET, NARROW_DESKTOP, DESKTOP].forEach { width ->
             test("at ${width}px under a page taller than the window, the whole bar is inside it") {
                 val frame =
                     frames.mount(width) {

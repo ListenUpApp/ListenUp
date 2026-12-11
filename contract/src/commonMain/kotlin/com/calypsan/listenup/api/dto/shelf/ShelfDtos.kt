@@ -96,5 +96,5 @@ data class DiscoveredShelf(
     @SerialName("shelf") val shelf: Shelf,
     @SerialName("ownerId") val ownerId: String,
     @SerialName("ownerDisplayName") val ownerDisplayName: String,
-    @SerialName("coverBookIds") val coverBookIds: List<String> = emptyList(),
+    @SerialName("coverBookIds") val coverBookIds: List<String> = [],
 )

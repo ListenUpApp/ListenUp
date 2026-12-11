@@ -32,7 +32,7 @@ class DownloadUrlResolverTest :
                         PreparedPlayback(
                             bookId = bookId,
                             audioFiles =
-                                listOf(
+                                [
                                     PreparedAudioFile(
                                         fileId = audioFileId,
                                         index = 0,
@@ -41,7 +41,7 @@ class DownloadUrlResolverTest :
                                         durationMs = 1000L,
                                         sizeBytes = 1000L,
                                     ),
-                                ),
+                                ],
                             resumePosition = null,
                         ),
                     ),
@@ -73,7 +73,7 @@ class DownloadUrlResolverTest :
                         PreparedPlayback(
                             bookId = "book-3",
                             audioFiles =
-                                listOf(
+                                [
                                     PreparedAudioFile(
                                         fileId = "a-different-file",
                                         index = 0,
@@ -82,7 +82,7 @@ class DownloadUrlResolverTest :
                                         durationMs = 1000L,
                                         sizeBytes = 1000L,
                                     ),
-                                ),
+                                ],
                             resumePosition = null,
                         ),
                     ),
@@ -110,7 +110,7 @@ class DownloadUrlResolverTest :
                     AppResult.Success(
                         PreparedPlayback(
                             bookId = bookId,
-                            audioFiles = listOf(file("f1"), file("f2"), file("f3")),
+                            audioFiles = [file("f1"), file("f2"), file("f3")],
                             resumePosition = null,
                         ),
                     ),
@@ -125,11 +125,11 @@ class DownloadUrlResolverTest :
         test("asks for download URLs, which outlive a long wait for Wi-Fi") {
             val factory =
                 FakePlaybackPrepareRepository(
-                    AppResult.Success(PreparedPlayback(bookId = "b", audioFiles = emptyList(), resumePosition = null)),
+                    AppResult.Success(PreparedPlayback(bookId = "b", audioFiles = [], resumePosition = null)),
                 )
 
             resolveSignedDownloadUrls("b", factory)
 
-            factory.purposes shouldBe listOf(PreparePurpose.Download)
+            factory.purposes shouldBe [PreparePurpose.Download]
         }
     })

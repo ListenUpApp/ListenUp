@@ -45,7 +45,7 @@ class AdoptServerUseCaseTest :
 
                 rig.adopt(url = "http://b.local:8080", instanceId = "server-b")
 
-                rig.events shouldBe listOf("sign-out", "url:http://b.local:8080", "id:server-b")
+                rig.events shouldBe ["sign-out", "url:http://b.local:8080", "id:server-b"]
             }
         }
 
@@ -58,7 +58,7 @@ class AdoptServerUseCaseTest :
 
                 rig.adopt(url = "http://b.local:8080", instanceId = "server-b")
 
-                rig.events shouldBe listOf("sign-out", "url:http://b.local:8080", "id:server-b")
+                rig.events shouldBe ["sign-out", "url:http://b.local:8080", "id:server-b"]
                 rig.libraryServerId shouldBe "server-b"
             }
         }
@@ -80,7 +80,7 @@ class AdoptServerUseCaseTest :
 
                 rig.adopt(url = "http://10.0.0.9:8080", instanceId = "server-a")
 
-                rig.events shouldBe listOf("url:http://10.0.0.9:8080", "id:server-a")
+                rig.events shouldBe ["url:http://10.0.0.9:8080", "id:server-a"]
             }
         }
 
@@ -90,7 +90,7 @@ class AdoptServerUseCaseTest :
 
                 rig.adopt(url = "http://a.local:8080", instanceId = "server-a")
 
-                rig.events shouldBe listOf("url:http://a.local:8080", "id:server-a")
+                rig.events shouldBe ["url:http://a.local:8080", "id:server-a"]
             }
         }
 
@@ -102,7 +102,7 @@ class AdoptServerUseCaseTest :
 
                 rig.adopt(url = "http://a.local:8080", instanceId = null)
 
-                rig.events shouldBe listOf("url:http://a.local:8080")
+                rig.events shouldBe ["url:http://a.local:8080"]
                 rig.connectedId shouldBe "server-a"
             }
         }

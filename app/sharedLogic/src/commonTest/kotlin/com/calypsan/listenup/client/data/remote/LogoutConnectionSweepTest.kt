@@ -66,7 +66,7 @@ class LogoutConnectionSweepTest :
                         authSession = authSession,
                         userRepository = mock<UserRepository> { everySuspend { clearUsers() } returns Unit },
                         syncRepository = mock<SyncRepository> { everySuspend { disconnect() } returns Unit },
-                        rpcCacheInvalidator = DefaultRpcCacheInvalidator(caches = listOf(cache)),
+                        rpcCacheInvalidator = DefaultRpcCacheInvalidator(caches = [cache]),
                         libraryResetHelper =
                             mock<LibraryResetHelper> {
                                 // A retry racing the logout: after the first sweep, before the tokens are

@@ -52,7 +52,7 @@ internal fun editingContributor(
     website: String = "",
     birthDate: String = "",
     deathDate: String = "",
-    aliases: List<String> = emptyList(),
+    aliases: List<String> = [],
     imagePath: String? = null,
     pendingImageData: ByteArray? = null,
     pendingImageFilename: String? = null,
@@ -102,7 +102,7 @@ internal fun editingContributor(
 
 private fun page(
     state: ContributorEditUiState,
-    mergeCandidates: List<ContributorCandidate> = emptyList(),
+    mergeCandidates: List<ContributorCandidate> = [],
     onEvent: (ContributorEditUiEvent) -> Unit = {},
     onMergeQuery: (String) -> Unit = {},
 ): HTMLElement {
@@ -226,12 +226,12 @@ class ContributorEditPageTest :
             awaitFrame()
 
             seen shouldContainExactly
-                listOf(
+                [
                     ContributorEditUiEvent.NameChanged("one"),
                     ContributorEditUiEvent.WebsiteChanged("two"),
                     ContributorEditUiEvent.BirthDateChanged("1947-09-21"),
                     ContributorEditUiEvent.DeathDateChanged("1999-12-31"),
-                )
+                ]
         }
 
         test("the biography reports its own change") {
@@ -243,7 +243,7 @@ class ContributorEditPageTest :
             area.dispatchEvent(Event("input", EventInit(bubbles = true)))
             awaitFrame()
 
-            seen shouldContainExactly listOf(ContributorEditUiEvent.DescriptionChanged("Wrote a lot."))
+            seen shouldContainExactly [ContributorEditUiEvent.DescriptionChanged("Wrote a lot.")]
         }
 
         test("Save is disabled until something changes") {
@@ -268,7 +268,7 @@ class ContributorEditPageTest :
             saveButton(host).click()
             awaitFrame()
 
-            seen shouldContainExactly listOf(ContributorEditUiEvent.Save)
+            seen shouldContainExactly [ContributorEditUiEvent.Save]
         }
 
         // ⛔ A <button> with no type inside a <form> defaults to SUBMIT. If Cancel ever loses its
@@ -280,7 +280,7 @@ class ContributorEditPageTest :
             button(host, "Cancel").shouldNotBeNull().click()
             awaitFrame()
 
-            seen shouldContainExactly listOf(ContributorEditUiEvent.Cancel)
+            seen shouldContainExactly [ContributorEditUiEvent.Cancel]
         }
 
         test("an error is announced, and can be dismissed") {
@@ -297,23 +297,23 @@ class ContributorEditPageTest :
             (host.querySelector(".ced-err-x") as HTMLButtonElement).click()
             awaitFrame()
 
-            seen shouldContainExactly listOf(ContributorEditUiEvent.DismissError)
+            seen shouldContainExactly [ContributorEditUiEvent.DismissError]
         }
 
         test("a contributor with no other names says so rather than showing an empty list") {
-            val host = page(editingContributor(aliases = emptyList()))
+            val host = page(editingContributor(aliases = []))
 
             host.querySelector(".ced-aliases").shouldBeNull()
             host.querySelector(".empty-line")?.textContent shouldBe "No other names."
         }
 
         test("every alias is listed") {
-            val host = page(editingContributor(aliases = listOf("Richard Bachman", "John Swithen")))
+            val host = page(editingContributor(aliases = ["Richard Bachman", "John Swithen"]))
 
             host
                 .querySelectorAll(".ced-alias-n")
                 .asList()
-                .map { it.textContent } shouldContainExactly listOf("Richard Bachman", "John Swithen")
+                .map { it.textContent } shouldContainExactly ["Richard Bachman", "John Swithen"]
         }
 
         // ⛔ Splitting an alias out is destructive enough to confirm, and the confirmation must name
@@ -321,7 +321,7 @@ class ContributorEditPageTest :
         // none of them is how the wrong name gets split.
         test("splitting an alias out asks first, and names the one being split") {
             val seen = mutableListOf<ContributorEditUiEvent>()
-            val host = page(editingContributor(aliases = listOf("Richard Bachman", "John Swithen")), onEvent = { seen += it })
+            val host = page(editingContributor(aliases = ["Richard Bachman", "John Swithen"]), onEvent = { seen += it })
 
             host
                 .querySelectorAll("button[aria-label=\"Split John Swithen back out\"]")
@@ -336,24 +336,24 @@ class ContributorEditPageTest :
                 .shouldNotBeNull()
                 .textContent
                 .shouldNotBeNull() shouldContain "John Swithen"
-            seen shouldContainExactly emptyList()
+            seen shouldContainExactly []
 
             dialogButton(host, "Split out").shouldNotBeNull().click()
             awaitFrame()
 
-            seen shouldContainExactly listOf(ContributorEditUiEvent.UnmergeAlias("John Swithen"))
+            seen shouldContainExactly [ContributorEditUiEvent.UnmergeAlias("John Swithen")]
         }
 
         test("dismissing the split confirmation splits nothing") {
             val seen = mutableListOf<ContributorEditUiEvent>()
-            val host = page(editingContributor(aliases = listOf("Richard Bachman")), onEvent = { seen += it })
+            val host = page(editingContributor(aliases = ["Richard Bachman"]), onEvent = { seen += it })
 
             (host.querySelector("button[aria-label=\"Split Richard Bachman back out\"]") as HTMLButtonElement).click()
             awaitFrame()
             dialogButton(host, "Cancel").shouldNotBeNull().click()
             awaitFrame()
 
-            seen shouldContainExactly emptyList()
+            seen shouldContainExactly []
         }
 
         test("folding another contributor in opens the picker") {
@@ -363,11 +363,11 @@ class ContributorEditPageTest :
             button(host, "Fold another contributor in").shouldNotBeNull().click()
             awaitFrame()
 
-            seen shouldContainExactly listOf(ContributorEditUiEvent.MergeDialogOpened)
+            seen shouldContainExactly [ContributorEditUiEvent.MergeDialogOpened]
         }
 
         test("a merge in flight says so, and cannot be started twice") {
-            val host = page(editingContributor(aliases = listOf("Richard Bachman"), mergeInProgress = true))
+            val host = page(editingContributor(aliases = ["Richard Bachman"], mergeInProgress = true))
 
             val merge = button(host, "Merging…").shouldNotBeNull()
             merge.hasAttribute("disabled") shouldBe true
@@ -393,7 +393,7 @@ class ContributorEditPageTest :
             type(host, "ced-merge-query", "Bach")
             awaitFrame()
 
-            typed shouldContainExactly listOf("Bach")
+            typed shouldContainExactly ["Bach"]
         }
 
         // ⛔ A capped list that says nothing reads as a complete one, and "they aren't in the list"
@@ -420,7 +420,7 @@ class ContributorEditPageTest :
             val host =
                 page(
                     editingContributor(mergeDialogVisible = true, mergeQuery = "Bach"),
-                    mergeCandidates = listOf(candidate(id = "c-bachman", displayName = "Richard Bachman")),
+                    mergeCandidates = [candidate(id = "c-bachman", displayName = "Richard Bachman")],
                     onEvent = { seen += it },
                 )
 
@@ -430,7 +430,7 @@ class ContributorEditPageTest :
             (result as HTMLButtonElement).click()
             awaitFrame()
 
-            seen shouldContainExactly listOf(ContributorEditUiEvent.MergeInto(ContributorId("c-bachman")))
+            seen shouldContainExactly [ContributorEditUiEvent.MergeInto(ContributorId("c-bachman"))]
         }
 
         test("a reader who may not curate gets no split, no fold-in, and no fold on a colliding rename") {
@@ -438,7 +438,7 @@ class ContributorEditPageTest :
                 page(
                     editingContributor(
                         name = "Richard Bachman",
-                        aliases = listOf("Dick Bachman"),
+                        aliases = ["Dick Bachman"],
                         renameCollisionCandidate = candidate(),
                         canCurateLibrary = false,
                     ),
@@ -454,10 +454,10 @@ class ContributorEditPageTest :
         // that keeps the rename held back — a dismissal that silently completed the rename would be
         // the page answering a question it asked on the reader's behalf.
         test("a colliding rename offers all three answers, and each says which was meant") {
-            listOf(
+            [
                 "Fold into Richard Bachman" to ContributorEditUiEvent.ConfirmMergeOnRename,
                 "Keep separate" to ContributorEditUiEvent.KeepSeparateOnRename,
-            ).forEach { [label, expected] ->
+            ].forEach { [label, expected] ->
                 val seen = mutableListOf<ContributorEditUiEvent>()
                 val host =
                     page(
@@ -468,7 +468,7 @@ class ContributorEditPageTest :
                 dialogButton(host, label).shouldNotBeNull().click()
                 awaitFrame()
 
-                seen shouldContainExactly listOf(expected)
+                seen shouldContainExactly [expected]
             }
         }
 
@@ -491,7 +491,7 @@ class ContributorEditPageTest :
             (host.querySelector(".edit-back") as HTMLButtonElement).click()
             awaitFrame()
 
-            seen shouldContainExactly listOf(ContributorEditUiEvent.Cancel)
+            seen shouldContainExactly [ContributorEditUiEvent.Cancel]
         }
 
         test("a page still loading draws nothing it does not know yet") {
@@ -544,7 +544,7 @@ class ContributorEditPageTest :
             pickFile(host.querySelector("#ced-photo-input") as HTMLInputElement, pngFile("face.png"))
             val stage = awaitEditorReady(host)
             // Nothing is staged until the reader confirms: Cancel would leave the form untouched.
-            events.filterIsInstance<ContributorEditUiEvent.UploadImage>() shouldBe emptyList()
+            events.filterIsInstance<ContributorEditUiEvent.UploadImage>() shouldBe []
             stage.dispatchEvent(KeyboardEvent("keydown", KeyboardEventInit(key = "ArrowUp", bubbles = true)))
             awaitFrame()
             buttonLabelled("Done").shouldNotBeNull().click()

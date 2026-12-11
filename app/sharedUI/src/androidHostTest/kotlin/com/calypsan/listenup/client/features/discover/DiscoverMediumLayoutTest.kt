@@ -35,7 +35,7 @@ class DiscoverMediumLayoutTest {
         composeRule.setContent {
             WithAvatarDependencies {
                 DiscoverLayout(
-                    discoverState(activity = ActivityFeedUiState.Ready(listOf(activityRow("a", "finished_book")))),
+                    discoverState(activity = ActivityFeedUiState.Ready([activityRow("a", "finished_book")])),
                     noActions(),
                     { it() },
                     PaddingValues(),

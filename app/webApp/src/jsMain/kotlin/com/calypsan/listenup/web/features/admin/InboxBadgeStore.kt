@@ -24,7 +24,7 @@ typealias OpenInboxBadge = () -> InboxBadgeSession
 /** What the shell hands the nav item and the Library page: the count and the cover fan's ids. */
 data class InboxBadgeState(
     val heldCount: Int = 0,
-    val previewBookIds: List<String> = emptyList(),
+    val previewBookIds: List<String> = [],
 )
 
 /** The production badge: the shared [InboxBadgeViewModel] over the Room held set. */

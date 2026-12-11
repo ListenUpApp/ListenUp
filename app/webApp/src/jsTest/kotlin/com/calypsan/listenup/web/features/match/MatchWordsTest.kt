@@ -10,20 +10,20 @@ import io.kotest.matchers.string.shouldStartWith
 class MatchWordsTest :
     FunSpec({
         test("three narrators read as a full cast") {
-            candidateMetaText(candidate(narrators = listOf("A", "B", "C"))) shouldStartWith "Full cast · "
+            candidateMetaText(candidate(narrators = ["A", "B", "C"])) shouldStartWith "Full cast · "
         }
 
         test("two narrators are both named") {
-            candidateMetaText(candidate(narrators = listOf("A", "B"))) shouldStartWith "A, B · "
+            candidateMetaText(candidate(narrators = ["A", "B"])) shouldStartWith "A, B · "
         }
 
         test("a dramatized edition that lists nobody is a full cast and does not say Dramatized as well") {
-            val line = candidateMetaText(candidate(narrators = emptyList()).copy(format = EditionFormat.DRAMATIZED))
+            val line = candidateMetaText(candidate(narrators = []).copy(format = EditionFormat.DRAMATIZED))
             line shouldStartWith "Full cast · "
             line shouldNotContain "Dramatized"
         }
 
         test("your copy lists up to two narrators and names a larger cast") {
-            yourCopyMetaText(yourCopy(narrators = listOf("A", "B", "C"))) shouldBe "16h 10m · Full cast · 36 chapters"
+            yourCopyMetaText(yourCopy(narrators = ["A", "B", "C"])) shouldBe "16h 10m · Full cast · 36 chapters"
         }
     })

@@ -144,12 +144,12 @@ private class FakeInviteSettingsService(
             AdminServerSettings(serverName = "Test", remoteUrl = remoteUrl),
         )
 
-    override suspend fun getRatingSources(): AppResult<List<RatingSourceStatus>> = AppResult.Success(emptyList())
+    override suspend fun getRatingSources(): AppResult<List<RatingSourceStatus>> = AppResult.Success([])
 
     override suspend fun setRatingSourceEnabled(
         source: ExternalRatingSource,
         enabled: Boolean,
-    ): AppResult<List<RatingSourceStatus>> = AppResult.Success(emptyList())
+    ): AppResult<List<RatingSourceStatus>> = AppResult.Success([])
 
     override suspend fun getHardcoverSource(): AppResult<HardcoverSourceStatus> = AppResult.Success(HardcoverSourceStatus())
 
@@ -288,7 +288,7 @@ class AdminRepositoryImplInviteTest :
             val result = repo.deleteInvite("inv1")
 
             (result is AppResult.Success) shouldBe true
-            service.revokedIds shouldBe listOf("inv1")
+            service.revokedIds shouldBe ["inv1"]
         }
 
         // The invite path now folds through the RpcChannel, not the deleted `catching` helper: a
@@ -302,7 +302,7 @@ class AdminRepositoryImplInviteTest :
                     inviteAdminChannel =
                         RpcChannel.forTestScripted(
                             mock<InviteService>(),
-                            faults = listOf(kotlinx.io.IOException("simulated socket drop")),
+                            faults = [kotlinx.io.IOException("simulated socket drop")],
                         ),
                     libraryAdminChannel = RpcChannel.forTest(mock<LibraryAdminService>()),
                     serverConfig = FakeServerConfig(),

@@ -45,6 +45,6 @@ class OneShotEventsUseChannelRule :
                     .filterNot { it.name in byDesignExclusions }
                     .filter { vm -> nullableEventStateFlow.containsMatchIn(vm.text) }
                     .map { it.name }
-            offenders shouldBe emptyList()
+            offenders shouldBe []
         }
     })

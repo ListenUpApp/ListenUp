@@ -120,7 +120,7 @@ class FieldProvenanceOnRescanTest :
                     repo.upsert(
                         current.copy(
                             contributors =
-                                listOf(
+                                [
                                     BookContributorPayload(
                                         id = curatedId.value,
                                         name = "Brandon Sanderson",
@@ -128,15 +128,15 @@ class FieldProvenanceOnRescanTest :
                                         role = "author",
                                         creditedAs = null,
                                     ),
-                                ),
+                                ],
                             fieldProvenance = userMap(BookField.AUTHORS, BookField.NARRATORS),
                         ),
                     )
 
                     // Rescan finds a sloppy embedded author tag.
-                    repo.resolveOrInsert(libId, TEST_FOLDER, scanFor(path, authors = listOf("B. Sanderson (Author)")))
+                    repo.resolveOrInsert(libId, TEST_FOLDER, scanFor(path, authors = ["B. Sanderson (Author)"]))
 
-                    repo.findById(id)!!.contributors.map { it.name } shouldBe listOf("Brandon Sanderson")
+                    repo.findById(id)!!.contributors.map { it.name } shouldBe ["Brandon Sanderson"]
                 }
             }
         }
@@ -157,16 +157,16 @@ class FieldProvenanceOnRescanTest :
                     repo.upsert(
                         current.copy(
                             series =
-                                listOf(
+                                [
                                     BookSeriesPayload(id = curatedId.value, name = "The Stormlight Archive", sequence = 1.0),
-                                ),
+                                ],
                             fieldProvenance = userMap(BookField.SERIES),
                         ),
                     )
 
-                    repo.resolveOrInsert(libId, TEST_FOLDER, scanFor(path, series = listOf(SeriesEntry("Stormlight", "1.0"))))
+                    repo.resolveOrInsert(libId, TEST_FOLDER, scanFor(path, series = [SeriesEntry("Stormlight", "1.0")]))
 
-                    repo.findById(id)!!.series.map { it.name } shouldBe listOf("The Stormlight Archive")
+                    repo.findById(id)!!.series.map { it.name } shouldBe ["The Stormlight Archive"]
                 }
             }
         }
@@ -496,16 +496,16 @@ class FieldProvenanceOnRescanTest :
                     repo.upsert(
                         repo.findById(id)!!.copy(
                             externalRefs =
-                                listOf(
+                                [
                                     com.calypsan.listenup.api.dto.match
                                         .ExternalRef("hardcover", "428"),
-                                ),
+                                ],
                         ),
                     )
 
                     repo.resolveOrInsert(libId, TEST_FOLDER, scanFor(path, title = "Project Hail Mary (Unabridged)"))
 
-                    repo.findById(id)!!.externalRefs.map { it.provider } shouldBe listOf("hardcover")
+                    repo.findById(id)!!.externalRefs.map { it.provider } shouldBe ["hardcover"]
                 }
             }
         }
@@ -610,8 +610,8 @@ private fun scanFor(
     asin: String? = null,
     abridged: Boolean? = null,
     explicit: Boolean? = null,
-    authors: List<String> = emptyList(),
-    series: List<SeriesEntry> = emptyList(),
+    authors: List<String> = [],
+    series: List<SeriesEntry> = [],
 ): AnalyzedBook {
     val file =
         FileEntry(
@@ -624,7 +624,7 @@ private fun scanFor(
             fileType = FileType.AUDIO,
         )
     return AnalyzedBook(
-        candidate = CandidateBook(rootRelPath = rootRelPath, isFile = false, files = listOf(file)),
+        candidate = CandidateBook(rootRelPath = rootRelPath, isFile = false, files = [file]),
         title = title,
         subtitle = subtitle,
         description = description,
@@ -637,6 +637,6 @@ private fun scanFor(
         explicit = explicit,
         authors = authors,
         series = series,
-        tracks = listOf(TrackEntry(file = file)),
+        tracks = [TrackEntry(file = file)],
     )
 }

@@ -35,7 +35,7 @@ internal fun importSummary(
     )
 
 internal fun readyImports(
-    imports: List<ImportSummary> = listOf(importSummary()),
+    imports: List<ImportSummary> = [importSummary()],
     error: com.calypsan.listenup.api.error.AppError? = null,
 ): ABSImportListUiState.Ready = ABSImportListUiState.Ready(imports = imports, error = error)
 
@@ -88,7 +88,7 @@ class ImportsPageTest :
         }
 
         test("an import shows when it ran and what it covered") {
-            val host = page(readyImports(listOf(importSummary(bookCount = 12, userCount = 3))))
+            val host = page(readyImports([importSummary(bookCount = 12, userCount = 3)]))
 
             host
                 .querySelector(".imp-when")
@@ -99,7 +99,7 @@ class ImportsPageTest :
         }
 
         test("one of each is singular") {
-            val host = page(readyImports(listOf(importSummary(bookCount = 1, userCount = 1))))
+            val host = page(readyImports([importSummary(bookCount = 1, userCount = 1)]))
 
             host.querySelector(".imp-what")?.textContent shouldBe "1 book · 1 listener"
         }
@@ -118,20 +118,20 @@ class ImportsPageTest :
 
         test("confirming deletes the import that was asked about; cancelling does not") {
             val deleted = mutableListOf<String>()
-            val host = page(readyImports(listOf(importSummary(id = "im7"))), onDelete = { deleted += it.id.value })
+            val host = page(readyImports([importSummary(id = "im7")]), onDelete = { deleted += it.id.value })
 
             (host.querySelector(".imp-del") as HTMLElement).click()
             awaitFrame()
             dialogButton(host, "Cancel").shouldNotBeNull().click()
             awaitFrame()
-            deleted shouldContainExactly emptyList()
+            deleted shouldContainExactly []
 
             (host.querySelector(".imp-del") as HTMLElement).click()
             awaitFrame()
             dialogButton(host, "Delete").shouldNotBeNull().click()
             awaitFrame()
 
-            deleted shouldContainExactly listOf("im7")
+            deleted shouldContainExactly ["im7"]
         }
 
         // The flow needs a file before it can do anything, and its own Idle state is what "ready
@@ -159,7 +159,7 @@ class ImportsPageTest :
         }
 
         test("an empty list says what an import does") {
-            val host = page(readyImports(imports = emptyList()))
+            val host = page(readyImports(imports = []))
 
             host.querySelector(".empty")?.textContent.orEmpty() shouldContain "listening history"
         }

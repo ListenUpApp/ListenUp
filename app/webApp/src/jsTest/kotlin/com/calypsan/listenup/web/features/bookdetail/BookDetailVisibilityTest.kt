@@ -55,33 +55,33 @@ class BookDetailVisibilityTest :
             .single { it.textContent?.trim() == text }
 
         test("it is the first panel in the side column, above Details") {
-            val host = rendered(with(BookVisibility.Restricted(listOf(CollectionRef("c1", "Kids")), HiddenFrom.Everyone)))
+            val host = rendered(with(BookVisibility.Restricted([CollectionRef("c1", "Kids")], HiddenFrom.Everyone)))
             host
                 .querySelectorAll(".bd-side h2")
                 .asList()
                 .map { it.textContent?.trim() }
                 .take(2) shouldBe
-                listOf("Visibility", "Details")
+                ["Visibility", "Details"]
             panel(host)!!.textContent!!.contains("Admins only") shouldBe true
         }
 
         test("named members, the reason, and the collection as a link") {
             val host =
                 rendered(
-                    with(BookVisibility.Restricted(listOf(CollectionRef("c1", "Sci-Fi Club")), HiddenFrom.Members(listOf("Alice", "Ben")))),
+                    with(BookVisibility.Restricted([CollectionRef("c1", "Sci-Fi Club")], HiddenFrom.Members(["Alice", "Ben"]))),
                 )
             val text = panel(host)!!.textContent!!
             text.contains("Hidden from Alice and Ben") shouldBe true
             text.contains("Only people in Sci-Fi Club can see it.") shouldBe true
             text.contains("In 1 collection") shouldBe true
             (panel(host)!!.querySelector(".pill") as HTMLElement).click()
-            opened shouldBe listOf("c1")
+            opened shouldBe ["c1"]
         }
 
         test("a long list stops after three names until Show all") {
             val three =
-                listOf(CollectionRef("c1", "Bedtime Stories"), CollectionRef("c2", "Classics Shelf"), CollectionRef("c3", "Family"))
-            val host = rendered(with(BookVisibility.Restricted(three, HiddenFrom.Members(listOf("Alice", "Dev", "Hana", "Lee", "Zoe")))))
+                [CollectionRef("c1", "Bedtime Stories"), CollectionRef("c2", "Classics Shelf"), CollectionRef("c3", "Family")]
+            val host = rendered(with(BookVisibility.Restricted(three, HiddenFrom.Members(["Alice", "Dev", "Hana", "Lee", "Zoe"]))))
             panel(host)!!.textContent!!.contains("Hidden from Alice, Dev, Hana and 2 others") shouldBe true
             panel(host)!!.textContent!!.contains("Anyone in at least one of these collections can see it.") shouldBe true
             panel(host)!!.textContent!!.contains("In 3 collections") shouldBe true
@@ -92,12 +92,12 @@ class BookDetailVisibilityTest :
         }
 
         test("every member, and no member") {
-            rendered(with(BookVisibility.Restricted(listOf(CollectionRef("c1", "Family")), HiddenFrom.Nobody))).let {
+            rendered(with(BookVisibility.Restricted([CollectionRef("c1", "Family")], HiddenFrom.Nobody))).let {
                 panel(it)!!.textContent!!.contains("Every member can see it") shouldBe true
                 panel(it)!!.textContent!!.contains("Every member is in Family.") shouldBe true
             }
             mounts.disposeAll()
-            rendered(with(BookVisibility.Restricted(listOf(CollectionRef("c1", "Drafts")), HiddenFrom.Everyone))).let {
+            rendered(with(BookVisibility.Restricted([CollectionRef("c1", "Drafts")], HiddenFrom.Everyone))).let {
                 panel(it)!!.textContent!!.contains("Hidden from all members") shouldBe true
                 panel(it)!!.textContent!!.contains("No member is in Drafts yet, so only admins can see it.") shouldBe true
             }
@@ -157,5 +157,5 @@ class BookDetailVisibilityTest :
         // "Show to all members": the local reconcile turns the book Public at once.
         focusLandsOnHeadingWhenStrandedBecomes(BookVisibility.Public)
         // "Add to a collection": the picker closes and the book is now Restricted.
-        focusLandsOnHeadingWhenStrandedBecomes(BookVisibility.Restricted(listOf(CollectionRef("c1", "Kids")), HiddenFrom.Everyone))
+        focusLandsOnHeadingWhenStrandedBecomes(BookVisibility.Restricted([CollectionRef("c1", "Kids")], HiddenFrom.Everyone))
     })

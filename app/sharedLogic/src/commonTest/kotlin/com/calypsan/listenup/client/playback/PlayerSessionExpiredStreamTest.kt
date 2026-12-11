@@ -24,7 +24,7 @@ private fun timeline(
 ) = PlaybackTimeline.build(
     bookId = BookId("b1"),
     files =
-        listOf(
+        [
             TimelineFileInput(
                 audioFileId = "af-1",
                 filename = "b1.m4b",
@@ -34,7 +34,7 @@ private fun timeline(
                 localPath = localPath,
                 streamingUrl = if (localPath == null) "https://server/api/v1/audio/b1/af-1?exp=1" else "",
             ),
-        ),
+        ],
     urlsExpireAtMs = urlsExpireAtMs,
 )
 
@@ -44,7 +44,7 @@ private fun TestScope.pausedAtOneHour(
     held: PlaybackTimeline,
     nowMs: Long,
 ) {
-    rig.withBook("b1", chapters = emptyList(), durationMs = BOOK_MS)
+    rig.withBook("b1", chapters = [], durationMs = BOOK_MS)
     rig.engine.preparedPositionMs = HOUR
     runCurrent()
     rig.session.playBook(BookId("b1"), startAtMs = null)
@@ -64,7 +64,7 @@ class PlayerSessionExpiredStreamTest :
                     pausedAtOneHour(rig, timeline(urlsExpireAtMs = EXPIRES_AT), nowMs = EXPIRES_AT + HOUR)
                     rig.session.playBook(BookId("b1"), startAtMs = null)
                     rig.engine.loads.map { it.second } shouldContainExactly
-                        listOf(PlaybackStart.Resume, PlaybackStart.At(HOUR))
+                        [PlaybackStart.Resume, PlaybackStart.At(HOUR)]
                 } finally {
                     rig.close()
                 }
@@ -93,7 +93,7 @@ class PlayerSessionExpiredStreamTest :
                     pausedAtOneHour(rig, timeline(urlsExpireAtMs = EXPIRES_AT), nowMs = EXPIRES_AT - HOUR)
                     rig.session.playBook(BookId("b1"), startAtMs = null)
                     rig.engine.loads.size shouldBe 1
-                    rig.engine.calls.takeLast(2) shouldContainExactly listOf("clearError", "play")
+                    rig.engine.calls.takeLast(2) shouldContainExactly ["clearError", "play"]
                 } finally {
                     rig.close()
                 }
@@ -111,7 +111,7 @@ class PlayerSessionExpiredStreamTest :
                     )
                     rig.session.playBook(BookId("b1"), startAtMs = null)
                     rig.engine.loads.size shouldBe 1
-                    rig.engine.calls.takeLast(2) shouldContainExactly listOf("clearError", "play")
+                    rig.engine.calls.takeLast(2) shouldContainExactly ["clearError", "play"]
                 } finally {
                     rig.close()
                 }
@@ -125,7 +125,7 @@ class PlayerSessionExpiredStreamTest :
                     pausedAtOneHour(rig, timeline(urlsExpireAtMs = null), nowMs = EXPIRES_AT + HOUR)
                     rig.session.playBook(BookId("b1"), startAtMs = null)
                     rig.engine.loads.size shouldBe 1
-                    rig.engine.calls.takeLast(2) shouldContainExactly listOf("clearError", "play")
+                    rig.engine.calls.takeLast(2) shouldContainExactly ["clearError", "play"]
                 } finally {
                     rig.close()
                 }

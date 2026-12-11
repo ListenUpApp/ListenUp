@@ -287,11 +287,11 @@ internal fun WhatChangedSheet(
 private fun AppliedChange.lines(): List<String> =
     when (this) {
         is AppliedChange.Field -> {
-            listOf(stringResource(Res.string.match_change_field, field.displayName(), source.label))
+            [stringResource(Res.string.match_change_field, field.displayName(), source.label)]
         }
 
         is AppliedChange.Cover -> {
-            listOf(stringResource(Res.string.match_change_cover, source.label))
+            [stringResource(Res.string.match_change_cover, source.label)]
         }
 
         is AppliedChange.Genres -> {
@@ -325,14 +325,14 @@ private fun AppliedChange.lines(): List<String> =
         }
 
         is AppliedChange.ChapterNames -> {
-            listOf(stringResource(Res.string.match_change_chapter_names, count, source.label))
+            [stringResource(Res.string.match_change_chapter_names, count, source.label)]
         }
 
         is AppliedChange.Photo -> {
-            listOf(stringResource(Res.string.match_change_photo, source.label))
+            [stringResource(Res.string.match_change_photo, source.label)]
         }
 
         is AppliedChange.Biography -> {
-            listOf(stringResource(Res.string.match_change_biography, source.label))
+            [stringResource(Res.string.match_change_biography, source.label)]
         }
     }

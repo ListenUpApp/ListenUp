@@ -67,9 +67,9 @@ internal fun LeaderboardPeriodChips(
 
 @Composable
 private fun periodOptions(): List<Pair<LeaderboardPeriod, String>> =
-    listOf(
+    [
         LeaderboardPeriod.Week to stringResource(Res.string.discover_leaderboard_period_week),
         LeaderboardPeriod.Month to stringResource(Res.string.discover_leaderboard_period_month),
         LeaderboardPeriod.Year to stringResource(Res.string.discover_leaderboard_period_year),
         LeaderboardPeriod.AllTime to stringResource(Res.string.discover_leaderboard_period_all_time),
-    )
+    ]

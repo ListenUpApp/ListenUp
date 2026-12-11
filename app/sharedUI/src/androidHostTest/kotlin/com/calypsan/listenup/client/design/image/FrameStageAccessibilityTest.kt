@@ -34,7 +34,7 @@ class FrameStageAccessibilityTest {
                     initialFrame = ImageFrame(0.5, 0.5, 2.0),
                     shape = FrameShape.Circle,
                     confirm = FrameConfirm.Done,
-                    previews = emptyList(),
+                    previews = [],
                     onConfirm = { latest = it },
                     onCancel = {},
                     onChooseAnother = {},
@@ -60,7 +60,7 @@ class FrameStageAccessibilityTest {
                 .getOrNull(SemanticsActions.CustomActions)
                 .shouldNotBeNull()
         actions.map { it.label } shouldContainExactly
-            listOf(
+            [
                 "Show more of the top",
                 "Show more of the bottom",
                 "Show more of the left",
@@ -68,7 +68,7 @@ class FrameStageAccessibilityTest {
                 "Zoom in",
                 "Zoom out",
                 "Reset",
-            )
+            ]
     }
 
     @Test

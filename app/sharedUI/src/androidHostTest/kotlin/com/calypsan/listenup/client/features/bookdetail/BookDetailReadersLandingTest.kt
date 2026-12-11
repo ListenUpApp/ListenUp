@@ -12,14 +12,14 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 
 private val inProgressOrder =
-    listOf(
+    [
         BookDetailSection.Chapters,
         BookDetailSection.About,
         BookDetailSection.Readers,
         BookDetailSection.Ratings,
         BookDetailSection.Hardcover,
         BookDetailSection.Details,
-    )
+    ]
 
 private fun ready(
     showScanWarning: Boolean = false,
@@ -34,8 +34,8 @@ private fun ready(
             libraryId = LibraryId("lib"),
             folderId = FolderId("folder"),
             title = "Words of Radiance",
-            authors = emptyList(),
-            narrators = emptyList(),
+            authors = [],
+            narrators = [],
             duration = 1_000L,
             coverPath = null,
             addedAt = Timestamp(0L),
@@ -60,7 +60,7 @@ class BookDetailReadersLandingTest :
         test("an ordinary book: hero, actions, social line and last match, then the sections in stage order") {
             val items = phoneDetailItems(ready(), hasSocialLine = true)
             items shouldBe
-                listOf(
+                [
                     PhoneDetailItem.Hero,
                     PhoneDetailItem.Listen,
                     PhoneDetailItem.Social,
@@ -71,7 +71,7 @@ class BookDetailReadersLandingTest :
                     section(BookDetailSection.Ratings),
                     section(BookDetailSection.Hardcover),
                     section(BookDetailSection.Details),
-                )
+                ]
             readersItemIndex(items) shouldBe 6
         }
 
@@ -88,14 +88,14 @@ class BookDetailReadersLandingTest :
 
         test("the stage order moves Readers: not started, it follows About, Ratings and Hardcover") {
             val notStarted =
-                listOf(
+                [
                     BookDetailSection.About,
                     BookDetailSection.Ratings,
                     BookDetailSection.Hardcover,
                     BookDetailSection.Readers,
                     BookDetailSection.Chapters,
                     BookDetailSection.Details,
-                )
+                ]
             readersItemIndex(phoneDetailItems(ready(order = notStarted), hasSocialLine = false)) shouldBe 6
         }
 
@@ -103,14 +103,14 @@ class BookDetailReadersLandingTest :
             val items =
                 phoneDetailItems(ready(isHeld = true, visibility = BookVisibility.Stranded), hasSocialLine = true)
             items shouldBe
-                listOf(
+                [
                     PhoneDetailItem.Hero,
                     PhoneDetailItem.Held,
                     PhoneDetailItem.LastMatch,
                     section(BookDetailSection.Chapters),
                     section(BookDetailSection.About),
                     section(BookDetailSection.Details),
-                )
+                ]
             readersItemIndex(items) shouldBe null
         }
 

@@ -51,7 +51,7 @@ class PhaseABoundarySuiteTest {
         harness.navigate(BookDetail(bookId = "book-X"))
         harness.navigate(BookEdit(bookId = "book-X"))
 
-        val expected = listOf(Shell, BookDetail("book-X"), BookEdit("book-X"))
+        val expected = [Shell, BookDetail("book-X"), BookEdit("book-X")]
         harness.currentBackStack shouldBe expected
 
         // Simulate process death and assert the stack restores.
@@ -109,11 +109,11 @@ class PhaseABoundarySuiteTest {
     private fun readNavigationSource(path: String): List<String> {
         // Test working directory is `client/sharedUI/`. Project root is two levels up.
         val candidates =
-            listOf(
+            [
                 java.io.File("../../$path"),
                 java.io.File("../$path"),
                 java.io.File(path),
-            )
+            ]
         val file =
             candidates.firstOrNull { it.exists() }
                 ?: error("Could not locate $path; tried: ${candidates.joinToString { it.absolutePath }}")

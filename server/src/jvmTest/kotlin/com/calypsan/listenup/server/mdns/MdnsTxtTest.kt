@@ -29,6 +29,6 @@ class MdnsTxtTest :
         }
         test("insertion order is id, name, version, api, then remote") {
             val txt = buildMdnsTxt("abc", "ListenUp", "https://r.example.com")
-            txt.keys.toList() shouldBe listOf("id", "name", "version", "api", "remote")
+            txt.keys.toList() shouldBe ["id", "name", "version", "api", "remote"]
         }
     })

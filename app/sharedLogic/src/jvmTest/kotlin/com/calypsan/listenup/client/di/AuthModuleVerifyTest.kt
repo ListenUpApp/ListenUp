@@ -42,7 +42,7 @@ class AuthModuleVerifyTest :
         test("clientAuthModule wires up against its declared external dependencies") {
             clientAuthModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         // AdoptServerUseCase's localSignOut is a lambda built inline over LogoutUseCase,
                         // not a Koin-resolved type.
                         Function1::class,
@@ -60,7 +60,7 @@ class AuthModuleVerifyTest :
                         LibraryResetHelper::class,
                         com.calypsan.listenup.client.data.remote.RpcCacheInvalidator::class,
                         kotlinx.coroutines.CoroutineScope::class,
-                    ) + RPC_CHANNEL_INLINE_ARGUMENTS,
+                    ] + RPC_CHANNEL_INLINE_ARGUMENTS,
             )
         }
     })

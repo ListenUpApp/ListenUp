@@ -115,7 +115,7 @@ class BookTagDaoTest :
                 dao.upsert(bookTag("b1", "t2", deletedAt = 999L))
 
                 dao.observeForBook("b1").test {
-                    awaitItem().map { it.tagId } shouldContainExactly listOf("t1")
+                    awaitItem().map { it.tagId } shouldContainExactly ["t1"]
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -125,7 +125,7 @@ class BookTagDaoTest :
             runTest {
                 dao.upsert(bookTag("b1", "t1"))
                 dao.observeForBook("b1").test {
-                    awaitItem().map { it.tagId } shouldContainExactly listOf("t1")
+                    awaitItem().map { it.tagId } shouldContainExactly ["t1"]
                     dao.tombstone("b1", "t1", deletedAt = 800L, revision = 2L)
                     awaitItem().shouldBeEmpty()
                     cancelAndIgnoreRemainingEvents()
@@ -154,7 +154,7 @@ class BookTagDaoTest :
                 dao.upsert(bookTag("b2", "t1", deletedAt = 100L))
 
                 dao.observeForTag("t1").test {
-                    awaitItem().map { it.bookId } shouldContainExactly listOf("b1")
+                    awaitItem().map { it.bookId } shouldContainExactly ["b1"]
                     cancelAndIgnoreRemainingEvents()
                 }
             }

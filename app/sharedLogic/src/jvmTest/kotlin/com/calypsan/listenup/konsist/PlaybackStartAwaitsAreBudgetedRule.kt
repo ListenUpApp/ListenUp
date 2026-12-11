@@ -79,13 +79,13 @@ class PlaybackStartAwaitsAreBudgetedRule :
          * budget is a call a listener waits on in silence.
          */
         val playbackStartPaths =
-            listOf(
+            [
                 "/client/playback/PlaybackPreparer.kt",
                 "/client/playback/PlaybackManagerImpl.kt",
                 "/client/playback/CachedAudioTokenProvider.kt",
                 "/client/data/repository/PlaybackPrepareRepositoryImpl.kt",
                 "/client/data/repository/PlaybackPositionRepositoryImpl.kt",
-            )
+            ]
 
         fun onPlaybackStartPath(path: String) = playbackStartPaths.any { path.endsWith(it) }
 

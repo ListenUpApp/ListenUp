@@ -149,13 +149,13 @@ class RestorePageTest :
 
         test("each restore phase says something different") {
             val phases =
-                listOf(
+                [
                     null,
                     BackupEvent.Validating,
                     BackupEvent.Draining,
                     BackupEvent.Swapping,
                     BackupEvent.Migrating,
-                )
+                ]
             val labels =
                 phases.map { phase ->
                     page(RestoreBackupUiState.Restoring, progress = phase)

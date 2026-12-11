@@ -37,13 +37,13 @@ private const val UNITED_STATES = "us"
 /** The stores, beside the United States, where a book in each language is most likely listed. */
 private val STORES_BY_LANGUAGE: Map<String, List<String>> =
     mapOf(
-        "en" to listOf("uk", "au", "ca"),
-        "de" to listOf("de"),
-        "fr" to listOf("fr", "ca"),
-        "es" to listOf("es"),
-        "it" to listOf("it"),
-        "ja" to listOf("jp"),
-        "hi" to listOf("in"),
+        "en" to ["uk", "au", "ca"],
+        "de" to ["de"],
+        "fr" to ["fr", "ca"],
+        "es" to ["es"],
+        "it" to ["it"],
+        "ja" to ["jp"],
+        "hi" to ["in"],
     )
 
 /** Language names and three-letter codes, as books and catalogues spell them. */

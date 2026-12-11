@@ -25,7 +25,7 @@ class AudioStreamInfoTest :
                     format = AudioFormat.Mp4,
                     durationMs = 0,
                     tags = emptyTagsForTest(),
-                    chapters = emptyList(),
+                    chapters = [],
                     chaptersSource = ChapterSource.None,
                     artwork = null,
                 )
@@ -37,10 +37,10 @@ private fun emptyTagsForTest() =
     AudioTags(
         title = null,
         subtitle = null,
-        authors = emptyList(),
-        narrators = emptyList(),
-        series = emptyList(),
-        genres = emptyList(),
+        authors = [],
+        narrators = [],
+        series = [],
+        genres = [],
         description = null,
         publisher = null,
         publishedYear = null,

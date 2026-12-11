@@ -122,14 +122,14 @@ class HardcoverPageTest :
         }
 
         test("every phase has a real top-level heading") {
-            listOf(
+            [
                 HardcoverSettingsUiState.Loading,
                 HardcoverSettingsUiState.NotOffered,
                 HardcoverSettingsUiState.NotConnected(lastFailure = null, isStarting = false),
                 LINKING,
                 CONNECTED,
                 broken(),
-            ).forEach { state ->
+            ].forEach { state ->
                 val host = mount(state)
                 host.querySelector("h1").shouldNotBeNull()
             }
@@ -463,7 +463,7 @@ class HardcoverPageTest :
             val opened = mutableListOf<String>()
             val host =
                 mount(
-                    CONNECTED.copy(booksToMatch = listOf(HAIL_MARY, PIRANESI), isMatchListKnown = true),
+                    CONNECTED.copy(booksToMatch = [HAIL_MARY, PIRANESI], isMatchListKnown = true),
                     onFindMatch = { opened += it },
                 )
 
@@ -472,14 +472,14 @@ class HardcoverPageTest :
                 "ListenUp couldn't tell which Hardcover book these are. Pick each one and it starts syncing."
             section.querySelector(".hc-count")!!.textContent shouldBe "2"
             val rows = section.querySelectorAll(".hc-match-row").asList().map { it as HTMLElement }
-            rows.map { it.querySelector(".hc-match-title")!!.textContent } shouldBe listOf("Project Hail Mary", "Piranesi")
+            rows.map { it.querySelector(".hc-match-title")!!.textContent } shouldBe ["Project Hail Mary", "Piranesi"]
             rows[1].querySelector(".hc-match-by")!!.textContent shouldBe "Susanna Clarke"
             rows[1].button("Find on Hardcover: Piranesi").click()
-            opened shouldBe listOf("b2")
+            opened shouldBe ["b2"]
         }
 
         test("each Find on Hardcover is named for the book it finds, after its visible words, so they can be told apart") {
-            val host = mount(CONNECTED.copy(booksToMatch = listOf(HAIL_MARY, PIRANESI), isMatchListKnown = true))
+            val host = mount(CONNECTED.copy(booksToMatch = [HAIL_MARY, PIRANESI], isMatchListKnown = true))
 
             val press = host.panel("Needs a match").querySelectorAll("button").item(1) as HTMLElement
             press.textContent shouldBe "Find on Hardcover: Piranesi"
@@ -500,11 +500,11 @@ class HardcoverPageTest :
             val shares = mount(CONNECTED).panel("What ListenUp shares")
             val text = shares.textContent.orEmpty()
 
-            listOf(
+            [
                 "Books you start, as Currently reading",
                 "How far you've listened",
                 "Books you finish, marked as read",
-            ).forEach { text shouldContain it }
+            ].forEach { text shouldContain it }
             shares.querySelector("h3")!!.textContent shouldBe "What comes back"
             text shouldContain "Books you've read elsewhere appear in Readers with a Hardcover label."
             text shouldContain "They never count as listening."
@@ -516,8 +516,8 @@ class HardcoverPageTest :
             group.getAttribute("role") shouldBe "group"
             group.getAttribute("aria-label") shouldBe "Update Hardcover"
             val options = group.querySelectorAll("button").asList().map { it as HTMLButtonElement }
-            options.map { it.textContent.orEmpty().trim() } shouldBe listOf("As I listen", "Only when I finish")
-            options.map { it.getAttribute("aria-pressed") } shouldBe listOf("true", "false")
+            options.map { it.textContent.orEmpty().trim() } shouldBe ["As I listen", "Only when I finish"]
+            options.map { it.getAttribute("aria-pressed") } shouldBe ["true", "false"]
         }
 
         test("Only when I finish names only finishing, with its dates, and says nothing is shared while listening") {
@@ -538,7 +538,7 @@ class HardcoverPageTest :
 
             host.button("Only when I finish").click()
 
-            chosen shouldBe listOf(HardcoverShareMode.FINISHED_ONLY)
+            chosen shouldBe [HardcoverShareMode.FINISHED_ONLY]
         }
 
         test("while a choice saves, neither option can be pressed, and focus stays where it was") {
@@ -550,12 +550,12 @@ class HardcoverPageTest :
                 )
             val options = host.querySelectorAll(".hc-share-mode .seg button").asList().map { it as HTMLButtonElement }
 
-            options.map { it.getAttribute("aria-disabled") } shouldBe listOf("true", "true")
+            options.map { it.getAttribute("aria-disabled") } shouldBe ["true", "true"]
             // aria-disabled rather than `disabled`: a disabled button drops the focus a keyboard press put on it.
             options.forEach { it.disabled shouldBe false }
             host.button("As I listen").click()
 
-            chosen shouldBe emptyList()
+            chosen shouldBe []
         }
 
         test("what comes back also brings the Want to Read list onto the To Read shelf") {
@@ -613,7 +613,7 @@ class HardcoverPageTest :
             var dismissals = 0
             val host =
                 mount(
-                    CONNECTED.copy(history = HardcoverHistory.Done(70, 4), booksToMatch = listOf(HAIL_MARY), isMatchListKnown = true),
+                    CONNECTED.copy(history = HardcoverHistory.Done(70, 4), booksToMatch = [HAIL_MARY], isMatchListKnown = true),
                     onDismissHistory = { dismissals++ },
                 )
             val card = host.querySelector(".hc-history") as HTMLElement

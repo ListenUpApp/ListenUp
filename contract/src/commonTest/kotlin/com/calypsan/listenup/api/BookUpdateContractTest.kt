@@ -198,20 +198,20 @@ class BookUpdateContractTest :
 
             val contributors =
                 BookMutation.SetContributors(
-                    listOf(BookContributorInput(id = ContributorId("c1"), name = "King", role = "author", position = 0)),
+                    [BookContributorInput(id = ContributorId("c1"), name = "King", role = "author", position = 0)],
                 )
             roundTrip<BookMutation>(contributors) shouldBe contributors
 
-            val series = BookMutation.SetSeries(listOf(BookSeriesInput(id = SeriesId("s1"), name = "Tower", position = 1.0)))
+            val series = BookMutation.SetSeries([BookSeriesInput(id = SeriesId("s1"), name = "Tower", position = 1.0)])
             roundTrip<BookMutation>(series) shouldBe series
 
-            val genres = BookMutation.SetGenres(listOf(BookGenreInput(GenreId("g1"))))
+            val genres = BookMutation.SetGenres([BookGenreInput(GenreId("g1"))])
             roundTrip<BookMutation>(genres) shouldBe genres
 
-            val chapters = BookMutation.SetChapters(listOf(ChapterInput(id = "ch1", title = "One", startTime = 0, duration = 1)))
+            val chapters = BookMutation.SetChapters([ChapterInput(id = "ch1", title = "One", startTime = 0, duration = 1)])
             roundTrip<BookMutation>(chapters) shouldBe chapters
 
-            val collections = BookMutation.SetCollections(listOf("col1", "col2"))
+            val collections = BookMutation.SetCollections(["col1", "col2"])
             roundTrip<BookMutation>(collections) shouldBe collections
 
             roundTrip<BookMutation>(BookMutation.DeleteCover).shouldBeInstanceOf<BookMutation.DeleteCover>()

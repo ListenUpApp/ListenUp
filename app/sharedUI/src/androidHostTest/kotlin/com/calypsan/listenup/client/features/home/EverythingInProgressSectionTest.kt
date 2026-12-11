@@ -46,7 +46,7 @@ class EverythingInProgressSectionTest {
     ) = composeRule.setContent {
         MaterialTheme {
             EverythingInProgressSection(
-                items = listOf(babel(), ContinueListeningItem.Loading("pending")),
+                items = [babel(), ContinueListeningItem.Loading("pending")],
                 width = width,
                 selection = HomeSelection.None,
                 onOpenBook = onOpenBook,

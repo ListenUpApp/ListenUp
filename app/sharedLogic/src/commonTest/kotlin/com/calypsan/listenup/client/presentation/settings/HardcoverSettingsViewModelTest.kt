@@ -460,7 +460,7 @@ class HardcoverSettingsViewModelTest :
                         state.isSavingShareMode shouldBe false
                     }
                 }
-                repo.shareModes shouldBe listOf(HardcoverShareMode.FINISHED_ONLY)
+                repo.shareModes shouldBe [HardcoverShareMode.FINISHED_ONLY]
             }
         }
 
@@ -512,14 +512,14 @@ class HardcoverSettingsViewModelTest :
                     advanceUntilIdle()
                     vm.setShareMode(HardcoverShareMode.AS_I_LISTEN)
                     advanceUntilIdle()
-                    repo.shareModes shouldBe listOf(HardcoverShareMode.FINISHED_ONLY)
+                    repo.shareModes shouldBe [HardcoverShareMode.FINISHED_ONLY]
 
                     repo.setShareModeGate!!.complete(Unit)
                     repo.connection.value = HardcoverConnection.NotConnected()
                     advanceUntilIdle()
                     vm.setShareMode(HardcoverShareMode.AS_I_LISTEN)
                     advanceUntilIdle()
-                    repo.shareModes shouldBe listOf(HardcoverShareMode.FINISHED_ONLY)
+                    repo.shareModes shouldBe [HardcoverShareMode.FINISHED_ONLY]
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -662,7 +662,7 @@ class HardcoverSettingsViewModelTest :
                     (expectMostRecentItem() as HardcoverSettingsUiState.Connected).history shouldBe HardcoverHistory.Sending(0, 5)
 
                     repo.sendHistoryGate!!.complete(Unit)
-                    listOf(HardcoverHistory.Sending(1, 5), HardcoverHistory.Done(5, 0), HardcoverHistory.None).forEach { history ->
+                    [HardcoverHistory.Sending(1, 5), HardcoverHistory.Done(5, 0), HardcoverHistory.None].forEach { history ->
                         repo.connection.value = HardcoverConnection.Connected("reader", SINCE, history = history)
                         advanceUntilIdle()
                         vm.sendHistory()
@@ -685,12 +685,12 @@ class HardcoverSettingsViewModelTest :
         test("the books that need a match are listed in the server's order, named from the library") {
             runTest {
                 val repo = FakeHardcoverRepository(HardcoverConnection.Connected("reader", SINCE))
-                repo.booksNeedingMatchResult = AppResult.Success(listOf(BookId("b2"), BookId("b1")))
+                repo.booksNeedingMatchResult = AppResult.Success([BookId("b2"), BookId("b1")])
                 val vm = HardcoverSettingsViewModel(repo, books())
                 vm.uiState.test {
                     advanceUntilIdle()
                     (expectMostRecentItem() as HardcoverSettingsUiState.Connected).booksToMatch.map { it.bookId } shouldBe
-                        listOf("b2", "b1")
+                        ["b2", "b1"]
                 }
             }
         }
@@ -698,12 +698,12 @@ class HardcoverSettingsViewModelTest :
         test("a book is listed with its title, authors and cover") {
             runTest {
                 val repo = FakeHardcoverRepository(HardcoverConnection.Connected("reader", SINCE))
-                repo.booksNeedingMatchResult = AppResult.Success(listOf(BookId("b1")))
+                repo.booksNeedingMatchResult = AppResult.Success([BookId("b1")])
                 val vm = HardcoverSettingsViewModel(repo, books())
                 vm.uiState.test {
                     advanceUntilIdle()
                     (expectMostRecentItem() as HardcoverSettingsUiState.Connected).booksToMatch shouldBe
-                        listOf(HardcoverBookToMatch("b1", "Title b1", "Author b1", "/covers/gatsby.jpg", null))
+                        [HardcoverBookToMatch("b1", "Title b1", "Author b1", "/covers/gatsby.jpg", null)]
                 }
             }
         }
@@ -748,12 +748,12 @@ class HardcoverSettingsViewModelTest :
                     advanceUntilIdle()
                     repo.booksNeedingMatchCalls shouldBe 1
                     expectNoEvents()
-                    repo.booksNeedingMatchResult = AppResult.Success(emptyList())
+                    repo.booksNeedingMatchResult = AppResult.Success([])
                     repo.matchChangesFlow.tryEmit(BookId("b1"))
                     advanceUntilIdle()
                     val known = expectMostRecentItem() as HardcoverSettingsUiState.Connected
                     known.isMatchListKnown shouldBe true
-                    known.booksToMatch shouldBe emptyList()
+                    known.booksToMatch shouldBe []
                     cancelAndIgnoreRemainingEvents()
                 }
             }

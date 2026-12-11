@@ -24,6 +24,6 @@ class NoFileLevelSuppressRule :
                 why = "Kotlin files across every source set of every module",
             )
 
-            sources.filter { hasFileLevelSuppress(it.text) }.map { it.relativePath } shouldBe emptyList()
+            sources.filter { hasFileLevelSuppress(it.text) }.map { it.relativePath } shouldBe []
         }
     })

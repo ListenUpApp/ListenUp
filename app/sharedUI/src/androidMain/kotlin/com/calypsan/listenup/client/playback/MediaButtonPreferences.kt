@@ -31,7 +31,7 @@ internal fun mediaButtonsFor(
         ControllerTrust.AUTO_OR_AUTOMOTIVE,
         ControllerTrust.MEDIA_NOTIFICATION,
         -> {
-            listOf(
+            [
                 CommandButton
                     .Builder(SkipCommandIcons.backward(backwardSec))
                     .setDisplayName(words.carBack.format(Locale.getDefault(), backwardSec))
@@ -51,13 +51,13 @@ internal fun mediaButtonsFor(
                     .setSessionCommand(CustomActions.cycleSpeedCommand())
                     .setSlots(CommandButton.SLOT_OVERFLOW)
                     .build(),
-            )
+            ]
         }
 
         ControllerTrust.TRUSTED_SYSTEM,
         ControllerTrust.UNKNOWN,
         -> {
-            emptyList()
+            []
         }
     }
 

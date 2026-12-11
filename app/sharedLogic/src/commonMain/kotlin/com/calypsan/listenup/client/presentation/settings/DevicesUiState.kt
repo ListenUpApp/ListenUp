@@ -40,7 +40,7 @@ sealed interface DevicesUiState {
     /** Sessions loaded; carries device rows and the in-flight sign-out set. */
     data class Ready(
         val devices: List<DeviceRow>,
-        val signingOut: Set<String> = emptySet(),
+        val signingOut: Set<String> = [],
         val signingOutOthers: Boolean = false,
     ) : DevicesUiState
 

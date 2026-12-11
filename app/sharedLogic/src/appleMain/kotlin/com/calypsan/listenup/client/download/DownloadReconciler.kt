@@ -23,17 +23,17 @@ internal data class LiveDownloadTask(
 /** What [reconcileDownloads] decided. */
 internal data class ReconcilePlan(
     /** Transfers to leave running. */
-    val adopt: List<LiveDownloadTask> = emptyList(),
+    val adopt: List<LiveDownloadTask> = [],
     /** Transfers for files nobody wants: stop them. */
-    val cancel: List<LiveDownloadTask> = emptyList(),
+    val cancel: List<LiveDownloadTask> = [],
     /** Transfers in the session the preference no longer selects: move them, keeping their bytes. */
-    val migrate: List<LiveDownloadTask> = emptyList(),
+    val migrate: List<LiveDownloadTask> = [],
     /** Files to resume from their resume data. */
-    val resumeFromBlob: List<DownloadEntity> = emptyList(),
+    val resumeFromBlob: List<DownloadEntity> = [],
     /** Files to start again from fresh URLs, by book: one `prepare()` per book, not per file. */
     val prepareByBook: Map<String, List<DownloadEntity>> = emptyMap(),
     /** Resume data to throw away. */
-    val discardBlobs: Set<String> = emptySet(),
+    val discardBlobs: Set<String> = [],
 )
 
 /**

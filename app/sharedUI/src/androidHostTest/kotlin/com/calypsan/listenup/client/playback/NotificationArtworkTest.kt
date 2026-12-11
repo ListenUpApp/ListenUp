@@ -17,13 +17,13 @@ class NotificationArtworkTest :
 
         // src width, src height, cap, expected sample factor.
         val cases =
-            listOf(
+            [
                 Triple(2400, 2400, 512) to 8,
                 Triple(1500, 1500, 512) to 4,
                 Triple(1000, 600, 512) to 2,
                 Triple(512, 512, 512) to 1,
                 Triple(513, 100, 512) to 2,
-            )
+            ]
 
         cases.forEach { [input, expected] ->
             val [width, height, cap] = input

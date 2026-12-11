@@ -62,7 +62,7 @@ class PendingOperationV2DaoTest :
                 dao.insert(row("b", "tags", "t1", secondTagsT1))
                 dao.insert(row("c", "tags", "t2", firstTagsT2))
                 val next = dao.nextDispatchable()
-                next.map { it.clientOpId } shouldContainExactlyInAnyOrder listOf("a", "c")
+                next.map { it.clientOpId } shouldContainExactlyInAnyOrder ["a", "c"]
                 db.close()
             }
         }
@@ -76,7 +76,7 @@ class PendingOperationV2DaoTest :
                 dao.insert(row("retryable", "tags", "t1", baseTime, failureCount = maxAttempts))
                 dao.insert(row("exhausted", "tags", "t2", baseTime, failureCount = maxAttempts + 1))
                 val next = dao.nextDispatchable()
-                next.map { it.clientOpId } shouldContainExactly listOf("retryable")
+                next.map { it.clientOpId } shouldContainExactly ["retryable"]
                 db.close()
             }
         }
@@ -91,7 +91,7 @@ class PendingOperationV2DaoTest :
                 dao.insert(row("z-op", "tags", "t1", tiedEnqueuedAt))
                 dao.insert(row("a-op", "tags", "t1", tiedEnqueuedAt))
                 val next = dao.nextDispatchable()
-                next.map { it.clientOpId } shouldContainExactly listOf("a-op")
+                next.map { it.clientOpId } shouldContainExactly ["a-op"]
                 db.close()
             }
         }
@@ -105,7 +105,7 @@ class PendingOperationV2DaoTest :
                 dao.insert(row("late", "tags", "t1", laterEntity))
                 dao.insert(row("early", "tags", "t2", earlierEntity))
                 val next = dao.nextDispatchable()
-                next.map { it.clientOpId } shouldContainExactly listOf("early", "late")
+                next.map { it.clientOpId } shouldContainExactly ["early", "late"]
                 db.close()
             }
         }
@@ -118,7 +118,7 @@ class PendingOperationV2DaoTest :
                 dao.insert(row("mine", "tags", "t1", baseTime, owner = "u1"))
                 dao.insert(row("theirs", "tags", "t2", baseTime, owner = "u2"))
                 val next = dao.nextDispatchable(ownerUserId = "u1")
-                next.map { it.clientOpId } shouldContainExactly listOf("mine")
+                next.map { it.clientOpId } shouldContainExactly ["mine"]
                 db.close()
             }
         }
@@ -131,7 +131,7 @@ class PendingOperationV2DaoTest :
                 dao.insert(row("mine", "tags", "t1", baseTime, owner = "u1"))
                 dao.insert(row("theirs", "tags", "t2", baseTime, owner = "u2"))
                 val next = dao.nextDispatchable(ownerUserId = null)
-                next.map { it.clientOpId } shouldContainExactlyInAnyOrder listOf("mine", "theirs")
+                next.map { it.clientOpId } shouldContainExactlyInAnyOrder ["mine", "theirs"]
                 db.close()
             }
         }
@@ -171,7 +171,7 @@ class PendingOperationV2DaoTest :
                 dao.insert(row("healthy", "tags", "t1", 100L, failureCount = 0))
                 dao.insert(row("terminal", "tags", "t2", 200L, failureCount = maxAttempts + 1))
                 val pending = dao.observePending().first()
-                pending.map { it.clientOpId } shouldContainExactly listOf("healthy")
+                pending.map { it.clientOpId } shouldContainExactly ["healthy"]
                 db.close()
             }
         }
@@ -184,7 +184,7 @@ class PendingOperationV2DaoTest :
                 dao.insert(row("healthy", "tags", "t1", 100L, failureCount = 0))
                 dao.insert(row("terminal", "tags", "t2", 200L, failureCount = maxAttempts + 1))
                 val failed = dao.observeFailed().first()
-                failed.map { it.clientOpId } shouldContainExactly listOf("terminal")
+                failed.map { it.clientOpId } shouldContainExactly ["terminal"]
                 db.close()
             }
         }

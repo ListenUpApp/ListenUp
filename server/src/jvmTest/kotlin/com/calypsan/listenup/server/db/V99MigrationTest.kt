@@ -38,9 +38,9 @@ class V99MigrationTest :
 
             MigrationRunner(path).migrate()
 
-            ds.rows("SELECT image_path, image_frame FROM contributors") shouldBe listOf(listOf("contributors/abc.jpg", null))
-            ds.rows("SELECT name FROM pragma_table_info('users') WHERE name = 'avatar_frame'") shouldBe listOf(listOf("avatar_frame"))
+            ds.rows("SELECT image_path, image_frame FROM contributors") shouldBe [["contributors/abc.jpg", null]]
+            ds.rows("SELECT name FROM pragma_table_info('users') WHERE name = 'avatar_frame'") shouldBe [["avatar_frame"]]
             ds.rows("SELECT name FROM pragma_table_info('public_profiles') WHERE name = 'avatar_frame'") shouldBe
-                listOf(listOf("avatar_frame"))
+                [["avatar_frame"]]
         }
     })

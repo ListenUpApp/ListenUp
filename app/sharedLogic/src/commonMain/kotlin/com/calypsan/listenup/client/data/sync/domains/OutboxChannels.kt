@@ -261,7 +261,7 @@ internal object OutboxChannels {
 
     /** The complete, ordered channel list — the set the sender map must bind exactly. */
     val all: List<OutboxChannel<*>> =
-        listOf(
+        [
             Books,
             Series,
             Contributors,
@@ -284,7 +284,7 @@ internal object OutboxChannels {
             Notifications,
             Entities,
             WorldEvents,
-        )
+        ]
 
     private val byName: Map<String, OutboxChannel<*>> = all.associateBy { it.name }
 

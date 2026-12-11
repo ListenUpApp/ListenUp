@@ -33,18 +33,18 @@ class FakeDownloadRepository(
         statuses.value = statuses.value + (bookId to status)
     }
 
-    override fun observeForBook(bookId: BookId): Flow<List<Download>> = MutableStateFlow(emptyList())
+    override fun observeForBook(bookId: BookId): Flow<List<Download>> = MutableStateFlow([])
 
-    override fun observeAll(): Flow<List<Download>> = MutableStateFlow(emptyList())
+    override fun observeAll(): Flow<List<Download>> = MutableStateFlow([])
 
     override fun observeBookStatus(bookId: BookId): Flow<BookDownloadStatus> =
         statuses.map { it[bookId.value] ?: BookDownloadStatus.NotDownloaded(bookId.value) }
 
     override fun observeAllStatuses(): Flow<Map<String, BookDownloadStatus>> = statuses
 
-    override fun observeDownloadedBooks(): Flow<List<DownloadedBookSummary>> = MutableStateFlow(emptyList())
+    override fun observeDownloadedBooks(): Flow<List<DownloadedBookSummary>> = MutableStateFlow([])
 
-    override fun observeInProgressBooks(): Flow<List<InProgressBookSummary>> = MutableStateFlow(emptyList())
+    override fun observeInProgressBooks(): Flow<List<InProgressBookSummary>> = MutableStateFlow([])
 
     override suspend fun getLocalPath(audioFileId: String): String? = null
 

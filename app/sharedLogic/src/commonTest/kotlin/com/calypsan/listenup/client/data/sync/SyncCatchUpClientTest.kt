@@ -50,7 +50,7 @@ class SyncCatchUpClientTest :
                     return AppResult.Success(Unit)
                 }
 
-                override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = emptyList()
+                override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = []
             }
 
         test("catchUp drains all pages until hasMore is false; cursor advances per page") {
@@ -72,10 +72,10 @@ class SyncCatchUpClientTest :
                                             domain = "tags",
                                             serializer = Tag.serializer(),
                                             items =
-                                                listOf(
+                                                [
                                                     Tag("a", "alpha", "alpha", 1L, 100L),
                                                     Tag("b", "beta", "beta", 2L, 200L),
-                                                ),
+                                                ],
                                             nextCursor = 2L,
                                             hasMore = true,
                                         ),
@@ -87,7 +87,7 @@ class SyncCatchUpClientTest :
                                         syncPageOf(
                                             domain = "tags",
                                             serializer = Tag.serializer(),
-                                            items = listOf(Tag("c", "gamma", "gamma", 3L, 300L, deletedAt = 300L)),
+                                            items = [Tag("c", "gamma", "gamma", 3L, 300L, deletedAt = 300L)],
                                             nextCursor = 3L,
                                             hasMore = false,
                                         ),
@@ -109,7 +109,7 @@ class SyncCatchUpClientTest :
                 val result = catchUp.catchUp(handler)
 
                 result.shouldBeInstanceOf<AppResult.Success<Unit>>()
-                seenItems.map { it.first.id } shouldContainExactly listOf("a", "b", "c")
+                seenItems.map { it.first.id } shouldContainExactly ["a", "b", "c"]
                 seenItems.last().second shouldBe true
                 store.getCursor("tags") shouldBe 3L
             }
@@ -126,7 +126,7 @@ class SyncCatchUpClientTest :
                         syncPageOf(
                             domain = "tags",
                             serializer = Tag.serializer(),
-                            items = emptyList(),
+                            items = [],
                             nextCursor = null,
                             hasMore = false,
                         ),
@@ -211,7 +211,7 @@ class SyncCatchUpClientTest :
                                 syncPageOf(
                                     domain = "tags",
                                     serializer = Tag.serializer(),
-                                    items = listOf(Tag("a", "alpha", "alpha", 1L, 100L)),
+                                    items = [Tag("a", "alpha", "alpha", 1L, 100L)],
                                     // No cursor to advance to, yet the server claims more pages — the
                                     // malformed contract that made `since` never move and spun the loop.
                                     nextCursor = null,
@@ -251,10 +251,10 @@ class SyncCatchUpClientTest :
                                     domain = "tags",
                                     serializer = Tag.serializer(),
                                     items =
-                                        listOf(
+                                        [
                                             Tag("alive", "current", "current", 10L, 1000L, deletedAt = null),
                                             Tag("dead", "removed", "removed", 11L, 1100L, deletedAt = 1100L),
-                                        ),
+                                        ],
                                     nextCursor = 11L,
                                     hasMore = false,
                                 ),
@@ -269,7 +269,7 @@ class SyncCatchUpClientTest :
 
                 catchUp.catchUp(handler).shouldBeInstanceOf<AppResult.Success<Unit>>()
 
-                seenItems.map { it.second } shouldContainExactly listOf(false, true)
+                seenItems.map { it.second } shouldContainExactly [false, true]
             }
         }
 
@@ -277,7 +277,7 @@ class SyncCatchUpClientTest :
             runTest {
                 val service =
                     object : FakeSyncStreamService() {
-                        override suspend fun listDomains(): AppResult<List<String>> = AppResult.Success(listOf("books", "tags"))
+                        override suspend fun listDomains(): AppResult<List<String>> = AppResult.Success(["books", "tags"])
                     }
                 val catchUp =
                     SyncCatchUpClient(
@@ -289,7 +289,7 @@ class SyncCatchUpClientTest :
                 val result = catchUp.domains()
 
                 result.shouldBeInstanceOf<AppResult.Success<List<String>>>()
-                result.data shouldContainExactly listOf("books", "tags")
+                result.data shouldContainExactly ["books", "tags"]
             }
         }
 
@@ -310,7 +310,7 @@ class SyncCatchUpClientTest :
                             isTombstone: Boolean,
                         ): AppResult<Unit> = AppResult.Success(Unit)
 
-                        override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = emptyList()
+                        override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = []
                     }
                 val booksHandler =
                     object : SyncDomainHandler<Tag> {
@@ -326,7 +326,7 @@ class SyncCatchUpClientTest :
                             isTombstone: Boolean,
                         ): AppResult<Unit> = AppResult.Success(Unit)
 
-                        override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = emptyList()
+                        override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = []
                     }
                 val registry = ClientSyncDomainRegistry()
                 registry.register(tagsHandler)
@@ -341,7 +341,7 @@ class SyncCatchUpClientTest :
                         ): AppResult<SyncPage> {
                             seenDomains += domain
                             return AppResult.Success(
-                                syncPageOf(domain, Tag.serializer(), emptyList(), nextCursor = null, hasMore = false),
+                                syncPageOf(domain, Tag.serializer(), [], nextCursor = null, hasMore = false),
                             )
                         }
                     }
@@ -355,7 +355,7 @@ class SyncCatchUpClientTest :
                 catchUp.catchUpAll(registry).shouldBeInstanceOf<AppResult.Success<Unit>>()
 
                 // Registry sorts domain names alphabetically.
-                seenDomains shouldContainExactly listOf("books", "tags")
+                seenDomains shouldContainExactly ["books", "tags"]
             }
         }
 
@@ -378,10 +378,10 @@ class SyncCatchUpClientTest :
                             isTombstone: Boolean,
                         ): AppResult<Unit> = AppResult.Success(Unit)
 
-                        override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = emptyList()
+                        override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = []
                     }
                 val registry = ClientSyncDomainRegistry()
-                listOf("reading_order_books", "reading_order_follows", "reading_orders", "tags").forEach {
+                ["reading_order_books", "reading_order_follows", "reading_orders", "tags"].forEach {
                     registry.register(handler(it))
                 }
                 val pulled = mutableListOf<String>()
@@ -397,7 +397,7 @@ class SyncCatchUpClientTest :
                             }
                             pulled += domain
                             return AppResult.Success(
-                                syncPageOf(domain, Tag.serializer(), emptyList(), nextCursor = null, hasMore = false),
+                                syncPageOf(domain, Tag.serializer(), [], nextCursor = null, hasMore = false),
                             )
                         }
                     }
@@ -412,7 +412,7 @@ class SyncCatchUpClientTest :
 
                 catchUp.catchUpAll(registry).shouldBeInstanceOf<AppResult.Success<Unit>>()
 
-                pulled shouldContainExactly listOf("tags")
+                pulled shouldContainExactly ["tags"]
                 reported.size shouldBe 3
                 reported.none { it.invalidatesSession() } shouldBe true
             }
@@ -448,7 +448,7 @@ class SyncCatchUpClientTest :
                         AppResult.Success(Unit)
                     }
 
-                override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>>? = if (hasBackstop) emptyList() else null
+                override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>>? = if (hasBackstop) [] else null
             }
 
         test("OptOut domain: a failed item holds the cursor at the last safe revision and stops paging") {
@@ -472,11 +472,11 @@ class SyncCatchUpClientTest :
                                     domain = "tags",
                                     serializer = Tag.serializer(),
                                     items =
-                                        listOf(
+                                        [
                                             Tag("a", "alpha", "alpha", 1L, 100L),
                                             Tag("fail", "beta", "beta", 2L, 200L),
                                             Tag("c", "gamma", "gamma", 3L, 300L),
-                                        ),
+                                        ],
                                     nextCursor = 3L,
                                     hasMore = true,
                                 ),
@@ -495,7 +495,7 @@ class SyncCatchUpClientTest :
 
                 // Cursor held at rev 1 (NOT advanced to nextCursor 3), and only page one was fetched.
                 store.getCursor("tags") shouldBe 1L
-                requestedSince shouldContainExactly listOf(0L)
+                requestedSince shouldContainExactly [0L]
             }
         }
 
@@ -514,10 +514,10 @@ class SyncCatchUpClientTest :
                                     domain = "tags",
                                     serializer = Tag.serializer(),
                                     items =
-                                        listOf(
+                                        [
                                             Tag("fail", "alpha", "alpha", 1L, 100L),
                                             Tag("b", "beta", "beta", 2L, 200L),
-                                        ),
+                                        ],
                                     nextCursor = 2L,
                                     hasMore = false,
                                 ),
@@ -552,11 +552,11 @@ class SyncCatchUpClientTest :
                                     domain = "tags",
                                     serializer = Tag.serializer(),
                                     items =
-                                        listOf(
+                                        [
                                             Tag("a", "alpha", "alpha", 1L, 100L),
                                             Tag("fail", "beta", "beta", 2L, 200L),
                                             Tag("c", "gamma", "gamma", 3L, 300L),
-                                        ),
+                                        ],
                                     nextCursor = 3L,
                                     hasMore = false,
                                 ),
@@ -621,7 +621,7 @@ class SyncCatchUpClientTest :
                 client.catchUpAll(registry)
 
                 // Both domains were attempted (loop never aborts) and both failures surfaced typed.
-                reported.map { it.code } shouldContainExactly listOf("AUTH_SESSION_EXPIRED", "AUTH_SESSION_EXPIRED")
+                reported.map { it.code } shouldContainExactly ["AUTH_SESSION_EXPIRED", "AUTH_SESSION_EXPIRED"]
             }
         }
 
@@ -654,8 +654,7 @@ class SyncCatchUpClientTest :
                             isTombstone: Boolean,
                         ): AppResult<Unit> = AppResult.Success(Unit)
 
-                        override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>>? =
-                            if (backstop) emptyList() else null
+                        override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>>? = if (backstop) [] else null
                     }
 
                 val registry = ClientSyncDomainRegistry()
@@ -672,7 +671,7 @@ class SyncCatchUpClientTest :
 
                 client.catchUpAll(registry)
 
-                unbacked shouldContainExactly listOf("positions")
+                unbacked shouldContainExactly ["positions"]
             }
         }
     })

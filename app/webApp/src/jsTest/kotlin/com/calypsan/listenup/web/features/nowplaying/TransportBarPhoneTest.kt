@@ -45,12 +45,12 @@ private const val TALL_PAGE_PX = 2_000
 
 private val NAV =
     NavSection(
-        listOf(
+        [
             NavEntry("home", "Home", WebIcon.Home, href = "/"),
             NavEntry("library", "Library", WebIcon.Book),
             NavEntry("discover", "Discover", WebIcon.Compass),
             NavEntry("search", "Search", WebIcon.Search),
-        ),
+        ],
     )
 
 /**
@@ -73,7 +73,7 @@ class TransportBarPhoneTest :
             toasts: ToastQueue = ToastQueue(),
         ): ViewportFrame =
             frames.mount(width) {
-                Shell(sections = listOf(NAV), footer = listOf(NavEntry("settings", "Settings", WebIcon.Cog)), active = "home") {
+                Shell(sections = [NAV], footer = [NavEntry("settings", "Settings", WebIcon.Cog)], active = "home") {
                     Div(attrs = {
                         classes("tall-page")
                         style { height(TALL_PAGE_PX.px) }
@@ -84,7 +84,7 @@ class TransportBarPhoneTest :
                                 title = "The Way of Kings",
                                 phase = PlayerPhase.Paused,
                                 durationMs = BOOK_MS,
-                                chapters = listOf(row(0, "Prelude", 0), row(1, "One", BOOK_MS / 2)),
+                                chapters = [row(0, "Prelude", 0), row(1, "One", BOOK_MS / 2)],
                                 currentChapterIndex = 0,
                                 sleepTimer = sleepTimer,
                             ),
@@ -125,7 +125,7 @@ class TransportBarPhoneTest :
             val bar = frame.find(".tport")
             val box = frame.rect(bar)
 
-            listOf(".tport-body", ".tport-back", ".tport-b").forEach { selector ->
+            [".tport-body", ".tport-back", ".tport-b"].forEach { selector ->
                 val control = frame.find(selector)
                 frame.isShown(control) shouldBe true
                 frame.rect(control).left shouldBeGreaterThanOrEqual box.left
@@ -133,7 +133,7 @@ class TransportBarPhoneTest :
             }
             frame.rect(frame.find(".tport-back")).width shouldBeGreaterThanOrEqual MIN_TARGET_PX
             frame.rect(frame.find(".tport-b")).width shouldBe 48.0
-            listOf(".tport-fwd", ".tport-head", ".tport-speed", ".tport-sleep", ".tport-ch", ".tport-expand").forEach { selector ->
+            [".tport-fwd", ".tport-head", ".tport-speed", ".tport-sleep", ".tport-ch", ".tport-expand"].forEach { selector ->
                 frame.findAll(selector).forEach { frame.isShown(it) shouldBe false }
             }
             bar.scrollWidth shouldBeLessThanOrEqual bar.clientWidth

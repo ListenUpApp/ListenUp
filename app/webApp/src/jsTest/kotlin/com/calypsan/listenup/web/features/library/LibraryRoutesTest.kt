@@ -20,7 +20,7 @@ class LibraryRoutesTest :
             awaitFrame()
             awaitFrame()
 
-            sent shouldBe listOf(LibraryUiEvent.BooksShownNewestFirst)
+            sent shouldBe [LibraryUiEvent.BooksShownNewestFirst]
         }
 
         test("no sort query asks for nothing, so the reader's own sort stands") {
@@ -37,7 +37,7 @@ class LibraryRoutesTest :
             awaitFrame()
             awaitFrame()
 
-            sent shouldBe listOf(LibraryUiEvent.StatusFilterChanged(BookStatusFilter.IN_PROGRESS))
+            sent shouldBe [LibraryUiEvent.StatusFilterChanged(BookStatusFilter.IN_PROGRESS)]
         }
 
         test("a landing that applies says so once, so the route can drop it from the URL") {

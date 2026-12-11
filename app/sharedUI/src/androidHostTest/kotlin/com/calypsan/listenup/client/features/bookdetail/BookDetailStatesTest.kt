@@ -146,8 +146,8 @@ class BookDetailStatesTest {
                 libraryId = LibraryId("lib"),
                 folderId = FolderId("folder"),
                 title = "The Way of Kings",
-                authors = emptyList(),
-                narrators = emptyList(),
+                authors = [],
+                narrators = [],
                 duration = 1_200_000L,
                 // A local path keeps the cover on its synchronous path, clear of global Koin.
                 coverPath = "/tmp/cover-$BOOK_ID.webp",
@@ -166,7 +166,7 @@ class BookDetailStatesTest {
     private fun setContent(state: BookDetailUiState.Ready) {
         val readers =
             mock<BookReadersRepository>(MockMode.autoUnit) {
-                every { observeReadersFor(any()) } returns flowOf(BookReaders(readers = emptyList()))
+                every { observeReadersFor(any()) } returns flowOf(BookReaders(readers = []))
             }
         composeRule.setContent {
             KoinApplication(

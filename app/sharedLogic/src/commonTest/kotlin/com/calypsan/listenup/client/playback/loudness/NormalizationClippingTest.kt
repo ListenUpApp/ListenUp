@@ -94,12 +94,12 @@ class NormalizationClippingTest :
 
         test("user boost can only add clipped samples, and unboosted normalization clips none") {
             val cases =
-                listOf(
+                [
                     "compressed commercial" to narration(fs, 12.0, bed = 0.30, transient = 0.35),
                     "ordinary narration" to narration(fs, 12.0, bed = 0.10, transient = 0.50),
                     "wide-dynamics / self-produced" to narration(fs, 12.0, bed = 0.02, transient = 0.70),
-                )
-            val boosts = listOf(0f, 3f, 6f, 12f)
+                ]
+            val boosts = [0f, 3f, 6f, 12f]
             for ([label, signal] in cases) {
                 val meter = LoudnessMeter(sampleRate = fs, channelCount = 1)
                 meter.addFrames(signal, signal.size)
@@ -160,15 +160,15 @@ class NormalizationClippingTest :
             // The end-to-end guarantee. Every profile, every preset the boost UI offers: nothing
             // reaches full scale, so nothing squares off.
             val profiles =
-                listOf(
+                [
                     narration(fs, 12.0, bed = 0.30, transient = 0.35),
                     narration(fs, 12.0, bed = 0.10, transient = 0.50),
                     narration(fs, 12.0, bed = 0.02, transient = 0.70),
-                )
+                ]
             for (signal in profiles) {
                 val meter = LoudnessMeter(sampleRate = fs, channelCount = 1)
                 meter.addFrames(signal, signal.size)
-                for (boost in listOf(0f, 3f, 6f, 9f, 12f)) {
+                for (boost in [0f, 3f, 6f, 9f, 12f]) {
                     val effective =
                         VolumeGain.effectiveGainDb(meter.normalizationGainDb(), null, boost)
                     val linear = VolumeGain.dbToLinear(effective)

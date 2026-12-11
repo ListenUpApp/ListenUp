@@ -84,11 +84,11 @@ class ListDetailSceneTest {
                 NavDisplay(
                     backStack = backStack,
                     entryDecorators =
-                        listOf(
+                        [
                             rememberSaveableStateHolderNavEntryDecorator(),
                             rememberViewModelStoreNavEntryDecorator(),
-                        ),
-                    sceneStrategies = listOf(rememberListDetailSceneStrategy()),
+                        ],
+                    sceneStrategies = [rememberListDetailSceneStrategy()],
                     entryProvider =
                         entryProvider<NavKey> {
                             entry<Shell> { Text("Shell") }

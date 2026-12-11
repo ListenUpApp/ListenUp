@@ -45,9 +45,9 @@ class SeriesEditRepositoryMergeUndoTest :
         test("the merges folded into a series come from the server") {
             runTest {
                 val service = mock<SeriesService>()
-                everySuspend { service.listMergeReceipts(SeriesId("s1")) } returns AppResult.Success(listOf(receipt))
+                everySuspend { service.listMergeReceipts(SeriesId("s1")) } returns AppResult.Success([receipt])
 
-                repo(service).listMergeReceipts(SeriesId("s1")) shouldBe AppResult.Success(listOf(receipt))
+                repo(service).listMergeReceipts(SeriesId("s1")) shouldBe AppResult.Success([receipt])
             }
         }
 

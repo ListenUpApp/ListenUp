@@ -62,7 +62,7 @@ class PublicProfileBackfillTest :
                     maintainer.backfillAll()
 
                     val ids = repo.pullSince(userId = null, cursor = 0, limit = 50).items.map { it.id }
-                    ids shouldContainExactlyInAnyOrder listOf("u1", "u2")
+                    ids shouldContainExactlyInAnyOrder ["u1", "u2"]
                 }
             }
         }

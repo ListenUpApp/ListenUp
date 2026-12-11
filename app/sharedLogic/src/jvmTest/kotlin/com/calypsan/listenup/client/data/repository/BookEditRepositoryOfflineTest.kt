@@ -103,11 +103,11 @@ class BookEditRepositoryOfflineTest :
                     val repo = db.bookEditRepository()
 
                     val contributors =
-                        listOf(BookContributorInput(id = ContributorId("c1"), name = "Ursula", role = "author", position = 0))
+                        [BookContributorInput(id = ContributorId("c1"), name = "Ursula", role = "author", position = 0)]
                     repo.setBookContributors(bookId, contributors).shouldBeInstanceOf<AppResult.Success<Unit>>()
 
                     // Optimistic junction is present immediately (no drain).
-                    db.contributorDao().getByBookId(bookId.value).map { it.id.value } shouldContainExactly listOf("c1")
+                    db.contributorDao().getByBookId(bookId.value).map { it.id.value } shouldContainExactly ["c1"]
 
                     db.singleQueuedBooksOp().decodeMutation().shouldBeInstanceOf<BookMutation.SetContributors>()
                 } finally {
@@ -125,14 +125,14 @@ class BookEditRepositoryOfflineTest :
                     db.seedSeries(SeriesId("s1"), name = "Earthsea")
                     val repo = db.bookEditRepository()
 
-                    val series = listOf(BookSeriesInput(id = SeriesId("s1"), name = "Earthsea", position = 1.0))
+                    val series = [BookSeriesInput(id = SeriesId("s1"), name = "Earthsea", position = 1.0)]
                     repo.setBookSeries(bookId, series).shouldBeInstanceOf<AppResult.Success<Unit>>()
 
                     db
                         .bookDao()
                         .getByIdWithContributors(bookId)
                         ?.run { this.series.map { it.id.value } } shouldContainExactly
-                        listOf("s1")
+                        ["s1"]
                     db.singleQueuedBooksOp().decodeMutation().shouldBeInstanceOf<BookMutation.SetSeries>()
                 } finally {
                     db.close()
@@ -150,10 +150,10 @@ class BookEditRepositoryOfflineTest :
                     val repo = db.bookEditRepository()
 
                     repo
-                        .setBookGenres(bookId, listOf(BookGenreInput(GenreId("g1"))))
+                        .setBookGenres(bookId, [BookGenreInput(GenreId("g1"))])
                         .shouldBeInstanceOf<AppResult.Success<Unit>>()
 
-                    db.genreDao().getGenresForBook(bookId).map { it.id } shouldContainExactly listOf("g1")
+                    db.genreDao().getGenresForBook(bookId).map { it.id } shouldContainExactly ["g1"]
                     db.singleQueuedBooksOp().decodeMutation().shouldBeInstanceOf<BookMutation.SetGenres>()
                 } finally {
                     db.close()
@@ -170,14 +170,14 @@ class BookEditRepositoryOfflineTest :
                     val repo = db.bookEditRepository()
 
                     val chapters =
-                        listOf(
+                        [
                             ChapterInput(id = "ch1", title = "One", startTime = 0, duration = 1000),
                             ChapterInput(id = "ch2", title = "Two", startTime = 1000, duration = 1000),
-                        )
+                        ]
                     repo.setBookChapters(bookId, chapters).shouldBeInstanceOf<AppResult.Success<Unit>>()
 
                     db.chapterDao().getChaptersForBook(bookId).map { it.id } shouldContainExactly
-                        listOf(ChapterId("ch1"), ChapterId("ch2"))
+                        [ChapterId("ch1"), ChapterId("ch2")]
                     db.singleQueuedBooksOp().decodeMutation().shouldBeInstanceOf<BookMutation.SetChapters>()
                 } finally {
                     db.close()
@@ -195,10 +195,10 @@ class BookEditRepositoryOfflineTest :
 
                     // starts 1000, 1000 — not strictly increasing (duplicate).
                     val chapters =
-                        listOf(
+                        [
                             ChapterInput(id = "ch1", title = "One", startTime = 1000, duration = 500),
                             ChapterInput(id = "ch2", title = "Two", startTime = 1000, duration = 500),
-                        )
+                        ]
                     val result = repo.setBookChapters(bookId, chapters)
 
                     result.shouldBeInstanceOf<AppResult.Failure>()
@@ -221,11 +221,11 @@ class BookEditRepositoryOfflineTest :
                     val repo = db.bookEditRepository()
 
                     val chapters =
-                        listOf(
+                        [
                             ChapterInput(id = "ch1", title = "One", startTime = 0, duration = 1000),
                             // startTime == totalDuration is out of range (server rejects `>=`).
                             ChapterInput(id = "ch2", title = "Two", startTime = 3_600_000, duration = 1000),
-                        )
+                        ]
                     val result = repo.setBookChapters(bookId, chapters)
 
                     result.shouldBeInstanceOf<AppResult.Failure>()
@@ -277,9 +277,9 @@ class BookEditRepositoryOfflineTest :
                     )
                     val repo = db.bookEditRepository()
 
-                    repo.setBookCollections(bookId, listOf("new")).shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    repo.setBookCollections(bookId, ["new"]).shouldBeInstanceOf<AppResult.Success<Unit>>()
 
-                    db.collectionBookDao().liveNormalCollectionIdsForBook(bookId.value) shouldContainExactly listOf("new")
+                    db.collectionBookDao().liveNormalCollectionIdsForBook(bookId.value) shouldContainExactly ["new"]
                     db.singleQueuedBooksOp().decodeMutation().shouldBeInstanceOf<BookMutation.SetCollections>()
                 } finally {
                     db.close()
@@ -298,7 +298,7 @@ class BookEditRepositoryOfflineTest :
                 db.seedCollection("c1")
                 val repo = db.bookEditRepository()
 
-                repo.setBookCollections(BookId("book1"), listOf("c1")).shouldBeInstanceOf<AppResult.Success<Unit>>()
+                repo.setBookCollections(BookId("book1"), ["c1"]).shouldBeInstanceOf<AppResult.Success<Unit>>()
 
                 db.collectionBookDao().heldBookIds().shouldBeEmpty()
                 db
@@ -322,9 +322,9 @@ class BookEditRepositoryOfflineTest :
                 HeldBookFixture.hold(db, "book1")
                 val repo = db.bookEditRepository()
 
-                repo.setBookCollections(BookId("book1"), emptyList()).shouldBeInstanceOf<AppResult.Success<Unit>>()
+                repo.setBookCollections(BookId("book1"), []).shouldBeInstanceOf<AppResult.Success<Unit>>()
 
-                db.collectionBookDao().heldBookIds() shouldContainExactly listOf("book1")
+                db.collectionBookDao().heldBookIds() shouldContainExactly ["book1"]
             }
         }
 
@@ -350,12 +350,12 @@ class BookEditRepositoryOfflineTest :
                     val repo = db.bookEditRepository(queue)
 
                     // Optimistic set-op: genre g1 linked, `books` op in flight.
-                    repo.setBookGenres(bookId, listOf(BookGenreInput(GenreId("g1"))))
-                    db.genreDao().getGenresForBook(bookId).map { it.id } shouldContainExactly listOf("g1")
+                    repo.setBookGenres(bookId, [BookGenreInput(GenreId("g1"))])
+                    db.genreDao().getGenresForBook(bookId).map { it.id } shouldContainExactly ["g1"]
 
                     // A stale echo (server's pre-edit state, no genres) MUST be shielded.
                     handler.onEvent(bookUpdatedEvent(bookId.value, revision = 2))
-                    db.genreDao().getGenresForBook(bookId).map { it.id } shouldContainExactly listOf("g1")
+                    db.genreDao().getGenresForBook(bookId).map { it.id } shouldContainExactly ["g1"]
 
                     // Once the op drains (removed), the next echo applies and the book converges.
                     db.pendingOperationV2Dao().deleteAll()
@@ -384,7 +384,7 @@ class BookEditRepositoryOfflineTest :
                     val queue = PendingOperationQueue(dao = db.pendingOperationV2Dao(), sender = recordingSender)
                     val repo = db.bookEditRepository(queue)
 
-                    repo.setBookGenres(bookId, listOf(BookGenreInput(GenreId("g1"))))
+                    repo.setBookGenres(bookId, [BookGenreInput(GenreId("g1"))])
                     queue.drain()
 
                     dispatched.shouldBeInstanceOf<BookMutation.SetGenres>()
@@ -476,7 +476,7 @@ class BookEditRepositoryOfflineTest :
 
                     repo.setBookChapters(
                         bookId,
-                        listOf(
+                        [
                             ChapterInput(
                                 id = "ch1",
                                 title = "Prologue",
@@ -486,7 +486,7 @@ class BookEditRepositoryOfflineTest :
                                 bookTitle = "Book One",
                             ),
                             ChapterInput(id = "ch2", title = "Chapter 1", startTime = 100L, duration = 100L),
-                        ),
+                        ],
                     )
 
                     val chapters = db.chapterDao().getChaptersForBook(bookId)
@@ -634,10 +634,10 @@ private fun bookUpdatedEvent(
             rootRelPath = "books/$id",
             inode = null,
             scannedAt = 1L,
-            contributors = emptyList(),
-            series = emptyList(),
-            audioFiles = emptyList(),
-            chapters = emptyList(),
+            contributors = [],
+            series = [],
+            audioFiles = [],
+            chapters = [],
             revision = revision,
             updatedAt = revision * 100L,
             createdAt = 1L,

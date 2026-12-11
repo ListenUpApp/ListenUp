@@ -95,10 +95,10 @@ class MatchScorerTest :
             val ranked =
                 MatchScorer.rank(
                     subject,
-                    listOf(
+                    [
                         candidate(title = "Wrong Book", author = "Someone Else", durationMs = 5_000_000, score = 1.0),
                         candidate(title = "The Way of Kings", author = "Brandon Sanderson", durationMs = 36_000_000, score = 0.0),
-                    ),
+                    ],
                 )
             ranked.first().title shouldBe "The Way of Kings"
             ranked.first().score shouldBe 1.0
@@ -110,8 +110,8 @@ class MatchScorerTest :
             val subject = local(title = "Zzz", author = null, durationMs = null)
             val a = candidate(title = "Aaa", author = null, durationMs = null)
             val b = candidate(title = "Bbb", author = null, durationMs = null)
-            val ranked = MatchScorer.rank(subject, listOf(a, b))
-            ranked.map { it.title } shouldBe listOf("Aaa", "Bbb")
+            val ranked = MatchScorer.rank(subject, [a, b])
+            ranked.map { it.title } shouldBe ["Aaa", "Bbb"]
         }
 
         test("property: score is always within 0.0..1.0") {
@@ -165,20 +165,20 @@ class MatchScorerTest :
             )
 
             test("the same narrators, in any order and name form, score as a full match") {
-                withNarrators(listOf("Kate Reading", "Michael Kramer"), listOf("Kramer, Michael", "Kate Reading")) shouldBe 1.0
+                withNarrators(["Kate Reading", "Michael Kramer"], ["Kramer, Michael", "Kate Reading"]) shouldBe 1.0
             }
 
             test("different narrators cost exactly the narrator weight") {
-                withNarrators(listOf("Kate Reading"), listOf("Full Cast")) shouldBe (0.85 plusOrMinus 1e-9)
+                withNarrators(["Kate Reading"], ["Full Cast"]) shouldBe (0.85 plusOrMinus 1e-9)
             }
 
             test("no narrators on one side drops the signal rather than penalising it") {
-                withNarrators(emptyList(), listOf("Full Cast")) shouldBe 1.0
+                withNarrators([], ["Full Cast"]) shouldBe 1.0
             }
 
             test("duration still dominates: same length with other narrators beats the narrator at half the length") {
-                withNarrators(listOf("Kate Reading"), listOf("Someone Else")) shouldBeGreaterThan
-                    withNarrators(listOf("Kate Reading"), listOf("Kate Reading"), durationMs = 18_000_000)
+                withNarrators(["Kate Reading"], ["Someone Else"]) shouldBeGreaterThan
+                    withNarrators(["Kate Reading"], ["Kate Reading"], durationMs = 18_000_000)
             }
 
             test("property: the score never rises as the length moves further from yours") {
@@ -188,12 +188,12 @@ class MatchScorerTest :
 
                     fun at(gap: Long) =
                         MatchScorer.score(
-                            BookIdentity(title = "T", primaryAuthor = "A", durationMs = 36_000_000, narrators = listOf("N")),
+                            BookIdentity(title = "T", primaryAuthor = "A", durationMs = 36_000_000, narrators = ["N"]),
                             BookMatch(
                                 title = "T",
                                 author = "A",
                                 durationMs = 36_000_000 + gap,
-                                narrators = listOf("N"),
+                                narrators = ["N"],
                                 score = 0.0,
                             ),
                         )
@@ -202,9 +202,9 @@ class MatchScorerTest :
             }
 
             test("sameNames compares name sets, ignoring order, case and 'Last, First'") {
-                MatchScorer.sameNames(listOf("Ray Porter"), listOf("porter, ray")) shouldBe true
-                MatchScorer.sameNames(listOf("Ray Porter"), listOf("Ray Porter", "Full Cast")) shouldBe false
-                MatchScorer.sameNames(emptyList(), emptyList()) shouldBe false
+                MatchScorer.sameNames(["Ray Porter"], ["porter, ray"]) shouldBe true
+                MatchScorer.sameNames(["Ray Porter"], ["Ray Porter", "Full Cast"]) shouldBe false
+                MatchScorer.sameNames([], []) shouldBe false
             }
 
             test("sameText ignores case, punctuation and word order, but not extra words") {

@@ -47,7 +47,7 @@ class AndroidPlaybackControllerArtworkTest {
 
         val items = sut.buildMediaItems(prepareResultFor("book-1", fileCount = 3))
 
-        items.map { it.mediaId } shouldBe listOf("af-0", "af-1", "af-2")
+        items.map { it.mediaId } shouldBe ["af-0", "af-1", "af-2"]
     }
 }
 

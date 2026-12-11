@@ -39,7 +39,7 @@ class SkipIntervalPlayerTest :
 
             player.seekForward()
 
-            underlying.fileRelativeSeekCalls shouldBe listOf(345_000L)
+            underlying.fileRelativeSeekCalls shouldBe [345_000L]
             underlying.seekCalls.shouldBeEmpty()
         }
 
@@ -49,7 +49,7 @@ class SkipIntervalPlayerTest :
 
             player.seekBack()
 
-            underlying.fileRelativeSeekCalls shouldBe listOf(280_000L)
+            underlying.fileRelativeSeekCalls shouldBe [280_000L]
         }
 
         test("a settings change lands on the next press without rebuilding the player") {
@@ -64,7 +64,7 @@ class SkipIntervalPlayerTest :
             // The same instance served both — a rebuild would have been a new player, and the
             // second value proves the increment is read per call rather than latched.
             player.seekForwardIncrement shouldBe 90_000L
-            underlying.fileRelativeSeekCalls shouldBe listOf(315_000L, 390_000L)
+            underlying.fileRelativeSeekCalls shouldBe [315_000L, 390_000L]
         }
 
         test("at 2x a skip moves twice the interval of book, as the app's own skip does (spec §3.3)") {
@@ -74,7 +74,7 @@ class SkipIntervalPlayerTest :
             player.seekBack()
             player.seekForward()
 
-            underlying.fileRelativeSeekCalls shouldBe listOf(280_000L, 360_000L)
+            underlying.fileRelativeSeekCalls shouldBe [280_000L, 360_000L]
         }
 
         test("the reported increments stay the interval, the seconds of listening a button is labelled with") {
@@ -90,7 +90,7 @@ class SkipIntervalPlayerTest :
 
             player.seekForward()
 
-            underlying.fileRelativeSeekCalls shouldBe listOf(600_000L)
+            underlying.fileRelativeSeekCalls shouldBe [600_000L]
         }
 
         test("a backward skip clamps to zero rather than seeking negative") {
@@ -99,6 +99,6 @@ class SkipIntervalPlayerTest :
 
             player.seekBack()
 
-            underlying.fileRelativeSeekCalls shouldBe listOf(0L)
+            underlying.fileRelativeSeekCalls shouldBe [0L]
         }
     })

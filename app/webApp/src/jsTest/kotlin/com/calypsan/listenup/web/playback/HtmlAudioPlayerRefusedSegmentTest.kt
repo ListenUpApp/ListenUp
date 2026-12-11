@@ -62,7 +62,7 @@ class HtmlAudioPlayerRefusedSegmentTest :
         test("a refused segment ends in the server's refusal, after the audio before it has played") {
             val book = bookRefusing(segment = 1, segments = SHORT_BOOK_SEGMENTS)
             val player = HtmlAudioPlayer()
-            player.load(listOf(book))
+            player.load([book])
             player.play()
 
             val failed = player.awaitError()
@@ -89,7 +89,7 @@ class HtmlAudioPlayerRefusedSegmentTest :
         test("a refused final segment shorter than a second finishes the book instead") {
             val book = bookRefusing(segment = LONG_BOOK_SEGMENTS - 1, segments = LONG_BOOK_SEGMENTS)
             val player = HtmlAudioPlayer()
-            player.load(listOf(book))
+            player.load([book])
             player.setSpeed(FAST)
             player.play()
 

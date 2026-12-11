@@ -37,7 +37,7 @@ import kotlinx.io.IOException
  *   per ISO/IEC 14496-12; best surfaced rather than guessed at.
  */
 internal class Mp4Parser : AudioFormatParser {
-    override val supports: Set<AudioFormat> = setOf(AudioFormat.Mp4)
+    override val supports: Set<AudioFormat> = [AudioFormat.Mp4]
 
     override suspend fun parse(source: SeekableSource): AppResult<EmbeddedAudioMetadata> {
         val moovBytes =

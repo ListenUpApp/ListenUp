@@ -61,7 +61,7 @@ class AppendOnlyMirrorApplyTest :
         test("absent id → insert, and only insert") {
             val apply = RecordingAppendOnlyApply()
             apply.upsert(tag("t1"))
-            apply.inserts.map { it.id } shouldContainExactly listOf("t1")
+            apply.inserts.map { it.id } shouldContainExactly ["t1"]
             apply.restores.shouldBeEmpty()
             apply.revisionUpdates.shouldBeEmpty()
         }
@@ -70,7 +70,7 @@ class AppendOnlyMirrorApplyTest :
             val apply = RecordingAppendOnlyApply()
             apply.rows["t1"] = AppendOnlyRowMeta(deletedAt = 50L, revision = 1L)
             apply.upsert(tag("t1", revision = 2L))
-            apply.restores shouldContainExactly listOf("t1" to 2L)
+            apply.restores shouldContainExactly ["t1" to 2L]
             apply.inserts.shouldBeEmpty()
             apply.revisionUpdates.shouldBeEmpty()
             apply.rows.getValue("t1").deletedAt shouldBe null
@@ -82,7 +82,7 @@ class AppendOnlyMirrorApplyTest :
             val apply = RecordingAppendOnlyApply()
             apply.rows["t1"] = AppendOnlyRowMeta(deletedAt = 50L, revision = 1L)
             apply.upsert(tag("t1", revision = 1L))
-            apply.restores shouldContainExactly listOf("t1" to 1L)
+            apply.restores shouldContainExactly ["t1" to 1L]
             apply.inserts.shouldBeEmpty()
             apply.revisionUpdates.shouldBeEmpty()
             apply.rows.getValue("t1").deletedAt shouldBe null
@@ -92,7 +92,7 @@ class AppendOnlyMirrorApplyTest :
             val apply = RecordingAppendOnlyApply()
             apply.rows["t1"] = AppendOnlyRowMeta(deletedAt = null, revision = 1L)
             apply.upsert(tag("t1", revision = 3L))
-            apply.revisionUpdates shouldContainExactly listOf("t1" to 3L)
+            apply.revisionUpdates shouldContainExactly ["t1" to 3L]
             apply.inserts.shouldBeEmpty()
             apply.restores.shouldBeEmpty()
         }
@@ -113,7 +113,7 @@ class AppendOnlyMirrorApplyTest :
             apply.rows["t1"] = AppendOnlyRowMeta(deletedAt = 50L, revision = 1L)
             apply.upsert(tag("t1", revision = 2L, deletedAt = 60L))
             apply.restores.shouldBeEmpty()
-            apply.revisionUpdates shouldContainExactly listOf("t1" to 2L)
+            apply.revisionUpdates shouldContainExactly ["t1" to 2L]
             apply.inserts.shouldBeEmpty()
             apply.rows.getValue("t1").deletedAt shouldBe 50L
         }

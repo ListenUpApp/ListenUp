@@ -70,16 +70,16 @@ internal fun seriesBookSections(
     expandOverrides: Map<String, Boolean>,
 ): List<SeriesBookSection> {
     if (lineage.children.isEmpty()) {
-        return listOf(
+        return [
             ownBooksSection(
                 seriesId = pageId,
                 seriesName = pageName,
-                path = emptyList(),
+                path = [],
                 depth = 1,
                 books = flatBooks,
                 finishedBookIds = finishedBookIds,
             ),
-        )
+        ]
     }
 
     fun books(ids: List<String>) = ids.mapNotNull(booksById::get)
@@ -106,7 +106,7 @@ internal fun seriesBookSections(
                 kind = SeriesSectionKind.SUB_SERIES,
                 path = path,
                 depth = depth,
-                books = if (isLeaf && !collapsed) books(child.ownBookIds) else emptyList(),
+                books = if (isLeaf && !collapsed) books(child.ownBookIds) else [],
                 bookCount = child.bookIds.size,
                 finishedCount = finished,
                 isCollapsed = collapsed,
@@ -126,13 +126,13 @@ internal fun seriesBookSections(
         }
     }
 
-    lineage.children.forEach { addBranch(it, parentPath = emptyList(), depth = 1) }
+    lineage.children.forEach { addBranch(it, parentPath = [], depth = 1) }
     if (lineage.ownBookIds.isNotEmpty()) {
         sections +=
             ownBooksSection(
                 seriesId = pageId,
                 seriesName = pageName,
-                path = emptyList(),
+                path = [],
                 depth = 1,
                 books = books(lineage.ownBookIds),
                 finishedBookIds = finishedBookIds,

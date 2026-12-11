@@ -37,7 +37,7 @@ class SeriesPresentationModuleVerifyTest :
         test("seriesPresentationModule wires up against its declared external dependencies") {
             seriesPresentationModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         PermissionsRepository::class,
                         SeriesRepository::class,
                         ImageRepository::class,
@@ -48,7 +48,7 @@ class SeriesPresentationModuleVerifyTest :
                         SeriesDao::class,
                         ErrorBus::class,
                         NetworkMonitor::class,
-                    ),
+                    ],
             )
         }
     })

@@ -56,7 +56,7 @@ private class MiniXmlReader(
             if (peek() == '/') {
                 pos++
                 expect('>')
-                return XmlElement(tag, attributes, emptyList())
+                return XmlElement(tag, attributes, [])
             }
             expect('>')
             val children = readChildren(tag)

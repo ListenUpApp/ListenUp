@@ -14,7 +14,7 @@ internal data class SourcedHit(
 /** A candidate in the making: the hits that are one edition (in source order), and cover-only hits that joined it. */
 internal data class MergedHits(
     val members: List<SourcedHit>,
-    val attached: List<SourcedHit> = emptyList(),
+    val attached: List<SourcedHit> = [],
 )
 
 /**
@@ -91,7 +91,7 @@ internal object MatchMerger {
     ): Boolean {
         val authorA = a.authors.firstOrNull() ?: return false
         val authorB = b.authors.firstOrNull() ?: return false
-        return MatchScorer.sameText(a.title, b.title) && MatchScorer.sameNames(listOf(authorA), listOf(authorB))
+        return MatchScorer.sameText(a.title, b.title) && MatchScorer.sameNames([authorA], [authorB])
     }
 
     private fun sharesIdentifier(

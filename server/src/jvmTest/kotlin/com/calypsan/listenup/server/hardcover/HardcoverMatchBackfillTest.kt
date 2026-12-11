@@ -67,7 +67,7 @@ class HardcoverMatchBackfillTest :
                 seedStarted(this, "book-a", "book-b")
                 val hardcover = FakeHardcoverLibrary()
                 hardcover.addEdition(
-                    FakeHardcoverLibrary.Edition(9_001L, 427_578L, "Project Hail Mary", listOf("Andy Weir"), asin = "B08G9RZBTT"),
+                    FakeHardcoverLibrary.Edition(9_001L, 427_578L, "Project Hail Mary", ["Andy Weir"], asin = "B08G9RZBTT"),
                 )
                 val identities =
                     mapOf(
@@ -95,7 +95,7 @@ class HardcoverMatchBackfillTest :
                 sql.seedExclusion(USER, "book-a", at = 1L)
                 val hardcover = FakeHardcoverLibrary()
                 hardcover.addEdition(
-                    FakeHardcoverLibrary.Edition(9_001L, 427_578L, "Project Hail Mary", listOf("Andy Weir"), asin = "B08G9RZBTT"),
+                    FakeHardcoverLibrary.Edition(9_001L, 427_578L, "Project Hail Mary", ["Andy Weir"], asin = "B08G9RZBTT"),
                 )
                 val [backfill, connections] =
                     backfillFor(this, hardcover) { BookIdentity(asin = "B08G9RZBTT", title = "Project Hail Mary") }
@@ -104,7 +104,7 @@ class HardcoverMatchBackfillTest :
                     backfill.run(USER)
                     HardcoverBookLinkStore(sql).linkFor(USER, "book-a").shouldBeNull()
                 }
-                hardcover.operations shouldBe emptyList()
+                hardcover.operations shouldBe []
             }
         }
 
@@ -113,7 +113,7 @@ class HardcoverMatchBackfillTest :
                 seedStarted(this, "book-a", "book-b")
                 val hardcover = FakeHardcoverLibrary()
                 hardcover.addEdition(
-                    FakeHardcoverLibrary.Edition(9_001L, 427_578L, "Project Hail Mary", listOf("Andy Weir"), asin = "B08G9RZBTT"),
+                    FakeHardcoverLibrary.Edition(9_001L, 427_578L, "Project Hail Mary", ["Andy Weir"], asin = "B08G9RZBTT"),
                 )
                 val [backfill, connections] =
                     backfillFor(this, hardcover) { bookId ->
@@ -157,7 +157,7 @@ class HardcoverMatchBackfillTest :
                 val [backfill, _] = backfillFor(this, hardcover) { BookIdentity(asin = "B08G9RZBTT", title = "Project Hail Mary") }
                 runTest {
                     backfill.run(USER)
-                    hardcover.operations shouldBe emptyList()
+                    hardcover.operations shouldBe []
                 }
             }
         }

@@ -35,10 +35,10 @@ object NotificationChannels {
 
     // Earlier builds registered "Sync" and "Downloads" channels that nothing ever posted to; deleting
     // them keeps existing installs from showing dead categories in system notification settings.
-    internal val RETIRED_CHANNEL_IDS = listOf("listenup_sync", "listenup_download")
+    internal val RETIRED_CHANNEL_IDS = ["listenup_sync", "listenup_download"]
 
     /** Returns all channel ids in registration order. */
-    fun allIds(): List<String> = listOf(PLAYBACK, SOCIAL, DOWNLOADS)
+    fun allIds(): List<String> = [PLAYBACK, SOCIAL, DOWNLOADS]
 
     /** Register every channel. Idempotent — safe to call from `Application.onCreate`. */
     fun registerAll(context: Context) {

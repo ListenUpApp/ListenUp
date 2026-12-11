@@ -60,7 +60,7 @@ import kotlinx.io.files.Path
 
 internal val US = MetadataLocale("us")
 internal const val BOOK = "phm"
-internal val KEY = BookCandidateKey(listOf(ExternalRef("audible", "B0X", "us"), ExternalRef("hardcover", "77")))
+internal val KEY = BookCandidateKey([ExternalRef("audible", "B0X", "us"), ExternalRef("hardcover", "77")])
 internal const val AUDIBLE_COVER = "https://example.test/audible.jpg"
 
 /** A JPEG's magic number and enough padding to pass the cover store's sniff. */
@@ -100,22 +100,22 @@ internal class MatchRig(
                         description = "New description.",
                         publisher = "Ballantine",
                         releaseDate = "2021-05-04",
-                        authors = listOf("Andy Weir"),
-                        narrators = listOf("Ray Porter"),
+                        authors = ["Andy Weir"],
+                        narrators = ["Ray Porter"],
                     ),
                 ),
-            covers = listOf(CoverMeta(AUDIBLE_COVER, sourceKey = "B0X")),
-            genres = listOf("Science Fiction", "Fantasy"),
-            ladders = listOf(listOf("Fiction", "Science Fiction")),
+            covers = [CoverMeta(AUDIBLE_COVER, sourceKey = "B0X")],
+            genres = ["Science Fiction", "Fantasy"],
+            ladders = [["Fiction", "Science Fiction"]],
             chapters =
                 ChapterListMeta(
-                    listOf(ChapterMeta("Opening", 0), ChapterMeta("Chapter 2", 1_000), ChapterMeta("Finale", 2_000)),
+                    [ChapterMeta("Opening", 0), ChapterMeta("Chapter 2", 1_000), ChapterMeta("Finale", 2_000)],
                     accurate = true,
                 ),
         )
-    val hardcover = FakeCatalogProvider(HARDCOVER, moods = listOf("Tense", "Hopeful"))
+    val hardcover = FakeCatalogProvider(HARDCOVER, moods = ["Tense", "Hopeful"])
     val coordinator =
-        EnrichmentCoordinator(MetadataProviderRegistry(listOf(audible, hardcover)), EnrichmentRoutes.DEFAULT)
+        EnrichmentCoordinator(MetadataProviderRegistry([audible, hardcover]), EnrichmentRoutes.DEFAULT)
     val reviewer =
         BookReviewer(
             coordinator = coordinator,
@@ -169,7 +169,7 @@ internal class MatchRig(
                     id = BOOK,
                     title = "Project Hail Mary",
                     contributors =
-                        listOf(
+                        [
                             BookContributorPayload(weir, "Andy Weir", null, ContributorRole.AUTHOR.apiValue, null),
                             BookContributorPayload(other, "Ghost Writer", null, ContributorRole.AUTHOR.apiValue, null),
                             BookContributorPayload(
@@ -179,18 +179,18 @@ internal class MatchRig(
                                 ContributorRole.NARRATOR.apiValue,
                                 null,
                             ),
-                        ),
+                        ],
                     chapters =
-                        listOf(
+                        [
                             BookChapterPayload("c1", "Chapter 1", 1_000, 0),
                             BookChapterPayload("c2", "Chapter 2", 1_000, 1_000),
                             BookChapterPayload("c3", "Chapter 3", 1_000, 2_000),
-                        ),
+                        ],
                 ).copy(description = "Old description.", publishYear = 2020, asin = "B0OLD"),
             ).shouldSucceed()
-        books.setBookGenres(BookId(BOOK), listOf("Fantasy")).shouldSucceed()
-        moodWriter.writeMoods(BookId(BOOK), listOf("Hopeful"))
-        BookTagWriter(Clock.System, tags, bookTags).setBookTags(BookId(BOOK), listOf("Heist"))
+        books.setBookGenres(BookId(BOOK), ["Fantasy"]).shouldSucceed()
+        moodWriter.writeMoods(BookId(BOOK), ["Hopeful"])
+        BookTagWriter(Clock.System, tags, bookTags).setBookTags(BookId(BOOK), ["Heist"])
         books.touchRevision(BookId(BOOK)).shouldSucceed()
         return book()
     }
@@ -213,9 +213,9 @@ internal class MatchRig(
                         .first { it.url == coverUrl }
                         .optionId,
                 ),
-            genres = LabelSetChange(add = listOf("Science Fiction"), remove = listOf("Fantasy")),
-            moods = LabelSetChange(add = listOf("Tense"), remove = listOf("Hopeful")),
-            chapterOrdinals = listOf(0, 2),
+            genres = LabelSetChange(add = ["Science Fiction"], remove = ["Fantasy"]),
+            moods = LabelSetChange(add = ["Tense"], remove = ["Hopeful"]),
+            chapterOrdinals = [0, 2],
         )
     }
 

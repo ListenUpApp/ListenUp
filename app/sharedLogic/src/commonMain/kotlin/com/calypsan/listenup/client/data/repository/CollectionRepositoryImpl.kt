@@ -170,7 +170,7 @@ internal class CollectionRepositoryImpl(
                     ),
                 )
                 if (collectionDao.getById(collectionId)?.isSystem != true) {
-                    systemMembership.reconcileLocally(listOf(bookId), now)
+                    systemMembership.reconcileLocally([bookId], now)
                 }
             }.map { true }
     }
@@ -198,7 +198,7 @@ internal class CollectionRepositoryImpl(
                 deletedAt = now,
                 revision = 0,
             )
-            systemMembership.reconcileLocally(listOf(bookId), now)
+            systemMembership.reconcileLocally([bookId], now)
         }
 
     override suspend fun share(

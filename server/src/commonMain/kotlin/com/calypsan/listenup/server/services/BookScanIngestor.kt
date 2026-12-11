@@ -276,7 +276,7 @@ internal class BookScanIngestor(
                     val distinctRaws = analyzed.genres.filter { it.isNotBlank() }.distinctBy { it.trim().lowercase() }
                     distinctRaws.flatMap { raw -> bookGenreWriter.resolveGenreIds(raw) }.distinct()
                 },
-                readStoredGenreIds = { storedGenreIds(listOf(bookId.value))[bookId.value].orEmpty() },
+                readStoredGenreIds = { storedGenreIds([bookId.value])[bookId.value].orEmpty() },
             )
         val result: AppResult<BookSyncPayload> =
             if (decision.skip && existing != null) {
@@ -301,7 +301,7 @@ internal class BookScanIngestor(
                 }
             }
         if (result is AppResult.Success) {
-            existing?.deletedAt?.let { floor -> lifecycle.reviveBookJunctions(listOf(bookId.value), floor) }
+            existing?.deletedAt?.let { floor -> lifecycle.reviveBookJunctions([bookId.value], floor) }
             bookTagWriter?.writeScanTags(bookId, analyzed.tags)
         }
         return result

@@ -140,7 +140,7 @@ private val DEFAULT_PROBE_TIMEOUT = 30.seconds
 
 /** Instantiates `fdkaacdec` and feeds it nothing; exit 0 proves the element exists. */
 internal fun decoderProbeCommand(path: String): List<String> =
-    listOf(path, "-q", "fakesrc", "num-buffers=0", "!", "fdkaacdec", "!", "fakesink")
+    [path, "-q", "fakesrc", "num-buffers=0", "!", "fdkaacdec", "!", "fakesink"]
 
 /** `$LISTENUP_GST_LAUNCH`, then the image's own copy, then `PATH` — mirrors [defaultCandidates]. */
 internal fun defaultDecoderCandidates(): List<String> =
@@ -171,7 +171,7 @@ internal fun defaultDecoderCandidates(): List<String> =
  * `TranscoderMatchesImageFfmpegTest` holds this command and the Dockerfile together.
  */
 internal fun aacProbeCommand(path: String): List<String> =
-    listOf(
+    [
         path,
         "-nostdin",
         "-f",
@@ -189,7 +189,7 @@ internal fun aacProbeCommand(path: String): List<String> =
         "-f",
         "adts",
         "pipe:",
-    )
+    ]
 
 /** ffmpeg's own banner line, or `null` if whatever ran never printed one. */
 private fun versionFrom(output: String): String? =

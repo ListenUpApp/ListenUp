@@ -23,7 +23,7 @@ class BookReadsCompletionOutcomeTest :
                 runTest {
                     reads.recordCompletion("u1", "book-1", finishedAtMs = 1_000L) shouldBe true
                     reads.recordCompletion("u1", "book-1", finishedAtMs = 2_000L) shouldBe false
-                    reads.finishesForUserBook("u1", "book-1") shouldBe listOf(2_000L)
+                    reads.finishesForUserBook("u1", "book-1") shouldBe [2_000L]
                 }
             }
         }

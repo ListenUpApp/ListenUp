@@ -80,6 +80,6 @@ class WideNowPlayingShortHeightTest {
                 primary = PrimaryControl.Play,
                 chapterTitle = "Prologue: To Kill",
                 coverPath = "/nonexistent/cover.jpg",
-            ).let { it.copy(book = it.book.copy(authors = emptyList(), narrators = emptyList())) }
+            ).let { it.copy(book = it.book.copy(authors = [], narrators = [])) }
     }
 }

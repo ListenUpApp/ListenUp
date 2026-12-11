@@ -12,13 +12,13 @@ class ShelfMosaicTest :
         afterTest { mounts.disposeAll() }
 
         test("two covers draw two images and two empty tiles") {
-            val host = mounts.mount { ShelfMosaic(listOf(ShelfCover("b1", null, "h1"), ShelfCover("b2", null, null))) }
+            val host = mounts.mount { ShelfMosaic([ShelfCover("b1", null, "h1"), ShelfCover("b2", null, null)]) }
             host.querySelectorAll(".mosaic img").length shouldBe 2
             host.querySelectorAll(".mosaic-tile.is-empty").length shouldBe 2
         }
 
         test("the mosaic is hidden from assistive technology") {
-            val host = mounts.mount { ShelfMosaic(emptyList()) }
+            val host = mounts.mount { ShelfMosaic([]) }
             host.querySelector(".mosaic")!!.getAttribute("aria-hidden") shouldBe "true"
         }
     })

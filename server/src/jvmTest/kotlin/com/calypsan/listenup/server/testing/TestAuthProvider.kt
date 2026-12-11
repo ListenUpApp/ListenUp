@@ -77,7 +77,7 @@ fun AuthenticationConfig.testAuth(
     defaultUserId: String = "test-user",
     roleResolver: (String) -> UserRole = { UserRole.ROOT },
 ) {
-    listOf(JWT_PROVIDER, BLOB_READ_PROVIDER).forEach { name ->
+    [JWT_PROVIDER, BLOB_READ_PROVIDER].forEach { name ->
         register(TestAuthProvider(TestAuthProvider.Config(name, defaultUserId, roleResolver)))
     }
 }

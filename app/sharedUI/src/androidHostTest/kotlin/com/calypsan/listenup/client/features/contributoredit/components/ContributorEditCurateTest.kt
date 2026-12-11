@@ -24,7 +24,7 @@ class ContributorEditCurateTest {
     private fun showAliases(canCurate: Boolean) {
         composeRule.setContent {
             MaterialTheme {
-                AliasesSection(aliases = listOf("Robert Galbraith"), onUnmerge = {}, onMergeClick = {}, canCurate = canCurate)
+                AliasesSection(aliases = ["Robert Galbraith"], onUnmerge = {}, onMergeClick = {}, canCurate = canCurate)
             }
         }
     }
@@ -62,6 +62,6 @@ class ContributorEditCurateTest {
         composeRule.onNodeWithText("Merge").assertDoesNotExist()
         composeRule.onNodeWithText("Cancel").performClick()
         composeRule.onNodeWithText("Keep separate").performClick()
-        assertEquals(listOf("dismiss", "keep"), presses)
+        assertEquals(["dismiss", "keep"], presses)
     }
 }

@@ -279,7 +279,7 @@ internal class SeriesRepositoryImpl(
             .flatMapLatest { entities ->
                 val resolver = SeriesLineageResolver(entities.map { it.toDomain() })
                 if (!resolver.hasSubSeries(seriesId)) {
-                    flowOf(resolver.resolve(seriesId, emptyList()))
+                    flowOf(resolver.resolve(seriesId, []))
                 } else {
                     bookDao
                         .observeBySeriesIdsWithContributors(resolver.subtreeOf(seriesId).toList())
@@ -296,7 +296,7 @@ internal class SeriesRepositoryImpl(
         val sanitizedQuery = QueryUtils.sanitize(query)
         if (sanitizedQuery.isBlank() || sanitizedQuery.length < MIN_SEARCH_QUERY_LENGTH) {
             return SeriesSearchResponse(
-                series = emptyList(),
+                series = [],
                 isOfflineResult = false,
                 tookMs = 0,
             )
@@ -322,7 +322,7 @@ internal class SeriesRepositoryImpl(
                         throw e
                     } catch (e: Exception) {
                         logger.warn(e) { "Series FTS search failed" }
-                        emptyList()
+                        []
                     }
                 }
 

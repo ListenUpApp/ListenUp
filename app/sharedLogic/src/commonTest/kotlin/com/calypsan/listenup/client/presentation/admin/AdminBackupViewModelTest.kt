@@ -69,7 +69,7 @@ class AdminBackupViewModelTest :
         )
 
         test("initial state is Loading") {
-            val repo = FakeBackupRepository(listResult = AppResult.Success(emptyList()))
+            val repo = FakeBackupRepository(listResult = AppResult.Success([]))
 
             val viewModel = AdminBackupViewModel(repo, errorBus = ErrorBus())
 
@@ -82,11 +82,11 @@ class AdminBackupViewModelTest :
                     FakeBackupRepository(
                         listResult =
                             AppResult.Success(
-                                listOf(
+                                [
                                     summary(id = "older", createdAt = 1_704_067_200_000L),
                                     summary(id = "newer", createdAt = 1_705_276_800_000L),
                                     summary(id = "middle", createdAt = 1_704_844_800_000L),
-                                ),
+                                ],
                             ),
                     )
 
@@ -103,7 +103,7 @@ class AdminBackupViewModelTest :
 
         test("refreshNow does not return while the list is loading, and returns once it lands") {
             runTest(testDispatcher) {
-                val repo = FakeBackupRepository(listResult = AppResult.Success(emptyList()))
+                val repo = FakeBackupRepository(listResult = AppResult.Success([]))
                 val viewModel = AdminBackupViewModel(repo, errorBus = ErrorBus())
                 advanceUntilIdle()
                 val gate = CompletableDeferred<Unit>()
@@ -121,7 +121,7 @@ class AdminBackupViewModelTest :
 
         test("loadBackups handles empty list") {
             runTest(testDispatcher) {
-                val repo = FakeBackupRepository(listResult = AppResult.Success(emptyList()))
+                val repo = FakeBackupRepository(listResult = AppResult.Success([]))
 
                 val viewModel = AdminBackupViewModel(repo, errorBus = ErrorBus())
                 advanceUntilIdle()
@@ -150,10 +150,10 @@ class AdminBackupViewModelTest :
                     FakeBackupRepository(
                         listResults =
                             ArrayDeque(
-                                listOf(
-                                    AppResult.Success(listOf(summary(id = "initial-backup"))),
-                                    AppResult.Success(listOf(summary(id = "reloaded-backup"))),
-                                ),
+                                [
+                                    AppResult.Success([summary(id = "initial-backup")]),
+                                    AppResult.Success([summary(id = "reloaded-backup")]),
+                                ],
                             ),
                         createResult = AppResult.Success(summary(id = "new-backup")),
                     )
@@ -177,7 +177,7 @@ class AdminBackupViewModelTest :
             runTest(testDispatcher) {
                 val repo =
                     FakeBackupRepository(
-                        listResult = AppResult.Success(emptyList()),
+                        listResult = AppResult.Success([]),
                         createResult = AppResult.Failure(TransportError.Server4xx(statusCode = 507)),
                     )
 
@@ -197,7 +197,7 @@ class AdminBackupViewModelTest :
             runTest(testDispatcher) {
                 val repo =
                     FakeBackupRepository(
-                        listResult = AppResult.Success(emptyList()),
+                        listResult = AppResult.Success([]),
                         createResult = AppResult.Success(summary(id = "new-backup")),
                     )
                 val viewModel = AdminBackupViewModel(repo, errorBus = ErrorBus())
@@ -217,7 +217,7 @@ class AdminBackupViewModelTest :
             runTest(testDispatcher) {
                 val repo =
                     FakeBackupRepository(
-                        listResult = AppResult.Success(emptyList()),
+                        listResult = AppResult.Success([]),
                         createResult = AppResult.Failure(TransportError.Server4xx(statusCode = 507)),
                     )
                 val viewModel = AdminBackupViewModel(repo, errorBus = ErrorBus())
@@ -236,7 +236,7 @@ class AdminBackupViewModelTest :
             runTest(testDispatcher) {
                 val repo =
                     FakeBackupRepository(
-                        listResult = AppResult.Success(emptyList()),
+                        listResult = AppResult.Success([]),
                         createResult = AppResult.Success(summary(id = "new-backup")),
                     )
                 repo.listGate = CompletableDeferred()
@@ -260,7 +260,7 @@ class AdminBackupViewModelTest :
                     FakeBackupRepository(
                         listResult =
                             AppResult.Success(
-                                listOf(summary(id = "backup-1"), summary(id = "backup-2")),
+                                [summary(id = "backup-1"), summary(id = "backup-2")],
                             ),
                         deleteResult = AppResult.Success(Unit),
                     )
@@ -286,7 +286,7 @@ class AdminBackupViewModelTest :
             runTest(testDispatcher) {
                 val repo =
                     FakeBackupRepository(
-                        listResult = AppResult.Success(listOf(summary(id = "backup-1"))),
+                        listResult = AppResult.Success([summary(id = "backup-1")]),
                         deleteResult = AppResult.Failure(TransportError.Server4xx(statusCode = 409)),
                     )
 
@@ -306,7 +306,7 @@ class AdminBackupViewModelTest :
 
         test("showDeleteConfirmation then dismiss toggles deleteConfirmBackup") {
             runTest(testDispatcher) {
-                val repo = FakeBackupRepository(listResult = AppResult.Success(listOf(summary())))
+                val repo = FakeBackupRepository(listResult = AppResult.Success([summary()]))
 
                 val viewModel = AdminBackupViewModel(repo, errorBus = ErrorBus())
                 advanceUntilIdle()
@@ -330,7 +330,7 @@ class AdminBackupViewModelTest :
             runTest(testDispatcher) {
                 val repo =
                     FakeBackupRepository(
-                        listResult = AppResult.Success(listOf(summary(sizeBytes = 2L * 1024 * 1024 * 1024))),
+                        listResult = AppResult.Success([summary(sizeBytes = 2L * 1024 * 1024 * 1024)]),
                     )
 
                 val viewModel = AdminBackupViewModel(repo, errorBus = ErrorBus())
@@ -348,7 +348,7 @@ class AdminBackupViewModelTest :
             runTest(testDispatcher) {
                 val repo =
                     FakeBackupRepository(
-                        listResult = AppResult.Success(listOf(summary(id = "bk-1"))),
+                        listResult = AppResult.Success([summary(id = "bk-1")]),
                         downloadResult = AppResult.Success(Unit),
                     )
                 val viewModel = AdminBackupViewModel(repo, errorBus = ErrorBus())
@@ -367,7 +367,7 @@ class AdminBackupViewModelTest :
                 val errorBus = ErrorBus()
                 val repo =
                     FakeBackupRepository(
-                        listResult = AppResult.Success(listOf(summary(id = "bk-1"))),
+                        listResult = AppResult.Success([summary(id = "bk-1")]),
                         downloadResult = AppResult.Failure(TransportError.NetworkUnavailable()),
                     )
                 val viewModel = AdminBackupViewModel(repo, errorBus = errorBus)
@@ -386,7 +386,7 @@ class AdminBackupViewModelTest :
                 runTest(testDispatcher) {
                     val repo =
                         FakeBackupRepository(
-                            listResult = AppResult.Success(listOf(summary(id = "bk-1"))),
+                            listResult = AppResult.Success([summary(id = "bk-1")]),
                             downloadResult = AppResult.Failure(TransportError.NetworkUnavailable()),
                         )
                     val viewModel = AdminBackupViewModel(repo, errorBus = ErrorBus())
@@ -407,7 +407,7 @@ class AdminBackupViewModelTest :
                 runTest(testDispatcher) {
                     val repo =
                         FakeBackupRepository(
-                            listResult = AppResult.Success(listOf(summary(id = "bk-1"))),
+                            listResult = AppResult.Success([summary(id = "bk-1")]),
                             downloadBlock = { awaitCancellation() },
                         )
                     val viewModel = AdminBackupViewModel(repo, errorBus = ErrorBus())
@@ -433,7 +433,7 @@ class AdminBackupViewModelTest :
                 runTest(testDispatcher) {
                     val repo =
                         FakeBackupRepository(
-                            listResult = AppResult.Success(listOf(summary(id = "bk-1"))),
+                            listResult = AppResult.Success([summary(id = "bk-1")]),
                             downloadResult = AppResult.Success(Unit),
                         )
                     val viewModel = AdminBackupViewModel(repo, errorBus = ErrorBus())

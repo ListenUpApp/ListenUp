@@ -30,7 +30,7 @@ class BookRatingAccessTest :
                 makeBookAccessible(sql, driver, bookId = "open", viewerId = "viewer")
                 val repo = BookRatingRepository(db = sql, bus = ChangeBus(), registry = SyncRegistry(), driver = driver)
                 runTest {
-                    for (book in listOf("open", "hidden")) {
+                    for (book in ["open", "hidden"]) {
                         repo.upsert(
                             BookRatingSyncPayload(
                                 id = "r-$book",
@@ -49,7 +49,7 @@ class BookRatingAccessTest :
 
                     repo.pullSince(userId = "viewer", cursor = 0L, limit = 10, extraWhere = filter).items.map {
                         it.bookId
-                    } shouldBe listOf("open")
+                    } shouldBe ["open"]
 
                     // The digest a member reconciles against must count only their visible rating —
                     // otherwise they reconcile forever against a row the server will never send them.
@@ -62,10 +62,10 @@ class BookRatingAccessTest :
                         .pullByIds(
                             userId = "viewer",
                             matchColumn = "book_id",
-                            matchValues = listOf("open", "hidden"),
+                            matchValues = ["open", "hidden"],
                             extraWhere = filter,
                         ).items
-                        .map { it.bookId } shouldBe listOf("open")
+                        .map { it.bookId } shouldBe ["open"]
                 }
             }
         }

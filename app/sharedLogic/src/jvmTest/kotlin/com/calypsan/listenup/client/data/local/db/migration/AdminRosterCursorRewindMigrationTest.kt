@@ -27,7 +27,7 @@ class AdminRosterCursorRewindMigrationTest :
                 v23.execSQL("INSERT INTO sync_cursor (domainName, revision) VALUES ('books', 700)")
                 v23.close()
 
-                val v24 = helper.runMigrationsAndValidate(version = 24, migrations = listOf(MIGRATION_23_24))
+                val v24 = helper.runMigrationsAndValidate(version = 24, migrations = [MIGRATION_23_24])
 
                 v24.withStatement("SELECT id, canCurateStoryWorld, revision FROM admin_user_roster") { statement ->
                     statement.step() shouldBe true

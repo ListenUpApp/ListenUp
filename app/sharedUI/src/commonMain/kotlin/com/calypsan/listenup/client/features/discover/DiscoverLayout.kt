@@ -46,7 +46,7 @@ internal object DiscoverItemKey {
      * Item order. Every section item is always emitted, even when its section draws nothing, so an
      * index here is stable; on wide layouts the community (side by side or stacked) takes [LEADERBOARD]'s slot.
      */
-    val ORDER = listOf(HEADER, LISTENING, PICKS, LEADERBOARD, ACTIVITY, SHELVES, RECENT)
+    val ORDER = [HEADER, LISTENING, PICKS, LEADERBOARD, ACTIVITY, SHELVES, RECENT]
 }
 
 /**

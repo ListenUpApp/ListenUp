@@ -84,11 +84,11 @@ class LeaderboardListTest {
     @Test
     fun `tied people share the number and both wear gold`() {
         show(
-            listOf(
+            [
                 entry(rank = 1, userId = "a", name = "Ana", seconds = 7_200),
                 entry(rank = 1, userId = "b", name = "Ben", seconds = 7_200),
                 entry(rank = 3, userId = "c", name = "Cy", seconds = 3_600),
-            ),
+            ],
         )
         composeRule.onAllNodesWithContentDescription("Rank 1", useUnmergedTree = true).assertCountEquals(2)
         composeRule.onAllNodesWithTag("rank-tier-gold", useUnmergedTree = true).assertCountEquals(2)

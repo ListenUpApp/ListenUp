@@ -25,12 +25,12 @@ class NotificationClientModuleVerifyTest :
         test("notificationClientModule wires up against its declared external dependencies") {
             notificationClientModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         NotificationDao::class,
                         OfflineEditor::class,
                         ApiClientFactory::class,
                         ServerConfig::class,
-                    ) + RPC_CHANNEL_INLINE_ARGUMENTS,
+                    ] + RPC_CHANNEL_INLINE_ARGUMENTS,
             )
         }
     })

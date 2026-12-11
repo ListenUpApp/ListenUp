@@ -93,11 +93,11 @@ class UserProfileRestrictedTest {
                 currentStreak = 0,
                 longestStreak = 0,
                 recentBooks =
-                    listOf(
+                    [
                         ProfileRecentBook(bookId = "restricted", title = "Dune", coverHash = null),
                         ProfileRecentBook(bookId = "open", title = "Emma", coverHash = null),
-                    ),
-                publicShelves = emptyList(),
+                    ],
+                publicShelves = [],
             )
     }
 }

@@ -243,7 +243,7 @@ private fun Hints() {
         id(HINT_ID)
     }) {
         Span { Text("Arrow keys move") }
-        listOf("←", "↑", "→", "↓").forEach { Kbd(it) }
+        ["←", "↑", "→", "↓"].forEach { Kbd(it) }
         Span { Text("· zoom") }
         Kbd("+")
         Kbd("−")

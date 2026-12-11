@@ -92,7 +92,7 @@ class SeriesServiceImplTest :
             }
         }
 
-        for (refused in listOf("decoy.txt", "contributors/$MANAGED_HEX.jpg", "series/$MANAGED_HEX.txt")) {
+        for (refused in ["decoy.txt", "contributors/$MANAGED_HEX.jpg", "series/$MANAGED_HEX.txt"]) {
             test("updateSeries refuses the cover path '$refused' with a ValidationError naming coverPath") {
                 withSqlDatabase {
                     sql.seedTestLibraryAndFolder()
@@ -245,7 +245,7 @@ class SeriesServiceImplTest :
                     // b1 was re-upserted: revision bumped, target series stripped, other series preserved.
                     val updatedB1 = bookRepo.findById(BookId("b1"))!!
                     updatedB1.revision shouldNotBe initialB1.revision
-                    updatedB1.series.map { it.id } shouldBe listOf(otherSeriesId.value)
+                    updatedB1.series.map { it.id } shouldBe [otherSeriesId.value]
 
                     // b2 was re-upserted: revision bumped, series list empty.
                     val updatedB2 = bookRepo.findById(BookId("b2"))!!
@@ -364,17 +364,17 @@ private fun bookFixtureWithSeries(
         rootRelPath = rootRelPath,
         inode = null,
         scannedAt = 1_730_000_000_000L,
-        contributors = emptyList(),
+        contributors = [],
         series =
-            listOf(
+            [
                 BookSeriesPayload(
                     id = seriesId.value,
                     name = "The Stormlight Archive",
                     sequence = sequence,
                 ),
-            ),
+            ],
         audioFiles =
-            listOf(
+            [
                 BookAudioFilePayload(
                     id = "af1",
                     index = 0,
@@ -384,11 +384,11 @@ private fun bookFixtureWithSeries(
                     duration = 3_600_000L,
                     size = 500_000_000L,
                 ),
-            ),
+            ],
         chapters =
-            listOf(
+            [
                 BookChapterPayload(id = "ch1", title = "Prologue", duration = 1_000_000L, startTime = 0L),
-            ),
+            ],
         revision = 0L,
         updatedAt = 0L,
         createdAt = 0L,
@@ -403,7 +403,7 @@ private fun bookFixtureWithTwoSeries(
 ): BookSyncPayload =
     bookFixtureWithSeries(id, title, firstSeriesId, 1.0).copy(
         series =
-            listOf(
+            [
                 BookSeriesPayload(
                     id = firstSeriesId.value,
                     name = "The Stormlight Archive",
@@ -414,7 +414,7 @@ private fun bookFixtureWithTwoSeries(
                     name = "Mistborn",
                     sequence = 1.0,
                 ),
-            ),
+            ],
     )
 
 private const val MANAGED_HEX = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"

@@ -184,10 +184,10 @@ private fun locatorFixture(
         rootRelPath = rootRelPath,
         inode = null,
         scannedAt = 1_730_000_000_000L,
-        contributors = emptyList(),
-        series = emptyList(),
+        contributors = [],
+        series = [],
         audioFiles =
-            listOf(
+            [
                 BookAudioFilePayload(
                     id = "af-$bookId",
                     index = 0,
@@ -197,10 +197,10 @@ private fun locatorFixture(
                     duration = 3_600_000L,
                     size = 500_000_000L,
                 ),
-            ),
-        chapters = emptyList(),
+            ],
+        chapters = [],
         documents =
-            listOf(
+            [
                 BookDocumentPayload(
                     id = docId,
                     index = 0,
@@ -209,7 +209,7 @@ private fun locatorFixture(
                     size = size,
                     hash = hash,
                 ),
-            ),
+            ],
         revision = 0L,
         updatedAt = 0L,
         createdAt = 0L,

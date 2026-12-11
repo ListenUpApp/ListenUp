@@ -45,9 +45,9 @@ class OpfParserTest :
 
                 md.shouldNotBeNull()
                 md.contributors.filter { it.role == "author" }.map { it.name } shouldBe
-                    listOf("Brandon Sanderson", "Peter Ahlstrom")
+                    ["Brandon Sanderson", "Peter Ahlstrom"]
                 md.contributors.filter { it.role == "narrator" }.map { it.name } shouldBe
-                    listOf("Michael Kramer", "Kate Reading")
+                    ["Michael Kramer", "Kate Reading"]
             }
         }
 
@@ -83,7 +83,7 @@ class OpfParserTest :
                 md.publishYear.shouldBeNull()
                 md.publisher.shouldBeNull()
                 md.language.shouldBeNull()
-                md.contributors shouldBe emptyList()
+                md.contributors shouldBe []
             }
         }
 
@@ -127,13 +127,13 @@ class OpfParserTest :
                 val md = parser.parse(fixture("sample.opf"))
 
                 md.shouldNotBeNull()
-                md.genres shouldBe listOf("Fantasy", "Epic")
+                md.genres shouldBe ["Fantasy", "Epic"]
             }
         }
 
         test("absent dc:subject yields empty genres") {
             runTest {
-                parser.parse(fixture("minimal.opf"))?.genres shouldBe emptyList()
+                parser.parse(fixture("minimal.opf"))?.genres shouldBe []
             }
         }
 
@@ -188,21 +188,21 @@ class OpfParserTest :
                         seriesIndex = "2",
                     )
                 parser.parse(opfPath)?.series shouldBe
-                    listOf(SeriesEntry(name = "The Stormlight Archive", sequence = "2"))
+                    [SeriesEntry(name = "The Stormlight Archive", sequence = "2")]
             }
         }
 
         test("absent Calibre series yields empty series") {
             runTest {
                 val opfPath = inlineOpfNoSubtitle(title = "Mistborn")
-                parser.parse(opfPath)?.series shouldBe emptyList()
+                parser.parse(opfPath)?.series shouldBe []
             }
         }
 
         test("Calibre series present but series_index absent yields null sequence") {
             runTest {
                 val opfPath = inlineOpfWithSeriesOnly(seriesName = "The Wheel of Time")
-                parser.parse(opfPath)?.series shouldBe listOf(SeriesEntry(name = "The Wheel of Time", sequence = null))
+                parser.parse(opfPath)?.series shouldBe [SeriesEntry(name = "The Wheel of Time", sequence = null)]
             }
         }
 

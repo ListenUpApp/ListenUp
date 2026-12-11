@@ -69,7 +69,7 @@ class BookDetailRemoveDownloadTest {
 
         composeRule.onNodeWithContentDescription(DELETE_DOWNLOAD).performClick()
 
-        composeRule.runOnIdle { taps.reported shouldBe listOf(REMOVE_DOWNLOAD) }
+        composeRule.runOnIdle { taps.reported shouldBe [REMOVE_DOWNLOAD] }
     }
 
     @Test
@@ -79,18 +79,18 @@ class BookDetailRemoveDownloadTest {
 
         composeRule.onNodeWithContentDescription(DELETE_DOWNLOAD).performClick()
 
-        composeRule.runOnIdle { taps.reported shouldBe listOf(REMOVE_DOWNLOAD) }
+        composeRule.runOnIdle { taps.reported shouldBe [REMOVE_DOWNLOAD] }
     }
 
     private fun setContent(content: @Composable () -> Unit) {
         val readers =
             mock<BookReadersRepository>(MockMode.autoUnit) {
-                every { observeReadersFor(any()) } returns flowOf(BookReaders(readers = emptyList()))
+                every { observeReadersFor(any()) } returns flowOf(BookReaders(readers = []))
             }
         val ratings =
             mock<BookRatingRepository>(MockMode.autoUnit) {
-                every { observeForBook(any()) } returns flowOf(emptyList())
-                every { observeExternalForBook(any()) } returns flowOf(emptyList())
+                every { observeForBook(any()) } returns flowOf([])
+                every { observeExternalForBook(any()) } returns flowOf([])
                 every { observeCombinedScore(any()) } returns flowOf(null)
                 every { observeExternalCheck(any()) } returns flowOf()
             }
@@ -133,8 +133,8 @@ class BookDetailRemoveDownloadTest {
                             libraryId = LibraryId("lib"),
                             folderId = FolderId("folder"),
                             title = "The Way of Kings",
-                            authors = emptyList(),
-                            narrators = emptyList(),
+                            authors = [],
+                            narrators = [],
                             duration = 1_200_000L,
                             // A local path keeps the cover on its synchronous path, clear of global Koin.
                             coverPath = "/tmp/cover-$BOOK_ID.webp",

@@ -106,7 +106,7 @@ class ExpiredSessionCleanupTaskTest :
                     sql.pushTokensQueries
                         .selectLiveForUser(user_id = "u-2", now = now.toEpochMilliseconds())
                         .executeAsList()
-                        .map { it.token } shouldBe listOf("token-fresh")
+                        .map { it.token } shouldBe ["token-fresh"]
                 }
             }
         }

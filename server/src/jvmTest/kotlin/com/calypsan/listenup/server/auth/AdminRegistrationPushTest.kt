@@ -67,7 +67,7 @@ class AdminRegistrationPushTest :
                             .shouldBeInstanceOf<RegisterResult.PendingApproval>()
 
                     notifier.sent.map { it.first } shouldContainExactlyInAnyOrder
-                        listOf(root.user.id.value, "second-admin")
+                        [root.user.id.value, "second-admin"]
 
                     // IDs only — the payload names nobody. A push naming everyone who asks to join
                     // a private server would leak exactly what self-hosting exists to protect.
@@ -78,7 +78,7 @@ class AdminRegistrationPushTest :
 
                     // The durable half: each admin also gets a registration_approval inbox row
                     // (the push is only the wake-up accelerant), and nobody else does.
-                    listOf(root.user.id.value, "second-admin").forEach { adminId ->
+                    [root.user.id.value, "second-admin"].forEach { adminId ->
                         val ids =
                             sql.notificationsQueries
                                 .selectLiveIdsForUserOldestFirst(adminId, 10)
@@ -167,7 +167,7 @@ class AdminRegistrationPushTest :
                             .shouldSucceed()
                             .shouldBeInstanceOf<RegisterResult.PendingApproval>()
 
-                    notifier.sent.map { it.first } shouldContainExactlyInAnyOrder listOf(root.user.id.value)
+                    notifier.sent.map { it.first } shouldContainExactlyInAnyOrder [root.user.id.value]
                     notifier.sent.forEach { [_, payload] ->
                         payload.shouldBeInstanceOf<PushPayload.RegistrationApproval>().userId shouldBe
                             pending.userId.value

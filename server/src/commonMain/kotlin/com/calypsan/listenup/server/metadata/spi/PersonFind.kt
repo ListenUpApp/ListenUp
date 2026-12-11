@@ -60,9 +60,9 @@ data class FoundPerson(
     val name: String,
     val roles: Set<ContributorRole>,
     val photoUrl: String? = null,
-    val knownWorks: List<String> = emptyList(),
+    val knownWorks: List<String> = [],
     val worksCount: Int? = null,
-    val creditedBookIds: Set<String> = emptySet(),
+    val creditedBookIds: Set<String> = [],
     val viaLink: Boolean = false,
     val foundByName: Boolean = false,
 )

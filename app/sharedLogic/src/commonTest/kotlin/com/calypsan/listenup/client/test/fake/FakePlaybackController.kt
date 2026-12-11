@@ -29,19 +29,19 @@ class FakePlaybackController(
     var stopCount: Int = 0
         private set
 
-    private val _seekCalls: MutableList<Long> = mutableListOf()
+    private val _seekCalls: MutableList<Long> = []
     val seekCalls: List<Long> get() = _seekCalls.toList()
 
-    private val _speedCalls: MutableList<Float> = mutableListOf()
+    private val _speedCalls: MutableList<Float> = []
     val speedCalls: List<Float> get() = _speedCalls.toList()
 
-    private val _volumeCalls: MutableList<Float> = mutableListOf()
+    private val _volumeCalls: MutableList<Float> = []
     val volumeCalls: List<Float> get() = _volumeCalls.toList()
 
-    private val _setMediaQueueCalls: MutableList<Pair<List<PlaybackMediaItem>, Long>> = mutableListOf()
+    private val _setMediaQueueCalls: MutableList<Pair<List<PlaybackMediaItem>, Long>> = []
     val setMediaQueueCalls: List<Pair<List<PlaybackMediaItem>, Long>> get() = _setMediaQueueCalls.toList()
 
-    private val _startPlaybackCalls: MutableList<PlaybackManager.PrepareResult> = mutableListOf()
+    private val _startPlaybackCalls: MutableList<PlaybackManager.PrepareResult> = []
     val startPlaybackCalls: List<PlaybackManager.PrepareResult> get() = _startPlaybackCalls.toList()
 
     override fun acquire() {

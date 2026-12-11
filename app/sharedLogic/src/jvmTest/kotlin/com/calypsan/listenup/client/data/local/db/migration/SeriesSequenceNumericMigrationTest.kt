@@ -70,7 +70,7 @@ class SeriesSequenceNumericMigrationTest :
                 insertV5Row(v5, "text", "Prequel")
                 v5.close()
 
-                val v6 = helper.runMigrationsAndValidate(version = 6, migrations = listOf(MIGRATION_5_6))
+                val v6 = helper.runMigrationsAndValidate(version = 6, migrations = [MIGRATION_5_6])
 
                 fun sequenceOf(bookId: String): Double? =
                     v6.withStatement("SELECT sequence FROM book_series WHERE bookId = '$bookId'") { statement ->
@@ -112,7 +112,7 @@ class SeriesSequenceNumericMigrationTest :
                 repeat(BOOK_COUNT) { index -> insertV5Row(v5, "book$index", "${index + 1}") }
                 v5.close()
 
-                val v6 = helper.runMigrationsAndValidate(version = 6, migrations = listOf(MIGRATION_5_6))
+                val v6 = helper.runMigrationsAndValidate(version = 6, migrations = [MIGRATION_5_6])
 
                 // The table is DROPped and recreated, so "did every row come across" is a real
                 // question, not a formality — a wrong column list in the INSERT…SELECT loses rows

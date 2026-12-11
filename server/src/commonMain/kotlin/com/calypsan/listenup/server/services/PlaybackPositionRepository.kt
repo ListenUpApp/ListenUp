@@ -158,7 +158,7 @@ class PlaybackPositionRepository(
             ?.toSyncPayload()
 
     override fun readPayloads(idStrs: List<String>): List<PlaybackPositionSyncPayload> {
-        if (idStrs.isEmpty()) return emptyList()
+        if (idStrs.isEmpty()) return []
         val byId =
             idStrs
                 .chunked(SQLITE_IN_CHUNK)
@@ -483,7 +483,7 @@ class PlaybackPositionRepository(
         userId: UserId,
         bookIds: List<BookId>,
     ): List<PlaybackPositionSyncPayload> {
-        if (bookIds.isEmpty()) return emptyList()
+        if (bookIds.isEmpty()) return []
         return suspendTransaction(db) {
             bookIds
                 .asSequence()

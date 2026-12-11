@@ -18,11 +18,11 @@ import kotlinx.coroutines.flow.emptyFlow
 @Suppress("LongParameterList")
 internal fun testSeriesEditPage(
     state: SeriesEditUiState,
-    mergeCandidates: List<SeriesCandidate> = emptyList(),
-    mergeHistory: MergeHistoryState = MergeHistoryState.Ready(emptyList()),
+    mergeCandidates: List<SeriesCandidate> = [],
+    mergeHistory: MergeHistoryState = MergeHistoryState.Ready([]),
     onEvent: (SeriesEditUiEvent) -> Unit = {},
     onMergeQuery: (String) -> Unit = {},
-    parentPickerRows: List<ParentPickerRow> = emptyList(),
+    parentPickerRows: List<ParentPickerRow> = [],
     addSubSeries: AddSubSeriesUiState = AddSubSeriesUiState.Closed(),
     onAddSubSeriesEvent: (AddSubSeriesEvent) -> Unit = {},
 ) {
@@ -41,12 +41,12 @@ internal fun testSeriesEditPage(
 /** A session over a state that never changes — the shape specs pass in place of the graph. */
 fun fixedSeriesEdit(
     state: SeriesEditUiState,
-    mergeCandidates: List<SeriesCandidate> = emptyList(),
-    mergeHistory: MergeHistoryState = MergeHistoryState.Ready(emptyList()),
+    mergeCandidates: List<SeriesCandidate> = [],
+    mergeHistory: MergeHistoryState = MergeHistoryState.Ready([]),
     navActions: Flow<SeriesEditNavAction> = emptyFlow(),
     onEvent: (SeriesEditUiEvent) -> Unit = {},
     onMergeQuery: (String) -> Unit = {},
-    parentPickerRows: List<ParentPickerRow> = emptyList(),
+    parentPickerRows: List<ParentPickerRow> = [],
     addSubSeries: AddSubSeriesUiState = AddSubSeriesUiState.Closed(),
     onAddSubSeriesEvent: (AddSubSeriesEvent) -> Unit = {},
 ): OpenSeriesEdit =

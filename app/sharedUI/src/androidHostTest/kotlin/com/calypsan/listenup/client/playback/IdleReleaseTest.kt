@@ -24,6 +24,6 @@ class IdleReleaseTest :
                 announceRelease = { events += "announce" },
             )
 
-            events shouldBe listOf("save", "stop", "clearMediaItems", "announce")
+            events shouldBe ["save", "stop", "clearMediaItems", "announce"]
         }
     })
