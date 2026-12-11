@@ -105,7 +105,7 @@ fun Typography.readingFromContent(layoutDirection: LayoutDirection): Typography 
 
 /**
  * Lays [content] out in [direction], with the theme's typography re-aligned to it, so a text style's side
- * ([readingFromContent]) and [TextAlign.Companion.LayoutStart] agree inside, as they do at the root. The only way this
+ * ([readingFromContent]) and [TextAlign.LayoutStart] agree inside, as they do at the root. The only way this
  * app gives a subtree its own layout direction.
  *
  * The limit: a style read from the theme outside and handed in (a `style` parameter) still carries the outer side; a
@@ -178,11 +178,11 @@ internal fun Typography.allStyles(): List<TextStyle> =
  * which follows the text's own direction once text reads from its content ([readingFromContent]), and would send
  * English text to the left of an Arabic layout.
  */
-val TextAlign.Companion.LayoutStart: TextAlign
+companion val TextAlign.LayoutStart: TextAlign
     @Composable @ReadOnlyComposable
     get() = if (LocalLayoutDirection.current == LayoutDirection.Rtl) TextAlign.Right else TextAlign.Left
 
 /** The layout's end edge as a side: right, or left in a right-to-left layout. Use it instead of `End`. */
-val TextAlign.Companion.LayoutEnd: TextAlign
+companion val TextAlign.LayoutEnd: TextAlign
     @Composable @ReadOnlyComposable
     get() = if (LocalLayoutDirection.current == LayoutDirection.Rtl) TextAlign.Left else TextAlign.Right
