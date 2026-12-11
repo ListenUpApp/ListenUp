@@ -27,7 +27,7 @@ class StarTargetTest :
                                 listeners = null,
                                 mine = null,
                                 external = null,
-                                breakdown = emptyList(),
+                                breakdown = [],
                                 canRefresh = false,
                                 isRefreshingExternal = false,
                                 isCheckingExternal = false,

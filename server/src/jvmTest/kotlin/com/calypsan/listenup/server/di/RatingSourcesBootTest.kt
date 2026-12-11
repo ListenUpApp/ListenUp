@@ -25,7 +25,7 @@ class RatingSourcesBootTest :
                     koinGet<MetadataProviderRegistry>()
                         .capable<RatingSource>()
                         .map { it.ratingSource } shouldContainExactlyInAnyOrder
-                        listOf(ExternalRatingSource.AUDIBLE, ExternalRatingSource.HARDCOVER)
+                        [ExternalRatingSource.AUDIBLE, ExternalRatingSource.HARDCOVER]
                 }
                 startApplication()
             }

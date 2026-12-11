@@ -68,13 +68,13 @@ class KoinModuleVerifyTest :
         test("verifyVoiceModule") {
             voiceModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         SearchRepository::class,
                         HomeRepository::class,
                         SeriesRepository::class,
                         BookRepository::class,
                         InboxRepository::class,
-                    ),
+                    ],
             )
         }
 
@@ -84,7 +84,7 @@ class KoinModuleVerifyTest :
         // `extraTypes` enumerates cross-module dependencies that other Koin modules satisfy.
         test("verifyPlaybackPresentationModule") {
             playbackPresentationModule.verify(
-                extraTypes = listOf(PlaybackController::class),
+                extraTypes = [PlaybackController::class],
             )
         }
 
@@ -94,7 +94,7 @@ class KoinModuleVerifyTest :
         test("verifyPlayerModule") {
             playerModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         PlayerEngine::class,
                         LoadedBookStore::class,
                         BookRepository::class,
@@ -114,7 +114,7 @@ class KoinModuleVerifyTest :
                         UserRepository::class,
                         ErrorBus::class,
                         Boolean::class,
-                    ),
+                    ],
             )
         }
 
@@ -124,7 +124,7 @@ class KoinModuleVerifyTest :
         test("verifyAndroidPlaybackModule") {
             androidPlaybackModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         ProgressTracker::class,
                         ListeningEventRecorder::class,
                         CoroutineScope::class,
@@ -149,7 +149,7 @@ class KoinModuleVerifyTest :
                         // The shared player's engine wraps the controller (sharedUI) and the Cast route (sharedUI).
                         PlaybackController::class,
                         com.calypsan.listenup.client.playback.OutputRoute::class,
-                    ),
+                    ],
             )
         }
 
@@ -163,7 +163,7 @@ class KoinModuleVerifyTest :
         test("verifyAndroidDownloadModule") {
             androidDownloadModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         android.content.Context::class,
                         WorkManager::class,
                         DownloadDao::class,
@@ -182,7 +182,7 @@ class KoinModuleVerifyTest :
                         NetworkMonitor::class,
                         Lazy::class,
                         Function0::class,
-                    ),
+                    ],
             )
         }
 
@@ -191,7 +191,7 @@ class KoinModuleVerifyTest :
         // Context (provided by androidContext() at startup).
         test("verifyPlatformDiscoveryModule") {
             platformDiscoveryModule.verify(
-                extraTypes = listOf(android.content.Context::class),
+                extraTypes = [android.content.Context::class],
             )
         }
 
@@ -201,10 +201,10 @@ class KoinModuleVerifyTest :
         test("verifyPlatformDeviceModule") {
             platformDeviceModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         android.content.Context::class,
                         DeviceType::class,
-                    ),
+                    ],
             )
         }
     })

@@ -19,7 +19,7 @@ class ResetCodeGeneratorTest :
 
         test("the alphabet excludes characters confused when read aloud") {
             val codes = List(200) { generator.generate() }.joinToString("")
-            listOf('I', 'L', 'O', 'U').forEach { codes.contains(it) shouldBe false }
+            ['I', 'L', 'O', 'U'].forEach { codes.contains(it) shouldBe false }
         }
 
         test("codes are not repeated across a large sample") {

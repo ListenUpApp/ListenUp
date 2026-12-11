@@ -39,7 +39,7 @@ class ImportStore(
     suspend fun listImports(): List<ImportSummary> =
         onIo {
             val root = paths.importsDir
-            if (!SystemFileSystem.exists(root)) return@onIo emptyList()
+            if (!SystemFileSystem.exists(root)) return@onIo []
             SystemFileSystem
                 .list(root)
                 .filter { entry ->
@@ -156,7 +156,7 @@ class ImportStore(
     suspend fun listInterruptedApplies(): List<ImportId> =
         onIo {
             val root = paths.importsDir
-            if (!SystemFileSystem.exists(root)) return@onIo emptyList()
+            if (!SystemFileSystem.exists(root)) return@onIo []
             SystemFileSystem
                 .list(root)
                 .filter { entry ->

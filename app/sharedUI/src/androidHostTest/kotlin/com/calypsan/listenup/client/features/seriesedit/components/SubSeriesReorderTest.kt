@@ -5,11 +5,11 @@ import io.kotest.matchers.shouldBe
 
 /** Three 50-tall rows with a 10 gap between them. */
 private val rows =
-    listOf(
+    [
         RowSpan("a", top = 0f, bottom = 50f),
         RowSpan("b", top = 60f, bottom = 110f),
         RowSpan("c", top = 120f, bottom = 170f),
-    )
+    ]
 
 /** Where a dragged sub-series row lands as its centre moves down the list. */
 class SubSeriesReorderTest :
@@ -31,7 +31,7 @@ class SubSeriesReorderTest :
         }
 
         test("an empty list has no slots") {
-            slotUnder(emptyList(), 10f) shouldBe null
+            slotUnder([], 10f) shouldBe null
         }
     })
 
@@ -42,23 +42,23 @@ class SubSeriesDragTest :
         fun dragOver(): SubSeriesDrag =
             SubSeriesDrag().apply {
                 rows.forEach { spans[it.id] = it }
-                start("a", listOf("a", "b", "c"))
+                start("a", ["a", "b", "c"])
             }
 
         test("dragging past the next row's middle swaps it once, and holding still does not swap back") {
             val drag = dragOver()
 
             drag.dragBy(70f) shouldBe true
-            drag.order shouldBe listOf("b", "a", "c")
+            drag.order shouldBe ["b", "a", "c"]
             drag.dragBy(0f) shouldBe false
-            drag.order shouldBe listOf("b", "a", "c")
+            drag.order shouldBe ["b", "a", "c"]
         }
 
         test("a short nudge stays in place") {
             val drag = dragOver()
 
             drag.dragBy(10f) shouldBe false
-            drag.order shouldBe listOf("a", "b", "c")
+            drag.order shouldBe ["a", "b", "c"]
         }
 
         test("dropping hands back the lifted row and the order it landed in") {
@@ -66,7 +66,7 @@ class SubSeriesDragTest :
             drag.dragBy(70f)
             drag.dragBy(60f)
 
-            drag.end() shouldBe ("a" to listOf("b", "c", "a"))
+            drag.end() shouldBe ("a" to ["b", "c", "a"])
             drag.draggingId shouldBe null
         }
     })

@@ -97,8 +97,8 @@ class SearchRepositoryTest :
         fun repository(
             seriesDao: SeriesDao =
                 mock<SeriesDao> {
-                    everySuspend { getAll() } returns emptyList()
-                    everySuspend { getVisibleMemberships() } returns emptyList()
+                    everySuspend { getAll() } returns []
+                    everySuspend { getVisibleMemberships() } returns []
                 },
             configure: SearchDao.() -> Unit,
         ): SearchRepositoryImpl {
@@ -119,12 +119,12 @@ class SearchRepositoryTest :
             runTest {
                 val repo =
                     repository {
-                        everySuspend { searchUnheldBooks(any(), 10) } returns listOf(bookResult(id = "visible"))
+                        everySuspend { searchUnheldBooks(any(), 10) } returns [bookResult(id = "visible")]
                         everySuspend { searchBooks(any(), any()) } returns
-                            listOf(bookResult(id = "held", isHeld = true), bookResult(id = "visible"))
+                            [bookResult(id = "held", isHeld = true), bookResult(id = "visible")]
                     }
 
-                repo.searchPlayableBooks("mist", limit = 10).map { it.id } shouldBe listOf("visible")
+                repo.searchPlayableBooks("mist", limit = 10).map { it.id } shouldBe ["visible"]
             }
         }
 
@@ -138,16 +138,16 @@ class SearchRepositoryTest :
             runTest {
                 val repo =
                     repository {
-                        everySuspend { searchBooks(any(), any()) } returns listOf(bookResult(title = "Mistborn"))
-                        everySuspend { searchContributors(any(), any()) } returns listOf(contributor(name = "Sanderson"))
-                        everySuspend { searchSeries(any(), any()) } returns listOf(series(name = "Stormlight"))
-                        everySuspend { searchTags(any(), any()) } returns emptyList()
+                        everySuspend { searchBooks(any(), any()) } returns [bookResult(title = "Mistborn")]
+                        everySuspend { searchContributors(any(), any()) } returns [contributor(name = "Sanderson")]
+                        everySuspend { searchSeries(any(), any()) } returns [series(name = "Stormlight")]
+                        everySuspend { searchTags(any(), any()) } returns []
                     }
 
                 val result = repo.search("brandon")
 
                 result.hits.map { it.type } shouldContainExactlyInAnyOrder
-                    listOf(SearchHitType.BOOK, SearchHitType.CONTRIBUTOR, SearchHitType.SERIES)
+                    [SearchHitType.BOOK, SearchHitType.CONTRIBUTOR, SearchHitType.SERIES]
                 result.hits.first { it.type == SearchHitType.BOOK }.name shouldBe "Mistborn"
             }
         }
@@ -157,18 +157,18 @@ class SearchRepositoryTest :
                 val frame = ImageFrame(focusX = 0.5, focusY = 0.25, zoom = 2.2)
                 val repo =
                     repository {
-                        everySuspend { searchBooks(any(), any()) } returns emptyList()
+                        everySuspend { searchBooks(any(), any()) } returns []
                         everySuspend { searchContributors(any(), any()) } returns
-                            listOf(
+                            [
                                 contributor(
                                     id = "framed",
                                     imagePath = "contributors/abc.jpg",
                                     imageFrame = ImageFraming("abc", frame),
                                 ),
                                 contributor(id = "plain"),
-                            )
-                        everySuspend { searchSeries(any(), any()) } returns emptyList()
-                        everySuspend { searchTags(any(), any()) } returns emptyList()
+                            ]
+                        everySuspend { searchSeries(any(), any()) } returns []
+                        everySuspend { searchTags(any(), any()) } returns []
                     }
 
                 val hits = repo.search("le guin").hits.filter { it.type == SearchHitType.CONTRIBUTOR }
@@ -188,26 +188,26 @@ class SearchRepositoryTest :
                 val seriesDao =
                     mock<SeriesDao> {
                         everySuspend { getAll() } returns
-                            listOf(
+                            [
                                 series(id = "cosmere", name = "Cosmere"),
                                 series(id = "mistborn", name = "Mistborn", parentId = "cosmere"),
                                 era1,
-                            )
+                            ]
                         everySuspend { getVisibleMemberships() } returns
-                            listOf(
+                            [
                                 SeriesMembershipRow("era1", "b1"),
                                 SeriesMembershipRow("era1", "b2"),
                                 SeriesMembershipRow("mistborn", "b1"),
-                            )
+                            ]
                     }
                 val repo =
                     repository(seriesDao) {
-                        everySuspend { searchSeries(any(), any()) } returns listOf(era1)
+                        everySuspend { searchSeries(any(), any()) } returns [era1]
                     }
 
-                val hit = repo.search("era", types = listOf(SearchHitType.SERIES)).hits.single()
+                val hit = repo.search("era", types = [SearchHitType.SERIES]).hits.single()
 
-                hit.seriesPath shouldBe listOf("Cosmere", "Mistborn")
+                hit.seriesPath shouldBe ["Cosmere", "Mistborn"]
                 hit.bookCount shouldBe 2
             }
         }
@@ -217,13 +217,13 @@ class SearchRepositoryTest :
                 val repo =
                     repository {
                         everySuspend { searchBooks(any(), any()) } returns
-                            listOf(bookResult(title = "Mistborn", coverHash = "abc123"))
-                        everySuspend { searchContributors(any(), any()) } returns emptyList()
-                        everySuspend { searchSeries(any(), any()) } returns emptyList()
-                        everySuspend { searchTags(any(), any()) } returns emptyList()
+                            [bookResult(title = "Mistborn", coverHash = "abc123")]
+                        everySuspend { searchContributors(any(), any()) } returns []
+                        everySuspend { searchSeries(any(), any()) } returns []
+                        everySuspend { searchTags(any(), any()) } returns []
                     }
 
-                val result = repo.search("brandon", types = listOf(SearchHitType.BOOK))
+                val result = repo.search("brandon", types = [SearchHitType.BOOK])
 
                 result.hits.first { it.type == SearchHitType.BOOK }.coverHash shouldBe "abc123"
             }
@@ -234,13 +234,13 @@ class SearchRepositoryTest :
                 val repo =
                     repository {
                         everySuspend { searchBooks(any(), any()) } returns
-                            listOf(bookResult(id = "held", isHeld = true), bookResult(id = "visible"))
-                        everySuspend { searchContributors(any(), any()) } returns emptyList()
-                        everySuspend { searchSeries(any(), any()) } returns emptyList()
-                        everySuspend { searchTags(any(), any()) } returns emptyList()
+                            [bookResult(id = "held", isHeld = true), bookResult(id = "visible")]
+                        everySuspend { searchContributors(any(), any()) } returns []
+                        everySuspend { searchSeries(any(), any()) } returns []
+                        everySuspend { searchTags(any(), any()) } returns []
                     }
 
-                val hits = repo.search("mist", types = listOf(SearchHitType.BOOK)).hits
+                val hits = repo.search("mist", types = [SearchHitType.BOOK]).hits
 
                 hits.associate { it.id to it.isHeld } shouldBe mapOf("held" to true, "visible" to false)
             }
@@ -251,14 +251,14 @@ class SearchRepositoryTest :
                 val repo =
                     repository {
                         everySuspend { searchBooks(any(), any()) } throws RuntimeException("FTS boom")
-                        everySuspend { searchContributors(any(), any()) } returns listOf(contributor(name = "Survivor"))
-                        everySuspend { searchSeries(any(), any()) } returns emptyList()
-                        everySuspend { searchTags(any(), any()) } returns emptyList()
+                        everySuspend { searchContributors(any(), any()) } returns [contributor(name = "Survivor")]
+                        everySuspend { searchSeries(any(), any()) } returns []
+                        everySuspend { searchTags(any(), any()) } returns []
                     }
 
-                val result = repo.search("test", types = listOf(SearchHitType.BOOK, SearchHitType.CONTRIBUTOR))
+                val result = repo.search("test", types = [SearchHitType.BOOK, SearchHitType.CONTRIBUTOR])
 
-                result.hits.map { it.name } shouldBe listOf("Survivor")
+                result.hits.map { it.name } shouldBe ["Survivor"]
             }
         }
     })

@@ -69,7 +69,7 @@ class ResumeDataStoreTest :
             ResumeDataStore(directory).save("file-1", bytes("a"), urlExpiresAt = null)
 
             val excluded =
-                NSURL.fileURLWithPath(directory).resourceValuesForKeys(listOf(NSURLIsExcludedFromBackupKey), error = null)
+                NSURL.fileURLWithPath(directory).resourceValuesForKeys([NSURLIsExcludedFromBackupKey], error = null)
             excluded?.get(NSURLIsExcludedFromBackupKey) as? Boolean shouldBe true
             NSFileManager.defaultManager.removeItemAtPath(directory, error = null)
         }

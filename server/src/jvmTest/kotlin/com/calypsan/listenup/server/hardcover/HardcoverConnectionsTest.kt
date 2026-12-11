@@ -198,7 +198,7 @@ class HardcoverConnectionsTest :
 
                 val connected = settled().shouldBeInstanceOf<HardcoverConnection.Connected>()
                 connected.hardcoverUsername shouldBe "simon"
-                fake.seen.filter { it.endpoint == FakeHardcover.POLL }.map { it.atMs } shouldBe listOf(5_000L, 10_000L)
+                fake.seen.filter { it.endpoint == FakeHardcover.POLL }.map { it.atMs } shouldBe [5_000L, 10_000L]
                 val credentials = store.connectionFor(USER).shouldBeInstanceOf<StoredConnection.Healthy>().credentials
                 credentials.accessToken shouldBe "hc_at_1"
                 credentials.refreshToken shouldBe "hc_rt_1"
@@ -224,7 +224,7 @@ class HardcoverConnectionsTest :
                 linker.start(USER).shouldBeInstanceOf<AppResult.Success<*>>()
                 settled().shouldBeInstanceOf<HardcoverConnection.Connected>()
 
-                announced shouldBe listOf(USER)
+                announced shouldBe [USER]
             }
         }
 
@@ -263,7 +263,7 @@ class HardcoverConnectionsTest :
                 settled()
 
                 fake.seen.filter { it.endpoint == FakeHardcover.POLL }.map { it.atMs } shouldBe
-                    listOf(5_000L, 15_000L, 25_000L)
+                    [5_000L, 15_000L, 25_000L]
             }
         }
 
@@ -399,7 +399,7 @@ class HardcoverConnectionsTest :
                 linker.disconnect(USER)
 
                 fake.seen.filter { it.endpoint == FakeHardcover.REVOKE }.map { it.form["token"] } shouldBe
-                    listOf("hc_rt_1", "hc_at_1")
+                    ["hc_rt_1", "hc_at_1"]
                 store.connectionFor(USER).shouldBeNull()
                 state() shouldBe HardcoverConnection.NotConnected()
                 provider.accessToken(USER) shouldBe TokenLookup.NotConnected
@@ -461,7 +461,7 @@ class HardcoverConnectionsTest :
                 disconnecting.await()
 
                 fake.seen.filter { it.endpoint == FakeHardcover.REVOKE }.map { it.form["token"] } shouldBe
-                    listOf("hc_rt_2", "hc_at_2")
+                    ["hc_rt_2", "hc_at_2"]
                 store.connectionFor(USER).shouldBeNull()
                 state() shouldBe HardcoverConnection.NotConnected()
             }
@@ -487,7 +487,7 @@ class HardcoverConnectionsTest :
 
                 settled() shouldBe HardcoverConnection.NotConnected(HardcoverLinkFailure.UNREACHABLE)
                 fake.seen.filter { it.endpoint == FakeHardcover.REVOKE }.map { it.form["token"] } shouldBe
-                    listOf("hc_rt_1", "hc_at_1")
+                    ["hc_rt_1", "hc_at_1"]
                 store.connectionFor(USER).shouldBeNull()
             }
         }

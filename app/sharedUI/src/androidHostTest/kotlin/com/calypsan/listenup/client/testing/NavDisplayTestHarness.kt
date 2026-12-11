@@ -61,10 +61,10 @@ class NavDisplayTestHarness(
                 NavDisplay(
                     backStack = stack,
                     entryDecorators =
-                        listOf(
+                        [
                             rememberSaveableStateHolderNavEntryDecorator(),
                             rememberViewModelStoreNavEntryDecorator(),
-                        ),
+                        ],
                     entryProvider =
                         entryProvider(
                             fallback = { key -> NavEntry(key) { Box(Modifier) } },

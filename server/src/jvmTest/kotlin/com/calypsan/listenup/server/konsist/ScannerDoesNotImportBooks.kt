@@ -36,11 +36,11 @@ class ScannerDoesNotImportBooks :
 
         /** Import prefixes that identify a Books-domain type. */
         val booksDomainImportPrefixes =
-            listOf(
+            [
                 "com.calypsan.listenup.server.services.Book",
                 "com.calypsan.listenup.server.db.sqldelight.Book",
                 "com.calypsan.listenup.api.sync.Book",
-            )
+            ]
 
         test("scanner package reaches no Books-domain type or book table") {
             val scannerFiles =

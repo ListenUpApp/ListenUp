@@ -18,7 +18,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-private val MATCH = HardcoverMatchedBook(427_578L, "Project Hail Mary", listOf("Andy Weir"), 2021, chosenByYou = true)
+private val MATCH = HardcoverMatchedBook(427_578L, "Project Hail Mary", ["Andy Weir"], 2021, chosenByYou = true)
 
 /** Spec B5's Book Detail card, in each of its states. */
 @RunWith(RobolectricTestRunner::class)
@@ -128,7 +128,7 @@ class BookHardcoverSectionTest {
     fun `switching it back on syncs it again, with no dialog`() {
         render(BookHardcoverUiState.KeptOff())
         composeRule.onNodeWithText("Sync with Hardcover").performClick()
-        syncs shouldBe listOf(true)
+        syncs shouldBe [true]
         composeRule.onNodeWithText("Keep this book off Hardcover?").assertDoesNotExist()
     }
 
@@ -145,7 +145,7 @@ class BookHardcoverSectionTest {
     fun `with nothing visible to lose, switching off keeps it off at once`() {
         render(BookHardcoverUiState.Linked(MATCH, HardcoverBookSync.UP_TO_DATE))
         composeRule.onNodeWithText("Sync with Hardcover").performClick()
-        syncs shouldBe listOf(false)
+        syncs shouldBe [false]
         composeRule.onNodeWithText("Keep this book off Hardcover?").assertDoesNotExist()
     }
 
@@ -159,14 +159,14 @@ class BookHardcoverSectionTest {
             ),
         )
         composeRule.onNodeWithText("Sync with Hardcover").performClick()
-        syncs shouldBe emptyList()
+        syncs shouldBe []
         composeRule.onNodeWithText("Keep this book off Hardcover?").assertIsDisplayed()
         composeRule
             .onNodeWithText(
                 "Its Hardcover reads leave Readers here and it comes off your To Read shelf. Nothing on Hardcover changes.",
             ).assertIsDisplayed()
         composeRule.onNodeWithText("Keep off").performClick()
-        syncs shouldBe listOf(false)
+        syncs shouldBe [false]
     }
 
     @Test
@@ -177,7 +177,7 @@ class BookHardcoverSectionTest {
             .onNodeWithText("Its Hardcover reads leave Readers here. Nothing on Hardcover changes.")
             .assertIsDisplayed()
         composeRule.onNodeWithText("Cancel").performClick()
-        syncs shouldBe emptyList()
+        syncs shouldBe []
         composeRule.onNodeWithText("Keep this book off Hardcover?").assertDoesNotExist()
         composeRule.onNodeWithText("Sync with Hardcover").assertIsOn()
     }
@@ -193,7 +193,7 @@ class BookHardcoverSectionTest {
     fun `a book that needs a match offers the switch too`() {
         render(BookHardcoverUiState.NeedsMatch)
         composeRule.onNodeWithText("Sync with Hardcover").assertIsOn().performClick()
-        syncs shouldBe listOf(false)
+        syncs shouldBe [false]
     }
 
     // Decision 1: every book has the switch while Hardcover is connected.
@@ -201,7 +201,7 @@ class BookHardcoverSectionTest {
     fun `a book never matched shows the switch on, with no actions, and switching it off asks nothing`() {
         render(BookHardcoverUiState.Unmatched)
         composeRule.onNodeWithText("Sync with Hardcover").assertIsOn().performClick()
-        syncs shouldBe listOf(false)
+        syncs shouldBe [false]
         composeRule.onNodeWithText("Keep this book off Hardcover?").assertDoesNotExist()
         composeRule.onNodeWithText("Find on Hardcover").assertDoesNotExist()
         composeRule.onNodeWithText("Change match").assertDoesNotExist()

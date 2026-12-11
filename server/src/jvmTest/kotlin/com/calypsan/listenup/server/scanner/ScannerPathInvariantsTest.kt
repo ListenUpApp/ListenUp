@@ -43,7 +43,7 @@ class ScannerPathInvariantsTest :
 
                     val result = scanner.runFullScan()
 
-                    result.absoluteRootRelPaths(fixture) shouldBe emptyList()
+                    result.absoluteRootRelPaths(fixture) shouldBe []
                 }
             }
         }
@@ -58,7 +58,7 @@ class ScannerPathInvariantsTest :
                     // absolute path.
                     scanner.runIncremental(Path(fixture.root.toString()))
 
-                    scanner.lastResult().shouldNotBeNull().absoluteRootRelPaths(fixture) shouldBe emptyList()
+                    scanner.lastResult().shouldNotBeNull().absoluteRootRelPaths(fixture) shouldBe []
                 }
             }
         }
@@ -71,7 +71,7 @@ class ScannerPathInvariantsTest :
                     val subtree = Path(fixture.root.resolve("Sanderson/Stormlight/The Way of Kings").toString())
                     scanner.runIncremental(subtree)
 
-                    scanner.lastResult().shouldNotBeNull().absoluteRootRelPaths(fixture) shouldBe emptyList()
+                    scanner.lastResult().shouldNotBeNull().absoluteRootRelPaths(fixture) shouldBe []
                 }
             }
         }
@@ -88,7 +88,7 @@ class ScannerPathInvariantsTest :
                     val result = scanner.runFullScan()
 
                     withClue("an unchanged re-scan must produce no Added/Modified/Removed/Moved") {
-                        result.changes shouldBe emptyList()
+                        result.changes shouldBe []
                         eventBus.replayCache.count { it is ScanEvent.Change } shouldBe 0
                     }
                 }
@@ -197,9 +197,9 @@ private fun newScanner(
     val eventBus = MutableSharedFlow<ScanEvent>(replay = 64, extraBufferCapacity = 64)
     val scanner =
         Scanner(
-            library = testLibrary(folders = listOf(fixture.root.toString())),
+            library = testLibrary(folders = [fixture.root.toString()]),
             metadataReader = AbsMetadataReader(contractJson),
-            embeddedMetadataParser = EmbeddedMetadataParser(detector = AudioFormatDetector(), parsers = emptyList()),
+            embeddedMetadataParser = EmbeddedMetadataParser(detector = AudioFormatDetector(), parsers = []),
             eventBus = eventBus,
             scanResultBus = scanResultBus,
             correlationIdFactory = { "test-correlation-id" },

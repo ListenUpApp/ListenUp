@@ -27,7 +27,7 @@ class LibraryWriteBrokerImportTest :
             val library = tempLibraryDir()
             val staging = tempStagingDir()
             writeExternally(Path(staging, "book", "01.m4b"), "audio".encodeToByteArray())
-            val broker = testBroker(roots = listOf(library))
+            val broker = testBroker(roots = [library])
 
             val result =
                 runBlocking {
@@ -35,14 +35,14 @@ class LibraryWriteBrokerImportTest :
                         WriteManifest(
                             opId = "import-ok",
                             ops =
-                                listOf(
+                                [
                                     WriteOp.EnsureDir(Path(library, "Author", "Title")),
                                     WriteOp.ImportFile(
                                         from = Path(staging, "book", "01.m4b"),
                                         to = Path(library, "Author", "Title", "01.m4b"),
                                         fromRoot = staging,
                                     ),
-                                ),
+                                ],
                         ),
                     )
                 }
@@ -50,14 +50,14 @@ class LibraryWriteBrokerImportTest :
             result.shouldBeInstanceOf<AppResult.Success<Unit>>()
             bytesAt(Path(library, "Author", "Title", "01.m4b")).decodeToString() shouldBe "audio"
             SystemFileSystem.exists(Path(staging, "book", "01.m4b")) shouldBe false
-            tempLitterIn(Path(library, "Author", "Title")) shouldBe emptyList()
+            tempLitterIn(Path(library, "Author", "Title")) shouldBe []
         }
 
         test("re-running a completed import is a no-op, not an error — the crash-resume rule") {
             val library = tempLibraryDir()
             val staging = tempStagingDir()
             writeExternally(Path(library, "Title", "01.m4b"), "already here".encodeToByteArray())
-            val broker = testBroker(roots = listOf(library))
+            val broker = testBroker(roots = [library])
 
             val result =
                 runBlocking {
@@ -65,13 +65,13 @@ class LibraryWriteBrokerImportTest :
                         WriteManifest(
                             opId = "import-resume",
                             ops =
-                                listOf(
+                                [
                                     WriteOp.ImportFile(
                                         from = Path(staging, "01.m4b"), // already moved: gone from staging
                                         to = Path(library, "Title", "01.m4b"),
                                         fromRoot = staging,
                                     ),
-                                ),
+                                ],
                         ),
                     )
                 }
@@ -85,7 +85,7 @@ class LibraryWriteBrokerImportTest :
             val staging = tempStagingDir()
             val elsewhere = tempStagingDir()
             writeExternally(Path(staging, "01.m4b"), "audio".encodeToByteArray())
-            val broker = testBroker(roots = listOf(library))
+            val broker = testBroker(roots = [library])
 
             val result =
                 runBlocking {
@@ -93,13 +93,13 @@ class LibraryWriteBrokerImportTest :
                         WriteManifest(
                             opId = "import-bad-dest",
                             ops =
-                                listOf(
+                                [
                                     WriteOp.ImportFile(
                                         from = Path(staging, "01.m4b"),
                                         to = Path(elsewhere, "01.m4b"),
                                         fromRoot = staging,
                                     ),
-                                ),
+                                ],
                         ),
                     )
                 }
@@ -116,7 +116,7 @@ class LibraryWriteBrokerImportTest :
             val staging = tempStagingDir()
             val other = tempStagingDir()
             writeExternally(Path(other, "secret.m4b"), "not yours".encodeToByteArray())
-            val broker = testBroker(roots = listOf(library))
+            val broker = testBroker(roots = [library])
 
             val result =
                 runBlocking {
@@ -124,13 +124,13 @@ class LibraryWriteBrokerImportTest :
                         WriteManifest(
                             opId = "import-escaped-source",
                             ops =
-                                listOf(
+                                [
                                     WriteOp.ImportFile(
                                         from = Path(other, "secret.m4b"),
                                         to = Path(library, "secret.m4b"),
                                         fromRoot = staging,
                                     ),
-                                ),
+                                ],
                         ),
                     )
                 }
@@ -148,7 +148,7 @@ class LibraryWriteBrokerImportTest :
             val staging = tempStagingDir()
             val outside = tempStagingDir()
             writeExternally(Path(outside, "secret.m4b"), "not yours".encodeToByteArray())
-            val broker = testBroker(roots = listOf(library))
+            val broker = testBroker(roots = [library])
 
             val result =
                 runBlocking {
@@ -156,13 +156,13 @@ class LibraryWriteBrokerImportTest :
                         WriteManifest(
                             opId = "import-dotdot-source",
                             ops =
-                                listOf(
+                                [
                                     WriteOp.ImportFile(
                                         from = Path("$staging/../${outside.name}/secret.m4b"),
                                         to = Path(library, "secret.m4b"),
                                         fromRoot = staging,
                                     ),
-                                ),
+                                ],
                         ),
                     )
                 }
@@ -178,7 +178,7 @@ class LibraryWriteBrokerImportTest :
             val library = tempLibraryDir()
             val insideLibrary = Path(library, "pretend-staging")
             writeExternally(Path(insideLibrary, "01.m4b"), "library content".encodeToByteArray())
-            val broker = testBroker(roots = listOf(library))
+            val broker = testBroker(roots = [library])
 
             val result =
                 runBlocking {
@@ -186,13 +186,13 @@ class LibraryWriteBrokerImportTest :
                         WriteManifest(
                             opId = "import-inside-library",
                             ops =
-                                listOf(
+                                [
                                     WriteOp.ImportFile(
                                         from = Path(insideLibrary, "01.m4b"),
                                         to = Path(library, "moved.m4b"),
                                         fromRoot = insideLibrary,
                                     ),
-                                ),
+                                ],
                         ),
                     )
                 }
@@ -211,13 +211,13 @@ class LibraryWriteBrokerImportTest :
                 WriteManifest(
                     opId = "import-journal",
                     ops =
-                        listOf(
+                        [
                             WriteOp.ImportFile(
                                 from = Path("/staging/s1/01.m4b"),
                                 to = Path("/library/Author/Title/01.m4b"),
                                 fromRoot = Path("/staging/s1"),
                             ),
-                        ),
+                        ],
                 )
 
             val pending =
@@ -235,6 +235,6 @@ class LibraryWriteBrokerImportTest :
             op.from.toString() shouldBe "/staging/s1/01.m4b"
             op.to.toString() shouldBe "/library/Author/Title/01.m4b"
             op.fromRoot.toString() shouldBe "/staging/s1"
-            pending.single().doneFlags shouldBe listOf(false)
+            pending.single().doneFlags shouldBe [false]
         }
     })

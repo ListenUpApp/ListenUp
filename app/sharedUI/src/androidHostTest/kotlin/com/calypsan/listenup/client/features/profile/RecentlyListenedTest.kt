@@ -71,7 +71,7 @@ class RecentlyListenedTest {
         composeRule.setContent {
             MaterialTheme {
                 RecentBooksRow(
-                    books = listOf(ProfileRecentBook(bookId = "b1", title = "The Way of Kings", coverHash = null)),
+                    books = [ProfileRecentBook(bookId = "b1", title = "The Way of Kings", coverHash = null)],
                     onBookClick = {},
                 )
             }

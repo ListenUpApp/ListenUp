@@ -20,16 +20,16 @@ import org.w3c.dom.asList
 private val hosts = mutableListOf<HTMLElement>()
 
 private fun threeBooks() =
-    listOf(
+    [
         contractBook("b1", "The Way of Kings"),
         contractBook("b2", "Words of Radiance"),
         contractBook("b3", "Oathbringer"),
-    )
+    ]
 
 @Suppress("LongParameterList")
 private fun library(
     selecting: Boolean = false,
-    selectedIds: Set<String> = emptySet(),
+    selectedIds: Set<String> = [],
     books: List<BookListItem> = threeBooks(),
     onOpenBook: (String) -> Unit = {},
     onToggleSelect: (String) -> Unit = {},
@@ -84,7 +84,7 @@ class MultiSelectTest :
 
         // Arming selection over an empty grid is an affordance whose only outcome is nothing.
         test("Select is absent on an empty library") {
-            button(library(books = emptyList()), "Select").shouldBeNull()
+            button(library(books = []), "Select").shouldBeNull()
         }
 
         test("Select is absent once selection is already on") {
@@ -109,11 +109,11 @@ class MultiSelectTest :
 
             cards(library(onOpenBook = { opened += it }))[1].click()
             awaitFrame()
-            opened shouldContainExactly listOf("b2")
+            opened shouldContainExactly ["b2"]
 
             cards(library(selecting = true, onToggleSelect = { toggled += it }))[1].click()
             awaitFrame()
-            toggled shouldContainExactly listOf("b2")
+            toggled shouldContainExactly ["b2"]
         }
 
         test("a card opening a book is never toggled, and vice versa") {
@@ -124,23 +124,23 @@ class MultiSelectTest :
                 .click()
             awaitFrame()
 
-            opened shouldContainExactly emptyList()
-            toggled shouldContainExactly listOf("b1")
+            opened shouldContainExactly []
+            toggled shouldContainExactly ["b1"]
         }
 
         // ⛔ While selecting, the card IS a checkbox. Announcing it as a button would tell a screen
         // reader user that it opens the book, which is exactly what it stops doing.
         test("a card says which job it is doing") {
             cards(library()).map { it.getAttribute("role") } shouldContainExactly
-                listOf("button", "button", "button")
+                ["button", "button", "button"]
             cards(library(selecting = true)).map { it.getAttribute("role") } shouldContainExactly
-                listOf("checkbox", "checkbox", "checkbox")
+                ["checkbox", "checkbox", "checkbox"]
         }
 
         test("a selected card is announced as checked, and only that one") {
             val host = library(selecting = true, selectedIds = setOf("b2"))
 
-            cards(host).map { it.getAttribute("aria-checked") } shouldContainExactly listOf("false", "true", "false")
+            cards(host).map { it.getAttribute("aria-checked") } shouldContainExactly ["false", "true", "false"]
         }
 
         // Colour alone is not a state: the tick is the half that survives a reader who cannot see

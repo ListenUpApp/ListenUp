@@ -60,8 +60,8 @@ class NowPlayingChapterListTest :
             awaitFrame()
             awaitFrame()
             val rows = frame.findAll(".np-row")
-            rows.filter { it.getAttribute("aria-current") == "true" }.map { it.getAttribute("data-n") } shouldBe listOf("39")
-            rows.filter { it.classList.contains("on") }.map { it.getAttribute("data-n") } shouldBe listOf("39")
+            rows.filter { it.getAttribute("aria-current") == "true" }.map { it.getAttribute("data-n") } shouldBe ["39"]
+            rows.filter { it.classList.contains("on") }.map { it.getAttribute("data-n") } shouldBe ["39"]
             awaitVisible(frame.scroller(), rows[38])
         }
 
@@ -117,7 +117,7 @@ class NowPlayingChapterListTest :
             val picked = mutableListOf<Int>()
             val frame = list(chapterRows(3), current = 0, onPick = { picked += it })
             (frame.row(2) as HTMLButtonElement).click()
-            picked shouldBe listOf(2)
+            picked shouldBe [2]
         }
 
         test("the list follows a chapter change while the old current row was in view") {

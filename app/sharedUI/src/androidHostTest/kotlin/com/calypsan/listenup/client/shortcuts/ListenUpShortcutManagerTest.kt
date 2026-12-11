@@ -47,12 +47,11 @@ class ListenUpShortcutManagerTest {
             context = RuntimeEnvironment.getApplication(),
             homeRepository =
                 object : HomeRepository {
-                    override suspend fun getContinueListening(limit: Int): AppResult<List<ContinueListeningBook>> =
-                        AppResult.Success(emptyList())
+                    override suspend fun getContinueListening(limit: Int): AppResult<List<ContinueListeningBook>> = AppResult.Success([])
 
                     override fun observeLibraryShowcase(coverLimit: Int): Flow<LibraryShowcase> = emptyFlow()
 
-                    override fun observeContinueListening(limit: Int): Flow<List<ContinueListeningItem>> = flowOf(emptyList())
+                    override fun observeContinueListening(limit: Int): Flow<List<ContinueListeningItem>> = flowOf([])
                 },
             scope = CoroutineScope(Dispatchers.Unconfined),
         )
@@ -73,7 +72,7 @@ class ListenUpShortcutManagerTest {
 
                             override fun observeLibraryShowcase(coverLimit: Int): Flow<LibraryShowcase> = emptyFlow()
 
-                            override fun observeContinueListening(limit: Int): Flow<List<ContinueListeningItem>> = flowOf(emptyList())
+                            override fun observeContinueListening(limit: Int): Flow<List<ContinueListeningItem>> = flowOf([])
                         },
                     scope = CoroutineScope(Dispatchers.Unconfined),
                 )
@@ -152,7 +151,7 @@ class ListenUpShortcutManagerTest {
     @Test
     fun `calculateSampleSize result is always a power of two for a range of source sizes`() {
         val targetSize = 128
-        val sourceSizes = listOf(100, 256, 384, 512, 768, 1024, 2048, 3000, 4096)
+        val sourceSizes = [100, 256, 384, 512, 768, 1024, 2048, 3000, 4096]
         for (size in sourceSizes) {
             val result = manager.calculateSampleSize(options(size, size), targetSize, targetSize)
             // A power of two satisfies: result > 0 and exactly one bit set
@@ -224,7 +223,7 @@ class ListenUpShortcutManagerTest {
                     .setShortLabel("A Book")
                     .setIntent(Intent(Intent.ACTION_VIEW))
                     .build()
-            ShortcutManagerCompat.setDynamicShortcuts(context, listOf(published))
+            ShortcutManagerCompat.setDynamicShortcuts(context, [published])
             ShortcutManagerCompat.getDynamicShortcuts(context).size shouldBe 1
 
             val job = Job()
@@ -242,11 +241,11 @@ class ListenUpShortcutManagerTest {
 
     private fun emptyHomeRepository(): HomeRepository =
         object : HomeRepository {
-            override suspend fun getContinueListening(limit: Int): AppResult<List<ContinueListeningBook>> = AppResult.Success(emptyList())
+            override suspend fun getContinueListening(limit: Int): AppResult<List<ContinueListeningBook>> = AppResult.Success([])
 
             override fun observeLibraryShowcase(coverLimit: Int): Flow<LibraryShowcase> = emptyFlow()
 
-            override fun observeContinueListening(limit: Int): Flow<List<ContinueListeningItem>> = flowOf(emptyList())
+            override fun observeContinueListening(limit: Int): Flow<List<ContinueListeningItem>> = flowOf([])
         }
 
     private fun options(

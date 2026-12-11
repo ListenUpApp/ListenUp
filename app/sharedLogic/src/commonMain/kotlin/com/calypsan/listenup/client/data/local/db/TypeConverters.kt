@@ -272,7 +272,7 @@ internal class StringListJsonConverter {
     @ColumnTypeConverter
     fun toList(value: String): List<String> =
         if (value.isEmpty()) {
-            emptyList()
+            []
         } else {
             appJson.decodeFromString(ListSerializer(String.serializer()), value)
         }

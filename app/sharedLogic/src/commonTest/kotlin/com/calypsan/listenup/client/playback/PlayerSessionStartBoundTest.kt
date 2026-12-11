@@ -19,7 +19,7 @@ class PlayerSessionStartBoundTest :
     FunSpec({
         /** A rig over a real [NativePlayerEngine] (the iOS engine) whose prepares all succeed, recorded in [prepared]. */
         fun TestScope.nativeRig(
-            prepared: MutableList<Pair<BookId, PlaybackStart>> = mutableListOf(),
+            prepared: MutableList<Pair<BookId, PlaybackStart>> = [],
         ): Pair<PlayerSessionRig, () -> NativePlayerEngine> {
             var engine: NativePlayerEngine? = null
             val rig =

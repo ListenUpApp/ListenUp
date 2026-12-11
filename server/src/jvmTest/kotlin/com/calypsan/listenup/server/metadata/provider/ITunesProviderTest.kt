@@ -33,7 +33,7 @@ class ITunesProviderTest :
         val identity = BookIdentity(title = "The Way of Kings", primaryAuthor = "Brandon Sanderson")
 
         test("id is ITUNES") {
-            ITunesProvider(api(AppResult.Success(emptyList()))).id shouldBe MetadataProviderId.ITUNES
+            ITunesProvider(api(AppResult.Success([]))).id shouldBe MetadataProviderId.ITUNES
         }
 
         test("maps hits to CoverMeta in order, keeping url + maxSizeUrl, dropping blank max renditions") {
@@ -42,11 +42,11 @@ class ITunesProviderTest :
                     ITunesProvider(
                         api(
                             AppResult.Success(
-                                listOf(
+                                [
                                     ITunesCoverHit("https://i/100.jpg", "https://i/7000.jpg", "111"),
                                     ITunesCoverHit("https://i/100b.jpg", "", "222"),
                                     ITunesCoverHit("https://i/100c.jpg", "https://i/7000c.jpg", "333"),
-                                ),
+                                ],
                             ),
                         ),
                     )
@@ -57,10 +57,10 @@ class ITunesProviderTest :
                         .data
 
                 data shouldBe
-                    listOf(
+                    [
                         CoverMeta(url = "https://i/100.jpg", maxSizeUrl = "https://i/7000.jpg", sourceKey = "111"),
                         CoverMeta(url = "https://i/100c.jpg", maxSizeUrl = "https://i/7000c.jpg", sourceKey = "333"),
-                    )
+                    ]
             }
         }
 

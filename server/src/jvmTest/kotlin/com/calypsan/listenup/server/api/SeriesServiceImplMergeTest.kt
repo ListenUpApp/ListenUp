@@ -149,8 +149,8 @@ class SeriesServiceImplMergeTest :
                     result.shouldBeInstanceOf<AppResult.Success<Unit>>()
 
                     // Memberships re-linked to target.
-                    bookIdsForSeriesInTest(dbs, targetId.value) shouldBe listOf("b1", "b2").sorted()
-                    bookIdsForSeriesInTest(dbs, sourceId.value) shouldBe emptyList()
+                    bookIdsForSeriesInTest(dbs, targetId.value) shouldBe ["b1", "b2"].sorted()
+                    bookIdsForSeriesInTest(dbs, sourceId.value) shouldBe []
 
                     // Each affected book was re-upserted → revision bumped → SSE emission.
                     deps.bookRepo.findById(BookId("b1"))!!.revision shouldNotBe initialB1Rev
@@ -199,10 +199,10 @@ class SeriesServiceImplMergeTest :
                         bookFixtureForSeriesMergeWithMemberships(
                             "b1",
                             "Leviathan Wakes",
-                            listOf(
+                            [
                                 BookSeriesPayload(id = sourceId.value, name = "The Expanse", sequence = 1.0),
                                 BookSeriesPayload(id = targetId.value, name = "Expanse Series", sequence = 1.0),
-                            ),
+                            ],
                         ),
                     )
 
@@ -210,7 +210,7 @@ class SeriesServiceImplMergeTest :
 
                     result.shouldBeInstanceOf<AppResult.Success<Unit>>()
                     bookIdsForSeriesInTest(dbs, sourceId.value).shouldBeEmpty()
-                    bookIdsForSeriesInTest(dbs, targetId.value) shouldBe listOf("b1")
+                    bookIdsForSeriesInTest(dbs, targetId.value) shouldBe ["b1"]
                 }
             }
         }
@@ -229,10 +229,10 @@ class SeriesServiceImplMergeTest :
                         bookFixtureForSeriesMergeWithMemberships(
                             "book-a",
                             "Book A",
-                            listOf(
+                            [
                                 BookSeriesPayload(id = sourceId.value, name = "Source Series", sequence = 1.0),
                                 BookSeriesPayload(id = targetId.value, name = "Target Series", sequence = 1.0),
-                            ),
+                            ],
                             rootRelPath = "books/book-a",
                         ),
                     )
@@ -245,7 +245,7 @@ class SeriesServiceImplMergeTest :
 
                     result.shouldBeInstanceOf<AppResult.Success<Unit>>()
                     bookIdsForSeriesInTest(dbs, sourceId.value).shouldBeEmpty()
-                    bookIdsForSeriesInTest(dbs, targetId.value) shouldBe listOf("book-a", "book-b")
+                    bookIdsForSeriesInTest(dbs, targetId.value) shouldBe ["book-a", "book-b"]
                 }
             }
         }
@@ -316,17 +316,17 @@ private fun bookFixtureForSeriesMerge(
         rootRelPath = rootRelPath,
         inode = null,
         scannedAt = 1_730_000_000_000L,
-        contributors = emptyList(),
+        contributors = [],
         series =
-            listOf(
+            [
                 BookSeriesPayload(
                     id = seriesId.value,
                     name = "Placeholder Name",
                     sequence = sequence,
                 ),
-            ),
+            ],
         audioFiles =
-            listOf(
+            [
                 BookAudioFilePayload(
                     id = "af-$id",
                     index = 0,
@@ -336,11 +336,11 @@ private fun bookFixtureForSeriesMerge(
                     duration = 3_600_000L,
                     size = 500_000_000L,
                 ),
-            ),
+            ],
         chapters =
-            listOf(
+            [
                 BookChapterPayload(id = "ch-$id", title = "Prologue", duration = 1_000_000L, startTime = 0L),
-            ),
+            ],
         revision = 0L,
         updatedAt = 0L,
         createdAt = 0L,
@@ -378,10 +378,10 @@ private fun bookFixtureForSeriesMergeWithMemberships(
         rootRelPath = rootRelPath,
         inode = null,
         scannedAt = 1_730_000_000_000L,
-        contributors = emptyList(),
+        contributors = [],
         series = seriesEntries,
         audioFiles =
-            listOf(
+            [
                 BookAudioFilePayload(
                     id = "af-$id",
                     index = 0,
@@ -391,11 +391,11 @@ private fun bookFixtureForSeriesMergeWithMemberships(
                     duration = 3_600_000L,
                     size = 500_000_000L,
                 ),
-            ),
+            ],
         chapters =
-            listOf(
+            [
                 BookChapterPayload(id = "ch-$id", title = "Prologue", duration = 1_000_000L, startTime = 0L),
-            ),
+            ],
         revision = 0L,
         updatedAt = 0L,
         createdAt = 0L,

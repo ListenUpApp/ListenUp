@@ -48,7 +48,7 @@ class ChapterOutlineTest :
         test("a flat book is only chapter rows, numbered from one") {
             val chapters = book(chapter("a", title = "Part I"), chapter("b"))
 
-            chapters.toChapterOutline() shouldBe listOf(ChapterRow(chapters[0], 0, 1), ChapterRow(chapters[1], 1, 2))
+            chapters.toChapterOutline() shouldBe [ChapterRow(chapters[0], 0, 1), ChapterRow(chapters[1], 1, 2)]
         }
 
         test("a part's divider comes before its chapters and counts and spans every one of them") {
@@ -70,7 +70,7 @@ class ChapterOutlineTest :
             val rows = chapters.toChapterOutline()
 
             withClue("the audiobook's own chapter stays listed, as the audiobook has it") {
-                rows.names() shouldBe listOf("[Part I]", "1 a", "2 b", "3 c")
+                rows.names() shouldBe ["[Part I]", "1 a", "2 b", "3 c"]
             }
             rows.first().shouldBeInstanceOf<PartHeader>().chapterCount shouldBe 3
         }
@@ -98,7 +98,7 @@ class ChapterOutlineTest :
                 book(chapter("a", bookTitle = "Book One"), chapter("b"), chapter("c", part = "Part One"))
 
             chapters.toChapterOutline().map { it::class } shouldBe
-                listOf(BookHeader::class, ChapterRow::class, ChapterRow::class, PartHeader::class, ChapterRow::class)
+                [BookHeader::class, ChapterRow::class, ChapterRow::class, PartHeader::class, ChapterRow::class]
         }
 
         // ── numbering ─────────────────────────────────────────────────────────────
@@ -114,7 +114,7 @@ class ChapterOutlineTest :
                 )
 
             chapters.toChapterOutline().names() shouldBe
-                listOf("1 credits", "[Part I]", "2 p1", "3 a", "[Part II]", "4 p2", "5 b")
+                ["1 credits", "[Part I]", "2 p1", "3 a", "[Part II]", "4 p2", "5 b"]
         }
 
         test("an omnibus restarts at one at each book, and runs on across that book's parts") {
@@ -129,7 +129,7 @@ class ChapterOutlineTest :
                 )
 
             chapters.toChapterOutline().names() shouldBe
-                listOf(
+                [
                     "{Red Rising}",
                     "[Part I]",
                     "1 r1",
@@ -141,19 +141,19 @@ class ChapterOutlineTest :
                     "[Part I]",
                     "2 g2",
                     "3 g3",
-                )
+                ]
         }
 
         test("chapters before an omnibus's first book count from one, and the first book starts again") {
             val chapters = book(chapter("intro"), chapter("a", bookTitle = "Book One"), chapter("b"))
 
-            chapters.toChapterOutline().names() shouldBe listOf("1 intro", "{Book One}", "1 a", "2 b")
+            chapters.toChapterOutline().names() shouldBe ["1 intro", "{Book One}", "1 a", "2 b"]
         }
 
         test("a row's index is its place in the whole list, whatever number it carries") {
             val chapters = book(chapter("a", bookTitle = "One"), chapter("b"), chapter("c", bookTitle = "Two"))
 
             chapters.toChapterOutline().filterIsInstance<ChapterRow>().map { it.index to it.number } shouldBe
-                listOf(0 to 1, 1 to 2, 2 to 1)
+                [0 to 1, 1 to 2, 2 to 1]
         }
     })

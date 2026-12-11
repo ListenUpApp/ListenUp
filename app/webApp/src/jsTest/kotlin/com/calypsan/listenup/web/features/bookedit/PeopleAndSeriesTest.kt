@@ -92,7 +92,7 @@ class PeopleAndSeriesTest :
             val events = mutableListOf<BookEditUiEvent>()
             val root =
                 page(
-                    ready().copy(visibleRoles = setOf(ContributorRole.AUTHOR), contributors = listOf(fresh)),
+                    ready().copy(visibleRoles = setOf(ContributorRole.AUTHOR), contributors = [fresh]),
                 ) { events += it }
 
             (root.querySelector(".rel-chip .rel-x") as HTMLElement).click()
@@ -117,7 +117,7 @@ class PeopleAndSeriesTest :
         test("a series carries an editable position in it") {
             val series = EditableSeries(id = "s1", name = "Dune", sequence = "1")
             val events = mutableListOf<BookEditUiEvent>()
-            val root = page(ready().copy(series = listOf(series))) { events += it }
+            val root = page(ready().copy(series = [series])) { events += it }
 
             val sequence = root.querySelector(".rel-seq") as HTMLInputElement
             sequence.value shouldBe "1"
@@ -136,15 +136,15 @@ class PeopleAndSeriesTest :
                     ready().copy(
                         seriesSearchQuery = "chron",
                         seriesSearchResults =
-                            listOf(
+                            [
                                 SeriesSearchResult(id = "s1", name = "Chronicles", bookCount = 9),
                                 SeriesSearchResult(id = "s2", name = "Chronicles", bookCount = 1),
-                            ),
+                            ],
                     ),
                 )
 
             val rows = root.querySelectorAll(".rel-result").asList().filterIsInstance<HTMLElement>()
-            rows.map { it.textContent?.trim() } shouldBe listOf("Chronicles9 books", "Chronicles1 book")
+            rows.map { it.textContent?.trim() } shouldBe ["Chronicles9 books", "Chronicles1 book"]
         }
 
         // A sub-series' row says where it sits, so "Era 1" under Mistborn and under anything else
@@ -155,20 +155,20 @@ class PeopleAndSeriesTest :
                     ready().copy(
                         seriesSearchQuery = "era",
                         seriesSearchResults =
-                            listOf(
+                            [
                                 SeriesSearchResult(
                                     id = "s1",
                                     name = "Mistborn Era 1",
                                     bookCount = 4,
-                                    parentPath = listOf("Cosmere", "Mistborn"),
+                                    parentPath = ["Cosmere", "Mistborn"],
                                 ),
-                                SeriesSearchResult(id = "s2", name = "Era Zero", bookCount = 0, parentPath = listOf("Cosmere")),
-                            ),
+                                SeriesSearchResult(id = "s2", name = "Era Zero", bookCount = 0, parentPath = ["Cosmere"]),
+                            ],
                     ),
                 )
 
             root.querySelectorAll(".rel-result-s").asList().map { it.textContent } shouldBe
-                listOf("in Cosmere › Mistborn · 4 books", "in Cosmere")
+                ["in Cosmere › Mistborn · 4 books", "in Cosmere"]
         }
 
         test("a series nobody has used yet gets no second line rather than a zero") {
@@ -177,7 +177,7 @@ class PeopleAndSeriesTest :
                 page(
                     ready().copy(
                         seriesSearchQuery = "new",
-                        seriesSearchResults = listOf(SeriesSearchResult(id = "s3", name = "Brand New", bookCount = 0)),
+                        seriesSearchResults = [SeriesSearchResult(id = "s3", name = "Brand New", bookCount = 0)],
                     ),
                 )
 
@@ -193,22 +193,22 @@ class PeopleAndSeriesTest :
                         roleSearchResults =
                             mapOf(
                                 ContributorRole.AUTHOR to
-                                    listOf(
+                                    [
                                         ContributorSearchResult(id = "c1", name = "John Smith", bookCount = 12),
                                         ContributorSearchResult(id = "c2", name = "John Smith", bookCount = 2),
-                                    ),
+                                    ],
                             ),
                     ),
                 )
 
             val rows = root.querySelectorAll(".rel-result").asList().filterIsInstance<HTMLElement>()
-            rows.map { it.textContent?.trim() } shouldBe listOf("John Smith12 books", "John Smith2 books")
+            rows.map { it.textContent?.trim() } shouldBe ["John Smith12 books", "John Smith2 books"]
         }
 
         test("an attached chip carries no subtitle — it has been chosen already") {
             // The second line exists to choose between candidates. On a chip it is noise in a place
             // with no room for it.
-            val root = page(ready().copy(series = listOf(EditableSeries(id = "s1", name = "The Expanse", sequence = "1"))))
+            val root = page(ready().copy(series = [EditableSeries(id = "s1", name = "The Expanse", sequence = "1")]))
 
             root.querySelectorAll(".rel-chip .rel-result-s").length shouldBe 0
         }
@@ -216,7 +216,7 @@ class PeopleAndSeriesTest :
         test("picking a series from search reports the result, not a rebuilt copy") {
             val result = SeriesSearchResult(id = "s9", name = "The Expanse", bookCount = 9)
             val events = mutableListOf<BookEditUiEvent>()
-            val root = page(ready().copy(seriesSearchQuery = "exp", seriesSearchResults = listOf(result))) { events += it }
+            val root = page(ready().copy(seriesSearchQuery = "exp", seriesSearchResults = [result])) { events += it }
 
             (root.querySelector(".rel-result") as HTMLElement).click()
 

@@ -37,11 +37,11 @@ private suspend fun covers(
         if (tiles) {
             mapOf(
                 AUDIBLE to
-                    listOf(
+                    [
                         CoverMeta("https://a/small.jpg", sourceKey = "A"),
                         CoverMeta("https://a/x.jpg", "https://a/big.jpg", "A"),
-                    ),
-                HARDCOVER to listOf(CoverMeta("https://h/c.jpg", sourceKey = "1"), CoverMeta("https://a/big.jpg", sourceKey = "1")),
+                    ],
+                HARDCOVER to [CoverMeta("https://h/c.jpg", sourceKey = "1"), CoverMeta("https://a/big.jpg", sourceKey = "1")],
             )
         } else {
             emptyMap()
@@ -61,7 +61,7 @@ class ExtrasReviewerTest :
         test("cover tiles are ordered by route then by size, one tile per URL, with your cover beside them") {
             runTest {
                 val result = covers(setOf("audible"))
-                result.review.options.map { it.url } shouldBe listOf("https://a/big.jpg", "https://a/small.jpg", "https://h/c.jpg")
+                result.review.options.map { it.url } shouldBe ["https://a/big.jpg", "https://a/small.jpg", "https://h/c.jpg"]
                 result.review.options
                     .first()
                     .width shouldBe 2400
@@ -105,66 +105,66 @@ class ExtrasReviewerTest :
             runTest {
                 val [review, reviewed] =
                     LabelReviewer.review(
-                        yours = listOf("Science Fiction"),
+                        yours = ["Science Fiction"],
                         byProvider =
                             mapOf(
-                                AUDIBLE to listOf("science fiction", "Space Opera"),
-                                HARDCOVER to listOf("space opera", "Humor"),
+                                AUDIBLE to ["science fiction", "Space Opera"],
+                                HARDCOVER to ["space opera", "Humor"],
                             ),
-                        order = listOf(AUDIBLE, HARDCOVER),
+                        order = [AUDIBLE, HARDCOVER],
                         identity = { s, yours -> yours.any { it.equals(s, ignoreCase = true) } },
                     )
-                review.yours shouldBe listOf("Science Fiction")
-                review.suggested.map { it.label } shouldBe listOf("Space Opera", "Humor")
+                review.yours shouldBe ["Science Fiction"]
+                review.suggested.map { it.label } shouldBe ["Space Opera", "Humor"]
                 review.suggested
                     .first()
                     .sources
-                    .map { it.label } shouldBe listOf("Audible", "Hardcover")
-                reviewed.first().providers shouldBe listOf(AUDIBLE, HARDCOVER)
+                    .map { it.label } shouldBe ["Audible", "Hardcover"]
+                reviewed.first().providers shouldBe [AUDIBLE, HARDCOVER]
             }
         }
 
         test("mood identity matches by slug") {
             runTest {
-                MoodLabelIdentity.same("Feel Good", listOf("feel-good")) shouldBe true
-                MoodLabelIdentity.same("Tense", listOf("feel-good")) shouldBe false
+                MoodLabelIdentity.same("Feel Good", ["feel-good"]) shouldBe true
+                MoodLabelIdentity.same("Tense", ["feel-good"]) shouldBe false
             }
         }
 
         test("chapter rows list only names that differ, in start-time order") {
-            val yours = listOf(chapter("Chapter 2", 2_000), chapter("Chapter 1", 0), chapter("Chapter 3", 4_000))
+            val yours = [chapter("Chapter 2", 2_000), chapter("Chapter 1", 0), chapter("Chapter 3", 4_000)]
             val theirs =
                 ChapterListMeta(
-                    listOf(ChapterMeta("Opening", 0), ChapterMeta("Chapter 2", 2_000), ChapterMeta(null, 4_000)),
+                    [ChapterMeta("Opening", 0), ChapterMeta("Chapter 2", 2_000), ChapterMeta(null, 4_000)],
                     accurate = true,
                 )
             val [review, reviewed] = ChapterNamesReviewer.review(yours, AUDNEXUS to theirs)
             review shouldBe
                 ChapterNamesReview.Available(
                     source = (review as ChapterNamesReview.Available).source,
-                    rows = listOf(ChapterNameChange(0, "Chapter 1", "Opening")),
+                    rows = [ChapterNameChange(0, "Chapter 1", "Opening")],
                     unchangedCount = 2,
                 )
             review.source.label shouldBe "Audible"
-            reviewed!!.names shouldBe listOf("Opening", "Chapter 2", null)
+            reviewed!!.names shouldBe ["Opening", "Chapter 2", null]
         }
 
         test("chapter counts that differ are a mismatch; no source is unavailable") {
             val [mismatch, none] =
                 ChapterNamesReviewer.review(
-                    listOf(chapter("A", 0)),
+                    [chapter("A", 0)],
                     AUDIBLE to ChapterListMeta(emptyList<ChapterMeta>() + ChapterMeta("x", 0) + ChapterMeta("y", 1), true),
                 )
             (mismatch as ChapterNamesReview.CountMismatch).let { it.yours to it.theirs } shouldBe (1 to 2)
             none.shouldBeNull()
-            ChapterNamesReviewer.review(emptyList(), null).first shouldBe ChapterNamesReview.Unavailable
+            ChapterNamesReviewer.review([], null).first shouldBe ChapterNamesReview.Unavailable
         }
 
         test("matching chapter names give no rows") {
             val [review, _] =
                 ChapterNamesReviewer.review(
-                    listOf(chapter("A", 0)),
-                    AUDIBLE to ChapterListMeta(listOf(ChapterMeta("A", 0)), true),
+                    [chapter("A", 0)],
+                    AUDIBLE to ChapterListMeta([ChapterMeta("A", 0)], true),
                 )
             (review as ChapterNamesReview.Available).rows.shouldBeEmpty()
         }

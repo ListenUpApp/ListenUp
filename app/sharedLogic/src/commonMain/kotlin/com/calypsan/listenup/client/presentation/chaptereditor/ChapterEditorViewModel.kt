@@ -151,7 +151,7 @@ class ChapterEditorViewModel(
     /** The loaded book's audio-file boundaries, or none when the player holds another book (or nothing). */
     private fun fileBoundariesOf(loaded: PlaybackTimeline?): List<TimelineFileBoundary> =
         if (loaded?.bookId != BookId(bookId)) {
-            emptyList()
+            []
         } else {
             loaded.files.map { TimelineFileBoundary(label = it.filename, startMs = it.startOffsetMs) }
         }

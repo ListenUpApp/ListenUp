@@ -78,7 +78,7 @@ class DevicesViewModelTest :
             runTest {
                 val repo =
                     fakeRepo(
-                        sessions = listOf(summary(id = "s1", deviceModel = "Pixel 10")),
+                        sessions = [summary(id = "s1", deviceModel = "Pixel 10")],
                     )
                 val vm = DevicesViewModel(repo, ErrorBus())
                 vm.uiState.test {
@@ -96,10 +96,10 @@ class DevicesViewModelTest :
                 // First listSessions returns two rows, the second returns one (after revoke).
                 val responses =
                     ArrayDeque(
-                        listOf(
-                            listOf(summary(id = "s1", deviceModel = "Pixel 10"), summary(id = "s2", deviceModel = "iPad")),
-                            listOf(summary(id = "s1", deviceModel = "Pixel 10")),
-                        ),
+                        [
+                            [summary(id = "s1", deviceModel = "Pixel 10"), summary(id = "s2", deviceModel = "iPad")],
+                            [summary(id = "s1", deviceModel = "Pixel 10")],
+                        ],
                     )
                 val repo =
                     object : FakeAuthRepository() {
@@ -142,7 +142,7 @@ class DevicesViewModelTest :
                     val after =
                         awaitUntil { it !is DevicesUiState.Ready || it.devices.size != 3 }
                             .shouldBeInstanceOf<DevicesUiState.Ready>()
-                    after.devices.map { it.sessionId } shouldBe listOf("here")
+                    after.devices.map { it.sessionId } shouldBe ["here"]
                     after.devices.single().isCurrent shouldBe true
                     repo.liveSessionIds shouldBe setOf("here")
                     cancelAndIgnoreRemainingEvents()
@@ -158,7 +158,7 @@ class DevicesViewModelTest :
                 val repo =
                     object : FakeAuthRepository() {
                         override suspend fun listSessions(): AppResult<List<SessionSummary>> =
-                            AppResult.Success(listOf(summary(id = "s2", deviceModel = "iPad")))
+                            AppResult.Success([summary(id = "s2", deviceModel = "iPad")])
 
                         override suspend fun revokeSession(sessionId: SessionId): AppResult<Unit> = AppResult.Failure(refused)
                     }
@@ -177,7 +177,7 @@ class DevicesViewModelTest :
                 val repo =
                     object : FakeAuthRepository() {
                         override suspend fun listSessions(): AppResult<List<SessionSummary>> =
-                            AppResult.Success(listOf(summary(id = "s2", deviceModel = "iPad")))
+                            AppResult.Success([summary(id = "s2", deviceModel = "iPad")])
 
                         override suspend fun revokeSession(sessionId: SessionId): AppResult<Unit> = gate.await()
                     }
@@ -202,7 +202,7 @@ class DevicesViewModelTest :
                 val repo =
                     object : FakeAuthRepository() {
                         override suspend fun listSessions(): AppResult<List<SessionSummary>> =
-                            AppResult.Success(listOf(summary(id = "here", current = true), summary(id = "s2")))
+                            AppResult.Success([summary(id = "here", current = true), summary(id = "s2")])
 
                         override suspend fun revokeOtherSessions(): AppResult<Unit> {
                             calls++

@@ -33,11 +33,11 @@ class BookTagWriterTest :
                 runTest {
                     writer.writeScanTags(
                         bookId = BookId("book-1"),
-                        rawTags = listOf("Found Family", "found family", "Time Loop"),
+                        rawTags = ["Found Family", "found family", "Time Loop"],
                     )
 
                     val names = liveTagNamesForBook(tagRepository, bookTagRepository, "book-1")
-                    names shouldContainExactlyInAnyOrder listOf("Found Family", "Time Loop")
+                    names shouldContainExactlyInAnyOrder ["Found Family", "Time Loop"]
                 }
             }
         }
@@ -54,11 +54,11 @@ class BookTagWriterTest :
                 val writer = BookTagWriter(Clock.System, tagRepository, bookTagRepository)
 
                 runTest {
-                    writer.writeScanTags(BookId("book-1"), listOf("Found Family", "Slow Burn"))
-                    writer.setBookTags(BookId("book-1"), listOf("Found Family", "Enemies to Lovers"))
+                    writer.writeScanTags(BookId("book-1"), ["Found Family", "Slow Burn"])
+                    writer.setBookTags(BookId("book-1"), ["Found Family", "Enemies to Lovers"])
 
                     val names = liveTagNamesForBook(tagRepository, bookTagRepository, "book-1")
-                    names shouldContainExactlyInAnyOrder listOf("Found Family", "Enemies to Lovers")
+                    names shouldContainExactlyInAnyOrder ["Found Family", "Enemies to Lovers"]
                 }
             }
         }
@@ -75,10 +75,10 @@ class BookTagWriterTest :
                 val writer = BookTagWriter(Clock.System, tagRepository, bookTagRepository)
 
                 runTest {
-                    writer.writeScanTags(BookId("book-1"), listOf("Found Family", "Slow Burn"))
-                    writer.setBookTags(BookId("book-1"), emptyList())
+                    writer.writeScanTags(BookId("book-1"), ["Found Family", "Slow Burn"])
+                    writer.setBookTags(BookId("book-1"), [])
 
-                    bookTagRepository.findAllForBook("book-1") shouldBe emptyList()
+                    bookTagRepository.findAllForBook("book-1") shouldBe []
                 }
             }
         }
@@ -118,10 +118,10 @@ class BookTagWriterTest :
                     ) as AppResult.Success
 
                     // Rescan persists only "Found Family".
-                    writer.writeScanTags(BookId("book-1"), listOf("Found Family"))
+                    writer.writeScanTags(BookId("book-1"), ["Found Family"])
 
                     val names = liveTagNamesForBook(tagRepository, bookTagRepository, "book-1")
-                    names shouldContainExactlyInAnyOrder listOf("Favorite", "Found Family")
+                    names shouldContainExactlyInAnyOrder ["Favorite", "Found Family"]
                 }
             }
         }

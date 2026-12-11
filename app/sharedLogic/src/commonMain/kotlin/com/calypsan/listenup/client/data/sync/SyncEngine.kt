@@ -73,7 +73,7 @@ internal class SyncEngine(
     // The refreshed tier's router. The lifecycle-reconcile pass re-runs every refreshed domain's
     // declared refresh through it, so a dropped refresh trigger self-heals on the next foreground/reconnect
     // edge — derived from the catalog, no per-domain recovery wiring (Plan §6a).
-    private val refreshedRouter: RefreshedDomainRouter = RefreshedDomainRouter(emptyList()),
+    private val refreshedRouter: RefreshedDomainRouter = RefreshedDomainRouter([]),
     // Typed-failure forward to the connection-issue seam (spec §6.4): pass-level catch-up
     // failures surface once, typed, instead of dying in logger.warn. Defaults to a no-op so
     // existing test fixtures need no change; production wires ConnectionHealthStore.
@@ -663,7 +663,7 @@ internal class SyncEngine(
 
     /** Remove and return all outstanding cursor-stale waiters. MUST be called holding [cursorStaleMutex]. */
     private fun drainWaiters(): List<CompletableDeferred<Unit>> {
-        if (cursorStaleWaiters.isEmpty()) return emptyList()
+        if (cursorStaleWaiters.isEmpty()) return []
         val snapshot = cursorStaleWaiters.toList()
         cursorStaleWaiters.clear()
         return snapshot

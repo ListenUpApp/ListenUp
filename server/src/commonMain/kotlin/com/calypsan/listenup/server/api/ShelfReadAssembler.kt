@@ -26,7 +26,7 @@ internal class ShelfReadAssembler(
      * appears in a shelf view.
      */
     suspend fun viewsFor(bookIds: List<String>): List<ShelfBookView> {
-        if (bookIds.isEmpty()) return emptyList()
+        if (bookIds.isEmpty()) return []
         return suspendTransaction(sql) {
             val titles =
                 bookIds

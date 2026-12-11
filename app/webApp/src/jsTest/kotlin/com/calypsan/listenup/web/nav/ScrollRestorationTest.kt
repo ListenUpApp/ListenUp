@@ -58,7 +58,7 @@ class ScrollRestorationTest :
                 main.scrollTop = SCROLLED_TO
                 main.scrollTop shouldBe SCROLLED_TO
 
-                router.navigate(Route(listOf("settings")))
+                router.navigate(Route(["settings"]))
                 settle()
 
                 main.scrollTop shouldBe 0.0
@@ -74,7 +74,7 @@ class ScrollRestorationTest :
                 val main = host.querySelector(".shell-main") as HTMLElement
                 main.makeScrollable()
                 main.scrollTop = SCROLLED_TO
-                router.navigate(Route(listOf("settings")))
+                router.navigate(Route(["settings"]))
                 settle()
                 main.scrollTop shouldBe 0.0
 

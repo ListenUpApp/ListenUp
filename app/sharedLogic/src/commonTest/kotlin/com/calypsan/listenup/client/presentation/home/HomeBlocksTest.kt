@@ -14,11 +14,11 @@ class HomeBlocksTest :
                     finishedAtMs = 0L,
                     yourHalfStars = null,
                     next = null,
-                    alsoFinished = AlsoFinished(names = emptyList(), othersCount = 0),
+                    alsoFinished = AlsoFinished(names = [], othersCount = 0),
                 ),
             )
         val nothing = HomeSlot.NothingInProgress(candidate = null)
-        val welcome = HomeSlot.NewListener(covers = emptyList())
+        val welcome = HomeSlot.NewListener(covers = [])
 
         fun blocks(
             slot: HomeSlot,
@@ -38,69 +38,69 @@ class HomeBlocksTest :
 
         test("a loaded book on a phone: everything in progress, stats, shelves — no slot") {
             blocks(HomeSlot.Absent, hasEverythingInProgress = true) shouldBe
-                listOf(HomeBlock.EverythingInProgress, HomeBlock.Stats, HomeBlock.Shelves)
+                [HomeBlock.EverythingInProgress, HomeBlock.Stats, HomeBlock.Shelves]
         }
 
         test("an empty list: no Everything in progress section at all") {
-            blocks(HomeSlot.Absent, hasEverythingInProgress = false) shouldBe listOf(HomeBlock.Stats, HomeBlock.Shelves)
+            blocks(HomeSlot.Absent, hasEverythingInProgress = false) shouldBe [HomeBlock.Stats, HomeBlock.Shelves]
         }
 
         test("a loaded book on a wide window: everything in progress, then stats beside shelves") {
             blocks(HomeSlot.Absent, hasEverythingInProgress = true, isWide = true) shouldBe
-                listOf(HomeBlock.EverythingInProgress, HomeBlock.StatsBesideShelves)
+                [HomeBlock.EverythingInProgress, HomeBlock.StatsBesideShelves]
         }
 
         test("a slot on a wide window: beside stats, then everything in progress, then shelves") {
             blocks(finished, hasEverythingInProgress = true, isWide = true) shouldBe
-                listOf(HomeBlock.SlotBesideStats, HomeBlock.EverythingInProgress, HomeBlock.Shelves)
+                [HomeBlock.SlotBesideStats, HomeBlock.EverythingInProgress, HomeBlock.Shelves]
         }
 
         test("every slot kind leads, in the slot position") {
             blocks(finished, hasEverythingInProgress = true) shouldBe
-                listOf(HomeBlock.Finished, HomeBlock.EverythingInProgress, HomeBlock.Stats, HomeBlock.Shelves)
+                [HomeBlock.Finished, HomeBlock.EverythingInProgress, HomeBlock.Stats, HomeBlock.Shelves]
             blocks(nothing, hasEverythingInProgress = false) shouldBe
-                listOf(HomeBlock.NothingInProgress, HomeBlock.Stats, HomeBlock.Shelves)
+                [HomeBlock.NothingInProgress, HomeBlock.Stats, HomeBlock.Shelves]
             blocks(welcome, hasEverythingInProgress = false) shouldBe
-                listOf(HomeBlock.Welcome, HomeBlock.Stats, HomeBlock.Shelves)
+                [HomeBlock.Welcome, HomeBlock.Stats, HomeBlock.Shelves]
         }
 
         test("first sync puts the strip above a skeleton slot and keeps the rest in order") {
             blocks(HomeSlot.FirstSync, hasEverythingInProgress = true, showsStrip = true) shouldBe
-                listOf(
+                [
                     HomeBlock.FirstSyncStrip,
                     HomeBlock.FirstSync,
                     HomeBlock.EverythingInProgress,
                     HomeBlock.Stats,
                     HomeBlock.Shelves,
-                )
+                ]
         }
 
         test("a scan or an arriving library shows the strip above any slot, and with no slot at all (H5)") {
             blocks(finished, hasEverythingInProgress = false, showsStrip = true) shouldBe
-                listOf(HomeBlock.FirstSyncStrip, HomeBlock.Finished, HomeBlock.Stats, HomeBlock.Shelves)
+                [HomeBlock.FirstSyncStrip, HomeBlock.Finished, HomeBlock.Stats, HomeBlock.Shelves]
             blocks(HomeSlot.Absent, hasEverythingInProgress = true, showsStrip = true) shouldBe
-                listOf(HomeBlock.FirstSyncStrip, HomeBlock.EverythingInProgress, HomeBlock.Stats, HomeBlock.Shelves)
+                [HomeBlock.FirstSyncStrip, HomeBlock.EverythingInProgress, HomeBlock.Stats, HomeBlock.Shelves]
         }
 
         test("the offline pill sits under the greeting, above the strip, and never reorders the rest") {
             blocks(HomeSlot.Absent, hasEverythingInProgress = true, isOffline = true) shouldBe
-                listOf(HomeBlock.Offline, HomeBlock.EverythingInProgress, HomeBlock.Stats, HomeBlock.Shelves)
+                [HomeBlock.Offline, HomeBlock.EverythingInProgress, HomeBlock.Stats, HomeBlock.Shelves]
             blocks(finished, hasEverythingInProgress = false, isOffline = true, showsStrip = true) shouldBe
-                listOf(HomeBlock.Offline, HomeBlock.FirstSyncStrip, HomeBlock.Finished, HomeBlock.Stats, HomeBlock.Shelves)
+                [HomeBlock.Offline, HomeBlock.FirstSyncStrip, HomeBlock.Finished, HomeBlock.Stats, HomeBlock.Shelves]
         }
 
         test("a failed Continue Listening takes the slot position as one line") {
             blocks(HomeSlot.Absent, hasEverythingInProgress = false, continueListeningFailed = true) shouldBe
-                listOf(HomeBlock.ContinueListeningFailed, HomeBlock.Stats, HomeBlock.Shelves)
+                [HomeBlock.ContinueListeningFailed, HomeBlock.Stats, HomeBlock.Shelves]
         }
 
         test("offline and a failed Continue Listening both show: they are separate signals") {
             blocks(HomeSlot.Absent, hasEverythingInProgress = false, isOffline = true, continueListeningFailed = true) shouldBe
-                listOf(HomeBlock.Offline, HomeBlock.ContinueListeningFailed, HomeBlock.Stats, HomeBlock.Shelves)
+                [HomeBlock.Offline, HomeBlock.ContinueListeningFailed, HomeBlock.Stats, HomeBlock.Shelves]
         }
 
         test("on a wide window every slot sits beside the stats") {
-            listOf(finished, nothing, welcome, HomeSlot.FirstSync).forEach { slot ->
+            [finished, nothing, welcome, HomeSlot.FirstSync].forEach { slot ->
                 blocks(slot, hasEverythingInProgress = true, isWide = true).first() shouldBe HomeBlock.SlotBesideStats
             }
         }

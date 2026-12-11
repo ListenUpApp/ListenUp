@@ -51,7 +51,7 @@ private class FakeRatingGraphQl {
     var byTitle: Pair<HttpStatusCode, String> = HttpStatusCode.OK to """{"data":{"books":[]}}"""
 
     /** Tokens Hardcover answers 401 for, whatever is asked. */
-    var rejected: Set<String> = emptySet()
+    var rejected: Set<String> = []
 
     val client =
         HardcoverGraphQlClient(
@@ -166,7 +166,7 @@ class HardcoverRatingSourceTest :
                 connect("member", UserRoleColumn.MEMBER)
                 connect("admin", UserRoleColumn.ADMIN)
                 connect("root", UserRoleColumn.ROOT)
-                store.healthyUserIds() shouldBe listOf("root", "admin", "member")
+                store.healthyUserIds() shouldBe ["root", "admin", "member"]
                 connection.pick() shouldBe PickedHardcoverConnection("root", "hc-root")
             }
         }
@@ -177,7 +177,7 @@ class HardcoverRatingSourceTest :
                 connect("admin", UserRoleColumn.ADMIN)
                 graphQl.byAsin = HttpStatusCode.OK to FOUND_BY_ASIN
                 rating(BookIdentity(asin = "B08G9RZBTT", title = "Project Hail Mary"))
-                graphQl.asked.map { it.token } shouldBe listOf("at-admin")
+                graphQl.asked.map { it.token } shouldBe ["at-admin"]
             }
         }
 
@@ -186,7 +186,7 @@ class HardcoverRatingSourceTest :
                 connect("member")
                 graphQl.byAsin = HttpStatusCode.OK to FOUND_BY_ASIN
                 rating(BookIdentity(asin = "B08G9RZBTT", title = "Project Hail Mary"))
-                graphQl.asked.map { it.token } shouldBe listOf("at-member")
+                graphQl.asked.map { it.token } shouldBe ["at-member"]
             }
         }
 
@@ -198,7 +198,7 @@ class HardcoverRatingSourceTest :
                 val meta = result.shouldBeInstanceOf<AppResult.Success<ExternalRatingMeta?>>().data!!
                 meta.count shouldBe 8107
                 meta.region shouldBe null
-                graphQl.lookups shouldBe listOf("asin")
+                graphQl.lookups shouldBe ["asin"]
             }
         }
 
@@ -208,7 +208,7 @@ class HardcoverRatingSourceTest :
                 graphQl.byIsbn = HttpStatusCode.OK to FOUND_BY_ISBN
                 val result = rating(BookIdentity(asin = "B072HRZ7LD", isbn = "9780593135204", title = "Project Hail Mary"))
                 result.shouldBeInstanceOf<AppResult.Success<ExternalRatingMeta?>>().data!!.count shouldBe 8107
-                graphQl.lookups shouldBe listOf("asin", "isbn")
+                graphQl.lookups shouldBe ["asin", "isbn"]
             }
         }
 
@@ -221,7 +221,7 @@ class HardcoverRatingSourceTest :
                 // Two Barbara Robinson records (58 and 2 ratings); a third by another author is no match.
                 meta.count shouldBe 58
                 meta.average shouldBe 4.2586206896551724
-                graphQl.lookups shouldBe listOf("asin", "isbn", "title")
+                graphQl.lookups shouldBe ["asin", "isbn", "title"]
             }
         }
 
@@ -300,7 +300,7 @@ class HardcoverRatingSourceTest :
                 connect("member")
                 graphQl.byTitle = HttpStatusCode.OK to PAGEANT_CANDIDATES
                 rating(PAGEANT).shouldBeInstanceOf<AppResult.Success<ExternalRatingMeta?>>().data!!.count shouldBe 58
-                graphQl.asked.map { it.token }.distinct() shouldBe listOf("at-member")
+                graphQl.asked.map { it.token }.distinct() shouldBe ["at-member"]
             }
         }
 
@@ -319,7 +319,7 @@ class HardcoverRatingSourceTest :
 
                 rating(BookIdentity(asin = "B08G9RZBTT", title = "Project Hail Mary"))
 
-                graphQl.asked.map { it.token } shouldBe listOf(ADMIN_TOKEN)
+                graphQl.asked.map { it.token } shouldBe [ADMIN_TOKEN]
             }
         }
 
@@ -333,7 +333,7 @@ class HardcoverRatingSourceTest :
                 val result = rating(BookIdentity(asin = "B08G9RZBTT", title = "Project Hail Mary"))
 
                 result.shouldBeInstanceOf<AppResult.Success<ExternalRatingMeta?>>().data!!.count shouldBe 8107
-                graphQl.asked.map { it.token } shouldBe listOf(ADMIN_TOKEN, "at-admin")
+                graphQl.asked.map { it.token } shouldBe [ADMIN_TOKEN, "at-admin"]
                 apiTokens.status() shouldBe
                     com.calypsan.listenup.api.dto.admin.HardcoverApiTokenStatus
                         .Rejected("simon")

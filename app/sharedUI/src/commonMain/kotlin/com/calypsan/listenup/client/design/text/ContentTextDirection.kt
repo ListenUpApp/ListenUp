@@ -59,7 +59,7 @@ private fun strongDirection(
  * blocks (Hanifi Rohingya at U+10D00, Adlam at U+1E900 among them).
  */
 private val RightToLeftScripts =
-    listOf(0x0590..0x08FF, 0xFB1D..0xFDFF, 0xFE70..0xFEFF, 0x10800..0x10FFF, 0x1E800..0x1EFFF)
+    [0x0590..0x08FF, 0xFB1D..0xFDFF, 0xFE70..0xFEFF, 0x10800..0x10FFF, 0x1E800..0x1EFFF]
 
 private const val LEFT_TO_RIGHT_MARK = 0x200E
 private const val RIGHT_TO_LEFT_MARK = 0x200F
@@ -158,7 +158,7 @@ fun TextStyle.forProse(): TextStyle = copy(textAlign = TextAlign.Start)
 /** Every style of this typography, the fifteen baseline roles then their emphasized twins. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 internal fun Typography.allStyles(): List<TextStyle> =
-    listOf(
+    [
         displayLarge,
         displayMedium,
         displaySmall,
@@ -189,7 +189,7 @@ internal fun Typography.allStyles(): List<TextStyle> =
         labelLargeEmphasized,
         labelMediumEmphasized,
         labelSmallEmphasized,
-    )
+    ]
 
 /**
  * The layout's start edge as a side: left, or right in a right-to-left layout. Use it instead of `Start`,

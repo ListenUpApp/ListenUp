@@ -52,7 +52,7 @@ class LibraryPhoneControlsTest :
                         testLibraryPage(
                             state = contractLibrary(books),
                             onStartSelecting = {},
-                            inbox = InboxBadgeState(heldCount = 3, previewBookIds = listOf("h1", "h2", "h3")),
+                            inbox = InboxBadgeState(heldCount = 3, previewBookIds = ["h1", "h2", "h3"]),
                         )
                     }
                 }

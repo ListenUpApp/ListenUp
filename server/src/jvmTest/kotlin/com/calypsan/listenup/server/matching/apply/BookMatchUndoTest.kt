@@ -41,8 +41,8 @@ class BookMatchUndoTest :
                     after.copy(revision = before.revision, updatedAt = before.updatedAt) shouldBe before
                     after.fieldProvenance shouldBe before.fieldProvenance
                     rig.coverColumns() shouldBe coverBefore
-                    rig.moodNames() shouldBe listOf("Hopeful")
-                    rig.tagNames() shouldBe listOf("Heist")
+                    rig.moodNames() shouldBe ["Hopeful"]
+                    rig.tagNames() shouldBe ["Heist"]
                 }
             }
         }
@@ -53,11 +53,11 @@ class BookMatchUndoTest :
                     val rig = MatchRig(this@withSqlDatabase)
                     rig.seedBook()
                     val receipt = rig.applier.apply(rig.book(), rig.fullRequest(), US, "u1").shouldSucceed()
-                    rig.moodWriter.writeMoods(BookId(BOOK), listOf("Wistful"))
+                    rig.moodWriter.writeMoods(BookId(BOOK), ["Wistful"])
 
                     rig.undoer.undo(receipt.receiptId).shouldSucceed()
 
-                    rig.moodNames() shouldContainExactlyInAnyOrder listOf("Hopeful", "Wistful")
+                    rig.moodNames() shouldContainExactlyInAnyOrder ["Hopeful", "Wistful"]
                 }
             }
         }
@@ -67,13 +67,13 @@ class BookMatchUndoTest :
                 runTest {
                     val rig = MatchRig(this@withSqlDatabase)
                     rig.seedBook()
-                    val addTenseOnly = rig.fullRequest().copy(moods = LabelSetChange(add = listOf("Tense")))
+                    val addTenseOnly = rig.fullRequest().copy(moods = LabelSetChange(add = ["Tense"]))
                     val receipt = rig.applier.apply(rig.book(), addTenseOnly, US, "u1").shouldSucceed()
-                    rig.moodWriter.setBookMoods(BookId(BOOK), listOf("Tense"))
+                    rig.moodWriter.setBookMoods(BookId(BOOK), ["Tense"])
 
                     rig.undoer.undo(receipt.receiptId).shouldSucceed()
 
-                    rig.moodNames() shouldBe emptyList()
+                    rig.moodNames() shouldBe []
                 }
             }
         }
@@ -136,7 +136,7 @@ class BookMatchUndoTest :
                             .apply(
                                 rig.book(),
                                 rig.fullRequest().copy(
-                                    chapterOrdinals = emptyList(),
+                                    chapterOrdinals = [],
                                     genres =
                                         com.calypsan.listenup.api.dto.match
                                             .LabelSetChange(),

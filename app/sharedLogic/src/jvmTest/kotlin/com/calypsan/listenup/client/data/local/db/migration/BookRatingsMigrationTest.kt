@@ -28,7 +28,7 @@ class BookRatingsMigrationTest :
                 )
                 v8.close()
 
-                val v9 = helper.runMigrationsAndValidate(version = 9, migrations = listOf(MIGRATION_8_9))
+                val v9 = helper.runMigrationsAndValidate(version = 9, migrations = [MIGRATION_8_9])
 
                 v9.withStatement("SELECT COUNT(*) FROM book_moods") { statement ->
                     statement.step() shouldBe true

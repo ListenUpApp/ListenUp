@@ -87,7 +87,7 @@ class ChapterEditRowTest {
         composeRule.onNodeWithContentDescription("Nudge back").performClick()
         composeRule.onNodeWithContentDescription("Nudge forward").performClick()
 
-        assert(steps == listOf(-1_000L, 1_000L)) { "expected a second back then forward, got $steps" }
+        assert(steps == [-1_000L, 1_000L]) { "expected a second back then forward, got $steps" }
     }
 
     @Test

@@ -29,8 +29,8 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.test.runTest
 import kotlin.time.Instant
 
-private val WEIR = listOf(AudibleContributor("A1", "Andy Weir"))
-private val PORTER = listOf(AudibleContributor("", "Ray Porter"))
+private val WEIR = [AudibleContributor("A1", "Andy Weir")]
+private val PORTER = [AudibleContributor("", "Ray Porter")]
 
 private fun hit(
     asin: String,
@@ -61,8 +61,8 @@ private fun book(asin: String) =
         runtimeMinutes = 970,
         description = "",
         coverUrl = "https://img/$asin.jpg",
-        series = emptyList(),
-        genres = emptyList(),
+        series = [],
+        genres = [],
         language = "english",
         rating = 4.8f,
         ratingCount = 10,
@@ -72,7 +72,7 @@ private fun book(asin: String) =
 /** Records what Audible was asked, store by store. */
 private class RecordingAudible(
     val books: Map<Pair<AudibleRegion, String>, AudibleBook> = emptyMap(),
-    val searchHits: List<AudibleSearchResult> = emptyList(),
+    val searchHits: List<AudibleSearchResult> = [],
     val searchFailure: MetadataError? = null,
     val chapters: Int = 36,
 ) : AudibleApi {
@@ -102,7 +102,7 @@ private class RecordingAudible(
     override suspend fun getProductTags(
         region: AudibleRegion,
         asin: String,
-    ): AppResult<List<ProductTag>> = AppResult.Success(emptyList())
+    ): AppResult<List<ProductTag>> = AppResult.Success([])
 }
 
 private class NoITunes : ITunesApi {
@@ -114,11 +114,11 @@ private class NoITunes : ITunesApi {
     override suspend fun searchCovers(
         title: String,
         author: String,
-    ): AppResult<List<ITunesCoverHit>> = AppResult.Success(emptyList())
+    ): AppResult<List<ITunesCoverHit>> = AppResult.Success([])
 }
 
 private fun lookup(
-    keys: List<FindKey> = emptyList(),
+    keys: List<FindKey> = [],
     asin: String? = null,
     identify: Boolean = true,
     text: String = "Project Hail Mary Andy Weir",
@@ -149,23 +149,23 @@ class AudibleProviderFindTest :
                 val audible =
                     RecordingAudible(
                         books = mapOf((AudibleRegion.UK to "B0UK") to book("B0UK")),
-                        searchHits = listOf(hit("B08G9PRS1K")),
+                        searchHits = [hit("B08G9PRS1K")],
                     )
                 runTest {
                     val answer =
                         provider(audible, sql)
-                            .findBooks(lookup(keys = listOf(FindKey("B0UK", "uk"))), MetadataLocale("us"))
+                            .findBooks(lookup(keys = [FindKey("B0UK", "uk")]), MetadataLocale("us"))
                             .shouldBeInstanceOf<AppResult.Success<FindAnswer>>()
                             .data
 
-                    audible.asked shouldBe listOf("book:uk:B0UK", "search:us:Project Hail Mary Andy Weir")
+                    audible.asked shouldBe ["book:uk:B0UK", "search:us:Project Hail Mary Andy Weir"]
                     answer.steps shouldBe setOf(FindStep.LINK, FindStep.TEXT)
                     val linked = answer.books.first()
                     linked.key shouldBe "B0UK"
                     linked.region shouldBe "uk"
                     linked.viaLink shouldBe true
                     linked.chapterCount shouldBe 36
-                    linked.narrators shouldBe listOf("Ray Porter")
+                    linked.narrators shouldBe ["Ray Porter"]
                     linked.durationMs shouldBe 970 * 60_000L
                     linked.format shouldBe EditionFormat.UNABRIDGED
                     answer.books[1].region shouldBe "us"
@@ -186,7 +186,7 @@ class AudibleProviderFindTest :
                     val byTitle = provider(audible, sql).findBooks(lookup(identify = false), MetadataLocale("us"))
                     byTitle.shouldBeInstanceOf<AppResult.Success<FindAnswer>>().data.steps shouldBe setOf(FindStep.TEXT)
                     // The search itself is served from MetadataService's 24-hour cache; no book was looked up.
-                    audible.asked shouldBe emptyList()
+                    audible.asked shouldBe []
                 }
             }
         }
@@ -194,7 +194,7 @@ class AudibleProviderFindTest :
         test("a dramatised hit is marked, whatever Audible's format says") {
             withSqlDatabase {
                 val audible =
-                    RecordingAudible(searchHits = listOf(hit("B2", title = "Project Hail Mary [Dramatized Adaptation]")))
+                    RecordingAudible(searchHits = [hit("B2", title = "Project Hail Mary [Dramatized Adaptation]")])
                 runTest {
                     val answer = provider(audible, sql).findBooks(lookup(), MetadataLocale("us"))
                     answer

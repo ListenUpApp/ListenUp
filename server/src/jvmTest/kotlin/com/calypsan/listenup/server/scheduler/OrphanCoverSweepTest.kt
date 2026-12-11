@@ -138,7 +138,7 @@ class OrphanCoverSweepTest :
                         object : CoverReferences {
                             override suspend fun bookCoverPaths(): Set<String> = error("database unreadable")
 
-                            override suspend fun pinnedCoverPaths(): Set<String> = emptySet()
+                            override suspend fun pinnedCoverPaths(): Set<String> = []
                         }
                     rig.sweeper(references = broken).runOnce()
                     stray.exists() shouldBe true

@@ -41,6 +41,6 @@ class NoPresentationImportsBelowPresentationRule :
         }
     }) {
     private companion object {
-        val LOWER_LAYER_PATHS = listOf("/client/data/", "/client/playback/", "/client/domain/", "/client/core/")
+        val LOWER_LAYER_PATHS = ["/client/data/", "/client/playback/", "/client/domain/", "/client/core/"]
     }
 }

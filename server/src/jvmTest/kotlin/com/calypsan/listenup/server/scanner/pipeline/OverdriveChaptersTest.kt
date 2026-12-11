@@ -20,10 +20,10 @@ class OverdriveChaptersTest :
             val meta =
                 overdriveTrack(
                     durationMs = 1_800_000L,
-                    markers = listOf("Chapter 1" to "0:00.000", "Chapter 2" to "15:51.000"),
+                    markers = ["Chapter 1" to "0:00.000", "Chapter 2" to "15:51.000"],
                 )
 
-            val chapters = OverdriveChapters.parse(listOf(track)) { meta }
+            val chapters = OverdriveChapters.parse([track]) { meta }
 
             chapters.shouldNotBeNullAnd { parsed ->
                 parsed shouldHaveSize 2
@@ -39,11 +39,11 @@ class OverdriveChaptersTest :
         }
 
         test("multi file: per-track times are offset by preceding track durations") {
-            val tracks = listOf(trackEntry("01.mp3"), trackEntry("02.mp3"))
+            val tracks = [trackEntry("01.mp3"), trackEntry("02.mp3")]
             val byTrack =
                 mapOf(
-                    tracks[0] to overdriveTrack(60_000L, listOf("Chapter 1" to "0:00.000")),
-                    tracks[1] to overdriveTrack(120_000L, listOf("Chapter 2" to "0:00.000")),
+                    tracks[0] to overdriveTrack(60_000L, ["Chapter 1" to "0:00.000"]),
+                    tracks[1] to overdriveTrack(120_000L, ["Chapter 2" to "0:00.000"]),
                 )
 
             val chapters = OverdriveChapters.parse(tracks) { byTrack[it] }
@@ -58,10 +58,10 @@ class OverdriveChaptersTest :
         }
 
         test("all-or-nothing: a track with no marker frame aborts to null") {
-            val tracks = listOf(trackEntry("01.mp3"), trackEntry("02.mp3"))
+            val tracks = [trackEntry("01.mp3"), trackEntry("02.mp3")]
             val byTrack =
                 mapOf(
-                    tracks[0] to overdriveTrack(60_000L, listOf("Chapter 1" to "0:00.000")),
+                    tracks[0] to overdriveTrack(60_000L, ["Chapter 1" to "0:00.000"]),
                     tracks[1] to embeddedNoMarkers(120_000L), // no OverDrive frame
                 )
 
@@ -69,8 +69,8 @@ class OverdriveChaptersTest :
         }
 
         test("null metadata for any track aborts to null") {
-            val tracks = listOf(trackEntry("01.mp3"), trackEntry("02.mp3"))
-            val byTrack = mapOf(tracks[0] to overdriveTrack(60_000L, listOf("Chapter 1" to "0:00.000")))
+            val tracks = [trackEntry("01.mp3"), trackEntry("02.mp3")]
+            val byTrack = mapOf(tracks[0] to overdriveTrack(60_000L, ["Chapter 1" to "0:00.000"]))
 
             OverdriveChapters.parse(tracks) { byTrack[it] }.shouldBeNull()
         }
@@ -81,14 +81,14 @@ class OverdriveChaptersTest :
                 overdriveTrack(
                     durationMs = 60_000L,
                     markers =
-                        listOf(
+                        [
                             "Chapter 1" to "0:00.000",
                             "Chapter 1 (02)" to "0:20.000",
                             "Chapter 1 continued" to "0:40.000",
-                        ),
+                        ],
                 )
 
-            val chapters = OverdriveChapters.parse(listOf(track)) { meta }
+            val chapters = OverdriveChapters.parse([track]) { meta }
 
             chapters.shouldNotBeNullAnd { parsed ->
                 parsed shouldHaveSize 1
@@ -99,9 +99,9 @@ class OverdriveChaptersTest :
 
         test("time parses hours, minutes, seconds, and millis") {
             val track = trackEntry("Book.mp3")
-            val meta = overdriveTrack(10_000_000L, listOf("Deep" to "1:02:03.500"))
+            val meta = overdriveTrack(10_000_000L, ["Deep" to "1:02:03.500"])
 
-            OverdriveChapters.parse(listOf(track)) { meta }.shouldNotBeNullAnd {
+            OverdriveChapters.parse([track]) { meta }.shouldNotBeNullAnd {
                 it[0].startMs shouldBe 3_723_500L // 1h + 2m + 3.5s
             }
         }
@@ -110,14 +110,14 @@ class OverdriveChaptersTest :
             val track = trackEntry("Book.mp3")
             val meta = overdriveTrack(60_000L, rawMarkerXml = "<not-closed")
 
-            OverdriveChapters.parse(listOf(track)) { meta }.shouldBeNull()
+            OverdriveChapters.parse([track]) { meta }.shouldBeNull()
         }
 
         test("a marker block whose chapters are all filtered contributes nothing → null") {
             val track = trackEntry("Book.mp3")
-            val meta = overdriveTrack(60_000L, listOf("Section (1)" to "0:00.000"))
+            val meta = overdriveTrack(60_000L, ["Section (1)" to "0:00.000"])
 
-            OverdriveChapters.parse(listOf(track)) { meta }.shouldBeNull()
+            OverdriveChapters.parse([track]) { meta }.shouldBeNull()
         }
 
         test("near-duplicate sub-0.1s markers are dropped as ghosts") {
@@ -126,16 +126,16 @@ class OverdriveChaptersTest :
                 overdriveTrack(
                     durationMs = 600_000L,
                     markers =
-                        listOf(
+                        [
                             "Chapter 1" to "0:00.000",
                             "Chapter 1 alt" to "0:00.050", // 50ms after → first chapter is a ghost
                             "Chapter 2" to "0:10.000",
-                        ),
+                        ],
                 )
 
-            OverdriveChapters.parse(listOf(track)) { meta }.shouldNotBeNullAnd { parsed ->
-                parsed.map { c -> c.title } shouldBe listOf("Chapter 1 alt", "Chapter 2")
-                parsed.map { c -> c.index } shouldBe listOf(1, 2)
+            OverdriveChapters.parse([track]) { meta }.shouldNotBeNullAnd { parsed ->
+                parsed.map { c -> c.title } shouldBe ["Chapter 1 alt", "Chapter 2"]
+                parsed.map { c -> c.index } shouldBe [1, 2]
                 parsed[0].startMs shouldBe 0L // leading ghost absorbed — no uncovered head
             }
         }
@@ -145,7 +145,7 @@ class OverdriveChaptersTest :
             val xml = "<Markers><Marker><Name>Chapter 1</Name><Time>0:00.000</Time></Marker></Markers>"
             val meta = embeddedNoMarkers(60_000L).let { it.copy(tags = it.tags.copy(custom = mapOf("OVERDRIVE MEDIAMARKERS" to xml))) }
 
-            OverdriveChapters.parse(listOf(track)) { meta }.shouldNotBeNullAnd { parsed ->
+            OverdriveChapters.parse([track]) { meta }.shouldNotBeNullAnd { parsed ->
                 parsed shouldHaveSize 1
                 parsed[0].title shouldBe "Chapter 1"
             }
@@ -156,10 +156,10 @@ class OverdriveChaptersTest :
             val meta =
                 overdriveTrack(
                     durationMs = 600_000L,
-                    markers = listOf("A" to "3:00.000", "B" to "1:00.000"), // B before A → corrupt
+                    markers = ["A" to "3:00.000", "B" to "1:00.000"], // B before A → corrupt
                 )
 
-            OverdriveChapters.parse(listOf(track)) { meta }.shouldBeNull()
+            OverdriveChapters.parse([track]) { meta }.shouldBeNull()
         }
     })
 
@@ -180,7 +180,7 @@ private fun trackEntry(filename: String): TrackEntry =
 /** An [EmbeddedAudioMetadata] carrying an OverDrive marker frame built from `(name, time)` pairs. */
 private fun overdriveTrack(
     durationMs: Long,
-    markers: List<Pair<String, String>> = emptyList(),
+    markers: List<Pair<String, String>> = [],
     rawMarkerXml: String? = null,
 ): EmbeddedAudioMetadata {
     val xml =
@@ -202,10 +202,10 @@ private fun embeddedNoMarkers(durationMs: Long): EmbeddedAudioMetadata =
             AudioTags(
                 title = null,
                 subtitle = null,
-                authors = emptyList(),
-                narrators = emptyList(),
-                series = emptyList(),
-                genres = emptyList(),
+                authors = [],
+                narrators = [],
+                series = [],
+                genres = [],
                 description = null,
                 publisher = null,
                 publishedYear = null,
@@ -216,7 +216,7 @@ private fun embeddedNoMarkers(durationMs: Long): EmbeddedAudioMetadata =
                 discNumber = null,
                 custom = emptyMap(),
             ),
-        chapters = emptyList(),
+        chapters = [],
         chaptersSource = ChapterSource.None,
         artwork = null,
     )

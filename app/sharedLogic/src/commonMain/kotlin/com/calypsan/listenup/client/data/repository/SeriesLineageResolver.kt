@@ -32,7 +32,7 @@ internal class SeriesLineageResolver(
     ): SeriesLineage {
         val ancestors = tree.ancestorsOf(seriesId).mapNotNull(byId::get)
         val childIds = tree.childrenOf(seriesId)
-        if (childIds.isEmpty()) return SeriesLineage(ancestors, emptyList(), emptyList())
+        if (childIds.isEmpty()) return SeriesLineage(ancestors, [], [])
 
         val subtree = tree.subtreeOf(seriesId)
         val memberships =

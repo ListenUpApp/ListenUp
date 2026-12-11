@@ -37,11 +37,11 @@ class LibraryLessCollectionSyncTest :
                 mintRootToken()
                 val memberToken = registerMember()
 
-                listOf(
+                [
                     "collections",
                     "collection_books",
                     "collection_shares",
-                ).forEach { domain ->
+                ].forEach { domain ->
                     authedService<SyncStreamService>(memberToken)
                         .pullDomain(domain, since = 0, limit = 500)
                         .shouldSucceed()

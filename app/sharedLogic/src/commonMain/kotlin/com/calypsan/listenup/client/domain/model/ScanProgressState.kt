@@ -20,7 +20,7 @@ data class ScanProgressState(
     val authors: Int = 0,
     val durationMs: Long = 0,
     val currentFile: String? = null,
-    val recentBooks: List<ScanBookRef> = emptyList(),
+    val recentBooks: List<ScanBookRef> = [],
     val startedAtMs: Long = 0,
 ) {
     /** The phase in words. `"unknown"` is `ScanPhase.UNKNOWN`, a phase a newer server added: generic "Working". */

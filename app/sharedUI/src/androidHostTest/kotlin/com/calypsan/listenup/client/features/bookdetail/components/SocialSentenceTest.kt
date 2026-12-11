@@ -44,7 +44,7 @@ class SocialSentenceTest {
         assertSentence(
             ReadersSummary(
                 listening = refs("Maya", "Priya", "A", "B", "C"),
-                finished = emptyList(),
+                finished = [],
                 avatars = refs("Maya", "Priya", "A"),
                 othersCount = 3,
             ),
@@ -56,7 +56,7 @@ class SocialSentenceTest {
         assertSentence(
             ReadersSummary(
                 listening = refs("Maya", "Priya", "A"),
-                finished = emptyList(),
+                finished = [],
                 avatars = refs("Maya", "Priya", "A"),
                 othersCount = 1,
             ),
@@ -66,14 +66,14 @@ class SocialSentenceTest {
     @Test
     fun `only finished`() =
         assertSentence(
-            ReadersSummary(listening = emptyList(), finished = refs("Tom"), avatars = refs("Tom"), othersCount = 0),
+            ReadersSummary(listening = [], finished = refs("Tom"), avatars = refs("Tom"), othersCount = 0),
             "Tom finished it",
         )
 
     @Test
     fun `one listening`() =
         assertSentence(
-            ReadersSummary(listening = refs("Maya"), finished = emptyList(), avatars = refs("Maya"), othersCount = 0),
+            ReadersSummary(listening = refs("Maya"), finished = [], avatars = refs("Maya"), othersCount = 0),
             "Maya is listening",
         )
 

@@ -176,7 +176,7 @@ class ImportFlowViewModel(
                                                     usersResult.error.message
                                             }
                                             errorBus.emit(usersResult.error)
-                                            emptyList()
+                                            []
                                         }
                                     }
                                 uiState.value =
@@ -255,7 +255,7 @@ class ImportFlowViewModel(
                     BookSearchState(
                         absItemId = absItemId,
                         query = "",
-                        results = emptyList(),
+                        results = [],
                         isSearching = false,
                     ),
             )
@@ -302,7 +302,7 @@ class ImportFlowViewModel(
         bookSearchJob?.cancel()
 
         if (query.isBlank() || query.length < MIN_SEARCH_QUERY_LENGTH) {
-            updateReview { it.copy(bookSearch = it.bookSearch?.copy(results = emptyList(), isSearching = false)) }
+            updateReview { it.copy(bookSearch = it.bookSearch?.copy(results = [], isSearching = false)) }
             return
         }
 
@@ -316,7 +316,7 @@ class ImportFlowViewModel(
                     val result =
                         searchRepository.search(
                             query = query,
-                            types = listOf(SearchHitType.BOOK),
+                            types = [SearchHitType.BOOK],
                         )
                     val hits =
                         result.hits.map { hit ->

@@ -45,8 +45,8 @@ data class CustomBookJson(
     val runtimeMinutes: Int? = null,
     val explicit: Boolean? = null,
     val abridged: Boolean? = null,
-    val authors: List<CustomCreditJson> = emptyList(),
-    val narrators: List<CustomCreditJson> = emptyList(),
+    val authors: List<CustomCreditJson> = [],
+    val narrators: List<CustomCreditJson> = [],
 )
 
 /** One credited contributor on a `/book` response; [key] is the endpoint's stable person id when it has one. */

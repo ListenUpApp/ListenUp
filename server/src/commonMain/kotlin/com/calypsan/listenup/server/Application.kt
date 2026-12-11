@@ -42,7 +42,7 @@ suspend fun Application.module() {
     val applicationScope = applicationScopeOf(coroutineContext)
     val resolvedLibraryPaths =
         resolveLibraryPaths().ifEmpty {
-            resolveDemoLibraryFallback(seedProfile)?.let { listOf(it) }.orEmpty()
+            resolveDemoLibraryFallback(seedProfile)?.let { [it] }.orEmpty()
         }
     val homeDir = resolveImageHome()
     acquireDataDirLockIfEnabled(homeDir)

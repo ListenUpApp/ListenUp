@@ -301,7 +301,7 @@ class BookAccessPolicyTest :
                 val private = "private-book"
                 val uncollected = "uncollected-book"
                 val inbox = "inbox-book"
-                listOf(owned, shared, public, private, uncollected, inbox).forEach { sql.seedTestBook(it) }
+                [owned, shared, public, private, uncollected, inbox].forEach { sql.seedTestBook(it) }
                 val f = fixture()
                 runTest {
                     f.collectionRepo.upsert(collectionFixture("owned-col", owner = "u2"))
@@ -327,7 +327,7 @@ class BookAccessPolicyTest :
                     val accessibleIds =
                         f.policy.accessibleBookIds("u2", UserRole.MEMBER)
                             ?: error("expected a constrained id set for a member")
-                    listOf(owned, shared, public, private, uncollected, inbox).forEach { bookId ->
+                    [owned, shared, public, private, uncollected, inbox].forEach { bookId ->
                         f.policy.canAccess("u2", UserRole.MEMBER, bookId) shouldBe (bookId in accessibleIds)
                     }
                 }

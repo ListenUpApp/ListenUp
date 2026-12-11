@@ -44,7 +44,7 @@ class FakePlaybackManager : PlaybackManager {
     val currentChapterFlow = MutableStateFlow<ChapterInfo?>(null)
     override val currentChapter: StateFlow<ChapterInfo?> = currentChapterFlow.asStateFlow()
 
-    val chaptersFlow = MutableStateFlow<List<Chapter>>(emptyList())
+    val chaptersFlow = MutableStateFlow<List<Chapter>>([])
     override val chapters: StateFlow<List<Chapter>> = chaptersFlow.asStateFlow()
 
     val currentPositionMsFlow = MutableStateFlow(0L)
@@ -96,25 +96,25 @@ class FakePlaybackManager : PlaybackManager {
      */
     var prepareForPlaybackSuspension: suspend () -> Unit = {}
 
-    val activatedBookIds: MutableList<BookId> = mutableListOf()
-    val prepareForPlaybackCalls: MutableList<BookId> = mutableListOf()
-    val prepareForPlaybackStarts: MutableList<PlaybackStart> = mutableListOf()
-    val startPlaybackCalls: MutableList<StartPlaybackCall> = mutableListOf()
-    val reportedErrors: MutableList<AppError> = mutableListOf()
+    val activatedBookIds: MutableList<BookId> = []
+    val prepareForPlaybackCalls: MutableList<BookId> = []
+    val prepareForPlaybackStarts: MutableList<PlaybackStart> = []
+    val startPlaybackCalls: MutableList<StartPlaybackCall> = []
+    val reportedErrors: MutableList<AppError> = []
     var clearPlaybackCalls: Int = 0
     var clearErrorCalls: Int = 0
-    val setPlayingCalls: MutableList<Boolean> = mutableListOf()
-    val setBufferingCalls: MutableList<Boolean> = mutableListOf()
-    val setPlaybackStateCalls: MutableList<PlaybackState> = mutableListOf()
-    val updatedPositions: MutableList<Long> = mutableListOf()
+    val setPlayingCalls: MutableList<Boolean> = []
+    val setBufferingCalls: MutableList<Boolean> = []
+    val setPlaybackStateCalls: MutableList<PlaybackState> = []
+    val updatedPositions: MutableList<Long> = []
 
     /** `(from, to)` of every [onSeek]; the seek also lands in [updatedPositions], as the playhead moves with it. */
-    val seeks: MutableList<Pair<Long, Long>> = mutableListOf()
-    val updatedSpeeds: MutableList<Float> = mutableListOf()
-    val speedChanges: MutableList<Float> = mutableListOf()
-    val speedResets: MutableList<Float> = mutableListOf()
-    val boostChanges: MutableList<Float> = mutableListOf()
-    val boostResets: MutableList<Float> = mutableListOf()
+    val seeks: MutableList<Pair<Long, Long>> = []
+    val updatedSpeeds: MutableList<Float> = []
+    val speedChanges: MutableList<Float> = []
+    val speedResets: MutableList<Float> = []
+    val boostChanges: MutableList<Float> = []
+    val boostResets: MutableList<Float> = []
 
     data class StartPlaybackCall(
         val player: AudioPlayer,
@@ -228,7 +228,7 @@ class FakePlaybackManager : PlaybackManager {
     }
 
     /** Records raw `(index, offset)` calls, then converts via [currentTimelineFlow] like production. */
-    val updatedMediaItemPositions: MutableList<Pair<Int, Long>> = mutableListOf()
+    val updatedMediaItemPositions: MutableList<Pair<Int, Long>> = []
 
     override fun updatePositionFromMediaItem(
         mediaItemIndex: Int,

@@ -48,7 +48,7 @@ class AnalyzerEnrichmentTest :
         val embeddedParser =
             EmbeddedMetadataParser(
                 detector = AudioFormatDetector(),
-                parsers = listOf(Mp3Parser()),
+                parsers = [Mp3Parser()],
             )
 
         test("embedded ID3v2 title enriches AnalyzedBook when no metadata.json") {
@@ -74,7 +74,7 @@ class AnalyzerEnrichmentTest :
                             .getOrThrow()
 
                     book.title shouldBe "Words of Radiance"
-                    book.authors shouldBe listOf("Brandon Sanderson")
+                    book.authors shouldBe ["Brandon Sanderson"]
                     book.embeddedStatus shouldBe MetadataStatus.Available
                     book.embedded.shouldNotBeNull()
                     book.embedded?.format shouldBe AudioFormat.Mp3
@@ -137,10 +137,10 @@ class AnalyzerEnrichmentTest :
                             rootRelPath = rel,
                             isFile = false,
                             files =
-                                listOf(
+                                [
                                     coverEntry,
                                     fileEntry("$rel/01.mp3", FileType.AUDIO, size = Files.size(audioPath)),
-                                ),
+                                ],
                         )
 
                     val book =
@@ -178,10 +178,10 @@ class AnalyzerEnrichmentTest :
                             rootRelPath = rel,
                             isFile = false,
                             files =
-                                listOf(
+                                [
                                     fileEntry("$rel/01.mp3", FileType.AUDIO, size = Files.size(audioPath)),
                                     fileEntry("$rel/metadata.json", FileType.METADATA, size = Files.size(metadataPath)),
-                                ),
+                                ],
                         )
 
                     val book =
@@ -222,10 +222,10 @@ class AnalyzerEnrichmentTest :
                             rootRelPath = rel,
                             isFile = false,
                             files =
-                                listOf(
+                                [
                                     fileEntry("$rel/01.mp3", FileType.AUDIO, size = Files.size(audioPath)),
                                     fileEntry("$rel/metadata.json", FileType.METADATA, size = Files.size(metadataPath)),
-                                ),
+                                ],
                         )
 
                     // Embedded ahead of metadata.json — embedded wins despite both being present.
@@ -311,10 +311,10 @@ class AnalyzerEnrichmentTest :
                             rootRelPath = rel,
                             isFile = false,
                             files =
-                                listOf(
+                                [
                                     fileEntry("$rel/01.mp3", FileType.AUDIO, size = Files.size(audioPath)),
                                     fileEntry("$rel/metadata.json", FileType.METADATA, size = Files.size(metadataPath)),
-                                ),
+                                ],
                         )
 
                     val book =
@@ -371,10 +371,10 @@ class AnalyzerEnrichmentTest :
                             rootRelPath = rel,
                             isFile = false,
                             files =
-                                listOf(
+                                [
                                     fileEntry("$rel/01.mp3", FileType.AUDIO, size = Files.size(audioPath)),
                                     fileEntry("$rel/metadata.json", FileType.METADATA, size = Files.size(metadataPath)),
-                                ),
+                                ],
                         )
 
                     val book =
@@ -386,8 +386,8 @@ class AnalyzerEnrichmentTest :
 
                     val durationMs = book.embedded.shouldNotBeNull().durationMs
                     book.chaptersSource shouldBe BookChapterSource.AbsMetadata
-                    book.chapters.map { it.title } shouldBe listOf("One", "Two", "Three")
-                    book.chapters.map { it.index } shouldBe listOf(1, 2, 3)
+                    book.chapters.map { it.title } shouldBe ["One", "Two", "Three"]
+                    book.chapters.map { it.index } shouldBe [1, 2, 3]
                     book.chapters.forEach { chapter ->
                         (chapter.startMs >= 0L && chapter.endMs <= durationMs) shouldBe true
                     }
@@ -445,7 +445,7 @@ class AnalyzerEnrichmentTest :
                             .single()
                             .getOrThrow()
 
-                    book.chapters shouldBe emptyList()
+                    book.chapters shouldBe []
                     book.chaptersSource shouldBe BookChapterSource.None
                 }
             }
@@ -501,10 +501,10 @@ class AnalyzerEnrichmentTest :
                             rootRelPath = rel,
                             isFile = false,
                             files =
-                                listOf(
+                                [
                                     fileEntry("$rel/01 Foreword.mp3", FileType.AUDIO, size = Files.size(track1Path)),
                                     fileEntry("$rel/02 Prologue.mp3", FileType.AUDIO, size = Files.size(track2Path)),
-                                ),
+                                ],
                         )
 
                     val book =
@@ -558,11 +558,11 @@ class AnalyzerEnrichmentTest :
                             rootRelPath = rel,
                             isFile = false,
                             files =
-                                listOf(
+                                [
                                     fileEntry("$rel/01.mp3", FileType.AUDIO, size = Files.size(t1)),
                                     fileEntry("$rel/02.mp3", FileType.AUDIO, size = Files.size(t2)),
                                     fileEntry("$rel/metadata.json", FileType.METADATA, size = Files.size(metaPath)),
-                                ),
+                                ],
                         )
 
                     val book =
@@ -604,10 +604,10 @@ class AnalyzerEnrichmentTest :
                             rootRelPath = rel,
                             isFile = false,
                             files =
-                                listOf(
+                                [
                                     fileEntry("$rel/01.mp3", FileType.AUDIO, size = Files.size(t1)),
                                     fileEntry("$rel/02.mp3", FileType.AUDIO, size = Files.size(t2)),
-                                ),
+                                ],
                         )
 
                     val book =
@@ -700,7 +700,7 @@ class AnalyzerEnrichmentTest :
                             .getOrThrow()
 
                     // Single-file with no chapter sources → None, not SynthesizedFromTracks.
-                    book.chapters shouldBe emptyList()
+                    book.chapters shouldBe []
                     book.chaptersSource shouldBe BookChapterSource.None
                 }
             }
@@ -725,10 +725,10 @@ class AnalyzerEnrichmentTest :
                             rootRelPath = rel,
                             isFile = false,
                             files =
-                                listOf(
+                                [
                                     fileEntry("$rel/01 Real Track.mp3", FileType.AUDIO, size = Files.size(t1)),
                                     fileEntry("$rel/02 Bad Track.mp3", FileType.AUDIO, size = Files.size(t2)),
-                                ),
+                                ],
                         )
 
                     val book =
@@ -756,13 +756,13 @@ private fun candidateForPath(
         rootRelPath = rel,
         isFile = false,
         files =
-            listOf(
+            [
                 fileEntry(
                     "$rel/${audioPath.fileName}",
                     FileType.AUDIO,
                     size = Files.size(audioPath),
                 ),
-            ),
+            ],
     )
 
 private fun fileEntry(

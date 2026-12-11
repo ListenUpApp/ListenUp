@@ -13,10 +13,10 @@ class ExtendedColorsContrastTest :
             contrastRatio(Color.White, Color.White) shouldBeLessThan 1.01
         }
 
-        listOf(
+        [
             Triple("light", LightExtendedColors, LightColorScheme),
             Triple("dark", DarkExtendedColors, DarkColorScheme),
-        ).forEach { [name, extended, scheme] ->
+        ].forEach { [name, extended, scheme] ->
             test("$name: text on the success fills clears AA") {
                 withClue("onSuccess on success") {
                     contrastRatio(extended.onSuccess, extended.success) shouldBeGreaterThanOrEqual AA_TEXT

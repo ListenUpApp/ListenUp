@@ -20,7 +20,7 @@ class CoverContentResolverTest :
         fun resolver() =
             CoverContentResolver(
                 cache = EmbeddedCoverCache(),
-                parser = EmbeddedMetadataParser(detector = AudioFormatDetector(), parsers = emptyList()),
+                parser = EmbeddedMetadataParser(detector = AudioFormatDetector(), parsers = []),
             )
 
         test("a filesystem cover larger than the library cover limit yields no content") {
@@ -65,7 +65,7 @@ class CoverContentResolverTest :
             val resolver =
                 CoverContentResolver(
                     cache = cache,
-                    parser = EmbeddedMetadataParser(detector = AudioFormatDetector(), parsers = emptyList()),
+                    parser = EmbeddedMetadataParser(detector = AudioFormatDetector(), parsers = []),
                 )
             return resolver.content(id, CoverInfo.Embedded(IoPath("/library/b1/part1.m4b"), hash = null))?.contentType
         }

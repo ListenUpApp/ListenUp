@@ -58,7 +58,7 @@ class HardcoverSyncSectionTest {
     private fun connected(
         lastSyncedAt: Long? = null,
         sync: HardcoverSyncStatus = HardcoverSyncStatus.Idle,
-        books: List<HardcoverBookToMatch> = emptyList(),
+        books: List<HardcoverBookToMatch> = [],
         known: Boolean = true,
         keptOff: Int = 0,
     ) = HardcoverSettingsUiState.Connected(
@@ -143,12 +143,12 @@ class HardcoverSyncSectionTest {
 
     @Test
     fun `the books that need a match are counted and listed, and one opens Find on Hardcover`() {
-        render(connected(books = listOf(HardcoverBookToMatch("b1", "Project Hail Mary", "Andy Weir", "/tmp/cover-b1.webp", null))))
+        render(connected(books = [HardcoverBookToMatch("b1", "Project Hail Mary", "Andy Weir", "/tmp/cover-b1.webp", null)]))
         composeRule.onNodeWithText("Needs a match").performScrollTo().assertIsDisplayed()
         // The cover's text fallback names the book too, so the row's title is the first of two.
         composeRule.onAllNodesWithText("Project Hail Mary")[0].assertExists()
         composeRule.onNodeWithText("Find on Hardcover").performScrollTo().performClick()
-        opened shouldBe listOf("b1")
+        opened shouldBe ["b1"]
     }
 
     @Test
@@ -168,14 +168,14 @@ class HardcoverSyncSectionTest {
     @Test
     fun `what is shared names what goes to Hardcover, and what comes back`() {
         render(connected())
-        listOf(
+        [
             "Books you start, as Currently reading",
             "How far you've listened",
             "Books you finish, marked as read",
             "What comes back",
             "Books you've read elsewhere appear in Readers with a Hardcover label.",
             "They never count as listening.",
-        ).forEach { composeRule.onNodeWithText(it, substring = true).performScrollTo().assertIsDisplayed() }
+        ].forEach { composeRule.onNodeWithText(it, substring = true).performScrollTo().assertIsDisplayed() }
     }
 
     @Test

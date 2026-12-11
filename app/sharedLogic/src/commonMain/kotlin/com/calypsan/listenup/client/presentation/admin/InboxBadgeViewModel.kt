@@ -38,7 +38,7 @@ class InboxBadgeViewModel(
      */
     private val visibleHeld: Flow<List<BookId>> =
         combine(userRepository.observeIsAdmin(), inboxRepository.observeHeldBookIds()) { isAdmin, held ->
-            if (isAdmin) held.toList() else emptyList()
+            if (isAdmin) held.toList() else []
         }.shareIn(
             scope = viewModelScope,
             started = WhileSubscribedForUi,
@@ -66,7 +66,7 @@ class InboxBadgeViewModel(
             .stateIn(
                 scope = viewModelScope,
                 started = WhileSubscribedForUi,
-                initialValue = emptyList(),
+                initialValue = [],
             )
 }
 

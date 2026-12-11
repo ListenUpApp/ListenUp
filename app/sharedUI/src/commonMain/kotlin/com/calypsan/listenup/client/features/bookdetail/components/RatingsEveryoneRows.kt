@@ -235,6 +235,6 @@ internal fun ratingCountLabel(count: Int): String =
 private fun scoreSourcesLabel(ready: BookRatingsUiState.Ready): String {
     val outside = ready.outsideRatingsInScore.map { ratingSourceLabel(it.source) }
     val listeners =
-        if (ready.listenersInScore) listOf(stringResource(Res.string.rating_source_listeners_inline)) else emptyList()
+        if (ready.listenersInScore) [stringResource(Res.string.rating_source_listeners_inline)] else []
     return (outside + listeners).joinToString(", ")
 }

@@ -89,7 +89,7 @@ class SettingToggleRowTest {
 
         composeRule.onNodeWithText(TITLE).performClick()
 
-        haptics.toggles shouldBe listOf(true)
+        haptics.toggles shouldBe [true]
     }
 
     @Test

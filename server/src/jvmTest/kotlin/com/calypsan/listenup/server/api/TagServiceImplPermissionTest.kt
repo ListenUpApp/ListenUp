@@ -124,7 +124,7 @@ class TagServiceImplPermissionTest :
                     val denied = base.copyWith(memberPrincipal("editor")).removeTagFromBook(BookId("hidden"), TagId(tag.id))
 
                     denied.shouldBeInstanceOf<AppResult.Failure>().error.shouldBeInstanceOf<TagError.BookNotFound>()
-                    bookTagRepository(this@withSqlDatabase).findAllForBook("hidden").map { it.tagId } shouldBe listOf(tag.id)
+                    bookTagRepository(this@withSqlDatabase).findAllForBook("hidden").map { it.tagId } shouldBe [tag.id]
                 }
             }
         }

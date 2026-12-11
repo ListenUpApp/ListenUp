@@ -250,7 +250,7 @@ class SocialAclE2ETest :
                             .readers
                     readers shouldHaveSize 1
                     readers.single().userId shouldBe alice.userId
-                    readers.single().finishes shouldBe listOf(1_000L)
+                    readers.single().finishes shouldBe [1_000L]
 
                     // bookReadership on the private book: NotFound — never revealing it exists.
                     val denied = social.bookReadership(BookId("private-book"))

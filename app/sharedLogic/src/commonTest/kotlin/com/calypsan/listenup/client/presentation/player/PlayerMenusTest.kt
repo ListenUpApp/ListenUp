@@ -14,17 +14,17 @@ class PlayerMenusTest :
                 includesAuthor = true,
                 includesShortcuts = false,
             ) shouldBe
-                listOf(
+                [
                     PlayerMenuGroup(
-                        listOf(
+                        [
                             PlayerMenuItem.GoToBook,
                             PlayerMenuItem.GoToSeries("s1"),
                             PlayerMenuItem.OpenPdf("doc-1"),
                             PlayerMenuItem.VolumeBoost(6f),
-                        ),
+                        ],
                     ),
-                    PlayerMenuGroup(listOf(PlayerMenuItem.CloseBook), isDestructive = true),
-                )
+                    PlayerMenuGroup([PlayerMenuItem.CloseBook], isDestructive = true),
+                ]
         }
 
         test("no series, no PDF: Go to book and Volume boost, then Close book") {
@@ -34,10 +34,10 @@ class PlayerMenusTest :
                 includesAuthor = true,
                 includesShortcuts = false,
             ) shouldBe
-                listOf(
-                    PlayerMenuGroup(listOf(PlayerMenuItem.GoToBook, PlayerMenuItem.VolumeBoost(0f))),
-                    PlayerMenuGroup(listOf(PlayerMenuItem.CloseBook), isDestructive = true),
-                )
+                [
+                    PlayerMenuGroup([PlayerMenuItem.GoToBook, PlayerMenuItem.VolumeBoost(0f)]),
+                    PlayerMenuGroup([PlayerMenuItem.CloseBook], isDestructive = true),
+                ]
         }
 
         test("a wide layout that shows the series link leaves Go to series out") {
@@ -48,7 +48,7 @@ class PlayerMenusTest :
                     includesAuthor = true,
                     includesShortcuts = false,
                 ).first()
-                .items shouldBe listOf(PlayerMenuItem.GoToBook, PlayerMenuItem.VolumeBoost(0f))
+                .items shouldBe [PlayerMenuItem.GoToBook, PlayerMenuItem.VolumeBoost(0f)]
         }
 
         test("the web asks for Keyboard shortcuts: last of the first group, Close book still apart") {
@@ -58,16 +58,16 @@ class PlayerMenusTest :
                 includesAuthor = true,
                 includesShortcuts = true,
             ) shouldBe
-                listOf(
+                [
                     PlayerMenuGroup(
-                        listOf(
+                        [
                             PlayerMenuItem.GoToBook,
                             PlayerMenuItem.VolumeBoost(0f),
                             PlayerMenuItem.KeyboardShortcuts,
-                        ),
+                        ],
                     ),
-                    PlayerMenuGroup(listOf(PlayerMenuItem.CloseBook), isDestructive = true),
-                )
+                    PlayerMenuGroup([PlayerMenuItem.CloseBook], isDestructive = true),
+                ]
         }
 
         test("a platform without app shortcuts never sees the row") {
@@ -95,58 +95,58 @@ class PlayerMenusTest :
         test("one author: Go to author goes to them, right after Go to series") {
             PlayerMenus
                 .moreMenu(
-                    loaded(series = true, pdf = "doc-1", boostDb = 6f, authors = listOf(author("a1"))),
+                    loaded(series = true, pdf = "doc-1", boostDb = 6f, authors = [author("a1")]),
                     includesSeries = true,
                     includesAuthor = true,
                     includesShortcuts = false,
                 ).first()
                 .items shouldBe
-                listOf(
+                [
                     PlayerMenuItem.GoToBook,
                     PlayerMenuItem.GoToSeries("s1"),
                     PlayerMenuItem.GoToAuthor("a1"),
                     PlayerMenuItem.OpenPdf("doc-1"),
                     PlayerMenuItem.VolumeBoost(6f),
-                )
+                ]
         }
 
         test("several authors: Go to author… chooses") {
             PlayerMenus
                 .moreMenu(
-                    loaded(series = true, pdf = null, boostDb = 0f, authors = listOf(author("a1"), author("a2"))),
+                    loaded(series = true, pdf = null, boostDb = 0f, authors = [author("a1"), author("a2")]),
                     includesSeries = true,
                     includesAuthor = true,
                     includesShortcuts = false,
                 ).first()
                 .items shouldBe
-                listOf(
+                [
                     PlayerMenuItem.GoToBook,
                     PlayerMenuItem.GoToSeries("s1"),
                     PlayerMenuItem.ChooseAuthor,
                     PlayerMenuItem.VolumeBoost(0f),
-                )
+                ]
         }
 
         test("no authors: no author row") {
             PlayerMenus
                 .moreMenu(
-                    loaded(series = false, pdf = null, boostDb = 0f, authors = emptyList()),
+                    loaded(series = false, pdf = null, boostDb = 0f, authors = []),
                     includesSeries = true,
                     includesAuthor = true,
                     includesShortcuts = false,
                 ).first()
-                .items shouldBe listOf(PlayerMenuItem.GoToBook, PlayerMenuItem.VolumeBoost(0f))
+                .items shouldBe [PlayerMenuItem.GoToBook, PlayerMenuItem.VolumeBoost(0f)]
         }
 
         test("includesAuthor false leaves it out, where the screen shows the authors as links") {
             PlayerMenus
                 .moreMenu(
-                    loaded(series = true, pdf = null, boostDb = 0f, authors = listOf(author("a1"))),
+                    loaded(series = true, pdf = null, boostDb = 0f, authors = [author("a1")]),
                     includesSeries = false,
                     includesAuthor = false,
                     includesShortcuts = true,
                 ).first()
-                .items shouldBe listOf(PlayerMenuItem.GoToBook, PlayerMenuItem.VolumeBoost(0f), PlayerMenuItem.KeyboardShortcuts)
+                .items shouldBe [PlayerMenuItem.GoToBook, PlayerMenuItem.VolumeBoost(0f), PlayerMenuItem.KeyboardShortcuts]
         }
     })
 
@@ -156,7 +156,7 @@ private fun loaded(
     series: Boolean,
     pdf: String?,
     boostDb: Float,
-    authors: List<PlayerContributor> = emptyList(),
+    authors: List<PlayerContributor> = [],
 ): PlayerUiState.Loaded =
     PlayerUiState.Loaded(
         book =
@@ -164,23 +164,23 @@ private fun loaded(
                 "b1",
                 "The Way of Kings",
                 authors,
-                emptyList(),
+                [],
                 null,
                 null,
                 if (series) {
-                    listOf(
+                    [
                         PlayerSeriesRef("s1", "The Stormlight Archive", "1"),
                         PlayerSeriesRef("s9", "Cosmere", null),
-                    )
+                    ]
                 } else {
-                    emptyList()
+                    []
                 },
                 163_800_000,
                 pdf,
             ),
         phase = PlayerPhase.Playing,
         chapter = PlayerChapter(5, 6, 75, "Bridge Four", isGenericTitle = false, isWholeBook = false, startMs = 0, durationMs = 1_235_000),
-        chapters = emptyList(),
+        chapters = [],
         source = AudioSource.Streaming,
         settings = PlayerSettings(1f, 1f, boostDb, 0f, 10, 30, null),
         sleepTimer = SleepTimerState.Inactive,

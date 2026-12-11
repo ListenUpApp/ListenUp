@@ -46,7 +46,7 @@ class BookRepositoryServerPrivateColumnsTest :
                             val seeded = db.guardedColumns(bookId)
                             // The seed is itself a chain of writes: if one of them already dropped a
                             // dressed column, "before equals after" would pass trivially over nulls.
-                            DRESSED_COLUMNS.filter { seeded[it] == null } shouldBe emptyList()
+                            DRESSED_COLUMNS.filter { seeded[it] == null } shouldBe []
                             val before = seeded - path.mayChange
 
                             path.apply(WriteContext(service, repo, db, bookId))
@@ -68,7 +68,7 @@ private data class WriteContext(
 
 private data class WritePath(
     val label: String,
-    val mayChange: Set<String> = emptySet(),
+    val mayChange: Set<String> = [],
     val apply: suspend WriteContext.() -> Unit,
 )
 
@@ -76,7 +76,7 @@ private const val SEEDED_ROOT = "Author/EMBEDDED"
 
 /** The guarded columns [seedFullyDressedBook] sets to a non-null value. */
 private val DRESSED_COLUMNS =
-    listOf(
+    [
         "cover_source",
         "cover_path",
         "cover_hash",
@@ -84,10 +84,10 @@ private val DRESSED_COLUMNS =
         "part_tier_label",
         "description",
         "root_rel_path",
-    )
+    ]
 
 private val writePaths =
-    listOf(
+    [
         WritePath("a plain re-upsert of the re-read aggregate") {
             repo.upsert(repo.findById(bookId) ?: error("missing")).shouldBeInstanceOf<AppResult.Success<*>>()
         },
@@ -95,19 +95,19 @@ private val writePaths =
             service.updateBook(bookId, BookUpdate(title = "Edited")).shouldBeInstanceOf<AppResult.Success<Unit>>()
         },
         WritePath("a match-apply genre write (setBookGenres, then re-upsert)") {
-            repo.setBookGenres(bookId, listOf("Horror")).shouldBeInstanceOf<AppResult.Success<Unit>>()
+            repo.setBookGenres(bookId, ["Horror"]).shouldBeInstanceOf<AppResult.Success<Unit>>()
             repo.upsert(repo.findById(bookId) ?: error("missing")).shouldBeInstanceOf<AppResult.Success<*>>()
         },
         WritePath("a revision touch") {
             repo.touchRevision(bookId).shouldBeInstanceOf<AppResult.Success<Unit>>()
         },
         WritePath("an identical rescan") {
-            rescan(genres = emptyList())
+            rescan(genres = [])
         },
         WritePath("a rescan whose only change is genres", mayChange = setOf("scanned_at")) {
-            rescan(genres = listOf("Horror"))
+            rescan(genres = ["Horror"])
         },
-    )
+    ]
 
 /** Re-scans the seeded book's folder with the same files and cover bytes, and [genres]. */
 private suspend fun WriteContext.rescan(genres: List<String>) {

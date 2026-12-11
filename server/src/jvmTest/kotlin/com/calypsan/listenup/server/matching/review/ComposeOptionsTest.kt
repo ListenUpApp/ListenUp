@@ -27,7 +27,7 @@ class ComposeOptionsTest :
                     FakeCatalogProvider(
                         HARDCOVER,
                         core = AppResult.Success(core(description = "H")),
-                        covers = listOf(CoverMeta("https://h/c.jpg", sourceKey = "1")),
+                        covers = [CoverMeta("https://h/c.jpg", sourceKey = "1")],
                     )
                 val options = coordinator(audible, hardcover).composeOptions(BookIdentity(asin = "B", title = "T"), MetadataLocale("us"))
                 options.cores.mapValues { it.value.description } shouldBe mapOf(AUDIBLE to "A", HARDCOVER to "H")

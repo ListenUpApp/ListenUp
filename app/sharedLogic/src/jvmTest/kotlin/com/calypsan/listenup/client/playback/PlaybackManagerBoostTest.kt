@@ -184,7 +184,7 @@ class PlaybackManagerBoostTest :
                 ),
             )
             db.audioFileDao().upsertAll(
-                listOf(
+                [
                     AudioFileEntity(
                         bookId = BookId("book-1"),
                         index = 0,
@@ -195,7 +195,7 @@ class PlaybackManagerBoostTest :
                         duration = 1_800_000L,
                         size = 45_000_000L,
                     ),
-                ),
+                ],
             )
         }
 

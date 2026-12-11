@@ -292,7 +292,7 @@ class CachedAudioTokenProviderTest :
                 repo.calls shouldBe 1
                 // Persistence now happens inside AuthRepository.refreshAccessToken's single-flight (C1),
                 // not in the provider — so the provider no longer writes tokens to storage itself.
-                storage.saved shouldBe emptyList()
+                storage.saved shouldBe []
             }
         }
 

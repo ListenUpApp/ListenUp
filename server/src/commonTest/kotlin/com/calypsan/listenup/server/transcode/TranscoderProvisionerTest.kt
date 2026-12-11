@@ -39,20 +39,20 @@ class TranscoderProvisionerTest :
         )
 
         test("takes the first candidate that runs") {
-            val status = provisioner(listOf("/a/ffmpeg", "/b/ffmpeg"), mapOf("/b/ffmpeg" to 0)).probe()
+            val status = provisioner(["/a/ffmpeg", "/b/ffmpeg"], mapOf("/b/ffmpeg" to 0)).probe()
 
             status.shouldBeInstanceOf<TranscoderStatus.Available>().path shouldBe "/b/ffmpeg"
         }
 
         test("reports the version it found") {
-            val status = provisioner(listOf("/a/ffmpeg"), mapOf("/a/ffmpeg" to 0)).probe()
+            val status = provisioner(["/a/ffmpeg"], mapOf("/a/ffmpeg" to 0)).probe()
 
             status.shouldBeInstanceOf<TranscoderStatus.Available>().version shouldContain "8.1.2"
         }
 
         // ⛔ Never-Stranded: absence degrades to direct-play with an honest marker. It is not an error.
         test("no working binary is Unavailable, not a failure") {
-            val status = provisioner(listOf("/a/ffmpeg"), emptyMap()).probe()
+            val status = provisioner(["/a/ffmpeg"], emptyMap()).probe()
 
             status.shouldBeInstanceOf<TranscoderStatus.Unavailable>().reason shouldContain "no working ffmpeg"
         }
@@ -62,7 +62,7 @@ class TranscoderProvisionerTest :
         test("a binary that runs but cannot encode AAC is Unavailable") {
             val status =
                 provisioner(
-                    listOf("/a/ffmpeg"),
+                    ["/a/ffmpeg"],
                     mapOf("/a/ffmpeg" to FFMPEG_ENCODER_MISSING_EXIT),
                     stderr = NO_ENCODER,
                 ).probe()
@@ -76,7 +76,7 @@ class TranscoderProvisionerTest :
         test("something that exits 0 without being ffmpeg is Unavailable") {
             val status =
                 provisioner(
-                    listOf("/bin/true"),
+                    ["/bin/true"],
                     mapOf("/bin/true" to 0),
                     stderr = "",
                 ).probe()
@@ -93,7 +93,7 @@ class TranscoderProvisionerTest :
         // arrives on stderr.
         test("the probe asks ffmpeg for a real AAC encode rather than trusting -version") {
             var command = emptyList<String>()
-            provisioner(listOf("/a/ffmpeg"), mapOf("/a/ffmpeg" to 0), record = { command = it }).probe()
+            provisioner(["/a/ffmpeg"], mapOf("/a/ffmpeg" to 0), record = { command = it }).probe()
 
             command.first() shouldBe "/a/ffmpeg"
             command.joinToString(" ") shouldContain "-c:a aac"
@@ -106,7 +106,7 @@ class TranscoderProvisionerTest :
         test("an ffmpeg that never finishes the check is Unavailable, and says so") {
             val status =
                 TranscoderProvisioner(
-                    candidatePaths = { listOf("/hung/ffmpeg") },
+                    candidatePaths = { ["/hung/ffmpeg"] },
                     probeTimeout = 50.milliseconds,
                     runProcess = { _, _ -> awaitCancellation() },
                 ).probe()
@@ -117,7 +117,7 @@ class TranscoderProvisionerTest :
         test("a decoder that never finishes its check is skipped for the next candidate") {
             val decoder =
                 TranscoderProvisioner(
-                    decoderCandidatePaths = { listOf("/hung/gst-launch-1.0", "/ok/gst-launch-1.0") },
+                    decoderCandidatePaths = { ["/hung/gst-launch-1.0", "/ok/gst-launch-1.0"] },
                     probeTimeout = 50.milliseconds,
                     runProcess = { command, _ ->
                         if (command.first() == "/hung/gst-launch-1.0") awaitCancellation() else 0

@@ -136,7 +136,7 @@ class LibrarySettingsViewModelTest :
                 val adminRepository: AdminRepository = mock()
                 val initial = createLibrary()
                 val withFolder =
-                    initial.copy(folders = listOf(LibraryFolderRef(id = "f0", rootPath = "/audiobooks")))
+                    initial.copy(folders = [LibraryFolderRef(id = "f0", rootPath = "/audiobooks")])
                 everySuspend { adminRepository.getLibrary() } returns AppResult.Success(initial)
                 everySuspend { adminRepository.addScanPath("/audiobooks") } returns AppResult.Success(withFolder)
 
@@ -151,7 +151,7 @@ class LibrarySettingsViewModelTest :
                 advanceUntilIdle()
 
                 val ready = viewModel.state.value.shouldBeInstanceOf<LibrarySettingsUiState.Ready>()
-                ready.library.folders.map { it.rootPath } shouldBe listOf("/audiobooks")
+                ready.library.folders.map { it.rootPath } shouldBe ["/audiobooks"]
                 ready.isSaving shouldBe false
             }
         }

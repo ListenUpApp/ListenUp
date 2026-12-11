@@ -46,8 +46,8 @@ class SyncControlContractTest :
                 SyncControl.AccessChanged(
                     scope =
                         AccessScope(
-                            collectionIds = listOf("col-1", "col-2"),
-                            bookIds = listOf("book-9"),
+                            collectionIds = ["col-1", "col-2"],
+                            bookIds = ["book-9"],
                         ),
                 )
             val json = contractJson.encodeToString(SyncControl.serializer(), original)
@@ -61,7 +61,7 @@ class SyncControlContractTest :
             val decoded = contractJson.decodeFromString(SyncControl.serializer(), forward)
             decoded shouldBe
                 SyncControl.AccessChanged(
-                    scope = AccessScope(collectionIds = listOf("c"), bookIds = emptyList()),
+                    scope = AccessScope(collectionIds = ["c"], bookIds = []),
                 )
         }
 

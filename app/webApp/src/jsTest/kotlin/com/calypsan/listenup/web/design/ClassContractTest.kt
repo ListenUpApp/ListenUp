@@ -50,7 +50,7 @@ class ClassContractTest :
             val url = portraitPngUrl(300, 400)
             val host =
                 mounts.mount {
-                    FramedImg(src = url, alt = "", frame = ImageFrame(0.5, 0.3, 1.5), classes = listOf("uav-frame"))
+                    FramedImg(src = url, alt = "", frame = ImageFrame(0.5, 0.3, 1.5), classes = ["uav-frame"])
                     ContributorPhoto("c1", "Ann Leckie", imagePath = null, frame = null)
                     FrameEditorDialog(
                         photo = DecodedPhoto.Ready(url, 300, 400),
@@ -78,7 +78,7 @@ class ClassContractTest :
                     FrameEditorDialog(DecodedPhoto.CouldNotOpen, null, FrameShape.Circle, FrameConfirm.Save, {}, {}, {})
                     FrameEditorDialog(null, null, FrameShape.Circle, FrameConfirm.Done, {}, {}, {})
                     CreditsDialog(
-                        credits = listOf(BookContributor(id = "a1", name = "Ann Leckie", roles = listOf("author"))),
+                        credits = [BookContributor(id = "a1", name = "Ann Leckie", roles = ["author"])],
                         onOpenContributor = {},
                         onDismiss = {},
                     )

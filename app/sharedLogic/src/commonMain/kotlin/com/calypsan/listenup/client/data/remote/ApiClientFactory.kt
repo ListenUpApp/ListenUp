@@ -80,7 +80,7 @@ private val IDEMPOTENT_METHODS =
  *
  * See Finding 04 D2 for the original REST exemption rationale.
  */
-internal val AUTH_EXEMPT_PATH_PREFIXES = listOf("/api/v1/auth/", "/api/rpc/public")
+internal val AUTH_EXEMPT_PATH_PREFIXES = ["/api/v1/auth/", "/api/rpc/public"]
 
 /**
  * Returns true if [request] targets an authentication endpoint that should be exempt from

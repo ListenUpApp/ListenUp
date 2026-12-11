@@ -23,64 +23,64 @@ class ChapterGroupingTest :
     FunSpec({
 
         test("a header-free list is one anonymous book holding one anonymous part") {
-            val groups = listOf(chapter("c1"), chapter("c2")).groupChapters()
+            val groups = [chapter("c1"), chapter("c2")].groupChapters()
 
             withClue("the flat case is most books; it must not need a special path in the UI") {
                 groups.size shouldBe 1
                 groups[0].title shouldBe null
                 groups[0].parts.size shouldBe 1
                 groups[0].parts[0].title shouldBe null
-                groups[0].parts[0].chapters.map { it.id } shouldBe listOf("c1", "c2")
+                groups[0].parts[0].chapters.map { it.id } shouldBe ["c1", "c2"]
             }
         }
 
         test("an empty list groups to nothing") {
-            emptyList<Chapter>().groupChapters() shouldBe emptyList()
+            emptyList<Chapter>().groupChapters() shouldBe []
         }
 
         test("a part header opens a group that runs until the next one") {
             val groups =
-                listOf(
+                [
                     chapter("c1", partTitle = "Part One"),
                     chapter("c2"),
                     chapter("c3", partTitle = "Part Two"),
-                ).groupChapters()
+                ].groupChapters()
 
             val parts = groups.single().parts
-            parts.map { it.title } shouldBe listOf("Part One", "Part Two")
-            parts[0].chapters.map { it.id } shouldBe listOf("c1", "c2")
-            parts[1].chapters.map { it.id } shouldBe listOf("c3")
+            parts.map { it.title } shouldBe ["Part One", "Part Two"]
+            parts[0].chapters.map { it.id } shouldBe ["c1", "c2"]
+            parts[1].chapters.map { it.id } shouldBe ["c3"]
         }
 
         test("chapters before the first header land in an anonymous leading group") {
             val groups =
-                listOf(
+                [
                     chapter("intro"),
                     chapter("c1", partTitle = "Part One"),
-                ).groupChapters()
+                ].groupChapters()
 
             val parts = groups.single().parts
             withClue("a preface belongs to the book, not to the first Part that happens to follow it") {
-                parts.map { it.title } shouldBe listOf(null, "Part One")
-                parts[0].chapters.map { it.id } shouldBe listOf("intro")
+                parts.map { it.title } shouldBe [null, "Part One"]
+                parts[0].chapters.map { it.id } shouldBe ["intro"]
             }
         }
 
         test("a book header opens a book, and closes the part that was open inside the previous one") {
             val groups =
-                listOf(
+                [
                     chapter("c1", bookTitle = "Book One", partTitle = "Part One"),
                     chapter("c2"),
                     chapter("c3", bookTitle = "Book Two"),
                     chapter("c4", partTitle = "Part One"),
-                ).groupChapters()
+                ].groupChapters()
 
-            groups.map { it.title } shouldBe listOf("Book One", "Book Two")
-            groups[0].parts.map { it.title } shouldBe listOf("Part One")
+            groups.map { it.title } shouldBe ["Book One", "Book Two"]
+            groups[0].parts.map { it.title } shouldBe ["Part One"]
             withClue("Book Two's own leading chapter is not inside Book One's Part One") {
-                groups[1].parts.map { it.title } shouldBe listOf(null, "Part One")
-                groups[1].parts[0].chapters.map { it.id } shouldBe listOf("c3")
-                groups[1].parts[1].chapters.map { it.id } shouldBe listOf("c4")
+                groups[1].parts.map { it.title } shouldBe [null, "Part One"]
+                groups[1].parts[0].chapters.map { it.id } shouldBe ["c3"]
+                groups[1].parts[1].chapters.map { it.id } shouldBe ["c4"]
             }
         }
 
@@ -88,34 +88,34 @@ class ChapterGroupingTest :
             // "Part One" of Book Two is not "Part One" of Book One. Grouping by name rather than by
             // position would silently fuse them.
             val groups =
-                listOf(
+                [
                     chapter("a1", bookTitle = "Book One", partTitle = "Part One"),
                     chapter("b1", bookTitle = "Book Two", partTitle = "Part One"),
-                ).groupChapters()
+                ].groupChapters()
 
             groups.size shouldBe 2
             groups[0]
                 .parts
                 .single()
                 .chapters
-                .map { it.id } shouldBe listOf("a1")
+                .map { it.id } shouldBe ["a1"]
             groups[1]
                 .parts
                 .single()
                 .chapters
-                .map { it.id } shouldBe listOf("b1")
+                .map { it.id } shouldBe ["b1"]
         }
 
         test("every chapter appears exactly once, whatever the header arrangement") {
             val all =
-                listOf(
+                [
                     chapter("c0"),
                     chapter("c1", bookTitle = "Book One"),
                     chapter("c2", partTitle = "Part One"),
                     chapter("c3"),
                     chapter("c4", bookTitle = "Book Two", partTitle = "Part One"),
                     chapter("c5", partTitle = "Part Two"),
-                )
+                ]
 
             val flattened = all.groupChapters().flatMap { book -> book.parts.flatMap { it.chapters } }
 

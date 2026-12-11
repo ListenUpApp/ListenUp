@@ -38,8 +38,8 @@ class HomeStatsCardTest {
         totalSecondsThisWeek = 29_520L,
         currentStreakDays = current,
         longestStreakDays = best,
-        dailyBuckets = listOf(4_800L, 5_520L, 0L, 1_500L, 6_000L, 7_500L, 4_200L).mapIndexed { i, s -> DayBucket(i, s) },
-        topGenres = listOf(GenreShare("Fantasy", 6_000L), GenreShare("History", 4_000L)),
+        dailyBuckets = [4_800L, 5_520L, 0L, 1_500L, 6_000L, 7_500L, 4_200L].mapIndexed { i, s -> DayBucket(i, s) },
+        topGenres = [GenreShare("Fantasy", 6_000L), GenreShare("History", 4_000L)],
     )
 
     private fun show(
@@ -98,7 +98,7 @@ class HomeStatsCardTest {
 
     @Test
     fun `a week under an hour totals in minutes alone, never 0h`() {
-        show(week(current = 1, best = 1).copy(dailyBuckets = listOf(2_400L, 0L, 0L, 0L, 0L, 0L, 0L).mapIndexed(::DayBucket)))
+        show(week(current = 1, best = 1).copy(dailyBuckets = [2_400L, 0L, 0L, 0L, 0L, 0L, 0L].mapIndexed(::DayBucket)))
         composeRule.onNodeWithText("40m").assertIsDisplayed()
         composeRule.onAllNodesWithText("0h", substring = true).assertCountEquals(0)
     }

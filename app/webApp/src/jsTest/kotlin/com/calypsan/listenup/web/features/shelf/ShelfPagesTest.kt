@@ -30,7 +30,7 @@ private fun book(
 ) = ShelfBook(
     id = BookId(id),
     title = title,
-    authorNames = listOf("Stephen King"),
+    authorNames = ["Stephen King"],
     coverPath = null,
     coverHash = null,
 )
@@ -100,7 +100,7 @@ class ShelfPagesTest :
             // advertising an ability they do not have.
             val host =
                 mounts.mount {
-                    ShelfDetailPage(ready(listOf(book("b1", "Dune")), isOwner = false), null, {}, {}, {}, {}, {}, {})
+                    ShelfDetailPage(ready([book("b1", "Dune")], isOwner = false), null, {}, {}, {}, {}, {}, {})
                 }
 
             host.textContent.orEmpty() shouldContain "Dune"
@@ -112,7 +112,7 @@ class ShelfPagesTest :
         test("an owner gets a grip and a remove control on every book") {
             val host =
                 mounts.mount {
-                    ShelfDetailPage(ready(listOf(book("b1", "Dune"), book("b2", "Piranesi"))), null, {}, {}, {}, {}, {}, {})
+                    ShelfDetailPage(ready([book("b1", "Dune"), book("b2", "Piranesi")]), null, {}, {}, {}, {}, {}, {})
                 }
 
             host.querySelectorAll(".shelf-grip").length shouldBe 2
@@ -125,7 +125,7 @@ class ShelfPagesTest :
             val host =
                 mounts.mount {
                     ShelfDetailPage(
-                        ready(listOf(book("a", "A"), book("b", "B"), book("c", "C"))),
+                        ready([book("a", "A"), book("b", "B"), book("c", "C")]),
                         null,
                         {},
                         {},
@@ -139,7 +139,7 @@ class ShelfPagesTest :
             dragRowOnto(host, from = 0, to = 2)
 
             // Not ["b","a","c"] — that is the off-by-one a downward drag invites.
-            ordered shouldBe listOf("b", "c", "a")
+            ordered shouldBe ["b", "c", "a"]
         }
 
         test("dragging a book onto an earlier row sends the order it landed in") {
@@ -147,7 +147,7 @@ class ShelfPagesTest :
             val host =
                 mounts.mount {
                     ShelfDetailPage(
-                        ready(listOf(book("a", "A"), book("b", "B"), book("c", "C"))),
+                        ready([book("a", "A"), book("b", "B"), book("c", "C")]),
                         null,
                         {},
                         {},
@@ -160,7 +160,7 @@ class ShelfPagesTest :
 
             dragRowOnto(host, from = 2, to = 0)
 
-            ordered shouldBe listOf("c", "a", "b")
+            ordered shouldBe ["c", "a", "b"]
         }
 
         test("dropping a book back where it started asks for nothing") {
@@ -169,7 +169,7 @@ class ShelfPagesTest :
             val host =
                 mounts.mount {
                     ShelfDetailPage(
-                        ready(listOf(book("a", "A"), book("b", "B"))),
+                        ready([book("a", "A"), book("b", "B")]),
                         null,
                         {},
                         {},
@@ -190,7 +190,7 @@ class ShelfPagesTest :
             val host =
                 mounts.mount {
                     ShelfDetailPage(
-                        ready(listOf(book("a", "A"), book("b", "B"), book("c", "C"))),
+                        ready([book("a", "A"), book("b", "B"), book("c", "C")]),
                         null,
                         {},
                         {},
@@ -203,10 +203,10 @@ class ShelfPagesTest :
 
             val grips = host.querySelectorAll(".shelf-grip")
             pressKey(grips.item(1) as HTMLElement, "ArrowUp")
-            ordered shouldBe listOf("b", "a", "c")
+            ordered shouldBe ["b", "a", "c"]
 
             pressKey(grips.item(0) as HTMLElement, "ArrowDown")
-            ordered shouldBe listOf("b", "a", "c")
+            ordered shouldBe ["b", "a", "c"]
         }
 
         test("arrowing off either end of the shelf does nothing rather than wrapping") {
@@ -216,7 +216,7 @@ class ShelfPagesTest :
             val host =
                 mounts.mount {
                     ShelfDetailPage(
-                        ready(listOf(book("a", "A"), book("b", "B"))),
+                        ready([book("a", "A"), book("b", "B")]),
                         null,
                         {},
                         {},
@@ -239,7 +239,7 @@ class ShelfPagesTest :
             val host =
                 mounts.mount {
                     ShelfDetailPage(
-                        ready(listOf(book("a", "A"), book("b", "Piranesi"))),
+                        ready([book("a", "A"), book("b", "Piranesi")]),
                         null,
                         {},
                         {},
@@ -264,7 +264,7 @@ class ShelfPagesTest :
             val host =
                 mounts.mount {
                     ShelfDetailPage(
-                        ready(listOf(book("a", "A"))),
+                        ready([book("a", "A")]),
                         "Could not reorder this shelf.",
                         {},
                         {},
@@ -279,7 +279,7 @@ class ShelfPagesTest :
         }
 
         test("a shelf with nothing to report renders no notice at all") {
-            val host = mounts.mount { ShelfDetailPage(ready(listOf(book("a", "A"))), null, {}, {}, {}, {}, {}, {}) }
+            val host = mounts.mount { ShelfDetailPage(ready([book("a", "A")]), null, {}, {}, {}, {}, {}, {}) }
 
             host.querySelector(".shelf-notice") shouldBe null
         }
@@ -288,7 +288,7 @@ class ShelfPagesTest :
             val host =
                 mounts.mount {
                     ShelfDetailPage(
-                        ready(listOf(book("a", "A"))),
+                        ready([book("a", "A")]),
                         "Could not reorder this shelf.",
                         {},
                         {},
@@ -319,7 +319,7 @@ class ShelfPagesTest :
             val host =
                 mounts.mount {
                     ShelfDetailPage(
-                        ready(listOf(book("a", "A"))),
+                        ready([book("a", "A")]),
                         "Could not reorder this shelf.",
                         { dismissed++ },
                         {},
@@ -336,7 +336,7 @@ class ShelfPagesTest :
         }
 
         test("an empty shelf explains itself rather than showing an empty frame") {
-            val host = mounts.mount { ShelfDetailPage(ready(emptyList()), null, {}, {}, {}, {}, {}, {}) }
+            val host = mounts.mount { ShelfDetailPage(ready([]), null, {}, {}, {}, {}, {}, {}) }
 
             host.textContent.orEmpty() shouldContain "This shelf is empty"
         }
@@ -345,9 +345,9 @@ class ShelfPagesTest :
             // Every shelf that is not private is shared, so labelling the common case spends a word
             // on every shelf to inform nobody.
             val privateHost =
-                mounts.mount { ShelfDetailPage(ready(listOf(book("a", "A")), isPrivate = true), null, {}, {}, {}, {}, {}, {}) }
+                mounts.mount { ShelfDetailPage(ready([book("a", "A")], isPrivate = true), null, {}, {}, {}, {}, {}, {}) }
             val sharedHost =
-                mounts.mount { ShelfDetailPage(ready(listOf(book("a", "A")), isPrivate = false), null, {}, {}, {}, {}, {}, {}) }
+                mounts.mount { ShelfDetailPage(ready([book("a", "A")], isPrivate = false), null, {}, {}, {}, {}, {}, {}) }
 
             privateHost.textContent.orEmpty() shouldContain "Private"
             sharedHost.textContent.orEmpty() shouldNotContain "Private"

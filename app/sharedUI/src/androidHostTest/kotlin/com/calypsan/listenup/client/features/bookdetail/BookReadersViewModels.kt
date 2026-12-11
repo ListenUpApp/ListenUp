@@ -25,7 +25,7 @@ internal fun bookReadersViewModel(
     readers: BookReadersRepository,
     bookId: String,
     loadedBooks: FakeLoadedBooks = FakeLoadedBooks(),
-    chapters: List<Chapter> = emptyList(),
+    chapters: List<Chapter> = [],
 ): BookReadersViewModel =
     BookReadersViewModel(
         repo = readers,
@@ -35,7 +35,7 @@ internal fun bookReadersViewModel(
             mock<BookRepository>(MockMode.autoUnit) { every { observeChapters(any()) } returns flowOf(chapters) },
         activeSessions =
             mock<ActiveSessionRepository>(MockMode.autoUnit) {
-                every { observeActiveSessions(any()) } returns flowOf(emptyList())
+                every { observeActiveSessions(any()) } returns flowOf([])
             },
         authSession =
             mock<AuthSession>(MockMode.autoUnit) {

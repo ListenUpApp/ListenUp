@@ -36,9 +36,9 @@ data class StorageUiState(
     val isLoading: Boolean = true,
     val totalStorageUsed: Long = 0,
     val availableStorage: Long = 0,
-    val downloadedBooks: List<DownloadedBookSummary> = emptyList(),
+    val downloadedBooks: List<DownloadedBookSummary> = [],
     /** Books whose download has started and not finished, listed above the finished ones. */
-    val inProgressBooks: List<InProgressBookSummary> = emptyList(),
+    val inProgressBooks: List<InProgressBookSummary> = [],
     /** Wi-Fi-only is on and the device is off Wi-Fi: read each unfinished download through `downloadPhaseOf`. */
     val isWifiBlocked: Boolean = false,
     val deleteConfirmation: DeleteConfirmation? = null,

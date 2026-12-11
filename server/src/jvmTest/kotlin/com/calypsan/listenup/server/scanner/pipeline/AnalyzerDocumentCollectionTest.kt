@@ -40,7 +40,7 @@ class AnalyzerDocumentCollectionTest :
         val embeddedParser =
             EmbeddedMetadataParser(
                 detector = AudioFormatDetector(),
-                parsers = listOf(Mp3Parser()),
+                parsers = [Mp3Parser()],
             )
 
         test("a pdf in a subfolder beside the audio is collected with a book-root-relative path") {
@@ -61,10 +61,10 @@ class AnalyzerDocumentCollectionTest :
                             rootRelPath = rel,
                             isFile = false,
                             files =
-                                listOf(
+                                [
                                     fileEntry("$rel/01.mp3", Files.size(audioPath), FileType.AUDIO),
                                     fileEntry("$rel/extras/map.pdf", Files.size(pdfPath), FileType.EBOOK),
-                                ),
+                                ],
                         )
 
                     val book =
@@ -100,11 +100,11 @@ class AnalyzerDocumentCollectionTest :
                             rootRelPath = rel,
                             isFile = false,
                             files =
-                                listOf(
+                                [
                                     fileEntry("$rel/01.mp3", Files.size(audioPath), FileType.AUDIO),
                                     // Walked, then deleted before the analysis reached it.
                                     fileEntry("$rel/gone.pdf", 9, FileType.EBOOK),
-                                ),
+                                ],
                         )
 
                     val book =
@@ -133,7 +133,7 @@ class AnalyzerDocumentCollectionTest :
                         CandidateBook(
                             rootRelPath = rel,
                             isFile = false,
-                            files = listOf(fileEntry("$rel/01.mp3", Files.size(audioPath), FileType.AUDIO)),
+                            files = [fileEntry("$rel/01.mp3", Files.size(audioPath), FileType.AUDIO)],
                         )
 
                     val book =

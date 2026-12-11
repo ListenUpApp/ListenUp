@@ -44,7 +44,7 @@ import kotlinx.serialization.SerializationException
 internal object ErrorMapper {
     private const val LOGGER_NAME = "com.calypsan.listenup.client.core.error.ErrorMapper"
 
-    private val TLS_CLASS_MARKERS = listOf("SSL", "TLS", "Certificate")
+    private val TLS_CLASS_MARKERS = ["SSL", "TLS", "Certificate"]
 
     /** How far down a cause chain to look; bounds the walk, and with it any cycle. */
     private const val MAX_CAUSE_DEPTH = 10

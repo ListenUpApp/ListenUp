@@ -53,7 +53,7 @@ private val SkeletonRailCard = 156.dp
 private val GreetingBarWidth = 200.dp
 private val GreetingBarHeight = 40.dp
 private const val SKELETON_RAIL_CARDS = 3
-private val SkeletonLineWidths = listOf(0.4f, 0.8f, 0.6f)
+private val SkeletonLineWidths = [0.4f, 0.8f, 0.6f]
 
 /**
  * "Building your library" above the first-sync skeleton: the count joins the title only

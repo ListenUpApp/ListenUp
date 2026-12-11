@@ -181,10 +181,10 @@ private fun FindAndReview(
         title = TITLE,
         subtitle =
             find.yourCopy?.let { copy ->
-                listOf(
+                [
                     copy.title,
                     copy.authors.joinToString(", "),
-                ).filter { it.isNotBlank() }.joinToString(" · ")
+                ].filter { it.isNotBlank() }.joinToString(" · ")
             },
     )
     Div(attrs = { classes("bmx-panes") }) {

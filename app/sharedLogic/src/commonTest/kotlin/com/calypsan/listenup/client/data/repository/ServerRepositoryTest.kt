@@ -42,7 +42,7 @@ class ServerRepositoryTest :
         test("observeServers emits an empty list when nothing is discovered") {
             runTest {
                 val discovery = mock<ServerDiscoveryService>()
-                every { discovery.discover() } returns flowOf(emptyList())
+                every { discovery.discover() } returns flowOf([])
 
                 val servers = ServerRepositoryImpl(discovery).observeServers().first()
 
@@ -54,7 +54,7 @@ class ServerRepositoryTest :
             runTest {
                 val discovery = mock<ServerDiscoveryService>()
                 every { discovery.discover() } returns
-                    flowOf(listOf(discovered(id = "srv-a", name = "Living Room")))
+                    flowOf([discovered(id = "srv-a", name = "Living Room")])
 
                 val servers = ServerRepositoryImpl(discovery).observeServers().first()
 
@@ -71,17 +71,17 @@ class ServerRepositoryTest :
                 val discovery = mock<ServerDiscoveryService>()
                 every { discovery.discover() } returns
                     flowOf(
-                        listOf(
+                        [
                             discovered(id = "srv-a", host = "192.168.86.39")
-                                .copy(additionalHosts = listOf("192.168.86.37")),
-                        ),
+                                .copy(additionalHosts = ["192.168.86.37"]),
+                        ],
                     )
 
                 val servers = ServerRepositoryImpl(discovery).observeServers().first()
 
                 servers.first().server.localUrl shouldBe "http://192.168.86.39:8080"
                 servers.first().server.localUrls shouldBe
-                    listOf("http://192.168.86.39:8080", "http://192.168.86.37:8080")
+                    ["http://192.168.86.39:8080", "http://192.168.86.37:8080"]
             }
         }
 
@@ -92,10 +92,10 @@ class ServerRepositoryTest :
                 val discovery = mock<ServerDiscoveryService>()
                 every { discovery.discover() } returns
                     flowOf(
-                        listOf(
+                        [
                             discovered(id = "srv-a", host = "192.168.86.36", port = 8080),
                             discovered(id = "srv-a", host = "192.168.86.99", port = 9090),
-                        ),
+                        ],
                     )
 
                 val servers = ServerRepositoryImpl(discovery).observeServers().first()
@@ -109,7 +109,7 @@ class ServerRepositoryTest :
             runTest {
                 val discovery = mock<ServerDiscoveryService>()
                 every { discovery.discover() } returns
-                    flowOf(listOf(discovered(id = "srv-a"), discovered(id = "srv-b")))
+                    flowOf([discovered(id = "srv-a"), discovered(id = "srv-b")])
 
                 val servers = ServerRepositoryImpl(discovery).observeServers().first()
 

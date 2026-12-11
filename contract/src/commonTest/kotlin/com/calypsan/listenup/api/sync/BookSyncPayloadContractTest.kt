@@ -126,10 +126,10 @@ private fun bookSyncPayloadMinimal(): BookSyncPayload =
         rootRelPath = "stormlight/way-of-kings",
         inode = null,
         scannedAt = 1_730_000_000_000L,
-        contributors = emptyList(),
-        series = emptyList(),
-        audioFiles = emptyList(),
-        chapters = emptyList(),
+        contributors = [],
+        series = [],
+        audioFiles = [],
+        chapters = [],
         revision = 1L,
         updatedAt = 1_730_000_000_000L,
         createdAt = 1_730_000_000_000L,
@@ -158,7 +158,7 @@ private fun bookSyncPayloadFull(): BookSyncPayload =
         inode = 314159L,
         scannedAt = 1_730_000_000_000L,
         contributors =
-            listOf(
+            [
                 BookContributorPayload(
                     id = "contrib-1",
                     name = "Brandon Sanderson",
@@ -173,17 +173,17 @@ private fun bookSyncPayloadFull(): BookSyncPayload =
                     role = "narrator",
                     creditedAs = null,
                 ),
-            ),
+            ],
         series =
-            listOf(
+            [
                 BookSeriesPayload(
                     id = "series-1",
                     name = "The Stormlight Archive",
                     sequence = 2.0,
                 ),
-            ),
+            ],
         audioFiles =
-            listOf(
+            [
                 BookAudioFilePayload(
                     id = "file-1",
                     index = 0,
@@ -202,9 +202,9 @@ private fun bookSyncPayloadFull(): BookSyncPayload =
                     duration = 87_180_000L,
                     size = 1_080_000_000L,
                 ),
-            ),
+            ],
         chapters =
-            listOf(
+            [
                 BookChapterPayload(
                     id = "chap-1",
                     title = "Prologue",
@@ -217,7 +217,7 @@ private fun bookSyncPayloadFull(): BookSyncPayload =
                     duration = 2_400_000L,
                     startTime = 1_200_000L,
                 ),
-            ),
+            ],
         revision = 42L,
         updatedAt = 1_730_000_005_000L,
         createdAt = 1_729_000_000_000L,

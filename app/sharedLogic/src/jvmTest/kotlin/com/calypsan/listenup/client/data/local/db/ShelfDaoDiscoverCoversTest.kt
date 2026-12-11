@@ -25,9 +25,9 @@ class ShelfDaoDiscoverCoversTest :
                     seedCoverBook(db.bookDao(), "gone", coverHash = "hg", coverDownloadedAt = Timestamp(5L))
                     db.bookDao().softDelete(BookId("gone"), deletedAt = 9L, revision = 1L)
 
-                    val rows = db.shelfDao().coverRowsFor(listOf("b1", "never-synced", "b2", "gone"))
+                    val rows = db.shelfDao().coverRowsFor(["b1", "never-synced", "b2", "gone"])
 
-                    rows.map { it.bookId } shouldContainExactlyInAnyOrder listOf("b1", "b2")
+                    rows.map { it.bookId } shouldContainExactlyInAnyOrder ["b1", "b2"]
                     val b1 = rows.single { it.bookId == "b1" }
                     b1.coverHash shouldBe "h1"
                     b1.coverDownloadedAt shouldBe Timestamp(5L)

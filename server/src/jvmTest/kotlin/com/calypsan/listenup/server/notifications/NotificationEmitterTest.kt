@@ -63,7 +63,7 @@ class NotificationEmitterTest :
                     row.type shouldBe "registration_approval"
                     row.user_id shouldBe "admin-1"
                     contractJson.decodeFromString(NotificationEvent.serializer(), row.payload) shouldBe event
-                    notifier.sent shouldBe listOf("admin-1" to PushPayload.RegistrationApproval(userId = "u-p"))
+                    notifier.sent shouldBe ["admin-1" to PushPayload.RegistrationApproval(userId = "u-p")]
                 }
             }
         }
@@ -129,7 +129,7 @@ class NotificationEmitterTest :
                     )
 
                     sql.notificationsQueries.countLiveForUser("admin-1").executeAsOne() shouldBe 0L
-                    notifier.sent shouldBe listOf("admin-1" to PushPayload.RegistrationApproval(userId = "u-p"))
+                    notifier.sent shouldBe ["admin-1" to PushPayload.RegistrationApproval(userId = "u-p")]
                 }
             }
         }
@@ -196,7 +196,7 @@ class NotificationEmitterTest :
                     // must not abort the second user's row either.
                     emitter.emit(
                         NotificationEvent.RegistrationApproval(userId = "u-p"),
-                        NotificationAudience.Users(listOf("adm-1", "adm-2")),
+                        NotificationAudience.Users(["adm-1", "adm-2"]),
                     )
 
                     sql.notificationsQueries.countLiveForUser("adm-1").executeAsOne() shouldBe 1L

@@ -149,12 +149,12 @@ class SyncReconcilerTest :
                 val max = 100L
 
                 // "books": local rows match server digest — no re-pull expected.
-                val bookRows = listOf("b1" to 1L)
+                val bookRows = ["b1" to 1L]
                 val bookDigest = DigestComputer.compute(max, bookRows) // identical rows → match
 
                 // "tags": local rows differ from the server's digest — re-pull expected.
-                val tagRows = listOf("t1" to 5L)
-                val tagDigest = DigestComputer.compute(max, listOf("t1" to 999L)) // server has different rev → mismatch
+                val tagRows = ["t1" to 5L]
+                val tagDigest = DigestComputer.compute(max, ["t1" to 999L]) // server has different rev → mismatch
 
                 val bookHandler = fakeHandler("books", bookRows)
                 val tagHandler = fakeHandler("tags", tagRows)
@@ -186,7 +186,7 @@ class SyncReconcilerTest :
         test("(b) reconcileAll is a no-op when highestCursor is null") {
             runTest {
                 val registry = ClientSyncDomainRegistry()
-                registry.register(fakeHandler("books", listOf("b1" to 1L)))
+                registry.register(fakeHandler("books", ["b1" to 1L]))
 
                 val store = inMemoryStore(null) // highestCursor → null
                 val digestClient = fakeDigestClient(emptyMap())
@@ -230,7 +230,7 @@ class SyncReconcilerTest :
         test("requestUnbackedRepull re-reads only the digest-less domain from zero, once") {
             runTest {
                 val max = 100L
-                val rows = listOf("b1" to 1L)
+                val rows = ["b1" to 1L]
                 val positions = fakeHandler("playback_positions", rows = null, hasBackstop = false)
                 val books = fakeHandler("books", rows = rows)
                 val registry = ClientSyncDomainRegistry()
@@ -242,11 +242,11 @@ class SyncReconcilerTest :
 
                 reconciler.requestUnbackedRepull()
                 reconciler.reconcileAll()
-                catchUp.fromZero shouldContainExactly listOf("playback_positions")
+                catchUp.fromZero shouldContainExactly ["playback_positions"]
 
                 // The request is consumed: a second pass with no new request re-reads nothing.
                 reconciler.reconcileAll()
-                catchUp.fromZero shouldContainExactly listOf("playback_positions")
+                catchUp.fromZero shouldContainExactly ["playback_positions"]
             }
         }
 
@@ -258,7 +258,7 @@ class SyncReconcilerTest :
 
                 SyncReconciler(registry, inMemoryStore(100L), fakeDigestClient(emptyMap()), catchUp).reconcileAll()
 
-                catchUp.fromZero shouldBe emptyList()
+                catchUp.fromZero shouldBe []
             }
         }
 
@@ -274,7 +274,7 @@ class SyncReconcilerTest :
                 catchUp.failFromZero = false
                 reconciler.reconcileAll()
 
-                catchUp.fromZero shouldContainExactly listOf("playback_positions", "playback_positions")
+                catchUp.fromZero shouldContainExactly ["playback_positions", "playback_positions"]
             }
         }
 
@@ -287,7 +287,7 @@ class SyncReconcilerTest :
 
                 noCursor.requestUnbackedRepull()
                 noCursor.reconcileAll()
-                catchUp.fromZero shouldBe emptyList()
+                catchUp.fromZero shouldBe []
             }
         }
 
@@ -302,9 +302,9 @@ class SyncReconcilerTest :
                 // "collections" is access-gated. Local digest diverges from the server's, so the
                 // reconciler must re-derive the accessible set and prune — an upsert-only re-pull
                 // could never remove a revoked row, so the digest would never converge.
-                val localRows = listOf("c1" to 5L, "c2" to 5L)
+                val localRows = ["c1" to 5L, "c2" to 5L]
                 // Server digest counts only c1 — c2's share was revoked. Divergence → drift.
-                val serverDigest = DigestComputer.compute(max, listOf("c1" to 5L))
+                val serverDigest = DigestComputer.compute(max, ["c1" to 5L])
 
                 val prunedTo = mutableListOf<Set<String>>()
                 val accessibleFromServer = setOf("c1")
@@ -325,14 +325,14 @@ class SyncReconcilerTest :
                 verifySuspend(VerifyMode.not) { catchUp.catchUpFromZero(any<SyncDomainHandler<Any>>()) }
                 // The transient re-derive drove a prune to exactly the accessible set.
                 verifySuspend { catchUp.catchUpTransient(handler) }
-                prunedTo shouldContainExactly listOf(accessibleFromServer)
+                prunedTo shouldContainExactly [accessibleFromServer]
             }
         }
 
         test("digest fetch failure forwards the typed error to the report seam and still completes") {
             runTest {
                 val registry = ClientSyncDomainRegistry()
-                registry.register(fakeHandler("tags", rows = listOf("a" to 1L)))
+                registry.register(fakeHandler("tags", rows = ["a" to 1L]))
                 // A business AppResult.Failure returned by the service passes through the channel
                 // untouched (RpcChannel.call), mirroring the production shape of an auth-expiry
                 // digest fetch surfacing as a typed AuthError.SessionExpired.
@@ -356,19 +356,19 @@ class SyncReconcilerTest :
 
                 reconciler.reconcileAll() // completes without throwing
 
-                reported.map { it.code } shouldContainExactly listOf("AUTH_SESSION_EXPIRED")
+                reported.map { it.code } shouldContainExactly ["AUTH_SESSION_EXPIRED"]
             }
         }
 
         test("drifted domains are repaired one at a time") {
             runTest {
                 val max = 100L
-                val names = listOf("books", "tags", "genres")
+                val names = ["books", "tags", "genres"]
                 val registry = ClientSyncDomainRegistry()
-                names.forEach { registry.register(fakeHandler(it, rows = listOf("x" to 1L))) }
+                names.forEach { registry.register(fakeHandler(it, rows = ["x" to 1L])) }
                 // Every server digest differs from the local rows, so every domain has drifted.
                 val digestClient =
-                    fakeDigestClient(names.associateWith { DigestComputer.compute(max, listOf("x" to 999L)) })
+                    fakeDigestClient(names.associateWith { DigestComputer.compute(max, ["x" to 999L]) })
                 val catchUp = OverlapTrackingCatchUp()
 
                 SyncReconciler(registry, inMemoryStore(max), digestClient, catchUp).reconcileAll()
@@ -383,14 +383,14 @@ class SyncReconcilerTest :
                 val max = 100L
                 val registry = ClientSyncDomainRegistry()
                 // "unknown" has no entry in the digest map, so its comparison fails.
-                listOf("books", "unknown", "tags").forEach { registry.register(fakeHandler(it, rows = listOf("x" to 1L))) }
-                val drifted = DigestComputer.compute(max, listOf("x" to 999L))
+                ["books", "unknown", "tags"].forEach { registry.register(fakeHandler(it, rows = ["x" to 1L])) }
+                val drifted = DigestComputer.compute(max, ["x" to 999L])
                 val digestClient = fakeDigestClient(mapOf("books" to drifted, "tags" to drifted))
                 val catchUp = OverlapTrackingCatchUp()
 
                 SyncReconciler(registry, inMemoryStore(max), digestClient, catchUp).reconcileAll()
 
-                catchUp.repaired shouldContainExactlyInAnyOrder listOf("books", "tags")
+                catchUp.repaired shouldContainExactlyInAnyOrder ["books", "tags"]
             }
         }
     })
@@ -427,7 +427,7 @@ private class OverlapTrackingCatchUp : CatchUp {
         fetch: TargetedFetch,
     ): AppResult<Set<String>> = AppResult.Success(emptySet())
 
-    override suspend fun domains(): AppResult<List<String>> = AppResult.Success(emptyList())
+    override suspend fun domains(): AppResult<List<String>> = AppResult.Success([])
 }
 
 /**
@@ -501,5 +501,5 @@ private class RepullRecordingCatchUp(
         fetch: TargetedFetch,
     ): AppResult<Set<String>> = AppResult.Success(emptySet())
 
-    override suspend fun domains(): AppResult<List<String>> = AppResult.Success(emptyList())
+    override suspend fun domains(): AppResult<List<String>> = AppResult.Success([])
 }

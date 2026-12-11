@@ -49,7 +49,7 @@ class CollectionIdsAllowlistTest :
                     val token = mintRootToken()
 
                     authedService<SyncStreamService>(token)
-                        .pullByIds("books", TargetedMatch.COLLECTION_ID, listOf("c1", "c2"))
+                        .pullByIds("books", TargetedMatch.COLLECTION_ID, ["c1", "c2"])
                         .shouldFailWith<SyncError.UnsupportedMatch>()
                 }
             } finally {
@@ -81,10 +81,10 @@ class CollectionIdsAllowlistTest :
 
                     val page =
                         authedService<SyncStreamService>(token)
-                            .pullByIds("collection_books", TargetedMatch.COLLECTION_ID, listOf("col-a"))
+                            .pullByIds("collection_books", TargetedMatch.COLLECTION_ID, ["col-a"])
                             .shouldSucceed()
                     page.rows(CollectionBookSyncPayload.serializer()).map { it.bookId } shouldContainExactly
-                        listOf("b1")
+                        ["b1"]
                 }
             } finally {
                 libraryRoot.toFile().deleteRecursively()

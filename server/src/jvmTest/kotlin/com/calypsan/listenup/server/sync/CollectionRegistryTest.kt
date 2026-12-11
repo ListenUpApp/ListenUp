@@ -26,7 +26,7 @@ class CollectionRegistryTest :
                 CollectionGrantRepository(sql, bus, registry, driver = driver)
 
                 registry.knownDomains() shouldContainAll
-                    listOf("collections", "collection_books", "collection_shares")
+                    ["collections", "collection_books", "collection_shares"]
             }
         }
     })

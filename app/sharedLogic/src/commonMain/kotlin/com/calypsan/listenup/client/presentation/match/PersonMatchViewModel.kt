@@ -80,7 +80,7 @@ class PersonMatchViewModel internal constructor(
         contributorRepository.observeRolesWithCountForContributor(contributorId).flatMapLatest { roles ->
             val credits = roles.toCredits()
             if (credits.isEmpty()) {
-                flowOf(InLibraryUi(credits = emptyList(), bookCount = 0, titles = emptyList(), covers = emptyList()))
+                flowOf(InLibraryUi(credits = [], bookCount = 0, titles = [], covers = []))
             } else {
                 combine(
                     credits.map { credit ->

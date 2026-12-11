@@ -28,7 +28,7 @@ package com.calypsan.listenup.client.domain.model
 data class Library(
     val id: String,
     val name: String,
-    val folders: List<LibraryFolderRef> = emptyList(),
+    val folders: List<LibraryFolderRef> = [],
     val metadataPrecedence: String,
     val accessMode: AccessMode,
     val createdByUserId: String?,

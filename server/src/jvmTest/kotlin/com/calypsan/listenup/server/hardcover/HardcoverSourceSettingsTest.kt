@@ -120,7 +120,7 @@ class HardcoverSourceSettingsTest :
                     .error
                     .shouldBeInstanceOf<AdminError.InvalidInput>()
                 settings.setApiToken("x".repeat(5_000)).shouldBeInstanceOf<AppResult.Failure>()
-                hardcover.asked shouldBe emptyList()
+                hardcover.asked shouldBe []
             }
         }
 

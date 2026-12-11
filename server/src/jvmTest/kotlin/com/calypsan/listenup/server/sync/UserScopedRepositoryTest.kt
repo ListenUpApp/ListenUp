@@ -46,10 +46,10 @@ class UserScopedRepositoryTest :
                     repo.upsert(UserScopedPayload(id = "c", label = "gamma"), userId = "u2")
 
                     val u1Page = repo.pullSince(userId = "u1", cursor = 0L, limit = 50)
-                    u1Page.items.map { it.id } shouldContainExactlyInAnyOrder listOf("a", "b")
+                    u1Page.items.map { it.id } shouldContainExactlyInAnyOrder ["a", "b"]
 
                     val u2Page = repo.pullSince(userId = "u2", cursor = 0L, limit = 50)
-                    u2Page.items.map { it.id } shouldContainExactlyInAnyOrder listOf("c")
+                    u2Page.items.map { it.id } shouldContainExactlyInAnyOrder ["c"]
                 }
             }
         }
@@ -208,13 +208,13 @@ internal class UserScopedFixtureRepository(
             ): List<IdRev> =
                 driver.queryIdRev(
                     "SELECT id, revision FROM user_scoped_fixture_test WHERE revision > ? ORDER BY revision ASC LIMIT ?",
-                    listOf(cursor, limit),
+                    [cursor, limit],
                 )
 
             override fun selectIdRevAtMost(cursor: Long): List<IdRev> =
                 driver.queryIdRev(
                     "SELECT id, revision FROM user_scoped_fixture_test WHERE revision <= ?",
-                    listOf(cursor),
+                    [cursor],
                 )
 
             override fun selectIdsAboveRevisionForUser(
@@ -225,7 +225,7 @@ internal class UserScopedFixtureRepository(
                 driver.queryIdRev(
                     "SELECT id, revision FROM user_scoped_fixture_test " +
                         "WHERE user_id = ? AND revision > ? ORDER BY revision ASC LIMIT ?",
-                    listOf(userId, cursor, limit),
+                    [userId, cursor, limit],
                 )
 
             override fun selectIdRevAtMostForUser(
@@ -234,7 +234,7 @@ internal class UserScopedFixtureRepository(
             ): List<IdRev> =
                 driver.queryIdRev(
                     "SELECT id, revision FROM user_scoped_fixture_test WHERE user_id = ? AND revision <= ?",
-                    listOf(userId, cursor),
+                    [userId, cursor],
                 )
         }
 

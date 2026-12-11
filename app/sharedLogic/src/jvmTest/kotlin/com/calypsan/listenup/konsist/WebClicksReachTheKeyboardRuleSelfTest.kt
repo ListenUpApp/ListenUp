@@ -19,7 +19,7 @@ class WebClicksReachTheKeyboardRuleSelfTest :
                 |}
                 """.trimMargin()
 
-            clickableNonControls(source) shouldBe listOf(ClickableNonControl("Div", line = 5, firstClass = "nav-i"))
+            clickableNonControls(source) shouldBe [ClickableNonControl("Div", line = 5, firstClass = "nav-i")]
         }
 
         test("Span, I and B are caught as well, in either attrs form") {
@@ -30,7 +30,7 @@ class WebClicksReachTheKeyboardRuleSelfTest :
                 |B(attrs = { classes("x"); onClick { c() } }) {}
                 """.trimMargin()
 
-            clickableNonControls(source).map { it.element } shouldBe listOf("Span", "I", "B")
+            clickableNonControls(source).map { it.element } shouldBe ["Span", "I", "B"]
         }
 
         test("an onClick behind ?.let or if is still charged to its element") {
@@ -45,7 +45,7 @@ class WebClicksReachTheKeyboardRuleSelfTest :
                 |}) {}
                 """.trimMargin()
 
-            clickableNonControls(source).map { it.line } shouldBe listOf(3, 5)
+            clickableNonControls(source).map { it.line } shouldBe [3, 5]
         }
 
         test("a role plus a key handler makes it a whole control") {
@@ -106,7 +106,7 @@ class WebClicksReachTheKeyboardRuleSelfTest :
                 |}) {}
                 """.trimMargin()
 
-            clickableNonControls(source).map { it.element to it.line } shouldBe listOf("Div" to 4)
+            clickableNonControls(source).map { it.element to it.line } shouldBe ["Div" to 4]
         }
 
         test("an onClick in a comment is prose, not a handler") {

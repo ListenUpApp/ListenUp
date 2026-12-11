@@ -29,12 +29,12 @@ class HomeSlotPresenterTest :
                 val rig = HomeSlotRig()
                 rig.loaded.value = LoadedBook.Restoring
                 rig.play("a", hoursAgo = 2)
-                rig.continueListening.value = listOf(readyItem("a"))
+                rig.continueListening.value = [readyItem("a")]
                 rig.slots().test {
                     awaitItem().shouldBeNull()
                     expectNoEvents()
                     rig.loaded.value = LoadedBook.NothingLoaded
-                    awaitState<HomeSlot.Absent>().everythingInProgress.map { it.bookId } shouldBe listOf("a")
+                    awaitState<HomeSlot.Absent>().everythingInProgress.map { it.bookId } shouldBe ["a"]
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -44,12 +44,12 @@ class HomeSlotPresenterTest :
             runTest {
                 val rig = HomeSlotRig()
                 rig.play("a", hoursAgo = 2)
-                rig.continueListening.value = listOf(readyItem("a", positionMs = 1_000L), readyItem("b"))
+                rig.continueListening.value = [readyItem("a", positionMs = 1_000L), readyItem("b")]
                 rig.slots().test {
                     val state = awaitState<HomeSlot.Absent>()
-                    state.everythingInProgress.map { it.bookId } shouldBe listOf("a", "b")
-                    rig.continueListening.value = listOf(readyItem("a"))
-                    awaitState<HomeSlot.Absent>().everythingInProgress.map { it.bookId } shouldBe listOf("a")
+                    state.everythingInProgress.map { it.bookId } shouldBe ["a", "b"]
+                    rig.continueListening.value = [readyItem("a")]
+                    awaitState<HomeSlot.Absent>().everythingInProgress.map { it.bookId } shouldBe ["a"]
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -61,10 +61,10 @@ class HomeSlotPresenterTest :
                 rig.play("a", hoursAgo = 1)
                 rig.play("b", hoursAgo = 2)
                 rig.loaded.value = LoadedBook.Loaded("a", isPlaying = true, isFinished = false)
-                rig.continueListening.value = listOf(readyItem("a"), readyItem("b"))
+                rig.continueListening.value = [readyItem("a"), readyItem("b")]
                 rig.slots().test {
                     val state = awaitState<HomeSlot.Absent>()
-                    state.everythingInProgress.map { it.bookId } shouldBe listOf("a", "b")
+                    state.everythingInProgress.map { it.bookId } shouldBe ["a", "b"]
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -95,10 +95,10 @@ class HomeSlotPresenterTest :
             runTest {
                 val rig = HomeSlotRig()
                 rig.finish("done", hoursAgo = 3)
-                rig.books.setBooks(listOf(TestData.bookListItem(id = "done", title = "The Way of Kings", duration = 9_000L)))
+                rig.books.setBooks([TestData.bookListItem(id = "done", title = "The Way of Kings", duration = 9_000L)])
                 rig.nextByBook.value = mapOf("done" to nextBook("words"))
-                rig.ratingsFlow.value = listOf(ListenerRating(bookId = "done", userId = "me", halfStars = 8, note = null, ratedAtMs = 1L))
-                rig.finishers.value = listOf("Maya", "Tom", "Ana")
+                rig.ratingsFlow.value = [ListenerRating(bookId = "done", userId = "me", halfStars = 8, note = null, ratedAtMs = 1L)]
+                rig.finishers.value = ["Maya", "Tom", "Ana"]
                 rig.slots().test {
                     val card = awaitSlot<HomeSlot.JustFinished>().card
                     card.book.bookId shouldBe "done"
@@ -107,7 +107,7 @@ class HomeSlotPresenterTest :
                     card.startedAtMs shouldBe RIG_NOW - 13 * RIG_HOUR
                     card.yourHalfStars shouldBe 8
                     card.next shouldBe nextBook("words")
-                    card.alsoFinished shouldBe AlsoFinished(names = listOf("Maya", "Tom"), othersCount = 1)
+                    card.alsoFinished shouldBe AlsoFinished(names = ["Maya", "Tom"], othersCount = 1)
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -117,15 +117,15 @@ class HomeSlotPresenterTest :
             runTest {
                 val rig = HomeSlotRig()
                 rig.finish("done", hoursAgo = 3)
-                rig.books.setBooks(listOf(TestData.bookListItem(id = "done")))
+                rig.books.setBooks([TestData.bookListItem(id = "done")])
                 val presenter = rig.presenter()
 
                 presenter.rateFinished("done", halfStars = 6).shouldBeInstanceOf<AppResult.Success<Unit>>()
 
-                rig.ratings.rated shouldBe listOf(FakeBookRatingRepository.RatingWrite("done", 6, null))
+                rig.ratings.rated shouldBe [FakeBookRatingRepository.RatingWrite("done", 6, null)]
                 presenter.observe(rig.continueListening, rig.building, rig.runs, rig.dismissedHere).test {
                     awaitSlot<HomeSlot.JustFinished>().card.yourHalfStars.shouldBeNull()
-                    rig.ratingsFlow.value = listOf(ListenerRating("done", "me", 6, null, 1L))
+                    rig.ratingsFlow.value = [ListenerRating("done", "me", 6, null, 1L)]
                     awaitSlot<HomeSlot.JustFinished> { it.card.yourHalfStars == 6 }
                     cancelAndIgnoreRemainingEvents()
                 }
@@ -153,8 +153,8 @@ class HomeSlotPresenterTest :
             runTest {
                 val rig = HomeSlotRig()
                 rig.play("a", hoursAgo = 5)
-                rig.continueListening.value = listOf(readyItem("a"))
-                rig.books.setBooks(listOf(TestData.bookListItem(id = "b")))
+                rig.continueListening.value = [readyItem("a")]
+                rig.books.setBooks([TestData.bookListItem(id = "b")])
                 val states = collectSlots(rig)
                 runCurrent()
                 states.slot.shouldBeInstanceOf<HomeSlot.Absent>()
@@ -175,7 +175,7 @@ class HomeSlotPresenterTest :
             runTest {
                 val rig = HomeSlotRig()
                 rig.finish("done", hoursAgo = 71)
-                rig.books.setBooks(listOf(TestData.bookListItem(id = "done")))
+                rig.books.setBooks([TestData.bookListItem(id = "done")])
                 val states = collectSlots(rig)
                 runCurrent()
                 states.slot.shouldBeInstanceOf<HomeSlot.JustFinished>()
@@ -195,7 +195,7 @@ class HomeSlotPresenterTest :
             runTest {
                 val rig = HomeSlotRig()
                 rig.finish("done", hoursAgo = 3)
-                rig.books.setBooks(listOf(TestData.bookListItem(id = "done")))
+                rig.books.setBooks([TestData.bookListItem(id = "done")])
                 rig.slots().test {
                     awaitSlot<HomeSlot.JustFinished>()
                     rig.dismissedHere.value = mapOf("done" to RIG_NOW - 3 * RIG_HOUR)
@@ -210,7 +210,7 @@ class HomeSlotPresenterTest :
             runTest {
                 val rig = HomeSlotRig()
                 rig.finish("done", hoursAgo = 3)
-                rig.books.setBooks(listOf(TestData.bookListItem(id = "done")))
+                rig.books.setBooks([TestData.bookListItem(id = "done")])
                 rig.slots().test {
                     awaitSlot<HomeSlot.JustFinished>()
                     rig.loaded.value = LoadedBook.Loaded("next", isPlaying = true, isFinished = false)
@@ -226,14 +226,14 @@ class HomeSlotPresenterTest :
                 rig.building.value = true
                 rig.play("a", hoursAgo = 2)
                 rig.continueListening.value =
-                    listOf(
+                    [
                         com.calypsan.listenup.client.domain.model.ContinueListeningItem
                             .Loading("a"),
-                    )
+                    ]
                 rig.slots().test {
                     awaitSlot<HomeSlot.FirstSync>()
-                    rig.continueListening.value = listOf(readyItem("a"))
-                    awaitState<HomeSlot.Absent>().everythingInProgress.map { it.bookId } shouldBe listOf("a")
+                    rig.continueListening.value = [readyItem("a")]
+                    awaitState<HomeSlot.Absent>().everythingInProgress.map { it.bookId } shouldBe ["a"]
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -244,13 +244,13 @@ class HomeSlotPresenterTest :
                 val rig = HomeSlotRig()
                 rig.play("a", hoursAgo = 2)
                 rig.continueListening.value =
-                    listOf(
+                    [
                         com.calypsan.listenup.client.domain.model.ContinueListeningItem
                             .Loading("a"),
-                    )
+                    ]
                 rig.slots().test {
                     awaitSlot<HomeSlot.NothingInProgress>()
-                    rig.continueListening.value = listOf(readyItem("a"))
+                    rig.continueListening.value = [readyItem("a")]
                     awaitSlot<HomeSlot.Absent>()
                     cancelAndIgnoreRemainingEvents()
                 }
@@ -274,7 +274,7 @@ class HomeSlotPresenterTest :
         test("NewListener shows the newest covers") {
             runTest {
                 val rig = HomeSlotRig()
-                val covers = listOf(ShelfCover("n1", "/c/n1.jpg", "h1"))
+                val covers = [ShelfCover("n1", "/c/n1.jpg", "h1")]
                 rig.showcase.value = LibraryShowcase(covers = covers)
                 rig.slots().test {
                     awaitSlot<HomeSlot.NewListener>().covers shouldBe covers

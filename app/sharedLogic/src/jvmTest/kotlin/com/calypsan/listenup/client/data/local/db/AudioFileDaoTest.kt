@@ -27,16 +27,16 @@ class AudioFileDaoTest :
                     val audioFileDao = db.audioFileDao()
                     audioFileSeedBook(bookDao)
                     audioFileDao.upsertAll(
-                        listOf(
+                        [
                             audioFile(index = 2),
                             audioFile(index = 0),
                             audioFile(index = 1),
-                        ),
+                        ],
                     )
 
                     val result = audioFileDao.getForBook("b1")
 
-                    result.map { it.index } shouldBe listOf(0, 1, 2)
+                    result.map { it.index } shouldBe [0, 1, 2]
                 }
             } finally {
                 db.close()
@@ -52,16 +52,16 @@ class AudioFileDaoTest :
                     audioFileSeedBook(bookDao, id = "b1")
                     audioFileSeedBook(bookDao, id = "b2")
                     audioFileDao.upsertAll(
-                        listOf(
+                        [
                             audioFile(bookId = "b1", index = 0),
                             audioFile(bookId = "b2", index = 0),
-                        ),
+                        ],
                     )
 
                     audioFileDao.deleteForBook("b1")
 
                     audioFileDao.getForBook("b1").isEmpty() shouldBe true
-                    audioFileDao.getForBook("b2").map { it.index } shouldBe listOf(0)
+                    audioFileDao.getForBook("b2").map { it.index } shouldBe [0]
                 }
             } finally {
                 db.close()
@@ -76,10 +76,10 @@ class AudioFileDaoTest :
                     val audioFileDao = db.audioFileDao()
                     audioFileSeedBook(bookDao, id = "b1")
                     audioFileDao.upsertAll(
-                        listOf(
+                        [
                             audioFile(bookId = "b1", index = 0),
                             audioFile(bookId = "b1", index = 1),
-                        ),
+                        ],
                     )
 
                     bookDao.deleteById(BookId("b1"))
@@ -99,10 +99,10 @@ class AudioFileDaoTest :
                     val audioFileDao = db.audioFileDao()
                     audioFileSeedBook(bookDao)
                     audioFileDao.upsertAll(
-                        listOf(audioFile(index = 0, id = "old-id", filename = "old.m4b")),
+                        [audioFile(index = 0, id = "old-id", filename = "old.m4b")],
                     )
                     audioFileDao.upsertAll(
-                        listOf(audioFile(index = 0, id = "new-id", filename = "new.m4b")),
+                        [audioFile(index = 0, id = "new-id", filename = "new.m4b")],
                     )
 
                     val result = audioFileDao.getForBook("b1")

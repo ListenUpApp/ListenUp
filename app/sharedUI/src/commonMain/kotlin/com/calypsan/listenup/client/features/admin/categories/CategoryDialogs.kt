@@ -205,7 +205,7 @@ internal fun MoveGenreDialogHost(
         MoveGenreDialog(
             sourceName = moveSourceName,
             candidates =
-                if (ready != null && source != null) genreMoveCandidates(ready.genres, source) else emptyList(),
+                if (ready != null && source != null) genreMoveCandidates(ready.genres, source) else [],
             onConfirmTarget = { targetId ->
                 viewModel.moveGenre(moveSourceId, targetId)
                 showMoveDialog = false

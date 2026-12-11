@@ -24,30 +24,30 @@ class ContributorRepositoryRefsTest :
     FunSpec({
         context("reconcileContributorRefs") {
             test("a plain asin is the audible ref, keeping a store already recorded for it") {
-                ContributorIdentity.reconcileRefs("B001", emptyList()) shouldBe listOf(ExternalRef("audible", "B001"))
-                ContributorIdentity.reconcileRefs("B001", listOf(ExternalRef("audible", "B001", "uk"))) shouldBe
-                    listOf(ExternalRef("audible", "B001", "uk"))
+                ContributorIdentity.reconcileRefs("B001", []) shouldBe [ExternalRef("audible", "B001")]
+                ContributorIdentity.reconcileRefs("B001", [ExternalRef("audible", "B001", "uk")]) shouldBe
+                    [ExternalRef("audible", "B001", "uk")]
             }
 
             test("the column wins over a stale audible ref, and other providers pass through sorted") {
-                ContributorIdentity.reconcileRefs("B002", listOf(HC, ExternalRef("audible", "B001"))) shouldBe
-                    listOf(ExternalRef("audible", "B002"), HC)
+                ContributorIdentity.reconcileRefs("B002", [HC, ExternalRef("audible", "B001")]) shouldBe
+                    [ExternalRef("audible", "B002"), HC]
             }
 
             test("a blank column drops the audible ref but keeps the others") {
-                ContributorIdentity.reconcileRefs("  ", listOf(ExternalRef("audible", "B001"), HC)) shouldBe listOf(HC)
-                ContributorIdentity.reconcileRefs(null, listOf(ExternalRef("audible", "B001"))) shouldBe emptyList()
+                ContributorIdentity.reconcileRefs("  ", [ExternalRef("audible", "B001"), HC]) shouldBe [HC]
+                ContributorIdentity.reconcileRefs(null, [ExternalRef("audible", "B001")]) shouldBe []
             }
 
             test("a hardcover-shaped column is the hardcover ref, and no audible ref") {
                 ContributorIdentity.reconcileRefs(
                     "hardcover:author:99",
-                    listOf(HC, ExternalRef("audible", "B001")),
-                ) shouldBe listOf(ExternalRef("hardcover", "99"))
+                    [HC, ExternalRef("audible", "B001")],
+                ) shouldBe [ExternalRef("hardcover", "99")]
             }
 
             test("one ref per provider, the first wins") {
-                ContributorIdentity.reconcileRefs(null, listOf(HC, ExternalRef("hardcover", "1"))) shouldBe listOf(HC)
+                ContributorIdentity.reconcileRefs(null, [HC, ExternalRef("hardcover", "1")]) shouldBe [HC]
             }
         }
 
@@ -59,12 +59,12 @@ class ContributorRepositoryRefsTest :
                     val current = repo.findById(id.value)!!
                     val provenance =
                         mapOf(ContributorField.BIOGRAPHY to FieldProvenance(FieldSourceKind.USER, at = 7, by = "u1"))
-                    repo.upsert(current.copy(asin = "B001", externalRefs = listOf(HC), fieldProvenance = provenance))
+                    repo.upsert(current.copy(asin = "B001", externalRefs = [HC], fieldProvenance = provenance))
 
                     val stored = repo.findById(id.value)!!
-                    stored.externalRefs shouldBe listOf(ExternalRef("audible", "B001"), HC)
+                    stored.externalRefs shouldBe [ExternalRef("audible", "B001"), HC]
                     stored.fieldProvenance shouldBe provenance
-                    repo.readPayloadsForTest(listOf(id.value)).single() shouldBe stored
+                    repo.readPayloadsForTest([id.value]).single() shouldBe stored
                 }
             }
         }
@@ -82,7 +82,7 @@ class ContributorRepositoryRefsTest :
 
                     result.shouldBeInstanceOf<AppResult.Success<*>>()
                     val after = repo.findById(id.value)!!
-                    after.externalRefs shouldBe listOf(ExternalRef("audible", "B002"))
+                    after.externalRefs shouldBe [ExternalRef("audible", "B002")]
                     after.revision shouldBe before.revision + 1
                 }
             }

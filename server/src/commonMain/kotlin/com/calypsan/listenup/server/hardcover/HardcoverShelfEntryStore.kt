@@ -65,7 +65,7 @@ class HardcoverShelfEntryStore(
         userId: String,
         hcUserBookIds: List<Long>,
     ): List<HardcoverShelfEntryRecord> {
-        if (hcUserBookIds.isEmpty()) return emptyList()
+        if (hcUserBookIds.isEmpty()) return []
         return suspendTransaction(sql) {
             queries.selectForHcUserBooks(userId, hcUserBookIds).executeAsList().map { it.toRecord() }
         }

@@ -119,7 +119,7 @@ class ImageRepositoryImplTest :
                 rig.repo.ensureSeriesCoverCached("series-1")
                 advanceUntilIdle()
 
-                rig.started shouldBe listOf("series-1")
+                rig.started shouldBe ["series-1"]
                 rig.gates.single().complete(Unit)
                 advanceUntilIdle()
             }
@@ -134,7 +134,7 @@ class ImageRepositoryImplTest :
                 rig.repo.ensureSeriesCoverCached("series-1")
                 advanceUntilIdle()
 
-                rig.started shouldBe listOf("series-1")
+                rig.started shouldBe ["series-1"]
                 rig.gates.forEach { it.complete(Unit) }
                 advanceUntilIdle()
             }
@@ -151,7 +151,7 @@ class ImageRepositoryImplTest :
                 rig.repo.ensureSeriesCoverCached("series-1")
                 advanceUntilIdle()
 
-                rig.started shouldBe listOf("series-1", "series-1")
+                rig.started shouldBe ["series-1", "series-1"]
                 rig.gates.last().complete(Unit)
                 advanceUntilIdle()
             }
@@ -168,7 +168,7 @@ class ImageRepositoryImplTest :
                 rig.repo.ensureSeriesCoverCached("series-1")
                 advanceUntilIdle()
 
-                rig.started shouldBe listOf("series-1", "series-1")
+                rig.started shouldBe ["series-1", "series-1"]
                 rig.gates.last().complete(Unit)
                 advanceUntilIdle()
             }
@@ -182,7 +182,7 @@ class ImageRepositoryImplTest :
                 rig.repo.ensureSeriesCoverCached("series-2")
                 advanceUntilIdle()
 
-                rig.started.sorted() shouldBe listOf("series-1", "series-2")
+                rig.started.sorted() shouldBe ["series-1", "series-2"]
                 rig.gates.forEach { it.complete(Unit) }
                 advanceUntilIdle()
             }

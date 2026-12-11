@@ -27,7 +27,7 @@ fun chapterDensity(
     bookDurationMs: Long,
     bucketCount: Int,
 ): List<Float> {
-    if (bucketCount <= 0) return emptyList()
+    if (bucketCount <= 0) return []
     val counts = IntArray(bucketCount)
     if (bookDurationMs > 0L) {
         chapterStartsMs.forEach { start ->

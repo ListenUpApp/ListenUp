@@ -35,7 +35,7 @@ internal fun readyServerSettings(
     remoteUrl: String = "",
     holdNewBooksForReview: Boolean = false,
     pushNotificationsEnabled: Boolean = true,
-    ratingSources: List<RatingSourceStatus> = emptyList(),
+    ratingSources: List<RatingSourceStatus> = [],
     isDirty: Boolean = false,
     isSaving: Boolean = false,
     error: com.calypsan.listenup.api.error.AppError? = null,
@@ -174,7 +174,7 @@ class ServerSettingsPageTest :
                     onRemoteUrl = { seen["url"] = it },
                 )
 
-            listOf("srv-name" to "one", "srv-remote-url" to "two").forEach { [id, typed] ->
+            ["srv-name" to "one", "srv-remote-url" to "two"].forEach { [id, typed] ->
                 val field = input(host, id)
                 field.value = typed
                 field.dispatchEvent(Event("input", EventInit(bubbles = true)))
@@ -218,7 +218,7 @@ class ServerSettingsPageTest :
         test("the switches show the state they were given") {
             val host = page(readyServerSettings(holdNewBooksForReview = true, pushNotificationsEnabled = false))
 
-            switches(host).map { it.hasAttribute("checked") } shouldContainExactly listOf(true, false)
+            switches(host).map { it.hasAttribute("checked") } shouldContainExactly [true, false]
         }
 
         test("each switch writes its own setting") {
@@ -236,7 +236,7 @@ class ServerSettingsPageTest :
             switches(host)[1].click()
             awaitFrame()
 
-            flicked shouldContainExactly listOf("hold=true", "push=false")
+            flicked shouldContainExactly ["hold=true", "push=false"]
         }
 
         // ⛔ The switches are NOT inside the form and NOT under Save — each writes on the flick.
@@ -309,7 +309,7 @@ class ServerSettingsPageTest :
         }
 
         test("no rating sources draws no rating-sources section") {
-            val host = page(readyServerSettings(ratingSources = emptyList()))
+            val host = page(readyServerSettings(ratingSources = []))
 
             host.textContent.orEmpty() shouldNotContain "Rating sources"
             // Only the two server-wide switches — see the count pinned two tests up.
@@ -321,7 +321,7 @@ class ServerSettingsPageTest :
                 page(
                     readyServerSettings(
                         ratingSources =
-                            listOf(
+                            [
                                 RatingSourceStatus(
                                     source = ExternalRatingSource.AUDIBLE,
                                     enabled = true,
@@ -334,7 +334,7 @@ class ServerSettingsPageTest :
                                     lastFetchedAt = 1_000L,
                                     lastError = "rate limited",
                                 ),
-                            ),
+                            ],
                     ),
                     nowMs = 2_000L,
                 )
@@ -351,7 +351,7 @@ class ServerSettingsPageTest :
             // The two server-wide switches, plus one per rating source.
             switches(host).size shouldBe 4
             switches(host).map { it.hasAttribute("checked") } shouldContainExactly
-                listOf(false, true, true, false)
+                [false, true, true, false]
         }
 
         test("each rating-source switch reports which source flicked, and to what") {
@@ -360,9 +360,9 @@ class ServerSettingsPageTest :
                 page(
                     readyServerSettings(
                         ratingSources =
-                            listOf(
+                            [
                                 RatingSourceStatus(ExternalRatingSource.AUDIBLE, enabled = true, lastFetchedAt = null, lastError = null),
-                            ),
+                            ],
                     ),
                     onSetRatingSourceEnabled = { source, enabled -> flicked += source to enabled },
                 )
@@ -371,12 +371,12 @@ class ServerSettingsPageTest :
             switches(host)[2].click()
             awaitFrame()
 
-            flicked shouldContainExactly listOf(ExternalRatingSource.AUDIBLE to false)
+            flicked shouldContainExactly [ExternalRatingSource.AUDIBLE to false]
         }
 
         // --- Health lines, in priority order: the same states and words as Android ---
 
-        fun oneSource(status: RatingSourceStatus): HTMLElement = page(readyServerSettings(ratingSources = listOf(status)), nowMs = NOW_MS)
+        fun oneSource(status: RatingSourceStatus): HTMLElement = page(readyServerSettings(ratingSources = [status]), nowMs = NOW_MS)
 
         test("a source the server has not set up says so, above a pause and an error") {
             val host =
@@ -388,19 +388,19 @@ class ServerSettingsPageTest :
                     ),
                 )
 
-            healthLines(host) shouldContainExactly listOf("Not set up on this server")
+            healthLines(host) shouldContainExactly ["Not set up on this server"]
         }
 
         test("a source waiting for a Hardcover connection asks for one") {
             val host = oneSource(healthStatus(unavailable = RatingSourceUnavailable.NO_CONNECTION, lastFetchedAt = 1L))
 
-            healthLines(host) shouldContainExactly listOf("Add a Hardcover API token or connect an account to enable")
+            healthLines(host) shouldContainExactly ["Add a Hardcover API token or connect an account to enable"]
         }
 
         test("a reason from a newer server still reads as unavailable") {
             val host = oneSource(healthStatus(unavailable = RatingSourceUnavailable.UNKNOWN))
 
-            healthLines(host) shouldContainExactly listOf("Unavailable on this server")
+            healthLines(host) shouldContainExactly ["Unavailable on this server"]
         }
 
         test("an unavailable source's switch stays operable") {
@@ -416,39 +416,39 @@ class ServerSettingsPageTest :
                     healthStatus(source = ExternalRatingSource.GOODREADS, pausedUntil = IN_A_WEEK_MS, lastError = "Timed out"),
                 )
 
-            healthLines(host) shouldContainExactly listOf("Paused until ${formatDateLong(IN_A_WEEK_MS)}: Timed out")
+            healthLines(host) shouldContainExactly ["Paused until ${formatDateLong(IN_A_WEEK_MS)}: Timed out"]
         }
 
         test("a paused source with no recorded reason still says until when") {
             val host = oneSource(healthStatus(source = ExternalRatingSource.GOODREADS, pausedUntil = IN_A_WEEK_MS))
 
-            healthLines(host) shouldContainExactly listOf("Paused until ${formatDateLong(IN_A_WEEK_MS)}")
+            healthLines(host) shouldContainExactly ["Paused until ${formatDateLong(IN_A_WEEK_MS)}"]
         }
 
         test("a failing source that is not paused reports its last error") {
             val host =
                 oneSource(healthStatus(source = ExternalRatingSource.AUDIBLE, lastError = "Timed out", lastFetchedAt = 1L))
 
-            healthLines(host) shouldContainExactly listOf("Last attempt failed: Timed out")
+            healthLines(host) shouldContainExactly ["Last attempt failed: Timed out"]
         }
 
         test("a healthy source says when it last fetched") {
             val host = oneSource(healthStatus(source = ExternalRatingSource.AUDIBLE, lastFetchedAt = NOW_MS))
 
-            healthLines(host) shouldContainExactly listOf("Last fetched just now")
+            healthLines(host) shouldContainExactly ["Last fetched just now"]
         }
 
         test("a source that never ran says so") {
             val host = oneSource(healthStatus(source = ExternalRatingSource.AUDIBLE))
 
-            healthLines(host) shouldContainExactly listOf("Not fetched yet")
+            healthLines(host) shouldContainExactly ["Not fetched yet"]
         }
 
         test("Hardcover names whose account it uses on a second line") {
             val host = oneSource(healthStatus(lastFetchedAt = NOW_MS, connectionUsername = "simon"))
 
             healthLines(host) shouldContainExactly
-                listOf("Last fetched just now", "Using simon's Hardcover account")
+                ["Last fetched just now", "Using simon's Hardcover account"]
         }
 
         test("with no token, the Hardcover panel takes one and sends it once") {
@@ -464,7 +464,7 @@ class ServerSettingsPageTest :
             awaitFrame()
             buttonLabelled(host, "Save token")!!.click()
 
-            sent shouldBe listOf("hc_web_test_token")
+            sent shouldBe ["hc_web_test_token"]
         }
 
         test("a saved token is described by its owner only, and Remove asks first") {
@@ -513,7 +513,7 @@ class ServerSettingsPageTest :
             val button = buttonLabelled(host, "Checking with Hardcover…").shouldNotBeNull()
             button.getAttribute("aria-disabled") shouldBe "true"
             button.click()
-            sent shouldBe emptyList()
+            sent shouldBe []
         }
 
         test("the Hardcover metadata switch reflects the setting and flips it") {
@@ -525,7 +525,7 @@ class ServerSettingsPageTest :
             metadataSwitch.checked shouldBe true
             metadataSwitch.click()
 
-            flips shouldBe listOf(false)
+            flips shouldBe [false]
         }
 
         test("no Hardcover panel until the section has loaded") {

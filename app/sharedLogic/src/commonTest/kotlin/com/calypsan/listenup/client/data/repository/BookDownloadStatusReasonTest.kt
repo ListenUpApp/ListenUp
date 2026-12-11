@@ -20,10 +20,10 @@ class BookDownloadStatusReasonTest :
             val status =
                 aggregateBookDownloadStatus(
                     "b1",
-                    listOf(
+                    [
                         row("f1", DownloadState.PAUSED, DownloadPauseReason.NETWORK_LOST),
                         row("f2", DownloadState.PAUSED, DownloadPauseReason.PAUSED_BY_YOU),
-                    ),
+                    ],
                 )
 
             status.shouldBeInstanceOf<BookDownloadStatus.Paused>().reason shouldBe DownloadPauseReason.PAUSED_BY_YOU
@@ -31,7 +31,7 @@ class BookDownloadStatusReasonTest :
 
         test("a book the system paused carries the system's reason") {
             val status =
-                aggregateBookDownloadStatus("b1", listOf(row("f1", DownloadState.PAUSED, DownloadPauseReason.INTERRUPTED)))
+                aggregateBookDownloadStatus("b1", [row("f1", DownloadState.PAUSED, DownloadPauseReason.INTERRUPTED)])
 
             status.shouldBeInstanceOf<BookDownloadStatus.Paused>().reason shouldBe DownloadPauseReason.INTERRUPTED
         }
@@ -40,7 +40,7 @@ class BookDownloadStatusReasonTest :
             val status =
                 aggregateBookDownloadStatus(
                     "b1",
-                    listOf(row("f1", DownloadState.COMPLETED, null), row("f2", DownloadState.CANCELLED, null)),
+                    [row("f1", DownloadState.COMPLETED, null), row("f2", DownloadState.CANCELLED, null)],
                 )
 
             status.shouldBeInstanceOf<BookDownloadStatus.Paused>().reason.shouldBeNull()
@@ -50,23 +50,23 @@ class BookDownloadStatusReasonTest :
             val resuming =
                 aggregateBookDownloadStatus(
                     "b1",
-                    listOf(row("f1", DownloadState.COMPLETED, null), row("f2", DownloadState.QUEUED, DownloadPauseReason.APP_CLOSED)),
+                    [row("f1", DownloadState.COMPLETED, null), row("f2", DownloadState.QUEUED, DownloadPauseReason.APP_CLOSED)],
                 )
             resuming.shouldBeInstanceOf<BookDownloadStatus.InProgress>().resumingAfterClose shouldBe true
 
             val moving =
                 aggregateBookDownloadStatus(
                     "b1",
-                    listOf(
+                    [
                         row("f1", DownloadState.DOWNLOADING, null),
                         row("f2", DownloadState.QUEUED, DownloadPauseReason.APP_CLOSED),
-                    ),
+                    ],
                 )
             moving.shouldBeInstanceOf<BookDownloadStatus.InProgress>().resumingAfterClose shouldBe false
         }
 
         test("an ordinary queued download is not resuming after a close") {
-            aggregateBookDownloadStatus("b1", listOf(row("f1", DownloadState.QUEUED, null)))
+            aggregateBookDownloadStatus("b1", [row("f1", DownloadState.QUEUED, null)])
                 .shouldBeInstanceOf<BookDownloadStatus.InProgress>()
                 .resumingAfterClose shouldBe false
         }

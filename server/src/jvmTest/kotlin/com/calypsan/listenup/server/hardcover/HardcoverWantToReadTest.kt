@@ -53,7 +53,7 @@ private fun PullRig.secondBook() {
             id = 9_002L,
             bookId = HC_BOOK_2,
             title = "Project Hail Mary",
-            authors = listOf("Andy Weir"),
+            authors = ["Andy Weir"],
             asin = "B08G9RZBTT",
             readingFormatId = 2,
             defaultAudioEditionId = 9_002L,
@@ -105,7 +105,7 @@ class HardcoverWantToReadTest :
 
                 pullAll()
 
-                booksOn(starter) shouldBe listOf(BOOK)
+                booksOn(starter) shouldBe [BOOK]
                 shelfEntries.recordFor(USER, BOOK)!!.let { entry ->
                     entry.shelfId shouldBe starter
                     entry.state shouldBe HardcoverShelfEntryState.ON_SHELF
@@ -123,8 +123,8 @@ class HardcoverWantToReadTest :
 
                 pullAll()
 
-                booksOn(starter) shouldBe listOf(BOOK)
-                shelves.listOwnedBy(USER).map { it.name } shouldBe listOf("Someday")
+                booksOn(starter) shouldBe [BOOK]
+                shelves.listOwnedBy(USER).map { it.name } shouldBe ["Someday"]
             }
         }
 
@@ -141,14 +141,14 @@ class HardcoverWantToReadTest :
                 val made = shelves.listOwnedBy(USER).single()
                 made.name shouldBe "Want to Read"
                 made.isPrivate shouldBe false
-                booksOn(made.id) shouldBe listOf(BOOK)
+                booksOn(made.id) shouldBe [BOOK]
                 shelfEntries.targets(USER)!!.hardcoverShelfId shouldBe made.id
 
                 wantToReadOnHardcover(HC_BOOK_2, editionId = 9_002L)
                 pullAll()
 
-                shelves.listOwnedBy(USER).map { it.id } shouldBe listOf(made.id)
-                booksOn(made.id) shouldBe listOf(BOOK, BOOK_2)
+                shelves.listOwnedBy(USER).map { it.id } shouldBe [made.id]
+                booksOn(made.id) shouldBe [BOOK, BOOK_2]
             }
         }
 
@@ -160,8 +160,8 @@ class HardcoverWantToReadTest :
 
                 pullAll()
 
-                shelves.listOwnedBy(USER) shouldBe emptyList()
-                shelfEntries.records(USER) shouldBe emptyList()
+                shelves.listOwnedBy(USER) shouldBe []
+                shelfEntries.records(USER) shouldBe []
             }
         }
 
@@ -169,15 +169,15 @@ class HardcoverWantToReadTest :
             pullTest {
                 shelves.softDelete(ShelfId(starterShelf()), userId = USER)
                 hardcover.addEdition(
-                    FakeHardcoverLibrary.Edition(id = 9_005L, bookId = 5_555L, title = "A Book Nobody Owns", authors = listOf("Nobody")),
+                    FakeHardcoverLibrary.Edition(id = 9_005L, bookId = 5_555L, title = "A Book Nobody Owns", authors = ["Nobody"]),
                 )
                 connect()
                 wantToReadOnHardcover(5_555L, editionId = 9_005L)
 
                 pullAll()
 
-                shelves.listOwnedBy(USER) shouldBe emptyList()
-                shelfEntries.records(USER) shouldBe emptyList()
+                shelves.listOwnedBy(USER) shouldBe []
+                shelfEntries.records(USER) shouldBe []
             }
         }
 
@@ -191,8 +191,8 @@ class HardcoverWantToReadTest :
 
                 pullAll()
 
-                booksOn(starter) shouldBe emptyList()
-                shelfEntries.records(USER) shouldBe emptyList()
+                booksOn(starter) shouldBe []
+                shelfEntries.records(USER) shouldBe []
             }
         }
 
@@ -208,7 +208,7 @@ class HardcoverWantToReadTest :
                 store.requestFullPull(USER)
                 pullAll()
 
-                booksOn(starter) shouldBe listOf(BOOK)
+                booksOn(starter) shouldBe [BOOK]
                 syncEvents("shelf_books").size shouldBe events
             }
         }
@@ -227,7 +227,7 @@ class HardcoverWantToReadTest :
                 shelfBooks
                     .pullSince(userId = USER, cursor = 0L, limit = 50)
                     .items
-                    .map { it.shelfId to it.bookId } shouldBe listOf(made.id to BOOK)
+                    .map { it.shelfId to it.bookId } shouldBe [made.id to BOOK]
             }
         }
 
@@ -243,7 +243,7 @@ class HardcoverWantToReadTest :
                 hardcover.moveTo(HC_BOOK, HardcoverStatus.READ)
                 pullAll()
 
-                booksOn(starter) shouldBe listOf(BOOK)
+                booksOn(starter) shouldBe [BOOK]
             }
         }
 
@@ -256,14 +256,14 @@ class HardcoverWantToReadTest :
                 wantToReadOnHardcover()
                 wantToReadOnHardcover(HC_BOOK_2, editionId = 9_002L)
                 pullAll()
-                booksOn(starter) shouldBe listOf(BOOK_2, BOOK)
+                booksOn(starter) shouldBe [BOOK_2, BOOK]
 
                 hardcover.moveTo(HC_BOOK, HardcoverStatus.READING)
                 hardcover.moveTo(HC_BOOK_2, HardcoverStatus.READ)
                 pullAll()
 
-                booksOn(starter) shouldBe listOf(BOOK_2)
-                shelfEntries.records(USER) shouldBe emptyList()
+                booksOn(starter) shouldBe [BOOK_2]
+                shelfEntries.records(USER) shouldBe []
                 syncEvents("shelf_books").filterIsInstance<SyncEvent.Deleted>().size shouldBe 1
             }
         }
@@ -277,13 +277,13 @@ class HardcoverWantToReadTest :
 
                 hardcover.deleteShelf(HC_BOOK)
                 pullAll()
-                booksOn(starter) shouldBe listOf(BOOK)
+                booksOn(starter) shouldBe [BOOK]
 
                 aDayLater()
                 pullAll()
 
-                booksOn(starter) shouldBe emptyList()
-                shelfEntries.records(USER) shouldBe emptyList()
+                booksOn(starter) shouldBe []
+                shelfEntries.records(USER) shouldBe []
             }
         }
 
@@ -297,7 +297,7 @@ class HardcoverWantToReadTest :
                 removeByHand(starter, BOOK)
                 store.requestFullPull(USER)
                 pullAll()
-                booksOn(starter) shouldBe emptyList()
+                booksOn(starter) shouldBe []
                 shelfEntries.recordFor(USER, BOOK)!!.state shouldBe HardcoverShelfEntryState.USER_REMOVED
 
                 hardcover.moveTo(HC_BOOK, HardcoverStatus.READ)
@@ -306,7 +306,7 @@ class HardcoverWantToReadTest :
 
                 hardcover.moveTo(HC_BOOK, HardcoverStatus.WANT_TO_READ)
                 pullAll()
-                booksOn(starter) shouldBe listOf(BOOK)
+                booksOn(starter) shouldBe [BOOK]
             }
         }
 
@@ -319,12 +319,12 @@ class HardcoverWantToReadTest :
                 wantToReadOnHardcover()
                 wantToReadOnHardcover(HC_BOOK_2, editionId = 9_002L)
                 pullAll()
-                booksOn(starter) shouldBe listOf(BOOK_2, BOOK)
+                booksOn(starter) shouldBe [BOOK_2, BOOK]
 
                 connections.delete(USER)
 
-                booksOn(starter) shouldBe listOf(BOOK_2)
-                shelfEntries.records(USER) shouldBe emptyList()
+                booksOn(starter) shouldBe [BOOK_2]
+                shelfEntries.records(USER) shouldBe []
             }
         }
 
@@ -336,12 +336,12 @@ class HardcoverWantToReadTest :
                 pullAll()
 
                 connect(hcUserId = 42)
-                booksOn(starter) shouldBe listOf(BOOK)
+                booksOn(starter) shouldBe [BOOK]
                 shelfEntries.recordFor(USER, BOOK)!!.state shouldBe HardcoverShelfEntryState.ON_SHELF
 
                 connect(hcUserId = 99)
-                booksOn(starter) shouldBe emptyList()
-                shelfEntries.records(USER) shouldBe emptyList()
+                booksOn(starter) shouldBe []
+                shelfEntries.records(USER) shouldBe []
             }
         }
     })

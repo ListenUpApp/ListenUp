@@ -52,7 +52,7 @@ class DownloadAudioFileTest :
                             PreparedPlayback(
                                 bookId = bookId,
                                 audioFiles =
-                                    listOf(
+                                    [
                                         PreparedAudioFile(
                                             fileId = audioFileId,
                                             index = 0,
@@ -61,7 +61,7 @@ class DownloadAudioFileTest :
                                             durationMs = 1000L,
                                             sizeBytes = 1000L,
                                         ),
-                                    ),
+                                    ],
                                 resumePosition = null,
                             ),
                         ),
@@ -70,9 +70,9 @@ class DownloadAudioFileTest :
                 val fakeRepo =
                     FakeDownloadRepository(
                         initial =
-                            listOf(
+                            [
                                 downloadEntity(audioFileId = audioFileId, bookId = bookId, totalBytes = 1000L),
-                            ),
+                            ],
                     )
 
                 var capturedPath: String? = null
@@ -123,9 +123,9 @@ class DownloadAudioFileTest :
                 val fakeRepo =
                     FakeDownloadRepository(
                         initial =
-                            listOf(
+                            [
                                 downloadEntity(audioFileId = audioFileId, bookId = bookId, totalBytes = 1000L),
-                            ),
+                            ],
                     )
 
                 val engine =
@@ -167,7 +167,7 @@ class DownloadAudioFileTest :
                                 bookId = bookId,
                                 // audioFiles contains a DIFFERENT fileId — not the requested one.
                                 audioFiles =
-                                    listOf(
+                                    [
                                         PreparedAudioFile(
                                             fileId = "different-file",
                                             index = 0,
@@ -176,7 +176,7 @@ class DownloadAudioFileTest :
                                             durationMs = 1000L,
                                             sizeBytes = 1000L,
                                         ),
-                                    ),
+                                    ],
                                 resumePosition = null,
                             ),
                         ),
@@ -185,9 +185,9 @@ class DownloadAudioFileTest :
                 val fakeRepo =
                     FakeDownloadRepository(
                         initial =
-                            listOf(
+                            [
                                 downloadEntity(audioFileId = audioFileId, bookId = bookId, totalBytes = 1000L),
-                            ),
+                            ],
                     )
 
                 val engine =
@@ -230,7 +230,7 @@ class DownloadAudioFileTest :
 
                 val fakeRepo =
                     FakeDownloadRepository(
-                        initial = listOf(downloadEntity(audioFileId = audioFileId, bookId = bookId, totalBytes = 1000L)),
+                        initial = [downloadEntity(audioFileId = audioFileId, bookId = bookId, totalBytes = 1000L)],
                     )
 
                 // Server IGNORES the Range: 200 OK + the full 1000-byte body (not 206 partial).
@@ -277,7 +277,7 @@ class DownloadAudioFileTest :
                 val fileManager = fileManagerFor(tmpRoot)
                 val fakeRepo =
                     FakeDownloadRepository(
-                        initial = listOf(downloadEntity(audioFileId = audioFileId, bookId = bookId, totalBytes = 0L)),
+                        initial = [downloadEntity(audioFileId = audioFileId, bookId = bookId, totalBytes = 0L)],
                     )
 
                 // Content-Length says 1000 but only 500 bytes arrive, then the stream closes cleanly.
@@ -321,7 +321,7 @@ class DownloadAudioFileTest :
                 val fileManager = fileManagerFor(tmpRoot)
                 val fakeRepo =
                     FakeDownloadRepository(
-                        initial = listOf(downloadEntity(audioFileId = audioFileId, bookId = bookId, totalBytes = 0L)),
+                        initial = [downloadEntity(audioFileId = audioFileId, bookId = bookId, totalBytes = 0L)],
                     )
 
                 // No Content-Length header at all → size is genuinely unverifiable.
@@ -357,7 +357,7 @@ class DownloadAudioFileTest :
                 val fileManager = fileManagerFor(tmpRoot)
                 val fakeRepo =
                     FakeDownloadRepository(
-                        initial = listOf(downloadEntity(audioFileId = audioFileId, bookId = bookId, totalBytes = 1000L)),
+                        initial = [downloadEntity(audioFileId = audioFileId, bookId = bookId, totalBytes = 1000L)],
                         markCompletedFailure = DownloadError.DownloadFailed(debugInfo = "DB write failed"),
                     )
 
@@ -400,10 +400,10 @@ class DownloadAudioFileTest :
                     val fakeRepo =
                         FakeDownloadRepository(
                             initial =
-                                listOf(
+                                [
                                     downloadEntity(audioFileId = audioFileId, bookId = bookId, totalBytes = 1000L)
                                         .copy(state = lateState),
-                                ),
+                                ],
                         )
                     val engine =
                         MockEngine {
@@ -469,7 +469,7 @@ class DownloadAudioFileTest :
                     httpClient = minimalClient(engine),
                     repository =
                         FakeDownloadRepository(
-                            initial = listOf(downloadEntity(audioFileId = audioFileId, bookId = bookId)),
+                            initial = [downloadEntity(audioFileId = audioFileId, bookId = bookId)],
                         ),
                     fileManager = fileManager,
                     prepareRepository = readyPrepareRepo(bookId, audioFileId),
@@ -503,7 +503,7 @@ private fun readyPrepareRepo(
             PreparedPlayback(
                 bookId = bookId,
                 audioFiles =
-                    listOf(
+                    [
                         PreparedAudioFile(
                             fileId = audioFileId,
                             index = 0,
@@ -512,7 +512,7 @@ private fun readyPrepareRepo(
                             durationMs = 1000L,
                             sizeBytes = 1000L,
                         ),
-                    ),
+                    ],
                 resumePosition = null,
             ),
         ),

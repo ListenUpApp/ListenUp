@@ -33,7 +33,7 @@ class ChapterTierMigrationTest :
                 )
                 v7.close()
 
-                val v8 = helper.runMigrationsAndValidate(version = 8, migrations = listOf(MIGRATION_7_8))
+                val v8 = helper.runMigrationsAndValidate(version = 8, migrations = [MIGRATION_7_8])
 
                 withClue("an edit that never reached the server cannot be re-fetched from it") {
                     v8.withStatement("SELECT entityId FROM pending_operation WHERE clientOpId = 'op1'") { statement ->
@@ -67,7 +67,7 @@ class ChapterTierMigrationTest :
                 )
                 v7.close()
 
-                val v8 = helper.runMigrationsAndValidate(version = 8, migrations = listOf(MIGRATION_7_8))
+                val v8 = helper.runMigrationsAndValidate(version = 8, migrations = [MIGRATION_7_8])
 
                 withClue("a book that predates tiers names neither, and null is how that is spelled") {
                     v8.withStatement("SELECT bookTierLabel, partTierLabel FROM books WHERE id = 'b1'") { statement ->

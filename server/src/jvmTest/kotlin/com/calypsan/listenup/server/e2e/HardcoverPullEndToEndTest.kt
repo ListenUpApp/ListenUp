@@ -66,7 +66,7 @@ class HardcoverPullEndToEndTest :
                     id = 1_001L,
                     bookId = PAPERBACK_HC_BOOK,
                     title = "11/22/63",
-                    authors = listOf("Stephen King"),
+                    authors = ["Stephen King"],
                     asin = "B005UR3VFO",
                     readingFormatId = 2,
                     defaultAudioEditionId = 1_001L,
@@ -77,7 +77,7 @@ class HardcoverPullEndToEndTest :
                     id = 9_001L,
                     bookId = AUDIO_HC_BOOK,
                     title = "Project Hail Mary",
-                    authors = listOf("Andy Weir"),
+                    authors = ["Andy Weir"],
                     asin = "B08G9RZBTT",
                     readingFormatId = 2,
                     defaultAudioEditionId = 9_001L,
@@ -177,7 +177,7 @@ class HardcoverPullEndToEndTest :
                     authedService<HardcoverService>(session.accessToken.value).syncNow().shouldSucceed()
 
                     val store = app.koinGet<HardcoverPullStore>()
-                    eventually(20.seconds) { store.pulledReads(userId).map { it.bookId } shouldBe listOf("book-paperback") }
+                    eventually(20.seconds) { store.pulledReads(userId).map { it.bookId } shouldBe ["book-paperback"] }
                     val zone = sql.homeTimeZone(userId)
                     Instant
                         .fromEpochMilliseconds(store.pulledReads(userId).single().finishedAt)
@@ -191,7 +191,7 @@ class HardcoverPullEndToEndTest :
                             .bookReadership(BookId("book-paperback"))
                             .shouldSucceed()
                             .readers
-                    readers.single().finishes shouldBe emptyList()
+                    readers.single().finishes shouldBe []
                     readers.single().hardcoverFinishes.size shouldBe 1
 
                     // Uncounted: only the ListenUp finish is a book finished; no feed item for the pulled read.
@@ -199,7 +199,7 @@ class HardcoverPullEndToEndTest :
                     sql.activitiesQueries
                         .pageFirst(limit = 500)
                         .executeAsList()
-                        .filter { it.book_id == "book-paperback" } shouldBe emptyList()
+                        .filter { it.book_id == "book-paperback" } shouldBe []
                     sql.activitiesQueries
                         .pageFirst(limit = 500)
                         .executeAsList()

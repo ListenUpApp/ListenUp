@@ -75,7 +75,7 @@ class LibraryTabletHeaderTest {
         composeRule.onNodeWithTag(INBOX_PILL_TAG).assertContentDescriptionEquals(PILL)
         val pill = composeRule.onNodeWithTag(INBOX_PILL_TAG).getUnclippedBoundsInRoot()
 
-        listOf(count.top, books.top, narrators.top, pill.top).forEach { top ->
+        [count.top, books.top, narrators.top, pill.top].forEach { top ->
             abs((top - title.top).value).dp shouldBeLessThanOrEqualTo 48.dp
         }
         val windowRight = composeRule.onRoot().getUnclippedBoundsInRoot().right
@@ -180,7 +180,7 @@ class LibraryTabletHeaderTest {
                         onEditSelected = null,
                         heldCount = heldCount,
                         // A cover without a local path takes the Koin-backed loader; the fan is decoration.
-                        previewBookIds = emptyList(),
+                        previewBookIds = [],
                         onOpenInbox = onOpenInbox,
                         onEvent = {},
                     )
@@ -208,9 +208,9 @@ class LibraryTabletHeaderTest {
         return BookMultiSelectViewModel(
             userRepository = mock<UserRepository>(MockMode.autoUnit) { every { observeCurrentUser() } returns flowOf(admin) },
             collectionRepository =
-                mock<CollectionRepository>(MockMode.autoUnit) { every { observeCollections() } returns flowOf(emptyList()) },
+                mock<CollectionRepository>(MockMode.autoUnit) { every { observeCollections() } returns flowOf([]) },
             shelfRepository =
-                mock<ShelfRepository>(MockMode.autoUnit) { every { observeMyShelves(any()) } returns flowOf(emptyList()) },
+                mock<ShelfRepository>(MockMode.autoUnit) { every { observeMyShelves(any()) } returns flowOf([]) },
             addBooksToShelfUseCase = mock(MockMode.autoUnit),
             addBooksToCollectionUseCase = mock(MockMode.autoUnit),
             createShelfUseCase = mock(MockMode.autoUnit),
@@ -230,10 +230,10 @@ class LibraryTabletHeaderTest {
             ignoreTitleArticles = true,
             hideSingleBookSeries = false,
             contentRevision = 1L,
-            books = listOf(book),
-            series = emptyList(),
-            authors = emptyList(),
-            narrators = emptyList(),
+            books = [book],
+            series = [],
+            authors = [],
+            narrators = [],
             seriesProgress = emptyMap(),
             syncState = SyncState.Idle,
             isServerScanning = false,
@@ -252,8 +252,8 @@ class LibraryTabletHeaderTest {
         libraryId = LibraryId("lib"),
         folderId = FolderId("folder"),
         title = title,
-        authors = emptyList(),
-        narrators = emptyList(),
+        authors = [],
+        narrators = [],
         duration = 3_600_000L,
         coverPath = "/tmp/cover-$id.webp",
         addedAt = Timestamp(0L),

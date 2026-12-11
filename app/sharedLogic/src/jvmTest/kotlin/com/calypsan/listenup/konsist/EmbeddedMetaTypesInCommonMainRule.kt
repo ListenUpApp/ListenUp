@@ -94,11 +94,11 @@ class EmbeddedMetaTypesInCommonMainRule :
                 implementations.filter { cls ->
                     val supportsProperty = cls.properties().firstOrNull { it.name == "supports" }
                     supportsProperty == null ||
-                        supportsProperty.text.let { src ->
-                            src.contains("setOf(") &&
-                                src.substringAfter("setOf(").substringBefore(")").isBlank()
-                        }
+                        EMPTY_SET.containsMatchIn(supportsProperty.text)
                 }
             violators.map { it.fullyQualifiedName }.shouldBeEmpty()
         }
     })
+
+/** A set declared with nothing in it: `[]`, `setOf()` or `emptySet()`, type argument or not. */
+private val EMPTY_SET = Regex("""\[\s*]|\b(?:setOf|emptySet)(?:<[^>]*>)?\(\s*\)""")

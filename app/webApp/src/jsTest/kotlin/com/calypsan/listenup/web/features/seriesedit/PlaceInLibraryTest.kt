@@ -48,11 +48,11 @@ class PlaceInLibraryTest :
         }
 
         val children =
-            listOf(
+            [
                 SeriesCandidate(SeriesId("era1"), "Mistborn Era 1", 4),
                 SeriesCandidate(SeriesId("era2"), "Mistborn Era 2", 4),
                 SeriesCandidate(SeriesId("era3"), "Mistborn Era 3", 1),
-            )
+            ]
 
         fun mistborn(
             parentId: String? = "cosmere",
@@ -77,15 +77,15 @@ class PlaceInLibraryTest :
 
         fun page(
             state: SeriesEditUiState,
-            rows: List<ParentPickerRow> = emptyList(),
+            rows: List<ParentPickerRow> = [],
         ): HTMLElement =
             mounts.mount {
                 SeriesEditPage(
                     state = state,
-                    mergeCandidates = emptyList(),
+                    mergeCandidates = [],
                     mergeHistory =
                         com.calypsan.listenup.client.presentation.merge.MergeHistoryState
-                            .Ready(emptyList()),
+                            .Ready([]),
                     onEvent = { events += it },
                     onMergeQuery = {},
                     parentPickerRows = rows,
@@ -108,7 +108,7 @@ class PlaceInLibraryTest :
             (root.querySelector(".sh-partof-v") as HTMLElement).textContent shouldBe "Cosmere"
             root.button("Move into…").click()
 
-            events shouldBe listOf(SeriesEditUiEvent.ParentPickerOpened)
+            events shouldBe [SeriesEditUiEvent.ParentPickerOpened]
         }
 
         test("a top-level series says so") {
@@ -128,9 +128,9 @@ class PlaceInLibraryTest :
 
             (root.querySelector(".sh-subs-t") as HTMLElement).tagName shouldBe "H3"
             root.querySelectorAll(".sh-sub-n").asList().map { it.textContent } shouldContainExactly
-                listOf("Mistborn Era 1", "Mistborn Era 2", "Mistborn Era 3")
+                ["Mistborn Era 1", "Mistborn Era 2", "Mistborn Era 3"]
             root.querySelectorAll(".sh-sub-m").asList().map { it.textContent } shouldContainExactly
-                listOf("4 books", "4 books", "1 book")
+                ["4 books", "4 books", "1 book"]
         }
 
         test("Move later sends the whole new order once, and announces where the row went") {
@@ -140,7 +140,7 @@ class PlaceInLibraryTest :
             (first.querySelector(".sh-later") as HTMLElement).click()
             awaitFrame()
 
-            events shouldBe listOf(SeriesEditUiEvent.ChildSeriesReordered(listOf("era2", "era1", "era3")))
+            events shouldBe [SeriesEditUiEvent.ChildSeriesReordered(["era2", "era1", "era3"])]
             (root.querySelector("[aria-live=polite]") as HTMLElement).textContent shouldBe
                 "Mistborn Era 1 moved to position 2 of 3"
         }
@@ -160,10 +160,10 @@ class PlaceInLibraryTest :
                 mounts.mount {
                     SeriesEditPage(
                         state = state.value,
-                        mergeCandidates = emptyList(),
+                        mergeCandidates = [],
                         mergeHistory =
                             com.calypsan.listenup.client.presentation.merge.MergeHistoryState
-                                .Ready(emptyList()),
+                                .Ready([]),
                         onEvent = { event ->
                             if (event is SeriesEditUiEvent.ChildSeriesReordered) {
                                 val editing = state.value as SeriesEditUiState.Editing
@@ -202,7 +202,7 @@ class PlaceInLibraryTest :
                 Event("drop", EventInit(bubbles = true, cancelable = true)),
             )
 
-            events shouldBe listOf(SeriesEditUiEvent.ChildSeriesReordered(listOf("era3", "era1", "era2")))
+            events shouldBe [SeriesEditUiEvent.ChildSeriesReordered(["era3", "era1", "era2"])]
         }
 
         test("Add sub-series opens the shared dialog") {
@@ -210,7 +210,7 @@ class PlaceInLibraryTest :
 
             root.button("Add sub-series").click()
 
-            adderEvents shouldBe listOf(AddSubSeriesEvent.Opened)
+            adderEvents shouldBe [AddSubSeriesEvent.Opened]
         }
 
         test("offline, a banner says why and every hierarchy control is disabled") {
@@ -224,22 +224,22 @@ class PlaceInLibraryTest :
         }
 
         val treeRows =
-            listOf(
-                ParentPickerRow("cosmere", "Cosmere", 0, emptyList(), 23, 2, true, ParentPickerDisabledReason.CURRENT_PARENT),
-                ParentPickerRow("mistborn", "Mistborn", 1, listOf("Cosmere"), 8, 2, true, ParentPickerDisabledReason.THIS_SERIES),
+            [
+                ParentPickerRow("cosmere", "Cosmere", 0, [], 23, 2, true, ParentPickerDisabledReason.CURRENT_PARENT),
+                ParentPickerRow("mistborn", "Mistborn", 1, ["Cosmere"], 8, 2, true, ParentPickerDisabledReason.THIS_SERIES),
                 ParentPickerRow(
                     "era1",
                     "Mistborn Era 1",
                     2,
-                    listOf("Cosmere", "Mistborn"),
+                    ["Cosmere", "Mistborn"],
                     4,
                     0,
                     false,
                     ParentPickerDisabledReason.INSIDE_THIS_SERIES,
                 ),
-                ParentPickerRow("storm", "The Stormlight Archive", 1, listOf("Cosmere"), 7, 0, false, null),
-                ParentPickerRow("disc", "Discworld", 0, emptyList(), 41, 5, false, null),
-            )
+                ParentPickerRow("storm", "The Stormlight Archive", 1, ["Cosmere"], 7, 0, false, null),
+                ParentPickerRow("disc", "Discworld", 0, [], 41, 5, false, null),
+            ]
 
         fun HTMLElement.node(id: String) = querySelector("[role=treeitem][data-node-id=$id]") as HTMLElement
 
@@ -257,7 +257,7 @@ class PlaceInLibraryTest :
         test("rows that can't be chosen stay in the tree, disabled, each tied to its reason") {
             val root = page(mistborn(pickerVisible = true), treeRows)
 
-            listOf("cosmere" to "Current", "mistborn" to "This series", "era1" to "Inside Mistborn").forEach { [id, reason] ->
+            ["cosmere" to "Current", "mistborn" to "This series", "era1" to "Inside Mistborn"].forEach { [id, reason] ->
                 val node = root.node(id)
                 node.getAttribute("aria-disabled") shouldBe "true"
                 (root.querySelector("#${node.getAttribute("aria-describedby")}") as HTMLElement).textContent shouldBe reason
@@ -273,7 +273,7 @@ class PlaceInLibraryTest :
             root.node("era1").click()
             root.node("storm").click()
 
-            events shouldBe listOf(SeriesEditUiEvent.ParentSelected("storm"))
+            events shouldBe [SeriesEditUiEvent.ParentSelected("storm")]
         }
 
         test("one row is the tab stop, starting on the first that can be chosen") {
@@ -281,7 +281,7 @@ class PlaceInLibraryTest :
 
             val stops = root.querySelectorAll("[role=treeitem][tabindex='0']").asList()
             stops.map { (it as HTMLElement).getAttribute("data-node-id") } shouldBe
-                listOf("storm")
+                ["storm"]
         }
 
         test("the arrows move, Right expands, Left collapses, Enter chooses") {
@@ -297,11 +297,11 @@ class PlaceInLibraryTest :
             root.node("era1").press("Enter")
 
             events shouldBe
-                listOf(
+                [
                     SeriesEditUiEvent.ParentPickerNodeToggled("disc"),
                     SeriesEditUiEvent.ParentPickerNodeToggled("cosmere"),
                     SeriesEditUiEvent.ParentSelected("disc"),
-                )
+                ]
         }
 
         test("Left on a collapsed row steps back to its parent") {
@@ -317,7 +317,7 @@ class PlaceInLibraryTest :
 
             root.button("Top level (no parent)").click()
 
-            events shouldBe listOf(SeriesEditUiEvent.ParentCleared)
+            events shouldBe [SeriesEditUiEvent.ParentCleared]
         }
 
         test("a top-level series sees Top level as Current, and can't choose it") {
@@ -326,7 +326,7 @@ class PlaceInLibraryTest :
             val top = root.button("Top level (no parent)Current")
             top.getAttribute("aria-disabled") shouldBe "true"
             top.click()
-            events shouldBe emptyList()
+            events shouldBe []
         }
 
         test("while searching, each row says where it sits") {
@@ -338,7 +338,7 @@ class PlaceInLibraryTest :
         }
 
         test("a search that matches nothing says so") {
-            val root = page(mistborn(pickerVisible = true, parentQuery = "zzz"), emptyList())
+            val root = page(mistborn(pickerVisible = true, parentQuery = "zzz"), [])
 
             root.textContent.orEmpty() shouldContain "No series match that search."
         }
@@ -348,7 +348,7 @@ class PlaceInLibraryTest :
 
             root.button("New parent series…").click()
 
-            events shouldBe listOf(SeriesEditUiEvent.NewParentStarted)
+            events shouldBe [SeriesEditUiEvent.NewParentStarted]
         }
 
         test("the New parent dialog says what it will do, and creates and moves") {
@@ -357,7 +357,7 @@ class PlaceInLibraryTest :
             root.textContent.orEmpty() shouldContain "Creates “Scadrial” and moves Mistborn into it."
             root.button("Create and move").click()
 
-            events shouldBe listOf(SeriesEditUiEvent.NewParentConfirmed)
+            events shouldBe [SeriesEditUiEvent.NewParentConfirmed]
         }
 
         test("a new parent name that exists offers to move into it instead") {
@@ -369,6 +369,6 @@ class PlaceInLibraryTest :
             root.button("Move into it instead").click()
 
             events shouldContainExactly
-                listOf(SeriesEditUiEvent.ParentSelected("cosmere-2"), SeriesEditUiEvent.NewParentDismissed)
+                [SeriesEditUiEvent.ParentSelected("cosmere-2"), SeriesEditUiEvent.NewParentDismissed]
         }
     })

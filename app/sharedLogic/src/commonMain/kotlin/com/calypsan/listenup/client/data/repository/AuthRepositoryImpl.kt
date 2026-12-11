@@ -264,7 +264,7 @@ internal val RECENT_REFRESH_WINDOW: Duration = 5.seconds
  * is still honoured rather than read as theft.
  */
 internal val LOST_REPLY_RETRY_DELAYS: List<Duration> =
-    listOf(2.seconds, 10.seconds, 30.seconds, 1.minutes, 2.minutes, 4.minutes)
+    [2.seconds, 10.seconds, 30.seconds, 1.minutes, 2.minutes, 4.minutes]
 
 /** The request may have reached the server and its answer never came back. */
 private fun AppResult<*>.isLostReply(): Boolean =

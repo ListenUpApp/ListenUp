@@ -119,7 +119,7 @@ class UnknownEnumValueInResponseFallbackTest :
         val share = CollectionShareDto("s1", CollectionId("c1"), UserId("u2"), SharePermission.Write)
         val analyzed =
             AnalyzedBook(
-                candidate = CandidateBook("Author/Book", false, emptyList()),
+                candidate = CandidateBook("Author/Book", false, []),
                 title = "Book",
                 fieldProvenance = mapOf(title to scanned, BookField.SUBTITLE to scanned),
             )
@@ -128,7 +128,7 @@ class UnknownEnumValueInResponseFallbackTest :
             Library(
                 id = LibraryId("l1"),
                 name = "Library",
-                folders = emptyList(),
+                folders = [],
                 metadataPrecedence = "embedded",
                 accessMode = AccessMode.PRIVATE,
                 createdByUserId = null,
@@ -159,34 +159,34 @@ class UnknownEnumValueInResponseFallbackTest :
         val absUser = AbsUserMatch(AbsUserId("a1"), "alex", null, UserId("u1"), ImportMatchTier.STRONG)
         val analysis =
             ImportAnalysis(
-                userMatches = emptyList(),
+                userMatches = [],
                 bookMatchCounts = mapOf(ImportMatchTier.ASIN to 4, ImportMatchTier.PATH to 2),
-                ambiguous = emptyList(),
-                unmatched = emptyList(),
+                ambiguous = [],
+                unmatched = [],
             )
-        val yourCopy = YourCopy(durationMs = 1, narrators = emptyList(), chapterCount = 3, year = 2020, format = EditionFormat.ABRIDGED)
+        val yourCopy = YourCopy(durationMs = 1, narrators = [], chapterCount = 3, year = 2020, format = EditionFormat.ABRIDGED)
         val candidate =
             BookCandidate(
-                key = BookCandidateKey(listOf(ExternalRef("hardcover", "427578"))),
+                key = BookCandidateKey([ExternalRef("hardcover", "427578")]),
                 title = "Project Hail Mary",
                 subtitle = null,
-                authors = listOf("Andy Weir"),
-                narrators = emptyList(),
+                authors = ["Andy Weir"],
+                narrators = [],
                 durationMs = null,
                 year = null,
                 format = EditionFormat.ABRIDGED,
                 chapterCount = null,
                 coverUrl = null,
-                foundIn = emptyList(),
+                foundIn = [],
                 tier = MatchTier.STRONG,
                 score = 0.9,
                 isBest = true,
                 isCurrentLink = false,
-                reasons = emptyList(),
+                reasons = [],
             )
 
         val probes =
-            listOf(
+            [
                 FallbackProbe(
                     field = "CollectionSummary.callerPermission",
                     serializer = CollectionSummary.serializer(),
@@ -378,10 +378,10 @@ class UnknownEnumValueInResponseFallbackTest :
                 FallbackProbe(
                     field = "PersonCandidate.roles (one element of the list; the rest survive)",
                     serializer = ListSerializer(ContributorRole.serializer()),
-                    known = listOf(ContributorRole.AUTHOR, ContributorRole.NARRATOR),
+                    known = [ContributorRole.AUTHOR, ContributorRole.NARRATOR],
                     knownLiteral = "NARRATOR",
                     read = { it },
-                    fallback = listOf(ContributorRole.AUTHOR, ContributorRole.UNKNOWN),
+                    fallback = [ContributorRole.AUTHOR, ContributorRole.UNKNOWN],
                 ),
                 FallbackProbe(
                     field = "ExternalRatingsCheck as a bare stream element",
@@ -391,10 +391,10 @@ class UnknownEnumValueInResponseFallbackTest :
                     read = { it },
                     fallback = ExternalRatingsCheck.UNKNOWN,
                 ),
-            )
+            ]
 
         // `contractJson` and `appJson` are configured separately, so each is exercised.
-        listOf("contractJson" to contractJson, "appJson" to appJson).forEach { [jsonName, json] ->
+        ["contractJson" to contractJson, "appJson" to appJson].forEach { [jsonName, json] ->
             probes.forEach { probe ->
                 test("$jsonName: an unknown ${probe.field} lands on its fallback") { probe.unknownLandsOnFallback(json) }
                 test("$jsonName: a known ${probe.field} still decodes as itself") { probe.knownDecodesAsItself(json) }

@@ -40,7 +40,7 @@ internal fun Buffer.writeQuantTables(
 ) {
     writeMarker(MARKER_DQT)
     writeUShort(LENGTH_FIELD + 2 * (1 + BLOCK_COEFFICIENTS))
-    for ([id, table] in listOf(luma, chroma).withIndex()) {
+    for ([id, table] in [luma, chroma].withIndex()) {
         writeByte(id.toByte()) // 8-bit precision in the high nibble, table id in the low
         for (k in 0 until BLOCK_COEFFICIENTS) writeByte(table[ZIGZAG[k]].toByte())
     }
@@ -76,12 +76,12 @@ private fun Buffer.writeComponent(
 /** All four standard Huffman tables in one segment. */
 internal fun Buffer.writeHuffmanTables() {
     val tables =
-        listOf(
+        [
             Triple(HUFFMAN_CLASS_DC_ID, STANDARD_DC_LUMA_COUNTS, STANDARD_DC_LUMA_VALUES),
             Triple(HUFFMAN_CLASS_AC_ID, STANDARD_AC_LUMA_COUNTS, STANDARD_AC_LUMA_VALUES),
             Triple(HUFFMAN_CLASS_DC_ID or 1, STANDARD_DC_CHROMA_COUNTS, STANDARD_DC_CHROMA_VALUES),
             Triple(HUFFMAN_CLASS_AC_ID or 1, STANDARD_AC_CHROMA_COUNTS, STANDARD_AC_CHROMA_VALUES),
-        )
+        ]
     writeMarker(MARKER_DHT)
     writeUShort(LENGTH_FIELD + tables.sumOf { 1 + MAX_CODE_LENGTH + it.third.size })
     for ([classAndId, counts, values] in tables) {

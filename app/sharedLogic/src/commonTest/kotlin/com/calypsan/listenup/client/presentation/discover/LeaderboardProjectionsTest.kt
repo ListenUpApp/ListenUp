@@ -36,9 +36,9 @@ class LeaderboardProjectionsTest :
         test("each tab picks its own ranking out of the one snapshot") {
             val snapshot =
                 LeaderboardSnapshot(
-                    time = listOf(entry("Time")),
-                    books = listOf(entry("Books")),
-                    streak = listOf(entry("Streak")),
+                    time = [entry("Time")],
+                    books = [entry("Books")],
+                    streak = [entry("Streak")],
                 )
 
             leaderboardEntries(snapshot, LeaderboardCategory.Time).single().displayName shouldBe "Time"

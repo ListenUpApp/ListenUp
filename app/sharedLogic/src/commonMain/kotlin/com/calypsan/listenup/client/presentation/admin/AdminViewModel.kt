@@ -112,12 +112,12 @@ class AdminViewModel(
             val pendingInvites =
                 when (invitesResult) {
                     is AppResult.Success -> invitesResult.data.filter { it.claimedAt == null }
-                    is AppResult.Failure -> emptyList()
+                    is AppResult.Failure -> []
                 }
             val pendingPasswordResets =
                 when (passwordResetsResult) {
                     is AppResult.Success -> passwordResetsResult.data
-                    is AppResult.Failure -> emptyList()
+                    is AppResult.Failure -> []
                 }
             val loadError =
                 when {
@@ -406,10 +406,10 @@ sealed interface AdminUiState {
      */
     data class Ready(
         val registrationPolicy: RegistrationPolicy = RegistrationPolicy.CLOSED,
-        val users: List<AdminUserInfo> = emptyList(),
-        val pendingUsers: List<AdminUserInfo> = emptyList(),
-        val pendingInvites: List<InviteInfo> = emptyList(),
-        val pendingPasswordResets: List<PasswordResetRequest> = emptyList(),
+        val users: List<AdminUserInfo> = [],
+        val pendingUsers: List<AdminUserInfo> = [],
+        val pendingInvites: List<InviteInfo> = [],
+        val pendingPasswordResets: List<PasswordResetRequest> = [],
         val deletingUserId: String? = null,
         val revokingInviteId: String? = null,
         val approvingUserId: String? = null,

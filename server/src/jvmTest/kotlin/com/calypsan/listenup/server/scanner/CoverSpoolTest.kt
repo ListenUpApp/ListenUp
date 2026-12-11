@@ -38,10 +38,10 @@ private fun minimalEmbedded(artworkBytes: ByteArray? = null): EmbeddedAudioMetad
             AudioTags(
                 title = null,
                 subtitle = null,
-                authors = emptyList(),
-                narrators = emptyList(),
-                series = emptyList(),
-                genres = emptyList(),
+                authors = [],
+                narrators = [],
+                series = [],
+                genres = [],
                 description = null,
                 publisher = null,
                 publishedYear = null,
@@ -52,7 +52,7 @@ private fun minimalEmbedded(artworkBytes: ByteArray? = null): EmbeddedAudioMetad
                 discNumber = null,
                 custom = emptyMap(),
             ),
-        chapters = emptyList(),
+        chapters = [],
         chaptersSource = ChapterSource.None,
         artwork = artworkBytes?.let { EmbeddedArtwork(mime = ARTWORK_MIME, bytes = it) },
     )
@@ -62,7 +62,7 @@ private fun bookWithEmbeddedCover(
     bytes: ByteArray,
     embedded: EmbeddedAudioMetadata? = null,
 ) = AnalyzedBook(
-    candidate = CandidateBook(rootRelPath = rootRelPath, isFile = false, files = emptyList()),
+    candidate = CandidateBook(rootRelPath = rootRelPath, isFile = false, files = []),
     title = rootRelPath,
     cover = CoverSource.Embedded(EmbeddedArtwork(mime = COVER_MIME, bytes = bytes)),
     embedded = embedded,
@@ -72,7 +72,7 @@ private fun bookWithFilesystemCover(
     rootRelPath: String,
     embedded: EmbeddedAudioMetadata? = null,
 ) = AnalyzedBook(
-    candidate = CandidateBook(rootRelPath = rootRelPath, isFile = false, files = emptyList()),
+    candidate = CandidateBook(rootRelPath = rootRelPath, isFile = false, files = []),
     title = rootRelPath,
     cover =
         CoverSource.Filesystem(
@@ -176,7 +176,7 @@ class CoverSpoolTest :
             val spool = CoverSpool(IoPath(Files.createTempDirectory("spool-test").toString()))
             val book =
                 AnalyzedBook(
-                    candidate = CandidateBook(rootRelPath = "A", isFile = false, files = emptyList()),
+                    candidate = CandidateBook(rootRelPath = "A", isFile = false, files = []),
                     title = "A",
                 )
             spool.spoolCover("scan1", book) shouldBe book

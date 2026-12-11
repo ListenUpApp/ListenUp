@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.flowOf
  * [rateResult]. The rest answer empty flows or a success, as no rig reads them.
  */
 internal class FakeBookRatingRepository(
-    val ratings: MutableStateFlow<List<ListenerRating>> = MutableStateFlow(emptyList()),
+    val ratings: MutableStateFlow<List<ListenerRating>> = MutableStateFlow([]),
     var rateResult: AppResult<Unit> = AppResult.Success(Unit),
 ) : BookRatingRepository {
     /** One entry per [rate] call, in order. */
@@ -43,7 +43,7 @@ internal class FakeBookRatingRepository(
 
     override suspend fun clear(bookId: String): AppResult<Unit> = AppResult.Success(Unit)
 
-    override fun observeExternalForBook(bookId: String): Flow<List<ExternalRating>> = flowOf(emptyList())
+    override fun observeExternalForBook(bookId: String): Flow<List<ExternalRating>> = flowOf([])
 
     override fun observeCombinedScores(): Flow<Map<String, CombinedScore>> = flowOf(emptyMap())
 

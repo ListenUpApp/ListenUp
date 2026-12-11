@@ -35,10 +35,10 @@ private val CONNECTED = HardcoverSettingsUiState.Connected(username = "simon", s
 private fun book(n: Int) = HardcoverBookToMatch("b$n", "Book number $n", "Author $n", null, null)
 
 private val HAIL_MARY =
-    HardcoverCandidateRow(427_578L, 9_001L, "Project Hail Mary", listOf("Andy Weir", "Ray Porter"), 2021, 8_107, true, true)
-private val SUMMARY = HardcoverCandidateRow(1L, null, "Summary of Project Hail Mary", emptyList(), 2022, 0, false, false)
+    HardcoverCandidateRow(427_578L, 9_001L, "Project Hail Mary", ["Andy Weir", "Ray Porter"], 2021, 8_107, true, true)
+private val SUMMARY = HardcoverCandidateRow(1L, null, "Summary of Project Hail Mary", [], 2022, 0, false, false)
 
-private val MATCH = HardcoverMatchedBook(427_578L, "Project Hail Mary", listOf("Andy Weir"), 2021, chosenByYou = true, hcEditionId = 9_001L)
+private val MATCH = HardcoverMatchedBook(427_578L, "Project Hail Mary", ["Andy Weir"], 2021, chosenByYou = true, hcEditionId = 9_001L)
 
 private fun matchReady(linkingId: Long? = null) =
     HardcoverMatchUiState.Ready(
@@ -48,7 +48,7 @@ private fun matchReady(linkingId: Long? = null) =
         null,
         null,
         "Project Hail Mary",
-        HardcoverSearchState.Results(listOf(HAIL_MARY, SUMMARY)),
+        HardcoverSearchState.Results([HAIL_MARY, SUMMARY]),
         null,
         linkingId,
         false,
@@ -186,7 +186,7 @@ class HardcoverAccessibilityTest :
             }
 
             test("Done's need-a-match puts focus on the Needs a match heading") {
-                val [host, _] = hardcover(CONNECTED.copy(history = HardcoverHistory.Done(9, 1), booksToMatch = listOf(book(1))))
+                val [host, _] = hardcover(CONNECTED.copy(history = HardcoverHistory.Done(9, 1), booksToMatch = [book(1)]))
                 awaitFrame()
                 val link = host.buttonStartingWith("1 needs a match")
                 link.focus()
@@ -240,7 +240,7 @@ class HardcoverAccessibilityTest :
 
         context("Needs a match") {
             test("m-W7: every Find on Hardcover is named for its own book, after its visible words") {
-                val [host, _] = hardcover(CONNECTED.copy(booksToMatch = listOf(book(1), book(2)), isMatchListKnown = true))
+                val [host, _] = hardcover(CONNECTED.copy(booksToMatch = [book(1), book(2)], isMatchListKnown = true))
                 awaitFrame()
 
                 val names =
@@ -249,11 +249,11 @@ class HardcoverAccessibilityTest :
                         .asList()
                         .filterIsInstance<HTMLElement>()
                         .map { it.spokenName() }
-                names shouldBe listOf("Find on Hardcover: Book number 1", "Find on Hardcover: Book number 2")
+                names shouldBe ["Find on Hardcover: Book number 1", "Find on Hardcover: Book number 2"]
             }
 
             test("m-W6: the count is said inside the heading, and the drawn number is hidden from a screen reader") {
-                val [host, _] = hardcover(CONNECTED.copy(booksToMatch = listOf(book(1), book(2), book(3)), isMatchListKnown = true))
+                val [host, _] = hardcover(CONNECTED.copy(booksToMatch = [book(1), book(2), book(3)], isMatchListKnown = true))
                 awaitFrame()
 
                 val heading = host.querySelector("#hc-needs-match h2").shouldNotBeNull()
@@ -299,7 +299,7 @@ class HardcoverAccessibilityTest :
 
             val options = host.querySelectorAll(".hc-share-mode .seg button").asList().filterIsInstance<HTMLElement>()
             options.map { it.getAttribute("aria-pressed") to (it.querySelector("svg") != null) } shouldBe
-                listOf("true" to true, "false" to false)
+                ["true" to true, "false" to false]
         }
 
         test("the kept-off row's name is spaced: Kept off Hardcover, 2 books") {
@@ -315,10 +315,10 @@ class HardcoverAccessibilityTest :
                     KeptOffBooksPage(
                         state =
                             KeptOffBooksUiState.Loaded(
-                                listOf(
+                                [
                                     KeptOffBook("b1", "The Gate of the Feral Gods", "Matt Dinniman", null, null),
                                     KeptOffBook("b2", "Educated", "Tara Westover", null, null),
-                                ),
+                                ],
                             ),
                         onSyncAgain = {},
                         onOpenSettings = {},
@@ -333,7 +333,7 @@ class HardcoverAccessibilityTest :
                     .asList()
                     .filterIsInstance<HTMLElement>()
                     .map { it.spokenName() }
-            names shouldBe listOf("Sync again: The Gate of the Feral Gods", "Sync again: Educated")
+            names shouldBe ["Sync again: The Gate of the Feral Gods", "Sync again: Educated"]
             host.querySelector("h2").shouldNotBeNull().textContent shouldBe "Books, 2 books"
         }
 
@@ -366,10 +366,10 @@ class HardcoverAccessibilityTest :
                 val picks = host.querySelectorAll(".hc-result .btn").asList().filterIsInstance<HTMLElement>()
                 picks.forEach { it.getAttribute("aria-label").shouldBeNull() }
                 picks.map { it.spokenName() } shouldBe
-                    listOf(
+                    [
                         "Pick Project Hail Mary, Andy Weir, Ray Porter, Audiobook, 2021, 8.1k ratings",
                         "Pick Summary of Project Hail Mary, 2022, No ratings yet",
-                    )
+                    ]
             }
 
             test("M-C2: while a pick saves, focus stays on it, and no Pick takes a press") {
@@ -389,7 +389,7 @@ class HardcoverAccessibilityTest :
                     it.getAttribute("aria-disabled") shouldBe "true"
                 }
                 picks[1].click()
-                picked shouldBe listOf(HAIL_MARY.hcBookId)
+                picked shouldBe [HAIL_MARY.hcBookId]
             }
         }
 

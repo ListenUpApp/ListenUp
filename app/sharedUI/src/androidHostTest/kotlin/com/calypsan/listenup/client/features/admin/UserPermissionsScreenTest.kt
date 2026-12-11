@@ -61,7 +61,7 @@ class UserPermissionsScreenTest {
         show(ready())
         composeRule.onNodeWithText("Librarian").performClick()
         composeRule.onNodeWithText("Curate library").performClick()
-        assertEquals(listOf("preset:LIBRARIAN", "set:CURATE_LIBRARY=true"), presses)
+        assertEquals(["preset:LIBRARIAN", "set:CURATE_LIBRARY=true"], presses)
     }
 
     @Test
@@ -86,15 +86,15 @@ class UserPermissionsScreenTest {
                 flags = flags,
                 preset = PermissionPreset.CUSTOM,
                 sections =
-                    listOf(
+                    [
                         PermissionSection(
                             PermissionGroup.STORY_WORLD,
-                            listOf(
+                            [
                                 PermissionRow(Permission.CONTRIBUTE_STORY_WORLD, flags.canContributeStoryWorld, isUnsaved = false),
                                 PermissionRow(Permission.CURATE_STORY_WORLD, flags.canCurateStoryWorld, isUnsaved = true),
-                            ),
+                            ],
                         ),
-                    ),
+                    ],
             ),
         )
         composeRule.onNodeWithText("Story World").assertIsDisplayed()
@@ -104,7 +104,7 @@ class UserPermissionsScreenTest {
         composeRule.onNodeWithText("Merge duplicate characters, places and events.").assertIsDisplayed()
         composeRule.onNodeWithText("Deletes can't be undone.", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("Contribute").performClick()
-        assertEquals(listOf("set:CONTRIBUTE_STORY_WORLD=false"), presses)
+        assertEquals(["set:CONTRIBUTE_STORY_WORLD=false"], presses)
     }
 
     @Test
@@ -125,7 +125,7 @@ class UserPermissionsScreenTest {
 
     @Test
     fun `an older server shows one toggle, no presets, and says why`() {
-        show(ready(presetsShown = false, sections = listOf(section(Permission.EDIT_METADATA))))
+        show(ready(presetsShown = false, sections = [section(Permission.EDIT_METADATA)]))
         composeRule.onNodeWithText("Edit metadata").assertIsDisplayed()
         composeRule.onNodeWithText("Preset").assertDoesNotExist()
         composeRule
@@ -143,15 +143,15 @@ class UserPermissionsScreenTest {
         presetsShown: Boolean = true,
         curateWarning: Boolean = false,
         sections: List<PermissionSection> =
-            listOf(
+            [
                 PermissionSection(
                     PermissionGroup.LIBRARY,
-                    listOf(
+                    [
                         PermissionRow(Permission.EDIT_METADATA, flags.canEditMetadata, isUnsaved = false),
                         PermissionRow(Permission.CURATE_LIBRARY, flags.canCurateLibrary, isUnsaved = curateWarning),
-                    ),
+                    ],
                 ),
-            ),
+            ],
     ) = UserPermissionsUiState.Ready(
         user =
             AdminUserInfo(

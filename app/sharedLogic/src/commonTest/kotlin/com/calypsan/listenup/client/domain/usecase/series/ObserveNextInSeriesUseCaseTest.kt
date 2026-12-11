@@ -38,7 +38,7 @@ class ObserveNextInSeriesUseCaseTest :
         val series =
             SeriesWithBooks(
                 series = TestData.series(id = "s1", name = "Stormlight"),
-                books = listOf(book2, book1),
+                books = [book2, book1],
                 bookSequences =
                     mapOf("b1" to 1.0, "b2" to 2.0),
             )

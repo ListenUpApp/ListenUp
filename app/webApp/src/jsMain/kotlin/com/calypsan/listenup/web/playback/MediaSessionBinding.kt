@@ -262,7 +262,7 @@ private fun MediaSessionBridge.publish(track: TrackInfo) {
 
 /** Every action the OS controls can send that this app answers — registered and cleared together. */
 private val TRANSPORT_ACTIONS =
-    listOf("play", "pause", "stop", "seekbackward", "seekforward", "previoustrack", "nexttrack")
+    ["play", "pause", "stop", "seekbackward", "seekforward", "previoustrack", "nexttrack"]
 
 /** The one artwork rung declared to the OS — the lock-screen size the cover endpoint can serve. */
 private const val ARTWORK_SIZES = "512x512"

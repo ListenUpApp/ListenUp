@@ -12,20 +12,20 @@ import org.jetbrains.compose.web.dom.Text
 private val PRIMARY =
     NavSection(
         entries =
-            listOf(
+            [
                 NavEntry("home", "Home", WebIcon.Home, href = "/"),
                 NavEntry("library", "Library", WebIcon.Book),
                 NavEntry("discover", "Discover", WebIcon.Compass),
                 NavEntry("search", "Search", WebIcon.Search, onPhone = false),
-            ),
+            ],
     )
 
 private val FOOTER =
-    listOf(
+    [
         NavEntry("notifications", "Notifications", WebIcon.Bell, badge = 4),
         NavEntry("admin", "Admin", WebIcon.Shield),
         NavEntry("settings", "Settings", WebIcon.Cog),
-    )
+    ]
 
 private const val PHONE = 320
 
@@ -57,7 +57,7 @@ class ShellPhoneTest :
             active: String = "library",
             onNavigate: (String) -> Unit = {},
         ) = frames.mount(width) {
-            Shell(sections = listOf(PRIMARY), footer = FOOTER, active = active, onNavigate = onNavigate) {
+            Shell(sections = [PRIMARY], footer = FOOTER, active = active, onNavigate = onNavigate) {
                 Div(attrs = { classes("page-body") }) { Text("BODY") }
             }
         }
@@ -79,10 +79,10 @@ class ShellPhoneTest :
 
             val tabs = frame.findAll(".sidebar .sb-nav:not(.sb-foot) .nav-i").filter(frame::isShown)
             tabs.map { it.tagName } shouldBe List(3) { "A" }
-            tabs.map { it.getAttribute("href") } shouldBe listOf("/", "/library", "/discover")
-            tabs.map { it.textContent.orEmpty().trim() } shouldBe listOf("Home", "Library", "Discover")
+            tabs.map { it.getAttribute("href") } shouldBe ["/", "/library", "/discover"]
+            tabs.map { it.textContent.orEmpty().trim() } shouldBe ["Home", "Library", "Discover"]
             tabs.filter { it.hasAttribute("aria-current") }.map { it.textContent.orEmpty().trim() } shouldBe
-                listOf("Library")
+                ["Library"]
         }
 
         test("every tab is a thumb-sized target, down to 320px") {
@@ -101,7 +101,7 @@ class ShellPhoneTest :
             val frame = phone()
 
             frame.isShown(frame.find(".sb-foot")) shouldBe false
-            frame.findAll(".sb-more") shouldBe emptyList()
+            frame.findAll(".sb-more") shouldBe []
         }
 
         test("content never sits under the tab bar") {
@@ -117,7 +117,7 @@ class ShellPhoneTest :
             val frame = phone(width = LARGE_PHONE)
 
             frame.find(".skip-link").getAttribute("href") shouldBe "#main-content"
-            frame.findAll("nav").map { it.getAttribute("aria-label") } shouldBe listOf("Main", "Account")
+            frame.findAll("nav").map { it.getAttribute("aria-label") } shouldBe ["Main", "Account"]
         }
 
         test("a tablet keeps the rail, with its footer and Search") {

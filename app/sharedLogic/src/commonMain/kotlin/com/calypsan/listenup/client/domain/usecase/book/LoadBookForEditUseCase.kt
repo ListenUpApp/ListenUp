@@ -109,7 +109,7 @@ open class LoadBookForEditUseCase(
             throw e
         } catch (e: Exception) {
             logger.error(e) { "Failed to load all genres" }
-            emptyList()
+            []
         }
 
     private suspend fun loadBookGenres(bookId: String): List<EditableGenre> =
@@ -119,7 +119,7 @@ open class LoadBookForEditUseCase(
             throw e
         } catch (e: Exception) {
             logger.error(e) { "Failed to load book genres" }
-            emptyList()
+            []
         }
 
     private suspend fun loadAllTags(): List<EditableTag> =
@@ -129,7 +129,7 @@ open class LoadBookForEditUseCase(
             throw e
         } catch (e: Exception) {
             logger.error(e) { "Failed to load all tags" }
-            emptyList()
+            []
         }
 
     private suspend fun loadBookTags(bookId: String): List<EditableTag> =
@@ -139,7 +139,7 @@ open class LoadBookForEditUseCase(
             throw e
         } catch (e: Exception) {
             logger.error(e) { "Failed to load book tags" }
-            emptyList()
+            []
         }
 
     private suspend fun loadAllMoods(): List<EditableMood> =
@@ -149,7 +149,7 @@ open class LoadBookForEditUseCase(
             throw e
         } catch (e: Exception) {
             logger.error(e) { "Failed to load all moods" }
-            emptyList()
+            []
         }
 
     private suspend fun loadBookMoods(bookId: String): List<EditableMood> =
@@ -159,7 +159,7 @@ open class LoadBookForEditUseCase(
             throw e
         } catch (e: Exception) {
             logger.error(e) { "Failed to load book moods" }
-            emptyList()
+            []
         }
 
     private fun BookDetail.toMetadata(): BookMetadata =
@@ -220,7 +220,7 @@ open class LoadBookForEditUseCase(
         )
 }
 
-private val leadingArticles = listOf("The ", "A ", "An ")
+private val leadingArticles = ["The ", "A ", "An "]
 
 /**
  * Generate a sort-friendly title by moving leading articles to the end.

@@ -49,12 +49,12 @@ class ImportPresenceTest :
                     )
                 runTest {
                     repo.recordAllForImport(
-                        listOf(
+                        [
                             // Four months ago, unfinished — the shape that used to be announced as live.
                             historicalRow("u1", "book-old", 1_777_000_000_000L),
                             historicalRow("u1", "book-older", 1_770_000_000_000L),
                             historicalRow("u2", "book-ancient", 1_717_000_000_000L),
-                        ),
+                        ],
                     )
 
                     presence.listCurrentlyListening(excludeUserId = "nobody", liveSince = 0L).shouldBeEmpty()
@@ -86,7 +86,7 @@ class ImportPresenceTest :
                     presence.listCurrentlyListening(excludeUserId = "nobody", liveSince = 0L).size shouldBe 1
 
                     // The import says they finished it elsewhere — the open session is no longer true.
-                    repo.recordAllForImport(listOf(historicalRow("u1", "book-1", 200L, finished = true)))
+                    repo.recordAllForImport([historicalRow("u1", "book-1", 200L, finished = true)])
 
                     presence.listCurrentlyListening(excludeUserId = "nobody", liveSince = 0L).shouldBeEmpty()
                 }

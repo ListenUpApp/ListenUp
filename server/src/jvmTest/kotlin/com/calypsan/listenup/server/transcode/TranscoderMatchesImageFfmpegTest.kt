@@ -30,7 +30,7 @@ class TranscoderMatchesImageFfmpegTest :
 
         test("every FFmpeg stage of a transcode uses only components the image's FFmpeg is built with") {
             val stages =
-                listOf("lc", "xhe").flatMap { profile ->
+                ["lc", "xhe"].flatMap { profile ->
                     TranscodeCommand
                         .forSession(
                             ffmpegPath = FFMPEG,
@@ -56,7 +56,7 @@ private const val SAMPLE_RATE = 44_100
 private const val DURATION_MS = 600_000L
 private const val SEGMENT_SECONDS = 10
 
-private val COMPONENT_KINDS = listOf("encoder", "muxer", "demuxer", "protocol", "filter")
+private val COMPONENT_KINDS = ["encoder", "muxer", "demuxer", "protocol", "filter"]
 
 /** FFmpeg's `-f` names for formats whose configure component is named differently. */
 private val CONFIGURE_NAME = mapOf("s16le" to "pcm_s16le")

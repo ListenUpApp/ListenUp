@@ -112,7 +112,7 @@ class WriteJournal(
      */
     suspend fun listPending(): List<PendingManifest> =
         onIo {
-            if (!SystemFileSystem.exists(journalDir)) return@onIo emptyList()
+            if (!SystemFileSystem.exists(journalDir)) return@onIo []
             SystemFileSystem
                 .list(journalDir)
                 .filter { it.name.endsWith(".json") }

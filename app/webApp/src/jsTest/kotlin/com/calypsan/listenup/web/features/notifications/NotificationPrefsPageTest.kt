@@ -59,7 +59,7 @@ class NotificationPrefsPageTest :
             }
 
         test("a row is named in words, not by its wire key") {
-            val host = page(NotificationPrefsUiState.Data(listOf(pref(type = "registration_approval"))))
+            val host = page(NotificationPrefsUiState.Data([pref(type = "registration_approval")]))
 
             (host.querySelector(".nprefs-name") as HTMLElement).textContent shouldBe "Pending registrations"
         }
@@ -68,7 +68,7 @@ class NotificationPrefsPageTest :
             val host =
                 page(
                     NotificationPrefsUiState.Data(
-                        listOf(pref(type = "campfire_invite"), pref(type = "registration_decision")),
+                        [pref(type = "campfire_invite"), pref(type = "registration_decision")],
                     ),
                 )
 
@@ -82,7 +82,7 @@ class NotificationPrefsPageTest :
             val host =
                 page(
                     NotificationPrefsUiState.Data(
-                        listOf(pref(type = "registration_approval"), pref(type = "some_future_type")),
+                        [pref(type = "registration_approval"), pref(type = "some_future_type")],
                     ),
                 )
 
@@ -90,14 +90,14 @@ class NotificationPrefsPageTest :
         }
 
         test("a server whose every type is unknown says so rather than showing a bare heading") {
-            val host = page(NotificationPrefsUiState.Data(listOf(pref(type = "some_future_type"))))
+            val host = page(NotificationPrefsUiState.Data([pref(type = "some_future_type")]))
 
             host.querySelector(".nprefs-row") shouldBe null
             host.textContent.orEmpty() shouldContain "Nothing to set yet"
         }
 
         test("each switch reflects the preference it was given") {
-            val host = page(NotificationPrefsUiState.Data(listOf(pref(inApp = true, push = false))))
+            val host = page(NotificationPrefsUiState.Data([pref(inApp = true, push = false)]))
 
             val boxes = switches(host)
             boxes[0].checked shouldBe true
@@ -106,7 +106,7 @@ class NotificationPrefsPageTest :
 
         // Dimmed alone would leave it reachable by keyboard and silent to a screen reader.
         test("a push-ineligible type has a genuinely disabled push switch") {
-            val host = page(NotificationPrefsUiState.Data(listOf(pref(pushEligible = false))))
+            val host = page(NotificationPrefsUiState.Data([pref(pushEligible = false)]))
 
             val boxes = switches(host)
             boxes[0].disabled shouldBe false
@@ -115,7 +115,7 @@ class NotificationPrefsPageTest :
 
         // The row stays in the same column down the list; a missing control reads as a fault.
         test("an ineligible push channel is still drawn") {
-            val host = page(NotificationPrefsUiState.Data(listOf(pref(pushEligible = false))))
+            val host = page(NotificationPrefsUiState.Data([pref(pushEligible = false)]))
 
             switches(host).size shouldBe 2
         }
@@ -125,7 +125,7 @@ class NotificationPrefsPageTest :
             val changes = mutableListOf<Pair<String, NotificationPreference>>()
             val host =
                 page(
-                    NotificationPrefsUiState.Data(listOf(pref(type = "campfire_invite", inApp = false, push = true))),
+                    NotificationPrefsUiState.Data([pref(type = "campfire_invite", inApp = false, push = true)]),
                     onSetPreference = { type, preference -> changes += type to preference },
                 )
 
@@ -140,31 +140,31 @@ class NotificationPrefsPageTest :
             val changes = mutableListOf<NotificationPreference>()
             val host =
                 page(
-                    NotificationPrefsUiState.Data(listOf(pref(inApp = true, push = true))),
+                    NotificationPrefsUiState.Data([pref(inApp = true, push = true)]),
                     onSetPreference = { _, preference -> changes += preference },
                 )
 
             switches(host)[1].click()
 
-            changes shouldBe listOf(NotificationPreference(inApp = true, push = false))
+            changes shouldBe [NotificationPreference(inApp = true, push = false)]
         }
 
         test("a disabled push switch reports nothing when pressed") {
             val changes = mutableListOf<NotificationPreference>()
             val host =
                 page(
-                    NotificationPrefsUiState.Data(listOf(pref(pushEligible = false))),
+                    NotificationPrefsUiState.Data([pref(pushEligible = false)]),
                     onSetPreference = { _, preference -> changes += preference },
                 )
 
             switches(host)[1].click()
 
-            changes shouldBe emptyList()
+            changes shouldBe []
         }
 
         // Push is an account setting this tab cannot demonstrate. Saying so beats being discovered.
         test("the page says push does not arrive in this browser") {
-            val host = page(NotificationPrefsUiState.Data(listOf(pref())))
+            val host = page(NotificationPrefsUiState.Data([pref()]))
 
             (host.querySelector(".nprefs-note") as HTMLElement).textContent.orEmpty() shouldContain "not here"
         }

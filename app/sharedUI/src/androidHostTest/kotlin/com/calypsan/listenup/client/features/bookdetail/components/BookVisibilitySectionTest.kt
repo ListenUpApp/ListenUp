@@ -53,13 +53,13 @@ class BookVisibilitySectionTest {
         }
     }
 
-    private val sciFi = listOf(CollectionRef("c1", "Sci-Fi Club"))
+    private val sciFi = [CollectionRef("c1", "Sci-Fi Club")]
     private val three =
-        listOf(CollectionRef("c1", "Bedtime Stories"), CollectionRef("c2", "Classics Shelf"), CollectionRef("c3", "Family"))
+        [CollectionRef("c1", "Bedtime Stories"), CollectionRef("c2", "Classics Shelf"), CollectionRef("c3", "Family")]
 
     @Test
     fun `named members lead, with the one collection as the reason`() {
-        show(BookVisibility.Restricted(sciFi, HiddenFrom.Members(listOf("Alice", "Ben"))))
+        show(BookVisibility.Restricted(sciFi, HiddenFrom.Members(["Alice", "Ben"])))
         composeRule.onNodeWithText("Visibility").assertExists()
         composeRule.onNodeWithText("Only admins see this").assertExists()
         composeRule.onNodeWithText("Hidden from Alice and Ben").assertExists()
@@ -69,7 +69,7 @@ class BookVisibilitySectionTest {
 
     @Test
     fun `a long list stops after three names, and Show all reveals the rest`() {
-        show(BookVisibility.Restricted(three, HiddenFrom.Members(listOf("Alice", "Dev", "Hana", "Lee", "Zoe"))))
+        show(BookVisibility.Restricted(three, HiddenFrom.Members(["Alice", "Dev", "Hana", "Lee", "Zoe"])))
         composeRule.onNodeWithText("Hidden from Alice, Dev, Hana and 2 others").assertExists()
         composeRule.onNodeWithText("Anyone in at least one of these collections can see it.").assertExists()
         composeRule.onNodeWithText("In 3 collections").assertExists()
@@ -82,14 +82,14 @@ class BookVisibilitySectionTest {
 
     @Test
     fun `every member can see it`() {
-        show(BookVisibility.Restricted(listOf(CollectionRef("c1", "Family")), HiddenFrom.Nobody))
+        show(BookVisibility.Restricted([CollectionRef("c1", "Family")], HiddenFrom.Nobody))
         composeRule.onNodeWithText("Every member can see it").assertExists()
         composeRule.onNodeWithText("Every member is in Family.").assertExists()
     }
 
     @Test
     fun `hidden from all members, for a collection no one is in`() {
-        show(BookVisibility.Restricted(listOf(CollectionRef("c1", "Drafts")), HiddenFrom.Everyone))
+        show(BookVisibility.Restricted([CollectionRef("c1", "Drafts")], HiddenFrom.Everyone))
         composeRule.onNodeWithText("Hidden from all members").assertExists()
         composeRule.onNodeWithText("No member is in Drafts yet, so only admins can see it.").assertExists()
     }
@@ -110,7 +110,7 @@ class BookVisibilitySectionTest {
     @Test
     fun `collection names that wrap keep a gap between their rows`() {
         val long =
-            listOf(CollectionRef("c1", "Bedtime Stories for Everyone"), CollectionRef("c2", "Classics Shelf of the Family"))
+            [CollectionRef("c1", "Bedtime Stories for Everyone"), CollectionRef("c2", "Classics Shelf of the Family")]
         show(BookVisibility.Restricted(long, HiddenFrom.Nobody), width = 200.dp)
         val first = composeRule.onNodeWithText("Bedtime Stories for Everyone").getUnclippedBoundsInRoot()
         val second = composeRule.onNodeWithText("Classics Shelf of the Family").getUnclippedBoundsInRoot()
@@ -120,7 +120,7 @@ class BookVisibilitySectionTest {
     // Members(empty) breaks HiddenFrom's invariant (an empty list is Nobody); the card must not crash on it.
     @Test
     fun `an empty hidden-from list reads as every member can see it`() {
-        show(BookVisibility.Restricted(sciFi, HiddenFrom.Members(emptyList())))
+        show(BookVisibility.Restricted(sciFi, HiddenFrom.Members([])))
         composeRule.onNodeWithText("Every member can see it").assertExists()
         composeRule.onNodeWithText("Every member is in Sci-Fi Club.").assertExists()
     }
@@ -160,20 +160,20 @@ class BookVisibilitySectionTest {
 
     @Test
     fun `one name stands alone`() {
-        show(BookVisibility.Restricted(sciFi, HiddenFrom.Members(listOf("Alice"))))
+        show(BookVisibility.Restricted(sciFi, HiddenFrom.Members(["Alice"])))
         composeRule.onNodeWithText("Hidden from Alice").assertExists()
     }
 
     @Test
     fun `three names are joined with a final and`() {
-        show(BookVisibility.Restricted(sciFi, HiddenFrom.Members(listOf("Alice", "Ben", "Cy"))))
+        show(BookVisibility.Restricted(sciFi, HiddenFrom.Members(["Alice", "Ben", "Cy"])))
         composeRule.onNodeWithText("Hidden from Alice, Ben and Cy").assertExists()
         composeRule.onNodeWithText("Show all 3").assertDoesNotExist()
     }
 
     @Test
     fun `four names count the one other in the singular`() {
-        show(BookVisibility.Restricted(sciFi, HiddenFrom.Members(listOf("Alice", "Ben", "Cy", "Dev"))))
+        show(BookVisibility.Restricted(sciFi, HiddenFrom.Members(["Alice", "Ben", "Cy", "Dev"])))
         composeRule.onNodeWithText("Hidden from Alice, Ben, Cy and 1 other").assertExists()
         composeRule.onNodeWithText("Show all 4").assertExists()
     }

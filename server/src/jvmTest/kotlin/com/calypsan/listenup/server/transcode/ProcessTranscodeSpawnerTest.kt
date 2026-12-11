@@ -16,7 +16,7 @@ class ProcessTranscodeSpawnerTest :
 
         test("a pipeline that exits is reported as exited") {
             withSpawner { spawner ->
-                spawner.start(listOf(listOf("/bin/sh", "-c", "exit 3")))
+                spawner.start([["/bin/sh", "-c", "exit 3"]])
 
                 spawner.awaitExit()
 
@@ -26,7 +26,7 @@ class ProcessTranscodeSpawnerTest :
 
         test("a pipeline still running is not reported as exited") {
             withSpawner { spawner ->
-                spawner.start(listOf(listOf("/bin/sh", "-c", "sleep 30")))
+                spawner.start([["/bin/sh", "-c", "sleep 30"]])
 
                 spawner.hasExited shouldBe false
 
@@ -41,10 +41,10 @@ class ProcessTranscodeSpawnerTest :
         test("the last stderr lines of the pipeline are kept, and only the last few") {
             withSpawner { spawner ->
                 spawner.start(
-                    listOf(
-                        listOf("/bin/sh", "-c", "echo decoder-said >&2; cat"),
-                        listOf("/bin/sh", "-c", "cat >/dev/null; seq -f 'line-%g' 1 100 >&2"),
-                    ),
+                    [
+                        ["/bin/sh", "-c", "echo decoder-said >&2; cat"],
+                        ["/bin/sh", "-c", "cat >/dev/null; seq -f 'line-%g' 1 100 >&2"],
+                    ],
                 )
 
                 spawner.awaitExit()

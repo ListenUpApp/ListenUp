@@ -34,12 +34,12 @@ class TextFieldStateSupportTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.runOnIdle { heard shouldBe emptyList() }
+        composeRule.runOnIdle { heard shouldBe [] }
 
         composeRule.runOnIdle { state.setTextAndPlaceCursorAtEnd("saved!") }
         composeRule.waitForIdle()
 
-        composeRule.runOnIdle { heard shouldBe listOf("saved!") }
+        composeRule.runOnIdle { heard shouldBe ["saved!"] }
     }
 
     @Test
@@ -63,14 +63,14 @@ class TextFieldStateSupportTest {
 
         composeRule.runOnIdle {
             state.text.toString() shouldBe "two"
-            heard shouldBe emptyList()
+            heard shouldBe []
         }
     }
 
     @Test
     fun `transformedBy is idempotent on text it has already cleaned`() {
         val transform: (String) -> String = { it.filter(Char::isDigit).take(4) }
-        listOf("19x8y4z", "", "abc", "12", "123456", "0000").forEach { raw ->
+        ["19x8y4z", "", "abc", "12", "123456", "0000"].forEach { raw ->
             val once = transform(raw)
             transform(once) shouldBe once
         }
@@ -118,7 +118,7 @@ class TextFieldStateSupportTest {
         composeRule.runOnIdle { state.clearText() }
         composeRule.waitForIdle()
 
-        composeRule.runOnIdle { heard shouldBe listOf("") }
+        composeRule.runOnIdle { heard shouldBe [""] }
     }
 
     @Test

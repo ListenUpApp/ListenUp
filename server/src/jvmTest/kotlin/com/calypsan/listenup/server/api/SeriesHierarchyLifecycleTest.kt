@@ -41,7 +41,7 @@ class SeriesHierarchyLifecycleTest :
                     deps.series(mistborn).parentId shouldBe cosmere.value
                     deps.series(mistborn).parentPosition shouldBe 0
                     deps.series(cosmere).parentId shouldBe null
-                    deps.seriesRepo.liveTree().childrenOf(cosmere.value) shouldContainExactly listOf(mistborn.value)
+                    deps.seriesRepo.liveTree().childrenOf(cosmere.value) shouldContainExactly [mistborn.value]
                 }
             }
         }
@@ -79,12 +79,12 @@ class SeriesHierarchyLifecycleTest :
                     // While Mistborn is gone, another sub-series takes the slot it held.
                     deps.place(elantris, parent = cosmere, position = 0)
 
-                    deps.seriesRepo.resolveOrCreateAll(listOf("Mistborn", "Cosmere", "mistborn"))
+                    deps.seriesRepo.resolveOrCreateAll(["Mistborn", "Cosmere", "mistborn"])
 
                     deps.series(mistborn).deletedAt shouldBe null
                     deps.series(mistborn).parentId shouldBe cosmere.value
                     deps.seriesRepo.liveTree().childrenOf(cosmere.value) shouldContainExactly
-                        listOf(elantris.value, stormlight.value, mistborn.value)
+                        [elantris.value, stormlight.value, mistborn.value]
                 }
             }
         }
@@ -126,7 +126,7 @@ class SeriesHierarchyLifecycleTest :
                     deps.series(mistborn).parentId shouldBe null
                     deps.series(mistborn).parentPosition shouldBe null
                     val tree = deps.seriesRepo.liveTree()
-                    tree.ancestorsOf(cosmere.value) shouldContainExactly listOf(mistborn.value)
+                    tree.ancestorsOf(cosmere.value) shouldContainExactly [mistborn.value]
                     tree.ancestorsOf(mistborn.value).shouldBeEmpty()
                 }
             }
@@ -150,7 +150,7 @@ class SeriesHierarchyLifecycleTest :
                     deps.service.deleteSeries(mistborn).shouldBeInstanceOf<AppResult.Success<Unit>>()
 
                     deps.seriesRepo.liveTree().childrenOf(cosmere.value) shouldContainExactly
-                        listOf(stormlight.value, era1.value, era2.value)
+                        [stormlight.value, era1.value, era2.value]
                 }
             }
         }
@@ -190,7 +190,7 @@ class SeriesHierarchyLifecycleTest :
                     deps.service.mergeSeries(source = duplicate, target = cosmere).shouldBeInstanceOf<AppResult.Success<Unit>>()
 
                     deps.seriesRepo.liveTree().childrenOf(cosmere.value) shouldContainExactly
-                        listOf(elantris.value, mistborn.value, stormlight.value)
+                        [elantris.value, mistborn.value, stormlight.value]
 
                     val receipt =
                         deps.service
@@ -201,8 +201,8 @@ class SeriesHierarchyLifecycleTest :
                     deps.service.undoSeriesMerge(receipt.id).shouldBeInstanceOf<AppResult.Success<MergeUndoResult>>()
 
                     val tree = deps.seriesRepo.liveTree()
-                    tree.childrenOf(duplicate.value) shouldContainExactly listOf(mistborn.value, stormlight.value)
-                    tree.childrenOf(cosmere.value) shouldContainExactly listOf(elantris.value)
+                    tree.childrenOf(duplicate.value) shouldContainExactly [mistborn.value, stormlight.value]
+                    tree.childrenOf(cosmere.value) shouldContainExactly [elantris.value]
                 }
             }
         }
@@ -249,8 +249,8 @@ class SeriesHierarchyLifecycleTest :
 
                     val tree = deps.seriesRepo.liveTree()
                     deps.series(mistborn).parentId shouldBe universe.value
-                    tree.childrenOf(mistborn.value) shouldContainExactly listOf(stormlight.value)
-                    tree.ancestorsOf(stormlight.value) shouldContainExactly listOf(universe.value, mistborn.value)
+                    tree.childrenOf(mistborn.value) shouldContainExactly [stormlight.value]
+                    tree.ancestorsOf(stormlight.value) shouldContainExactly [universe.value, mistborn.value]
                 }
             }
         }
@@ -324,12 +324,12 @@ class SeriesHierarchyLifecycleTest :
 
                     val tree = deps.seriesRepo.liveTree()
                     deps.series(source).deletedAt shouldBe null
-                    for (id in listOf(source, parent, child)) {
+                    for (id in [source, parent, child]) {
                         val top = tree.ancestorsOf(id.value).firstOrNull() ?: id.value
                         deps.series(SeriesId(top)).parentId shouldBe null
                     }
                     // The source comes back under its old parent; the child that would close the loop stays put.
-                    tree.ancestorsOf(source.value) shouldContainExactly listOf(target.value, child.value, parent.value)
+                    tree.ancestorsOf(source.value) shouldContainExactly [target.value, child.value, parent.value]
                 }
             }
         }
@@ -352,7 +352,7 @@ class SeriesHierarchyLifecycleTest :
                     deps.service.mergeSeries(source = cosmere, target = mistborn).shouldBeInstanceOf<AppResult.Success<Unit>>()
 
                     deps.seriesRepo.liveTree().childrenOf(universe.value) shouldContainExactly
-                        listOf(reckoners.value, mistborn.value, skyward.value)
+                        [reckoners.value, mistborn.value, skyward.value]
                 }
             }
         }
@@ -382,15 +382,15 @@ class SeriesHierarchyLifecycleTest :
 
                     val fromDelete = published.drop(setupEvents)
                     fromDelete.map { it::class to it.id } shouldContainExactly
-                        listOf(
+                        [
                             SyncEvent.Updated::class to era1.value,
                             SyncEvent.Updated::class to era2.value,
                             SyncEvent.Deleted::class to mistborn.value,
-                        )
+                        ]
                     fromDelete
                         .filterIsInstance<SyncEvent.Updated<*>>()
                         .map { it.payload.shouldBeInstanceOf<SeriesSyncPayload>().parentId } shouldContainExactly
-                        listOf(cosmere.value, cosmere.value)
+                        [cosmere.value, cosmere.value]
                 }
             }
         }

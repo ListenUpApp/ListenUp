@@ -204,7 +204,7 @@ private fun PortraitField(
                     src = previewUrl,
                     alt = "New portrait preview",
                     frame = state.pendingImageFrame,
-                    classes = listOf(PHOTO),
+                    classes = [PHOTO],
                 )
             }
 
@@ -215,7 +215,7 @@ private fun PortraitField(
                     src = savedPhotoUrl.orEmpty(),
                     alt = state.name,
                     frame = state.pendingImageFrame ?: state.imageFrame,
-                    classes = listOf(PHOTO),
+                    classes = [PHOTO],
                     onError = { portraitFailed = true },
                 )
             }

@@ -165,10 +165,10 @@ class HardcoverPushRecorderTest :
 
                 listen("e2", endedAtMs = T0 + 90_000L, wallMs = 40_000L, endPositionMs = 70_000L)
                 queued() shouldBe
-                    listOf(
+                    [
                         HardcoverPushPayload.Start(startedAt = T0, isReread = false),
                         HardcoverPushPayload.Progress(positionSeconds = 70L),
-                    )
+                    ]
                 nudged.toSet() shouldBe setOf(USER)
             }
         }
@@ -193,7 +193,7 @@ class HardcoverPushRecorderTest :
                 listen("e1", endedAtMs = T0 + RealListen.THRESHOLD_MS, wallMs = RealListen.THRESHOLD_MS, endPositionMs = 60_000L)
                 listen("e2", endedAtMs = T0 + 600_000L, wallMs = 300_000L, endPositionMs = 360_000L)
                 listen("e3", endedAtMs = T0 + 900_000L, wallMs = 300_000L, endPositionMs = 660_000L)
-                queued().filterIsInstance<HardcoverPushPayload.Progress>() shouldBe listOf(HardcoverPushPayload.Progress(660L))
+                queued().filterIsInstance<HardcoverPushPayload.Progress>() shouldBe [HardcoverPushPayload.Progress(660L)]
             }
         }
 
@@ -222,7 +222,7 @@ class HardcoverPushRecorderTest :
                 restart(T0)
                 listen("e1", endedAtMs = T0 + 90_000L, wallMs = 90_000L, endPositionMs = 90_000L)
                 finish(T0 + 100_000L)
-                queued() shouldBe listOf(HardcoverPushPayload.Start(T0, false), HardcoverPushPayload.Finish(T0 + 100_000L))
+                queued() shouldBe [HardcoverPushPayload.Start(T0, false), HardcoverPushPayload.Finish(T0 + 100_000L)]
 
                 // A known length makes the coverage rule merge a replay with no listening since.
                 driver.execute(null, "UPDATE books SET total_duration = 36000000 WHERE id = '$BOOK'", 0)
@@ -255,7 +255,7 @@ class HardcoverPushRecorderTest :
                     created_at = T0 + 10_000L,
                 )
                 listen("e1", endedAtMs = T0 + 90_000L, wallMs = 90_000L, endPositionMs = 90_000L)
-                queued().filterIsInstance<HardcoverPushPayload.Progress>() shouldBe listOf(HardcoverPushPayload.Progress(90L))
+                queued().filterIsInstance<HardcoverPushPayload.Progress>() shouldBe [HardcoverPushPayload.Progress(90L)]
             }
         }
 
@@ -320,7 +320,7 @@ class HardcoverPushRecorderTest :
                         listen("e1", endedAtMs = T0 + 90_000L, wallMs = 90_000L, endPositionMs = 90_000L)
                         finish(T0 + 100_000L)
 
-                        reads.finishesForUserBook(USER, BOOK) shouldBe listOf(T0 + 100_000L)
+                        reads.finishesForUserBook(USER, BOOK) shouldBe [T0 + 100_000L]
                         userStats.getForUser(USER)!!.booksFinished shouldBe 1
                         userStats.getForUser(USER)!!.totalSecondsAllTime shouldBe 90L
                     }

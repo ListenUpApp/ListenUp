@@ -18,7 +18,7 @@ class CollectionErrorReleaseIncompleteTest :
         test("ReleaseIncomplete round-trips through the contract JSON with the books that stayed held") {
             val original: AppError =
                 CollectionError.ReleaseIncomplete(
-                    failedBookIds = listOf("b2", "b5"),
+                    failedBookIds = ["b2", "b5"],
                     correlationId = "corr-1",
                     debugInfo = "membership write failed",
                 )
@@ -27,11 +27,11 @@ class CollectionErrorReleaseIncompleteTest :
 
             decoded.shouldBeInstanceOf<CollectionError.ReleaseIncomplete>()
             decoded shouldBe original
-            decoded.failedBookIds shouldBe listOf("b2", "b5")
+            decoded.failedBookIds shouldBe ["b2", "b5"]
         }
 
         test("ReleaseIncomplete survives inside an AppResult failure, the shape releaseBooks returns") {
-            val original: AppResult<Unit> = AppResult.Failure(CollectionError.ReleaseIncomplete(listOf("b1")))
+            val original: AppResult<Unit> = AppResult.Failure(CollectionError.ReleaseIncomplete(["b1"]))
 
             val decoded = contractJson.decodeFromString<AppResult<Unit>>(contractJson.encodeToString(original))
 
@@ -39,7 +39,7 @@ class CollectionErrorReleaseIncompleteTest :
         }
 
         test("ReleaseIncomplete is retryable, with a constant user-facing message and a stable code") {
-            val error = CollectionError.ReleaseIncomplete(failedBookIds = listOf("b1"))
+            val error = CollectionError.ReleaseIncomplete(failedBookIds = ["b1"])
 
             error.isRetryable shouldBe true
             error.code shouldBe "COLLECTION_RELEASE_INCOMPLETE"
@@ -48,11 +48,11 @@ class CollectionErrorReleaseIncompleteTest :
         }
 
         test("a correlation id stamps onto ReleaseIncomplete without losing the failed books") {
-            val stamped = (CollectionError.ReleaseIncomplete(listOf("b1")) as AppError).withCorrelationId("req-1")
+            val stamped = (CollectionError.ReleaseIncomplete(["b1"]) as AppError).withCorrelationId("req-1")
 
             stamped.shouldBeInstanceOf<CollectionError.ReleaseIncomplete>()
             stamped.correlationId shouldBe "req-1"
-            stamped.failedBookIds shouldBe listOf("b1")
+            stamped.failedBookIds shouldBe ["b1"]
         }
 
         // Wire compatibility: a client built before ReleaseIncomplete existed meets it inside the

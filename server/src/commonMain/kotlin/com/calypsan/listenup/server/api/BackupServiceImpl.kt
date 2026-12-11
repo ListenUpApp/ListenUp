@@ -73,7 +73,7 @@ class BackupServiceImpl(
         principal.requireAdmin()?.let { return AppResult.Failure(it) }
         return withContext(fileIoDispatcher) {
             val backupsDir = paths.backupsDir
-            if (!SystemFileSystem.exists(backupsDir)) return@withContext AppResult.Success(emptyList())
+            if (!SystemFileSystem.exists(backupsDir)) return@withContext AppResult.Success([])
 
             val summaries =
                 SystemFileSystem

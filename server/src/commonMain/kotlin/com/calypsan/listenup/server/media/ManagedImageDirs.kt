@@ -12,5 +12,5 @@ internal object ManagedImageDirs {
     const val SERIES = "series"
 
     /** Archive order. Stable: the per-directory checksum is taken in this order on both sides. */
-    val ALL: List<String> = listOf(COVERS, AVATARS, CONTRIBUTORS, SERIES)
+    val ALL: List<String> = [COVERS, AVATARS, CONTRIBUTORS, SERIES]
 }

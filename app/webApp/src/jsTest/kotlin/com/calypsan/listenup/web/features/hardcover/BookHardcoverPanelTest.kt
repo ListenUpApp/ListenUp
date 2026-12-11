@@ -20,7 +20,7 @@ import org.w3c.dom.HTMLElement
 import org.w3c.dom.HTMLInputElement
 import org.w3c.dom.asList
 
-private val MATCH = HardcoverMatchedBook(427_578L, "Project Hail Mary", listOf("Andy Weir"), 2021, chosenByYou = true, hcEditionId = 9_001L)
+private val MATCH = HardcoverMatchedBook(427_578L, "Project Hail Mary", ["Andy Weir"], 2021, chosenByYou = true, hcEditionId = 9_001L)
 
 private fun HTMLElement.button(label: String): HTMLButtonElement =
     querySelectorAll("button").asList().map { it as HTMLButtonElement }.first { it.textContent.orEmpty().trim() == label }
@@ -76,7 +76,7 @@ class BookHardcoverPanelTest :
 
             host.syncSwitch().click()
             awaitFrame()
-            synced shouldBe listOf(true)
+            synced shouldBe [true]
             host.querySelector("dialog[open]") shouldBe null
         }
 
@@ -87,7 +87,7 @@ class BookHardcoverPanelTest :
 
             host.syncSwitch().click()
             awaitFrame()
-            synced shouldBe listOf(false)
+            synced shouldBe [false]
             host.querySelector("dialog[open]") shouldBe null
         }
 
@@ -102,7 +102,7 @@ class BookHardcoverPanelTest :
 
             host.syncSwitch().click()
             awaitFrame()
-            synced shouldBe emptyList()
+            synced shouldBe []
             host.syncSwitch().checked shouldBe true
             val dialog = host.querySelector("dialog[open]") as HTMLElement
             dialog.textContent.orEmpty() shouldContain "Keep this book off Hardcover?"
@@ -110,7 +110,7 @@ class BookHardcoverPanelTest :
                 "Its Hardcover reads leave Readers here and it comes off your To Read shelf. Nothing on Hardcover changes."
             dialog.button("Keep off").click()
             awaitFrame()
-            synced shouldBe listOf(false)
+            synced shouldBe [false]
         }
 
         test("with only Hardcover reads to lose, the confirmation names only the reads") {
@@ -140,7 +140,7 @@ class BookHardcoverPanelTest :
             dialog.textContent.orEmpty() shouldNotContain "Readers"
             dialog.button("Cancel").click()
             awaitFrame()
-            synced shouldBe emptyList()
+            synced shouldBe []
             host.querySelector("dialog[open]") shouldBe null
             host.syncSwitch().checked shouldBe true
         }
@@ -174,7 +174,7 @@ class BookHardcoverPanelTest :
             host.syncSwitch().checked shouldBe true
             host.syncSwitch().click()
             awaitFrame()
-            synced shouldBe listOf(false)
+            synced shouldBe [false]
         }
 
         // Decision 1: every book has the switch while Hardcover is connected.
@@ -190,7 +190,7 @@ class BookHardcoverPanelTest :
                 "Not matched yet. ListenUp looks for it on Hardcover when you start listening."
             host.syncSwitch().click()
             awaitFrame()
-            synced shouldBe listOf(false)
+            synced shouldBe [false]
             host.querySelector("dialog[open]") shouldBe null
         }
 
@@ -276,6 +276,6 @@ class BookHardcoverPanelTest :
 
             val headings = host.querySelectorAll(".bd-side h2").asList().map { it.textContent }
             // Not started: Ratings, Hardcover, Readers, Details — Ratings and Readers are silent while they load.
-            headings shouldBe listOf("Hardcover", "Details")
+            headings shouldBe ["Hardcover", "Details"]
         }
     })

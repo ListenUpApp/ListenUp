@@ -20,7 +20,7 @@ import com.calypsan.listenup.core.SeriesId
 internal fun readingOrderOutboxBindings(
     channel: RpcChannel<ReadingOrderService>,
 ): List<Pair<OutboxChannel<*>, PendingOperationSender>> =
-    listOf(
+    [
         // The op's entityId is the client-minted order id; Create carries the rest of the order.
         outboxBinding(OutboxChannels.ReadingOrders) { id, mutation ->
             when (mutation) {
@@ -92,4 +92,4 @@ internal fun readingOrderOutboxBindings(
                 }
             }
         },
-    )
+    ]

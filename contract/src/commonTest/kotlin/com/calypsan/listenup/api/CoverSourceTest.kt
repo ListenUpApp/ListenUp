@@ -8,6 +8,6 @@ class CoverSourceTest :
     FunSpec({
         test("CoverSource has the four provenance values with stable lowercase wire names") {
             CoverSource.entries.map { it.name.lowercase() } shouldBe
-                listOf("filesystem", "embedded", "uploaded", "enriched")
+                ["filesystem", "embedded", "uploaded", "enriched"]
         }
     })

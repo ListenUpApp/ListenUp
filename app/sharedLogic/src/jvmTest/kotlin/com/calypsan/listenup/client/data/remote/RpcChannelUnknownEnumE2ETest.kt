@@ -62,29 +62,29 @@ class RpcChannelUnknownEnumE2ETest :
     FunSpec({
         val candidate =
             BookCandidate(
-                key = BookCandidateKey(listOf(ExternalRef("hardcover", "427578"))),
+                key = BookCandidateKey([ExternalRef("hardcover", "427578")]),
                 title = "Project Hail Mary",
                 subtitle = null,
-                authors = listOf("Andy Weir"),
-                narrators = emptyList(),
+                authors = ["Andy Weir"],
+                narrators = [],
                 durationMs = null,
                 year = null,
                 format = null,
                 chapterCount = null,
                 coverUrl = null,
-                foundIn = emptyList(),
+                foundIn = [],
                 tier = MatchTier.STRONG,
                 score = 0.9,
                 isBest = true,
                 isCurrentLink = false,
-                reasons = emptyList(),
+                reasons = [],
             )
         val found =
             BookFindResult(
-                yourCopy = YourCopy(durationMs = null, narrators = emptyList(), chapterCount = null, year = null, format = null),
-                steps = emptyList(),
-                candidates = listOf(candidate),
-                sources = emptyList(),
+                yourCopy = YourCopy(durationMs = null, narrators = [], chapterCount = null, year = null, format = null),
+                steps = [],
+                candidates = [candidate],
+                sources = [],
                 region = null,
             )
 

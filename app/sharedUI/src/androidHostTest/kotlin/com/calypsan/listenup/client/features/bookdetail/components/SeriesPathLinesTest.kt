@@ -81,7 +81,7 @@ class SeriesPathLinesTest {
         composeRule.onNodeWithText("Mistborn").performClick()
         composeRule.onNodeWithText("Mistborn Era 1 #1").performClick()
 
-        opened shouldBe listOf("cosmere", "mistborn", "era1")
+        opened shouldBe ["cosmere", "mistborn", "era1"]
     }
 
     @Test

@@ -43,7 +43,7 @@ class PersonMatchApplyTest :
                     after.imagePath!! shouldStartWith "contributors/"
                     after.imagePath shouldNotBe "contributors/old.jpg"
                     receipt.changes shouldContainExactly
-                        listOf(AppliedChange.Photo(HARDCOVER_SOURCE), AppliedChange.Biography(AUDIBLE_SOURCE))
+                        [AppliedChange.Photo(HARDCOVER_SOURCE), AppliedChange.Biography(AUDIBLE_SOURCE)]
                     receipt.undoable shouldBe true
                 }
             }
@@ -57,7 +57,7 @@ class PersonMatchApplyTest :
                     val receipt = rig.apply(rig.mixedRequest().copy(photo = ImageChoice.KeepCurrent)).shouldSucceed()
                     rig.person().imagePath shouldBe "contributors/old.jpg"
                     rig.person().description shouldBe "Audible bio."
-                    receipt.changes shouldContainExactly listOf(AppliedChange.Biography(AUDIBLE_SOURCE))
+                    receipt.changes shouldContainExactly [AppliedChange.Biography(AUDIBLE_SOURCE)]
                 }
             }
         }
@@ -70,7 +70,7 @@ class PersonMatchApplyTest :
                     val receipt = rig.apply(rig.mixedRequest().copy(biography = FieldChoice.KeepCurrent)).shouldSucceed()
                     rig.person().description shouldBe "Old bio."
                     rig.person().imagePath shouldNotBe "contributors/old.jpg"
-                    receipt.changes shouldContainExactly listOf(AppliedChange.Photo(HARDCOVER_SOURCE))
+                    receipt.changes shouldContainExactly [AppliedChange.Photo(HARDCOVER_SOURCE)]
                 }
             }
         }
@@ -118,11 +118,11 @@ class PersonMatchApplyTest :
                     rig.apply(rig.defaultRequest()).shouldSucceed()
                     val after = rig.person()
                     after.externalRefs shouldContainExactly
-                        listOf(
+                        [
                             ExternalRef("audible", "B0RAY"),
                             ExternalRef("custom:wiki", "ray"),
                             ExternalRef("hardcover", "250716"),
-                        )
+                        ]
                     after.asin shouldBe "B0RAY"
                 }
             }
@@ -133,12 +133,12 @@ class PersonMatchApplyTest :
                 runTest {
                     val rig = PersonRig(this@withSqlDatabase)
                     rig.seedRay()
-                    val key = PersonCandidateKey(listOf(ExternalRef("hardcover", "250716")))
+                    val key = PersonCandidateKey([ExternalRef("hardcover", "250716")])
                     rig.apply(rig.defaultRequest(key)).shouldSucceed()
                     val after = rig.person()
                     after.asin shouldBe "B0OLD"
                     after.externalRefs.map { it.provider to it.id } shouldContainExactly
-                        listOf("audible" to "B0OLD", "custom:wiki" to "ray", "hardcover" to "250716")
+                        ["audible" to "B0OLD", "custom:wiki" to "ray", "hardcover" to "250716"]
                 }
             }
         }
@@ -261,7 +261,7 @@ class PersonMatchApplyTest :
                     rig.apply(rig.mixedRequest().copy(biography = FieldChoice.KeepCurrent)).shouldSucceed()
                     val matched = rig.person().imagePath
                     val again = rig.apply(rig.mixedRequest().copy(biography = FieldChoice.KeepCurrent)).shouldSucceed()
-                    again.changes shouldBe emptyList()
+                    again.changes shouldBe []
                     rig.person().imagePath shouldBe matched
                 }
             }

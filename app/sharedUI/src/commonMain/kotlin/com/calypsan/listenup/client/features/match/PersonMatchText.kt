@@ -104,7 +104,7 @@ private fun creditPhrase(credit: LibraryCredit): String =
 internal fun creditsLine(credits: List<LibraryCredit>): String? {
     if (credits.isEmpty()) return null
     val lead = stringResource(Res.string.match_credit_of_your_books, creditPhrase(credits.first()))
-    return (listOf(lead) + credits.drop(1).map { creditPhrase(it) }).joinToString(DOT)
+    return ([lead] + credits.drop(1).map { creditPhrase(it) }).joinToString(DOT)
 }
 
 /**

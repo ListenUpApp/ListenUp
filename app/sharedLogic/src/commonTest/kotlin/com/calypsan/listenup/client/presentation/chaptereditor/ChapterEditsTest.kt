@@ -35,7 +35,7 @@ class ChapterEditsTest :
         test("durations are always derived from the next start, never stored independently") {
             val c = chapters(0L, 300_000L, 900_000L)
 
-            c.map { it.duration } shouldBe listOf(300_000L, 600_000L, 300_000L)
+            c.map { it.duration } shouldBe [300_000L, 600_000L, 300_000L]
             withClue("the last chapter runs to the end of the book") {
                 c.last().startTime + c.last().duration shouldBe BOOK_MS
             }
@@ -93,7 +93,7 @@ class ChapterEditsTest :
         test("adding at the playhead splits the chapter that contains it") {
             val added = chapters(0L, 600_000L).added(id = "new", title = "New", atMs = 300_000L, BOOK_MS)
 
-            added.map { it.startTime } shouldBe listOf(0L, 300_000L, 600_000L)
+            added.map { it.startTime } shouldBe [0L, 300_000L, 600_000L]
             withClue("the split chapter gives up exactly the time the new one takes") {
                 added[0].duration shouldBe 300_000L
                 added[1].duration shouldBe 300_000L
@@ -120,7 +120,7 @@ class ChapterEditsTest :
         test("removing merges the chapter into the one before it") {
             val left = chapters(0L, 300_000L, 900_000L).removed("c1", BOOK_MS)
 
-            left.map { it.startTime } shouldBe listOf(0L, 900_000L)
+            left.map { it.startTime } shouldBe [0L, 900_000L]
             withClue("the previous chapter absorbs the removed span — no gap is left behind") {
                 left[0].duration shouldBe 900_000L
             }
@@ -296,13 +296,13 @@ class ChapterEditsTest :
                     .withBookMarker("c2", "Book One")
 
             val corrected =
-                correctDrift(c, listOf(ChapterAnchor("c0", trueStartMs = 5_000L)), BOOK_MS)
+                correctDrift(c, [ChapterAnchor("c0", trueStartMs = 5_000L)], BOOK_MS)
                     .shouldBeInstanceOf<DriftResult.Corrected>()
                     .chapters
 
-            corrected.map { it.startTime } shouldBe listOf(5_000L, 305_000L, 605_000L)
-            corrected.map { it.partTitle } shouldBe listOf(null, "Part One", null)
-            corrected.map { it.bookTitle } shouldBe listOf(null, null, "Book One")
+            corrected.map { it.startTime } shouldBe [5_000L, 305_000L, 605_000L]
+            corrected.map { it.partTitle } shouldBe [null, "Part One", null]
+            corrected.map { it.bookTitle } shouldBe [null, null, "Book One"]
         }
 
         // ── deleting a chapter that carries a marker ───────────────────────────────
@@ -315,7 +315,7 @@ class ChapterEditsTest :
 
             val left = c.removed("c1", BOOK_MS)
 
-            left.map { it.id } shouldBe listOf("c0", "c2")
+            left.map { it.id } shouldBe ["c0", "c2"]
             left[1].partTitle shouldBe "Part One"
             left[1].bookTitle shouldBe "Book One"
         }

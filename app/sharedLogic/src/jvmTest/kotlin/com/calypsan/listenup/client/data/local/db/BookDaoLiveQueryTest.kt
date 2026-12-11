@@ -32,7 +32,7 @@ class BookDaoLiveQueryTest :
                     bookDao.softDelete(BookId("b2"), deletedAt = 999L, revision = 1L)
 
                     bookDao.observeAllWithContributors().test {
-                        awaitItem().map { it.book.id.value } shouldBe listOf("b1")
+                        awaitItem().map { it.book.id.value } shouldBe ["b1"]
                         cancelAndIgnoreRemainingEvents()
                     }
                 }
@@ -50,7 +50,7 @@ class BookDaoLiveQueryTest :
                     seedBook(bookDao, "b2")
 
                     bookDao.observeAllWithContributors().test {
-                        awaitItem().map { it.book.id.value } shouldBe listOf("b1", "b2")
+                        awaitItem().map { it.book.id.value } shouldBe ["b1", "b2"]
                         cancelAndIgnoreRemainingEvents()
                     }
                 }
@@ -126,7 +126,7 @@ class BookDaoLiveQueryTest :
                     bookDao.softDelete(BookId("b2"), deletedAt = 999L, revision = 1L)
 
                     bookDao.observeBySeriesIdWithContributors("s1").test {
-                        awaitItem().map { it.book.id.value } shouldBe listOf("b1")
+                        awaitItem().map { it.book.id.value } shouldBe ["b1"]
                         cancelAndIgnoreRemainingEvents()
                     }
                 }
@@ -151,7 +151,7 @@ class BookDaoLiveQueryTest :
                     bookDao.softDelete(BookId("b2"), deletedAt = 999L, revision = 1L)
 
                     bookDao.observeByContributorAndRole("c1", "author").test {
-                        awaitItem().map { it.book.id.value } shouldBe listOf("b1")
+                        awaitItem().map { it.book.id.value } shouldBe ["b1"]
                         cancelAndIgnoreRemainingEvents()
                     }
                 }
@@ -240,13 +240,13 @@ private suspend fun liveQueryLinkBookToSeries(
     sequence: Double?,
 ) {
     bookSeriesDao.insertAll(
-        listOf(
+        [
             BookSeriesCrossRef(
                 bookId = BookId(bookId),
                 seriesId = SeriesId(seriesId),
                 sequence = sequence,
             ),
-        ),
+        ],
     )
 }
 
@@ -273,13 +273,13 @@ private suspend fun liveQueryLinkBookToContributor(
     role: String,
 ) {
     bookContributorDao.insertAll(
-        listOf(
+        [
             BookContributorCrossRef(
                 bookId = BookId(bookId),
                 contributorId = ContributorId(contributorId),
                 role = role,
             ),
-        ),
+        ],
     )
 }
 

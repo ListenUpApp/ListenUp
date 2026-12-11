@@ -68,7 +68,7 @@ private val CLASSIFIED: Map<String, ReadsSide> =
 
 /** Production files that may touch `bookReadsQueries` directly, relative to the server's commonMain kotlin root. */
 private val READS_CALLERS: Set<String> =
-    setOf(
+    [
         "com/calypsan/listenup/server/services/BookReadsRepository.kt",
         "com/calypsan/listenup/server/services/PublicProfileMaintainer.kt",
         "com/calypsan/listenup/server/services/UserStatsDerivation.kt",
@@ -77,7 +77,7 @@ private val READS_CALLERS: Set<String> =
         "com/calypsan/listenup/server/hardcover/HardcoverPushRecorder.kt",
         "com/calypsan/listenup/server/hardcover/HardcoverPullStore.kt",
         "com/calypsan/listenup/server/hardcover/HardcoverConnectionStore.kt",
-    )
+    ]
 
 private val LABEL = Regex("""^([A-Za-z][A-Za-z0-9_]*):\s*$""")
 private val NAMES_BOOK_READS = Regex("""\bbook_reads\b""")

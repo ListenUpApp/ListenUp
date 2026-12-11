@@ -15,7 +15,7 @@ class CoverSourceSpooledTest :
         test("withoutArtwork() nulls a Spooled cover and the embedded artwork") {
             val book =
                 AnalyzedBook(
-                    candidate = CandidateBook(rootRelPath = "Author/Title", isFile = false, files = emptyList()),
+                    candidate = CandidateBook(rootRelPath = "Author/Title", isFile = false, files = []),
                     title = "Title",
                     cover = CoverSource.Spooled(path = "/tmp/s1/x.img", mime = "image/jpeg"),
                 )

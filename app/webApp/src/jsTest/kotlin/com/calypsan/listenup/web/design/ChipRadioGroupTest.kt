@@ -15,7 +15,7 @@ import org.w3c.dom.asList
 import org.w3c.dom.events.KeyboardEvent
 import org.w3c.dom.events.KeyboardEventInit
 
-private val PERIODS = listOf("Week", "Month", "Year", "All time").map { ChipOption(it, it) }
+private val PERIODS = ["Week", "Month", "Year", "All time"].map { ChipOption(it, it) }
 
 /**
  * One keyboard model for every single choice drawn as chips: a radiogroup of radios, one tab stop on
@@ -41,8 +41,8 @@ class ChipRadioGroupTest :
             val host = mounts.mount { Chips() }
             val group = host.querySelector("[role=radiogroup]") as HTMLElement
             group.getAttribute("aria-label") shouldBe "Leaderboard period"
-            radios(host).map { it.getAttribute("aria-checked") } shouldBe listOf("true", "false", "false", "false")
-            radios(host).map { it.tabIndex } shouldBe listOf(0, -1, -1, -1)
+            radios(host).map { it.getAttribute("aria-checked") } shouldBe ["true", "false", "false", "false"]
+            radios(host).map { it.tabIndex } shouldBe [0, -1, -1, -1]
         }
 
         test("an arrow moves the selection and the focus, and wraps") {
@@ -72,7 +72,7 @@ class ChipRadioGroupTest :
             awaitFrame()
             radios(host)[2].click()
             awaitFrame()
-            picked shouldBe listOf("Year")
+            picked shouldBe ["Year"]
             radios(host)[2].getAttribute("aria-checked") shouldBe "true"
         }
     })

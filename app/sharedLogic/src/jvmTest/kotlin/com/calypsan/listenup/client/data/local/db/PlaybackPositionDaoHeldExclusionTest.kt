@@ -46,9 +46,9 @@ class PlaybackPositionDaoHeldExclusionTest :
                     .observeContinueListeningCandidates()
                     .map { rows -> rows.map { it.bookId.value } }
                     .test {
-                        awaitItem() shouldContainExactly listOf("visible")
+                        awaitItem() shouldContainExactly ["visible"]
                         HeldBookFixture.applyReleaseEcho(db, "held")
-                        awaitItemMatching { it == listOf("held", "visible") } shouldContainExactly listOf("held", "visible")
+                        awaitItemMatching { it == ["held", "visible"] } shouldContainExactly ["held", "visible"]
                         cancelAndIgnoreRemainingEvents()
                     }
             }
@@ -67,9 +67,9 @@ class PlaybackPositionDaoHeldExclusionTest :
                     .observeContinueListeningCandidates()
                     .map { rows -> rows.map { it.bookId.value } }
                     .test {
-                        awaitItem() shouldContainExactly listOf("visible", "other")
+                        awaitItem() shouldContainExactly ["visible", "other"]
                         HeldBookFixture.hold(db, "visible")
-                        awaitItemMatching { it == listOf("other") } shouldContainExactly listOf("other")
+                        awaitItemMatching { it == ["other"] } shouldContainExactly ["other"]
                         cancelAndIgnoreRemainingEvents()
                     }
             }
@@ -83,7 +83,7 @@ class PlaybackPositionDaoHeldExclusionTest :
                     .observeContinueListeningCandidates()
                     .first()
                     .map { it.bookId.value } shouldContainExactly
-                    listOf("visible")
+                    ["visible"]
 
                 HeldBookFixture.applyReleaseEcho(db, "held")
 
@@ -92,7 +92,7 @@ class PlaybackPositionDaoHeldExclusionTest :
                     .observeContinueListeningCandidates()
                     .first()
                     .map { it.bookId.value } shouldContainExactly
-                    listOf("held", "visible")
+                    ["held", "visible"]
             }
         }
 

@@ -99,11 +99,11 @@ class DnsCodecTest :
             q.write(DnsCodec.encodeName("_listenup._tcp.local"))
             q.write(byteArrayOf(0, 12)) // QTYPE = PTR
             q.write(byteArrayOf(0, 1)) // QCLASS = IN
-            DnsCodec.questionNames(q.toByteArray()) shouldBe listOf("_listenup._tcp.local")
+            DnsCodec.questionNames(q.toByteArray()) shouldBe ["_listenup._tcp.local"]
         }
 
         test("questionNames returns empty for a malformed or questionless packet") {
-            DnsCodec.questionNames(byteArrayOf(0, 0)) shouldBe emptyList()
+            DnsCodec.questionNames(byteArrayOf(0, 0)) shouldBe []
         }
 
         test("isQueryForUs is true for our service type and false for an unrelated query") {

@@ -126,7 +126,7 @@ class DeflateTest :
         }
 
         test("edge inputs at every level: empty, single byte, all-same") {
-            for (data in listOf(ByteArray(0), byteArrayOf(42), ByteArray(1000) { 7 })) {
+            for (data in [ByteArray(0), byteArrayOf(42), ByteArray(1000) { 7 }]) {
                 for (level in intArrayOf(0, 1, 6, 9)) {
                     jdkInflateRaw(oursDeflate(data, level)) shouldBe data
                 }

@@ -167,12 +167,12 @@ private fun FlowHero(
             is ImportFlowUiState.Idle, is ImportFlowUiState.Error -> null
         }
     val steps =
-        listOf(
+        [
             stringResource(Res.string.import_flow_step_upload),
             stringResource(Res.string.import_flow_step_review),
             stringResource(Res.string.import_flow_step_apply),
             stringResource(Res.string.import_flow_step_done),
-        )
+        ]
     ColorBlockHero(
         title = title,
         badgeIcon = ListenUpIcons.CloudUpload,

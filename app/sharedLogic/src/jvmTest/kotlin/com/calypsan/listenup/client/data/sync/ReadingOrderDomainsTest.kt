@@ -75,7 +75,7 @@ class ReadingOrderDomainsTest :
                 handler.onCatchUpItem(member("m1", "ro", "b1", position = 2, revision = 1), isTombstone = false)
                 handler.onCatchUpItem(member("m2", "ro", "b2", position = 0, revision = 2), isTombstone = false)
                 handler.onCatchUpItem(member("m3", "ro", "b3", position = 1, revision = 3), isTombstone = false)
-                db.readingOrderBookDao().liveForOrder("ro").map { it.bookId } shouldContainExactly listOf("b2", "b3", "b1")
+                db.readingOrderBookDao().liveForOrder("ro").map { it.bookId } shouldContainExactly ["b2", "b3", "b1"]
             }
         }
 
@@ -87,9 +87,9 @@ class ReadingOrderDomainsTest :
                 handler.onCatchUpItem(member("m2", "ro", "b2", position = 1, revision = 2), isTombstone = false)
                 val gate = domain.accessGate!!
                 val targeted = gate.delta.shouldBeInstanceOf<AccessDeltaPolicy.Targeted>()
-                targeted.candidatesFor(listOf("b1")) shouldBe setOf("m1")
-                gate.tombstoneByIds(listOf("m1"), 1_000)
-                gate.liveIds() shouldContainExactly listOf("m2")
+                targeted.candidatesFor(["b1"]) shouldBe setOf("m1")
+                gate.tombstoneByIds(["m1"], 1_000)
+                gate.liveIds() shouldContainExactly ["m2"]
             }
         }
 

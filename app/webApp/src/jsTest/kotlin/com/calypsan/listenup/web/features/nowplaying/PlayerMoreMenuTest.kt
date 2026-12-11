@@ -22,7 +22,7 @@ class PlayerMoreMenuTest :
 
         fun menu(
             state: PlayerUiState.Loaded,
-            chosen: MutableList<PlayerMenuItem> = mutableListOf(),
+            chosen: MutableList<PlayerMenuItem> = [],
             compact: Boolean = true,
         ): HTMLElement = mounts.mount { PlayerMoreMenu(state = state, compact = compact, onItem = { item, _ -> chosen += item }) }
 
@@ -37,14 +37,14 @@ class PlayerMoreMenuTest :
             val host =
                 menu(
                     wayOfKings(
-                        series = listOf(PlayerSeriesRef("s1", "The Stormlight Archive", "1")),
+                        series = [PlayerSeriesRef("s1", "The Stormlight Archive", "1")],
                         firstPdfDocId = "d1",
                         boostDb = 6f,
                     ),
                 )
             openMenu(host)
             items(host).map { it.textContent } shouldBe
-                listOf(
+                [
                     "Go to book",
                     "Go to series",
                     "Go to author",
@@ -52,49 +52,49 @@ class PlayerMoreMenuTest :
                     "Volume boost · +6 dB",
                     "Keyboard shortcuts?",
                     "Close book",
-                )
+                ]
             items(host).last().classList.contains("is-danger") shouldBe true
             items(host).last().closest(".menu-g-danger").shouldNotBeNull()
         }
 
         test("with no series, no PDF and no boost: Go to book, Go to author, Volume boost · Off, Close book") {
-            val host = menu(wayOfKings(series = emptyList()))
+            val host = menu(wayOfKings(series = []))
             openMenu(host)
             items(host).map { it.textContent } shouldBe
-                listOf("Go to book", "Go to author", "Volume boost · Off", "Keyboard shortcuts?", "Close book")
+                ["Go to book", "Go to author", "Volume boost · Off", "Keyboard shortcuts?", "Close book"]
         }
 
         test("several authors: Go to author… reports the chooser") {
             val chosen = mutableListOf<PlayerMenuItem>()
-            val two = listOf(PlayerContributor("c1", "Brandon Sanderson", 14), PlayerContributor("c2", "Dan Wells", 6))
-            val host = menu(wayOfKings(series = emptyList(), authors = two), chosen)
+            val two = [PlayerContributor("c1", "Brandon Sanderson", 14), PlayerContributor("c2", "Dan Wells", 6)]
+            val host = menu(wayOfKings(series = [], authors = two), chosen)
             openMenu(host)
             items(host).first { it.textContent == "Go to author…" }.click()
-            chosen shouldBe listOf(PlayerMenuItem.ChooseAuthor)
+            chosen shouldBe [PlayerMenuItem.ChooseAuthor]
         }
 
         test("one author: Go to author reports that person") {
             val chosen = mutableListOf<PlayerMenuItem>()
-            val host = menu(wayOfKings(series = emptyList()), chosen)
+            val host = menu(wayOfKings(series = []), chosen)
             openMenu(host)
             items(host).first { it.textContent == "Go to author" }.click()
-            chosen shouldBe listOf(PlayerMenuItem.GoToAuthor("c1"))
+            chosen shouldBe [PlayerMenuItem.GoToAuthor("c1")]
         }
 
         test("the desktop page shows the series and the authors as links, so More leaves both out") {
-            val host = menu(wayOfKings(series = listOf(PlayerSeriesRef("s1", "The Stormlight Archive", "1"))), compact = false)
+            val host = menu(wayOfKings(series = [PlayerSeriesRef("s1", "The Stormlight Archive", "1")]), compact = false)
             openMenu(host)
-            items(host).map { it.textContent } shouldBe listOf("Go to book", "Volume boost · Off", "Keyboard shortcuts?", "Close book")
+            items(host).map { it.textContent } shouldBe ["Go to book", "Volume boost · Off", "Keyboard shortcuts?", "Close book"]
         }
 
         test("Keyboard shortcuts names its key, ?, and reports its item") {
             val chosen = mutableListOf<PlayerMenuItem>()
-            val host = menu(wayOfKings(series = emptyList()), chosen)
+            val host = menu(wayOfKings(series = []), chosen)
             openMenu(host)
             val row = items(host).first { it.textContent.orEmpty().startsWith("Keyboard shortcuts") }
             row.getAttribute("aria-keyshortcuts") shouldBe "?"
             row.click()
-            chosen shouldBe listOf(PlayerMenuItem.KeyboardShortcuts)
+            chosen shouldBe [PlayerMenuItem.KeyboardShortcuts]
         }
 
         test("Open PDF is a link to the document, in a new tab") {
@@ -112,11 +112,11 @@ class PlayerMoreMenuTest :
 
         test("each row reports its item: Go to series names the first series, Close book reports once") {
             val chosen = mutableListOf<PlayerMenuItem>()
-            val host = menu(wayOfKings(series = listOf(PlayerSeriesRef("s1", "The Stormlight Archive", "1"))), chosen)
+            val host = menu(wayOfKings(series = [PlayerSeriesRef("s1", "The Stormlight Archive", "1")]), chosen)
             openMenu(host)
             items(host)[1].click()
             openMenu(host)
             items(host).last().click()
-            chosen shouldBe listOf(PlayerMenuItem.GoToSeries("s1"), PlayerMenuItem.CloseBook)
+            chosen shouldBe [PlayerMenuItem.GoToSeries("s1"), PlayerMenuItem.CloseBook]
         }
     })

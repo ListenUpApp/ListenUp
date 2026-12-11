@@ -83,7 +83,7 @@ class PlaybackPreparerTokenBudgetTest :
                 ),
             )
             db.audioFileDao().upsertAll(
-                listOf(
+                [
                     AudioFileEntity(
                         bookId = bookId,
                         index = 0,
@@ -104,7 +104,7 @@ class PlaybackPreparerTokenBudgetTest :
                         duration = 2_000L,
                         size = 2_000L,
                     ),
-                ),
+                ],
             )
         }
 

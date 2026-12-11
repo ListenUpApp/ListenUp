@@ -31,7 +31,7 @@ class ReadingOrderOutboxSendersTest :
                 senders.send(OutboxChannels.ReadingOrders, "ro", ReadingOrderMutation.Create("cosmere", "URO"))
                 senders.send(OutboxChannels.ReadingOrders, "ro", ReadingOrderMutation.Rename("URO 2"))
                 senders.send(OutboxChannels.ReadingOrders, "ro", ReadingOrderMutation.Delete)
-                service.calls shouldContainExactly listOf("create ro cosmere URO", "rename ro URO 2", "delete ro")
+                service.calls shouldContainExactly ["create ro cosmere URO", "rename ro URO 2", "delete ro"]
             }
         }
 
@@ -56,8 +56,8 @@ class ReadingOrderOutboxSendersTest :
                 val senders = sendersFor(service)
                 senders.send(OutboxChannels.ReadingOrderBooks, "b1:ro", ReadingOrderBookMutation.Add("m1", "ro", "b1"))
                 senders.send(OutboxChannels.ReadingOrderBooks, "b1:ro", ReadingOrderBookMutation.Remove("ro", "b1"))
-                senders.send(OutboxChannels.ReadingOrderBooks, "ro", ReadingOrderBookMutation.Reorder("ro", listOf("b2", "b1")))
-                service.calls shouldContainExactly listOf("add ro b1 m1", "remove ro b1", "reorder ro [b2, b1]")
+                senders.send(OutboxChannels.ReadingOrderBooks, "ro", ReadingOrderBookMutation.Reorder("ro", ["b2", "b1"]))
+                service.calls shouldContainExactly ["add ro b1 m1", "remove ro b1", "reorder ro [b2, b1]"]
             }
         }
 
@@ -77,17 +77,17 @@ class ReadingOrderOutboxSendersTest :
                 )
                 senders.send(OutboxChannels.ReadingOrderFollows, "u1:mistborn", ReadingOrderFollowMutation.Clear("mistborn"))
                 service.calls shouldContainExactly
-                    listOf(
+                    [
                         "choose mistborn ${ReadingOrderChoice.UserMade(ReadingOrderId("ro"))}",
                         "choose mistborn ${ReadingOrderChoice.PublicationOrder}",
                         "clear mistborn",
-                    )
+                    ]
             }
         }
 
         test("the bindings cover exactly the three reading-order channels") {
             sendersFor(RecordingReadingOrderService()).keys.map { it.name } shouldContainExactly
-                listOf("reading_orders", "reading_order_books", "reading_order_follows")
+                ["reading_orders", "reading_order_books", "reading_order_follows"]
         }
     })
 

@@ -46,7 +46,7 @@ class ShelfDetailViewModelTest :
                 isOwner = isOwner,
                 bookCount = 2,
                 totalDurationSeconds = 0,
-                books = emptyList(),
+                books = [],
             )
 
         fun viewModel(
@@ -109,10 +109,10 @@ class ShelfDetailViewModelTest :
                 vm.loadShelf("s1")
                 advanceUntilIdle()
 
-                vm.reorderBooks(listOf("b2", "b1"))
+                vm.reorderBooks(["b2", "b1"])
                 advanceUntilIdle()
 
-                verifySuspend { reorder.invoke(ShelfId("s1"), listOf(BookId("b2"), BookId("b1"))) }
+                verifySuspend { reorder.invoke(ShelfId("s1"), [BookId("b2"), BookId("b1")]) }
             }
         }
 
@@ -122,7 +122,7 @@ class ShelfDetailViewModelTest :
                     mock { everySuspend { invoke(any(), any()) } returns AppResult.Success(Unit) }
                 val vm = viewModel(reorder = reorder)
 
-                vm.reorderBooks(listOf("b1"))
+                vm.reorderBooks(["b1"])
                 advanceUntilIdle()
 
                 verifySuspend(dev.mokkery.verify.VerifyMode.not) { reorder.invoke(any(), any()) }

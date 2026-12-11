@@ -568,7 +568,7 @@ private fun StatsRow(
 ) {
     val scheme = MaterialTheme.colorScheme
     val tiles =
-        listOf(
+        [
             StatTileData(
                 icon = ListenUpIcons.ScheduleFilled,
                 value = totalListenTime,
@@ -601,7 +601,7 @@ private fun StatsRow(
                 onContainer = scheme.onSurface,
                 iconTint = scheme.primary,
             ),
-        )
+        ]
     Row(
         modifier = modifier.fillMaxWidth().padding(horizontal = horizontalPadding),
         horizontalArrangement = Arrangement.spacedBy(10.dp),

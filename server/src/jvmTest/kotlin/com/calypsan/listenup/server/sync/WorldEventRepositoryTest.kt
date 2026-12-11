@@ -43,7 +43,7 @@ private class World(
 ) {
     suspend fun refusal(upsert: WorldEventUpsert): AppError =
         events
-            .applyBatch(listOf(WorldEventOp.Upsert(upsert)), ACTOR)
+            .applyBatch([WorldEventOp.Upsert(upsert)], ACTOR)
             .shouldBeInstanceOf<AppResult.Failure>()
             .error
 }
@@ -88,7 +88,7 @@ class WorldEventRepositoryTest :
                     saved.positionMs shouldBe 0L
                     saved.createdBy shouldBe "u1"
                     saved.updatedBy shouldBe "u1"
-                    saved.mentionIds shouldBe listOf("darrow", "mars")
+                    saved.mentionIds shouldBe ["darrow", "mars"]
                     val change = world.events.listHistory(WorldEventId("w1")).single()
                     change.op shouldBe StoryWorldOp.CREATE
                     change.before.shouldBeNull()
@@ -105,7 +105,7 @@ class WorldEventRepositoryTest :
                     world.events.record(eventUpsert("w1", text = "second", homeSeriesId = world.saga.value), UserId("u2"))
 
                     val history = world.events.listHistory(WorldEventId("w1"))
-                    history.map { it.op } shouldBe listOf(StoryWorldOp.UPDATE, StoryWorldOp.CREATE)
+                    history.map { it.op } shouldBe [StoryWorldOp.UPDATE, StoryWorldOp.CREATE]
                     history.first().before?.text shouldBe "first"
                     history.first().after?.text shouldBe "second"
                     val saved = world.events.findById(WorldEventId("w1")).shouldNotBeNull()
@@ -122,7 +122,7 @@ class WorldEventRepositoryTest :
                     val world = world()
                     val refused =
                         world.events.applyBatch(
-                            listOf(
+                            [
                                 WorldEventOp.Upsert(eventUpsert("ok", homeSeriesId = world.saga.value)),
                                 WorldEventOp.Upsert(
                                     eventUpsert(
@@ -134,7 +134,7 @@ class WorldEventRepositoryTest :
                                         obj = "reds",
                                     ),
                                 ),
-                            ),
+                            ],
                             ACTOR,
                         )
 
@@ -163,8 +163,8 @@ class WorldEventRepositoryTest :
                     world.events
                         .findById(WorldEventId("w1"))
                         .shouldNotBeNull()
-                        .mentionIds shouldBe listOf("darrow", "institute")
-                    world.events.listLiveMentioning(EntityId("institute")).map { it.id } shouldBe listOf("w1")
+                        .mentionIds shouldBe ["darrow", "institute"]
+                    world.events.listLiveMentioning(EntityId("institute")).map { it.id } shouldBe ["w1"]
                     world.events.listLiveMentioning(EntityId("stranger")).shouldBeEmpty()
                 }
             }
@@ -178,7 +178,7 @@ class WorldEventRepositoryTest :
                         eventUpsert("w1", text = MentionTokens.token("darrow", "Darrow"), homeSeriesId = world.saga.value),
                     )
 
-                    world.events.applyBatch(listOf(WorldEventOp.Delete(WorldEventId("w1"))), ACTOR) shouldBe AppResult.Success(Unit)
+                    world.events.applyBatch([WorldEventOp.Delete(WorldEventId("w1"))], ACTOR) shouldBe AppResult.Success(Unit)
 
                     val tombstone = world.events.findById(WorldEventId("w1")).shouldNotBeNull()
                     tombstone.deletedAt.shouldNotBeNull()
@@ -188,7 +188,7 @@ class WorldEventRepositoryTest :
                         .first()
                         .op shouldBe StoryWorldOp.DELETE
                     world.events
-                        .applyBatch(listOf(WorldEventOp.Delete(WorldEventId("w1"))), ACTOR)
+                        .applyBatch([WorldEventOp.Delete(WorldEventId("w1"))], ACTOR)
                         .shouldBeInstanceOf<AppResult.Failure>()
                         .error
                         .shouldBeInstanceOf<WorldEventError.NotFound>()

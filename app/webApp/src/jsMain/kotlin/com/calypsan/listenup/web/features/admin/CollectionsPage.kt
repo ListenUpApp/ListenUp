@@ -54,7 +54,7 @@ fun CollectionsPage(
     val created = (state as? AdminCollectionsUiState.Ready)?.createSuccess == true
     LaunchedEffect(created) { if (created) onCreateConfirmed() }
     Div(attrs = { classes("coll") }) {
-        Breadcrumb(trail = listOf("Admin", "Collections"), onNavigate = { onOpenAdmin() })
+        Breadcrumb(trail = ["Admin", "Collections"], onNavigate = { onOpenAdmin() })
 
         PageHeader(title = "Collections")
 

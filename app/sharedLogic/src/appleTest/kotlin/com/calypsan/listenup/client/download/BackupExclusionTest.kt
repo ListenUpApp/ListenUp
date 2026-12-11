@@ -39,7 +39,7 @@ class BackupExclusionTest :
         fun isExcludedFromBackup(path: String): Boolean =
             NSURL
                 .fileURLWithPath(path)
-                .resourceValuesForKeys(listOf(NSURLIsExcludedFromBackupKey), error = null)
+                .resourceValuesForKeys([NSURLIsExcludedFromBackupKey], error = null)
                 ?.get(NSURLIsExcludedFromBackupKey) as? Boolean ?: false
 
         test("a directory marked as excluded reports the flag") {

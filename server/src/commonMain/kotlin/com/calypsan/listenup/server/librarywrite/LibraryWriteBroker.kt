@@ -80,7 +80,7 @@ class LibraryWriteBroker(
         target: Path,
         bytes: ByteArray,
     ): AppResult<WrittenFile> {
-        outsideLibraryRefusal("a write", FinalLink.InPlace, listOf(target))?.let { return it }
+        outsideLibraryRefusal("a write", FinalLink.InPlace, [target])?.let { return it }
         val parent =
             target.parent
                 ?: return failure(LibraryWriteError.Unavailable(debugInfo = "no parent directory: $target"))
@@ -201,23 +201,23 @@ class LibraryWriteBroker(
         // alone. EnsureDir and DeleteDir act through it, so they judge it where it points (Follow).
         val [finalLink, touched] =
             when (op) {
-                is WriteOp.EnsureDir -> FinalLink.Follow to listOf(op.dir)
+                is WriteOp.EnsureDir -> FinalLink.Follow to [op.dir]
 
-                is WriteOp.MoveFile -> FinalLink.InPlace to listOf(op.from, op.to)
+                is WriteOp.MoveFile -> FinalLink.InPlace to [op.from, op.to]
 
                 // Only the destination is a library path; the source is staging, and its own
                 // containment is checked by [refuseUnlessImportable] below.
-                is WriteOp.ImportFile -> FinalLink.InPlace to listOf(op.to)
+                is WriteOp.ImportFile -> FinalLink.InPlace to [op.to]
 
-                is WriteOp.WriteFile -> FinalLink.InPlace to listOf(op.target)
+                is WriteOp.WriteFile -> FinalLink.InPlace to [op.target]
 
-                is WriteOp.DeleteFile -> FinalLink.InPlace to listOf(op.target)
+                is WriteOp.DeleteFile -> FinalLink.InPlace to [op.target]
 
-                is WriteOp.DeleteDirIfEmpty -> FinalLink.InPlace to listOf(op.dir)
+                is WriteOp.DeleteDirIfEmpty -> FinalLink.InPlace to [op.dir]
 
                 // Containment is necessary but nowhere near sufficient here — see
                 // [refuseUnlessRecursivelyDeletable], which runs below.
-                is WriteOp.DeleteDir -> FinalLink.Follow to listOf(op.dir)
+                is WriteOp.DeleteDir -> FinalLink.Follow to [op.dir]
             }
         outsideLibraryRefusal("${op::class.simpleName.orEmpty()}", finalLink, touched)?.let { return it }
         refusalFor(op)?.let { return it }

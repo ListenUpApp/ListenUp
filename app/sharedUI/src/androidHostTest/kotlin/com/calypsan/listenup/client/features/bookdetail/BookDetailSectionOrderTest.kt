@@ -77,24 +77,24 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 private val inProgressOrder =
-    listOf(
+    [
         BookDetailSection.Chapters,
         BookDetailSection.About,
         BookDetailSection.Readers,
         BookDetailSection.Ratings,
         BookDetailSection.Hardcover,
         BookDetailSection.Details,
-    )
+    ]
 
 private val notStartedOrder =
-    listOf(
+    [
         BookDetailSection.About,
         BookDetailSection.Ratings,
         BookDetailSection.Hardcover,
         BookDetailSection.Readers,
         BookDetailSection.Chapters,
         BookDetailSection.Details,
-    )
+    ]
 
 /**
  * Book Detail's sections follow the visit's stage order (spec §2.4) on a phone, split into two columns on a wide
@@ -173,7 +173,7 @@ class BookDetailSectionOrderTest {
 
     @Test
     fun `the social line brings Readers into view`() {
-        setScreen(ready(ReadingStage.InProgress, inProgressOrder), readers = listOf(other("Maya", 40)))
+        setScreen(ready(ReadingStage.InProgress, inProgressOrder), readers = [other("Maya", 40)])
         composeRule.onNode(hasScrollToIndexAction()).performScrollToNode(hasContentDescription("Maya is listening"))
         composeRule.onNodeWithContentDescription("Maya is listening").performClick()
         composeRule.waitForIdle()
@@ -182,7 +182,7 @@ class BookDetailSectionOrderTest {
 
     @Test
     fun `the social line moves focus to the Readers heading on a phone`() {
-        setScreen(ready(ReadingStage.InProgress, inProgressOrder), readers = listOf(other("Maya", 40)))
+        setScreen(ready(ReadingStage.InProgress, inProgressOrder), readers = [other("Maya", 40)])
         composeRule.onNode(hasScrollToIndexAction()).performScrollToNode(hasContentDescription("Maya is listening"))
         composeRule.onNodeWithContentDescription("Maya is listening").performClick()
         composeRule.waitForIdle()
@@ -193,7 +193,7 @@ class BookDetailSectionOrderTest {
     @Test
     @Config(qualifiers = TALL_TABLET)
     fun `the social line moves focus to the Readers heading on a tablet, even with the card already in view`() {
-        setScreen(ready(ReadingStage.InProgress, inProgressOrder), readers = listOf(other("Maya", 40)))
+        setScreen(ready(ReadingStage.InProgress, inProgressOrder), readers = [other("Maya", 40)])
         composeRule.onNode(isHeading() and hasText("Readers", substring = true)).assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Maya is listening").performClick()
         composeRule.waitForIdle()
@@ -202,7 +202,7 @@ class BookDetailSectionOrderTest {
 
     @Test
     fun `arriving from Home's finishers line lands on Readers on a phone`() {
-        setScreen(ready(ReadingStage.InProgress, inProgressOrder), readers = listOf(other("Maya", 40)), landOnReaders = true)
+        setScreen(ready(ReadingStage.InProgress, inProgressOrder), readers = [other("Maya", 40)], landOnReaders = true)
         composeRule.waitForIdle()
         composeRule.onNode(isHeading() and hasText("Readers")).assertIsDisplayed()
     }
@@ -210,7 +210,7 @@ class BookDetailSectionOrderTest {
     @Test
     @Config(qualifiers = Windows.TABLET)
     fun `arriving from Home's finishers line lands on Readers on a tablet`() {
-        setScreen(ready(ReadingStage.InProgress, inProgressOrder), readers = listOf(other("Maya", 40)), landOnReaders = true)
+        setScreen(ready(ReadingStage.InProgress, inProgressOrder), readers = [other("Maya", 40)], landOnReaders = true)
         composeRule.waitForIdle()
         composeRule.onNode(isHeading() and hasText("Readers")).assertIsDisplayed()
     }
@@ -223,7 +223,7 @@ class BookDetailSectionOrderTest {
         val arriving = MutableStateFlow<BookReaders?>(null)
         setScreen(ready(ReadingStage.NotStarted, notStartedOrder), readersFlow = arriving.filterNotNull(), landOnReaders = true)
         composeRule.waitForIdle()
-        arriving.value = BookReaders(readers = listOf(other("Maya", 40)))
+        arriving.value = BookReaders(readers = [other("Maya", 40)])
         composeRule.waitForIdle()
         val heading = composeRule.onNode(isHeading() and hasText("Readers")).getUnclippedBoundsInRoot()
         val root = composeRule.onRoot().getUnclippedBoundsInRoot()
@@ -243,7 +243,7 @@ class BookDetailSectionOrderTest {
         composeRule.waitForIdle()
         val root = composeRule.onRoot().getUnclippedBoundsInRoot()
         // The last words of each column: the synopsis ends the main one, the publisher the side one.
-        val ends = listOf("A storm is coming.", "Tor").map { composeRule.onNodeWithText(it).getUnclippedBoundsInRoot().bottom }
+        val ends = ["A storm is coming.", "Tor"].map { composeRule.onNodeWithText(it).getUnclippedBoundsInRoot().bottom }
         (ends.max() <= root.bottom - player) shouldBe true
     }
 
@@ -253,11 +253,11 @@ class BookDetailSectionOrderTest {
         val opened = mutableListOf<String>()
         val inSeries =
             ready(ReadingStage.InProgress, inProgressOrder)
-                .copy(seriesPaths = listOf(BookSeriesPath("s1", "Mistborn", "1", emptyList())))
+                .copy(seriesPaths = [BookSeriesPath("s1", "Mistborn", "1", [])])
         setScreen(inSeries, actions = noActions().copy(onSeriesClick = { opened += it }))
         composeRule.onNodeWithText("Series ·", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("Mistborn #1").performClick()
-        opened shouldBe listOf("s1")
+        opened shouldBe ["s1"]
     }
 
     @Test
@@ -269,7 +269,7 @@ class BookDetailSectionOrderTest {
     private fun other(
         name: String,
         pct: Int,
-    ) = Reader(userId = name.lowercase(), displayName = name, isYou = false, currentProgressPct = pct, finishes = emptyList())
+    ) = Reader(userId = name.lowercase(), displayName = name, isYou = false, currentProgressPct = pct, finishes = [])
 
     private fun ready(
         stage: ReadingStage,
@@ -294,8 +294,8 @@ class BookDetailSectionOrderTest {
                     libraryId = LibraryId("lib"),
                     folderId = FolderId("folder"),
                     title = "Words of Radiance",
-                    authors = emptyList(),
-                    narrators = emptyList(),
+                    authors = [],
+                    narrators = [],
                     duration = 7_200_000L,
                     // A local path keeps the cover on its synchronous path, clear of global Koin.
                     coverPath = "/tmp/cover-b1.webp",
@@ -327,7 +327,7 @@ class BookDetailSectionOrderTest {
 
     private fun setScreen(
         state: BookDetailUiState.Ready,
-        readers: List<Reader> = emptyList(),
+        readers: List<Reader> = [],
         readersFlow: Flow<BookReaders> = flowOf(BookReaders(readers = readers)),
         landOnReaders: Boolean = false,
         actions: BookDetailActions = noActions().copy(onPlayFromChapter = { started = it }),
@@ -339,8 +339,8 @@ class BookDetailSectionOrderTest {
             }
         val ratings =
             mock<BookRatingRepository>(MockMode.autoUnit) {
-                every { observeForBook(any()) } returns flowOf(emptyList())
-                every { observeExternalForBook(any()) } returns flowOf(emptyList())
+                every { observeForBook(any()) } returns flowOf([])
+                every { observeExternalForBook(any()) } returns flowOf([])
                 every { observeCombinedScore(any()) } returns flowOf(null)
                 every { observeExternalCheck(any()) } returns flowOf()
             }

@@ -66,8 +66,8 @@ class SeriesCardCountBadgeTest {
             libraryId = LibraryId("lib"),
             folderId = FolderId("folder"),
             title = "Book $n",
-            authors = emptyList(),
-            narrators = emptyList(),
+            authors = [],
+            narrators = [],
             duration = 3_600_000L,
             // A local path keeps BookCoverImage off the Koin-backed async fallback.
             coverPath = "/tmp/cover-b$n.webp",

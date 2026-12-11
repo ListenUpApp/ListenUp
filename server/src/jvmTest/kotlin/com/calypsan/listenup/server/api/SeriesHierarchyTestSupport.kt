@@ -95,10 +95,10 @@ internal fun bookInSeries(
         rootRelPath = "books/$id",
         inode = null,
         scannedAt = 1_730_000_000_000L,
-        contributors = emptyList(),
-        series = listOf(BookSeriesPayload(id = seriesId.value, name = "placeholder", sequence = sequence)),
+        contributors = [],
+        series = [BookSeriesPayload(id = seriesId.value, name = "placeholder", sequence = sequence)],
         audioFiles =
-            listOf(
+            [
                 BookAudioFilePayload(
                     id = "af-$id",
                     index = 0,
@@ -108,8 +108,8 @@ internal fun bookInSeries(
                     duration = 3_600_000L,
                     size = 500_000_000L,
                 ),
-            ),
-        chapters = listOf(BookChapterPayload(id = "ch-$id", title = "Prologue", duration = 1_000_000L, startTime = 0L)),
+            ],
+        chapters = [BookChapterPayload(id = "ch-$id", title = "Prologue", duration = 1_000_000L, startTime = 0L)],
         revision = 0L,
         updatedAt = 0L,
         createdAt = 0L,

@@ -36,8 +36,8 @@ private val logger = loggerFor<NfoParser>()
  *    (Kodi reuses the video `<actor>` element for audiobook narrators)
  */
 internal class NfoParser : SidecarParser {
-    override val supportedFilenames: Set<String> = emptySet()
-    override val supportedExtensions: Set<String> = setOf("nfo")
+    override val supportedFilenames: Set<String> = []
+    override val supportedExtensions: Set<String> = ["nfo"]
 
     override suspend fun parse(file: Path): SidecarMetadata? =
         try {

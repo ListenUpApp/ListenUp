@@ -167,7 +167,7 @@ class MetadataImageUploadRouteTest :
                     val contributorRepo by application.inject<ContributorRepository>()
                     val id = contributorRepo.resolveOrCreate("Ray Porter", sortName = null)
 
-                    listOf("""{"focusX":0.5,"focusY":0.5,"zoom":5.0}""", "not json").forEach { bad ->
+                    ["""{"focusX":0.5,"focusY":0.5,"zoom":5.0}""", "not json"].forEach { bad ->
                         client
                             .put("/api/v1/contributors/${id.value}/image") {
                                 bearerAuth(token)

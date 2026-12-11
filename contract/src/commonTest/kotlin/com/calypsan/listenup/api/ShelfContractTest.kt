@@ -56,7 +56,7 @@ class ShelfContractTest :
                     description = "",
                     isPrivate = true,
                     isOwner = true,
-                    books = listOf(ShelfBookView("b1", "Title", listOf("Author"))),
+                    books = [ShelfBookView("b1", "Title", ["Author"])],
                     bookCount = 1,
                     totalDurationMs = 1000,
                 )
@@ -69,7 +69,7 @@ class ShelfContractTest :
                     shelf = Shelf(ShelfId("s1"), "To Read", "", false, 1, 2),
                     ownerId = "u2",
                     ownerDisplayName = "Sam",
-                    coverBookIds = listOf("b3", "b1", "b2"),
+                    coverBookIds = ["b3", "b1", "b2"],
                 )
             contractJson.decodeFromString<DiscoveredShelf>(contractJson.encodeToString(ds)) shouldBe ds
         }
@@ -80,11 +80,11 @@ class ShelfContractTest :
                     shelf = Shelf(ShelfId("s1"), "To Read", "", false, 1, 2),
                     ownerId = "u2",
                     ownerDisplayName = "Sam",
-                    coverBookIds = listOf("b1"),
+                    coverBookIds = ["b1"],
                 )
             val legacy = JsonObject(contractJson.encodeToJsonElement(current).jsonObject - "coverBookIds")
 
-            contractJson.decodeFromJsonElement<DiscoveredShelf>(legacy).coverBookIds shouldBe emptyList()
+            contractJson.decodeFromJsonElement<DiscoveredShelf>(legacy).coverBookIds shouldBe []
         }
 
         test("ShelfError round-trips polymorphically as AppError") {

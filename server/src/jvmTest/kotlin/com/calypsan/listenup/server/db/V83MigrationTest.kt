@@ -35,7 +35,7 @@ private fun databaseBeforeV83(): Pair<String, DataSource> {
             "VALUES ('u1', 'u1@x', 'u1@x', 'phc', 'MEMBER', 'u1', 'ACTIVE', 0, 0)",
     )
     ds.execute("INSERT INTO libraries (id, name, created_at, updated_at) VALUES ('lib', 'Library', 0, 0)")
-    listOf("book1", "book2").forEach { book ->
+    ["book1", "book2"].forEach { book ->
         ds.execute(
             "INSERT INTO books (id, library_id, title, total_duration, root_rel_path, scanned_at, revision, created_at, updated_at) " +
                 "VALUES ('$book', 'lib', 'Book', 0, '$book', 0, 1, 0, 0)",

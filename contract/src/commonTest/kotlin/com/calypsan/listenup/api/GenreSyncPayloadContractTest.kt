@@ -94,7 +94,7 @@ class GenreSyncPayloadContractTest :
             val original =
                 bookSyncPayloadMinimal().copy(
                     genres =
-                        listOf(
+                        [
                             BookGenrePayload(
                                 id = "g-fantasy",
                                 name = "Fantasy",
@@ -107,7 +107,7 @@ class GenreSyncPayloadContractTest :
                                 slug = "epic-fantasy",
                                 path = "/fiction/fantasy/epic-fantasy",
                             ),
-                        ),
+                        ],
                 )
             val decoded = roundTrip<BookSyncPayload>(original)
             decoded shouldBe original

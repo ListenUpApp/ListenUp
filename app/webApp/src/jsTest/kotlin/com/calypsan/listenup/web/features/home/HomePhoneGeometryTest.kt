@@ -62,7 +62,7 @@ class HomePhoneGeometryTest :
             withClue("a ${radius}px corner on a ${height}px button") { radius shouldBeGreaterThanOrEqual height / 2 }
         }
 
-        listOf(SMALL_PHONE, PHONE).forEach { width ->
+        [SMALL_PHONE, PHONE].forEach { width ->
             test("at ${width}px and 1.3× text, Today sits whole under the last bar, clear of the day before") {
                 val frame = home(width).apply { largeText() }
                 val card = frame.find(".home-stats-card")

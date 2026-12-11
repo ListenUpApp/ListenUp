@@ -27,7 +27,7 @@ class ContributorPhotoFilesTest :
             runTest {
                 ContributorPhotoFiles(html, imageHome).store(PHOTO_URL).shouldBeNull()
             }
-            contributorFiles(imageHome) shouldBe emptyList()
+            contributorFiles(imageHome) shouldBe []
         }
 
         test("a photo whose bytes are not an image is rejected and no file is written") {
@@ -39,7 +39,7 @@ class ContributorPhotoFilesTest :
             runTest {
                 ContributorPhotoFiles(liar, imageHome).store(PHOTO_URL).shouldBeNull()
             }
-            contributorFiles(imageHome) shouldBe emptyList()
+            contributorFiles(imageHome) shouldBe []
         }
 
         test("an oversized photo is rejected and no file is written") {
@@ -50,7 +50,7 @@ class ContributorPhotoFilesTest :
                     .store(PHOTO_URL)
                     .shouldBeNull()
             }
-            contributorFiles(imageHome) shouldBe emptyList()
+            contributorFiles(imageHome) shouldBe []
         }
 
         test("a valid photo is stored under its content-addressed name") {
@@ -63,7 +63,7 @@ class ContributorPhotoFilesTest :
                 ContributorPhotoFiles(fetcherServing(ONE_PX_PNG), imageHome).store(PHOTO_URL) shouldBe
                     "contributors/$sha.png"
             }
-            contributorFiles(imageHome) shouldBe listOf("$sha.png")
+            contributorFiles(imageHome) shouldBe ["$sha.png"]
         }
     })
 
@@ -102,6 +102,6 @@ private fun fetcherServing(
 /** Every file currently sitting in `<imageHome>/contributors`, or empty when the dir is absent. */
 private fun contributorFiles(imageHome: Path): List<String> {
     val dir = Path(imageHome.toString(), "contributors")
-    if (!SystemFileSystem.exists(dir)) return emptyList()
+    if (!SystemFileSystem.exists(dir)) return []
     return SystemFileSystem.list(dir).map { it.name }.sorted()
 }

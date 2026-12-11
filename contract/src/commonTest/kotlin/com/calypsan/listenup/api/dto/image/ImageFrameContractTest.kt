@@ -19,16 +19,16 @@ class ImageFrameContractTest :
         }
 
         test("validate accepts every boundary") {
-            listOf(
+            [
                 ImageFrame(0.0, 0.0, ImageFrame.MIN_ZOOM),
                 ImageFrame(1.0, 1.0, ImageFrame.MAX_ZOOM),
                 ImageFrame(0.5, 0.5, 1.0),
                 ImageFrame(0.5, 0.5, 4.0),
-            ).forEach { it.validate().shouldBeNull() }
+            ].forEach { it.validate().shouldBeNull() }
         }
 
         test("validate rejects out-of-range and NaN values, naming the imageFrame field with the constant message") {
-            listOf(
+            [
                 ImageFrame(-0.01, 0.5, 1.0),
                 ImageFrame(0.5, 1.01, 1.0),
                 ImageFrame(0.5, 0.5, 0.99),
@@ -36,7 +36,7 @@ class ImageFrameContractTest :
                 ImageFrame(Double.NaN, 0.5, 1.0),
                 ImageFrame(0.5, Double.NaN, 1.0),
                 ImageFrame(0.5, 0.5, Double.NaN),
-            ).forEach { frame ->
+            ].forEach { frame ->
                 val error = frame.validate().shouldNotBeNull()
                 error.field shouldBe "imageFrame"
                 error.message shouldBe "That photo position couldn't be saved."

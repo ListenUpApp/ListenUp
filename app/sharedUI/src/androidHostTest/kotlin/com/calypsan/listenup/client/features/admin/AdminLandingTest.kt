@@ -85,7 +85,7 @@ class AdminLandingTest {
         AdminUiState.Ready(
             registrationPolicy = RegistrationPolicy.APPROVAL_QUEUE,
             users = (1..8).map { member("u$it", "Listener $it") },
-            pendingUsers = listOf(member("p1", "Second Reader", status = "pending_approval")),
+            pendingUsers = [member("p1", "Second Reader", status = "pending_approval")],
         )
 
     private fun show(focus: AdminFocus) {
@@ -120,7 +120,7 @@ class AdminLandingTest {
                     onHoldNewBooksForReviewChange = {},
                     pushNotificationsEnabled = true,
                     onPushNotificationsEnabledChange = {},
-                    ratingSources = emptyList(),
+                    ratingSources = [],
                     onRatingSourceEnabledChange = { _, _ -> },
                     metadataRegion = "us",
                     onMetadataRegionChange = {},

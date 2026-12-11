@@ -26,7 +26,7 @@ class BookLastMatchMigrationTest :
                 v17.execSQL("INSERT INTO sync_cursor (domainName, revision) VALUES ('books', 700)")
                 v17.close()
 
-                val v18 = helper.runMigrationsAndValidate(version = 18, migrations = listOf(MIGRATION_17_18))
+                val v18 = helper.runMigrationsAndValidate(version = 18, migrations = [MIGRATION_17_18])
 
                 v18.withStatement("SELECT id, lastMatch FROM books") { statement ->
                     statement.step() shouldBe true

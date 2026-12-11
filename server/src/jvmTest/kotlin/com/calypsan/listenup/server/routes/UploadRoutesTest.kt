@@ -97,13 +97,13 @@ class UploadRoutesTest :
                 // not the routing table.
                 client.uploadFile(token, "..", "x.m4b", "hi".encodeToByteArray())
                 client.uploadFile(token, "up-../..", "x.m4b", "hi".encodeToByteArray())
-                homeDir.resolve("uploads").filesUnder() shouldBe emptyList()
+                homeDir.resolve("uploads").filesUnder() shouldBe []
             }
         }
 
         // ── traversal, over the wire ────────────────────────────────────────────
 
-        listOf(
+        [
             "an absolute path" to "/etc/cron.d/pwned",
             "a leading .." to "../../pwned.m4b",
             "a .. buried mid-path" to "book/../../../pwned.m4b",
@@ -113,7 +113,7 @@ class UploadRoutesTest :
             "an empty segment" to "book//pwned.m4b",
             "a lone dot segment" to "book/./pwned.m4b",
             "a NUL byte" to "book/\u0000pwned.m4b",
-        ).forEach { [label, relPath] ->
+        ].forEach { [label, relPath] ->
             test("$label in relPath is refused before any file is opened") {
                 withUploadServer { client, token, homeDir ->
                     val session = client.createSession(token).body<UploadSessionSummary>()
@@ -122,7 +122,7 @@ class UploadRoutesTest :
                     response.status shouldBe HttpStatusCode.BadRequest
                     response.decodeError().shouldBeInstanceOf<UploadError.InvalidFilePath>()
                     // Not one byte landed — not in the session, not anywhere under the data home.
-                    homeDir.resolve("uploads").filesUnder() shouldBe emptyList()
+                    homeDir.resolve("uploads").filesUnder() shouldBe []
                 }
             }
         }
@@ -137,7 +137,7 @@ class UploadRoutesTest :
 
                 response.status shouldBe HttpStatusCode.OK
                 homeDir.resolve("uploads").resolve(session.sessionId).filesUnder() shouldBe
-                    listOf("%2e%2e%2fpwned.m4b")
+                    ["%2e%2e%2fpwned.m4b"]
             }
         }
 
@@ -234,7 +234,7 @@ private fun String.urlEncoded(): String =
 
 /** Relative paths of every regular file under this directory, or empty when it is absent. */
 private fun Path.filesUnder(): List<String> {
-    if (!exists()) return emptyList()
+    if (!exists()) return []
     return Files.walk(this).use { stream ->
         stream.filter { Files.isRegularFile(it) }.map { this.relativize(it).toString() }.toList()
     }

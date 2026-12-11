@@ -122,7 +122,7 @@ class BookMoodRepositoryTest :
                     val rows = bookMoodRepo.findAllForBook("book1")
                     rows shouldHaveSize 2
                     // createdAt ordering is preserved.
-                    rows.map { it.moodId } shouldContainExactly listOf("m1", "m2")
+                    rows.map { it.moodId } shouldContainExactly ["m1", "m2"]
                 }
             }
         }
@@ -169,10 +169,10 @@ class BookMoodRepositoryTest :
 
                     // Request in a deliberately non-insertion order, with one absent id ("mX")
                     // and one tombstoned id ("m2") interleaved.
-                    val moods = moodRepo.findByIds(listOf("m3", "m2", "mX", "m1"))
+                    val moods = moodRepo.findByIds(["m3", "m2", "mX", "m1"])
 
                     // Order matches the requested order; m2 (tombstoned) and mX (absent) dropped.
-                    moods.map { it.id } shouldContainExactly listOf("m3", "m1")
+                    moods.map { it.id } shouldContainExactly ["m3", "m1"]
                 }
             }
         }
@@ -184,7 +184,7 @@ class BookMoodRepositoryTest :
                 val moodRepo = MoodRepository(db = sql, bus = bus, registry = registry)
 
                 runTest {
-                    moodRepo.findByIds(emptyList()).shouldBeEmpty()
+                    moodRepo.findByIds([]).shouldBeEmpty()
                 }
             }
         }

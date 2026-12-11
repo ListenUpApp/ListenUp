@@ -57,7 +57,7 @@ class SeriesHierarchyPageTest :
 
             val nav = root.querySelector("nav.sd-path") as HTMLElement
             nav.getAttribute("aria-label") shouldBe "Series path"
-            nav.texts("li") shouldContainExactly listOf("Library", "Cosmere", "Mistborn", "Mistborn Era 1")
+            nav.texts("li") shouldContainExactly ["Library", "Cosmere", "Mistborn", "Mistborn Era 1"]
             (nav.querySelector("[aria-current=page]") as HTMLElement).textContent shouldBe "Mistborn Era 1"
         }
 
@@ -70,13 +70,13 @@ class SeriesHierarchyPageTest :
                 .drop(1)
                 .forEach { (it as HTMLElement).click() }
 
-            opened shouldBe listOf("cosmere", "mistborn")
+            opened shouldBe ["cosmere", "mistborn"]
         }
 
         test("the page has one h1, the series' name") {
             val root = page(groupedCosmere())
 
-            root.texts("h1") shouldBe listOf("Cosmere")
+            root.texts("h1") shouldBe ["Cosmere"]
         }
 
         test("a parent's hero counts its sub-series and every book under it") {
@@ -113,8 +113,8 @@ class SeriesHierarchyPageTest :
         test("sub-series are cards with their count and progress, in sibling order") {
             val root = page(groupedCosmere())
 
-            root.texts(".sd-sub-n") shouldContainExactly listOf("Mistborn", "Elantris")
-            root.texts(".sd-sub-m") shouldContainExactly listOf("3 books · 2 finished", "1 book · Finished")
+            root.texts(".sd-sub-n") shouldContainExactly ["Mistborn", "Elantris"]
+            root.texts(".sd-sub-m") shouldContainExactly ["3 books · 2 finished", "1 book · Finished"]
         }
 
         test("a sub-series that holds series of its own wears a stack and says how many") {
@@ -130,7 +130,7 @@ class SeriesHierarchyPageTest :
 
             (root.querySelectorAll(".sd-sub").item(1) as HTMLElement).click()
 
-            opened shouldBe listOf("elantris")
+            opened shouldBe ["elantris"]
         }
 
         test("a reader who can't edit sees no Add sub-series tile") {
@@ -144,7 +144,7 @@ class SeriesHierarchyPageTest :
 
             (root.querySelector(".sd-sub-add") as HTMLElement).click()
 
-            adderEvents shouldBe listOf(AddSubSeriesEvent.Opened)
+            adderEvents shouldBe [AddSubSeriesEvent.Opened]
         }
 
         test("an editor can start a hierarchy from a flat series: the tile shows with no sub-series yet") {
@@ -152,7 +152,7 @@ class SeriesHierarchyPageTest :
 
             (root.querySelector(".sd-sub-add") as HTMLElement).click()
 
-            adderEvents shouldBe listOf(AddSubSeriesEvent.Opened)
+            adderEvents shouldBe [AddSubSeriesEvent.Opened]
         }
 
         test("a flat series shows no Sub-series panel to a reader who can't edit") {
@@ -170,18 +170,18 @@ class SeriesHierarchyPageTest :
         test("the books are grouped under each sub-series, nested ones a level deeper, own books last") {
             val root = page(groupedCosmere(elantrisCollapsed = false))
 
-            root.texts(".sd-group-t") shouldContainExactly listOf("Mistborn", "Mistborn Era 1", "Elantris", "Also in Cosmere")
-            root.texts(".sd-groups h3") shouldContainExactly listOf("Mistborn", "Elantris", "Also in Cosmere")
-            root.texts(".sd-groups h4") shouldContainExactly listOf("Mistborn Era 1")
+            root.texts(".sd-group-t") shouldContainExactly ["Mistborn", "Mistborn Era 1", "Elantris", "Also in Cosmere"]
+            root.texts(".sd-groups h3") shouldContainExactly ["Mistborn", "Elantris", "Also in Cosmere"]
+            root.texts(".sd-groups h4") shouldContainExactly ["Mistborn Era 1"]
         }
 
         test("each group lists its own books, numbered in its own series") {
             val root = page(groupedCosmere(elantrisCollapsed = false))
 
             val groups = root.querySelectorAll(".sd-group").asList().map { it as HTMLElement }
-            groups[1].texts(".sd-book-t") shouldContainExactly listOf("The Final Empire", "The Well of Ascension", "The Hero of Ages")
-            groups[1].texts(".sd-seq") shouldContainExactly listOf("#1", "#2", "#3")
-            groups[3].texts(".sd-book-t") shouldContainExactly listOf("Warbreaker")
+            groups[1].texts(".sd-book-t") shouldContainExactly ["The Final Empire", "The Well of Ascension", "The Hero of Ages"]
+            groups[1].texts(".sd-seq") shouldContainExactly ["#1", "#2", "#3"]
+            groups[3].texts(".sd-book-t") shouldContainExactly ["Warbreaker"]
         }
 
         test("a sub-series heading opens that sub-series; 'Also in' is not a link") {
@@ -189,7 +189,7 @@ class SeriesHierarchyPageTest :
 
             root.querySelectorAll(".sd-group-link").asList().forEach { (it as HTMLElement).click() }
 
-            opened shouldBe listOf("mistborn", "era1", "elantris")
+            opened shouldBe ["mistborn", "era1", "elantris"]
         }
 
         test("a folded group shows its heading and a 'Show all N' that unfolds it") {
@@ -201,7 +201,7 @@ class SeriesHierarchyPageTest :
             showAll.textContent.orEmpty().trim() shouldBe "Show all 1"
             showAll.click()
 
-            toggled shouldBe listOf("elantris")
+            toggled shouldBe ["elantris"]
         }
 
         test("an open sub-series group can be folded") {
@@ -211,7 +211,7 @@ class SeriesHierarchyPageTest :
             fold.getAttribute("aria-expanded") shouldBe "true"
             fold.click()
 
-            toggled shouldBe listOf("mistborn")
+            toggled shouldBe ["mistborn"]
         }
 
         test("a flat page has no group headings at all") {
@@ -229,7 +229,7 @@ class SeriesHierarchyPageTest :
                         AddSubSeriesUiState.Open(
                             parentName = "Cosmere",
                             query = "",
-                            candidates = emptyList(),
+                            candidates = [],
                             pendingMove = null,
                             newSeries = null,
                             isBusy = false,

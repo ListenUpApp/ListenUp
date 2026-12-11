@@ -24,7 +24,7 @@ class ReadershipPositionMigrationTest :
                 )
                 v29.close()
 
-                val v30 = helper.runMigrationsAndValidate(version = 30, migrations = listOf(MIGRATION_29_30))
+                val v30 = helper.runMigrationsAndValidate(version = 30, migrations = [MIGRATION_29_30])
 
                 v30.withStatement(
                     "SELECT displayName, currentProgressPct, currentPositionMs, lastPlayedAtMs FROM book_readership",

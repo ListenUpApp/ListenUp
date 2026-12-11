@@ -77,7 +77,7 @@ class TabletopNowPlayingTest {
         setContent(hingeTop = 400.dp, hingeBottom = 424.dp)
         val axis = composeRule.onNodeWithTag(NOW_PLAYING_COVER_TAG, useUnmergedTree = true).centreXPx()
         val words = { text: String -> hasText(text) and !hasAnyAncestor(hasTestTag(NOW_PLAYING_COVER_TAG)) }
-        listOf(activeState.book.title, "Prologue: To Kill").forEach { text ->
+        [activeState.book.title, "Prologue: To Kill"].forEach { text ->
             composeRule.onNode(words(text), useUnmergedTree = true).lineCentresPx().forEach { centre ->
                 centre shouldBe (axis plusOrMinus composeRule.density.density)
             }
@@ -145,6 +145,6 @@ class TabletopNowPlayingTest {
                 primary = PrimaryControl.Play,
                 chapterTitle = "Prologue: To Kill",
                 coverPath = "/nonexistent/cover.jpg",
-            ).let { it.copy(book = it.book.copy(authors = emptyList(), narrators = emptyList())) }
+            ).let { it.copy(book = it.book.copy(authors = [], narrators = [])) }
     }
 }

@@ -30,7 +30,7 @@ import kotlinx.coroutines.flow.update
  * lambda's value when set; `AppResult.Success(DownloadOutcome.Started)` when null).
  */
 internal open class FakeDownloadRepository(
-    initial: List<DownloadEntity> = emptyList(),
+    initial: List<DownloadEntity> = [],
     private val enqueueFailure: ((BookId) -> AppResult<DownloadOutcome>)? = null,
     private val markCompletedFailure: DownloadError? = null,
 ) : DownloadRepository {
@@ -62,9 +62,9 @@ internal open class FakeDownloadRepository(
                 .mapValues { [bid, files] -> aggregate(bid, files) }
         }
 
-    override fun observeDownloadedBooks(): Flow<List<DownloadedBookSummary>> = observeAll().map { _ -> emptyList() }
+    override fun observeDownloadedBooks(): Flow<List<DownloadedBookSummary>> = observeAll().map { _ -> [] }
 
-    override fun observeInProgressBooks(): Flow<List<InProgressBookSummary>> = observeAll().map { _ -> emptyList() }
+    override fun observeInProgressBooks(): Flow<List<InProgressBookSummary>> = observeAll().map { _ -> [] }
 
     override suspend fun getLocalPath(audioFileId: String): String? =
         state.value[audioFileId]?.takeIf { it.state == DownloadState.COMPLETED }?.localPath

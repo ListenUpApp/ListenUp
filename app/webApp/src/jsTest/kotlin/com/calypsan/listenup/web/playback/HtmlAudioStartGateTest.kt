@@ -27,7 +27,7 @@ class HtmlAudioStartGateTest :
             player.state.value shouldBe PlaybackState.Buffering
             gate.withdraw()
 
-            player.load(listOf(segment))
+            player.load([segment])
             player.awaitState(PlaybackState.Paused)
 
             gate.release()
@@ -43,7 +43,7 @@ class HtmlAudioStartGateTest :
             val segment = silentSegment(GATE_SEGMENT_MS)
 
             gate.prime()
-            player.load(listOf(segment))
+            player.load([segment])
             player.awaitState(PlaybackState.Playing)
 
             gate.release()

@@ -37,14 +37,14 @@ class NetworkModuleVerifyTest :
         test("networkModule wires up against its declared external dependencies") {
             networkModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         ServerConfig::class,
                         AuthSession::class,
                         com.calypsan.listenup.client.domain.repository.AuthRepository::class,
                         Function1::class,
                         ClientIdentity::class,
                         LocalPreferences::class,
-                    ),
+                    ],
             )
         }
     })

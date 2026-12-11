@@ -132,7 +132,7 @@ class PlayerSessionDropGraceTest :
                     advanceTimeBy(graceMs * 6)
                     runCurrent()
                     rig.loaded.phase shouldBe PlayerPhase.Failed(PlaybackError.ConnectionLost())
-                    rig.engine.calls.drop(callsAtFailure) shouldBe emptyList()
+                    rig.engine.calls.drop(callsAtFailure) shouldBe []
                     rig.engine.loads.size shouldBe loadsAtFailure
                     // Retry is the way back.
                     rig.session.retry()
@@ -164,7 +164,7 @@ class PlayerSessionDropGraceTest :
                     advanceTimeBy(graceMs * 2)
                     runCurrent()
                     watcher.cancel()
-                    seen.filterIsInstance<PlayerPhase.Failed>() shouldBe emptyList()
+                    seen.filterIsInstance<PlayerPhase.Failed>() shouldBe []
                     rig.loaded.phase shouldBe PlayerPhase.Playing
                 } finally {
                     rig.close()

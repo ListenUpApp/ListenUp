@@ -70,7 +70,7 @@ internal fun FacetHeroScaffold(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val hueColor = genreHueColor(hue)
-    val gradientColors = listOf(hueColor, darken(hueColor))
+    val gradientColors = [hueColor, darken(hueColor)]
 
     Box(
         modifier =

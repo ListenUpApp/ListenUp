@@ -176,7 +176,7 @@ class InboxQuarantineE2ETest :
                         // ── Release the quarantined book with no explicit target → it joins ALL_BOOKS
                         // (the public substrate). The member (default ALL_BOOKS grant) now sees it.
                         collections
-                            .releaseBooks(LibraryId(libraryId), mapOf(BookId(quarantinedId) to emptyList()))
+                            .releaseBooks(LibraryId(libraryId), mapOf(BookId(quarantinedId) to []))
                             .requireSuccess()
                         getBook(m1.token, quarantinedId).shouldBeInstanceOf<AppResult.Success<BookSyncPayload>>()
 
@@ -237,11 +237,11 @@ private suspend fun BookPersister.scanSubtree(
         ScanResult(
             correlationId = "scan-${book.candidate.rootRelPath}",
             rootPath = rootPath,
-            books = listOf(book),
+            books = [book],
             // Represent the book as Added so the persister processes it.
             // A real Scanner would populate changes from the Differ; tests drive it directly.
-            changes = listOf(ChangeEventDto.Added(book)),
-            errors = emptyList(),
+            changes = [ChangeEventDto.Added(book)],
+            errors = [],
             durationMs = 0L,
             filesWalked = 1,
             filesSkipped = 0,
@@ -263,9 +263,9 @@ private fun book(title: String): AnalyzedBook {
             fileType = FileType.AUDIO,
         )
     return AnalyzedBook(
-        candidate = CandidateBook(rootRelPath = title, isFile = false, files = listOf(file)),
+        candidate = CandidateBook(rootRelPath = title, isFile = false, files = [file]),
         title = title,
-        tracks = listOf(TrackEntry(file = file)),
+        tracks = [TrackEntry(file = file)],
     )
 }
 
@@ -298,10 +298,10 @@ private fun publicBook(
         rootRelPath = "books/$title",
         inode = null,
         scannedAt = 1_730_000_000_000L,
-        contributors = emptyList(),
-        series = emptyList(),
+        contributors = [],
+        series = [],
         audioFiles =
-            listOf(
+            [
                 BookAudioFilePayload(
                     id = "af-$title",
                     index = 0,
@@ -311,11 +311,11 @@ private fun publicBook(
                     duration = 3_600_000L,
                     size = 256L,
                 ),
-            ),
+            ],
         chapters =
-            listOf(
+            [
                 BookChapterPayload(id = "ch-$title", title = "Prologue", duration = 1_000_000L, startTime = 0L),
-            ),
+            ],
         revision = 0L,
         updatedAt = 0L,
         createdAt = 0L,

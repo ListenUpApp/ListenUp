@@ -69,8 +69,8 @@ class AudnexusClientTest :
                 book.title shouldBe "The Way of Kings"
                 book.seriesPrimary?.name shouldBe "The Stormlight Archive"
                 book.authors.single().asin shouldBe "A1"
-                book.narrators.map { it.name } shouldBe listOf("Kate Reading")
-                book.genres.map { it.name to it.type } shouldBe listOf("Fantasy" to "genre", "Slow Burn" to "tag")
+                book.narrators.map { it.name } shouldBe ["Kate Reading"]
+                book.genres.map { it.name to it.type } shouldBe ["Fantasy" to "genre", "Slow Burn" to "tag"]
 
                 val url = captured.single()
                 url.host shouldBe "api.audnex.us"
@@ -131,7 +131,7 @@ class AudnexusClientTest :
                         .searchAuthors("rothfuss", "de")
                         .shouldBeInstanceOf<AppResult.Success<List<AudnexusAuthor>>>()
                         .data
-                hits.map { it.asin } shouldBe listOf("A1", "A2")
+                hits.map { it.asin } shouldBe ["A1", "A2"]
 
                 val url = captured.single()
                 url.encodedPath shouldBe "/authors"
@@ -145,7 +145,7 @@ class AudnexusClientTest :
                 client(HttpStatusCode.NotFound, "")
                     .searchAuthors("nobody", "us")
                     .shouldBeInstanceOf<AppResult.Success<List<AudnexusAuthor>>>()
-                    .data shouldBe emptyList()
+                    .data shouldBe []
             }
         }
 

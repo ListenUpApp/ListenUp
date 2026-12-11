@@ -146,7 +146,7 @@ internal fun AudibleBook.toExternalRatingMeta(region: AudibleRegion = AudibleReg
  */
 internal fun List<AudibleSearchResult>.toCoverMetas(): List<CoverMeta> =
     firstOrNull { it.coverUrl.isNotBlank() }
-        ?.let { listOf(CoverMeta(url = it.coverUrl, sourceKey = it.asin)) }
+        ?.let { [CoverMeta(url = it.coverUrl, sourceKey = it.asin)] }
         .orEmpty()
 
 /** An Audible search hit as Find reads it, found in [region]'s store. */

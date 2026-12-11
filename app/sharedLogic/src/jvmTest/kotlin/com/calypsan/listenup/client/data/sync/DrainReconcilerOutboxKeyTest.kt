@@ -22,7 +22,7 @@ class DrainReconcilerOutboxKeyTest :
         test("reconcile-on-drain fetches each domain by what its op keys name, one fetch per domain") {
             withReconciler { reconciler, fetches ->
                 reconciler.reconcileSentEntities(
-                    listOf(
+                    [
                         SentEntityRef("book_ratings", "b1"),
                         SentEntityRef("book_ratings", "b2"),
                         SentEntityRef("book_moods", "b1:m1"),
@@ -30,38 +30,38 @@ class DrainReconcilerOutboxKeyTest :
                         SentEntityRef("book_tags", "b3:t1"),
                         SentEntityRef("collection_books", "c1:b1"),
                         SentEntityRef("books", "bk1"),
-                    ),
+                    ],
                 )
 
                 fetches shouldContainExactlyInAnyOrder
-                    listOf(
-                        "book_ratings" to TargetedFetch.ByBookIds(listOf("b1", "b2")),
-                        "book_moods" to TargetedFetch.ByBookIds(listOf("b1")),
-                        "book_tags" to TargetedFetch.ByBookIds(listOf("b3")),
-                        "collection_books" to TargetedFetch.ByCollectionIds(listOf("c1")),
-                        "books" to TargetedFetch.ByIds(listOf("bk1")),
-                    )
+                    [
+                        "book_ratings" to TargetedFetch.ByBookIds(["b1", "b2"]),
+                        "book_moods" to TargetedFetch.ByBookIds(["b1"]),
+                        "book_tags" to TargetedFetch.ByBookIds(["b3"]),
+                        "collection_books" to TargetedFetch.ByCollectionIds(["c1"]),
+                        "books" to TargetedFetch.ByIds(["bk1"]),
+                    ]
             }
         }
 
         test("heal re-reads a rating by its book") {
             withReconciler { reconciler, fetches ->
                 reconciler.healEntity(SentEntityRef("book_ratings", "b1"))
-                fetches shouldContainExactly listOf("book_ratings" to TargetedFetch.ByBookIds(listOf("b1")))
+                fetches shouldContainExactly ["book_ratings" to TargetedFetch.ByBookIds(["b1"])]
             }
         }
 
         test("heal re-reads a junction by its parent") {
             withReconciler { reconciler, fetches ->
                 reconciler.healEntity(SentEntityRef("book_tags", "b1:t1"))
-                fetches shouldContainExactly listOf("book_tags" to TargetedFetch.ByBookIds(listOf("b1")))
+                fetches shouldContainExactly ["book_tags" to TargetedFetch.ByBookIds(["b1"])]
             }
         }
 
         test("heal still re-reads a wire-keyed domain by id") {
             withReconciler { reconciler, fetches ->
                 reconciler.healEntity(SentEntityRef("tags", "t1"))
-                fetches shouldContainExactly listOf("tags" to TargetedFetch.ByIds(listOf("t1")))
+                fetches shouldContainExactly ["tags" to TargetedFetch.ByIds(["t1"])]
             }
         }
 
@@ -111,5 +111,5 @@ private class RecordingTargetedCatchUp : CatchUp {
 
     override suspend fun <T : Any> catchUpTransient(handler: SyncDomainHandler<T>): AppResult<Set<String>> = AppResult.Success(emptySet())
 
-    override suspend fun domains(): AppResult<List<String>> = AppResult.Success(emptyList())
+    override suspend fun domains(): AppResult<List<String>> = AppResult.Success([])
 }

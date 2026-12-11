@@ -33,11 +33,11 @@ class BookRepositoryImplHeldTest :
     FunSpec({
         fun repository(db: ListenUpDatabase): BookRepositoryImpl {
             val genreRepository =
-                mock<GenreRepository> { every { observeGenresForBook(any()) } returns MutableStateFlow(emptyList()) }
+                mock<GenreRepository> { every { observeGenresForBook(any()) } returns MutableStateFlow([]) }
             val tagRepository =
-                mock<TagRepository> { every { observeTagsForBook(any()) } returns MutableStateFlow(emptyList()) }
+                mock<TagRepository> { every { observeTagsForBook(any()) } returns MutableStateFlow([]) }
             val moodRepository =
-                mock<MoodRepository> { every { observeMoodsForBook(any()) } returns MutableStateFlow(emptyList()) }
+                mock<MoodRepository> { every { observeMoodsForBook(any()) } returns MutableStateFlow([]) }
             return BookRepositoryImpl(
                 bookDao = db.bookDao(),
                 chapterDao = db.chapterDao(),
@@ -64,7 +64,7 @@ class BookRepositoryImplHeldTest :
             withHeldBookDb { db ->
                 seedVisibleAndHeld(db)
                 repository(db).observeBookListItems().test {
-                    awaitItem().map { it.id.value } shouldBe listOf("visible")
+                    awaitItem().map { it.id.value } shouldBe ["visible"]
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -73,8 +73,8 @@ class BookRepositoryImplHeldTest :
         test("the id-addressed list leaves a held book out, and takes it back on release") {
             withHeldBookDb { db ->
                 seedVisibleAndHeld(db)
-                repository(db).observeBookListItems(listOf("visible", "held")).test {
-                    awaitItem().map { it.id.value } shouldBe listOf("visible")
+                repository(db).observeBookListItems(["visible", "held"]).test {
+                    awaitItem().map { it.id.value } shouldBe ["visible"]
 
                     HeldBookFixture.applyReleaseEcho(db, "held")
 
@@ -108,7 +108,7 @@ class BookRepositoryImplHeldTest :
                     heldIds.toSet()
 
                 repository(db).search("mist").test {
-                    awaitItem().map { it.id.value } shouldBe listOf("visible")
+                    awaitItem().map { it.id.value } shouldBe ["visible"]
                     awaitComplete()
                 }
             }

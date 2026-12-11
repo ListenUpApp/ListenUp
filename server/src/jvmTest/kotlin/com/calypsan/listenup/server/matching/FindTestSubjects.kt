@@ -8,13 +8,13 @@ internal const val MINUTE_MS = 60_000L
 /** Your copy of Project Hail Mary, as Find's tests rank against it. */
 internal fun yourCopyOfPhm(
     language: String? = "english",
-    refs: List<ExternalRef> = emptyList(),
+    refs: List<ExternalRef> = [],
     format: EditionFormat? = EditionFormat.UNABRIDGED,
 ) = FindSubject(
     bookId = "b1",
     title = "Project Hail Mary",
     primaryAuthor = "Andy Weir",
-    narrators = listOf("Ray Porter"),
+    narrators = ["Ray Porter"],
     durationMs = 970 * MINUTE_MS,
     chapterCount = 36,
     year = 2021,

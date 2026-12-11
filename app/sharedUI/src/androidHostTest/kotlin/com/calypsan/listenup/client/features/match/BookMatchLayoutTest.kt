@@ -48,11 +48,11 @@ class BookMatchLayoutTest {
     fun `on a tablet the results sit beside Review and the session hears two panes`() {
         setScreen(MatchFixtures.ready)
         composeRule.waitForIdle()
-        actions.twoPaneReports shouldContainExactly listOf(true)
+        actions.twoPaneReports shouldContainExactly [true]
 
         assertSideBySide(composeRule.onNodeWithTag(FIND_PANE_TAG), composeRule.onNodeWithTag(REVIEW_PANE_TAG))
         composeRule.onNodeWithTag(APPLY_SUMMARY_TAG).assertIsDisplayed()
-        actions.twoPaneReports shouldContainExactly listOf(true)
+        actions.twoPaneReports shouldContainExactly [true]
     }
 
     @Test
@@ -67,7 +67,7 @@ class BookMatchLayoutTest {
                     .hasTestTag(REVIEW_PANE_TAG),
             ).fetchSemanticsNodes()
             .size shouldBe 0
-        actions.twoPaneReports shouldContainExactly listOf(false)
+        actions.twoPaneReports shouldContainExactly [false]
     }
 
     @Test

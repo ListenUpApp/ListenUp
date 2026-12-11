@@ -93,7 +93,7 @@ class MoodServiceImplPermissionTest :
 
                     denied.shouldBeInstanceOf<AppResult.Failure>().error.shouldBeInstanceOf<MoodError.BookNotFound>()
                     bookMoodRepository(this@withSqlDatabase).findAllForBook("hidden").map { it.moodId } shouldBe
-                        listOf(mood.id)
+                        [mood.id]
                 }
             }
         }

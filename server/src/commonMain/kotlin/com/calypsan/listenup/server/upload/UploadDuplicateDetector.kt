@@ -111,7 +111,7 @@ internal class UploadDuplicateDetector(
         targetAuthor: String,
     ): Boolean =
         sql.bookContributorsQueries
-            .authorNamesForBooks(listOf(bookId))
+            .authorNamesForBooks([bookId])
             .executeAsList()
             .any { normalizeText(it.name) == targetAuthor }
 

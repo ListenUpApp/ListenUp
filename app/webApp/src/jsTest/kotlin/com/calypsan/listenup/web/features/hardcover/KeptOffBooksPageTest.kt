@@ -26,7 +26,7 @@ class KeptOffBooksPageTest :
             val host =
                 mounts.mount {
                     KeptOffBooksPage(
-                        state = KeptOffBooksUiState.Loaded(listOf(EDUCATED, GATE)),
+                        state = KeptOffBooksUiState.Loaded([EDUCATED, GATE]),
                         onSyncAgain = { synced += it },
                         onOpenSettings = {},
                         onOpenHardcover = {},
@@ -47,7 +47,7 @@ class KeptOffBooksPageTest :
                     .single { it.textContent.orEmpty().trim() == "Sync again: The Gate of the Feral Gods" }
             syncGate.firstChild!!.textContent shouldBe "Sync again"
             syncGate.click()
-            synced shouldBe listOf("b1")
+            synced shouldBe ["b1"]
         }
 
         test("the breadcrumb leads back to the Hardcover page, and to Settings") {
@@ -56,7 +56,7 @@ class KeptOffBooksPageTest :
             val host =
                 mounts.mount {
                     KeptOffBooksPage(
-                        KeptOffBooksUiState.Loaded(listOf(GATE)),
+                        KeptOffBooksUiState.Loaded([GATE]),
                         onSyncAgain = {},
                         onOpenSettings = { settings++ },
                         onOpenHardcover = { hardcover++ },

@@ -62,7 +62,7 @@ class AdminViewModelTest :
          * — the only method [AdminViewModel] calls on it. [rosterFlow] is exposed to the caller so
          * a test can push new roster snapshots and assert the ViewModel reacts without a poll.
          */
-        fun createMockAdminRepository(rosterFlow: MutableStateFlow<List<AdminUserInfo>> = MutableStateFlow(emptyList())): AdminRepository {
+        fun createMockAdminRepository(rosterFlow: MutableStateFlow<List<AdminUserInfo>> = MutableStateFlow([])): AdminRepository {
             val repo: AdminRepository = mock()
             every { repo.observeRoster() } returns rosterFlow
             return repo
@@ -84,9 +84,7 @@ class AdminViewModelTest :
             createdAt = "2024-01-01T00:00:00Z",
         )
 
-        fun createMockLoadPasswordResetRequestsUseCase(
-            requests: List<PasswordResetRequest> = emptyList(),
-        ): LoadPasswordResetRequestsUseCase {
+        fun createMockLoadPasswordResetRequestsUseCase(requests: List<PasswordResetRequest> = []): LoadPasswordResetRequestsUseCase {
             val useCase: LoadPasswordResetRequestsUseCase = mock()
             everySuspend { useCase() } returns AppResult.Success(requests)
             return useCase
@@ -138,7 +136,7 @@ class AdminViewModelTest :
                 val denyUserUseCase: DenyUserUseCase = mock()
                 val setRegistrationPolicyUseCase: SetRegistrationPolicyUseCase = mock()
 
-                everySuspend { loadInvitesUseCase() } returns AppResult.Success(emptyList())
+                everySuspend { loadInvitesUseCase() } returns AppResult.Success([])
 
                 val viewModel =
                     AdminViewModel(
@@ -164,9 +162,9 @@ class AdminViewModelTest :
                 val getRegistrationPolicyUseCase = createMockGetRegistrationPolicyUseCase()
                 val loadInvitesUseCase: LoadInvitesUseCase = mock()
 
-                val invites = listOf(createInvite("invite-1"))
+                val invites = [createInvite("invite-1")]
                 everySuspend { loadInvitesUseCase() } returns AppResult.Success(invites)
-                val rosterFlow = MutableStateFlow(listOf(createUser("user-1"), createUser("user-2")))
+                val rosterFlow = MutableStateFlow([createUser("user-1"), createUser("user-2")])
 
                 val viewModel =
                     AdminViewModel(
@@ -193,7 +191,7 @@ class AdminViewModelTest :
         test("refreshNow does not return while the admin data is loading, and returns once it lands") {
             runTest {
                 val loadInvitesUseCase: LoadInvitesUseCase = mock()
-                everySuspend { loadInvitesUseCase() } returns AppResult.Success(emptyList())
+                everySuspend { loadInvitesUseCase() } returns AppResult.Success([])
                 val viewModel =
                     AdminViewModel(
                         getRegistrationPolicyUseCase = createMockGetRegistrationPolicyUseCase(),
@@ -212,7 +210,7 @@ class AdminViewModelTest :
                 val gate = CompletableDeferred<Unit>()
                 everySuspend { loadInvitesUseCase() } calls {
                     gate.await()
-                    AppResult.Success(listOf(createInvite("late")))
+                    AppResult.Success([createInvite("late")])
                 }
 
                 val pull = launch { viewModel.refreshNow() }
@@ -231,14 +229,14 @@ class AdminViewModelTest :
         test("the roster splits into ACTIVE users and PENDING_APPROVAL pendingUsers") {
             runTest {
                 val loadInvitesUseCase: LoadInvitesUseCase = mock()
-                everySuspend { loadInvitesUseCase() } returns AppResult.Success(emptyList())
+                everySuspend { loadInvitesUseCase() } returns AppResult.Success([])
 
                 val rosterFlow =
                     MutableStateFlow(
-                        listOf(
+                        [
                             createUser(id = "active-1", status = "ACTIVE"),
                             createUser(id = "pending-1", status = "PENDING_APPROVAL"),
-                        ),
+                        ],
                     )
 
                 val viewModel =
@@ -258,16 +256,16 @@ class AdminViewModelTest :
                 advanceUntilIdle()
 
                 val ready = viewModel.state.value.shouldBeInstanceOf<AdminUiState.Ready>()
-                ready.users.map { it.id } shouldBe listOf("active-1")
-                ready.pendingUsers.map { it.id } shouldBe listOf("pending-1")
+                ready.users.map { it.id } shouldBe ["active-1"]
+                ready.pendingUsers.map { it.id } shouldBe ["pending-1"]
             }
         }
 
         test("pushing a new ACTIVE user onto the roster flow updates users with no time advance") {
             runTest {
                 val loadInvitesUseCase: LoadInvitesUseCase = mock()
-                everySuspend { loadInvitesUseCase() } returns AppResult.Success(emptyList())
-                val rosterFlow = MutableStateFlow<List<AdminUserInfo>>(emptyList())
+                everySuspend { loadInvitesUseCase() } returns AppResult.Success([])
+                val rosterFlow = MutableStateFlow<List<AdminUserInfo>>([])
 
                 val viewModel =
                     AdminViewModel(
@@ -292,13 +290,13 @@ class AdminViewModelTest :
                 // Simulate the sync engine landing a claimed-invite user in Room. No delay/poll —
                 // just letting the already-queued collector coroutine run — proves this is
                 // event-driven, not polled.
-                rosterFlow.value = listOf(createUser(id = "u1", status = "ACTIVE"))
+                rosterFlow.value = [createUser(id = "u1", status = "ACTIVE")]
                 runCurrent()
 
                 viewModel.state.value
                     .shouldBeInstanceOf<AdminUiState.Ready>()
                     .users
-                    .map { it.id } shouldBe listOf("u1")
+                    .map { it.id } shouldBe ["u1"]
             }
         }
 
@@ -307,7 +305,7 @@ class AdminViewModelTest :
                 val getRegistrationPolicyUseCase = createMockGetRegistrationPolicyUseCase(RegistrationPolicy.OPEN)
                 val loadInvitesUseCase: LoadInvitesUseCase = mock()
                 val setRegistrationPolicyUseCase: SetRegistrationPolicyUseCase = mock()
-                everySuspend { loadInvitesUseCase() } returns AppResult.Success(emptyList())
+                everySuspend { loadInvitesUseCase() } returns AppResult.Success([])
                 everySuspend { setRegistrationPolicyUseCase(any()) } returns AppResult.Success(Unit)
 
                 val viewModel =
@@ -344,7 +342,7 @@ class AdminViewModelTest :
                 val getRegistrationPolicyUseCase = createMockGetRegistrationPolicyUseCase(RegistrationPolicy.OPEN)
                 val loadInvitesUseCase: LoadInvitesUseCase = mock()
                 val setRegistrationPolicyUseCase: SetRegistrationPolicyUseCase = mock()
-                everySuspend { loadInvitesUseCase() } returns AppResult.Success(emptyList())
+                everySuspend { loadInvitesUseCase() } returns AppResult.Success([])
                 everySuspend { setRegistrationPolicyUseCase(any()) } returns
                     AppResult.Failure(
                         com.calypsan.listenup.api.error
@@ -391,10 +389,10 @@ class AdminViewModelTest :
                 val setRegistrationPolicyUseCase: SetRegistrationPolicyUseCase = mock()
 
                 val invites =
-                    listOf(
+                    [
                         createInvite("pending", claimedAt = null),
                         createInvite("claimed", claimedAt = "2024-01-15T00:00:00Z"),
-                    )
+                    ]
                 everySuspend { loadInvitesUseCase() } returns AppResult.Success(invites)
 
                 val viewModel =
@@ -475,8 +473,8 @@ class AdminViewModelTest :
                 val denyUserUseCase: DenyUserUseCase = mock()
                 val setRegistrationPolicyUseCase: SetRegistrationPolicyUseCase = mock()
 
-                val rosterFlow = MutableStateFlow(listOf(createUser("user-1"), createUser("user-2")))
-                everySuspend { loadInvitesUseCase() } returns AppResult.Success(emptyList())
+                val rosterFlow = MutableStateFlow([createUser("user-1"), createUser("user-2")])
+                everySuspend { loadInvitesUseCase() } returns AppResult.Success([])
                 everySuspend { deleteUserUseCase("user-1") } returns AppResult.Success(Unit)
 
                 val viewModel =
@@ -516,7 +514,7 @@ class AdminViewModelTest :
                 val denyUserUseCase: DenyUserUseCase = mock()
                 val setRegistrationPolicyUseCase: SetRegistrationPolicyUseCase = mock()
 
-                val invites = listOf(createInvite("invite-1"), createInvite("invite-2"))
+                val invites = [createInvite("invite-1"), createInvite("invite-2")]
                 everySuspend { loadInvitesUseCase() } returns AppResult.Success(invites)
                 everySuspend { revokeInviteUseCase("invite-1") } returns AppResult.Success(Unit)
 
@@ -600,7 +598,7 @@ class AdminViewModelTest :
 
                 everySuspend { loadInvitesUseCase() } calls {
                     delay(100)
-                    AppResult.Success(listOf(createInvite()))
+                    AppResult.Success([createInvite()])
                 }
 
                 val viewModel =
@@ -631,7 +629,7 @@ class AdminViewModelTest :
         test("approving a reset surfaces the code for the admin to convey") {
             runTest {
                 val loadInvitesUseCase: LoadInvitesUseCase = mock()
-                everySuspend { loadInvitesUseCase() } returns AppResult.Success(emptyList())
+                everySuspend { loadInvitesUseCase() } returns AppResult.Success([])
                 val request = createResetRequest(id = "reset-1", displayName = "Ada Lovelace")
                 val decidePasswordResetUseCase: DecidePasswordResetUseCase = mock()
                 everySuspend { decidePasswordResetUseCase("reset-1", true) } returns
@@ -646,7 +644,7 @@ class AdminViewModelTest :
                         approveUserUseCase = mock(),
                         denyUserUseCase = mock(),
                         setRegistrationPolicyUseCase = mock(),
-                        loadPasswordResetRequestsUseCase = createMockLoadPasswordResetRequestsUseCase(listOf(request)),
+                        loadPasswordResetRequestsUseCase = createMockLoadPasswordResetRequestsUseCase([request]),
                         decidePasswordResetUseCase = decidePasswordResetUseCase,
                         instanceRepository = FakeInstanceRepository(),
                         adminRepository = createMockAdminRepository(),
@@ -667,7 +665,7 @@ class AdminViewModelTest :
         test("the code is cleared once the admin dismisses it") {
             runTest {
                 val loadInvitesUseCase: LoadInvitesUseCase = mock()
-                everySuspend { loadInvitesUseCase() } returns AppResult.Success(emptyList())
+                everySuspend { loadInvitesUseCase() } returns AppResult.Success([])
                 val request = createResetRequest(id = "reset-1")
                 val decidePasswordResetUseCase: DecidePasswordResetUseCase = mock()
                 everySuspend { decidePasswordResetUseCase("reset-1", true) } returns
@@ -682,7 +680,7 @@ class AdminViewModelTest :
                         approveUserUseCase = mock(),
                         denyUserUseCase = mock(),
                         setRegistrationPolicyUseCase = mock(),
-                        loadPasswordResetRequestsUseCase = createMockLoadPasswordResetRequestsUseCase(listOf(request)),
+                        loadPasswordResetRequestsUseCase = createMockLoadPasswordResetRequestsUseCase([request]),
                         decidePasswordResetUseCase = decidePasswordResetUseCase,
                         instanceRepository = FakeInstanceRepository(),
                         adminRepository = createMockAdminRepository(),
@@ -705,7 +703,7 @@ class AdminViewModelTest :
         test("a second reset decision while one is in flight is ignored") {
             runTest {
                 val loadInvitesUseCase: LoadInvitesUseCase = mock()
-                everySuspend { loadInvitesUseCase() } returns AppResult.Success(emptyList())
+                everySuspend { loadInvitesUseCase() } returns AppResult.Success([])
                 val gate = CompletableDeferred<AppResult<PasswordResetDecisionOutcome>>()
                 var decisions = 0
                 val decidePasswordResetUseCase: DecidePasswordResetUseCase = mock()
@@ -724,7 +722,7 @@ class AdminViewModelTest :
                         setRegistrationPolicyUseCase = mock(),
                         loadPasswordResetRequestsUseCase =
                             createMockLoadPasswordResetRequestsUseCase(
-                                listOf(createResetRequest(id = "reset-1"), createResetRequest(id = "reset-2")),
+                                [createResetRequest(id = "reset-1"), createResetRequest(id = "reset-2")],
                             ),
                         decidePasswordResetUseCase = decidePasswordResetUseCase,
                         instanceRepository = FakeInstanceRepository(),
@@ -748,7 +746,7 @@ class AdminViewModelTest :
         test("an unseen reset code cannot be replaced by another approval until it is dismissed") {
             runTest {
                 val loadInvitesUseCase: LoadInvitesUseCase = mock()
-                everySuspend { loadInvitesUseCase() } returns AppResult.Success(emptyList())
+                everySuspend { loadInvitesUseCase() } returns AppResult.Success([])
                 val decidePasswordResetUseCase: DecidePasswordResetUseCase = mock()
                 everySuspend { decidePasswordResetUseCase("reset-1", true) } returns
                     AppResult.Success(PasswordResetDecisionOutcome.Approved("AAAA-1111"))
@@ -765,7 +763,7 @@ class AdminViewModelTest :
                         setRegistrationPolicyUseCase = mock(),
                         loadPasswordResetRequestsUseCase =
                             createMockLoadPasswordResetRequestsUseCase(
-                                listOf(createResetRequest(id = "reset-1"), createResetRequest(id = "reset-2")),
+                                [createResetRequest(id = "reset-1"), createResetRequest(id = "reset-2")],
                             ),
                         decidePasswordResetUseCase = decidePasswordResetUseCase,
                         instanceRepository = FakeInstanceRepository(),
@@ -780,7 +778,7 @@ class AdminViewModelTest :
 
                 val unseen = viewModel.state.value.shouldBeInstanceOf<AdminUiState.Ready>()
                 unseen.resetCodeToConvey shouldBe "AAAA-1111"
-                unseen.pendingPasswordResets.map { it.id } shouldBe listOf("reset-2")
+                unseen.pendingPasswordResets.map { it.id } shouldBe ["reset-2"]
 
                 viewModel.dismissResetCode()
                 viewModel.decidePasswordReset("reset-2", approved = true)
@@ -795,7 +793,7 @@ class AdminViewModelTest :
         test("denying a reset removes it from the pending list and surfaces no code") {
             runTest {
                 val loadInvitesUseCase: LoadInvitesUseCase = mock()
-                everySuspend { loadInvitesUseCase() } returns AppResult.Success(emptyList())
+                everySuspend { loadInvitesUseCase() } returns AppResult.Success([])
                 val request = createResetRequest(id = "reset-1")
                 val decidePasswordResetUseCase: DecidePasswordResetUseCase = mock()
                 everySuspend { decidePasswordResetUseCase("reset-1", false) } returns
@@ -810,7 +808,7 @@ class AdminViewModelTest :
                         approveUserUseCase = mock(),
                         denyUserUseCase = mock(),
                         setRegistrationPolicyUseCase = mock(),
-                        loadPasswordResetRequestsUseCase = createMockLoadPasswordResetRequestsUseCase(listOf(request)),
+                        loadPasswordResetRequestsUseCase = createMockLoadPasswordResetRequestsUseCase([request]),
                         decidePasswordResetUseCase = decidePasswordResetUseCase,
                         instanceRepository = FakeInstanceRepository(),
                         adminRepository = createMockAdminRepository(),
@@ -830,16 +828,16 @@ class AdminViewModelTest :
         test("each roster row carries its access label") {
             runTest {
                 val loadInvitesUseCase: LoadInvitesUseCase = mock()
-                everySuspend { loadInvitesUseCase() } returns AppResult.Success(emptyList())
+                everySuspend { loadInvitesUseCase() } returns AppResult.Success([])
                 val rosterFlow =
                     MutableStateFlow(
-                        listOf(
+                        [
                             createUser(id = "admin-1").copy(role = "ADMIN"),
                             createUser(id = "member-1").copy(
                                 role = "MEMBER",
                                 permissions = UserPermissions(canEditMetadata = true, canCurateLibrary = true),
                             ),
-                        ),
+                        ],
                     )
 
                 val viewModel =

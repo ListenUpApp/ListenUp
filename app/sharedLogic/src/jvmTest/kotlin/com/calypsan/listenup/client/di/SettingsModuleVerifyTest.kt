@@ -28,13 +28,13 @@ class SettingsModuleVerifyTest :
         test("settingsModule wires up against its declared external dependencies") {
             settingsModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         SecureStorage::class,
                         AuthSession::class,
                         UserPreferencesRepository::class,
                         // SettingsRepositoryImpl's allowsFallback seam: a suspend (String, String?) -> Boolean.
                         Function3::class,
-                    ),
+                    ],
             )
         }
     })

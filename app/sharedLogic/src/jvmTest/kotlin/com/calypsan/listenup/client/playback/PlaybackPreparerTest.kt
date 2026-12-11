@@ -111,7 +111,7 @@ class PlaybackPreparerTest :
                 ),
             )
             db.audioFileDao().upsertAll(
-                listOf(
+                [
                     AudioFileEntity(
                         bookId = bookId,
                         index = 0,
@@ -132,7 +132,7 @@ class PlaybackPreparerTest :
                         duration = 2_000L,
                         size = 2_000L,
                     ),
-                ),
+                ],
             )
         }
 
@@ -234,10 +234,10 @@ class PlaybackPreparerTest :
                             ContractPreparedPlayback(
                                 bookId = bookId.value,
                                 audioFiles =
-                                    listOf(
+                                    [
                                         PreparedAudioFile(audioFile1, 0, "/api/v1/audio/x/$audioFile1?sig=a", "mp3", 1_000L, 1_000L),
                                         PreparedAudioFile(audioFile2, 1, "/api/v1/audio/x/$audioFile2?sig=b", "mp3", 2_000L, 2_000L),
-                                    ),
+                                    ],
                                 resumePosition = resumePosition,
                             ),
                         ),
@@ -710,7 +710,7 @@ class PlaybackPreparerTest :
                                 ContractPreparedPlayback(
                                     bookId = bookId.value,
                                     audioFiles =
-                                        listOf(
+                                        [
                                             PreparedAudioFile(
                                                 audioFile1,
                                                 0,
@@ -727,7 +727,7 @@ class PlaybackPreparerTest :
                                                 2_000L,
                                                 2_000L,
                                             ),
-                                        ),
+                                        ],
                                     resumePosition = null,
                                 ),
                             ),
@@ -848,10 +848,10 @@ class PlaybackPreparerTest :
                                 ContractPreparedPlayback(
                                     bookId = bookId.value,
                                     audioFiles =
-                                        listOf(
+                                        [
                                             PreparedAudioFile(audioFile1, 0, signedPath1, "mp3", 1_000L, 1_000L),
                                             PreparedAudioFile(audioFile2, 1, signedPath2, "mp3", 2_000L, 2_000L),
-                                        ),
+                                        ],
                                     resumePosition = null,
                                 ),
                             ),
@@ -904,10 +904,10 @@ class PlaybackPreparerTest :
                                 ContractPreparedPlayback(
                                     bookId = bookId.value,
                                     audioFiles =
-                                        listOf(
+                                        [
                                             PreparedAudioFile(audioFile1, 0, "/a1?exp=100", "mp3", 1_000L, 1_000L),
                                             PreparedAudioFile(audioFile2, 1, "/a2?exp=100", "mp3", 2_000L, 2_000L),
-                                        ),
+                                        ],
                                     resumePosition = null,
                                     urlsExpireAt = 100_000L,
                                 ),
@@ -1158,7 +1158,7 @@ class PlaybackPreparerTest :
                 val hour = 3_600_000L
                 // A six-hour book: two three-hour files, in Room and in the server's prepare.
                 db.audioFileDao().upsertAll(
-                    listOf(
+                    [
                         AudioFileEntity(
                             bookId = bookId,
                             index = 0,
@@ -1181,7 +1181,7 @@ class PlaybackPreparerTest :
                                 3 * hour,
                             size = 2_000L,
                         ),
-                    ),
+                    ],
                 )
                 val preparer =
                     buildPreparer(
@@ -1194,7 +1194,7 @@ class PlaybackPreparerTest :
                                             ContractPreparedPlayback(
                                                 bookId = bookId.value,
                                                 audioFiles =
-                                                    listOf(
+                                                    [
                                                         PreparedAudioFile(
                                                             audioFile1,
                                                             0,
@@ -1211,7 +1211,7 @@ class PlaybackPreparerTest :
                                                             3 * hour,
                                                             2_000L,
                                                         ),
-                                                    ),
+                                                    ],
                                                 resumePosition = serverPosition(5 * hour, laterTime),
                                             ),
                                         ),
@@ -1224,7 +1224,7 @@ class PlaybackPreparerTest :
                     )
 
                 preparer
-                    .prepare(bookId, start = PlaybackStart.Moved(listOf(PlaybackMove.Skip(-10_000))))
+                    .prepare(bookId, start = PlaybackStart.Moved([PlaybackMove.Skip(-10_000)]))
                     .getOrNull()
                     .shouldNotBeNull()
                     .resumePositionMs shouldBe 5 * hour - 10_000
@@ -1244,12 +1244,12 @@ class PlaybackPreparerTest :
                     preparer
                         .prepare(
                             bookId,
-                            start = PlaybackStart.Moved(listOf(PlaybackMove.Skip(30_000))),
+                            start = PlaybackStart.Moved([PlaybackMove.Skip(30_000)]),
                         ).getOrNull()
                         .shouldNotBeNull()
                 past.resumePositionMs shouldBe past.timeline.totalDurationMs - 1
                 preparer
-                    .prepare(bookId, start = PlaybackStart.Moved(listOf(PlaybackMove.Skip(-30_000))))
+                    .prepare(bookId, start = PlaybackStart.Moved([PlaybackMove.Skip(-30_000)]))
                     .getOrNull()
                     .shouldNotBeNull()
                     .resumePositionMs shouldBe 0L

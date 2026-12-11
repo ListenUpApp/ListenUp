@@ -281,11 +281,11 @@ class BookDetailViewModelOverlayTest :
                 val vm = watch(f.build())
                 vm.loadBook("book-1")
                 advanceUntilIdle()
-                vm.ready().allTags shouldBe emptyList()
+                vm.ready().allTags shouldBe []
 
-                f.allTags.value = listOf(TestData.tag(id = "t1", slug = "cozy"))
+                f.allTags.value = [TestData.tag(id = "t1", slug = "cozy")]
                 advanceUntilIdle()
-                vm.ready().allTags.map { it.id } shouldBe listOf("t1")
+                vm.ready().allTags.map { it.id } shouldBe ["t1"]
             }
         }
 

@@ -36,20 +36,20 @@ class ActivityRowActionsTest :
 
         test("a book row offers open, the person and add to a shelf, in that order") {
             activityRowActions(row(bookId = "b1"), canShelve = true) shouldBe
-                listOf(
+                [
                     ActivityRowAction.OpenBook("b1"),
                     ActivityRowAction.OpenProfile("maya"),
                     ActivityRowAction.AddToShelf("b1"),
-                )
+                ]
         }
 
         test("a book row leaves add to a shelf out where the screen cannot shelve one book") {
             activityRowActions(row(bookId = "b1"), canShelve = false) shouldBe
-                listOf(ActivityRowAction.OpenBook("b1"), ActivityRowAction.OpenProfile("maya"))
+                [ActivityRowAction.OpenBook("b1"), ActivityRowAction.OpenProfile("maya")]
         }
 
         test("a shelf row offers the shelf and the person, whether or not shelving is on offer") {
-            val expected = listOf(ActivityRowAction.OpenShelf("sh1"), ActivityRowAction.OpenProfile("maya"))
+            val expected = [ActivityRowAction.OpenShelf("sh1"), ActivityRowAction.OpenProfile("maya")]
             activityRowActions(row(bookId = null, shelfId = "sh1"), canShelve = true) shouldBe expected
             activityRowActions(row(bookId = null, shelfId = "sh1"), canShelve = false) shouldBe expected
         }

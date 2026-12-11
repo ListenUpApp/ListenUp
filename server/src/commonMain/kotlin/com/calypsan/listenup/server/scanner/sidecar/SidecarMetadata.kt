@@ -16,14 +16,14 @@ internal data class SidecarMetadata(
     val publisher: String? = null,
     val language: String? = null,
     /** Series entries extracted from a sidecar (e.g. Calibre `<meta name="calibre:series">`). */
-    val series: List<SeriesEntry> = emptyList(),
+    val series: List<SeriesEntry> = [],
     /** Genre/subject strings extracted from a sidecar (NFO `<genre>`, OPF `<dc:subject>`). */
-    val genres: List<String> = emptyList(),
+    val genres: List<String> = [],
     /** ISBN extracted from a sidecar identifier (OPF `<dc:identifier opf:scheme="ISBN">`). */
     val isbn: String? = null,
     /** Amazon/Audible ASIN extracted from a sidecar identifier (OPF `<dc:identifier opf:scheme="ASIN">`). */
     val asin: String? = null,
-    val contributors: List<SidecarContributor> = emptyList(),
+    val contributors: List<SidecarContributor> = [],
 )
 
 /** A contributor credited by a sidecar — name plus role (`"author"`, `"narrator"`, …). */

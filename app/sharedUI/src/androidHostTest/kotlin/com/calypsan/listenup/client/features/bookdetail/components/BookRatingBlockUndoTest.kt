@@ -39,8 +39,8 @@ class BookRatingBlockUndoTest {
         val mine = ListenerRating(bookId = "b1", userId = "me", halfStars = 8, note = "Loved it", ratedAtMs = 1L)
         val ratings =
             mock<BookRatingRepository>(MockMode.autoUnit) {
-                every { observeForBook(any()) } returns flowOf(listOf(mine))
-                every { observeExternalForBook(any()) } returns flowOf(emptyList())
+                every { observeForBook(any()) } returns flowOf([mine])
+                every { observeExternalForBook(any()) } returns flowOf([])
                 every { observeCombinedScore(any()) } returns flowOf(null)
                 every { observeExternalCheck(any()) } returns flowOf()
                 everySuspend { clear(any()) } returns AppResult.Success(Unit)

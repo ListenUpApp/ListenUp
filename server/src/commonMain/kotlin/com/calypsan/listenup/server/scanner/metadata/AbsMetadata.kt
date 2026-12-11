@@ -25,11 +25,11 @@ data class AbsMetadata(
     @SerialName("title")
     val title: String? = null,
     val subtitle: String? = null,
-    val authors: List<String> = emptyList(),
-    val narrators: List<String> = emptyList(),
-    val series: List<String> = emptyList(),
-    val genres: List<String> = emptyList(),
-    val tags: List<String> = emptyList(),
+    val authors: List<String> = [],
+    val narrators: List<String> = [],
+    val series: List<String> = [],
+    val genres: List<String> = [],
+    val tags: List<String> = [],
     /**
      * As written, any JSON shape. ABS stores `publishedYear` as a string filled verbatim from the audio
      * file's date tag (ABS `server/models/Book.js`, `server/scanner/AudioFileScanner.js`), so a full date
@@ -46,7 +46,7 @@ data class AbsMetadata(
     val language: String? = null,
     val explicit: Boolean? = null,
     val abridged: Boolean? = null,
-    val chapters: List<AbsChapter> = emptyList(),
+    val chapters: List<AbsChapter> = [],
 ) {
     /**
      * The publication year: the leading four digits of `publishedYear` when they form a plausible

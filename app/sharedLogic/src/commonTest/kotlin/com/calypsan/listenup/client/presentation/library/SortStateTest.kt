@@ -201,11 +201,11 @@ class SortStateTest :
         }
 
         test("SortState all defaults can be persisted and restored") {
-            listOf(
+            [
                 SortState.booksDefault,
                 SortState.seriesDefault,
                 SortState.contributorDefault,
-            ).forEach { original ->
+            ].forEach { original ->
                 val key = original.persistenceKey
                 val restored = SortState.fromPersistenceKey(key)
                 restored shouldBe original
@@ -214,7 +214,7 @@ class SortStateTest :
 
         test("the Books sort list is one order on every platform") {
             SortCategory.booksCategories shouldBe
-                listOf(
+                [
                     SortCategory.TITLE,
                     SortCategory.AUTHOR,
                     SortCategory.DURATION,
@@ -223,7 +223,7 @@ class SortStateTest :
                     SortCategory.RATING,
                     SortCategory.LISTENER_RATING,
                     SortCategory.SERIES,
-                )
+                ]
         }
 
         test("each list's keys, read back through fromKey, give the same list (the form iOS reads)") {

@@ -5,11 +5,11 @@ import io.kotest.matchers.shouldBe
 
 /** A 2x2 grid of 100x100 cells with no gap, laid out left-to-right then top-to-bottom. */
 private val grid =
-    listOf(
+    [
         ShelfCellBounds("a", left = 0f, top = 0f, right = 100f, bottom = 100f),
         ShelfCellBounds("b", left = 100f, top = 0f, right = 200f, bottom = 100f),
         ShelfCellBounds("c", left = 0f, top = 100f, right = 100f, bottom = 200f),
-    )
+    ]
 
 /**
  * Where a drop lands, in a grid rather than a list.
@@ -47,6 +47,6 @@ class ShelfDragGeometryTest :
         }
 
         test("an empty grid answers nothing rather than throwing") {
-            cellKeyAt(emptyList(), x = 0f, y = 0f) shouldBe null
+            cellKeyAt([], x = 0f, y = 0f) shouldBe null
         }
     })

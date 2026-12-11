@@ -85,11 +85,11 @@ class SeriesEditViewModelTest :
             val imageStagingRepository: ImageStagingRepository = mock()
             val seriesEditRepository: SeriesEditRepository =
                 mock {
-                    everySuspend { listMergeReceipts(any()) } returns AppResult.Success(emptyList())
+                    everySuspend { listMergeReceipts(any()) } returns AppResult.Success([])
                 }
             val seriesDao: SeriesDao =
                 mock {
-                    every { observeAll() } returns flowOf(emptyList())
+                    every { observeAll() } returns flowOf([])
                 }
             val errorBus: ErrorBus = ErrorBus()
             val permissions = FakePermissionsRepository(Permission.EDIT_METADATA, Permission.CURATE_LIBRARY)
@@ -167,7 +167,7 @@ class SeriesEditViewModelTest :
                 val fixture = createFixture()
                 val series = createSeries()
                 everySuspend { fixture.seriesRepository.getById("series-1") } returns series
-                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns listOf("book-1")
+                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns ["book-1"]
                 everySuspend { fixture.imageRepository.seriesCoverExists("series-1") } returns false
 
                 val viewModel = fixture.build()
@@ -186,7 +186,7 @@ class SeriesEditViewModelTest :
                 val fixture = createFixture()
                 everySuspend { fixture.seriesRepository.getById("series-1") } returns
                     createSeries().copy(coverPath = "/covers/series-1.jpg")
-                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns emptyList()
+                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns []
                 everySuspend { fixture.imageRepository.seriesCoverExists("series-1") } returns false
                 every { fixture.imageRepository.ensureSeriesCoverCached(any()) } returns Unit
 
@@ -202,7 +202,7 @@ class SeriesEditViewModelTest :
                 val fixture = createFixture()
                 everySuspend { fixture.seriesRepository.getById("series-1") } returns
                     createSeries().copy(coverPath = "/covers/series-1.jpg")
-                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns emptyList()
+                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns []
                 everySuspend { fixture.imageRepository.seriesCoverExists("series-1") } returns true
                 every { fixture.imageRepository.getSeriesCoverPath("series-1") } returns "/local/series-1.jpg"
 
@@ -217,7 +217,7 @@ class SeriesEditViewModelTest :
             runTest {
                 val fixture = createFixture()
                 everySuspend { fixture.seriesRepository.getById("series-1") } returns createSeries()
-                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns emptyList()
+                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns []
                 everySuspend { fixture.imageRepository.seriesCoverExists("series-1") } returns false
 
                 fixture.build().loadSeries("series-1")
@@ -232,11 +232,11 @@ class SeriesEditViewModelTest :
             runTest {
                 val fixture = createFixture()
                 everySuspend { fixture.seriesRepository.getById("series-1") } returns createSeries()
-                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns emptyList()
+                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns []
                 everySuspend { fixture.imageRepository.seriesCoverExists("series-1") } returns false
                 val receipt = MergeReceipt(MergeReceiptId("r1"), "Test Series (dup)", 1L, "Simon", 2)
                 everySuspend { fixture.seriesEditRepository.listMergeReceipts(SeriesId("series-1")) } returns
-                    AppResult.Success(listOf(receipt))
+                    AppResult.Success([receipt])
 
                 val viewModel = fixture.build()
                 viewModel.loadSeries("series-1")
@@ -244,7 +244,7 @@ class SeriesEditViewModelTest :
 
                 viewModel.mergeHistory.value
                     .shouldBeInstanceOf<MergeHistoryState.Ready>()
-                    .receipts shouldBe listOf(receipt)
+                    .receipts shouldBe [receipt]
             }
         }
 
@@ -252,15 +252,15 @@ class SeriesEditViewModelTest :
             runTest {
                 val fixture = createFixture()
                 everySuspend { fixture.seriesRepository.getById("series-1") } returns createSeries()
-                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns emptyList()
+                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns []
                 everySuspend { fixture.imageRepository.seriesCoverExists("series-1") } returns false
                 val receipt = MergeReceipt(MergeReceiptId("r1"), "Test Series (dup)", 1L, "Simon", 2)
-                var listed = listOf(receipt)
+                var listed = [receipt]
                 everySuspend { fixture.seriesEditRepository.listMergeReceipts(SeriesId("series-1")) } calls {
                     AppResult.Success(listed)
                 }
                 everySuspend { fixture.seriesEditRepository.undoMerge(MergeReceiptId("r1")) } calls {
-                    listed = emptyList()
+                    listed = []
                     AppResult.Success(MergeUndoResult("series-dup", booksRestored = 2, booksSkipped = 0, restoredAtTopLevel = false))
                 }
 
@@ -271,7 +271,7 @@ class SeriesEditViewModelTest :
                 advanceUntilIdle()
 
                 val ready = viewModel.mergeHistory.value.shouldBeInstanceOf<MergeHistoryState.Ready>()
-                ready.receipts shouldBe emptyList()
+                ready.receipts shouldBe []
                 ready.outcome?.booksRestored shouldBe 2
                 verifySuspend { fixture.seriesEditRepository.undoMerge(MergeReceiptId("r1")) }
             }
@@ -296,7 +296,7 @@ class SeriesEditViewModelTest :
             runTest {
                 val fixture = createFixture()
                 everySuspend { fixture.seriesRepository.getById("series-1") } returns createSeries()
-                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns emptyList()
+                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns []
                 everySuspend { fixture.imageRepository.seriesCoverExists("series-1") } returns false
                 val viewModel = fixture.build()
                 viewModel.loadSeries("series-1")
@@ -315,7 +315,7 @@ class SeriesEditViewModelTest :
             runTest {
                 val fixture = createFixture()
                 everySuspend { fixture.seriesRepository.getById("series-1") } returns createSeries()
-                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns emptyList()
+                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns []
                 everySuspend { fixture.imageRepository.seriesCoverExists("series-1") } returns false
                 val viewModel = fixture.build()
 
@@ -333,7 +333,7 @@ class SeriesEditViewModelTest :
                 val fixture = createFixture()
                 everySuspend { fixture.seriesRepository.getById("series-1") } returns createSeries(id = "series-1", name = "First")
                 everySuspend { fixture.seriesRepository.getById("series-2") } returns createSeries(id = "series-2", name = "Second")
-                everySuspend { fixture.seriesRepository.getBookIdsForSeries(any()) } returns emptyList()
+                everySuspend { fixture.seriesRepository.getBookIdsForSeries(any()) } returns []
                 everySuspend { fixture.imageRepository.seriesCoverExists(any()) } returns false
                 val viewModel = fixture.build()
                 viewModel.loadSeries("series-1")
@@ -357,7 +357,7 @@ class SeriesEditViewModelTest :
                 advanceUntilIdle()
 
                 everySuspend { fixture.seriesRepository.getById("series-1") } returns createSeries(name = "Recovered")
-                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns emptyList()
+                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns []
                 everySuspend { fixture.imageRepository.seriesCoverExists("series-1") } returns false
                 viewModel.loadSeries("series-1")
                 advanceUntilIdle()
@@ -372,7 +372,7 @@ class SeriesEditViewModelTest :
             runTest {
                 val fixture = createFixture()
                 everySuspend { fixture.seriesRepository.getById("series-1") } returns createSeries()
-                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns listOf("book-1")
+                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns ["book-1"]
                 everySuspend { fixture.imageRepository.seriesCoverExists("series-1") } returns false
 
                 val viewModel = fixture.build()
@@ -391,7 +391,7 @@ class SeriesEditViewModelTest :
             runTest {
                 val fixture = createFixture()
                 everySuspend { fixture.seriesRepository.getById("series-1") } returns createSeries()
-                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns listOf("book-1")
+                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns ["book-1"]
                 everySuspend { fixture.imageRepository.seriesCoverExists("series-1") } returns false
 
                 val viewModel = fixture.build()
@@ -411,7 +411,7 @@ class SeriesEditViewModelTest :
             runTest {
                 val fixture = createFixture()
                 everySuspend { fixture.seriesRepository.getById("series-1") } returns createSeries()
-                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns listOf("book-1")
+                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns ["book-1"]
                 everySuspend { fixture.imageRepository.seriesCoverExists("series-1") } returns false
 
                 val viewModel = fixture.build()
@@ -430,7 +430,7 @@ class SeriesEditViewModelTest :
             runTest {
                 val fixture = createFixture()
                 everySuspend { fixture.seriesRepository.getById("series-1") } returns createSeries()
-                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns listOf("book-1")
+                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns ["book-1"]
                 everySuspend { fixture.imageRepository.seriesCoverExists("series-1") } returns false
                 everySuspend { fixture.updateSeriesUseCase.invoke(any()) } returns
                     AppResult.Success(SaveOutcome.SavedImageNotUploaded(TransportError.NetworkUnavailable(), willRetry = true))
@@ -455,7 +455,7 @@ class SeriesEditViewModelTest :
             runTest {
                 val fixture = createFixture()
                 everySuspend { fixture.seriesRepository.getById("series-1") } returns createSeries()
-                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns listOf("book-1")
+                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns ["book-1"]
                 everySuspend { fixture.imageRepository.seriesCoverExists("series-1") } returns false
                 everySuspend { fixture.updateSeriesUseCase.invoke(any()) } returns AppResult.Success(SaveOutcome.Saved)
 
@@ -476,7 +476,7 @@ class SeriesEditViewModelTest :
             runTest {
                 val fixture = createFixture()
                 everySuspend { fixture.seriesRepository.getById("series-1") } returns createSeries()
-                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns listOf("book-1")
+                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns ["book-1"]
                 everySuspend { fixture.imageRepository.seriesCoverExists("series-1") } returns false
                 everySuspend { fixture.updateSeriesUseCase.invoke(any()) } returns AppResult.Success(SaveOutcome.Saved)
 
@@ -498,7 +498,7 @@ class SeriesEditViewModelTest :
             runTest {
                 val fixture = createFixture()
                 everySuspend { fixture.seriesRepository.getById("series-1") } returns createSeries()
-                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns listOf("book-1")
+                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns ["book-1"]
                 everySuspend { fixture.imageRepository.seriesCoverExists("series-1") } returns false
                 // Body-level message convention: pass a typed AppError so the
                 // user-facing message survives delegation to the ViewModel.
@@ -531,7 +531,7 @@ class SeriesEditViewModelTest :
             runTest {
                 val fixture = createFixture()
                 everySuspend { fixture.seriesRepository.getById("series-1") } returns createSeries()
-                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns listOf("book-1")
+                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns ["book-1"]
                 everySuspend { fixture.imageRepository.seriesCoverExists("series-1") } returns false
                 everySuspend { fixture.updateSeriesUseCase.invoke(any()) } returns
                     AppResult.Failure(
@@ -558,7 +558,7 @@ class SeriesEditViewModelTest :
             runTest {
                 val fixture = createFixture()
                 everySuspend { fixture.seriesRepository.getById("series-1") } returns createSeries()
-                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns listOf("book-1")
+                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns ["book-1"]
                 everySuspend { fixture.imageRepository.seriesCoverExists("series-1") } returns false
 
                 val viewModel = fixture.build()
@@ -579,7 +579,7 @@ class SeriesEditViewModelTest :
             runTest {
                 val fixture = createFixture()
                 everySuspend { fixture.seriesRepository.getById("series-1") } returns createSeries()
-                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns emptyList()
+                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns []
                 everySuspend { fixture.imageRepository.seriesCoverExists("series-1") } returns false
                 everySuspend { fixture.updateSeriesUseCase(any()) } returns
                     AppResult.Failure(
@@ -606,7 +606,7 @@ class SeriesEditViewModelTest :
             runTest {
                 val fixture = createFixture()
                 everySuspend { fixture.seriesRepository.getById("series-1") } returns createSeries()
-                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns emptyList()
+                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns []
                 everySuspend { fixture.imageRepository.seriesCoverExists("series-1") } returns false
                 everySuspend { fixture.updateSeriesUseCase(any()) } calls {
                     delay(1_000)
@@ -633,7 +633,7 @@ class SeriesEditViewModelTest :
                 val fixture = createFixture()
                 val series = createSeries(id = "series-1")
                 everySuspend { fixture.seriesRepository.getById("series-1") } returns series
-                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns emptyList()
+                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns []
                 everySuspend { fixture.imageRepository.seriesCoverExists("series-1") } returns false
                 everySuspend { fixture.imageStagingRepository.saveSeriesCoverStaging("series-1", any()) } returns AppResult.Success(Unit)
                 every { fixture.imageStagingRepository.getSeriesCoverStagingPath("series-1") } returns "/tmp/staging-series-1.jpg"
@@ -656,7 +656,7 @@ class SeriesEditViewModelTest :
                 val fixture = createFixture()
                 val series = createSeries(id = "series-1")
                 everySuspend { fixture.seriesRepository.getById("series-1") } returns series
-                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns emptyList()
+                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns []
                 everySuspend { fixture.imageRepository.seriesCoverExists("series-1") } returns false
 
                 val vm = fixture.build()
@@ -676,7 +676,7 @@ class SeriesEditViewModelTest :
                 val fixture = createFixture()
                 val series = createSeries(id = "series-1")
                 everySuspend { fixture.seriesRepository.getById("series-1") } returns series
-                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns emptyList()
+                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns []
                 everySuspend { fixture.imageRepository.seriesCoverExists("series-1") } returns false
                 everySuspend { fixture.imageStagingRepository.saveSeriesCoverStaging("series-1", any()) } returns AppResult.Success(Unit)
                 every { fixture.imageStagingRepository.getSeriesCoverStagingPath("series-1") } returns "/tmp/staging-series-1.jpg"
@@ -700,7 +700,7 @@ class SeriesEditViewModelTest :
                 val fixture = createFixture()
                 val series = createSeries(id = "series-1")
                 everySuspend { fixture.seriesRepository.getById("series-1") } returns series
-                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns emptyList()
+                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns []
                 everySuspend { fixture.imageRepository.seriesCoverExists("series-1") } returns false
                 everySuspend { fixture.imageStagingRepository.saveSeriesCoverStaging("series-1", any()) } returns AppResult.Success(Unit)
                 every { fixture.imageStagingRepository.getSeriesCoverStagingPath("series-1") } returns "/tmp/staging-series-1.jpg"
@@ -731,10 +731,10 @@ class SeriesEditViewModelTest :
                 every { fixture.seriesDao.observeAll() } returns
                     flow {
                         daoCollections++
-                        emit(listOf(createSeriesEntity(id = "other-1", name = "The Stormlight Archive")))
+                        emit([createSeriesEntity(id = "other-1", name = "The Stormlight Archive")])
                     }
                 everySuspend { fixture.seriesRepository.getById("series-1") } returns createSeries()
-                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns emptyList()
+                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns []
                 everySuspend { fixture.imageRepository.seriesCoverExists("series-1") } returns false
 
                 val viewModel = fixture.build()
@@ -743,7 +743,7 @@ class SeriesEditViewModelTest :
 
                 // When: the screen collects candidates (it always does), dialog stays closed.
                 viewModel.mergeCandidates.test {
-                    awaitItem() shouldBe emptyList()
+                    awaitItem() shouldBe []
                     advanceUntilIdle()
                     expectNoEvents()
                 }
@@ -759,15 +759,15 @@ class SeriesEditViewModelTest :
                 val fixture = createFixture()
                 every { fixture.seriesDao.observeAll() } returns
                     flowOf(
-                        listOf(
+                        [
                             createSeriesEntity(id = "series-1", name = "Self"),
                             createSeriesEntity(id = "other-2", name = "The Wheel of Time"),
                             createSeriesEntity(id = "other-1", name = "The Stormlight Archive"),
                             createSeriesEntity(id = "other-3", name = "The Deleted Saga", deletedAt = 123L),
-                        ),
+                        ],
                     )
                 everySuspend { fixture.seriesRepository.getById("series-1") } returns createSeries()
-                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns emptyList()
+                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns []
                 everySuspend { fixture.imageRepository.seriesCoverExists("series-1") } returns false
 
                 val viewModel = fixture.build()
@@ -775,23 +775,23 @@ class SeriesEditViewModelTest :
                 advanceUntilIdle()
 
                 viewModel.mergeCandidates.test {
-                    awaitItem() shouldBe emptyList()
+                    awaitItem() shouldBe []
 
                     // When: opening computes all live candidates, sorted, excluding self and deleted.
                     viewModel.onEvent(SeriesEditUiEvent.MergeDialogOpened)
                     advanceUntilIdle()
                     awaitItem().map { it.displayName } shouldBe
-                        listOf("The Stormlight Archive", "The Wheel of Time")
+                        ["The Stormlight Archive", "The Wheel of Time"]
 
                     // Query re-filters.
                     viewModel.onMergeQueryChange("wheel")
                     advanceUntilIdle()
-                    awaitItem().map { it.displayName } shouldBe listOf("The Wheel of Time")
+                    awaitItem().map { it.displayName } shouldBe ["The Wheel of Time"]
 
                     // Dismissing clears candidates and resets the query.
                     viewModel.onEvent(SeriesEditUiEvent.MergeDialogDismissed)
                     advanceUntilIdle()
-                    awaitItem() shouldBe emptyList()
+                    awaitItem() shouldBe []
                 }
                 viewModel.state.value.form.mergeQuery shouldBe ""
                 viewModel.state.value.form.mergeDialogVisible shouldBe false
@@ -803,7 +803,7 @@ class SeriesEditViewModelTest :
                 // Given: the picker is open with a query typed.
                 val fixture = createFixture()
                 everySuspend { fixture.seriesRepository.getById("series-1") } returns createSeries()
-                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns emptyList()
+                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns []
                 everySuspend { fixture.imageRepository.seriesCoverExists("series-1") } returns false
                 everySuspend { fixture.seriesEditRepository.mergeSeries(any(), any()) } returns
                     AppResult.Success(Unit)
@@ -834,7 +834,7 @@ class SeriesEditViewModelTest :
             runTest {
                 val fixture = createFixture()
                 everySuspend { fixture.seriesRepository.getById("series-1") } returns createSeries()
-                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns listOf("book-1")
+                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns ["book-1"]
                 everySuspend { fixture.imageRepository.seriesCoverExists("series-1") } returns false
                 everySuspend { fixture.seriesEditRepository.mergeSeries(any(), any()) } returns AppResult.Success(Unit)
 
@@ -868,7 +868,7 @@ class SeriesEditViewModelTest :
         ): SeriesEditViewModel {
             every { fixture.seriesRepository.observeSeriesLineage("mistborn") } returns lineage
             everySuspend { fixture.seriesRepository.getById("mistborn") } returns createSeries(id = "mistborn", name = "Mistborn")
-            everySuspend { fixture.seriesRepository.getBookIdsForSeries("mistborn") } returns emptyList()
+            everySuspend { fixture.seriesRepository.getBookIdsForSeries("mistborn") } returns []
             everySuspend { fixture.imageRepository.seriesCoverExists("mistborn") } returns false
             return fixture.build().apply { loadSeries("mistborn") }
         }
@@ -880,16 +880,16 @@ class SeriesEditViewModelTest :
                     MutableStateFlow(
                         SeriesLineage(
                             ancestors =
-                                listOf(
+                                [
                                     createSeries(id = "sanderson", name = "Sanderson"),
                                     createSeries(id = "cosmere", name = "Cosmere"),
-                                ),
+                                ],
                             children =
-                                listOf(
-                                    SeriesChild(createSeries(id = "era1", name = "Era 1"), bookIds = listOf("b1")),
-                                    SeriesChild(createSeries(id = "era2", name = "Era 2"), bookIds = emptyList()),
-                                ),
-                            subtreeBooks = emptyList(),
+                                [
+                                    SeriesChild(createSeries(id = "era1", name = "Era 1"), bookIds = ["b1"]),
+                                    SeriesChild(createSeries(id = "era2", name = "Era 2"), bookIds = []),
+                                ],
+                            subtreeBooks = [],
                         ),
                     )
                 val viewModel = loaded(fixture, lineage)
@@ -899,10 +899,10 @@ class SeriesEditViewModelTest :
                 viewModel.state.value.form.parentId shouldBe "cosmere"
                 viewModel.state.value.form.parentName shouldBe "Cosmere"
                 viewModel.state.value.form.childSeries
-                    .map { it.displayName } shouldBe listOf("Era 1", "Era 2")
+                    .map { it.displayName } shouldBe ["Era 1", "Era 2"]
                 // Each sub-series row carries the book count of its own subtree.
                 viewModel.state.value.form.childSeries
-                    .map { it.bookCount } shouldBe listOf(1, 0)
+                    .map { it.bookCount } shouldBe [1, 0]
                 viewModel.state.value.form.name shouldBe "Mistborn"
 
                 lineage.value = SeriesLineage.Flat
@@ -910,11 +910,11 @@ class SeriesEditViewModelTest :
 
                 viewModel.state.value.form.parentId shouldBe null
                 viewModel.state.value.form.parentName shouldBe null
-                viewModel.state.value.form.childSeries shouldBe emptyList()
+                viewModel.state.value.form.childSeries shouldBe []
             }
         }
 
-        fun hierarchyOf(vararg series: Series) = SeriesHierarchy(series.toList(), emptyList())
+        fun hierarchyOf(vararg series: Series) = SeriesHierarchy(series.toList(), [])
 
         fun node(
             id: String,
@@ -946,33 +946,33 @@ class SeriesEditViewModelTest :
                 advanceUntilIdle()
 
                 viewModel.parentPickerRows.test {
-                    awaitItem() shouldBe emptyList()
+                    awaitItem() shouldBe []
 
                     viewModel.onEvent(SeriesEditUiEvent.ParentPickerOpened)
                     advanceUntilIdle()
                     awaitItem().map { Triple(it.name, it.depth, it.disabledReason) } shouldBe
-                        listOf(
+                        [
                             Triple("Cosmere", 0, ParentPickerDisabledReason.CURRENT_PARENT),
                             Triple("Mistborn", 1, ParentPickerDisabledReason.THIS_SERIES),
                             Triple("Era 1", 2, ParentPickerDisabledReason.INSIDE_THIS_SERIES),
                             Triple("Era 2", 2, ParentPickerDisabledReason.INSIDE_THIS_SERIES),
                             Triple("Stormlight", 1, null),
                             Triple("Discworld", 0, null),
-                        )
+                        ]
 
                     viewModel.onEvent(SeriesEditUiEvent.ParentPickerNodeToggled("discworld"))
                     advanceUntilIdle()
                     awaitItem().map { it.name } shouldBe
-                        listOf("Cosmere", "Mistborn", "Era 1", "Era 2", "Stormlight", "Discworld", "City Watch")
+                        ["Cosmere", "Mistborn", "Era 1", "Era 2", "Stormlight", "Discworld", "City Watch"]
 
                     viewModel.onEvent(SeriesEditUiEvent.ParentQueryChanged("era"))
                     advanceUntilIdle()
                     awaitItem().map { it.name to it.pathNames } shouldBe
-                        listOf("Era 1" to listOf("Cosmere", "Mistborn"), "Era 2" to listOf("Cosmere", "Mistborn"))
+                        ["Era 1" to ["Cosmere", "Mistborn"], "Era 2" to ["Cosmere", "Mistborn"]]
 
                     viewModel.onEvent(SeriesEditUiEvent.ParentPickerDismissed)
                     advanceUntilIdle()
-                    awaitItem() shouldBe emptyList()
+                    awaitItem() shouldBe []
                 }
                 viewModel.state.value.form.parentQuery shouldBe ""
             }
@@ -1006,7 +1006,7 @@ class SeriesEditViewModelTest :
                 val viewModel =
                     loaded(
                         fixture,
-                        MutableStateFlow(SeriesLineage(listOf(createSeries(id = "cosmere", name = "Cosmere")), emptyList(), emptyList())),
+                        MutableStateFlow(SeriesLineage([createSeries(id = "cosmere", name = "Cosmere")], [], [])),
                     )
                 advanceUntilIdle()
 
@@ -1080,13 +1080,13 @@ class SeriesEditViewModelTest :
                 state.parentName shouldBe "Mistborn"
                 // Never itself or a series above it; its own sub-series are listed last, not choosable.
                 state.candidates.map { it.name to it.placement } shouldBe
-                    listOf(
+                    [
                         "City Watch" to SubSeriesPlacement.IN_OTHER_PARENT,
                         "Discworld" to SubSeriesPlacement.TOP_LEVEL,
                         "Stormlight" to SubSeriesPlacement.IN_OTHER_PARENT,
                         "Era 1" to SubSeriesPlacement.ALREADY_HERE,
                         "Era 2" to SubSeriesPlacement.ALREADY_HERE,
-                    )
+                    ]
 
                 viewModel.onAddSubSeriesEvent(AddSubSeriesEvent.Chosen("era1"))
                 viewModel.onAddSubSeriesEvent(AddSubSeriesEvent.Chosen("discworld"))
@@ -1192,7 +1192,7 @@ class SeriesEditViewModelTest :
                 advanceUntilIdle()
                 viewModel.state.value.form.hierarchyBusy shouldBe true
                 viewModel.onEvent(SeriesEditUiEvent.ParentCleared)
-                viewModel.onEvent(SeriesEditUiEvent.ChildSeriesReordered(listOf("era2", "era1")))
+                viewModel.onEvent(SeriesEditUiEvent.ChildSeriesReordered(["era2", "era1"]))
                 advanceUntilIdle()
 
                 serverAnswer.complete(AppResult.Success(Unit))
@@ -1209,23 +1209,23 @@ class SeriesEditViewModelTest :
                 val fixture = createFixture()
                 everySuspend { fixture.seriesEditRepository.setParent(SeriesId("mistborn"), null) } returns AppResult.Success(Unit)
                 everySuspend {
-                    fixture.seriesEditRepository.reorderChildren(SeriesId("mistborn"), listOf(SeriesId("era2"), SeriesId("era1")))
+                    fixture.seriesEditRepository.reorderChildren(SeriesId("mistborn"), [SeriesId("era2"), SeriesId("era1")])
                 } returns AppResult.Success(Unit)
                 val viewModel =
                     loaded(
                         fixture,
-                        MutableStateFlow(SeriesLineage(listOf(createSeries(id = "cosmere", name = "Cosmere")), emptyList(), emptyList())),
+                        MutableStateFlow(SeriesLineage([createSeries(id = "cosmere", name = "Cosmere")], [], [])),
                     )
                 advanceUntilIdle()
 
                 viewModel.onEvent(SeriesEditUiEvent.ParentCleared)
                 advanceUntilIdle()
-                viewModel.onEvent(SeriesEditUiEvent.ChildSeriesReordered(listOf("era2", "era1")))
+                viewModel.onEvent(SeriesEditUiEvent.ChildSeriesReordered(["era2", "era1"]))
                 advanceUntilIdle()
 
                 verifySuspend { fixture.seriesEditRepository.setParent(SeriesId("mistborn"), null) }
                 verifySuspend {
-                    fixture.seriesEditRepository.reorderChildren(SeriesId("mistborn"), listOf(SeriesId("era2"), SeriesId("era1")))
+                    fixture.seriesEditRepository.reorderChildren(SeriesId("mistborn"), [SeriesId("era2"), SeriesId("era1")])
                 }
                 viewModel.state.value.form.hierarchyBusy shouldBe false
             }
@@ -1236,7 +1236,7 @@ class SeriesEditViewModelTest :
                 val fixture = createFixture()
                 fixture.permissions.granted.value = setOf(Permission.EDIT_METADATA)
                 everySuspend { fixture.seriesRepository.getById("series-1") } returns createSeries()
-                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns listOf("book-1")
+                everySuspend { fixture.seriesRepository.getBookIdsForSeries("series-1") } returns ["book-1"]
                 everySuspend { fixture.imageRepository.seriesCoverExists("series-1") } returns false
                 everySuspend { fixture.seriesEditRepository.mergeSeries(any(), any()) } returns AppResult.Success(Unit)
                 val viewModel = fixture.build()
@@ -1247,7 +1247,7 @@ class SeriesEditViewModelTest :
                 verifySuspend(VerifyMode.not) { fixture.seriesEditRepository.listMergeReceipts(any()) }
                 viewModel.mergeHistory.value
                     .shouldBeInstanceOf<MergeHistoryState.Ready>()
-                    .receipts shouldBe emptyList()
+                    .receipts shouldBe []
                 viewModel.onEvent(SeriesEditUiEvent.MergeInto(SeriesId("other")))
                 advanceUntilIdle()
                 verifySuspend(VerifyMode.not) { fixture.seriesEditRepository.mergeSeries(any(), any()) }

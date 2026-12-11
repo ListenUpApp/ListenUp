@@ -114,7 +114,7 @@ private fun testIsSubtitleRedundant(
 
     // Remove common book number patterns
     val bookNumberPatterns =
-        listOf(
+        [
             // "Book 1", "Book One", "Book I"
             Regex(
                 """book\s*[#]?\s*(\d+|one|two|three|four|five|six|seven|eight|nine|ten|i{1,3}|iv|v|vi{0,3}|ix|x)""",
@@ -128,7 +128,7 @@ private fun testIsSubtitleRedundant(
             Regex("""vol(ume|\.?)?\s*[#]?\s*\d+""", RegexOption.IGNORE_CASE),
             // Just a number (if sequence matches)
             seriesSequence?.let { Regex("""\b${Regex.escape(it)}\b""") },
-        ).filterNotNull()
+        ].filterNotNull()
 
     for (pattern in bookNumberPatterns) {
         remaining = remaining.replace(pattern, "")

@@ -135,7 +135,7 @@ class LoadedBookRepositoryImplTest :
             runTest {
                 val rig = Rig(stored = "finished")
                 rig.positions.setPosition(positionFor("finished", positionMs = 5_400_000, isFinished = true))
-                rig.home.continueListeningBooks = listOf(testContinueListeningBook(bookId = "next"))
+                rig.home.continueListeningBooks = [testContinueListeningBook(bookId = "next")]
                 rig.repository.loadedBookId() shouldBe BookId("next")
                 rig.store.stored shouldBe "next"
             }
@@ -154,7 +154,7 @@ class LoadedBookRepositoryImplTest :
             runTest {
                 val rig = Rig(stored = "mine")
                 rig.positions.setPosition(positionFor("mine", positionMs = 60_000))
-                rig.home.continueListeningBooks = listOf(testContinueListeningBook(bookId = "elsewhere"))
+                rig.home.continueListeningBooks = [testContinueListeningBook(bookId = "elsewhere")]
                 rig.repository.loadedBookId() shouldBe BookId("mine")
                 rig.store.stored shouldBe "mine"
             }
@@ -180,7 +180,7 @@ class LoadedBookRepositoryImplTest :
         test("the first read after the upgrade seeds the first Continue Listening book and records that it did") {
             runTest {
                 val rig = Rig(migrated = false)
-                rig.home.continueListeningBooks = listOf(testContinueListeningBook(bookId = "b1"))
+                rig.home.continueListeningBooks = [testContinueListeningBook(bookId = "b1")]
                 rig.repository.loadedBookId() shouldBe BookId("b1")
                 rig.store.stored shouldBe "b1"
                 rig.store.migrated shouldBe true
@@ -190,7 +190,7 @@ class LoadedBookRepositoryImplTest :
         test("once seeded, a book the listener closed stays closed: Continue Listening's first book is not brought back") {
             runTest {
                 val rig = Rig(stored = null, migrated = true)
-                rig.home.continueListeningBooks = listOf(testContinueListeningBook(bookId = "b1"))
+                rig.home.continueListeningBooks = [testContinueListeningBook(bookId = "b1")]
                 rig.repository.loadedBookId() shouldBe null
                 rig.store.stored shouldBe null
             }
@@ -208,7 +208,7 @@ class LoadedBookRepositoryImplTest :
         test("a key already written is kept over Continue Listening's first book, and the seed is recorded") {
             runTest {
                 val rig = Rig(stored = "b2", migrated = false)
-                rig.home.continueListeningBooks = listOf(testContinueListeningBook(bookId = "b1"))
+                rig.home.continueListeningBooks = [testContinueListeningBook(bookId = "b1")]
                 rig.repository.loadedBookId() shouldBe BookId("b2")
                 rig.store.migrated shouldBe true
             }

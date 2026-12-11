@@ -24,20 +24,20 @@ class DifferTest :
             runTest {
                 val a = book("Author/Title-A", inode = 1)
                 val b = book("Author/Title-B", inode = 2)
-                val events = differ.diff(listOf(a, b).asFlow(), previous = emptyList()).toList()
+                val events = differ.diff([a, b].asFlow(), previous = []).toList()
 
                 events.size shouldBe 2
                 events.all { it is ChangeEventDto.Added } shouldBe true
                 events.map { (it as ChangeEventDto.Added).book.candidate.rootRelPath } shouldContainExactly
-                    listOf("Author/Title-A", "Author/Title-B")
+                    ["Author/Title-A", "Author/Title-B"]
             }
         }
 
         test("identical scans emit no events") {
             runTest {
                 val a = book("Author/Title", inode = 1)
-                val events = differ.diff(listOf(a).asFlow(), previous = listOf(a)).toList()
-                events shouldBe emptyList()
+                val events = differ.diff([a].asFlow(), previous = [a]).toList()
+                events shouldBe []
             }
         }
 
@@ -45,7 +45,7 @@ class DifferTest :
             runTest {
                 val a = book("Author/Title-A", inode = 1)
                 val b = book("Author/Title-B", inode = 2)
-                val events = differ.diff(listOf(a).asFlow(), previous = listOf(a, b)).toList()
+                val events = differ.diff([a].asFlow(), previous = [a, b]).toList()
 
                 events.size shouldBe 1
                 events.single().shouldBeInstanceOf<ChangeEventDto.Removed>()
@@ -59,9 +59,9 @@ class DifferTest :
                 val vanished =
                     analyzedBook(
                         "Author/Gone",
-                        files = listOf(image("Author/Gone/cover.jpg", inode = 9)),
+                        files = [image("Author/Gone/cover.jpg", inode = 9)],
                     ).copy(folderRootPath = "/srv/audio/folder-b")
-                val events = differ.diff(emptyList<AnalyzedBook>().asFlow(), previous = listOf(vanished)).toList()
+                val events = differ.diff(emptyList<AnalyzedBook>().asFlow(), previous = [vanished]).toList()
 
                 val removed = events.single().shouldBeInstanceOf<ChangeEventDto.Removed>()
                 removed.rootRelPath shouldBe "Author/Gone"
@@ -81,8 +81,8 @@ class DifferTest :
                 val events =
                     differ
                         .diff(
-                            listOf(inFolderA).asFlow(),
-                            previous = listOf(inFolderA, inFolderB),
+                            [inFolderA].asFlow(),
+                            previous = [inFolderA, inFolderB],
                         ).toList()
 
                 // Folder B's removal must NOT be masked by folder A's same-relpath book, and folder A's
@@ -97,7 +97,7 @@ class DifferTest :
             runTest {
                 val before = book("Author/Title", inode = 1, trackCount = 3)
                 val after = book("Author/Title", inode = 1, trackCount = 4)
-                val events = differ.diff(listOf(after).asFlow(), previous = listOf(before)).toList()
+                val events = differ.diff([after].asFlow(), previous = [before]).toList()
 
                 events.size shouldBe 1
                 val mod = events.single().shouldBeInstanceOf<ChangeEventDto.Modified>()
@@ -111,7 +111,7 @@ class DifferTest :
             runTest {
                 val before = book("Author/Old Title", inode = 42)
                 val after = book("Author/New Title", inode = 42)
-                val events = differ.diff(listOf(after).asFlow(), previous = listOf(before)).toList()
+                val events = differ.diff([after].asFlow(), previous = [before]).toList()
 
                 events.size shouldBe 1
                 val moved = events.single().shouldBeInstanceOf<ChangeEventDto.Moved>()
@@ -125,11 +125,11 @@ class DifferTest :
             runTest {
                 val before = book("Author/Old Title", inode = null)
                 val after = book("Author/New Title", inode = null)
-                val events = differ.diff(listOf(after).asFlow(), previous = listOf(before)).toList()
+                val events = differ.diff([after].asFlow(), previous = [before]).toList()
 
                 events.size shouldBe 2
                 events.map { it::class.simpleName } shouldContainExactlyInAnyOrder
-                    listOf("Added", "Removed")
+                    ["Added", "Removed"]
             }
         }
 
@@ -144,12 +144,12 @@ class DifferTest :
                 val events =
                     differ
                         .diff(
-                            current = listOf(unchanged, modifiedAfter, added).asFlow(),
-                            previous = listOf(unchanged, modifiedBefore, removed),
+                            current = [unchanged, modifiedAfter, added].asFlow(),
+                            previous = [unchanged, modifiedBefore, removed],
                         ).toList()
 
                 events.map { it::class.simpleName } shouldContainExactlyInAnyOrder
-                    listOf("Modified", "Added", "Removed")
+                    ["Modified", "Added", "Removed"]
             }
         }
 
@@ -159,7 +159,7 @@ class DifferTest :
                 // updated content), not Removed+Added.
                 val before = book("Author/Old Title", inode = 7, trackCount = 2)
                 val after = book("Author/New Title", inode = 7, trackCount = 3)
-                val events = differ.diff(listOf(after).asFlow(), previous = listOf(before)).toList()
+                val events = differ.diff([after].asFlow(), previous = [before]).toList()
 
                 val moved = events.single().shouldBeInstanceOf<ChangeEventDto.Moved>()
                 moved.from shouldBe "Author/Old Title"
@@ -171,13 +171,13 @@ class DifferTest :
         test("books with no audio files cannot be moved by inode") {
             runTest {
                 // Only image files; no audio inode index entry.
-                val before = analyzedBook("Author/A", files = listOf(image("Author/A/cover.jpg", inode = 1)))
-                val after = analyzedBook("Author/B", files = listOf(image("Author/B/cover.jpg", inode = 1)))
-                val events = differ.diff(listOf(after).asFlow(), previous = listOf(before)).toList()
+                val before = analyzedBook("Author/A", files = [image("Author/A/cover.jpg", inode = 1)])
+                val after = analyzedBook("Author/B", files = [image("Author/B/cover.jpg", inode = 1)])
+                val events = differ.diff([after].asFlow(), previous = [before]).toList()
 
                 // Image inodes don't participate in move detection — degrades to Add+Remove.
                 events.map { it::class.simpleName } shouldContainExactlyInAnyOrder
-                    listOf("Added", "Removed")
+                    ["Added", "Removed"]
             }
         }
     })
@@ -230,5 +230,5 @@ private fun analyzedBook(
                 files = files,
             ),
         title = rootRelPath.substringAfterLast('/'),
-        tracks = emptyList(),
+        tracks = [],
     )

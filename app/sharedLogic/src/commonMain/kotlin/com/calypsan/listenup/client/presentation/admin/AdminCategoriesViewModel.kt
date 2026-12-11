@@ -413,9 +413,9 @@ sealed interface AdminCategoriesUiState {
     /** Genres have loaded; carries the tree, expand/collapse state, save overlay, and a transient `error`. */
     data class Ready(
         val isSaving: Boolean = false,
-        val genres: List<Genre> = emptyList(),
-        val tree: List<GenreTreeNode> = emptyList(),
-        val expandedIds: Set<String> = emptySet(),
+        val genres: List<Genre> = [],
+        val tree: List<GenreTreeNode> = [],
+        val expandedIds: Set<String> = [],
         val totalBookCount: Int = 0,
         val error: AppError? = null,
         /** May add, rename and move genres (Edit metadata). */

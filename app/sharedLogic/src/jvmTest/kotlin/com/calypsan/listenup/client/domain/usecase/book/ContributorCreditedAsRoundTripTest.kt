@@ -54,21 +54,21 @@ class ContributorCreditedAsRoundTripTest :
                         id = "c1",
                         name = "Richard Bachman",
                         creditedAs = "Richard Bachman",
-                        roles = listOf("Author"),
+                        roles = ["Author"],
                     )
-                val book = TestData.bookDetail(id = "book-1", allContributors = listOf(aliasedAuthor))
+                val book = TestData.bookDetail(id = "book-1", allContributors = [aliasedAuthor])
 
                 val bookRepository: BookRepository = mock()
                 val genreRepository: GenreRepository = mock()
                 val tagRepository: TagRepository = mock()
                 val moodRepository: MoodRepository = mock()
                 everySuspend { bookRepository.getBookDetail("book-1") } returns book
-                everySuspend { genreRepository.getAll() } returns emptyList()
-                everySuspend { genreRepository.getGenresForBook(any()) } returns emptyList()
-                every { tagRepository.observeAllTags() } returns flowOf(emptyList())
-                every { tagRepository.observeTagsForBook(any()) } returns flowOf(emptyList())
-                every { moodRepository.observeAllMoods() } returns flowOf(emptyList())
-                every { moodRepository.observeMoodsForBook(any()) } returns flowOf(emptyList())
+                everySuspend { genreRepository.getAll() } returns []
+                everySuspend { genreRepository.getGenresForBook(any()) } returns []
+                every { tagRepository.observeAllTags() } returns flowOf([])
+                every { tagRepository.observeTagsForBook(any()) } returns flowOf([])
+                every { moodRepository.observeAllMoods() } returns flowOf([])
+                every { moodRepository.observeMoodsForBook(any()) } returns flowOf([])
 
                 val loadUseCase =
                     LoadBookForEditUseCase(

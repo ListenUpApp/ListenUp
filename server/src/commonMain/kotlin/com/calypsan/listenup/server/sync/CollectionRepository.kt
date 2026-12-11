@@ -106,7 +106,7 @@ class CollectionRepository(
             ?.toSyncPayload()
 
     override fun readPayloads(idStrs: List<String>): List<CollectionSyncPayload> {
-        if (idStrs.isEmpty()) return emptyList()
+        if (idStrs.isEmpty()) return []
         // SQLite's variable limit (SQLITE_MAX_VARIABLE_NUMBER, 999 by default) caps an
         // `IN (?, ?, …)` list, so batch in chunks of 900 and preserve the requested order.
         val byId =

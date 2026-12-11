@@ -15,11 +15,11 @@ private fun HTMLElement.optionLabels(): List<String> {
 }
 
 private val THEMES =
-    listOf(
+    [
         SelectOption("SYSTEM", "Match my system"),
         SelectOption("LIGHT", "Light"),
         SelectOption("DARK", "Dark"),
-    )
+    ]
 
 class SelectFieldTest :
     FunSpec({
@@ -39,7 +39,7 @@ class SelectFieldTest :
 
             // No fourth "—" option: a theme is always one of three, and offering unset invites a
             // reader to pick a state the screen cannot be in.
-            host.optionLabels() shouldContainExactly listOf("Match my system", "Light", "Dark")
+            host.optionLabels() shouldContainExactly ["Match my system", "Light", "Dark"]
         }
 
         test("a picker names the unset case when the caller says unset is real") {
@@ -48,13 +48,13 @@ class SelectFieldTest :
                     SelectField(
                         label = "Language",
                         value = null,
-                        options = listOf(SelectOption("en", "English")),
+                        options = [SelectOption("en", "English")],
                         onSelect = {},
                         emptyLabel = "Not recorded",
                     )
                 }
 
-            host.optionLabels() shouldContainExactly listOf("Not recorded", "English")
+            host.optionLabels() shouldContainExactly ["Not recorded", "English"]
         }
 
         test("an unset value still shows a placeholder rather than posing as the first choice") {
@@ -62,7 +62,7 @@ class SelectFieldTest :
             // as though it were stored would be the select lying about what it holds.
             val host = mount { SelectField(label = "Theme", value = null, options = THEMES, onSelect = {}) }
 
-            host.optionLabels() shouldContainExactly listOf("—", "Match my system", "Light", "Dark")
+            host.optionLabels() shouldContainExactly ["—", "Match my system", "Light", "Dark"]
             (host.querySelector("select") as HTMLSelectElement).value shouldBe ""
         }
     })

@@ -145,7 +145,7 @@ private class RaceRig(
         withClue(moment) {
             val live = sql.booksQueries.selectLiveIdsAndPathsForLibrary(LIBRARY_ID).executeAsList()
             withClue("live books: ${live.map { it.id to it.root_rel_path }}") {
-                live.map { it.id } shouldBe listOf(originalId)
+                live.map { it.id } shouldBe [originalId]
                 live.single().root_rel_path shouldBe movedTo
             }
             sql.playbackPositionsQueries
@@ -202,9 +202,9 @@ private fun raceFixture(block: suspend (RaceRig) -> Unit) {
 
 private fun scannerFor(fixture: AudioLibraryFixture): Scanner =
     Scanner(
-        library = testLibrary(id = LIBRARY_ID, folders = listOf(fixture.root.toString())),
+        library = testLibrary(id = LIBRARY_ID, folders = [fixture.root.toString()]),
         metadataReader = AbsMetadataReader(contractJson),
-        embeddedMetadataParser = EmbeddedMetadataParser(detector = AudioFormatDetector(), parsers = emptyList()),
+        embeddedMetadataParser = EmbeddedMetadataParser(detector = AudioFormatDetector(), parsers = []),
         eventBus = MutableSharedFlow(replay = 64, extraBufferCapacity = 64),
         scanResultBus = MutableSharedFlow(replay = 1),
     )

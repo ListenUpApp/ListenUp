@@ -9,7 +9,7 @@ class PageContractTest :
     FunSpec({
 
         test("Page round-trips with items and cursor") {
-            val original = Page(items = listOf("a", "b", "c"), nextCursor = 42L, hasMore = true)
+            val original = Page(items = ["a", "b", "c"], nextCursor = 42L, hasMore = true)
             val json = contractJson.encodeToString(Page.serializer(String.serializer()), original)
             val decoded = contractJson.decodeFromString(Page.serializer(String.serializer()), json)
             decoded shouldBe original

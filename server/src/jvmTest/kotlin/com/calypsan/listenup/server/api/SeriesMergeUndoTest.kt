@@ -71,7 +71,7 @@ class SeriesMergeUndoTest :
                     receipt.book_count shouldBe 2L
                     val rows = sql.seriesMergeReceiptsQueries.selectRestorableBooks(receipt.id, t.value).executeAsList()
                     rows.map { Triple(it.book_id, it.sequence, it.was_in_target) } shouldBe
-                        listOf(Triple("b1", 1.0, 0L), Triple("b2", 2.5, 1L))
+                        [Triple("b1", 1.0, 0L), Triple("b2", 2.5, 1L)]
                 }
             }
         }
@@ -117,9 +117,9 @@ class SeriesMergeUndoTest :
                             .shouldBeInstanceOf<AppResult.Success<List<MergeReceipt>>>()
                             .data
 
-                    listed.map { it.sourceName } shouldBe listOf("Series B", "Series A")
-                    listed.map { it.bookCount } shouldBe listOf(0, 1)
-                    listed.map { it.mergedByName } shouldBe listOf(ROOT_USER, ROOT_USER)
+                    listed.map { it.sourceName } shouldBe ["Series B", "Series A"]
+                    listed.map { it.bookCount } shouldBe [0, 1]
+                    listed.map { it.mergedByName } shouldBe [ROOT_USER, ROOT_USER]
                 }
             }
         }
@@ -145,8 +145,8 @@ class SeriesMergeUndoTest :
                         .shouldNotBeNull()
                         .deletedAt
                         .shouldBeNull()
-                    f.membershipsOf("b1") shouldBe listOf(s.value to 1.0)
-                    f.membershipsOf("b2") shouldBe listOf(s.value to 2.0, t.value to 9.0)
+                    f.membershipsOf("b1") shouldBe [s.value to 1.0]
+                    f.membershipsOf("b2") shouldBe [s.value to 2.0, t.value to 9.0]
                     f.service
                         .listMergeReceipts(t)
                         .shouldBeInstanceOf<AppResult.Success<List<MergeReceipt>>>()
@@ -173,7 +173,7 @@ class SeriesMergeUndoTest :
                         undo.booksRestored shouldBe 1
                         undo.booksSkipped shouldBe 1
                     }
-                    f.membershipsOf("b1") shouldBe listOf(s.value to 1.0)
+                    f.membershipsOf("b1") shouldBe [s.value to 1.0]
                     f.membershipsOf("b2").shouldBeEmpty()
                 }
             }
@@ -194,7 +194,7 @@ class SeriesMergeUndoTest :
                     val result = f.service.undoSeriesMerge(f.onlyReceiptInto(t))
 
                     result.shouldBeInstanceOf<AppResult.Success<MergeUndoResult>>().data.booksSkipped shouldBe 1
-                    f.membershipsOf("b2") shouldBe listOf(t.value to 2.0)
+                    f.membershipsOf("b2") shouldBe [t.value to 2.0]
                 }
             }
         }
@@ -211,7 +211,7 @@ class SeriesMergeUndoTest :
 
                     f.service.undoSeriesMerge(f.onlyReceiptInto(t)).shouldBeInstanceOf<AppResult.Success<MergeUndoResult>>()
 
-                    f.membershipsOf("b1") shouldBe listOf(s.value to 1.0)
+                    f.membershipsOf("b1") shouldBe [s.value to 1.0]
                 }
             }
         }
@@ -232,7 +232,7 @@ class SeriesMergeUndoTest :
 
                     f.service.undoSeriesMerge(f.onlyReceiptInto(t)).shouldBeInstanceOf<AppResult.Success<MergeUndoResult>>()
 
-                    f.membershipsOf("b1") shouldBe listOf(s.value to 5.0)
+                    f.membershipsOf("b1") shouldBe [s.value to 5.0]
                 }
             }
         }
@@ -249,7 +249,7 @@ class SeriesMergeUndoTest :
 
                     f.service.undoSeriesMerge(f.onlyReceiptInto(t)).shouldBeInstanceOf<AppResult.Success<MergeUndoResult>>()
 
-                    f.membershipsOf("b1") shouldBe listOf(x.value to 1.0, s.value to 2.0)
+                    f.membershipsOf("b1") shouldBe [x.value to 1.0, s.value to 2.0]
                 }
             }
         }
@@ -299,7 +299,7 @@ class SeriesMergeUndoTest :
                         .undoSeriesMerge(f.onlyReceiptInto(targetId))
                         .shouldBeInstanceOf<AppResult.Success<MergeUndoResult>>()
 
-                    f.membershipsOf("b1") shouldBe listOf(sourceId.value to 1.0, targetId.value to 9.0)
+                    f.membershipsOf("b1") shouldBe [sourceId.value to 1.0, targetId.value to 9.0]
                 }
             }
         }
@@ -343,7 +343,7 @@ class SeriesMergeUndoTest :
                     val result = f.service.undoSeriesMerge(f.onlyReceiptInto(t))
 
                     result.shouldBeInstanceOf<AppResult.Success<MergeUndoResult>>()
-                    f.membershipsOf("b1") shouldBe listOf(s.value to 1.0)
+                    f.membershipsOf("b1") shouldBe [s.value to 1.0]
                 }
             }
         }
@@ -396,7 +396,7 @@ class SeriesMergeUndoTest :
 
                     f.service.undoSeriesMerge(f.onlyReceiptInto(u)).shouldBeInstanceOf<AppResult.Success<MergeUndoResult>>()
                     f.service.undoSeriesMerge(first).shouldBeInstanceOf<AppResult.Success<MergeUndoResult>>()
-                    f.membershipsOf("b1") shouldBe listOf(s.value to 1.0)
+                    f.membershipsOf("b1") shouldBe [s.value to 1.0]
                 }
             }
         }
@@ -432,7 +432,7 @@ class SeriesMergeUndoTest :
 
                     second shouldNotBe first
                     f.service.undoSeriesMerge(second).shouldBeInstanceOf<AppResult.Success<MergeUndoResult>>()
-                    f.membershipsOf("b1") shouldBe listOf(s.value to 1.0)
+                    f.membershipsOf("b1") shouldBe [s.value to 1.0]
                 }
             }
         }
@@ -487,7 +487,7 @@ private class SeriesUndoFixture(
     /** `(seriesId, sequence)` for every membership [bookId] holds, in stored order. */
     fun membershipsOf(bookId: String): List<Pair<String, Double?>> =
         sql.bookSeriesMembershipsQueries
-            .selectByBookIds(listOf(bookId))
+            .selectByBookIds([bookId])
             .executeAsList()
             .map { it.series_id to it.sequence }
 

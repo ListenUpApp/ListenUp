@@ -66,7 +66,7 @@ class PageTitleAndFocusTest :
                 awaitFrame()
                 document.title shouldBe "Search · ListenUp"
 
-                router.navigate(Route(emptyList()))
+                router.navigate(Route([]))
                 awaitFrame()
                 document.title shouldBe "ListenUp"
             } finally {
@@ -116,7 +116,7 @@ class PageTitleAndFocusTest :
             val [_, router, composition] = mountAt("/")
 
             try {
-                router.navigate(Route(listOf("settings")))
+                router.navigate(Route(["settings"]))
                 repeat(SETTLE_FRAMES) { awaitFrame() }
 
                 document.activeElement?.matches(".shell-main h1") shouldBe false

@@ -73,7 +73,7 @@ private class ExecutorRig(
             id = id,
             bookId = HC_BOOK,
             title = "Book",
-            authors = emptyList(),
+            authors = [],
             audioSeconds = audioSeconds,
             pages = pages,
         ),
@@ -171,7 +171,7 @@ class HardcoverPushExecutorTest :
                 hardcover.seedShelf(HC_BOOK, HardcoverStatus.READ, "2017-01-02" to "2017-02-03")
                 outbox.enqueueStart(USER, BOOK, T0, T0, isReread = false)
                 runHead() shouldBe PushOutcome.Done
-                shelf()!!.reads.map { it.startedAt } shouldBe listOf("2017-01-02", "2026-05-22")
+                shelf()!!.reads.map { it.startedAt } shouldBe ["2017-01-02", "2026-05-22"]
                 shelf()!!.statusId shouldBe HardcoverStatus.READING
             }
         }
@@ -186,7 +186,7 @@ class HardcoverPushExecutorTest :
                 outbox.enqueueStart(USER, BOOK, rereadAt, rereadAt, isReread = true)
                 runHead() shouldBe PushOutcome.Done
 
-                shelf()!!.reads.map { it.finishedAt } shouldBe listOf("2026-05-23", null)
+                shelf()!!.reads.map { it.finishedAt } shouldBe ["2026-05-23", null]
                 shelf()!!.statusId shouldBe HardcoverStatus.READING
                 link().openReadListenThrough shouldBe rereadAt
             }
@@ -566,7 +566,7 @@ class HardcoverPushExecutorTest :
                 outbox.enqueueFinish(USER, BOOK, T0, finishedAt = T0 + DAY)
                 runHead() shouldBe PushOutcome.Done
 
-                shelf()!!.reads.map { it.finishedAt } shouldBe listOf("2017-02-03", "2026-05-23")
+                shelf()!!.reads.map { it.finishedAt } shouldBe ["2017-02-03", "2026-05-23"]
                 hardcover.operations.count { it == "update_user_book" } shouldBe 0
             }
         }

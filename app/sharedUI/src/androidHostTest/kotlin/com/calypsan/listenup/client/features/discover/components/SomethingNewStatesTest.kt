@@ -108,7 +108,7 @@ class SomethingNewStatesTest {
 
     @Test
     fun `an empty library is said plainly, never 'you started everything'`() {
-        show(DiscoverBooksUiState.Ready(emptyList()))
+        show(DiscoverBooksUiState.Ready([]))
         composeRule.onNodeWithText("Nothing new just yet.").assertIsDisplayed()
         composeRule.onNodeWithText("You've started every book here.").assertDoesNotExist()
     }
@@ -131,7 +131,7 @@ class SomethingNewStatesTest {
 
     @Test
     fun `recently added with nothing new says so`() {
-        showRecent(RecentlyAddedUiState.Ready(emptyList()))
+        showRecent(RecentlyAddedUiState.Ready([]))
         composeRule.onNode(hasText("Recently added") and isHeading()).assertIsDisplayed()
         composeRule.onNodeWithText("No books added recently.").assertIsDisplayed()
     }

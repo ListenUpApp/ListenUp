@@ -19,45 +19,45 @@ class KonsistScopeTest :
 
         test("discovers modules at the repo root and one level inside a grouping directory") {
             val root = Files.createTempDirectory("konsist-scope").toFile()
-            listOf(
+            [
                 "contract/src",
                 "server/src",
                 "app/sharedLogic/src",
                 "app/sharedUI/src",
                 "tools/rpc-guard-ksp/src",
-            ).forEach { File(root, it).mkdirs() }
+            ].forEach { File(root, it).mkdirs() }
 
             discoverModuleSrcDirs(root) shouldBe
-                listOf(
+                [
                     "app/sharedLogic/src",
                     "app/sharedUI/src",
                     "contract/src",
                     "server/src",
                     "tools/rpc-guard-ksp/src",
-                )
+                ]
         }
 
         test("skips hidden directories so worktree copies are never parsed") {
             val root = Files.createTempDirectory("konsist-scope-hidden").toFile()
-            listOf(
+            [
                 "contract/src",
                 ".worktrees/feature-branch/contract/src",
                 ".claude/worktrees/agent-abc/contract/src",
-            ).forEach { File(root, it).mkdirs() }
+            ].forEach { File(root, it).mkdirs() }
 
-            discoverModuleSrcDirs(root) shouldBe listOf("contract/src")
+            discoverModuleSrcDirs(root) shouldBe ["contract/src"]
         }
 
         test("skips build output directories at both levels") {
             val root = Files.createTempDirectory("konsist-scope-build").toFile()
-            listOf(
+            [
                 "contract/src",
                 "build/generated/thing/src",
                 "app/build/generated/thing/src",
                 "app/sharedLogic/src",
-            ).forEach { File(root, it).mkdirs() }
+            ].forEach { File(root, it).mkdirs() }
 
-            discoverModuleSrcDirs(root) shouldBe listOf("app/sharedLogic/src", "contract/src")
+            discoverModuleSrcDirs(root) shouldBe ["app/sharedLogic/src", "contract/src"]
         }
 
         test("discovery of the real repo matches the canonical module list exactly") {

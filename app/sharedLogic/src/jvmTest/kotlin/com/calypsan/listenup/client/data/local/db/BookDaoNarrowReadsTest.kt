@@ -77,16 +77,16 @@ class BookDaoNarrowReadsTest :
                     narrowSeedBook(bookDao, "b2")
                     narrowSeedBook(bookDao, "b3")
                     // Inserted against alphabetical order, so an index-order read and a rowid-order read disagree.
-                    listOf("s-zeta", "s-mid", "s-alpha").forEach { narrowSeedSeries(seriesDao, it) }
-                    listOf("s-zeta", "s-alpha", "s-mid").forEach { narrowLink(bookSeriesDao, "b1", it) }
-                    listOf("s-mid", "s-zeta").forEach { narrowLink(bookSeriesDao, "b2", it) }
+                    ["s-zeta", "s-mid", "s-alpha"].forEach { narrowSeedSeries(seriesDao, it) }
+                    ["s-zeta", "s-alpha", "s-mid"].forEach { narrowLink(bookSeriesDao, "b1", it) }
+                    ["s-mid", "s-zeta"].forEach { narrowLink(bookSeriesDao, "b2", it) }
 
-                    for (id in listOf("b1", "b2", "b3", "absent")) {
+                    for (id in ["b1", "b2", "b3", "absent"]) {
                         val full =
                             bookDao
                                 .observeByIdWithContributors(BookId(id))
                                 .first()
-                                ?.toDetail(stubImageStorage(), emptyList(), emptyList(), emptyList())
+                                ?.toDetail(stubImageStorage(), [], [], [])
                                 ?.series
                                 ?.firstOrNull()
                                 ?.seriesId

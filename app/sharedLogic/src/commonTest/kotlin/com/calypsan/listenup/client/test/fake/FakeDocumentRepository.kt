@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.onStart
  * document is cached. [beforeObserve] runs as each book's documents start flowing, so a test can hold a book back.
  */
 internal class FakeDocumentRepository(
-    val documents: MutableStateFlow<List<BookDocument>> = MutableStateFlow(emptyList()),
+    val documents: MutableStateFlow<List<BookDocument>> = MutableStateFlow([]),
     var ensureLocalResult: AppResult<String> = AppResult.Success("/cache/doc.pdf"),
     var beforeObserve: suspend (BookId) -> Unit = {},
 ) : DocumentRepository {

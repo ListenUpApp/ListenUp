@@ -50,7 +50,7 @@ class RecentlyAddedSectionTest {
 
     @Test
     fun aBookSaysWhenItWasAdded() {
-        show(listOf(recent("r1", "Orbital", createdAt = NOW_MS - 2 * DAY_MS)))
+        show([recent("r1", "Orbital", createdAt = NOW_MS - 2 * DAY_MS)])
         composeRule.onNodeWithText("Added 2 days ago", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithText("Kaliane Bradley", useUnmergedTree = true).assertExists()
     }
@@ -58,7 +58,7 @@ class RecentlyAddedSectionTest {
     @Test
     fun inLibraryOpensTheLibraryNewestFirst() {
         var opened = 0
-        show(listOf(recent("r1", "Orbital", NOW_MS)), onOpenLibraryNewest = { opened++ })
+        show([recent("r1", "Orbital", NOW_MS)], onOpenLibraryNewest = { opened++ })
         composeRule.onNodeWithText("In Library").assertHasClickAction().performClick()
         assertEquals(1, opened)
     }

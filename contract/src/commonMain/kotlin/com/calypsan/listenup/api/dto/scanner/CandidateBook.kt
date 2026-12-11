@@ -18,5 +18,5 @@ data class CandidateBook(
     val rootRelPath: String,
     val isFile: Boolean,
     val files: List<FileEntry>,
-    val discFolders: List<String> = emptyList(),
+    val discFolders: List<String> = [],
 )

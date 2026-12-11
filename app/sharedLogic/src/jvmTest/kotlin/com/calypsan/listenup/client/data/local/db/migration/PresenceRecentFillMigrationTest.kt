@@ -41,7 +41,7 @@ class PresenceRecentFillMigrationTest :
                 )
                 v4.close()
 
-                val v5 = helper.runMigrationsAndValidate(version = 5, migrations = listOf(MIGRATION_4_5))
+                val v5 = helper.runMigrationsAndValidate(version = 5, migrations = [MIGRATION_4_5])
 
                 v5.withStatement(
                     """

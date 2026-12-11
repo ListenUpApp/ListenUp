@@ -25,15 +25,15 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-private val REAL = HardcoverCandidateRow(427_578L, 9_001L, "Project Hail Mary", listOf("Andy Weir", "Ray Porter"), 2021, 8_107, true, true)
-private val SUMMARY = HardcoverCandidateRow(1L, null, "Project Hail Mary (Summary)", emptyList(), 2022, 0, false, false)
+private val REAL = HardcoverCandidateRow(427_578L, 9_001L, "Project Hail Mary", ["Andy Weir", "Ray Porter"], 2021, 8_107, true, true)
+private val SUMMARY = HardcoverCandidateRow(1L, null, "Project Hail Mary (Summary)", [], 2022, 0, false, false)
 
 private fun ready(
-    search: HardcoverSearchState = HardcoverSearchState.Results(listOf(REAL, SUMMARY)),
+    search: HardcoverSearchState = HardcoverSearchState.Results([REAL, SUMMARY]),
     current: HardcoverMatchedBook? = null,
     linkingId: Long? = null,
     query: String = "Project Hail Mary",
-    suggestions: List<String> = emptyList(),
+    suggestions: List<String> = [],
 ) = HardcoverMatchUiState.Ready(
     "b1",
     "Project Hail Mary",
@@ -98,7 +98,7 @@ class HardcoverMatchContentTest {
     fun `tapping a result picks it`() {
         render(ready())
         composeRule.onNodeWithText("Project Hail Mary (Summary)").performClick()
-        picked shouldBe listOf(1L)
+        picked shouldBe [1L]
     }
 
     @Test
@@ -115,9 +115,9 @@ class HardcoverMatchContentTest {
     fun `each result is read whole - title, author, format, year and ratings`() {
         render(ready())
         val row = composeRule.onNode(hasText("Project Hail Mary") and hasClickAction() and !hasSetTextAction()).fetchSemanticsNode()
-        row.config.getOrElse(SemanticsProperties.ContentDescription) { emptyList() } shouldBe emptyList()
+        row.config.getOrElse(SemanticsProperties.ContentDescription) { [] } shouldBe []
         row.config[SemanticsProperties.Text].map { it.text } shouldContainAll
-            listOf("Project Hail Mary", "Andy Weir, Ray Porter", "Audiobook", "2021 · 8.1k ratings")
+            ["Project Hail Mary", "Andy Weir, Ray Porter", "Audiobook", "2021 · 8.1k ratings"]
     }
 
     @Test
@@ -130,23 +130,23 @@ class HardcoverMatchContentTest {
     fun `while a pick links, no other result can be picked`() {
         render(ready(linkingId = 427_578L))
         composeRule.onNodeWithText("Project Hail Mary (Summary)").performClick()
-        picked shouldBe emptyList()
+        picked shouldBe []
     }
 
     @Test
     fun `nothing by the author says so, and offers the fuller search`() {
         render(
             ready(
-                search = HardcoverSearchState.Results(listOf(SUMMARY)),
+                search = HardcoverSearchState.Results([SUMMARY]),
                 query = "Hail Mary",
-                suggestions = listOf("Project Hail Mary Andy Weir"),
+                suggestions = ["Project Hail Mary Andy Weir"],
             ),
         )
         composeRule.onNodeWithText("Lots of results — none by Andy Weir").assertIsDisplayed()
         composeRule.onNodeWithText("Use the full title, or add the author.").assertIsDisplayed()
         composeRule.onNodeWithText("Results").assertIsDisplayed()
         composeRule.onNodeWithText("Project Hail Mary Andy Weir").performClick()
-        suggested shouldBe listOf("Project Hail Mary Andy Weir")
+        suggested shouldBe ["Project Hail Mary Andy Weir"]
     }
 
     @Test
@@ -155,7 +155,7 @@ class HardcoverMatchContentTest {
             ready(
                 search = HardcoverSearchState.NoResults,
                 query = "Project Hail Mary (Unabridged)",
-                suggestions = listOf("Project Hail Mary", "Andy Weir"),
+                suggestions = ["Project Hail Mary", "Andy Weir"],
             ),
         )
         composeRule.onNodeWithText("No matches on Hardcover").assertIsDisplayed()
@@ -163,7 +163,7 @@ class HardcoverMatchContentTest {
             .onNodeWithText("Nothing found for “Project Hail Mary (Unabridged)”. Fewer words usually help — try one of these.")
             .assertIsDisplayed()
         composeRule.onNodeWithText("Andy Weir").performClick()
-        suggested shouldBe listOf("Andy Weir")
+        suggested shouldBe ["Andy Weir"]
     }
 
     @Test
@@ -182,7 +182,7 @@ class HardcoverMatchContentTest {
 
     @Test
     fun `a current match shows above the search, with Remove match`() {
-        render(ready(current = HardcoverMatchedBook(427_578L, "Project Hail Mary", listOf("Andy Weir"), 2021, false)))
+        render(ready(current = HardcoverMatchedBook(427_578L, "Project Hail Mary", ["Andy Weir"], 2021, false)))
         composeRule.onNodeWithText("Matched now").assertIsDisplayed()
         composeRule.onNodeWithText("Remove match").performScrollTo().performClick()
         removes shouldBe 1

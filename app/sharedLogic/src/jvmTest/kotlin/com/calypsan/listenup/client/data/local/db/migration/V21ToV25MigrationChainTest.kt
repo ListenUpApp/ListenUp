@@ -33,7 +33,7 @@ class V21ToV25MigrationChainTest :
                 val v25 =
                     helper.runMigrationsAndValidate(
                         version = 25,
-                        migrations = listOf(MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25),
+                        migrations = [MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25],
                     )
 
                 v25.withStatement("SELECT halfStars, source FROM book_ratings WHERE syncId = 'r1'") { row ->
@@ -47,7 +47,7 @@ class V21ToV25MigrationChainTest :
                     row.getLong(1) shouldBe 700
                     row.step() shouldBe false
                 }
-                listOf("world_events", "world_event_mentions", "pending_image_upload").forEach { table ->
+                ["world_events", "world_event_mentions", "pending_image_upload"].forEach { table ->
                     v25.withStatement("SELECT COUNT(*) FROM $table") { row ->
                         row.step() shouldBe true
                         row.getLong(0) shouldBe 0

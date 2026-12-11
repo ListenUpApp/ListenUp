@@ -36,7 +36,7 @@ import kotlinx.io.files.Path as IoPath
 class ScannerRemovalSafetyTest :
     FunSpec({
 
-        fun noOpParser(): EmbeddedMetadataParser = EmbeddedMetadataParser(detector = AudioFormatDetector(), parsers = emptyList())
+        fun noOpParser(): EmbeddedMetadataParser = EmbeddedMetadataParser(detector = AudioFormatDetector(), parsers = [])
 
         fun scannerFor(vararg roots: Path): Scanner =
             Scanner(
@@ -121,7 +121,7 @@ class ScannerRemovalSafetyTest :
                     val result = requireNotNull(scanner.runIncremental(IoPath(book.toString())))
 
                     result.removedPaths().shouldBeEmpty()
-                    result.failedPaths shouldContainExactly listOf(FailedScanPath(lib.root.toString(), "Author/Book"))
+                    result.failedPaths shouldContainExactly [FailedScanPath(lib.root.toString(), "Author/Book")]
                 }
             }
         }
@@ -154,7 +154,7 @@ class ScannerRemovalSafetyTest :
                     gone.toFile().deleteRecursively()
                     val result = requireNotNull(scanner.runIncremental(IoPath(gone.toString())))
 
-                    result.removedPaths() shouldContainExactly listOf("Author/Gone")
+                    result.removedPaths() shouldContainExactly ["Author/Gone"]
                 }
             }
         }
@@ -170,7 +170,7 @@ class ScannerRemovalSafetyTest :
                     gone.toFile().deleteRecursively()
                     val result = scanner.runFullScan()
 
-                    result.removedPaths() shouldContainExactly listOf("Author/Gone")
+                    result.removedPaths() shouldContainExactly ["Author/Gone"]
                 }
             }
         }
@@ -206,7 +206,7 @@ class ScannerRemovalSafetyTest :
                     gone.toFile().deleteRecursively()
                     withUnlistable(lostAndFound) {
                         val result = scanner.runFullScan()
-                        result.removedPaths() shouldContainExactly listOf("Author/Gone")
+                        result.removedPaths() shouldContainExactly ["Author/Gone"]
                         // A filesystem's recovery folder is never a book: it does not switch the sweep off.
                         result.fullScanAuthoritative shouldBe true
                         result.errors.filterIsInstance<ScanError.FileUnreadable>().shouldBeEmpty()

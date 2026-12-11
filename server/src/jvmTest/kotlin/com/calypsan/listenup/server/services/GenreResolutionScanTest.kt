@@ -52,7 +52,7 @@ class GenreResolutionScanTest :
                         FolderId("test-folder"),
                         analyzedFixture(
                             rootRelPath = "books/b1",
-                            genres = listOf("Sci-Fi", "Totally Unknown Genre Xyz"),
+                            genres = ["Sci-Fi", "Totally Unknown Genre Xyz"],
                         ),
                     )
 
@@ -67,7 +67,7 @@ class GenreResolutionScanTest :
                             .genresForBook("b1")
                             .executeAsList()
                             .map { it.id }
-                    bookGenreIds shouldContainExactlyInAnyOrder listOf(sciFiId, newGenreId)
+                    bookGenreIds shouldContainExactlyInAnyOrder [sciFiId, newGenreId]
                     sql.pendingBookGenresQueries
                         .bookIdsByRawString("Totally Unknown Genre Xyz")
                         .executeAsList()
@@ -98,7 +98,7 @@ class GenreResolutionScanTest :
                         BookId("b1"),
                         LibraryId("test-library"),
                         FolderId("test-folder"),
-                        analyzedFixture(rootRelPath = "books/b1", genres = listOf("Sci-Fi")),
+                        analyzedFixture(rootRelPath = "books/b1", genres = ["Sci-Fi"]),
                     )
 
                     val bookGenreIds =
@@ -106,7 +106,7 @@ class GenreResolutionScanTest :
                             .genresForBook("b1")
                             .executeAsList()
                             .map { it.id }
-                    bookGenreIds shouldContainExactly listOf(fantasyId)
+                    bookGenreIds shouldContainExactly [fantasyId]
                     sql.pendingBookGenresQueries
                         .bookIdsByRawString("Sci-Fi")
                         .executeAsList()
@@ -138,7 +138,7 @@ class GenreResolutionScanTest :
                             BookId("b1"),
                             LibraryId("test-library"),
                             FolderId("test-folder"),
-                            analyzedFixture(rootRelPath = "books/b1", genres = listOf("Sci-Fi")),
+                            analyzedFixture(rootRelPath = "books/b1", genres = ["Sci-Fi"]),
                         )
                     }
 
@@ -148,7 +148,7 @@ class GenreResolutionScanTest :
                             .genresForBook("b1")
                             .executeAsList()
                             .map { it.id }
-                    bookGenreIds shouldContainExactly listOf(sciFiId)
+                    bookGenreIds shouldContainExactly [sciFiId]
                     sql.pendingBookGenresQueries
                         .bookIdsByRawString("Sci-Fi")
                         .executeAsList()
@@ -183,7 +183,7 @@ private fun SqlTestDatabases.newRepo(): BookRepository {
 
 private fun analyzedFixture(
     rootRelPath: String,
-    genres: List<String> = emptyList(),
+    genres: List<String> = [],
 ): AnalyzedBook {
     val file =
         FileEntry(
@@ -200,10 +200,10 @@ private fun analyzedFixture(
             CandidateBook(
                 rootRelPath = rootRelPath,
                 isFile = false,
-                files = listOf(file),
+                files = [file],
             ),
         title = rootRelPath.substringAfterLast('/'),
-        tracks = listOf(TrackEntry(file = file)),
+        tracks = [TrackEntry(file = file)],
         genres = genres,
     )
 }

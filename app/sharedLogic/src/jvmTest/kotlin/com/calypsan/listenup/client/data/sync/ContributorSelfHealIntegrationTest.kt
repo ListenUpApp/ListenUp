@@ -55,7 +55,7 @@ class ContributorSelfHealIntegrationTest :
                         bookCreated(
                             bookPayload(
                                 id = "b1",
-                                contributors = listOf(contrib(id = "c1", name = "Stub Name From Book")),
+                                contributors = [contrib(id = "c1", name = "Stub Name From Book")],
                             ),
                         ),
                     )
@@ -106,7 +106,7 @@ class ContributorSelfHealIntegrationTest :
                         bookCreated(
                             bookPayload(
                                 id = "b2",
-                                contributors = listOf(contrib(id = "c2", name = "Stale Name From Book")),
+                                contributors = [contrib(id = "c2", name = "Stale Name From Book")],
                             ),
                         ),
                     )
@@ -154,10 +154,10 @@ private fun contributorCreated(payload: ContributorSyncPayload): SyncEvent.Creat
 
 private fun bookPayload(
     id: String,
-    contributors: List<BookContributorPayload> = emptyList(),
-    chapters: List<BookChapterPayload> = emptyList(),
-    series: List<BookSeriesPayload> = emptyList(),
-    audioFiles: List<BookAudioFilePayload> = emptyList(),
+    contributors: List<BookContributorPayload> = [],
+    chapters: List<BookChapterPayload> = [],
+    series: List<BookSeriesPayload> = [],
+    audioFiles: List<BookAudioFilePayload> = [],
 ): BookSyncPayload =
     BookSyncPayload(
         id = id,

@@ -27,7 +27,7 @@ class CustomProviderConfigTest :
 
         test("a |caps suffix narrows the advertised capabilities to the declared domains") {
             val spec = CustomProviderSpec.parse("mysource=https://x.y|characters,cover").single()
-            spec.capabilities shouldContainExactlyInAnyOrder listOf(MetadataDomain.CHARACTERS, MetadataDomain.COVER)
+            spec.capabilities shouldContainExactlyInAnyOrder [MetadataDomain.CHARACTERS, MetadataDomain.COVER]
         }
 
         test("a trailing slash on the base URL is trimmed so appended paths stay well-formed") {
@@ -36,14 +36,14 @@ class CustomProviderConfigTest :
 
         test("multiple semicolon-separated entries parse independently and in order") {
             val specs = CustomProviderSpec.parse("a=https://a.test|characters; b=https://b.test|genres")
-            specs.map { it.name } shouldContainExactly listOf("a", "b")
-            specs[0].capabilities shouldContainExactly listOf(MetadataDomain.CHARACTERS)
-            specs[1].capabilities shouldContainExactly listOf(MetadataDomain.GENRES)
+            specs.map { it.name } shouldContainExactly ["a", "b"]
+            specs[0].capabilities shouldContainExactly [MetadataDomain.CHARACTERS]
+            specs[1].capabilities shouldContainExactly [MetadataDomain.GENRES]
         }
 
         test("a malformed entry with no '=' is skipped, leaving the valid entries") {
             val specs = CustomProviderSpec.parse("garbage-no-equals; good=https://good.test|characters")
-            specs.map { it.name } shouldContainExactly listOf("good")
+            specs.map { it.name } shouldContainExactly ["good"]
         }
 
         test("an entry with a blank name or base URL is skipped") {
@@ -54,7 +54,7 @@ class CustomProviderConfigTest :
         test("unknown and unsupported capability tokens are dropped, keeping the valid ones") {
             // 'contributors' is a real domain but not supported by the custom client; 'bogus' is unknown.
             val spec = CustomProviderSpec.parse("s=https://x.y|characters,contributors,bogus").single()
-            spec.capabilities shouldContainExactly listOf(MetadataDomain.CHARACTERS)
+            spec.capabilities shouldContainExactly [MetadataDomain.CHARACTERS]
         }
 
         test("an entry whose |caps names no supported capability is skipped entirely") {
@@ -64,7 +64,7 @@ class CustomProviderConfigTest :
         test("a duplicate name keeps the first entry and skips the rest") {
             val specs = CustomProviderSpec.parse("dup=https://first.test|characters; dup=https://second.test|genres")
             specs.single().baseUrl shouldBe "https://first.test"
-            specs.single().capabilities shouldContainExactly listOf(MetadataDomain.CHARACTERS)
+            specs.single().capabilities shouldContainExactly [MetadataDomain.CHARACTERS]
         }
 
         test("names are lowercased so config and route tokens resolve to the same id") {

@@ -22,7 +22,7 @@ class ContributorRoleTest :
         }
 
         test("UNKNOWN is a decode fallback, not a role: it is the only unassignable entry and no token resolves to it") {
-            ContributorRole.entries.filterNot { it.isAssignable } shouldBe listOf(ContributorRole.UNKNOWN)
+            ContributorRole.entries.filterNot { it.isAssignable } shouldBe [ContributorRole.UNKNOWN]
             ContributorRole.entries.last() shouldBe ContributorRole.UNKNOWN
             ContributorRole.fromApiValue(ContributorRole.UNKNOWN.apiValue).shouldBeNull()
             ContributorRole.fromApiValue("UNKNOWN").shouldBeNull()

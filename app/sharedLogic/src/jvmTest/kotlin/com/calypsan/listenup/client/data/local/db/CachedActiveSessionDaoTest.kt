@@ -28,16 +28,16 @@ class CachedActiveSessionDaoTest :
                     seedBook(db.bookDao(), "b2", title = "Elantris")
                     seedAuthor(db, bookId = "b1", name = "Brandon Sanderson")
                     db.cachedActiveSessionDao().replaceAll(
-                        listOf(
+                        [
                             row(userId = "recent", bookId = "b2", isLive = false, lastActiveAtMs = 900L),
                             row(userId = "live-old", bookId = "b1", isLive = true, lastActiveAtMs = 100L),
                             row(userId = "live-new", bookId = "b2", isLive = true, lastActiveAtMs = 500L),
-                        ),
+                        ],
                     )
 
                     db.cachedActiveSessionDao().observeWithBooks().test {
                         val rows = awaitItem()
-                        rows.map { it.session.userId } shouldBe listOf("live-new", "live-old", "recent")
+                        rows.map { it.session.userId } shouldBe ["live-new", "live-old", "recent"]
                         rows.first { it.session.userId == "live-old" }.bookTitle shouldBe "The Way of Kings"
                         rows.first { it.session.userId == "live-old" }.bookAuthorName shouldBe "Brandon Sanderson"
                         rows.first { it.session.userId == "recent" }.bookAuthorName shouldBe null
@@ -56,7 +56,7 @@ class CachedActiveSessionDaoTest :
                     seedBook(db.bookDao(), "gone")
                     db.bookDao().softDelete(BookId("gone"), deletedAt = 999L, revision = 1L)
                     db.cachedActiveSessionDao().replaceAll(
-                        listOf(row(userId = "a", bookId = "gone"), row(userId = "b", bookId = "never-synced")),
+                        [row(userId = "a", bookId = "gone"), row(userId = "b", bookId = "never-synced")],
                     )
 
                     db.cachedActiveSessionDao().observeWithBooks().test {
@@ -73,7 +73,7 @@ class CachedActiveSessionDaoTest :
             val db = createInMemoryTestDatabase()
             try {
                 runTest {
-                    db.cachedActiveSessionDao().replaceAll(listOf(row(userId = "a", bookId = "late")))
+                    db.cachedActiveSessionDao().replaceAll([row(userId = "a", bookId = "late")])
 
                     db.cachedActiveSessionDao().observeWithBooks().test {
                         awaitItem().shouldBeEmpty()
@@ -120,7 +120,7 @@ private suspend fun seedAuthor(
         ),
     )
     db.bookContributorDao().insertAll(
-        listOf(BookContributorCrossRef(bookId = BookId(bookId), contributorId = ContributorId(contributorId), role = "author")),
+        [BookContributorCrossRef(bookId = BookId(bookId), contributorId = ContributorId(contributorId), role = "author")],
     )
 }
 

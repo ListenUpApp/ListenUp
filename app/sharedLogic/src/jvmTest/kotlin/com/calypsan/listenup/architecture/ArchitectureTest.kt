@@ -175,7 +175,7 @@ class ArchitectureTest :
             // `routes/ScannerRoutes.kt` (REST + SSE) and `di/ScannerModule.kt`
             // (Koin's ApplicationConfig binding) — both outside `scanner/`.
             val productionSourceSets =
-                listOf("commonMain", "jvmMain", "linuxMain", "linuxX64Main").map { "/server/src/$it/" }
+                ["commonMain", "jvmMain", "linuxMain", "linuxX64Main"].map { "/server/src/$it/" }
             val scannerFiles =
                 projectScope
                     .files

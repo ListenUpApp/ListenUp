@@ -53,7 +53,7 @@ internal fun testLibraryPage(
     onSelectFacet: (LibraryFacet) -> Unit = {},
     heroBookId: String? = null,
     selecting: Boolean = false,
-    selectedIds: Set<String> = emptySet(),
+    selectedIds: Set<String> = [],
     onToggleSelect: (String) -> Unit = {},
     onStartSelecting: (() -> Unit)? = null,
     inbox: InboxBadgeState = InboxBadgeState(),
@@ -80,7 +80,7 @@ internal fun testLibraryPage(
 @Suppress("LongParameterList")
 internal fun testBookSelection(
     isSelecting: Boolean = false,
-    selectedIds: Set<String> = emptySet(),
+    selectedIds: Set<String> = [],
     onToggle: (String) -> Unit = {},
     onStart: () -> Unit = {},
     onShelveOne: (String) -> Unit = {},
@@ -105,22 +105,22 @@ internal fun testBookSelection(
  * required fields and every copy is a place for them to drift.
  */
 fun contractLibrary(
-    books: List<BookListItem> = emptyList(),
+    books: List<BookListItem> = [],
     syncing: Boolean = false,
-    series: List<SeriesWithBooks> = emptyList(),
+    series: List<SeriesWithBooks> = [],
     seriesProgress: Map<SeriesId, SeriesProgress> = emptyMap(),
     seriesSortState: SortState = SortState(SortCategory.NAME, SortDirection.ASCENDING),
     isBuildingInitialLibrary: Boolean = false,
-    authors: List<ContributorWithBookCount> = emptyList(),
-    narrators: List<ContributorWithBookCount> = emptyList(),
+    authors: List<ContributorWithBookCount> = [],
+    narrators: List<ContributorWithBookCount> = [],
     authorsSortState: SortState = SortState(SortCategory.NAME, SortDirection.ASCENDING),
     narratorsSortState: SortState = SortState(SortCategory.NAME, SortDirection.ASCENDING),
     statusFilter: BookStatusFilter = BookStatusFilter.ALL,
     // Every listed book is part-read unless a spec says otherwise, so `isEmpty` reads the books.
     statusCounts: BookStatusCounts =
         BookStatusCounts(all = books.size, inProgress = books.size, notStarted = 0, finished = 0),
-    bookLetters: List<LetterSection> = emptyList(),
-    seriesLetters: List<LetterSection> = emptyList(),
+    bookLetters: List<LetterSection> = [],
+    seriesLetters: List<LetterSection> = [],
 ): LibraryUiState.Loaded =
     LibraryUiState.Loaded(
         booksSortState = SortState(SortCategory.TITLE, SortDirection.ASCENDING),
@@ -194,8 +194,8 @@ fun contractBook(
         libraryId = LibraryId("lib-1"),
         folderId = FolderId("folder-1"),
         title = title,
-        authors = emptyList(),
-        narrators = emptyList(),
+        authors = [],
+        narrators = [],
         duration = 3_600_000L,
         coverPath = null,
         addedAt = Timestamp(0L),

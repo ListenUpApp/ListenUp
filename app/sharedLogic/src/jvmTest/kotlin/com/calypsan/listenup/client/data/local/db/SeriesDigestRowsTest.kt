@@ -40,9 +40,9 @@ class SeriesDigestRowsTest :
 
                     rows shouldHaveSize 1
                     rows.map { it.id to it.revision } shouldContainExactlyInAnyOrder
-                        listOf(
+                        [
                             "s-live-1" to 1L,
-                        )
+                        ]
                 } finally {
                     db.close()
                 }

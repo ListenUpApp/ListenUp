@@ -47,8 +47,8 @@ class PhoneGridsTest :
                         state =
                             readyContributor(
                                 roleSections =
-                                    listOf(roleSection(previewBooks = (1..10).map { bookItem("b$it", "Book number $it") })),
-                                series = listOf(seriesWithBooks(name = "The Dark Tower, told in seven long books")),
+                                    [roleSection(previewBooks = (1..10).map { bookItem("b$it", "Book number $it") })],
+                                series = [seriesWithBooks(name = "The Dark Tower, told in seven long books")],
                             ),
                     )
                 }
@@ -59,7 +59,7 @@ class PhoneGridsTest :
             selector: String,
         ): Int = frame.css(frame.find(selector), "grid-template-columns").split(" ").count { it.isNotBlank() }
 
-        listOf(SMALL_PHONE, PHONE).forEach { width ->
+        [SMALL_PHONE, PHONE].forEach { width ->
             test("at ${width}px a contributor's books are a grid of covers, not a row of slivers") {
                 val frame = contributor(width)
 
@@ -138,9 +138,9 @@ private fun library(): LibraryUiState.Loaded {
         hideSingleBookSeries = false,
         contentRevision = 1L,
         books = books,
-        series = emptyList(),
-        authors = emptyList(),
-        narrators = emptyList(),
+        series = [],
+        authors = [],
+        narrators = [],
         seriesProgress = emptyMap(),
         syncState = SyncState.Idle,
         isServerScanning = false,

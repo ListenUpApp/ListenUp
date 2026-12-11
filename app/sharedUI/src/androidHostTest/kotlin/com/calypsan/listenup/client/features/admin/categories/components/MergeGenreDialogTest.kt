@@ -36,7 +36,7 @@ class MergeGenreDialogTest {
                 MergeGenreDialog(
                     sourceName = SOURCE_NAME,
                     sourceBookCount = PLURAL_BOOK_COUNT,
-                    candidates = listOf(TARGET),
+                    candidates = [TARGET],
                     onConfirm = { merged = it },
                     onDismiss = {},
                 )
@@ -55,7 +55,7 @@ class MergeGenreDialogTest {
                 MergeGenreDialog(
                     sourceName = SOURCE_NAME,
                     sourceBookCount = PLURAL_BOOK_COUNT,
-                    candidates = listOf(TARGET),
+                    candidates = [TARGET],
                     onConfirm = {},
                     onDismiss = {},
                 )
@@ -78,7 +78,7 @@ class MergeGenreDialogTest {
                 MergeGenreDialog(
                     sourceName = SOURCE_NAME,
                     sourceBookCount = SINGULAR_BOOK_COUNT,
-                    candidates = listOf(TARGET),
+                    candidates = [TARGET],
                     onConfirm = { merged = it },
                     onDismiss = {},
                 )
@@ -104,7 +104,7 @@ class MergeGenreDialogTest {
                 MergeGenreDialog(
                     sourceName = SOURCE_NAME,
                     sourceBookCount = PLURAL_BOOK_COUNT,
-                    candidates = listOf(TARGET),
+                    candidates = [TARGET],
                     onConfirm = { merged = it },
                     onDismiss = {},
                 )
@@ -121,7 +121,7 @@ class MergeGenreDialogTest {
     @Test
     fun `a candidate that vanishes mid-dialog falls back to the list without merging`() {
         var merged: String? = null
-        var candidates by mutableStateOf(listOf(TARGET))
+        var candidates by mutableStateOf([TARGET])
         composeRule.setContent {
             MaterialTheme {
                 MergeGenreDialog(
@@ -139,7 +139,7 @@ class MergeGenreDialogTest {
             .onNodeWithText("Moving “$SOURCE_NAME” into “$TARGET_NAME”. $PLURAL_BOOK_COUNT books will move.")
             .assertIsDisplayed()
 
-        candidates = emptyList()
+        candidates = []
         composeRule.waitForIdle()
 
         composeRule

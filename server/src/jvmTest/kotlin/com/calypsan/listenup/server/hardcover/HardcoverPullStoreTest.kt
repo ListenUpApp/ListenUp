@@ -71,9 +71,9 @@ class HardcoverPullStoreTest :
             storeTest {
                 connect()
                 val match = HardcoverMatch(427_578L, 9_001L, HardcoverMatchMethod.ASIN)
-                store.commitPage(USER, listOf(book("book-1", 7L to 100L, newLink = match)), CURSOR, cursorId = 9L, seenAt = T0)
+                store.commitPage(USER, [book("book-1", 7L to 100L, newLink = match)], CURSOR, cursorId = 9L, seenAt = T0)
 
-                store.pulledReads(USER) shouldBe listOf(PulledReadRow("book-1", 100L, 7L))
+                store.pulledReads(USER) shouldBe [PulledReadRow("book-1", 100L, 7L)]
                 links.linkFor(USER, "book-1")!!.let { link ->
                     link.hcBookId shouldBe 427_578L
                     link.method shouldBe HardcoverMatchMethod.ASIN
@@ -85,8 +85,8 @@ class HardcoverPullStoreTest :
         test("committing the same page twice changes nothing") {
             storeTest {
                 connect()
-                repeat(2) { store.commitPage(USER, listOf(book("book-1", 7L to 100L, 8L to 200L)), CURSOR, 9L, T0) }
-                store.pulledReads(USER) shouldBe listOf(PulledReadRow("book-1", 100L, 7L), PulledReadRow("book-1", 200L, 8L))
+                repeat(2) { store.commitPage(USER, [book("book-1", 7L to 100L, 8L to 200L)], CURSOR, 9L, T0) }
+                store.pulledReads(USER) shouldBe [PulledReadRow("book-1", 100L, 7L), PulledReadRow("book-1", 200L, 8L)]
             }
         }
 
@@ -94,13 +94,13 @@ class HardcoverPullStoreTest :
             storeTest {
                 connect()
                 listenedRead("book-1")
-                store.commitPage(USER, listOf(book("book-1", 7L to 100L, 8L to 200L)), CURSOR, 9L, T0)
-                store.commitPage(USER, listOf(book("book-1", 8L to 250L)), CURSOR, 9L, T0)
-                store.pulledReads(USER) shouldBe listOf(PulledReadRow("book-1", 250L, 8L))
+                store.commitPage(USER, [book("book-1", 7L to 100L, 8L to 200L)], CURSOR, 9L, T0)
+                store.commitPage(USER, [book("book-1", 8L to 250L)], CURSOR, 9L, T0)
+                store.pulledReads(USER) shouldBe [PulledReadRow("book-1", 250L, 8L)]
 
-                store.commitPage(USER, listOf(book("book-1")), CURSOR, 9L, T0)
-                store.pulledReads(USER) shouldBe emptyList()
-                sources() shouldBe listOf("lu-book-1" to "playback")
+                store.commitPage(USER, [book("book-1")], CURSOR, 9L, T0)
+                store.pulledReads(USER) shouldBe []
+                sources() shouldBe ["lu-book-1" to "playback"]
             }
         }
 
@@ -110,17 +110,17 @@ class HardcoverPullStoreTest :
                 links.recordAutomaticMatch(USER, "book-1", HardcoverMatch(1L, null, HardcoverMatchMethod.ASIN))
                 links.recordAutomaticMatch(USER, "book-2", HardcoverMatch(2L, null, HardcoverMatchMethod.ASIN))
                 listenedRead("book-2")
-                store.commitPage(USER, listOf(book("book-1", 7L to 100L), book("book-2", 8L to 200L)), CURSOR, 9L, seenAt = T0)
+                store.commitPage(USER, [book("book-1", 7L to 100L), book("book-2", 8L to 200L)], CURSOR, 9L, seenAt = T0)
 
                 val started = T0 + 1_000L
                 store.startFullPull(USER, started)
                 store.pullState(USER)!!.cursor shouldBe null
                 // The full pull sees book-1's entry again; book-2's is gone from Hardcover.
-                store.commitPage(USER, listOf(book("book-1", 7L to 100L)), CURSOR, 9L, seenAt = started)
+                store.commitPage(USER, [book("book-1", 7L to 100L)], CURSOR, 9L, seenAt = started)
                 store.finishFullPull(USER, startedAt = started, at = started + 5L)
 
-                store.pulledReads(USER) shouldBe listOf(PulledReadRow("book-1", 100L, 7L))
-                sources().filter { it.second == "playback" } shouldBe listOf("lu-book-2" to "playback")
+                store.pulledReads(USER) shouldBe [PulledReadRow("book-1", 100L, 7L)]
+                sources().filter { it.second == "playback" } shouldBe ["lu-book-2" to "playback"]
                 store.pullState(USER) shouldBe HardcoverPullState(CURSOR, 9L, fullPullStartedAt = null, lastFullPullAt = started + 5L)
             }
         }
@@ -131,14 +131,14 @@ class HardcoverPullStoreTest :
                 links.recordAutomaticMatch(USER, "book-1", HardcoverMatch(1L, null, HardcoverMatchMethod.ASIN))
                 links.recordAutomaticMatch(USER, "book-2", HardcoverMatch(2L, null, HardcoverMatchMethod.ASIN))
                 store.startFullPull(USER, T0)
-                store.commitPage(USER, listOf(book("book-1", 7L to 100L), book("book-2", 8L to 200L)), CURSOR, 9L, seenAt = T0)
+                store.commitPage(USER, [book("book-1", 7L to 100L), book("book-2", 8L to 200L)], CURSOR, 9L, seenAt = T0)
                 store.finishFullPull(USER, startedAt = T0, at = T0)
                 store.pullState(USER)!!.lastFullPullAt shouldBe T0
 
                 store.forgetPulledBook(USER, "book-1")
                 store.requestFullPull(USER)
 
-                store.pulledReads(USER) shouldBe listOf(PulledReadRow("book-2", 200L, 8L))
+                store.pulledReads(USER) shouldBe [PulledReadRow("book-2", 200L, 8L)]
                 store.pullState(USER)!!.lastFullPullAt shouldBe null
             }
         }
@@ -147,26 +147,26 @@ class HardcoverPullStoreTest :
             storeTest {
                 connect(hcUserId = 42)
                 listenedRead("book-1")
-                store.commitPage(USER, listOf(book("book-1", 7L to 100L)), CURSOR, 9L, T0)
+                store.commitPage(USER, [book("book-1", 7L to 100L)], CURSOR, 9L, T0)
 
                 connect(hcUserId = 42)
                 store.pulledReads(USER).size shouldBe 1
 
                 connect(hcUserId = 99)
-                store.pulledReads(USER) shouldBe emptyList()
+                store.pulledReads(USER) shouldBe []
 
-                store.commitPage(USER, listOf(book("book-1", 7L to 100L)), CURSOR, 9L, T0)
+                store.commitPage(USER, [book("book-1", 7L to 100L)], CURSOR, 9L, T0)
                 connections.delete(USER)
-                store.pulledReads(USER) shouldBe emptyList()
-                sources() shouldBe listOf("lu-book-1" to "playback")
+                store.pulledReads(USER) shouldBe []
+                sources() shouldBe ["lu-book-1" to "playback"]
             }
         }
 
         test("the ledger answers which of a set of reads are ListenUp's own") {
             storeTest {
                 links.recordPushedRead(USER, 6_980_588L, "book-1")
-                links.pushedReadsAmong(USER, listOf(6_980_588L, 7L)) shouldBe setOf(6_980_588L)
-                links.pushedReadsAmong(USER, emptyList()) shouldBe emptySet()
+                links.pushedReadsAmong(USER, [6_980_588L, 7L]) shouldBe setOf(6_980_588L)
+                links.pushedReadsAmong(USER, []) shouldBe emptySet()
             }
         }
 

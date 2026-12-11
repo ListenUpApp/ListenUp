@@ -82,7 +82,7 @@ internal fun bookTagsDomain(database: ListenUpDatabase): MirroredDomain<BookTagS
         outboxKeying =
             OutboxKeying(
                 keysOf = { setOf(junctionOutboxKey(it.bookId, it.tagId)) },
-                refetchFor = { key -> TargetedFetch.ByBookIds(listOf(junctionOutboxParent(key))) },
+                refetchFor = { key -> TargetedFetch.ByBookIds([junctionOutboxParent(key)]) },
             ),
     )
 }

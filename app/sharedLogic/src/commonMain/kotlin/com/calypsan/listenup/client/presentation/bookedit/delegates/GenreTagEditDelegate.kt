@@ -108,14 +108,14 @@ internal class GenreTagEditDelegate(
             if (current.genres.any { it.id == genre.id }) {
                 return@update current.copy(
                     genreSearchQuery = "",
-                    genreSearchResults = emptyList(),
+                    genreSearchResults = [],
                 )
             }
 
             current.copy(
                 genres = current.genres + genre,
                 genreSearchQuery = "",
-                genreSearchResults = emptyList(),
+                genreSearchResults = [],
             )
         }
         onChangesMade()
@@ -150,14 +150,14 @@ internal class GenreTagEditDelegate(
             if (current.tags.any { it.id == tag.id }) {
                 return@update current.copy(
                     tagSearchQuery = "",
-                    tagSearchResults = emptyList(),
+                    tagSearchResults = [],
                 )
             }
 
             current.copy(
                 tags = current.tags + tag,
                 tagSearchQuery = "",
-                tagSearchResults = emptyList(),
+                tagSearchResults = [],
             )
         }
         tagQueryFlow.value = ""
@@ -190,7 +190,7 @@ internal class GenreTagEditDelegate(
             state.update { current ->
                 current.copy(
                     tagSearchQuery = "",
-                    tagSearchResults = emptyList(),
+                    tagSearchResults = [],
                 )
             }
             tagQueryFlow.value = ""
@@ -205,7 +205,7 @@ internal class GenreTagEditDelegate(
                 tags = current.tags + newTag,
                 allTags = current.allTags + newTag, // Add to available tags
                 tagSearchQuery = "",
-                tagSearchResults = emptyList(),
+                tagSearchResults = [],
             )
         }
         tagQueryFlow.value = ""
@@ -257,14 +257,14 @@ internal class GenreTagEditDelegate(
             if (current.moods.any { it.id == mood.id }) {
                 return@update current.copy(
                     moodSearchQuery = "",
-                    moodSearchResults = emptyList(),
+                    moodSearchResults = [],
                 )
             }
 
             current.copy(
                 moods = current.moods + mood,
                 moodSearchQuery = "",
-                moodSearchResults = emptyList(),
+                moodSearchResults = [],
             )
         }
         moodQueryFlow.value = ""
@@ -297,7 +297,7 @@ internal class GenreTagEditDelegate(
             state.update { current ->
                 current.copy(
                     moodSearchQuery = "",
-                    moodSearchResults = emptyList(),
+                    moodSearchResults = [],
                 )
             }
             moodQueryFlow.value = ""
@@ -312,7 +312,7 @@ internal class GenreTagEditDelegate(
                 moods = current.moods + newMood,
                 allMoods = current.allMoods + newMood, // Add to available moods
                 moodSearchQuery = "",
-                moodSearchResults = emptyList(),
+                moodSearchResults = [],
             )
         }
         moodQueryFlow.value = ""
@@ -335,7 +335,7 @@ internal class GenreTagEditDelegate(
 
     private fun filterGenres(query: String) {
         if (query.isBlank()) {
-            state.update { it.copy(genreSearchResults = emptyList()) }
+            state.update { it.copy(genreSearchResults = []) }
             return
         }
 
@@ -376,7 +376,7 @@ internal class GenreTagEditDelegate(
                 when (result) {
                     is TagSearchFlowResult.Empty -> {
                         state.update {
-                            it.copy(tagSearchResults = emptyList(), tagSearchLoading = false)
+                            it.copy(tagSearchResults = [], tagSearchLoading = false)
                         }
                     }
 
@@ -433,7 +433,7 @@ internal class GenreTagEditDelegate(
                 when (result) {
                     is MoodSearchFlowResult.Empty -> {
                         state.update {
-                            it.copy(moodSearchResults = emptyList(), moodSearchLoading = false)
+                            it.copy(moodSearchResults = [], moodSearchLoading = false)
                         }
                     }
 

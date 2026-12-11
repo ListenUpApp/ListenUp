@@ -118,12 +118,12 @@ class WatcherSupervisorTest :
                     (1..4).flatMap { i ->
                         val folderId = "f-$i"
                         val folder = folderRef(folderId, "/dir/$i")
-                        listOf(
+                        [
                             launch { supervisor.mount(LibraryId("lib-1"), folder) { _, _ -> } },
                             launch { supervisor.unmount(FolderId(folderId)) },
                             launch { supervisor.mount(LibraryId("lib-1"), folder) { _, _ -> } },
                             launch { supervisor.unmount(FolderId(folderId)) },
-                        )
+                        ]
                     }
                 jobs.forEach { it.join() }
                 // No assertion on exact state — just assert no exceptions were thrown

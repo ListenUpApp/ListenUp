@@ -74,11 +74,11 @@ class BookServiceImplSetChaptersTest :
                     val result =
                         service.setBookChapters(
                             BookId("b1"),
-                            listOf(
+                            [
                                 ChapterInput(id = "ch-1", title = "Prologue", startTime = 0L, duration = 300_000L),
                                 ChapterInput(id = "ch-2", title = "Chapter 1", startTime = 300_000L, duration = 600_000L),
                                 ChapterInput(id = "ch-3", title = "Chapter 2", startTime = 900_000L, duration = 300_000L),
-                            ),
+                            ],
                         )
 
                     result.shouldBeInstanceOf<AppResult.Success<Unit>>()
@@ -131,11 +131,11 @@ class BookServiceImplSetChaptersTest :
                     val result =
                         service.setBookChapters(
                             BookId("b1"),
-                            listOf(
+                            [
                                 ChapterInput(id = "ch-1", title = "Prologue", startTime = 0L, duration = 600_000L),
                                 ChapterInput(id = "ch-2", title = "Chapter 1", startTime = 600_000L, duration = 300_000L),
                                 ChapterInput(id = "ch-3", title = "Chapter 2", startTime = 300_000L, duration = 300_000L),
-                            ),
+                            ],
                         )
 
                     val failure = result.shouldBeInstanceOf<AppResult.Failure>()
@@ -180,7 +180,7 @@ class BookServiceImplSetChaptersTest :
                     val result =
                         service.setBookChapters(
                             BookId("does-not-exist"),
-                            listOf(ChapterInput(id = "ch-1", title = "Prologue", startTime = 0L, duration = 300_000L)),
+                            [ChapterInput(id = "ch-1", title = "Prologue", startTime = 0L, duration = 300_000L)],
                         )
 
                     val failure = result.shouldBeInstanceOf<AppResult.Failure>()
@@ -216,10 +216,10 @@ private fun bookFixture(
         rootRelPath = rootRelPath,
         inode = null,
         scannedAt = 1_730_000_000_000L,
-        contributors = emptyList(),
-        series = emptyList(),
+        contributors = [],
+        series = [],
         audioFiles =
-            listOf(
+            [
                 BookAudioFilePayload(
                     id = "af-$id",
                     index = 0,
@@ -229,11 +229,11 @@ private fun bookFixture(
                     duration = 1_200_000L,
                     size = 500_000_000L,
                 ),
-            ),
+            ],
         chapters =
-            listOf(
+            [
                 BookChapterPayload(id = "ch-$id", title = "Prologue", duration = 1_200_000L, startTime = 0L),
-            ),
+            ],
         revision = 0L,
         updatedAt = 0L,
         createdAt = 0L,

@@ -69,9 +69,9 @@ class RecentLogBufferTest :
         test("lines come back in the order they were logged") {
             val logs = buffer()
 
-            listOf("first", "second", "third").forEach(logs::append)
+            ["first", "second", "third"].forEach(logs::append)
 
-            logs.snapshot() shouldBe listOf("first", "second", "third")
+            logs.snapshot() shouldBe ["first", "second", "third"]
             logs.text() shouldBe "first\nsecond\nthird"
         }
 
@@ -113,12 +113,12 @@ class RecentLogBufferTest :
             val store = MemoryLogStore()
             val scheduler = ManualScheduler()
             val before = buffer(store = store, scheduler = scheduler)
-            listOf("before reload 1", "before reload 2").forEach(before::append)
+            ["before reload 1", "before reload 2"].forEach(before::append)
             scheduler.runPending()
 
             val after = buffer(store = store)
 
-            after.snapshot() shouldBe listOf("before reload 1", "before reload 2")
+            after.snapshot() shouldBe ["before reload 1", "before reload 2"]
         }
 
         test("restored lines still respect the cap") {
@@ -141,7 +141,7 @@ class RecentLogBufferTest :
             scheduler.runPending()
             logs.flush()
 
-            logs.snapshot() shouldBe listOf("still logged")
+            logs.snapshot() shouldBe ["still logged"]
         }
 
         test("an unreadable stored value starts an empty buffer instead of failing") {
@@ -183,7 +183,7 @@ class RecentLogBufferTest :
 
             RecentLogAppender(console = console, buffer = logs).log(event)
 
-            printed shouldBe listOf(event)
+            printed shouldBe [event]
             val line = logs.snapshot().single()
             line shouldContain "ERROR com.calypsan.listenup.Sync - sync failed"
             line shouldContain "IllegalStateException"

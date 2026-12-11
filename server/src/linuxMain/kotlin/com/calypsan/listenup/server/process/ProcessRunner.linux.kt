@@ -112,7 +112,7 @@ actual class ProcessRunner {
      * `waitpid` rather than after — see [kill] and [reap], where that ordering is the whole
      * pid-reuse defence. A plain [run] holds exactly one; a [runPipeline] holds one per stage.
      */
-    private var childPids: List<Int> = emptyList()
+    private var childPids: List<Int> = []
 
     /** Guarded by [lock]. Records a [kill] that arrived before there was a child to kill. */
     private var killRequested = false
@@ -122,7 +122,7 @@ actual class ProcessRunner {
     actual suspend fun run(
         command: List<String>,
         onStderr: (String) -> Unit,
-    ): Int = runPipeline(listOf(command), onStderr)
+    ): Int = runPipeline([command], onStderr)
 
     actual suspend fun runPipeline(
         commands: List<List<String>>,
@@ -409,7 +409,7 @@ actual class ProcessRunner {
      * shell's last-stage-only answer. See the expect declaration for why that difference matters.
      */
     private fun reap(pids: List<Int>): Int {
-        synchronized(lock) { childPids = emptyList() }
+        synchronized(lock) { childPids = [] }
         return pids.map { reapOne(it) }.firstOrNull { it != 0 } ?: 0
     }
 

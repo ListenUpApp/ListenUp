@@ -44,7 +44,7 @@ object BrowseTree {
      * parent that this list already refreshes.
      */
     val BROWSABLE_NODES =
-        listOf(ROOT, CONTINUE_LISTENING, LIBRARY, LIBRARY_DOWNLOADED, LIBRARY_SERIES, LIBRARY_AUTHORS)
+        [ROOT, CONTINUE_LISTENING, LIBRARY, LIBRARY_DOWNLOADED, LIBRARY_SERIES, LIBRARY_AUTHORS]
 
     /**
      * Extract book ID from a media ID.

@@ -145,7 +145,7 @@ class BookDetailStatesTest :
                                         ratedAtMs = 0L,
                                     ),
                                 external = null,
-                                breakdown = emptyList(),
+                                breakdown = [],
                                 canRefresh = false,
                                 isRefreshingExternal = false,
                                 isCheckingExternal = false,

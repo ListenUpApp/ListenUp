@@ -94,7 +94,7 @@ import androidx.compose.ui.semantics.semantics
 
 private const val ROLE_MEMBER = "member"
 private const val ROLE_ADMIN = "admin"
-private val EXPIRY_OPTIONS = listOf(1, 7, 30)
+private val EXPIRY_OPTIONS = [1, 7, 30]
 
 /**
  * Create invite screen - Material 3 Expressive form to create new invites: a color-blocked

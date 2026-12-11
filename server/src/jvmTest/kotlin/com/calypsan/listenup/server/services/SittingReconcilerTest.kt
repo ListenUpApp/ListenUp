@@ -56,7 +56,7 @@ class SittingReconcilerTest :
                 reconcile()
 
                 sittings().map { it.startedAt to it.endedAt } shouldBe
-                    listOf(0L to 20 * MINUTE, 81 * MINUTE to 90 * MINUTE)
+                    [0L to 20 * MINUTE, 81 * MINUTE to 90 * MINUTE]
             }
         }
 
@@ -69,7 +69,7 @@ class SittingReconcilerTest :
                 reconcile()
                 reconcile(OTHER_BOOK)
 
-                sittings().map { it.startedAt to it.endedAt } shouldBe listOf(0L to 90 * MINUTE)
+                sittings().map { it.startedAt to it.endedAt } shouldBe [0L to 90 * MINUTE]
                 sittings(OTHER_BOOK) shouldHaveSize 1
             }
         }
@@ -194,7 +194,7 @@ class SittingReconcilerTest :
 
                 reconcile()
 
-                sittings().map { it.beganRead } shouldBe listOf(SittingStart.FIRST, SittingStart.NONE)
+                sittings().map { it.beganRead } shouldBe [SittingStart.FIRST, SittingStart.NONE]
             }
         }
 

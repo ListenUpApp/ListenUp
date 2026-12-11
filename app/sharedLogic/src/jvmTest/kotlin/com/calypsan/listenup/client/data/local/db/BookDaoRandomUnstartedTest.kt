@@ -124,13 +124,13 @@ private suspend fun randomUnstartedLinkBookToSeries(
     sequence: Double?,
 ) {
     bookSeriesDao.insertAll(
-        listOf(
+        [
             BookSeriesCrossRef(
                 bookId = BookId(bookId),
                 seriesId = SeriesId(seriesId),
                 sequence = sequence,
             ),
-        ),
+        ],
     )
 }
 

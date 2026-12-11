@@ -36,7 +36,7 @@ class MyShelvesScreenTest {
             updatedAtMs = 0,
         )
 
-    private val twoShelves = listOf(shelf("Winter"), shelf("Road trip"))
+    private val twoShelves = [shelf("Winter"), shelf("Road trip")]
 
     private fun show(
         state: MyShelvesUiState,
@@ -81,7 +81,7 @@ class MyShelvesScreenTest {
 
     @Test
     fun `with no shelves the list shows the invitation`() {
-        show(MyShelvesUiState.Ready(emptyList()))
+        show(MyShelvesUiState.Ready([]))
         composeRule
             .onNodeWithText("A shelf is your own list of audiobooks — a series, a mood, a plan for the winter.")
             .assertIsDisplayed()

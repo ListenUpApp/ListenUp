@@ -39,7 +39,7 @@ class SeriesMergeDialogTest {
         composeRule.setContent {
             MaterialTheme {
                 SeriesMergeDialog(
-                    candidates = listOf(CANDIDATE),
+                    candidates = [CANDIDATE],
                     truncated = false,
                     query = "",
                     bookCount = PLURAL_BOOK_COUNT,
@@ -59,7 +59,7 @@ class SeriesMergeDialogTest {
         composeRule.setContent {
             MaterialTheme {
                 SeriesMergeDialog(
-                    candidates = listOf(CANDIDATE),
+                    candidates = [CANDIDATE],
                     truncated = false,
                     query = "",
                     bookCount = SINGULAR_BOOK_COUNT,
@@ -75,7 +75,7 @@ class SeriesMergeDialogTest {
 
     @Test
     fun `a chosen target the search has hidden cannot be merged into`() {
-        var shown by mutableStateOf(listOf(CANDIDATE, OTHER))
+        var shown by mutableStateOf([CANDIDATE, OTHER])
         val merged = mutableListOf<SeriesId>()
         composeRule.setContent {
             MaterialTheme {
@@ -93,11 +93,11 @@ class SeriesMergeDialogTest {
         composeRule.onNodeWithText(CANDIDATE.displayName).performClick()
         composeRule.onNodeWithText(CONFIRM).assertIsEnabled()
 
-        shown = listOf(OTHER)
+        shown = [OTHER]
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText(CONFIRM).assertIsNotEnabled()
-        merged shouldBe emptyList()
+        merged shouldBe []
     }
 
     @Test
@@ -105,7 +105,7 @@ class SeriesMergeDialogTest {
         composeRule.setContent {
             MaterialTheme {
                 SeriesMergeDialog(
-                    candidates = listOf(CANDIDATE, OTHER),
+                    candidates = [CANDIDATE, OTHER],
                     truncated = false,
                     query = "",
                     bookCount = PLURAL_BOOK_COUNT,

@@ -10,12 +10,12 @@ import io.kotest.matchers.shouldBe
 class HomeStateSignalsTest :
     FunSpec({
         test("the state's signals: offline is any connectivity but online; the strip is arriving or scanning") {
-            homeReady(HomeSlot.Absent, emptyList()).isOffline shouldBe false
-            homeReady(HomeSlot.Absent, emptyList(), connectivity = HomeConnectivity.ServerUnreachable).isOffline shouldBe true
-            homeReady(HomeSlot.Absent, emptyList(), connectivity = HomeConnectivity.Offline).isOffline shouldBe true
-            homeReady(HomeSlot.Absent, emptyList()).showsArrivalStrip shouldBe false
-            homeReady(HomeSlot.Absent, emptyList(), isLibraryArriving = true).showsArrivalStrip shouldBe true
-            homeReady(HomeSlot.Absent, emptyList(), scanProgress = scan()).showsArrivalStrip shouldBe true
+            homeReady(HomeSlot.Absent, []).isOffline shouldBe false
+            homeReady(HomeSlot.Absent, [], connectivity = HomeConnectivity.ServerUnreachable).isOffline shouldBe true
+            homeReady(HomeSlot.Absent, [], connectivity = HomeConnectivity.Offline).isOffline shouldBe true
+            homeReady(HomeSlot.Absent, []).showsArrivalStrip shouldBe false
+            homeReady(HomeSlot.Absent, [], isLibraryArriving = true).showsArrivalStrip shouldBe true
+            homeReady(HomeSlot.Absent, [], scanProgress = scan()).showsArrivalStrip shouldBe true
         }
     })
 

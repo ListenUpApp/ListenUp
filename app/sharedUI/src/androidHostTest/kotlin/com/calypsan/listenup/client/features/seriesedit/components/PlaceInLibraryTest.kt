@@ -67,7 +67,7 @@ class PlaceInLibraryTest {
 
         composeRule.onAllNodesWithContentDescription("Move later").onFirst().performClick()
 
-        events shouldContain SeriesEditUiEvent.ChildSeriesReordered(listOf("era2", "era1"))
+        events shouldContain SeriesEditUiEvent.ChildSeriesReordered(["era2", "era1"])
         // The announcement's text loads from resources off the click, so it lands a moment later.
         composeRule.waitUntil(ANNOUNCE_TIMEOUT_MS) {
             composeRule
@@ -97,7 +97,7 @@ class PlaceInLibraryTest {
                 .single { it.label == "Move later" }
         laterAction.action() shouldBe true
 
-        events shouldContain SeriesEditUiEvent.ChildSeriesReordered(listOf("era2", "era1"))
+        events shouldContain SeriesEditUiEvent.ChildSeriesReordered(["era2", "era1"])
     }
 
     @Test
@@ -135,10 +135,10 @@ class PlaceInLibraryTest {
                 parentId = "cosmere",
                 parentName = "Cosmere",
                 childSeries =
-                    listOf(
+                    [
                         SeriesCandidate(SeriesId("era1"), "Mistborn Era 1", 4),
                         SeriesCandidate(SeriesId("era2"), "Mistborn Era 2", 4),
-                    ),
+                    ],
             )
     }
 }

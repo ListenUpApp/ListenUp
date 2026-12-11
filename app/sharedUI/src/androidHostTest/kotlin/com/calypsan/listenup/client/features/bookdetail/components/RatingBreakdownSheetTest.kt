@@ -44,7 +44,7 @@ class RatingBreakdownSheetTest {
     val composeRule = createComposeRule()
 
     private fun show(
-        breakdown: List<ExternalRating> = listOf(AUDIBLE, HARDCOVER),
+        breakdown: List<ExternalRating> = [AUDIBLE, HARDCOVER],
         score: CombinedScore? = SCORE,
         listeners: ListenerAverage? = ListenerAverage(8.0, 3),
         canRefresh: Boolean = false,
@@ -95,7 +95,7 @@ class RatingBreakdownSheetTest {
 
     @Test
     fun `a source from an older server has no freshness line`() {
-        show(breakdown = listOf(AUDIBLE.copy(fetchedAtMs = null)), score = null, listeners = null)
+        show(breakdown = [AUDIBLE.copy(fetchedAtMs = null)], score = null, listeners = null)
 
         composeRule.onNodeWithText("Audible").assertIsDisplayed()
         composeRule.onNodeWithText("Updated", substring = true).assertDoesNotExist()

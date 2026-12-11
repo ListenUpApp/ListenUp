@@ -6,7 +6,7 @@ import io.kotest.matchers.shouldBe
 class CastMimeTypesTest :
     FunSpec({
         test("maps mp4-family formats to audio/mp4") {
-            listOf("m4b", "m4a", "mp4", "m4p").forEach { castMimeType(it) shouldBe "audio/mp4" }
+            ["m4b", "m4a", "mp4", "m4p"].forEach { castMimeType(it) shouldBe "audio/mp4" }
         }
         test("maps raw aac to audio/aac") { castMimeType("aac") shouldBe "audio/aac" }
         test("maps mp3 to audio/mpeg") { castMimeType("mp3") shouldBe "audio/mpeg" }

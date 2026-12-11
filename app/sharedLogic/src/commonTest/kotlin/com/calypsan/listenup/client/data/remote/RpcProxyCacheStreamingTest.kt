@@ -91,14 +91,14 @@ class RpcProxyCacheStreamingTest :
                 val [cache, connects] =
                     scriptedStreamCache(
                         ArrayDeque(
-                            listOf(
+                            [
                                 { flow { throw WebSocketException("handshake dropped") } },
                                 { flowOf("healed") },
-                            ),
+                            ],
                         ),
                     )
 
-                cache.streaming { it.observe() }.toList() shouldBe listOf("healed")
+                cache.streaming { it.observe() }.toList() shouldBe ["healed"]
                 connects() shouldBe 2 // 1 original (dead) + 1 resubscribe
             }
         }
@@ -109,15 +109,15 @@ class RpcProxyCacheStreamingTest :
                 val [cache, connects] =
                     scriptedStreamCache(
                         ArrayDeque(
-                            listOf(
+                            [
                                 { flow { throw WebSocketException("expected status code 101 but was 401") } },
                                 { flowOf("authed") },
-                            ),
+                            ],
                         ),
                         authRecovery = recovery,
                     )
 
-                cache.streaming { it.observe() }.toList() shouldBe listOf("authed")
+                cache.streaming { it.observe() }.toList() shouldBe ["authed"]
                 recovery.count shouldBe 1 // refreshed exactly once
                 connects() shouldBe 2
             }
@@ -140,10 +140,10 @@ class RpcProxyCacheStreamingTest :
                 val [cache, connects] =
                     scriptedStreamCache(
                         ArrayDeque(
-                            listOf(
+                            [
                                 { flow { throw WebSocketException("Fail to connect") } },
                                 { flowOf("must-not-run") },
-                            ),
+                            ],
                         ),
                         authRecovery = recovery,
                         handshakeStatusVisible = false,
@@ -160,7 +160,7 @@ class RpcProxyCacheStreamingTest :
                 val [cache, connects] =
                     scriptedStreamCache(
                         ArrayDeque(
-                            listOf(
+                            [
                                 {
                                     flow {
                                         emit("one")
@@ -168,7 +168,7 @@ class RpcProxyCacheStreamingTest :
                                     }
                                 },
                                 { flowOf("must-not-run") },
-                            ),
+                            ],
                         ),
                     )
 
@@ -185,7 +185,7 @@ class RpcProxyCacheStreamingTest :
                 val [cache, connects] =
                     scriptedStreamCache(
                         ArrayDeque(
-                            listOf(
+                            [
                                 {
                                     flow {
                                         emit("a")
@@ -194,7 +194,7 @@ class RpcProxyCacheStreamingTest :
                                     }
                                 },
                                 { flowOf("must-not-run") },
-                            ),
+                            ],
                         ),
                     )
 
@@ -216,14 +216,14 @@ class RpcProxyCacheStreamingTest :
                     val [cache, connects] =
                     scriptedStreamCache(
                         ArrayDeque(
-                            listOf(
+                            [
                                 {
                                     flow {
                                         emit("live")
                                         awaitCancellation()
                                     }
                                 },
-                            ),
+                            ],
                         ),
                     )
 

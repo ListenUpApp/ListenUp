@@ -24,7 +24,7 @@ class BookDetailHeroTest {
     private fun setHero(
         subtitle: String? = null,
         abridged: Boolean = false,
-        narrators: List<BookContributor> = listOf(BookContributor(id = "n1", name = "Michael Kramer")),
+        narrators: List<BookContributor> = [BookContributor(id = "n1", name = "Michael Kramer")],
         onShowCast: (CastRole) -> Unit = {},
     ) = composeRule.setContent {
         MaterialTheme {
@@ -34,8 +34,8 @@ class BookDetailHeroTest {
                 bookId = "b1",
                 title = "The Way of Kings",
                 subtitle = subtitle,
-                seriesPaths = emptyList(),
-                authors = listOf(BookContributor(id = "a1", name = "Brandon Sanderson")),
+                seriesPaths = [],
+                authors = [BookContributor(id = "a1", name = "Brandon Sanderson")],
                 narrators = narrators,
                 durationMs = (45 * 60 + 30) * 60_000L,
                 year = 2010,
@@ -87,7 +87,7 @@ class BookDetailHeroTest {
 
     @Test
     fun `All credits is there even when no narrator is credited`() {
-        setHero(narrators = emptyList())
+        setHero(narrators = [])
         composeRule.onNodeWithText("Read by", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("All credits").assertExists()
     }

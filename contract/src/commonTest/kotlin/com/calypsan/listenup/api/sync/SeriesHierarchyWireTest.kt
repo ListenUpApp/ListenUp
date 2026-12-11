@@ -41,7 +41,7 @@ class SeriesHierarchyWireTest :
 
         test("the hierarchy errors cross the wire as their own types") {
             val errors: List<AppError> =
-                listOf(SeriesError.ParentNotFound(), SeriesError.HierarchyCycle(), SeriesError.NameAlreadyExists())
+                [SeriesError.ParentNotFound(), SeriesError.HierarchyCycle(), SeriesError.NameAlreadyExists()]
             errors.forEach { error ->
                 json.decodeFromString(AppError.serializer(), json.encodeToString(AppError.serializer(), error)) shouldBe
                     error

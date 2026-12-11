@@ -64,7 +64,7 @@ class LibrarySetupViewModelTest :
                 // Default: scanLibrary is a no-op success unless a test overrides it.
                 everySuspend { scanLibrary() } returns AppResult.Success(Unit)
                 everySuspend { getSetupStatus() } returns AppResult.Success(SetupStatus(needsSetup = needsSetup))
-                everySuspend { browseFilesystem(any()) } returns AppResult.Success(emptyList())
+                everySuspend { browseFilesystem(any()) } returns AppResult.Success([])
             }
 
         fun makeLibraryFolder(path: String = "/audio/a"): LibraryFolder =
@@ -107,14 +107,14 @@ class LibrarySetupViewModelTest :
         test("a server that needs setup resolves to Browsing with the root loaded") {
             runTest {
                 val service = makeService()
-                everySuspend { service.browseFilesystem("/") } returns AppResult.Success(listOf(entry("/data")))
+                everySuspend { service.browseFilesystem("/") } returns AppResult.Success([entry("/data")])
 
                 val vm = vmFor(service)
                 advanceUntilIdle()
 
                 val browsing = vm.browsing()
                 browsing.currentPath shouldBe "/"
-                browsing.directories shouldBe listOf(entry("/data"))
+                browsing.directories shouldBe [entry("/data")]
                 browsing.isLoadingDirectories shouldBe false
             }
         }
@@ -173,7 +173,7 @@ class LibrarySetupViewModelTest :
         test("loadDirectory sets currentPath and directories from RPC response") {
             runTest {
                 val service = makeService()
-                val entries = listOf(entry("/data/audiobooks"), entry("/data/music"))
+                val entries = [entry("/data/audiobooks"), entry("/data/music")]
                 everySuspend { service.browseFilesystem("/data") } returns AppResult.Success(entries)
 
                 val vm = vmFor(service)
@@ -208,9 +208,9 @@ class LibrarySetupViewModelTest :
                 val service = makeService()
                 everySuspend { service.browseFilesystem("/slow") } calls {
                     delay(1_000)
-                    AppResult.Success(listOf(entry("/slow/old")))
+                    AppResult.Success([entry("/slow/old")])
                 }
-                everySuspend { service.browseFilesystem("/fast") } returns AppResult.Success(listOf(entry("/fast/new")))
+                everySuspend { service.browseFilesystem("/fast") } returns AppResult.Success([entry("/fast/new")])
                 val vm = vmFor(service)
                 advanceUntilIdle()
 
@@ -219,7 +219,7 @@ class LibrarySetupViewModelTest :
                 advanceUntilIdle()
 
                 vm.browsing().currentPath shouldBe "/fast"
-                vm.browsing().directories shouldBe listOf(entry("/fast/new"))
+                vm.browsing().directories shouldBe [entry("/fast/new")]
                 vm.browsing().isLoadingDirectories shouldBe false
             }
         }

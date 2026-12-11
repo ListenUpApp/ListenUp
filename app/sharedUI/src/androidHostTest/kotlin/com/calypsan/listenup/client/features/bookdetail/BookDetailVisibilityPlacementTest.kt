@@ -76,11 +76,11 @@ class BookDetailVisibilityPlacementTest {
     private var pickers = 0
 
     private val restrictedToKids =
-        BookVisibility.Restricted(listOf(CollectionRef("c1", "Kids")), HiddenFrom.Everyone)
+        BookVisibility.Restricted([CollectionRef("c1", "Kids")], HiddenFrom.Everyone)
 
     @Test
     fun `a restricted book's detail shows the card, and a name opens its collection`() {
-        show(ready(BookVisibility.Restricted(listOf(CollectionRef("c1", "Kids")), HiddenFrom.Everyone)))
+        show(ready(BookVisibility.Restricted([CollectionRef("c1", "Kids")], HiddenFrom.Everyone)))
         composeRule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Kids"))
         composeRule.onNodeWithText("Kids").performClick()
         composeRule.runOnIdle { opened shouldBe "c1" }
@@ -124,7 +124,7 @@ class BookDetailVisibilityPlacementTest {
     @Test
     @Config(qualifiers = TALL_PHONE)
     fun `even for a frame where held and visibility disagree, triage shows no card`() {
-        val restricted = BookVisibility.Restricted(listOf(CollectionRef("c1", "Kids")), HiddenFrom.Everyone)
+        val restricted = BookVisibility.Restricted([CollectionRef("c1", "Kids")], HiddenFrom.Everyone)
         show(ready(restricted).copy(isHeld = true, canPlay = false))
         composeRule.onNodeWithText("Release to members").assertExists()
         composeRule.onNodeWithText("Visibility").assertDoesNotExist()
@@ -133,7 +133,7 @@ class BookDetailVisibilityPlacementTest {
     @Test
     @Config(qualifiers = Windows.TABLET)
     fun `the wide triage layout shows no card either, even mid-disagreement`() {
-        val restricted = BookVisibility.Restricted(listOf(CollectionRef("c1", "Kids")), HiddenFrom.Everyone)
+        val restricted = BookVisibility.Restricted([CollectionRef("c1", "Kids")], HiddenFrom.Everyone)
         show(ready(restricted).copy(isHeld = true, canPlay = false))
         composeRule.onNodeWithText("Release to members").assertExists()
         composeRule.onNodeWithText("Visibility").assertDoesNotExist()
@@ -195,8 +195,8 @@ class BookDetailVisibilityPlacementTest {
                 libraryId = LibraryId("lib"),
                 folderId = FolderId("folder"),
                 title = "Dune",
-                authors = emptyList(),
-                narrators = emptyList(),
+                authors = [],
+                narrators = [],
                 duration = 1_200_000L,
                 coverPath = "/tmp/cover-b1.webp",
                 addedAt = Timestamp(0L),
@@ -209,24 +209,24 @@ class BookDetailVisibilityPlacementTest {
         visibility = visibility,
         readingStage = ReadingStage.NotStarted,
         sectionOrder =
-            listOf(
+            [
                 BookDetailSection.About,
                 BookDetailSection.Ratings,
                 BookDetailSection.Hardcover,
                 BookDetailSection.Readers,
                 BookDetailSection.Details,
-            ),
+            ],
     )
 
     private fun show(state: BookDetailUiState.Ready) {
         val readers =
             mock<BookReadersRepository>(MockMode.autoUnit) {
-                every { observeReadersFor(any()) } returns flowOf(BookReaders(readers = emptyList()))
+                every { observeReadersFor(any()) } returns flowOf(BookReaders(readers = []))
             }
         val ratings =
             mock<BookRatingRepository>(MockMode.autoUnit) {
-                every { observeForBook(any()) } returns flowOf(emptyList())
-                every { observeExternalForBook(any()) } returns flowOf(emptyList())
+                every { observeForBook(any()) } returns flowOf([])
+                every { observeExternalForBook(any()) } returns flowOf([])
                 every { observeCombinedScore(any()) } returns flowOf(null)
                 every { observeExternalCheck(any()) } returns flowOf()
             }

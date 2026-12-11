@@ -37,7 +37,7 @@ class DownloadRepositoryImplCancelForBookTest :
         test("cancelForBook returns Failure when a row's updateState write throws, not silent Success") {
             runTest {
                 val rows =
-                    listOf(
+                    [
                         DownloadEntity(
                             audioFileId = "f1",
                             bookId = "b1",
@@ -52,7 +52,7 @@ class DownloadRepositoryImplCancelForBookTest :
                             completedAt = null,
                             errorMessage = null,
                         ),
-                    )
+                    ]
                 val dao = FailingUpdateStateDownloadDao(rows = rows, failFor = setOf("f1"))
                 val sut =
                     DownloadRepositoryImpl(
@@ -71,7 +71,7 @@ class DownloadRepositoryImplCancelForBookTest :
         test("cancelForBook returns Success when every row's updateState write commits") {
             runTest {
                 val rows =
-                    listOf(
+                    [
                         DownloadEntity(
                             audioFileId = "f1",
                             bookId = "b1",
@@ -86,7 +86,7 @@ class DownloadRepositoryImplCancelForBookTest :
                             completedAt = null,
                             errorMessage = null,
                         ),
-                    )
+                    ]
                 val dao = FailingUpdateStateDownloadDao(rows = rows, failFor = emptySet())
                 val sut =
                     DownloadRepositoryImpl(
@@ -123,11 +123,11 @@ private class FailingUpdateStateDownloadDao(
 
     override suspend fun getByAudioFileId(audioFileId: String): DownloadEntity? = rows.firstOrNull { it.audioFileId == audioFileId }
 
-    override suspend fun getIncompleteWithin(maxRetries: Int): List<DownloadEntity> = emptyList()
+    override suspend fun getIncompleteWithin(maxRetries: Int): List<DownloadEntity> = []
 
     override suspend fun getLocalPath(audioFileId: String): String? = null
 
-    override suspend fun getLocalPaths(audioFileIds: List<String>): List<AudioFileLocalPath> = emptyList()
+    override suspend fun getLocalPaths(audioFileIds: List<String>): List<AudioFileLocalPath> = []
 
     override suspend fun insert(download: DownloadEntity) = error("not needed by cancelForBook")
 
@@ -248,9 +248,9 @@ private class FailingUpdateStateDownloadDao(
 
 /** [cancelForBook] reads no audio files; every member is a stub. */
 private object NoAudioFiles : AudioFileDao {
-    override suspend fun getForBook(bookId: String): List<AudioFileEntity> = emptyList()
+    override suspend fun getForBook(bookId: String): List<AudioFileEntity> = []
 
-    override suspend fun getBookIdsOwning(audioFileIds: List<String>): List<String> = emptyList()
+    override suspend fun getBookIdsOwning(audioFileIds: List<String>): List<String> = []
 
     override suspend fun upsertAll(entities: List<AudioFileEntity>) = error("not needed by cancelForBook")
 
@@ -266,9 +266,9 @@ private class NoopEnqueuer : DownloadEnqueuer {
 private class NoopBookRepository : BookRepository {
     override suspend fun refreshBooks(): AppResult<Unit> = AppResult.Success(Unit)
 
-    override suspend fun getChapters(bookId: String): List<Chapter> = emptyList()
+    override suspend fun getChapters(bookId: String): List<Chapter> = []
 
-    override fun observeChapters(bookId: String): Flow<List<Chapter>> = flowOf(emptyList())
+    override fun observeChapters(bookId: String): Flow<List<Chapter>> = flowOf([])
 
     override fun observeBookTierLabels(bookId: String): Flow<TierLabels> = flowOf(TierLabels.None)
 
@@ -276,17 +276,17 @@ private class NoopBookRepository : BookRepository {
 
     override fun observeIsBookLive(id: String): Flow<Boolean> = flowOf(true)
 
-    override fun observeRandomUnstartedBooks(limit: Int): Flow<List<DiscoveryPick>> = flowOf(emptyList())
+    override fun observeRandomUnstartedBooks(limit: Int): Flow<List<DiscoveryPick>> = flowOf([])
 
-    override fun observeRecentlyAddedBooks(limit: Int): Flow<List<DiscoveryBook>> = flowOf(emptyList())
+    override fun observeRecentlyAddedBooks(limit: Int): Flow<List<DiscoveryBook>> = flowOf([])
 
-    override fun observeBookListItems(): Flow<List<BookListItem>> = flowOf(emptyList())
+    override fun observeBookListItems(): Flow<List<BookListItem>> = flowOf([])
 
-    override fun observeBookListItems(ids: List<String>): Flow<List<BookListItem>> = flowOf(emptyList())
+    override fun observeBookListItems(ids: List<String>): Flow<List<BookListItem>> = flowOf([])
 
     override suspend fun getBookListItem(id: String): BookListItem? = null
 
-    override suspend fun getBookListItems(ids: List<String>): List<BookListItem> = emptyList()
+    override suspend fun getBookListItems(ids: List<String>): List<BookListItem> = []
 
     override fun observeBookDetail(id: String): Flow<BookDetail?> = flowOf(null)
 
@@ -296,7 +296,7 @@ private class NoopBookRepository : BookRepository {
 
     override fun observeFirstSeriesId(id: String): Flow<String?> = flowOf(null)
 
-    override fun search(query: String): Flow<List<BookListItem>> = flowOf(emptyList())
+    override fun search(query: String): Flow<List<BookListItem>> = flowOf([])
 
     override suspend fun getBookDetail(id: String): BookDetail? = null
 

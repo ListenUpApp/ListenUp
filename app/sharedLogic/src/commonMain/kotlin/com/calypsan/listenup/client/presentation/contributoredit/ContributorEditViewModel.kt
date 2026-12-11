@@ -126,7 +126,7 @@ class ContributorEditViewModel internal constructor(
             .distinctUntilChanged()
             .flatMapLatest { pickerVisible ->
                 if (!pickerVisible) {
-                    flowOf(emptyList())
+                    flowOf([])
                 } else {
                     combine(
                         form.flow.map { it?.contributorId to it?.mergeQuery.orEmpty() }.distinctUntilChanged(),
@@ -148,7 +148,7 @@ class ContributorEditViewModel internal constructor(
                             }.toList()
                     }
                 }
-            }.stateIn(viewModelScope, WhileSubscribedForUi, emptyList())
+            }.stateIn(viewModelScope, WhileSubscribedForUi, [])
 
     init {
         canCurateLibrary

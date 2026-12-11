@@ -28,8 +28,8 @@ private val PHM =
         id = 427_578L,
         title = "Project Hail Mary",
         subtitle = "A Novel",
-        authors = listOf(WEIR),
-        narrators = listOf(PORTER),
+        authors = [WEIR],
+        narrators = [PORTER],
         asin = "B08G9PRS1K",
         isbn13 = "9780593135204",
         audioSeconds = 58_253L,
@@ -40,7 +40,7 @@ private val GUIDE =
     FakeHardcoverCatalog.Book(
         id = 510_290L,
         title = "Project Hail Mary Study Guide",
-        authors = listOf(FakeHardcoverCatalog.Author(9L, "Milkyway Media")),
+        authors = [FakeHardcoverCatalog.Author(9L, "Milkyway Media")],
     )
 
 @Suppress("UseDataClass") // A rig of live, mutable fakes, not a value; identity equality is the right semantics.
@@ -84,7 +84,7 @@ private fun findTest(
 }
 
 private fun lookup(
-    keys: List<FindKey> = emptyList(),
+    keys: List<FindKey> = [],
     asin: String? = null,
     isbn: String? = null,
     identify: Boolean = true,
@@ -109,13 +109,13 @@ class HardcoverFindTest :
             findTest {
                 val answer = answer(lookup())
 
-                hardcover.operations shouldBe listOf("search", "find_books")
+                hardcover.operations shouldBe ["search", "find_books"]
                 answer.steps shouldBe setOf(FindStep.TEXT)
                 val phm = answer.books.first { it.key == "427578" }
                 phm.title shouldBe "Project Hail Mary"
                 phm.subtitle shouldBe "A Novel"
-                phm.authors shouldBe listOf("Andy Weir")
-                phm.narrators shouldBe listOf("Ray Porter")
+                phm.authors shouldBe ["Andy Weir"]
+                phm.narrators shouldBe ["Ray Porter"]
                 phm.durationMs shouldBe 58_253_000L
                 phm.asin shouldBe "B08G9PRS1K"
                 phm.region shouldBe null
@@ -133,7 +133,7 @@ class HardcoverFindTest :
 
                 val answer = answer(lookup(asin = "B08G9PRS1K", isbn = "9780593135204"))
 
-                hardcover.operations shouldBe listOf("search", "find_books")
+                hardcover.operations shouldBe ["search", "find_books"]
                 answer.steps shouldBe setOf(FindStep.LINK, FindStep.TEXT)
                 answer.books.first().key shouldBe "427578"
                 answer.books.first().viaLink shouldBe true
@@ -142,7 +142,7 @@ class HardcoverFindTest :
 
         test("the book's Hardcover ref is a link too") {
             findTest {
-                val answer = answer(lookup(keys = listOf(FindKey("427578"))))
+                val answer = answer(lookup(keys = [FindKey("427578")]))
                 answer.steps shouldBe setOf(FindStep.LINK, FindStep.TEXT)
                 answer.books.first().viaLink shouldBe true
             }
@@ -152,7 +152,7 @@ class HardcoverFindTest :
             findTest {
                 val answer = answer(lookup(asin = "B08G9PRS1K", isbn = "9780593135204"))
 
-                hardcover.operations shouldBe listOf("search", "find_books")
+                hardcover.operations shouldBe ["search", "find_books"]
                 answer.steps shouldBe setOf(FindStep.ASIN, FindStep.ISBN, FindStep.TEXT)
                 answer.books.count { it.key == "427578" } shouldBe 1
             }
@@ -178,7 +178,7 @@ class HardcoverFindTest :
                 rig.sql.seedTestUser("u1")
                 links.linkManually("u1", "book-1", PHM.id, null)
 
-                source.cacheDiscriminator(lookup(keys = listOf(FindKey("427578")))) shouldBe null
+                source.cacheDiscriminator(lookup(keys = [FindKey("427578")])) shouldBe null
             }
         }
 

@@ -75,13 +75,13 @@ class NowPlayingPageTest :
             title.getAttribute("href") shouldBe "/book/b7"
             title.getAttribute("aria-label") shouldBe "Go to book: The Way of Kings"
             title.click()
-            opened shouldBe listOf("b7")
+            opened shouldBe ["b7"]
             val cover = host.querySelector("a.np-cover") as HTMLAnchorElement
             cover.getAttribute("href") shouldBe "/book/b7"
             cover.getAttribute("tabindex") shouldBe "-1"
             cover.getAttribute("aria-hidden") shouldBe "true"
             cover.click()
-            opened shouldBe listOf("b7", "b7")
+            opened shouldBe ["b7", "b7"]
         }
 
         test("the cover's URL carries the book's hash, so a re-cover is not served from a year-old cache") {
@@ -102,7 +102,7 @@ class NowPlayingPageTest :
         }
 
         test("Streaming, Downloaded, downloaded-offline and casting say nothing, from a live region that is already there") {
-            listOf(AudioSource.Streaming, AudioSource.Downloaded, AudioSource.DownloadedOffline, AudioSource.Casting("Living Room"))
+            [AudioSource.Streaming, AudioSource.Downloaded, AudioSource.DownloadedOffline, AudioSource.Casting("Living Room")]
                 .forEach { quiet ->
                     val status = page(wayOfKings().copy(source = quiet)).querySelector("[role=status].np-status") as HTMLElement
                     status.textContent shouldBe ""
@@ -133,7 +133,7 @@ class NowPlayingPageTest :
                 page(
                     wayOfKings(
                         narrators =
-                            listOf(PlayerContributor("n1", "Michael Kramer", 1), PlayerContributor("n2", "Kate Reading", 1)),
+                            [PlayerContributor("n1", "Michael Kramer", 1), PlayerContributor("n2", "Kate Reading", 1)],
                     ),
                     onOpenContributor = { opened += it },
                 )
@@ -142,11 +142,11 @@ class NowPlayingPageTest :
             val kramer = host.querySelector(".np-read-by a") as HTMLAnchorElement
             kramer.getAttribute("href") shouldBe "/contributor/n1"
             kramer.click()
-            opened shouldBe listOf("n1")
+            opened shouldBe ["n1"]
         }
 
         test("a book with no author renders no byline rather than an empty line") {
-            page(wayOfKings(authors = emptyList())).querySelector(".np-by") shouldBe null
+            page(wayOfKings(authors = [])).querySelector(".np-by") shouldBe null
         }
 
         test("more than three narrators fold to the lead and a count, which opens the full list") {
@@ -164,10 +164,10 @@ class NowPlayingPageTest :
                 page(
                     wayOfKings(
                         series =
-                            listOf(
+                            [
                                 PlayerSeriesRef("s1", "The Stormlight Archive", "1"),
                                 PlayerSeriesRef("s2", "The Cosmere", "7"),
-                            ),
+                            ],
                     ),
                     onOpenSeries = { opened += it },
                 )
@@ -176,11 +176,11 @@ class NowPlayingPageTest :
             (links.item(0) as HTMLElement).textContent shouldBe "The Stormlight Archive · Book 1"
             (links.item(1) as HTMLElement).getAttribute("href") shouldBe "/series/s2"
             (links.item(1) as HTMLElement).click()
-            opened shouldBe listOf("s2")
+            opened shouldBe ["s2"]
         }
 
         test("a standalone book renders no series line") {
-            page(wayOfKings(series = emptyList())).querySelector(".np-series") shouldBe null
+            page(wayOfKings(series = [])).querySelector(".np-series") shouldBe null
         }
 
         test("the book card states the chapter, the time left in it and a passive book bar, and no book sentence") {
@@ -236,7 +236,7 @@ class NowPlayingPageTest :
         }
 
         test("a chapterless book reads Whole book") {
-            val host = page(wayOfKings(chapters = emptyList()))
+            val host = page(wayOfKings(chapters = []))
             (host.querySelector(".np-bookcard .np-ch") as HTMLElement).textContent shouldBe "Whole book"
         }
 
@@ -251,13 +251,13 @@ class NowPlayingPageTest :
 
 /** Five narrators, the first with fourteen books in this role and the last with none. */
 private val FIVE_NARRATORS =
-    listOf(
+    [
         PlayerContributor("n1", "Michael Kramer", 14),
         PlayerContributor("n2", "Kate Reading", 1),
         PlayerContributor("n3", "Narrator 3", 2),
         PlayerContributor("n4", "Narrator 4", 3),
         PlayerContributor("n5", "Narrator 5", 0),
-    )
+    ]
 
 /**
  * The byline's people with their books (PK1, C12), at a phone's width and a desktop's: "& 4 more" opens a list of links,
@@ -268,7 +268,7 @@ class NowPlayingBylineTest :
         val frames = ViewportFrames()
         afterTest { frames.disposeAll() }
 
-        listOf(PHONE to 844, 1440 to 900).forEach { [width, height] ->
+        [PHONE to 844, 1440 to 900].forEach { [width, height] ->
             test("at ${width}px five narrators fold, and the list shows each person's books as a 44px link") {
                 val frame =
                     frames.mount(width, height) {

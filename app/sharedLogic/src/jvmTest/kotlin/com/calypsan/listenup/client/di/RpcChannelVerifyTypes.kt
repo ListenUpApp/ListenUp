@@ -9,4 +9,4 @@ import kotlin.reflect.KClass
  * builds inline instead of resolving from the graph. Koin's `verify()` reads a class's constructor, not
  * the definition that calls it, so every module that declares a channel lists these as extra types.
  */
-internal val RPC_CHANNEL_INLINE_ARGUMENTS: List<KClass<*>> = listOf(RpcDispatch::class, RpcPolicy::class)
+internal val RPC_CHANNEL_INLINE_ARGUMENTS: List<KClass<*>> = [RpcDispatch::class, RpcPolicy::class]

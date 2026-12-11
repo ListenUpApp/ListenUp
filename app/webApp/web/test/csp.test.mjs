@@ -26,8 +26,8 @@ const vitePolicy = () =>
 const ktorPolicy = () =>
   directivesAfter(
     read('../../../../server/src/commonMain/kotlin/com/calypsan/listenup/server/routes/WebAppRoutes.kt'),
-    'private val ContentSecurityPolicy =\n    listOf(',
-    ').joinToString',
+    'private val ContentSecurityPolicy =\n    [',
+    '].joinToString',
   )
 
 test('the policy is read from both files, or the parity check below proves nothing', () => {

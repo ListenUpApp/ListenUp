@@ -156,7 +156,7 @@ internal fun cachedTagsIn(
             is JsonObject -> element
             is JsonPrimitive -> element.contentOrNull?.let(::objectOrNull)
             is JsonArray, null -> null
-        } ?: return emptyList()
+        } ?: return []
     return (tags[category] as? JsonArray).orEmpty().mapNotNull { entry ->
         val tag = entry as? JsonObject ?: return@mapNotNull null
         val label =

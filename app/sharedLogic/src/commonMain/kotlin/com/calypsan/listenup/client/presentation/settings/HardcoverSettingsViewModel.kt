@@ -91,7 +91,7 @@ sealed interface HardcoverSettingsUiState {
         val isDisconnecting: Boolean,
         val lastSyncedAt: Long? = null,
         val sync: HardcoverSyncStatus = HardcoverSyncStatus.Idle,
-        val booksToMatch: List<HardcoverBookToMatch> = emptyList(),
+        val booksToMatch: List<HardcoverBookToMatch> = [],
         val isMatchListKnown: Boolean = false,
         val shareMode: HardcoverShareMode = HardcoverShareMode.AS_I_LISTEN,
         val isSavingShareMode: Boolean = false,
@@ -399,7 +399,7 @@ class HardcoverSettingsViewModel(
 
     private fun booksNamed(ids: List<String>): Flow<List<HardcoverBookToMatch>> =
         if (ids.isEmpty()) {
-            flowOf(emptyList())
+            flowOf([])
         } else {
             bookRepository.observeBookListItems(ids).map { items ->
                 val byId = items.associateBy { it.id.value }

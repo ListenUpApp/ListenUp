@@ -71,12 +71,12 @@ class ActivityFeedViewModel internal constructor(
     private val listeningNow: Flow<List<ActiveSession>> =
         combine(
             currentUserId.flatMapLatest { me ->
-                if (me == null) flowOf(emptyList()) else activeSessionRepository.observeListeningNow(me)
+                if (me == null) flowOf([]) else activeSessionRepository.observeListeningNow(me)
             },
             serverReachability.state,
         ) { live, reachability ->
             // Unknown (still connecting) is not stale: only a known-down server dates the roster, as on Discover.
-            if (reachability is Reachability.Unreachable) emptyList() else live
+            if (reachability is Reachability.Unreachable) [] else live
         }
 
     /**
@@ -275,7 +275,7 @@ sealed interface ActivityFeedUiState {
      */
     data class Ready(
         val activities: List<ActivityUiModel>,
-        val listeningNow: List<ListeningNowUiModel> = emptyList(),
+        val listeningNow: List<ListeningNowUiModel> = [],
     ) : ActivityFeedUiState {
         /** Every row in the order the feed shows them: a live row sorts as now, above every event. */
         val entries: List<ActivityFeedEntry> = listeningNow + activities

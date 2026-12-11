@@ -13,7 +13,7 @@ internal fun isVirtualInterfaceName(name: String): Boolean {
 }
 
 private val VIRTUAL_INTERFACE_PREFIXES =
-    listOf(
+    [
         "docker",
         "veth",
         "virbr",
@@ -28,4 +28,4 @@ private val VIRTUAL_INTERFACE_PREFIXES =
         "ipsec",
         "gif",
         "stf",
-    )
+    ]

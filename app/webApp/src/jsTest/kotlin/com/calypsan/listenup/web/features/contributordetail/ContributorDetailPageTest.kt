@@ -123,7 +123,7 @@ class ContributorDetailPageTest :
                         contributor =
                             base.contributor.copy(
                                 description = "Born in Portland, Maine.\n\nWrites horror.",
-                                aliases = listOf("Richard Bachman", "John Swithen"),
+                                aliases = ["Richard Bachman", "John Swithen"],
                                 birthDate = "1947-09-21",
                                 website = "https://stephenking.com",
                             ),
@@ -221,10 +221,10 @@ class ContributorDetailPageTest :
                 contributorDetailPage(
                     readyContributor(
                         roleSections =
-                            listOf(
+                            [
                                 roleSection(role = ContributorRole.AUTHOR.apiValue, displayName = "Written By"),
                                 roleSection(role = ContributorRole.NARRATOR.apiValue, displayName = "Narrated By"),
-                            ),
+                            ],
                     ),
                 )
 
@@ -239,13 +239,13 @@ class ContributorDetailPageTest :
                 contributorDetailPage(
                     readyContributor(
                         roleSections =
-                            listOf(
+                            [
                                 roleSection(
                                     displayName = "Written By",
                                     bookCount = 58,
-                                    previewBooks = listOf(bookItem("b1", "The Institute")),
+                                    previewBooks = [bookItem("b1", "The Institute")],
                                 ),
-                            ),
+                            ],
                     ),
                 )
 
@@ -259,10 +259,10 @@ class ContributorDetailPageTest :
                 contributorDetailPage(
                     readyContributor(
                         roleSections =
-                            listOf(
+                            [
                                 roleSection(role = ContributorRole.AUTHOR.apiValue, displayName = "Written By"),
                                 roleSection(role = ContributorRole.NARRATOR.apiValue, displayName = "Narrated By"),
-                            ),
+                            ],
                     ),
                 )
 
@@ -278,21 +278,21 @@ class ContributorDetailPageTest :
             val root =
                 contributorDetailPage(
                     readyContributor(
-                        roleSections = listOf(roleSection(previewBooks = listOf(bookItem("b-institute", "The Institute")))),
+                        roleSections = [roleSection(previewBooks = [bookItem("b-institute", "The Institute")])],
                     ),
                     onOpenBook = { opened += it },
                 )
 
             (root.querySelector(".cd-tile") as HTMLElement).click()
 
-            opened shouldBe listOf("b-institute")
+            opened shouldBe ["b-institute"]
         }
 
         test("the credited-as line appears when an alias differs from the contributor's name") {
             val root =
                 contributorDetailPage(
                     readyContributor(
-                        roleSections = listOf(roleSection(previewBooks = listOf(bookItem("b1", "The Institute")))),
+                        roleSections = [roleSection(previewBooks = [bookItem("b1", "The Institute")])],
                         bookCreditedAs = mapOf("b1" to "Richard Bachman"),
                     ),
                 )
@@ -304,7 +304,7 @@ class ContributorDetailPageTest :
             val root =
                 contributorDetailPage(
                     readyContributor(
-                        roleSections = listOf(roleSection(previewBooks = listOf(bookItem("b1", "The Institute")))),
+                        roleSections = [roleSection(previewBooks = [bookItem("b1", "The Institute")])],
                         bookCreditedAs = emptyMap(),
                     ),
                 )
@@ -317,12 +317,12 @@ class ContributorDetailPageTest :
                 contributorDetailPage(
                     readyContributor(
                         roleSections =
-                            listOf(
+                            [
                                 roleSection(
                                     previewBooks =
-                                        listOf(bookItem("b-in-progress", "Fairy Tale"), bookItem("b-untracked", "Holly")),
+                                        [bookItem("b-in-progress", "Fairy Tale"), bookItem("b-untracked", "Holly")],
                                 ),
-                            ),
+                            ],
                         bookProgress = mapOf(BookId("b-in-progress") to inProgressAt(0.62f)),
                     ),
                 )
@@ -367,7 +367,7 @@ class ContributorDetailPageTest :
         test("the series panel renders a card per series when series exist") {
             val root =
                 contributorDetailPage(
-                    readyContributor(series = listOf(seriesWithBooks(name = "The Dark Tower"))),
+                    readyContributor(series = [seriesWithBooks(name = "The Dark Tower")]),
                 )
 
             val cards = root.querySelectorAll(".cd-series-card")
@@ -381,7 +381,7 @@ class ContributorDetailPageTest :
             val opened = mutableListOf<String>()
             val root =
                 contributorDetailPage(
-                    readyContributor(series = listOf(seriesWithBooks(id = "s-dt", name = "The Dark Tower"))),
+                    readyContributor(series = [seriesWithBooks(id = "s-dt", name = "The Dark Tower")]),
                     onOpenSeries = { opened += it },
                 )
 
@@ -389,11 +389,11 @@ class ContributorDetailPageTest :
             card.tagName shouldBe "BUTTON"
             card.click()
 
-            opened shouldBe listOf("s-dt")
+            opened shouldBe ["s-dt"]
         }
 
         test("the series panel is absent when there is no series") {
-            val root = contributorDetailPage(readyContributor(series = emptyList()))
+            val root = contributorDetailPage(readyContributor(series = []))
 
             (root.querySelector(".cd-series-card") == null) shouldBe true
         }
@@ -401,7 +401,7 @@ class ContributorDetailPageTest :
             val root =
                 contributorDetailPage(
                     readyContributor(
-                        roleSections = listOf(roleSection(bookCount = 40, previewBooks = listOf(bookItem("b1", "It")))),
+                        roleSections = [roleSection(bookCount = 40, previewBooks = [bookItem("b1", "It")])],
                     ),
                 )
 
@@ -413,12 +413,12 @@ class ContributorDetailPageTest :
                 contributorDetailPage(
                     readyContributor(
                         roleSections =
-                            listOf(
+                            [
                                 roleSection(
                                     bookCount = 1,
-                                    previewBooks = listOf(bookItem("b1", "It")),
+                                    previewBooks = [bookItem("b1", "It")],
                                 ),
-                            ),
+                            ],
                     ),
                 )
 
@@ -431,7 +431,7 @@ class ContributorDetailPageTest :
                 contributorDetailPage(
                     readyContributor(
                         roleSections =
-                            listOf(
+                            [
                                 roleSection(
                                     role = ContributorRole.AUTHOR.apiValue,
                                     displayName = "Written By",
@@ -442,7 +442,7 @@ class ContributorDetailPageTest :
                                     displayName = "Narrated By",
                                     bookCount = 12,
                                 ),
-                            ),
+                            ],
                     ),
                     onOpenRoleBooks = { opened = it },
                 )

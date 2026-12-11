@@ -11,9 +11,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * [observeOtherFinishers]; the other two reads start empty.
  */
 internal class FakeActivityRepository(
-    val finishers: MutableStateFlow<List<String>> = MutableStateFlow(emptyList()),
-    val recent: MutableStateFlow<List<Activity>> = MutableStateFlow(emptyList()),
-    val recentlyListened: MutableStateFlow<List<ProfileRecentBook>> = MutableStateFlow(emptyList()),
+    val finishers: MutableStateFlow<List<String>> = MutableStateFlow([]),
+    val recent: MutableStateFlow<List<Activity>> = MutableStateFlow([]),
+    val recentlyListened: MutableStateFlow<List<ProfileRecentBook>> = MutableStateFlow([]),
 ) : ActivityRepository {
     override fun observeRecent(limit: Int): Flow<List<Activity>> = recent
 

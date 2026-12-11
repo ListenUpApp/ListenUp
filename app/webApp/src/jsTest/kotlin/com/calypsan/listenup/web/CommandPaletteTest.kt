@@ -271,7 +271,7 @@ class CommandPaletteTest :
             val result =
                 searchResult(
                     query = "abc",
-                    hits = listOf(bookHit("b1", "Alpha"), bookHit("b2", "Bravo"), bookHit("b3", "Charlie")),
+                    hits = [bookHit("b1", "Alpha"), bookHit("b2", "Bravo"), bookHit("b3", "Charlie")],
                 )
             val [host, router, composition] = mountAt("/", openSearch = hitNavigatingSearch(result))
 
@@ -308,7 +308,7 @@ class CommandPaletteTest :
             val result =
                 searchResult(
                     query = "abc",
-                    hits = listOf(bookHit("b1", "Alpha"), bookHit("b2", "Bravo")),
+                    hits = [bookHit("b1", "Alpha"), bookHit("b2", "Bravo")],
                 )
             val [host, router, composition] = mountAt("/", openSearch = hitNavigatingSearch(result))
 
@@ -341,7 +341,7 @@ class CommandPaletteTest :
 
         test("Enter opens the highlighted BOOK hit, navigating to /book/{id}") {
             val result =
-                searchResult(query = "dune", hits = listOf(bookHit("b1", "Dune"), contributorHit("c1", "Frank Herbert")))
+                searchResult(query = "dune", hits = [bookHit("b1", "Dune"), contributorHit("c1", "Frank Herbert")])
             val [host, router, composition] = mountAt("/", openSearch = hitNavigatingSearch(result))
 
             try {
@@ -371,7 +371,7 @@ class CommandPaletteTest :
             // ⛔ The regression this pins: the palette highlighted contributor rows (they were in
             // SEARCH_OPENABLE_TYPES) while its own nav-action handler still dropped them into a
             // `Unit` arm. Pressing Enter did nothing at all. Both halves read one table now.
-            val result = searchResult(query = "herbert", hits = listOf(contributorHit("c9", "Frank Herbert")))
+            val result = searchResult(query = "herbert", hits = [contributorHit("c9", "Frank Herbert")])
             val [host, router, composition] = mountAt("/", openSearch = hitNavigatingSearch(result))
 
             try {
@@ -391,7 +391,7 @@ class CommandPaletteTest :
         }
 
         test("Enter opens a SERIES hit, now that a series has a page to open") {
-            val result = searchResult(query = "dune", hits = listOf(seriesHit("s1", "Dune")))
+            val result = searchResult(query = "dune", hits = [seriesHit("s1", "Dune")])
             val [host, router, composition] = mountAt("/", openSearch = hitNavigatingSearch(result))
 
             try {
@@ -411,7 +411,7 @@ class CommandPaletteTest :
         }
 
         test("Enter opens a TAG hit on the tag's own shelf") {
-            val result = searchResult(query = "grim", hits = listOf(tagHit("t1", "Grimdark")))
+            val result = searchResult(query = "grim", hits = [tagHit("t1", "Grimdark")])
             val [host, router, composition] = mountAt("/", openSearch = hitNavigatingSearch(result))
 
             try {
@@ -454,7 +454,7 @@ class CommandPaletteTest :
 
         test("opening, typing and arrowing do not change the URL") {
             val result =
-                searchResult(query = "dune", hits = listOf(bookHit("b1", "Alpha"), bookHit("b2", "Bravo")))
+                searchResult(query = "dune", hits = [bookHit("b1", "Alpha"), bookHit("b2", "Bravo")])
             val [host, router, composition] = mountAt("/library", openSearch = hitNavigatingSearch(result))
 
             try {
@@ -524,7 +524,7 @@ class CommandPaletteTest :
         test("Tab reaches the palette's own buttons instead of being swallowed") {
             // The palette renders "See all" buttons, so Tab has somewhere to go. The modal dialog
             // already keeps focus inside it; cancelling the key took the buttons away from the keyboard.
-            val result = searchResult(query = "dune", hits = listOf(bookHit("b1", "Dune")))
+            val result = searchResult(query = "dune", hits = [bookHit("b1", "Dune")])
             val [host, router, composition] = mountAt("/", openSearch = hitNavigatingSearch(result))
 
             try {
@@ -548,7 +548,7 @@ class CommandPaletteTest :
 
         test("Enter during IME composition does not open the highlighted hit") {
             // Enter while composing confirms the candidate; it is not "open this result".
-            val result = searchResult(query = "dune", hits = listOf(bookHit("b1", "Dune")))
+            val result = searchResult(query = "dune", hits = [bookHit("b1", "Dune")])
             val [host, router, composition] = mountAt("/", openSearch = hitNavigatingSearch(result))
 
             try {

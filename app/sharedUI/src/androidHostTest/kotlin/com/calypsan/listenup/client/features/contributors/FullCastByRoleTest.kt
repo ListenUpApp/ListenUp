@@ -24,20 +24,20 @@ class FullCastByRoleTest {
     val composeRule = createComposeRule()
 
     private val everyone =
-        listOf(
-            BookContributor(id = "a1", name = "Ann Author", roles = listOf("author")),
-            BookContributor(id = "n1", name = "Ned Narrator", roles = listOf("narrator")),
-            BookContributor(id = "n2", name = "Nia Narrator", roles = listOf("narrator")),
-            BookContributor(id = "t1", name = "Tess Both", roles = listOf("translator", "narrator")),
-        )
+        [
+            BookContributor(id = "a1", name = "Ann Author", roles = ["author"]),
+            BookContributor(id = "n1", name = "Ned Narrator", roles = ["narrator"]),
+            BookContributor(id = "n2", name = "Nia Narrator", roles = ["narrator"]),
+            BookContributor(id = "t1", name = "Tess Both", roles = ["translator", "narrator"]),
+        ]
 
     private fun show() {
         composeRule.setContent {
             MaterialTheme {
                 FullCastSheetFor(
                     role = CastRole.All,
-                    authors = emptyList(),
-                    narrators = emptyList(),
+                    authors = [],
+                    narrators = [],
                     onContributorClick = {},
                     onDismiss = {},
                     everyone = everyone,
@@ -48,7 +48,7 @@ class FullCastByRoleTest {
     }
 
     private fun assertGroupedByRole() {
-        listOf("Author", "Narrators", "Translator").forEach { role ->
+        ["Author", "Narrators", "Translator"].forEach { role ->
             composeRule.onNode(isHeading() and hasText(role)).assertExists()
         }
         composeRule.onAllNodesWithText("Tess Both").fetchSemanticsNodes().size shouldBe 2

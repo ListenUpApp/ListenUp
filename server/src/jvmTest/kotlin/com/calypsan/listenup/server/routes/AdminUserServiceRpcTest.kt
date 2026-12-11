@@ -110,7 +110,7 @@ class AdminUserServiceRpcTest :
                         }.withService<AdminUserService>()
 
                 val pending = service.listPendingUsers().shouldBeInstanceOf<AppResult.Success<List<User>>>().data
-                pending.map { it.id.value } shouldBe listOf(pendingId)
+                pending.map { it.id.value } shouldBe [pendingId]
             }
         }
     })

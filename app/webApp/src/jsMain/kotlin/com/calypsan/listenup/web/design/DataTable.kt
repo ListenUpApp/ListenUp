@@ -93,7 +93,7 @@ fun <T> DataTable(
     sortDescending: Boolean = false,
     allState: SelectAllState = SelectAllState.None,
     selectionLabel: SelectionLabel<T> = SelectionLabel(all = "Select all rows") { "Select row" },
-    rowActions: List<WebIcon> = emptyList(),
+    rowActions: List<WebIcon> = [],
     onRowClick: ((T) -> Unit)? = null,
     onToggleRow: ((T) -> Unit)? = null,
     onToggleAll: (() -> Unit)? = null,

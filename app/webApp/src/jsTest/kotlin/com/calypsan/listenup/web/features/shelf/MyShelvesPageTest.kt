@@ -28,7 +28,7 @@ class MyShelvesPageTest :
         ): HTMLElement = mounts.mount { MyShelvesPage(state, onOpenShelf = onOpenShelf, onCreateShelf = onCreateShelf, onRetry = onRetry) }
 
         test("the page is headed My shelves and lists every shelf as Home's card") {
-            val host = page(MyShelvesUiState.Ready(listOf(shelf("Winter"), shelf("Mood"))))
+            val host = page(MyShelvesUiState.Ready([shelf("Winter"), shelf("Mood")]))
             (host.querySelector("h1") as HTMLElement).textContent shouldBe "My shelves"
             host.querySelectorAll(".shelves-page .home-shelf").length shouldBe 2
         }
@@ -38,7 +38,7 @@ class MyShelvesPageTest :
             var opened: String? = null
             val host =
                 page(
-                    MyShelvesUiState.Ready(listOf(shelf("Winter"), shelf("Mood"))),
+                    MyShelvesUiState.Ready([shelf("Winter"), shelf("Mood")]),
                     onOpenShelf = { opened = it },
                     onCreateShelf = { created = true },
                 )
@@ -49,7 +49,7 @@ class MyShelvesPageTest :
         }
 
         test("no shelves is the invitation, with New shelf still there") {
-            val host = page(MyShelvesUiState.Ready(emptyList()))
+            val host = page(MyShelvesUiState.Ready([]))
             host.textContent.orEmpty() shouldContain
                 "A shelf is your own list of audiobooks — a series, a mood, a plan for the winter."
             host.buttonsLabelled("New shelf").size shouldBe 1

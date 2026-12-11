@@ -16,10 +16,10 @@ class AncestorPruneOpsTest :
 
         test("one prune per level between the directory and the library root, deepest first") {
             ancestorPruneOps(Path(root, "Author/Series/Book 1"), "Author/Series/Book 1") shouldBe
-                listOf(
+                [
                     WriteOp.DeleteDirIfEmpty(Path(root, "Author/Series")),
                     WriteOp.DeleteDirIfEmpty(Path(root, "Author")),
-                )
+                ]
         }
 
         test("a directory directly under the root has no ancestors to prune — the root is never one") {
@@ -32,6 +32,6 @@ class AncestorPruneOpsTest :
 
         test("a trailing slash on the relative path does not add a level") {
             ancestorPruneOps(Path(root, "Author/Book"), "Author/Book/") shouldBe
-                listOf(WriteOp.DeleteDirIfEmpty(Path(root, "Author")))
+                [WriteOp.DeleteDirIfEmpty(Path(root, "Author"))]
         }
     })

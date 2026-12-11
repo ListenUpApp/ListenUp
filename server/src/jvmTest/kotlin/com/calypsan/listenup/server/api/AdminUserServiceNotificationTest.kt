@@ -157,7 +157,7 @@ class AdminUserServiceNotificationTest :
                         .userId
                 }
 
-        for (approved in listOf(true, false)) {
+        for (approved in [true, false]) {
             val decision = if (approved) "approving" else "denying"
             test("$decision a registration marks its approval request read for every admin") {
                 withSqlDatabase {
@@ -184,7 +184,7 @@ class AdminUserServiceNotificationTest :
                             .decidePendingRegistration(PendingRegistrationDecision(UserId("p1"), approved = approved))
                             .shouldBeInstanceOf<AppResult.Success<*>>()
 
-                        for (admin in listOf("root1", "admin2")) {
+                        for (admin in ["root1", "admin2"]) {
                             val rows = approvalRowsFor(admin)
                             rows.getValue("p1").read_at shouldBe fixedClock.now().toEpochMilliseconds()
                             rows.getValue("p2").read_at shouldBe null

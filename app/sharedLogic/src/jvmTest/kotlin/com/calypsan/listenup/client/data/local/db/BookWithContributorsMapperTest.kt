@@ -59,7 +59,7 @@ class BookWithContributorsMapperTest :
         val seriesId = SeriesId("series-1")
 
         fun makeContributors() =
-            listOf(
+            [
                 ContributorEntity(
                     id = authorId,
                     name = "Brandon Sanderson",
@@ -90,10 +90,10 @@ class BookWithContributorsMapperTest :
                     createdAt = createdAt,
                     updatedAt = updatedAt,
                 ),
-            )
+            ]
 
         fun makeContributorRoles() =
-            listOf(
+            [
                 BookContributorCrossRef(
                     bookId = bookId,
                     contributorId = authorId,
@@ -112,10 +112,10 @@ class BookWithContributorsMapperTest :
                     role = "narrator",
                     creditedAs = null,
                 ),
-            )
+            ]
 
         fun makeSeries() =
-            listOf(
+            [
                 SeriesEntity(
                     id = seriesId,
                     name = "The Stormlight Archive",
@@ -123,16 +123,16 @@ class BookWithContributorsMapperTest :
                     createdAt = createdAt,
                     updatedAt = updatedAt,
                 ),
-            )
+            ]
 
         fun makeSeriesSequences() =
-            listOf(
+            [
                 BookSeriesCrossRef(
                     bookId = bookId,
                     seriesId = seriesId,
                     sequence = 1.0,
                 ),
-            )
+            ]
 
         test("toListItem returns BookListItem with authors and narrators populated, no detail-only fields") {
             val imageStorage = mock<ImageStorage>()
@@ -152,13 +152,13 @@ class BookWithContributorsMapperTest :
             result.id shouldBe bookId
             result.title shouldBe "The Way of Kings"
             // Authors
-            result.authors shouldBe listOf(BookContributor(id = "contrib-author", name = "Brandon Sanderson"))
+            result.authors shouldBe [BookContributor(id = "contrib-author", name = "Brandon Sanderson")]
             // Narrators
             result.narrators shouldBe
-                listOf(
+                [
                     BookContributor(id = "contrib-narrator", name = "Michael Kramer"),
                     BookContributor(id = "contrib-narrator2", name = "Kate Reading"),
-                )
+                ]
             // Series populated from junction.
             result.series.size shouldBe 1
             result.series.first().seriesName shouldBe "The Stormlight Archive"
@@ -168,8 +168,8 @@ class BookWithContributorsMapperTest :
             val imageStorage = mock<ImageStorage>()
             every { imageStorage.exists(any()) } returns false
 
-            val genres = listOf(Genre(id = "genre-1", name = "Fantasy", slug = "fantasy", path = "/fantasy"))
-            val tags = listOf(Tag(id = "tag-1", name = "Epic", slug = "epic"))
+            val genres = [Genre(id = "genre-1", name = "Fantasy", slug = "fantasy", path = "/fantasy")]
+            val tags = [Tag(id = "tag-1", name = "Epic", slug = "epic")]
 
             val bookWithContributors =
                 BookWithContributors(
@@ -180,17 +180,17 @@ class BookWithContributorsMapperTest :
                     seriesSequences = makeSeriesSequences(),
                 )
 
-            val result = bookWithContributors.toDetail(imageStorage, genres, tags, emptyList())
+            val result = bookWithContributors.toDetail(imageStorage, genres, tags, [])
 
             // allContributors: every distinct contributor with all roles grouped.
             // The fixture has authorId (role: author), narratorId (role: narrator), narrator2Id (role: narrator) — 3 distinct contributors.
             result.allContributors.size shouldBe 3
             val sandersonRoles = result.allContributors.first { it.id == "contrib-author" }.roles
-            sandersonRoles shouldBe listOf("author")
+            sandersonRoles shouldBe ["author"]
             val kramerRoles = result.allContributors.first { it.id == "contrib-narrator" }.roles
-            kramerRoles shouldBe listOf("narrator")
+            kramerRoles shouldBe ["narrator"]
             val readingRoles = result.allContributors.first { it.id == "contrib-narrator2" }.roles
-            readingRoles shouldBe listOf("narrator")
+            readingRoles shouldBe ["narrator"]
 
             // Genres + tags forwarded verbatim.
             result.genres shouldBe genres
@@ -203,25 +203,25 @@ class BookWithContributorsMapperTest :
 
             // Sanderson is BOTH author and narrator on this book.
             val authorAndNarratorRoles =
-                listOf(
+                [
                     BookContributorCrossRef(bookId, authorId, role = "author", creditedAs = null),
                     BookContributorCrossRef(bookId, authorId, role = "narrator", creditedAs = null),
-                )
+                ]
             val singleContributor = makeContributors().first { it.id == authorId }
 
             val bookWithContributors =
                 BookWithContributors(
                     book = makeBook(),
-                    contributors = listOf(singleContributor),
+                    contributors = [singleContributor],
                     contributorRoles = authorAndNarratorRoles,
-                    series = emptyList(),
-                    seriesSequences = emptyList(),
+                    series = [],
+                    seriesSequences = [],
                 )
 
-            val result = bookWithContributors.toDetail(imageStorage, emptyList(), emptyList(), emptyList())
+            val result = bookWithContributors.toDetail(imageStorage, [], [], [])
 
             result.allContributors.size shouldBe 1
-            result.allContributors.first().roles shouldBe listOf("author", "narrator")
+            result.allContributors.first().roles shouldBe ["author", "narrator"]
         }
 
         test("toDetail allContributors prefers creditedAs over canonical contributor name when creditedAs is non-null") {
@@ -231,25 +231,25 @@ class BookWithContributorsMapperTest :
             // Same Sanderson contributor, but the cross-ref carries a different attribution
             // (e.g., the book was originally credited to the author's pen-name before merging).
             val rolesWithCreditedAs =
-                listOf(
+                [
                     BookContributorCrossRef(
                         bookId = bookId,
                         contributorId = authorId,
                         role = "author",
                         creditedAs = "B. Sanderson (originally credited)",
                     ),
-                )
+                ]
 
             val bookWithContributors =
                 BookWithContributors(
                     book = makeBook(),
-                    contributors = listOf(makeContributors().first { it.id == authorId }),
+                    contributors = [makeContributors().first { it.id == authorId }],
                     contributorRoles = rolesWithCreditedAs,
-                    series = emptyList(),
-                    seriesSequences = emptyList(),
+                    series = [],
+                    seriesSequences = [],
                 )
 
-            val result = bookWithContributors.toDetail(imageStorage, emptyList(), emptyList(), emptyList())
+            val result = bookWithContributors.toDetail(imageStorage, [], [], [])
 
             result.allContributors.size shouldBe 1
             result.allContributors.first().name shouldBe "B. Sanderson (originally credited)"
@@ -260,25 +260,25 @@ class BookWithContributorsMapperTest :
             every { imageStorage.exists(any()) } returns false
 
             val rolesWithoutCreditedAs =
-                listOf(
+                [
                     BookContributorCrossRef(
                         bookId = bookId,
                         contributorId = authorId,
                         role = "author",
                         creditedAs = null,
                     ),
-                )
+                ]
 
             val bookWithContributors =
                 BookWithContributors(
                     book = makeBook(),
-                    contributors = listOf(makeContributors().first { it.id == authorId }),
+                    contributors = [makeContributors().first { it.id == authorId }],
                     contributorRoles = rolesWithoutCreditedAs,
-                    series = emptyList(),
-                    seriesSequences = emptyList(),
+                    series = [],
+                    seriesSequences = [],
                 )
 
-            val result = bookWithContributors.toDetail(imageStorage, emptyList(), emptyList(), emptyList())
+            val result = bookWithContributors.toDetail(imageStorage, [], [], [])
 
             result.allContributors.first().name shouldBe "Brandon Sanderson"
         }
@@ -304,7 +304,7 @@ class BookWithContributorsMapperTest :
                     seriesSequences = makeSeriesSequences(),
                 )
 
-            val detail = row.toDetail(imageStorage, emptyList(), emptyList(), emptyList())
+            val detail = row.toDetail(imageStorage, [], [], [])
             val credited = detail.allContributors.first { it.id == "contrib-author" }
             credited.imagePath shouldBe "contributors/abc.jpg"
             credited.imageFrame shouldBe frame
@@ -324,10 +324,10 @@ class BookWithContributorsMapperTest :
             val bookWithContributors =
                 BookWithContributors(
                     book = makeBook(),
-                    contributors = emptyList(),
-                    contributorRoles = emptyList(),
-                    series = emptyList(),
-                    seriesSequences = emptyList(),
+                    contributors = [],
+                    contributorRoles = [],
+                    series = [],
+                    seriesSequences = [],
                 )
 
             val result = bookWithContributors.toListItem(imageStorage)
@@ -343,13 +343,13 @@ class BookWithContributorsMapperTest :
             val bookWithContributors =
                 BookWithContributors(
                     book = makeBook(),
-                    contributors = emptyList(),
-                    contributorRoles = emptyList(),
-                    series = emptyList(),
-                    seriesSequences = emptyList(),
+                    contributors = [],
+                    contributorRoles = [],
+                    series = [],
+                    seriesSequences = [],
                 )
 
-            val result = bookWithContributors.toDetail(imageStorage, emptyList(), emptyList(), emptyList())
+            val result = bookWithContributors.toDetail(imageStorage, [], [], [])
 
             result.libraryId shouldBe LibraryId("test-library")
             result.folderId shouldBe FolderId("test-folder")
@@ -368,7 +368,7 @@ class BookWithContributorsMapperTest :
                     seriesSequences = makeSeriesSequences(),
                 )
 
-            val viaDetail = bookWithContributors.toDetail(imageStorage, emptyList(), emptyList(), emptyList()).toListItem()
+            val viaDetail = bookWithContributors.toDetail(imageStorage, [], [], []).toListItem()
             val direct = bookWithContributors.toListItem(imageStorage)
 
             direct shouldBe viaDetail

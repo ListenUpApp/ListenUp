@@ -15,8 +15,8 @@ private val logger = loggerFor<ReaderTxtParser>()
  * (or one with only blank lines) yields `null` — no narrators, nothing to merge.
  */
 internal class ReaderTxtParser : SidecarParser {
-    override val supportedFilenames: Set<String> = setOf("reader.txt")
-    override val supportedExtensions: Set<String> = emptySet()
+    override val supportedFilenames: Set<String> = ["reader.txt"]
+    override val supportedExtensions: Set<String> = []
 
     override suspend fun parse(file: Path): SidecarMetadata? =
         try {

@@ -30,7 +30,7 @@ class CastPreparerTest :
             PreparedPlayback(
                 bookId = bookId.value,
                 audioFiles =
-                    listOf(
+                    [
                         PreparedAudioFile(
                             fileId = "f1",
                             index = 0,
@@ -47,7 +47,7 @@ class CastPreparerTest :
                             durationMs = 2_000L,
                             sizeBytes = 2_000L,
                         ),
-                    ),
+                    ],
                 resumePosition = null,
                 coverUrl = coverUrl,
             )

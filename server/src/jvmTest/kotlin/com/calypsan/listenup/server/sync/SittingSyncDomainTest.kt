@@ -48,7 +48,7 @@ class SittingSyncDomainTest :
                     next.id shouldBe sitting.id
                     next.listenedMs shouldBe 37 * MINUTE
                     (next.revision > sitting.revision) shouldBe true
-                    repo.pullSince(userId = null, cursor = next.revision, limit = 10).items shouldBe emptyList()
+                    repo.pullSince(userId = null, cursor = next.revision, limit = 10).items shouldBe []
                 }
             }
         }
@@ -107,7 +107,7 @@ class SittingSyncDomainTest :
                         .replayCache
                         .filter { it.repo.domainName == "sittings" }
                         .map { it.event::class } shouldContainExactly
-                        listOf(SyncEvent.Created::class, SyncEvent.Updated::class)
+                        [SyncEvent.Created::class, SyncEvent.Updated::class]
                 }
             }
         }
@@ -123,7 +123,7 @@ class SittingSyncDomainTest :
                 val repo = SittingRepository(db = sql, bus = ChangeBus(), registry = SyncRegistry(), driver = driver)
                 val reconciler = SittingReconciler(db = sql, sittings = repo, bus = ChangeBus())
                 runTest {
-                    for (book in listOf("open", "secret")) {
+                    for (book in ["open", "secret"]) {
                         sql.listen("e-$book", "kyle", book, from = 0, to = 10)
                         reconciler.reconcile("kyle", book)
                     }
@@ -131,17 +131,17 @@ class SittingSyncDomainTest :
 
                     repo.pullSince(userId = "viewer", cursor = 0L, limit = 10, extraWhere = filter).items.map {
                         it.bookId
-                    } shouldBe listOf("open")
+                    } shouldBe ["open"]
                     repo.digest(userId = "viewer", cursor = 100L, extraWhere = filter).count shouldBe 1
                     repo.digest(userId = null, cursor = 100L, extraWhere = null).count shouldBe 2
                     repo
                         .pullByIds(
                             userId = "viewer",
                             matchColumn = "book_id",
-                            matchValues = listOf("open", "secret"),
+                            matchValues = ["open", "secret"],
                             extraWhere = filter,
                         ).items
-                        .map { it.bookId } shouldBe listOf("open")
+                        .map { it.bookId } shouldBe ["open"]
                 }
             }
         }
@@ -182,7 +182,7 @@ class SittingSyncDomainTest :
             withSqlDatabase {
                 val registry = SyncRegistry()
                 SittingRepository(db = sql, bus = ChangeBus(), registry = registry, driver = driver)
-                registry.knownDomains() shouldBe listOf("sittings")
+                registry.knownDomains() shouldBe ["sittings"]
             }
         }
     })

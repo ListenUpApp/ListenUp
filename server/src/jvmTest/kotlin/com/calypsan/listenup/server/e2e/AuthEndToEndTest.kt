@@ -195,7 +195,7 @@ class AuthEndToEndTest :
                             }
                         }
                     }
-                versions shouldBe listOf(AuthEndToEndFixture.E2E_CLIENT_VERSION)
+                versions shouldBe [AuthEndToEndFixture.E2E_CLIENT_VERSION]
             }
         }
 

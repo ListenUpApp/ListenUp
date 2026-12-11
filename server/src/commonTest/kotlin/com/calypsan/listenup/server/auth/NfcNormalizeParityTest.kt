@@ -29,7 +29,7 @@ class NfcNormalizeParityTest :
         test("composes lowercase Latin diacritics identically on JVM and native") {
             // (base, combining mark) -> NFC precomposed letter. Input is `base + mark` (decomposed, NFD).
             val cases =
-                listOf(
+                [
                     Triple("a", GRAVE, "à"),
                     Triple("a", ACUTE, "á"),
                     Triple("a", CIRCUMFLEX, "â"),
@@ -110,7 +110,7 @@ class NfcNormalizeParityTest :
                     Triple("z", ACUTE, "ź"),
                     Triple("z", DOT_ABOVE, "ż"),
                     Triple("z", CARON, "ž"),
-                )
+                ]
             cases.forEach { [base, mark, composed] -> normalizeNfc(base + mark) shouldBe composed }
         }
 

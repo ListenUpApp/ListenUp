@@ -62,7 +62,7 @@ sealed interface SearchUiState {
     /** No query entered. */
     data class Idle(
         override val query: String = "",
-        override val selectedTypes: Set<SearchHitType> = emptySet(),
+        override val selectedTypes: Set<SearchHitType> = [],
     ) : SearchUiState
 
     /**

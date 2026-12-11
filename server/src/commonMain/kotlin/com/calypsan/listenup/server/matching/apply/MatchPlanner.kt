@@ -174,12 +174,12 @@ internal class MatchDraftBuilder {
     var authors: List<String>? = null
     var narrators: List<String>? = null
     var series: List<SeriesMeta>? = null
-    var refs: List<ExternalRef> = emptyList()
+    var refs: List<ExternalRef> = []
     var asin: String? = null
     val provenance = mutableMapOf<BookField, MetadataProviderId>()
     var cover: DraftCover? = null
     var genres: LabelPlan = LabelPlan.Unchanged
-    var ladders: List<List<String>> = emptyList()
+    var ladders: List<List<String>> = []
     var moods: LabelPlan = LabelPlan.Unchanged
     var chapterTitles: Map<Int, String> = emptyMap()
     val changes = mutableListOf<AppliedChange>()

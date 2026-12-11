@@ -125,7 +125,7 @@ internal class LeaderboardRepositoryImpl(
         sorted: List<T>,
         value: (T) -> Long,
     ): List<Pair<Int, T>> {
-        if (sorted.isEmpty()) return emptyList()
+        if (sorted.isEmpty()) return []
         val result = mutableListOf<Pair<Int, T>>()
         var currentRank = 1
         var prevValue: Long? = null

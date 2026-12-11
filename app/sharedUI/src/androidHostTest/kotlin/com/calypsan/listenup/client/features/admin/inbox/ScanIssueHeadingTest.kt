@@ -25,7 +25,7 @@ class ScanIssueHeadingTest {
             MaterialTheme {
                 LazyVerticalGrid(columns = GridCells.Fixed(1)) {
                     scanIssueItems(
-                        issues = listOf(ScanIssue(id = "i1", rootRelPath = "Broken", firstSeenAt = 0L, lastSeenAt = 0L)),
+                        issues = [ScanIssue(id = "i1", rootRelPath = "Broken", firstSeenAt = 0L, lastSeenAt = 0L)],
                         onDismiss = {},
                     )
                 }

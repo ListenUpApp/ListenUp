@@ -42,7 +42,7 @@ class SeriesEditCoverPickTest {
 
         composeRule.onNodeWithText(KEEP_CURRENT).performScrollTo().performClick()
 
-        events shouldBe listOf(SeriesEditUiEvent.CoverRemoved)
+        events shouldBe [SeriesEditUiEvent.CoverRemoved]
     }
 
     @Test

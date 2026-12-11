@@ -304,7 +304,7 @@ class SyncStreamServiceTest :
                     frames
                         .filter { it.domain == SyncFrame.CONTROL }
                         .map { decodeControl(it.json) }
-                        .filterIsInstance<SyncControl.CursorStale>() shouldBe emptyList()
+                        .filterIsInstance<SyncControl.CursorStale>() shouldBe []
                 }
             }
         }

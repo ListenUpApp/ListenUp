@@ -74,12 +74,12 @@ class GenreDestinationViewModelTest :
                 path = "/fiction/fantasy/urban-fantasy",
                 bookCount = 3,
             )
-        val tree = listOf(fiction, fantasy, epicFantasy, urbanFantasy)
+        val tree = [fiction, fantasy, epicFantasy, urbanFantasy]
 
         val subtreeStats = FacetStats(bookCount = 5, totalDurationMs = 500_000L)
         val directStats = FacetStats(bookCount = 1, totalDurationMs = 100_000L)
-        val subtreeBooks = listOf(TestData.bookListItem(id = "book-subtree-1", title = "Subtree Book"))
-        val directBooks = listOf(TestData.bookListItem(id = "book-direct-1", title = "Direct Book"))
+        val subtreeBooks = [TestData.bookListItem(id = "book-subtree-1", title = "Subtree Book")]
+        val directBooks = [TestData.bookListItem(id = "book-direct-1", title = "Direct Book")]
 
         data class Fixture(
             val genreRepository: GenreRepository,
@@ -91,7 +91,7 @@ class GenreDestinationViewModelTest :
             val genreRepository: GenreRepository = mock()
             val bookRepository: BookRepository = mock()
             every { genreRepository.observeAll() } returns MutableStateFlow(genres)
-            every { bookRepository.observeBookListItems(any()) } returns MutableStateFlow(emptyList())
+            every { bookRepository.observeBookListItems(any()) } returns MutableStateFlow([])
 
             everySuspend { genreRepository.getGenreStats(GenreId("fantasy"), true) } returns
                 AppResult.Success(subtreeStats)
@@ -109,7 +109,7 @@ class GenreDestinationViewModelTest :
             everySuspend { genreRepository.getGenreStats(GenreId("epic-fantasy"), false) } returns
                 AppResult.Success(FacetStats.EMPTY)
             everySuspend { genreRepository.browseBooks(GenreId("epic-fantasy"), false, any()) } returns
-                AppResult.Success(emptyList())
+                AppResult.Success([])
 
             val vm = GenreDestinationViewModel(genreRepository = genreRepository, bookRepository = bookRepository)
             return Fixture(genreRepository, bookRepository, vm)
@@ -136,12 +136,12 @@ class GenreDestinationViewModelTest :
                         .shouldBeInstanceOf<GenreDestinationUiState.Ready>()
                 ready.identity.name shouldBe "Fantasy"
                 ready.identity.slug shouldBe "fantasy"
-                ready.breadcrumb shouldBe listOf(GenreCrumb(genreId = GenreId("fiction"), name = "Fiction"))
+                ready.breadcrumb shouldBe [GenreCrumb(genreId = GenreId("fiction"), name = "Fiction")]
                 ready.subGenres shouldBe
-                    listOf(
+                    [
                         SubGenre(genreId = GenreId("epic-fantasy"), name = "Epic Fantasy", bookCount = 2),
                         SubGenre(genreId = GenreId("urban-fantasy"), name = "Urban Fantasy", bookCount = 3),
-                    )
+                    ]
                 ready.hasSubs shouldBe true
                 ready.includeSubGenres shouldBe true
                 ready.stats shouldBe subtreeStats
@@ -180,13 +180,13 @@ class GenreDestinationViewModelTest :
                     fixture.viewModel.state.value
                         .shouldBeInstanceOf<GenreDestinationUiState.Ready>()
                 ready.hasSubs shouldBe false
-                ready.subGenres shouldBe emptyList()
+                ready.subGenres shouldBe []
                 ready.includeSubGenres shouldBe false
                 ready.breadcrumb shouldBe
-                    listOf(
+                    [
                         GenreCrumb(genreId = GenreId("fiction"), name = "Fiction"),
                         GenreCrumb(genreId = GenreId("fantasy"), name = "Fantasy"),
-                    )
+                    ]
             }
         }
 

@@ -80,10 +80,10 @@ class BookServiceImplSetContributorsTest :
                     val result =
                         service.setBookContributors(
                             BookId("b1"),
-                            listOf(
+                            [
                                 BookContributorInput(id = c1, name = "Brandon Sanderson", role = "author", position = 0),
                                 BookContributorInput(id = c2, name = "Michael Kramer", role = "narrator", position = 1),
-                            ),
+                            ],
                         )
 
                     result.shouldBeInstanceOf<AppResult.Success<Unit>>()
@@ -137,10 +137,10 @@ class BookServiceImplSetContributorsTest :
                     val result =
                         service.setBookContributors(
                             BookId("b1"),
-                            listOf(
+                            [
                                 BookContributorInput(id = c1, name = "Brandon Sanderson", role = "author", position = 0),
                                 BookContributorInput(id = null, name = "Brand New Author", role = "narrator", position = 1),
-                            ),
+                            ],
                         )
 
                     result.shouldBeInstanceOf<AppResult.Success<Unit>>()
@@ -192,7 +192,7 @@ class BookServiceImplSetContributorsTest :
                     repo.upsert(
                         bookFixture(id = "b1", title = "The Way of Kings").copy(
                             contributors =
-                                listOf(
+                                [
                                     BookContributorPayload(
                                         id = c1.value,
                                         name = "Brandon Sanderson",
@@ -207,11 +207,11 @@ class BookServiceImplSetContributorsTest :
                                         role = "narrator",
                                         creditedAs = null,
                                     ),
-                                ),
+                                ],
                         ),
                     )
 
-                    val result = service.setBookContributors(BookId("b1"), emptyList())
+                    val result = service.setBookContributors(BookId("b1"), [])
 
                     result.shouldBeInstanceOf<AppResult.Success<Unit>>()
 
@@ -259,7 +259,7 @@ class BookServiceImplSetContributorsTest :
                     val result =
                         service.setBookContributors(
                             BookId("does-not-exist"),
-                            listOf(BookContributorInput(name = "Brandon Sanderson", role = "author", position = 0)),
+                            [BookContributorInput(name = "Brandon Sanderson", role = "author", position = 0)],
                         )
 
                     val failure = result.shouldBeInstanceOf<AppResult.Failure>()
@@ -355,11 +355,11 @@ class BookServiceImplSetContributorsTest :
                     val result =
                         service.setBookContributors(
                             BookId("b1"),
-                            listOf(
+                            [
                                 BookContributorInput(id = null, name = "Tolkien", role = "author", position = 0),
                                 BookContributorInput(id = null, name = "Tolkien", role = "narrator", position = 1),
                                 BookContributorInput(id = existing, name = "Brandon Sanderson", role = "editor", position = 2),
-                            ),
+                            ],
                         )
 
                     result.shouldBeInstanceOf<AppResult.Success<Unit>>()
@@ -418,11 +418,11 @@ class BookServiceImplSetContributorsTest :
                     val result =
                         service.setBookContributors(
                             BookId("b1"),
-                            listOf(
+                            [
                                 BookContributorInput(id = existing, name = "Brandon Sanderson", role = "author", position = 0),
                                 BookContributorInput(id = null, name = "New Narrator One", role = "narrator", position = 1),
                                 BookContributorInput(id = null, name = "New Narrator Two", role = "narrator", position = 2),
-                            ),
+                            ],
                         )
 
                     result.shouldBeInstanceOf<AppResult.Success<Unit>>()
@@ -468,10 +468,10 @@ private fun bookFixture(
         rootRelPath = rootRelPath,
         inode = null,
         scannedAt = 1_730_000_000_000L,
-        contributors = emptyList(),
-        series = emptyList(),
+        contributors = [],
+        series = [],
         audioFiles =
-            listOf(
+            [
                 BookAudioFilePayload(
                     id = "af-$id",
                     index = 0,
@@ -481,11 +481,11 @@ private fun bookFixture(
                     duration = 3_600_000L,
                     size = 500_000_000L,
                 ),
-            ),
+            ],
         chapters =
-            listOf(
+            [
                 BookChapterPayload(id = "ch-$id", title = "Prologue", duration = 1_000_000L, startTime = 0L),
-            ),
+            ],
         revision = 0L,
         updatedAt = 0L,
         createdAt = 0L,

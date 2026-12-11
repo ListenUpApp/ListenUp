@@ -19,16 +19,16 @@ class ReaderRowsRatingTest :
 
         test("a rated-only line has neither a progress bar nor a finished date") {
             val readers =
-                listOf(
+                [
                     Reader(
                         userId = "u1",
                         displayName = "Ada",
                         isYou = false,
                         currentProgressPct = null,
-                        finishes = emptyList(),
+                        finishes = [],
                         rating = rating("u1", 7, note = "Loved it"),
                     ),
-                )
+                ]
 
             val row = flattenToLines(readers).toReaderRows(nowMs = 10_000L).single()
 
@@ -42,16 +42,16 @@ class ReaderRowsRatingTest :
 
         test("only a person's first line carries their stars") {
             val readers =
-                listOf(
+                [
                     Reader(
                         userId = "u1",
                         displayName = "Ada",
                         isYou = false,
                         currentProgressPct = 40,
-                        finishes = listOf(5_000L),
+                        finishes = [5_000L],
                         rating = rating("u1", 10),
                     ),
-                )
+                ]
 
             val rows = flattenToLines(readers).toReaderRows(nowMs = 10_000L)
 
@@ -63,16 +63,16 @@ class ReaderRowsRatingTest :
 
         test("a Hardcover read is its own row, marked as from Hardcover, with its date") {
             val readers =
-                listOf(
+                [
                     Reader(
                         userId = "u1",
                         displayName = "Ada",
                         isYou = false,
                         currentProgressPct = null,
-                        finishes = listOf(9_000L),
-                        hardcoverFinishes = listOf(5_000L),
+                        finishes = [9_000L],
+                        hardcoverFinishes = [5_000L],
                     ),
-                )
+                ]
 
             val rows = flattenToLines(readers).toReaderRows(nowMs = 10_000L)
 
@@ -85,16 +85,16 @@ class ReaderRowsRatingTest :
 
         test("a finish also logged on Hardcover is one row, flagged as also on Hardcover") {
             val readers =
-                listOf(
+                [
                     Reader(
                         userId = "u1",
                         displayName = "Ada",
                         isYou = false,
                         currentProgressPct = null,
-                        finishes = listOf(9_000L),
-                        finishesAlsoOnHardcover = listOf(9_000L),
+                        finishes = [9_000L],
+                        finishesAlsoOnHardcover = [9_000L],
                     ),
-                )
+                ]
 
             val row = flattenToLines(readers).toReaderRows(nowMs = 10_000L).single()
 
@@ -105,16 +105,16 @@ class ReaderRowsRatingTest :
 
         test("a Hardcover read and a ListenUp finish shown with the same date are different list items") {
             val readers =
-                listOf(
+                [
                     Reader(
                         userId = "u1",
                         displayName = "Ada",
                         isYou = false,
                         currentProgressPct = null,
-                        finishes = listOf(5_000L),
-                        hardcoverFinishes = listOf(5_000L),
+                        finishes = [5_000L],
+                        hardcoverFinishes = [5_000L],
                     ),
-                )
+                ]
 
             val rows = flattenToLines(readers).toReaderRows(nowMs = 10_000L)
 
@@ -126,15 +126,15 @@ class ReaderRowsRatingTest :
             val dayMs = 86_400_000L
             val nowMs = 400 * dayMs
             val readers =
-                listOf(
+                [
                     Reader(
                         userId = "u1",
                         displayName = "Ada",
                         isYou = false,
                         currentProgressPct = null,
-                        finishes = listOf(100 * dayMs, 110 * dayMs),
+                        finishes = [100 * dayMs, 110 * dayMs],
                     ),
-                )
+                ]
 
             val rows = flattenToLines(readers).toReaderRows(nowMs = nowMs)
 

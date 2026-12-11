@@ -93,7 +93,7 @@ class SearchPageTest :
                         SearchUiState.Results(
                             query = "zzzzz",
                             selectedTypes = emptySet(),
-                            result = searchResult(query = "zzzzz", hits = emptyList()),
+                            result = searchResult(query = "zzzzz", hits = []),
                         ),
                 )
 
@@ -153,10 +153,10 @@ class SearchPageTest :
                                 searchResult(
                                     query = "dune",
                                     hits =
-                                        listOf(
+                                        [
                                             bookHit("b1", "Dune", author = "Frank Herbert", duration = 63_000_000L),
                                             contributorHit("c1", "Frank Herbert"),
-                                        ),
+                                        ],
                                 ),
                         ),
                 )
@@ -173,7 +173,7 @@ class SearchPageTest :
                         SearchUiState.Results(
                             query = "weir",
                             selectedTypes = emptySet(),
-                            result = searchResult(query = "weir", hits = listOf(contributorHit("c1", "Andy Weir"))),
+                            result = searchResult(query = "weir", hits = [contributorHit("c1", "Andy Weir")]),
                         ),
                 )
 
@@ -184,14 +184,14 @@ class SearchPageTest :
 
         // Search still finds every series, so a sub-series' hit says where it sits.
         test("a sub-series hit says where it sits and how many books it holds") {
-            val hit = seriesHit("s1", "Mistborn Era 1").copy(seriesPath = listOf("Cosmere", "Mistborn"), bookCount = 4)
+            val hit = seriesHit("s1", "Mistborn Era 1").copy(seriesPath = ["Cosmere", "Mistborn"], bookCount = 4)
             val root =
                 searchPage(
                     state =
                         SearchUiState.Results(
                             query = "era",
                             selectedTypes = emptySet(),
-                            result = searchResult(query = "era", hits = listOf(hit)),
+                            result = searchResult(query = "era", hits = [hit]),
                         ),
                 )
 
@@ -207,7 +207,7 @@ class SearchPageTest :
                         SearchUiState.Results(
                             query = "cos",
                             selectedTypes = emptySet(),
-                            result = searchResult(query = "cos", hits = listOf(hit)),
+                            result = searchResult(query = "cos", hits = [hit]),
                         ),
                 )
 
@@ -223,14 +223,14 @@ class SearchPageTest :
                         SearchUiState.Results(
                             query = "dune",
                             selectedTypes = emptySet(),
-                            result = searchResult(query = "dune", hits = listOf(hit)),
+                            result = searchResult(query = "dune", hits = [hit]),
                         ),
                     onOpenHit = { opened += it },
                 )
 
             (root.querySelector(".search-row") as HTMLElement).click()
 
-            opened shouldBe listOf(hit)
+            opened shouldBe [hit]
         }
 
         test("Enter and Space each activate a hit row, matching the kit's keyboard contract") {
@@ -242,18 +242,18 @@ class SearchPageTest :
                         SearchUiState.Results(
                             query = "dune",
                             selectedTypes = emptySet(),
-                            result = searchResult(query = "dune", hits = listOf(hit)),
+                            result = searchResult(query = "dune", hits = [hit]),
                         ),
                     onOpenHit = { opened += it },
                 )
 
             val enterOpened = mutableListOf<SearchHit>()
             (page(enterOpened).querySelector(".search-row") as HTMLElement).press("Enter")
-            enterOpened shouldBe listOf(hit)
+            enterOpened shouldBe [hit]
 
             val spaceOpened = mutableListOf<SearchHit>()
             (page(spaceOpened).querySelector(".search-row") as HTMLElement).press(" ")
-            spaceOpened shouldBe listOf(hit)
+            spaceOpened shouldBe [hit]
         }
 
         test("a hit row is reachable by keyboard and announces itself as a control") {
@@ -263,7 +263,7 @@ class SearchPageTest :
                         SearchUiState.Results(
                             query = "dune",
                             selectedTypes = emptySet(),
-                            result = searchResult(query = "dune", hits = listOf(bookHit("b1", "Dune"))),
+                            result = searchResult(query = "dune", hits = [bookHit("b1", "Dune")]),
                         ),
                 )
 
@@ -294,7 +294,7 @@ class SearchPageTest :
                     .click()
             }
 
-            toggled shouldBe listOf(SearchHitType.CONTRIBUTOR)
+            toggled shouldBe [SearchHitType.CONTRIBUTOR]
         }
 
         test("All clears every type filter rather than toggling one more") {
@@ -313,7 +313,7 @@ class SearchPageTest :
 
             cleared shouldBe 1
             // Not a fifth type — All is the absence of a filter, so it must not report one.
-            toggled shouldBe emptyList()
+            toggled shouldBe []
         }
 
         test("All reads as selected exactly when no type filter is set") {
@@ -352,7 +352,7 @@ class SearchPageTest :
                         SearchUiState.Results(
                             query = "weir",
                             selectedTypes = emptySet(),
-                            result = searchResult(query = "weir", hits = listOf(contributorHit("c1", "Andy Weir"))),
+                            result = searchResult(query = "weir", hits = [contributorHit("c1", "Andy Weir")]),
                         ),
                     onOpenHit = { opened += it },
                     openableTypes = setOf(SearchHitType.BOOK),
@@ -367,7 +367,7 @@ class SearchPageTest :
 
             row.click()
 
-            opened shouldBe emptyList()
+            opened shouldBe []
         }
 
         test("a held book's row says Held, in words a screen reader hears whole") {
@@ -410,7 +410,7 @@ class SearchPageTest :
                         SearchUiState.Results(
                             query = "dune",
                             selectedTypes = emptySet(),
-                            result = searchResult(query = "dune", hits = listOf(bookHit("b1", "Dune"))),
+                            result = searchResult(query = "dune", hits = [bookHit("b1", "Dune")]),
                         ),
                 )
 
@@ -424,7 +424,7 @@ class SearchPageTest :
                         SearchUiState.Results(
                             query = "zzzzz",
                             selectedTypes = emptySet(),
-                            result = searchResult(query = "zzzzz", hits = emptyList()),
+                            result = searchResult(query = "zzzzz", hits = []),
                         ),
                 )
 
@@ -445,9 +445,9 @@ class SearchPageTest :
                 )
 
             root.querySelectorAll("h2.search-group-label").asList().map { it.textContent } shouldBe
-                listOf("Books", "Contributors")
+                ["Books", "Contributors"]
             root.querySelectorAll(".search-seeall").asList().map { (it as HTMLElement).getAttribute("aria-label") } shouldBe
-                listOf("See all books", "See all contributors")
+                ["See all books", "See all contributors"]
         }
 
         test("an ordinary row carries no Held pill") {

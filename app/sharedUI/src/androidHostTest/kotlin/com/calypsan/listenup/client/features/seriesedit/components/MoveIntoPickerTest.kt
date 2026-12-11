@@ -80,14 +80,14 @@ class MoveIntoPickerTest {
         composeRule.onNodeWithContentDescription("Top level (no parent)").performClick()
         composeRule.onNodeWithContentDescription("New parent series…").performClick()
 
-        events shouldContainExactly listOf(SeriesEditUiEvent.ParentCleared, SeriesEditUiEvent.NewParentStarted)
+        events shouldContainExactly [SeriesEditUiEvent.ParentCleared, SeriesEditUiEvent.NewParentStarted]
     }
 
     @Test
     fun `a search result says where it sits`() {
         render(
             state = MISTBORN.copy(parentQuery = "era"),
-            rows = listOf(TREE[2].copy(depth = 0)),
+            rows = [TREE[2].copy(depth = 0)],
         )
 
         composeRule.onNodeWithContentDescription("in Cosmere › Mistborn · 4 books", substring = true).assertExists()
@@ -95,7 +95,7 @@ class MoveIntoPickerTest {
 
     @Test
     fun `a search with no match says so`() {
-        render(state = MISTBORN.copy(parentQuery = "zzz"), rows = emptyList())
+        render(state = MISTBORN.copy(parentQuery = "zzz"), rows = [])
 
         composeRule.onNodeWithText("No series match that search.").assertExists()
     }
@@ -116,7 +116,7 @@ class MoveIntoPickerTest {
         composeRule.onNodeWithText("Move into it instead").performClick()
 
         events shouldContainExactly
-            listOf(SeriesEditUiEvent.ParentSelected("stormlight"), SeriesEditUiEvent.NewParentDismissed)
+            [SeriesEditUiEvent.ParentSelected("stormlight"), SeriesEditUiEvent.NewParentDismissed]
     }
 
     @Test
@@ -162,11 +162,11 @@ class MoveIntoPickerTest {
         )
 
         val TREE =
-            listOf(
-                row("cosmere", "Cosmere", 0, emptyList(), subSeries = 2, reason = ParentPickerDisabledReason.CURRENT_PARENT),
-                row("mistborn", "Mistborn", 1, listOf("Cosmere"), subSeries = 1, reason = ParentPickerDisabledReason.THIS_SERIES),
-                row("era1", "Mistborn Era 1", 2, listOf("Cosmere", "Mistborn"), reason = ParentPickerDisabledReason.INSIDE_THIS_SERIES),
-                row("stormlight", "The Stormlight Archive", 1, listOf("Cosmere")),
-            )
+            [
+                row("cosmere", "Cosmere", 0, [], subSeries = 2, reason = ParentPickerDisabledReason.CURRENT_PARENT),
+                row("mistborn", "Mistborn", 1, ["Cosmere"], subSeries = 1, reason = ParentPickerDisabledReason.THIS_SERIES),
+                row("era1", "Mistborn Era 1", 2, ["Cosmere", "Mistborn"], reason = ParentPickerDisabledReason.INSIDE_THIS_SERIES),
+                row("stormlight", "The Stormlight Archive", 1, ["Cosmere"]),
+            ]
     }
 }

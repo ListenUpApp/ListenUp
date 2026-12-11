@@ -15,13 +15,13 @@ import io.kotest.matchers.shouldBe
  */
 class HeroInkContrastTest :
     FunSpec({
-        val schemes = listOf("light" to LightColorScheme, "dark" to DarkColorScheme)
+        val schemes = ["light" to LightColorScheme, "dark" to DarkColorScheme]
         val containers: List<Pair<String, (ColorScheme) -> Pair<Color, Color>>> =
-            listOf(
+            [
                 "primary" to { s -> s.onPrimaryContainer to s.primaryContainer },
                 "secondary" to { s -> s.onSecondaryContainer to s.secondaryContainer },
                 "tertiary" to { s -> s.onTertiaryContainer to s.tertiaryContainer },
-            )
+            ]
 
         schemes.forEach { [schemeName, scheme] ->
             containers.forEach { [containerName, pick] ->

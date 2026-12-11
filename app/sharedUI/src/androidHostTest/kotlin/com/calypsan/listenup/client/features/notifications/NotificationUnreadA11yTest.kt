@@ -40,7 +40,7 @@ class NotificationUnreadA11yTest {
             MaterialTheme {
                 NotificationList(
                     notifications =
-                        listOf(
+                        [
                             AppNotification(
                                 id = "n1",
                                 type = "from_a_newer_server",
@@ -48,7 +48,7 @@ class NotificationUnreadA11yTest {
                                 createdAt = 0L,
                                 readAt = readAt,
                             ),
-                        ),
+                        ],
                     onNotificationClick = {},
                 )
             }

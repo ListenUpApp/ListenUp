@@ -71,7 +71,7 @@ class ContributorRepositoryTest :
                     repo.resolveOrCreate("Author One", sortName = null)
                     repo.resolveOrCreate("Author Two", sortName = null)
                     val page = repo.pullSince(userId = null, cursor = 0L, limit = 10)
-                    page.items.map { it.name } shouldBe listOf("Author One", "Author Two")
+                    page.items.map { it.name } shouldBe ["Author One", "Author Two"]
                 }
             }
         }
@@ -161,15 +161,15 @@ class ContributorRepositoryTest :
             withSqlDatabase {
                 val repo = ContributorRepository(db = sql, bus = ChangeBus(), registry = SyncRegistry())
                 runTest {
-                    repo.upsert(contributorFixture("c-a", "Author A", aliases = listOf("Pen A")))
+                    repo.upsert(contributorFixture("c-a", "Author A", aliases = ["Pen A"]))
                     repo.upsert(contributorFixture("c-b", "Author B"))
-                    repo.upsert(contributorFixture("c-c", "Author C", aliases = listOf("Pen C1", "Pen C2")))
+                    repo.upsert(contributorFixture("c-c", "Author C", aliases = ["Pen C1", "Pen C2"]))
 
                     // pullSince drives readPayloads; assert the batched read hydrates aliases.
                     val page = repo.pullSince(userId = null, cursor = 0L, limit = 10)
-                    page.items.map { it.id } shouldContainExactly listOf("c-a", "c-b", "c-c")
-                    page.items.first { it.id == "c-c" }.aliases shouldContainExactly listOf("Pen C1", "Pen C2")
-                    page.items.first { it.id == "c-b" }.aliases shouldBe emptyList()
+                    page.items.map { it.id } shouldContainExactly ["c-a", "c-b", "c-c"]
+                    page.items.first { it.id == "c-c" }.aliases shouldContainExactly ["Pen C1", "Pen C2"]
+                    page.items.first { it.id == "c-b" }.aliases shouldBe []
                 }
             }
         }
@@ -215,10 +215,10 @@ class ContributorRepositoryTest :
 
                     val map =
                         repo.resolveOrCreateAll(
-                            listOf(
+                            [
                                 "Brandon Sanderson" to null,
                                 "Ursula K. Le Guin" to null,
-                            ),
+                            ],
                         )
 
                     // The pre-existing name resolves to its original id (no new row).
@@ -238,11 +238,11 @@ class ContributorRepositoryTest :
                 runTest {
                     val map =
                         repo.resolveOrCreateAll(
-                            listOf(
+                            [
                                 "Brandon Sanderson" to null,
                                 "  brandon   SANDERSON " to null,
                                 "Sanderson, Brandon" to "Sanderson, Brandon",
-                            ),
+                            ],
                         )
                     // All three identities share the one dedup bucket → one row → one id.
                     map.values.toSet().size shouldBe 1
@@ -269,11 +269,11 @@ class ContributorRepositoryTest :
                     advanceUntilIdle()
 
                     repo.resolveOrCreateAll(
-                        listOf(
+                        [
                             "Pre Existing" to null, // already there → no event
                             "New One" to null,
                             "New Two" to null,
-                        ),
+                        ],
                     )
                     advanceUntilIdle()
                     collector.cancel()
@@ -293,7 +293,7 @@ class ContributorRepositoryTest :
             withSqlDatabase {
                 val repo = ContributorRepository(db = sql, bus = ChangeBus(), registry = SyncRegistry())
                 runTest {
-                    repo.resolveOrCreateAll(emptyList()) shouldBe emptyMap()
+                    repo.resolveOrCreateAll([]) shouldBe emptyMap()
                     repo.listLiveIds() shouldBe emptySet()
                 }
             }
@@ -362,7 +362,7 @@ class ContributorRepositoryTest :
 
                     val resolved =
                         repo.resolveOrCreateAll(
-                            listOf("Purged Author" to null, "Live Author" to null, "Brand New Author" to null),
+                            ["Purged Author" to null, "Live Author" to null, "Brand New Author" to null],
                         )
 
                     resolved.values.toSet().size shouldBe 3
@@ -414,7 +414,7 @@ class ContributorRepositoryTest :
                         .softDeleteMergedInto(loser, survivor)
                         .shouldBeInstanceOf<AppResult.Success<Unit>>()
 
-                    val resolved = repo.resolveOrCreateAll(listOf("George R. R. Martin" to null))
+                    val resolved = repo.resolveOrCreateAll(["George R. R. Martin" to null])
 
                     val key =
                         contributorDedupKey("George R. R. Martin", SortKeys.sortName("George R. R. Martin", null))
@@ -431,7 +431,7 @@ class ContributorRepositoryTest :
                 val repo = ContributorRepository(db = sql, bus = ChangeBus(), registry = SyncRegistry())
                 runTest {
                     val rowling = repo.resolveOrCreate("J.K. Rowling", sortName = null)
-                    repo.upsert(repo.findById(rowling.value)!!.copy(aliases = listOf("Robert Galbraith")))
+                    repo.upsert(repo.findById(rowling.value)!!.copy(aliases = ["Robert Galbraith"]))
 
                     val resolved = repo.resolveOrCreate("Robert Galbraith", sortName = null)
 
@@ -447,7 +447,7 @@ class ContributorRepositoryTest :
                 runTest {
                     val rowling = repo.resolveOrCreate("J.K. Rowling", sortName = null)
                     // Curated alias with a double space — normalizeForDedup collapses it.
-                    repo.upsert(repo.findById(rowling.value)!!.copy(aliases = listOf("Robert  Galbraith")))
+                    repo.upsert(repo.findById(rowling.value)!!.copy(aliases = ["Robert  Galbraith"]))
 
                     repo.resolveOrCreate("ROBERT GALBRAITH", sortName = null) shouldBe rowling
                     repo.listLiveIds() shouldBe setOf(rowling.value)
@@ -461,8 +461,8 @@ class ContributorRepositoryTest :
                 runTest {
                     val first = repo.resolveOrCreate("First Claimant", sortName = null)
                     val second = repo.resolveOrCreate("Second Claimant", sortName = null)
-                    repo.upsert(repo.findById(first.value)!!.copy(aliases = listOf("Shared Pen")))
-                    repo.upsert(repo.findById(second.value)!!.copy(aliases = listOf("Shared Pen")))
+                    repo.upsert(repo.findById(first.value)!!.copy(aliases = ["Shared Pen"]))
+                    repo.upsert(repo.findById(second.value)!!.copy(aliases = ["Shared Pen"]))
                     // The deterministic rule: the smallest contributor id wins the claim.
                     val expected = if (first.value < second.value) first else second
 
@@ -484,7 +484,7 @@ class ContributorRepositoryTest :
                 val repo = ContributorRepository(db = sql, bus = ChangeBus(), registry = SyncRegistry())
                 runTest {
                     val ghost = repo.resolveOrCreate("Ghost Writer", sortName = null)
-                    repo.upsert(repo.findById(ghost.value)!!.copy(aliases = listOf("Haunted Pen")))
+                    repo.upsert(repo.findById(ghost.value)!!.copy(aliases = ["Haunted Pen"]))
                     repo.softDelete(ghost).shouldBeInstanceOf<AppResult.Success<Unit>>()
 
                     val resolved = repo.resolveOrCreate("Haunted Pen", sortName = null)
@@ -502,7 +502,7 @@ class ContributorRepositoryTest :
                 runTest {
                     val realSmith = repo.resolveOrCreate("John Smith", sortName = null)
                     val claimant = repo.resolveOrCreate("Jane Doe", sortName = null)
-                    repo.upsert(repo.findById(claimant.value)!!.copy(aliases = listOf("John Smith")))
+                    repo.upsert(repo.findById(claimant.value)!!.copy(aliases = ["John Smith"]))
 
                     repo.resolveOrCreate("John Smith", sortName = null) shouldBe realSmith
                 }
@@ -537,7 +537,7 @@ class ContributorRepositoryTest :
                 val repo = ContributorRepository(db = sql, bus = ChangeBus(), registry = SyncRegistry())
                 runTest {
                     val rowling = repo.resolveOrCreate("J.K. Rowling", sortName = null)
-                    repo.upsert(repo.findById(rowling.value)!!.copy(aliases = listOf("Robert Galbraith")))
+                    repo.upsert(repo.findById(rowling.value)!!.copy(aliases = ["Robert Galbraith"]))
                     val loser = repo.resolveOrCreate("George R. R. Martin", sortName = null)
                     val survivor = repo.resolveOrCreate("George R.R. Martin", sortName = null)
                     repo
@@ -548,12 +548,12 @@ class ContributorRepositoryTest :
 
                     val resolved =
                         repo.resolveOrCreateAll(
-                            listOf(
+                            [
                                 "Robert Galbraith" to null, // curated alias → rowling
                                 "George R. R. Martin" to null, // redirect → survivor
                                 "Purged Author" to null, // plain tombstone → revive
                                 "Brand New Author" to null, // miss → create
-                            ),
+                            ],
                         )
 
                     fun keyOf(name: String) = contributorDedupKey(name, SortKeys.sortName(name, null))
@@ -590,7 +590,7 @@ private fun contributorFixture(
     id: String,
     name: String,
     sortName: String? = null,
-    aliases: List<String> = emptyList(),
+    aliases: List<String> = [],
 ): ContributorSyncPayload =
     ContributorSyncPayload(
         id = id,

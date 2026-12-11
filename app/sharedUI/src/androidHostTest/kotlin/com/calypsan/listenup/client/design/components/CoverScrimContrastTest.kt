@@ -15,7 +15,7 @@ class CoverScrimContrastTest :
         // The worst case is the lightest possible artwork: a pure-white cover.
         val whiteCover = Color.White
 
-        listOf("light" to LightColorScheme, "dark" to DarkColorScheme).forEach { [name, scheme] ->
+        ["light" to LightColorScheme, "dark" to DarkColorScheme].forEach { [name, scheme] ->
             test("$name: scrim ink clears AA for text over a white cover") {
                 val scrimOverCover = scheme.scrim.copy(alpha = CoverScrimDefaults.ALPHA).compositeOver(whiteCover)
                 withClue("ContentColor on scrim@${CoverScrimDefaults.ALPHA} over white") {

@@ -96,25 +96,25 @@ class ScannerDtoContractTest :
                     rootRelPath = "Author/Book",
                     isFile = false,
                     files =
-                        listOf(
+                        [
                             FileEntry("Author/Book/CD1/01.mp3", "01.mp3", "mp3", 0, 0, fileType = FileType.AUDIO),
                             FileEntry("Author/Book/CD2/01.mp3", "01.mp3", "mp3", 0, 0, fileType = FileType.AUDIO),
-                        ),
-                    discFolders = listOf("Author/Book/CD1", "Author/Book/CD2"),
+                        ],
+                    discFolders = ["Author/Book/CD1", "Author/Book/CD2"],
                 )
             roundTrip(candidate) shouldBe candidate
         }
 
         test("AnalyzedBook with rich metadata round-trips") {
-            val candidate = CandidateBook("Author/Series/Book", false, emptyList())
+            val candidate = CandidateBook("Author/Series/Book", false, [])
             val book =
                 AnalyzedBook(
                     candidate = candidate,
                     title = "The Way of Kings",
                     subtitle = "Book One of the Stormlight Archive",
-                    authors = listOf("Brandon Sanderson"),
-                    narrators = listOf("Michael Kramer", "Kate Reading"),
-                    series = listOf(SeriesEntry("Stormlight Archive", "1")),
+                    authors = ["Brandon Sanderson"],
+                    narrators = ["Michael Kramer", "Kate Reading"],
+                    series = [SeriesEntry("Stormlight Archive", "1")],
                     publishedYear = 2010,
                     asin = "B0015T963C",
                     description = "A long book.",
@@ -130,9 +130,9 @@ class ScannerDtoContractTest :
         test("AnalyzedBook with only the required fields round-trips") {
             val minimal =
                 AnalyzedBook(
-                    candidate = CandidateBook("Book", true, emptyList()),
+                    candidate = CandidateBook("Book", true, []),
                     title = "Untitled",
-                    tracks = emptyList(),
+                    tracks = [],
                 )
             roundTrip(minimal) shouldBe minimal
         }
@@ -140,7 +140,7 @@ class ScannerDtoContractTest :
         test("ChangeEventDto polymorphic discriminator survives all four variants") {
             val book =
                 AnalyzedBook(
-                    candidate = CandidateBook("Book", false, emptyList()),
+                    candidate = CandidateBook("Book", false, []),
                     title = "T",
                 )
             val variants =
@@ -175,9 +175,9 @@ class ScannerDtoContractTest :
                 ScanResult(
                     correlationId = "corr-1",
                     rootPath = "/library",
-                    books = emptyList(),
-                    changes = emptyList(),
-                    errors = emptyList(),
+                    books = [],
+                    changes = [],
+                    errors = [],
                     durationMs = 1234,
                     filesWalked = 200,
                     filesSkipped = 5,
@@ -211,7 +211,7 @@ class ScannerDtoContractTest :
                     "c",
                     libId,
                     ChangeEventDto.Added(
-                        AnalyzedBook(CandidateBook("Book", false, emptyList()), "T"),
+                        AnalyzedBook(CandidateBook("Book", false, []), "T"),
                     ),
                 )
             val completed: ScanEvent =
@@ -220,7 +220,7 @@ class ScannerDtoContractTest :
                     libId,
                     ScanResultSummary("c", 1, 1, 0, 0, 0, 0, 100, 10),
                 )
-            listOf(started, progress, change, completed).forEach { event ->
+            [started, progress, change, completed].forEach { event ->
                 val json = contractJson.encodeToString<ScanEvent>(event)
                 contractJson.decodeFromString<ScanEvent>(json) shouldBe event
             }

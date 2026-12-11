@@ -172,28 +172,28 @@ class LibraryViewModel(
                     .observeBookListItems()
                     .fallbackTo { e ->
                         logger.error(e) { "observeBookListItems failed; emitting empty list" }
-                        emptyList()
+                        []
                     },
             flow2 =
                 seriesRepository
                     .observeRootSeriesWithBooks()
                     .fallbackTo { e ->
                         logger.error(e) { "observeRootSeriesWithBooks failed; emitting empty list" }
-                        emptyList()
+                        []
                     },
             flow3 =
                 contributorRepository
                     .observeContributorsByRole(ContributorRole.AUTHOR.apiValue)
                     .fallbackTo { e ->
                         logger.error(e) { "observeContributorsByRole(AUTHOR) failed; emitting empty list" }
-                        emptyList()
+                        []
                     },
             flow4 =
                 contributorRepository
                     .observeContributorsByRole(ContributorRole.NARRATOR.apiValue)
                     .fallbackTo { e ->
                         logger.error(e) { "observeContributorsByRole(NARRATOR) failed; emitting empty list" }
-                        emptyList()
+                        []
                     },
             flow5 =
                 bookRatingRepository

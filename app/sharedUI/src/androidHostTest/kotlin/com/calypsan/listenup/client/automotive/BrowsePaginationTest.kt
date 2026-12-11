@@ -14,7 +14,7 @@ class BrowsePaginationTest :
 
         test("last partial page") { paginate(items, page = 2, pageSize = 10) shouldBe (21..25).toList() }
 
-        test("page past the end is empty") { paginate(items, page = 3, pageSize = 10) shouldBe emptyList() }
+        test("page past the end is empty") { paginate(items, page = 3, pageSize = 10) shouldBe [] }
 
         test("non-positive pageSize returns everything (head unit did not paginate)") {
             paginate(items, page = 0, pageSize = 0) shouldBe items

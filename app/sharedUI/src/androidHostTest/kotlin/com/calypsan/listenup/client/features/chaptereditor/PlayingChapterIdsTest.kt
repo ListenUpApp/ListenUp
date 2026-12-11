@@ -13,10 +13,10 @@ import io.kotest.matchers.shouldBe
 class PlayingChapterIdsTest :
     FunSpec({
         val chapters =
-            listOf(
+            [
                 Chapter(id = "a", title = "A", duration = 10_000L, startTime = 0L),
                 Chapter(id = "b", title = "B", duration = 10_000L, startTime = 10_000L),
-            ).numbered()
+            ].numbered()
 
         test("no playhead means no chapter is playing") {
             playingChapterIds(chapters, null).shouldBeEmpty()

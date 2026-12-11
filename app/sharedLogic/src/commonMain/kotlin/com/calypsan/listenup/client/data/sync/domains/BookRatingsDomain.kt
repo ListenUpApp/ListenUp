@@ -58,7 +58,7 @@ internal fun bookRatingsDomain(
                     val me = (authSession.authState.value as? AuthState.Authenticated)?.run { userId.value }
                     if (me != null && payload.userId == me) setOf(payload.bookId) else emptySet()
                 },
-                refetchFor = { bookId -> TargetedFetch.ByBookIds(listOf(bookId)) },
+                refetchFor = { bookId -> TargetedFetch.ByBookIds([bookId]) },
             ),
     )
 }

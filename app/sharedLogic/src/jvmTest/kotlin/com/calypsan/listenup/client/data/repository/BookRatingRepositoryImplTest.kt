@@ -82,7 +82,7 @@ class BookRatingRepositoryImplTest :
                 repo.rate("b1", 6, null).shouldBeInstanceOf<AppResult.Success<*>>()
                 repo.clear("b1").shouldBeInstanceOf<AppResult.Success<*>>()
 
-                repo.observeForBook("b1").first() shouldBe emptyList()
+                repo.observeForBook("b1").first() shouldBe []
                 val op = db.pendingOperationV2Dao().nextDispatchable().single()
                 op.domainName shouldBe OutboxChannels.BookRatings.name
                 contractJson.decodeFromString<BookRatingMutation>(op.payload) shouldBe BookRatingMutation.Clear("b1")
@@ -97,7 +97,7 @@ class BookRatingRepositoryImplTest :
 
                 repo.clear("b1").shouldBeInstanceOf<AppResult.Success<*>>()
 
-                repo.observeForBook("b1").first() shouldBe emptyList()
+                repo.observeForBook("b1").first() shouldBe []
                 db.bookRatingDao().find("b1", "me").shouldBeNull()
                 val op = db.pendingOperationV2Dao().nextDispatchable().single()
                 op.domainName shouldBe OutboxChannels.BookRatings.name
@@ -175,7 +175,7 @@ class BookRatingRepositoryImplTest :
 
                 repo.rate("b1", 11, null).shouldBeInstanceOf<AppResult.Failure>()
 
-                repo.observeForBook("b1").first() shouldBe emptyList()
+                repo.observeForBook("b1").first() shouldBe []
                 db.pendingOperationV2Dao().nextDispatchable().shouldBeEmpty()
                 db.close()
             }
@@ -188,7 +188,7 @@ class BookRatingRepositoryImplTest :
 
                 repo.rate("b1", 6, "x".repeat(281)).shouldBeInstanceOf<AppResult.Failure>()
 
-                repo.observeForBook("b1").first() shouldBe emptyList()
+                repo.observeForBook("b1").first() shouldBe []
                 db.pendingOperationV2Dao().nextDispatchable().shouldBeEmpty()
                 db.close()
             }
@@ -222,7 +222,7 @@ class BookRatingRepositoryImplTest :
                 val external = repo.observeExternalForBook("b1").first()
 
                 external shouldBe
-                    listOf(ExternalRating(source = com.calypsan.listenup.api.sync.ExternalRatingSource.AUDIBLE, average = 4.5, count = 100))
+                    [ExternalRating(source = com.calypsan.listenup.api.sync.ExternalRatingSource.AUDIBLE, average = 4.5, count = 100)]
                 db.close()
             }
         }
@@ -236,7 +236,7 @@ class BookRatingRepositoryImplTest :
 
                 val external = repo.observeExternalForBook("b1").first()
 
-                external.map { it.count } shouldBe listOf(200, 10)
+                external.map { it.count } shouldBe [200, 10]
                 db.close()
             }
         }
@@ -282,9 +282,9 @@ class BookRatingRepositoryImplTest :
 
                 val scores = repo.observeCombinedScores().first()
 
-                val b1 = listOf(ExternalRating(AUDIBLE, 4.0, 100), ExternalRating(HARDCOVER, 5.0, 300))
-                val b4 = listOf(ExternalRating(AUDIBLE, 4.9, 50))
-                val calibration = SourceCalibration.from(outside = b1 + b4, listeners = emptyList())
+                val b1 = [ExternalRating(AUDIBLE, 4.0, 100), ExternalRating(HARDCOVER, 5.0, 300)]
+                val b4 = [ExternalRating(AUDIBLE, 4.9, 50)]
+                val calibration = SourceCalibration.from(outside = b1 + b4, listeners = [])
                 scores shouldContainExactly
                     mapOf(
                         "b1" to listenUpScore(b1, null, calibration).shouldNotBeNull(),
@@ -311,13 +311,13 @@ class BookRatingRepositoryImplTest :
                 val listenersB5 = ListenerAverage(averageHalfStars = 6.0, count = 1)
                 val calibration =
                     SourceCalibration.from(
-                        outside = listOf(ExternalRating(AUDIBLE, 4.7, 1_007)),
-                        listeners = listOf(listenersB1, listenersB5),
+                        outside = [ExternalRating(AUDIBLE, 4.7, 1_007)],
+                        listeners = [listenersB1, listenersB5],
                     )
                 scores shouldContainExactly
                     mapOf(
-                        "b1" to listenUpScore(listOf(ExternalRating(AUDIBLE, 4.7, 1_007)), listenersB1, calibration).shouldNotBeNull(),
-                        "b5" to listenUpScore(emptyList(), listenersB5, calibration).shouldNotBeNull(),
+                        "b1" to listenUpScore([ExternalRating(AUDIBLE, 4.7, 1_007)], listenersB1, calibration).shouldNotBeNull(),
+                        "b5" to listenUpScore([], listenersB5, calibration).shouldNotBeNull(),
                     )
                 scores.getValue("b1").shares.keys shouldBe setOf(ScoreSource.Outside(AUDIBLE), ScoreSource.Listeners)
                 scores.getValue("b1").count shouldBe 1_009
@@ -405,7 +405,7 @@ class BookRatingRepositoryImplTest :
                     )
                 val repo = repo(db, ratingChannel = RpcChannel.forTest(service))
 
-                repo.observeExternalCheck("b1").toList() shouldBe listOf(true, false)
+                repo.observeExternalCheck("b1").toList() shouldBe [true, false]
                 db.close()
             }
         }
@@ -426,7 +426,7 @@ class BookRatingRepositoryImplTest :
                     )
                 val repo = repo(db, ratingChannel = RpcChannel.forTest(service))
 
-                repo.observeExternalCheck("b1").toList() shouldBe listOf(true, false)
+                repo.observeExternalCheck("b1").toList() shouldBe [true, false]
                 db.close()
             }
         }
@@ -447,7 +447,7 @@ class BookRatingRepositoryImplTest :
                     )
                 val repo = repo(db, ratingChannel = RpcChannel.forTest(service))
 
-                repo.observeExternalCheck("b1").toList() shouldBe listOf(true, false)
+                repo.observeExternalCheck("b1").toList() shouldBe [true, false]
                 db.close()
             }
         }

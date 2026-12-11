@@ -27,7 +27,7 @@ class PermissionContractTest :
             contractJson.decodeFromString(
                 ListSerializer(Permission.serializer()),
                 """["EDIT_METADATA","FUTURE_THING"]""",
-            ) shouldContainExactly listOf(Permission.EDIT_METADATA, Permission.UNKNOWN)
+            ) shouldContainExactly [Permission.EDIT_METADATA, Permission.UNKNOWN]
         }
 
         test("known permissions round-trip by name") {
@@ -39,28 +39,28 @@ class PermissionContractTest :
 
         test("the Library group holds Edit metadata then Curate library, and UNKNOWN is never listed") {
             Permission.known.filter { it.group == PermissionGroup.LIBRARY } shouldContainExactly
-                listOf(Permission.EDIT_METADATA, Permission.CURATE_LIBRARY)
+                [Permission.EDIT_METADATA, Permission.CURATE_LIBRARY]
             Permission.known shouldNotContain Permission.UNKNOWN
         }
 
         test("the Story World group holds Contribute then Curate, after the Library group") {
             Permission.known.filter { it.group == PermissionGroup.STORY_WORLD } shouldContainExactly
-                listOf(Permission.CONTRIBUTE_STORY_WORLD, Permission.CURATE_STORY_WORLD)
+                [Permission.CONTRIBUTE_STORY_WORLD, Permission.CURATE_STORY_WORLD]
             Permission.known.map { it.group }.distinct() shouldContainExactly
-                listOf(PermissionGroup.LIBRARY, PermissionGroup.STORY_WORLD, PermissionGroup.READING_ORDERS)
+                [PermissionGroup.LIBRARY, PermissionGroup.STORY_WORLD, PermissionGroup.READING_ORDERS]
         }
 
         test("the Reading orders group holds Make reading orders alone, after the Story World group") {
             Permission.known.filter { it.group == PermissionGroup.READING_ORDERS } shouldContainExactly
-                listOf(Permission.MAKE_READING_ORDERS)
+                [Permission.MAKE_READING_ORDERS]
             Permission.known shouldContainExactly
-                listOf(
+                [
                     Permission.EDIT_METADATA,
                     Permission.CURATE_LIBRARY,
                     Permission.CONTRIBUTE_STORY_WORLD,
                     Permission.CURATE_STORY_WORLD,
                     Permission.MAKE_READING_ORDERS,
-                )
+                ]
         }
 
         test("each permission's wire key is the UserPermissions field it reads, and the default follows the rule") {

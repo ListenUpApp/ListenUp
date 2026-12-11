@@ -241,7 +241,7 @@ class PublicProfileLifecycleTest :
                         .deleteUser(UserId("m1"))
                         .shouldBeInstanceOf<AppResult.Success<*>>()
 
-                    ratingRepo.findForBook("b1") shouldBe emptyList()
+                    ratingRepo.findForBook("b1") shouldBe []
                 }
             }
         }

@@ -78,7 +78,7 @@ class HardcoverKeepOffEndToEndTest :
                     id = 9_001L,
                     bookId = HAIL_MARY,
                     title = "Project Hail Mary",
-                    authors = listOf("Andy Weir"),
+                    authors = ["Andy Weir"],
                     asin = "B08G9RZBTT",
                     readingFormatId = 2,
                     defaultAudioEditionId = 9_001L,
@@ -89,7 +89,7 @@ class HardcoverKeepOffEndToEndTest :
                     id = 9_002L,
                     bookId = PIRANESI,
                     title = "Piranesi",
-                    authors = listOf("Susanna Clarke"),
+                    authors = ["Susanna Clarke"],
                     asin = "B08F2BYBZ4",
                     readingFormatId = 2,
                     defaultAudioEditionId = 9_002L,
@@ -154,16 +154,16 @@ class HardcoverKeepOffEndToEndTest :
                         }
 
                     fullPullFromNow()
-                    pulls.pulledReads(userId).map { it.hcReadId } shouldBe listOf(paperRead)
+                    pulls.pulledReads(userId).map { it.hcReadId } shouldBe [paperRead]
                     shelfEntries.recordFor(userId, "book-1").shouldNotBeNull()
 
                     service.setBookSynced(BookId("book-1"), synced = false).shouldSucceed()
                     service.setBookSynced(BookId("book-2"), synced = false).shouldSucceed()
 
-                    pulls.pulledReads(userId) shouldBe emptyList()
+                    pulls.pulledReads(userId) shouldBe []
                     shelfEntries.recordFor(userId, "book-1") shouldBe null
                     service.bookMatch(BookId("book-1")).shouldSucceed() shouldBe HardcoverBookMatch.KeptOff
-                    service.keptOffBooks().shouldSucceed() shouldBe listOf(BookId("book-1"), BookId("book-2"))
+                    service.keptOffBooks().shouldSucceed() shouldBe [BookId("book-1"), BookId("book-2")]
 
                     // Hail Mary is finished while it is kept off.
                     val finishedAt = System.currentTimeMillis()
@@ -171,10 +171,10 @@ class HardcoverKeepOffEndToEndTest :
                     sql.seedListeningEvent(userId, "book-1", "e1", startedAt = startedAt)
                     sql.seedOwnRead(userId, "book-1", "r1", finishedAt = finishedAt)
                     app.koinGet<HardcoverPushHook>().onReadAppended(userId, "book-1", finishedAt)
-                    app.koinGet<HardcoverOutbox>().pendingFor(userId) shouldBe emptyList()
+                    app.koinGet<HardcoverOutbox>().pendingFor(userId) shouldBe []
                     fullPullFromNow()
-                    pulls.pulledReads(userId) shouldBe emptyList()
-                    hardcoverWrites() shouldBe emptyList()
+                    pulls.pulledReads(userId) shouldBe []
+                    hardcoverWrites() shouldBe []
 
                     service.setBookSynced(BookId("book-1"), synced = true).shouldSucceed()
                     service.setBookSynced(BookId("book-2"), synced = true).shouldSucceed()
@@ -183,11 +183,11 @@ class HardcoverKeepOffEndToEndTest :
                     eventually(60.seconds) {
                         val hailMary = hardcover.shelfFor(HAIL_MARY).shouldNotBeNull()
                         hailMary.statusId shouldBe HardcoverStatus.READ
-                        hailMary.reads.map { it.startedAt to it.finishedAt } shouldBe listOf(utcDate(startedAt) to utcDate(finishedAt))
+                        hailMary.reads.map { it.startedAt to it.finishedAt } shouldBe [utcDate(startedAt) to utcDate(finishedAt)]
                     }
-                    eventually(30.seconds) { pulls.pulledReads(userId).map { it.hcReadId } shouldBe listOf(paperRead) }
-                    service.keptOffBooks().shouldSucceed() shouldBe emptyList()
-                    hardcover.shelfFor(PIRANESI)!!.reads.map { it.startedAt to it.finishedAt } shouldBe listOf("2025-01-03" to "2025-01-20")
+                    eventually(30.seconds) { pulls.pulledReads(userId).map { it.hcReadId } shouldBe [paperRead] }
+                    service.keptOffBooks().shouldSucceed() shouldBe []
+                    hardcover.shelfFor(PIRANESI)!!.reads.map { it.startedAt to it.finishedAt } shouldBe ["2025-01-03" to "2025-01-20"]
                 }
             } finally {
                 fakeHardcover.stop(0, 0)

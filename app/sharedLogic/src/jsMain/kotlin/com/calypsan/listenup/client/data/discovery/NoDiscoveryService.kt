@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.flowOf
  * platform where the discover list is always empty.
  */
 class NoDiscoveryService : ServerDiscoveryService {
-    override fun discover(): Flow<List<DiscoveredServer>> = MutableStateFlow(emptyList())
+    override fun discover(): Flow<List<DiscoveredServer>> = MutableStateFlow([])
 
     // A browser never browses, so nothing is ever denied.
     override fun observeLocalNetworkDenied(): Flow<Boolean> = flowOf(false)

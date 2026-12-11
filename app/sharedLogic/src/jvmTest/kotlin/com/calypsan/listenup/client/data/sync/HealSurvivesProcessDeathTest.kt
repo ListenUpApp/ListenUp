@@ -53,7 +53,7 @@ class HealSurvivesProcessDeathTest :
                     engine.start(currentUserId = "u1")
 
                     withTimeout(TIMEOUT_MS) { while ("t1" !in fetched) delay(POLL_MS) }
-                    fetched shouldContainExactly listOf("t1")
+                    fetched shouldContainExactly ["t1"]
                     engine.stopAndJoin()
                 } finally {
                     db.closeAfterCancelling(scope)
@@ -75,7 +75,7 @@ class HealSurvivesProcessDeathTest :
                     engine.start(currentUserId = "u1")
 
                     withTimeout(TIMEOUT_MS) { while ("t2" !in fetched) delay(POLL_MS) }
-                    fetched shouldContainExactly listOf("t2")
+                    fetched shouldContainExactly ["t2"]
                     engine.stopAndJoin()
                 } finally {
                     db.closeAfterCancelling(scope)
@@ -99,7 +99,7 @@ class HealSurvivesProcessDeathTest :
                     withTimeout(TIMEOUT_MS) { while (offline.attempts == 0) delay(POLL_MS) }
                     second.stopAndJoin()
                     queueOver(db, refusingSender).pendingHeals().map { it.entity.entityId } shouldContainExactly
-                        listOf("t3")
+                        ["t3"]
 
                     // Third process: online again, the heal runs and is settled.
                     val fetched = CopyOnWriteArrayList<String>()
@@ -186,7 +186,7 @@ private open class DeathEmptyCatchUp : CatchUp {
 
     override suspend fun <T : Any> catchUpTransient(handler: SyncDomainHandler<T>): AppResult<Set<String>> = AppResult.Success(emptySet())
 
-    override suspend fun domains(): AppResult<List<String>> = AppResult.Success(emptyList())
+    override suspend fun domains(): AppResult<List<String>> = AppResult.Success([])
 }
 
 /** Minimal tag handler so the heal's registry lookup for "tags" resolves to a by-id fetch. */
@@ -203,7 +203,7 @@ private class DeathTagHandler : SyncDomainHandler<Tag> {
         isTombstone: Boolean,
     ): AppResult<Unit> = AppResult.Success(Unit)
 
-    override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = emptyList()
+    override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = []
 }
 
 /** Fake stream client mirroring production's `connect()`-flips-state semantics. */

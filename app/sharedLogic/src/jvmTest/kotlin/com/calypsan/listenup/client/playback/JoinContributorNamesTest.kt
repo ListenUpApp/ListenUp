@@ -44,29 +44,29 @@ class JoinContributorNamesTest :
         )
 
         test("joins multiple narrators, comma-separated, in cross-ref order") {
-            val contributors = listOf(contributor("c1", "Roy Dotrice"), contributor("c2", "Kate Reading"))
-            val roles = listOf(role("c1", ContributorRole.NARRATOR), role("c2", ContributorRole.NARRATOR))
+            val contributors = [contributor("c1", "Roy Dotrice"), contributor("c2", "Kate Reading")]
+            val roles = [role("c1", ContributorRole.NARRATOR), role("c2", ContributorRole.NARRATOR)]
 
             joinContributorNames(contributors, roles, ContributorRole.NARRATOR) shouldBe "Roy Dotrice, Kate Reading"
         }
 
         test("returns empty string when no contributor holds the role") {
-            val contributors = listOf(contributor("c1", "George R.R. Martin"))
-            val roles = listOf(role("c1", ContributorRole.AUTHOR))
+            val contributors = [contributor("c1", "George R.R. Martin")]
+            val roles = [role("c1", ContributorRole.AUTHOR)]
 
             joinContributorNames(contributors, roles, ContributorRole.NARRATOR) shouldBe ""
         }
 
         test("prefers creditedAs over the contributor's canonical name") {
-            val contributors = listOf(contributor("c1", "Stephen King"))
-            val roles = listOf(role("c1", ContributorRole.NARRATOR, creditedAs = "Richard Bachman"))
+            val contributors = [contributor("c1", "Stephen King")]
+            val roles = [role("c1", ContributorRole.NARRATOR, creditedAs = "Richard Bachman")]
 
             joinContributorNames(contributors, roles, ContributorRole.NARRATOR) shouldBe "Richard Bachman"
         }
 
         test("filters to the requested role, ignoring other roles") {
-            val contributors = listOf(contributor("c1", "Author A"), contributor("c2", "Narrator N"))
-            val roles = listOf(role("c1", ContributorRole.AUTHOR), role("c2", ContributorRole.NARRATOR))
+            val contributors = [contributor("c1", "Author A"), contributor("c2", "Narrator N")]
+            val roles = [role("c1", ContributorRole.AUTHOR), role("c2", ContributorRole.NARRATOR)]
 
             joinContributorNames(contributors, roles, ContributorRole.NARRATOR) shouldBe "Narrator N"
         }

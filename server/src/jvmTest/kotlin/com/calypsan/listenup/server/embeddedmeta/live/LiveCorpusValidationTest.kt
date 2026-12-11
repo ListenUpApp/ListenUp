@@ -40,7 +40,7 @@ class LiveCorpusValidationTest :
                 val parser =
                     EmbeddedMetadataParser(
                         detector = AudioFormatDetector(),
-                        parsers = listOf(Mp3Parser(), Mp4Parser()),
+                        parsers = [Mp3Parser(), Mp4Parser()],
                     )
                 val report = LiveCorpusValidator(parser).validate(Path.of(liveDir!!))
                 withClue(report.formatLine()) {

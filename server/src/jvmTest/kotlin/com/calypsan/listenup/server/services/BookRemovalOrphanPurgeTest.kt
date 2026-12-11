@@ -144,7 +144,7 @@ class BookRemovalOrphanPurgeTest :
                     seriesRepo.findById(mistborn.value)!!.deletedAt.shouldBeNull()
                     seriesRepo.findById(mistborn.value)!!.parentId shouldBe cosmere.value
                     seriesRepo.findById(era1.value)!!.deletedAt.shouldBeNull()
-                    seriesRepo.liveTree().childrenOf(mistborn.value) shouldBe listOf(era1.value)
+                    seriesRepo.liveTree().childrenOf(mistborn.value) shouldBe [era1.value]
                 }
             }
         }

@@ -578,11 +578,11 @@ internal const val PENDING_SECTION_ID = "adm-pending"
 
 /** The policies, worded as what they mean rather than as their enum names. */
 private val POLICY_OPTIONS =
-    listOf(
+    [
         SelectOption(RegistrationPolicy.OPEN.name, "Anyone can join"),
         SelectOption(RegistrationPolicy.APPROVAL_QUEUE.name, "Anyone can ask, you approve"),
         SelectOption(RegistrationPolicy.CLOSED.name, "Invite only"),
-    )
+    ]
 
 /** An unrecognised value closes the door rather than opening it. */
 internal fun policyOf(raw: String): RegistrationPolicy =

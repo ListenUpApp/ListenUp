@@ -21,7 +21,7 @@ import com.calypsan.listenup.client.domain.model.Chapter
 internal data class ChapterDraft(
     val chapters: List<Chapter>,
     val forkedFrom: List<Chapter>,
-    val undo: List<List<Chapter>> = emptyList(),
+    val undo: List<List<Chapter>> = [],
 ) {
     /** True when the working set differs from what it was forked from. */
     val isDirty: Boolean get() = chapters != forkedFrom
@@ -43,5 +43,5 @@ internal data class ChapterDraft(
     fun undone(): ChapterDraft = if (undo.isEmpty()) this else copy(chapters = undo.last(), undo = undo.dropLast(1))
 
     /** Throws every local edit away and returns to [forkedFrom]. */
-    fun reset(): ChapterDraft = copy(chapters = forkedFrom, undo = emptyList())
+    fun reset(): ChapterDraft = copy(chapters = forkedFrom, undo = [])
 }

@@ -70,10 +70,10 @@ data class FramePreview(
 fun scallopFramePreviews(): List<FramePreview> {
     val scallop = cookieScallopShape()
     return remember(scallop) {
-        listOf(
+        [
             FramePreview(scallop, SCALLOP_PREVIEW_SIZE),
             FramePreview(CircleShape, CIRCLE_PREVIEW_SIZE),
-        )
+        ]
     }
 }
 

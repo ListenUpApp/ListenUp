@@ -69,7 +69,7 @@ internal actual fun openMdnsSockets(): List<MdnsSocket> {
     val sockets = mutableListOf<MdnsSocket>()
     memScoped {
         val listHead = alloc<CPointerVar<ifaddrs>>()
-        if (getifaddrs(listHead.ptr) != 0) return emptyList()
+        if (getifaddrs(listHead.ptr) != 0) return []
         try {
             var cur: CPointer<ifaddrs>? = listHead.value
             while (cur != null) {

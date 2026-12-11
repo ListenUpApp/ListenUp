@@ -9,11 +9,11 @@ class NotificationPushProjectionTest :
     FunSpec({
         test("every push-eligible case projects to a PushPayload") {
             val cases: List<NotificationEvent> =
-                listOf(
+                [
                     NotificationEvent.CampfireInvite("cf-1", "b-1", "u-1"),
                     NotificationEvent.RegistrationDecision("u-7", approved = false),
                     NotificationEvent.RegistrationApproval("u-9"),
-                )
+                ]
             cases.filter { it.descriptor.pushEligible }.forEach { event ->
                 event.toPushPayload().shouldNotBeNull()
             }
@@ -30,11 +30,11 @@ class NotificationPushProjectionTest :
 
         test("toNotificationEvent inverts toPushPayload for every event case") {
             val cases: List<NotificationEvent> =
-                listOf(
+                [
                     NotificationEvent.CampfireInvite("cf-1", "b-1", "u-1"),
                     NotificationEvent.RegistrationDecision("u-7", approved = true),
                     NotificationEvent.RegistrationApproval("u-9"),
-                )
+                ]
             cases.forEach { event ->
                 event.toPushPayload()?.toNotificationEvent() shouldBe event
             }

@@ -122,7 +122,7 @@ class CollectionMembershipRevisionTest :
                         require(it is AppResult.Success)
                     }
 
-                    touch.touched shouldContainExactly listOf("b1")
+                    touch.touched shouldContainExactly ["b1"]
                 }
             }
         }
@@ -154,7 +154,7 @@ class CollectionMembershipRevisionTest :
                     // Removing the last real membership returns the book to ALL_BOOKS (exclusivity
                     // invariant), so its revision is bumped again by that restore — only b1 is ever
                     // touched. `distinct` tolerates the legitimate second bump for the same book.
-                    touch.touched.distinct() shouldContainExactly listOf("b1")
+                    touch.touched.distinct() shouldContainExactly ["b1"]
                 }
             }
         }
@@ -178,11 +178,11 @@ class CollectionMembershipRevisionTest :
                     }
                     touch.touched.clear()
 
-                    admin.setBookCollections(BookId("b1"), listOf(b.data.id)).let {
+                    admin.setBookCollections(BookId("b1"), [b.data.id]).let {
                         require(it is AppResult.Success)
                     }
 
-                    touch.touched shouldContainExactly listOf("b1")
+                    touch.touched shouldContainExactly ["b1"]
                 }
             }
         }
@@ -205,7 +205,7 @@ class CollectionMembershipRevisionTest :
                     touch.touched.clear()
 
                     // Set to the IDENTICAL current membership → added/removed both empty → guard skips the touch.
-                    admin.setBookCollections(BookId("b1"), listOf(a.data.id)).let {
+                    admin.setBookCollections(BookId("b1"), [a.data.id]).let {
                         require(it is AppResult.Success)
                     }
 
@@ -231,11 +231,11 @@ class CollectionMembershipRevisionTest :
                     }
                     touch.touched.clear()
 
-                    admin.releaseBooks(LibraryId("test-library"), mapOf(BookId("b1") to emptyList())).let {
+                    admin.releaseBooks(LibraryId("test-library"), mapOf(BookId("b1") to [])).let {
                         require(it is AppResult.Success)
                     }
 
-                    touch.touched shouldContainExactly listOf("b1")
+                    touch.touched shouldContainExactly ["b1"]
                 }
             }
         }
@@ -257,7 +257,7 @@ class CollectionMembershipRevisionTest :
                     // An admin needs no visibility path to curate; this only keeps the scenario this test
                     // has always exercised — each book also sits in a second, unrelated real collection.
                     db.makeBooksVisibleTo("u1", "b1", "b2", "b3")
-                    listOf("b1", "b2", "b3").forEach { bookId ->
+                    ["b1", "b2", "b3"].forEach { bookId ->
                         owner.addBookToCollection(created.data.id, BookId(bookId)).let {
                             require(it is AppResult.Success)
                         }
@@ -270,7 +270,7 @@ class CollectionMembershipRevisionTest :
 
                     // Deleting the collection returns each book to ALL_BOOKS and bumps its revision;
                     // reconcile can legitimately double-bump a flipped book, so distinct() first.
-                    touch.touched.distinct() shouldContainExactlyInAnyOrder listOf("b1", "b2", "b3")
+                    touch.touched.distinct() shouldContainExactlyInAnyOrder ["b1", "b2", "b3"]
                 }
             }
         }

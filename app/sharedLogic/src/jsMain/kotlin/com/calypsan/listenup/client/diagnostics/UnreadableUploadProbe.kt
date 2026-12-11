@@ -96,7 +96,7 @@ suspend fun probeUnreadableUpload(
             withTimeoutOrNull(UPLOAD_TIMEOUT) {
                 app.koin
                     .get<UploadRepository>()
-                    .upload(listOf(UploadCandidate(relPath = PROBE_REL_PATH, source = source)))
+                    .upload([UploadCandidate(relPath = PROBE_REL_PATH, source = source)])
                     .first { it is UploadStep.Failed || it is UploadStep.Done }
             }
 

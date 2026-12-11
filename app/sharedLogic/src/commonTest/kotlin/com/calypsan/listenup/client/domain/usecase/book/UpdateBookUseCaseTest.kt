@@ -138,14 +138,14 @@ class UpdateBookUseCaseTest :
         fun createOriginalState(
             bookId: String = "book-1",
             metadata: BookMetadata = createMetadata(),
-            contributors: List<EditableContributor> = emptyList(),
-            series: List<EditableSeries> = emptyList(),
-            genres: List<EditableGenre> = emptyList(),
-            tags: List<EditableTag> = emptyList(),
-            moods: List<EditableMood> = emptyList(),
-            allGenres: List<EditableGenre> = emptyList(),
-            allTags: List<EditableTag> = emptyList(),
-            allMoods: List<EditableMood> = emptyList(),
+            contributors: List<EditableContributor> = [],
+            series: List<EditableSeries> = [],
+            genres: List<EditableGenre> = [],
+            tags: List<EditableTag> = [],
+            moods: List<EditableMood> = [],
+            allGenres: List<EditableGenre> = [],
+            allTags: List<EditableTag> = [],
+            allMoods: List<EditableMood> = [],
             coverPath: String? = null,
         ): BookEditData =
             BookEditData(
@@ -165,11 +165,11 @@ class UpdateBookUseCaseTest :
         fun createUpdateRequest(
             bookId: String = "book-1",
             metadata: BookMetadata = createMetadata(),
-            contributors: List<EditableContributor> = emptyList(),
-            series: List<EditableSeries> = emptyList(),
-            genres: List<EditableGenre> = emptyList(),
-            tags: List<EditableTag> = emptyList(),
-            moods: List<EditableMood> = emptyList(),
+            contributors: List<EditableContributor> = [],
+            series: List<EditableSeries> = [],
+            genres: List<EditableGenre> = [],
+            tags: List<EditableTag> = [],
+            moods: List<EditableMood> = [],
             pendingCover: PendingCover? = null,
         ): BookUpdateRequest =
             BookUpdateRequest(
@@ -186,7 +186,7 @@ class UpdateBookUseCaseTest :
         fun createEditableContributor(
             id: String = "c1",
             name: String = "Author Name",
-            roles: Set<ContributorRole> = setOf(ContributorRole.AUTHOR),
+            roles: Set<ContributorRole> = [ContributorRole.AUTHOR],
         ): EditableContributor =
             EditableContributor(
                 id = id,
@@ -362,14 +362,14 @@ class UpdateBookUseCaseTest :
             runTest {
                 // Given
                 val originalContributors =
-                    listOf(
+                    [
                         createEditableContributor(id = "c1", name = "Author 1"),
-                    )
+                    ]
                 val currentContributors =
-                    listOf(
+                    [
                         createEditableContributor(id = "c1", name = "Author 1"),
                         createEditableContributor(id = "c2", name = "Author 2"),
-                    )
+                    ]
                 val original = createOriginalState(contributors = originalContributors)
                 val current = createUpdateRequest(contributors = currentContributors)
 
@@ -389,9 +389,9 @@ class UpdateBookUseCaseTest :
             runTest {
                 // Given
                 val contributors =
-                    listOf(
+                    [
                         createEditableContributor(id = "c1", name = "Author 1"),
-                    )
+                    ]
                 val original = createOriginalState(contributors = contributors)
                 val current = createUpdateRequest(contributors = contributors)
 
@@ -413,9 +413,9 @@ class UpdateBookUseCaseTest :
                 // Given
                 val originalSeries = emptyList<EditableSeries>()
                 val currentSeries =
-                    listOf(
+                    [
                         createEditableSeries(id = "s1", name = "New Series", sequence = "1"),
-                    )
+                    ]
                 val original = createOriginalState(series = originalSeries)
                 val current = createUpdateRequest(series = currentSeries)
 
@@ -435,9 +435,9 @@ class UpdateBookUseCaseTest :
             runTest {
                 // Given
                 val currentSeries =
-                    listOf(
+                    [
                         createEditableSeries(id = "s1", name = "Series", sequence = "2.5"),
-                    )
+                    ]
                 val original = createOriginalState()
                 val current = createUpdateRequest(series = currentSeries)
 
@@ -451,7 +451,7 @@ class UpdateBookUseCaseTest :
                 verifySuspend {
                     fixture.bookEditRepository.setBookSeries(
                         BookId("book-1"),
-                        listOf(BookSeriesInput(id = SeriesId("s1"), name = "Series", position = 2.5)),
+                        [BookSeriesInput(id = SeriesId("s1"), name = "Series", position = 2.5)],
                     )
                 }
             }
@@ -462,12 +462,12 @@ class UpdateBookUseCaseTest :
         test("updates genres when list changes") {
             runTest {
                 // Given
-                val originalGenres = listOf(createEditableGenre(id = "g1", name = "Fiction"))
+                val originalGenres = [createEditableGenre(id = "g1", name = "Fiction")]
                 val currentGenres =
-                    listOf(
+                    [
                         createEditableGenre(id = "g1", name = "Fiction"),
                         createEditableGenre(id = "g2", name = "Mystery"),
-                    )
+                    ]
                 val original = createOriginalState(genres = originalGenres)
                 val current = createUpdateRequest(genres = currentGenres)
 
@@ -486,7 +486,7 @@ class UpdateBookUseCaseTest :
         test("does not update genres when list unchanged") {
             runTest {
                 // Given
-                val genres = listOf(createEditableGenre(id = "g1", name = "Fiction"))
+                val genres = [createEditableGenre(id = "g1", name = "Fiction")]
                 val original = createOriginalState(genres = genres)
                 val current = createUpdateRequest(genres = genres)
 
@@ -506,12 +506,12 @@ class UpdateBookUseCaseTest :
         test("adds new tags") {
             runTest {
                 // Given
-                val originalTags = listOf(createEditableTag(id = "t1", slug = "favorites"))
+                val originalTags = [createEditableTag(id = "t1", slug = "favorites")]
                 val currentTags =
-                    listOf(
+                    [
                         createEditableTag(id = "t1", slug = "favorites"),
                         createEditableTag(id = "t2", slug = "to-read"),
-                    )
+                    ]
                 val original = createOriginalState(tags = originalTags)
                 val current = createUpdateRequest(tags = currentTags)
 
@@ -531,11 +531,11 @@ class UpdateBookUseCaseTest :
             runTest {
                 // Given
                 val originalTags =
-                    listOf(
+                    [
                         createEditableTag(id = "t1", slug = "favorites"),
                         createEditableTag(id = "t2", slug = "to-read"),
-                    )
-                val currentTags = listOf(createEditableTag(id = "t1", slug = "favorites"))
+                    ]
+                val currentTags = [createEditableTag(id = "t1", slug = "favorites")]
                 val original = createOriginalState(tags = originalTags)
                 val current = createUpdateRequest(tags = currentTags)
 
@@ -555,15 +555,15 @@ class UpdateBookUseCaseTest :
             runTest {
                 // Given
                 val originalTags =
-                    listOf(
+                    [
                         createEditableTag(id = "t1", slug = "favorites"),
                         createEditableTag(id = "t2", slug = "to-read"),
-                    )
+                    ]
                 val currentTags =
-                    listOf(
+                    [
                         createEditableTag(id = "t1", slug = "favorites"),
                         createEditableTag(id = "t3", slug = "completed"),
-                    )
+                    ]
                 val original = createOriginalState(tags = originalTags)
                 val current = createUpdateRequest(tags = currentTags)
 
@@ -583,7 +583,7 @@ class UpdateBookUseCaseTest :
         test("does not update tags when unchanged") {
             runTest {
                 // Given
-                val tags = listOf(createEditableTag(id = "t1", slug = "favorites"))
+                val tags = [createEditableTag(id = "t1", slug = "favorites")]
                 val original = createOriginalState(tags = tags)
                 val current = createUpdateRequest(tags = tags)
 
@@ -604,12 +604,12 @@ class UpdateBookUseCaseTest :
         test("adds new moods") {
             runTest {
                 // Given
-                val originalMoods = listOf(createEditableMood(id = "m1", slug = "feel-good"))
+                val originalMoods = [createEditableMood(id = "m1", slug = "feel-good")]
                 val currentMoods =
-                    listOf(
+                    [
                         createEditableMood(id = "m1", slug = "feel-good"),
                         createEditableMood(id = "m2", slug = "tense"),
-                    )
+                    ]
                 val original = createOriginalState(moods = originalMoods)
                 val current = createUpdateRequest(moods = currentMoods)
 
@@ -629,11 +629,11 @@ class UpdateBookUseCaseTest :
             runTest {
                 // Given
                 val originalMoods =
-                    listOf(
+                    [
                         createEditableMood(id = "m1", slug = "feel-good"),
                         createEditableMood(id = "m2", slug = "tense"),
-                    )
-                val currentMoods = listOf(createEditableMood(id = "m1", slug = "feel-good"))
+                    ]
+                val currentMoods = [createEditableMood(id = "m1", slug = "feel-good")]
                 val original = createOriginalState(moods = originalMoods)
                 val current = createUpdateRequest(moods = currentMoods)
 
@@ -653,15 +653,15 @@ class UpdateBookUseCaseTest :
             runTest {
                 // Given
                 val originalMoods =
-                    listOf(
+                    [
                         createEditableMood(id = "m1", slug = "feel-good"),
                         createEditableMood(id = "m2", slug = "tense"),
-                    )
+                    ]
                 val currentMoods =
-                    listOf(
+                    [
                         createEditableMood(id = "m1", slug = "feel-good"),
                         createEditableMood(id = "m3", slug = "scary"),
-                    )
+                    ]
                 val original = createOriginalState(moods = originalMoods)
                 val current = createUpdateRequest(moods = currentMoods)
 
@@ -681,7 +681,7 @@ class UpdateBookUseCaseTest :
         test("does not update moods when unchanged") {
             runTest {
                 // Given
-                val moods = listOf(createEditableMood(id = "m1", slug = "feel-good"))
+                val moods = [createEditableMood(id = "m1", slug = "feel-good")]
                 val original = createOriginalState(moods = moods)
                 val current = createUpdateRequest(moods = moods)
 
@@ -886,7 +886,7 @@ class UpdateBookUseCaseTest :
                 // Given - metadata will fail, contributors also changed
                 val originalMetadata = createMetadata(title = "Original")
                 val currentMetadata = createMetadata(title = "New")
-                val currentContributors = listOf(createEditableContributor())
+                val currentContributors = [createEditableContributor()]
 
                 val original = createOriginalState(metadata = originalMetadata)
                 val current =
@@ -910,7 +910,7 @@ class UpdateBookUseCaseTest :
         test("returns failure when contributor update fails") {
             runTest {
                 // Given
-                val currentContributors = listOf(createEditableContributor())
+                val currentContributors = [createEditableContributor()]
                 val original = createOriginalState()
                 val current = createUpdateRequest(contributors = currentContributors)
 
@@ -930,7 +930,7 @@ class UpdateBookUseCaseTest :
         test("returns failure when series update fails") {
             runTest {
                 // Given
-                val currentSeries = listOf(createEditableSeries())
+                val currentSeries = [createEditableSeries()]
                 val original = createOriginalState()
                 val current = createUpdateRequest(series = currentSeries)
 
@@ -955,20 +955,20 @@ class UpdateBookUseCaseTest :
                 val originalMetadata = createMetadata(title = "Original Title")
                 val currentMetadata = createMetadata(title = "New Title")
 
-                val originalContributors = listOf(createEditableContributor(id = "c1", name = "Old Author"))
-                val currentContributors = listOf(createEditableContributor(id = "c2", name = "New Author"))
+                val originalContributors = [createEditableContributor(id = "c1", name = "Old Author")]
+                val currentContributors = [createEditableContributor(id = "c2", name = "New Author")]
 
                 val originalSeries = emptyList<EditableSeries>()
-                val currentSeries = listOf(createEditableSeries(id = "s1", name = "New Series"))
+                val currentSeries = [createEditableSeries(id = "s1", name = "New Series")]
 
-                val originalGenres = listOf(createEditableGenre(id = "g1", name = "Fiction"))
-                val currentGenres = listOf(createEditableGenre(id = "g2", name = "Mystery"))
+                val originalGenres = [createEditableGenre(id = "g1", name = "Fiction")]
+                val currentGenres = [createEditableGenre(id = "g2", name = "Mystery")]
 
-                val originalTags = listOf(createEditableTag(id = "t1", slug = "old-tag"))
-                val currentTags = listOf(createEditableTag(id = "t2", slug = "new-tag"))
+                val originalTags = [createEditableTag(id = "t1", slug = "old-tag")]
+                val currentTags = [createEditableTag(id = "t2", slug = "new-tag")]
 
-                val originalMoods = listOf(createEditableMood(id = "m1", slug = "old-mood"))
-                val currentMoods = listOf(createEditableMood(id = "m2", slug = "new-mood"))
+                val originalMoods = [createEditableMood(id = "m1", slug = "old-mood")]
+                val currentMoods = [createEditableMood(id = "m2", slug = "new-mood")]
 
                 val pendingCover = PendingCover(data = byteArrayOf(1), filename = "cover.jpg")
 

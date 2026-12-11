@@ -101,8 +101,8 @@ class BookPersisterTest :
                     val bookB = analyzedBook("Book B").copy(folderRootPath = "/mnt/B")
                     persister.persist(
                         scanResult(
-                            books = listOf(bookA, bookB),
-                            changes = listOf(ChangeEventDto.Added(bookA), ChangeEventDto.Added(bookB)),
+                            books = [bookA, bookB],
+                            changes = [ChangeEventDto.Added(bookA), ChangeEventDto.Added(bookB)],
                             scope = ScanScope.Full,
                         ),
                     )
@@ -121,17 +121,17 @@ class BookPersisterTest :
 
                     persister.persist(
                         scanResult(
-                            books = listOf(analyzedBook("a"), analyzedBook("b")),
+                            books = [analyzedBook("a"), analyzedBook("b")],
                             changes =
-                                listOf(
+                                [
                                     ChangeEventDto.Added(analyzedBook("a")),
                                     ChangeEventDto.Added(analyzedBook("b")),
-                                ),
+                                ],
                             scope = ScanScope.Full,
                         ),
                     )
 
-                    fake.resolved shouldContainExactly listOf("a", "b")
+                    fake.resolved shouldContainExactly ["a", "b"]
                 }
             }
         }
@@ -153,8 +153,8 @@ class BookPersisterTest :
 
                     persister.persist(
                         scanResult(
-                            books = listOf(coverBearing),
-                            changes = listOf(ChangeEventDto.Added(coverBearing.withoutArtwork())),
+                            books = [coverBearing],
+                            changes = [ChangeEventDto.Added(coverBearing.withoutArtwork())],
                             scope = ScanScope.Full,
                         ),
                     )
@@ -174,14 +174,14 @@ class BookPersisterTest :
                     // "a" is unchanged (in books but not in changes); "b" is new (Added).
                     persister.persist(
                         scanResult(
-                            books = listOf(analyzedBook("a"), analyzedBook("b")),
-                            changes = listOf(ChangeEventDto.Added(analyzedBook("b"))),
+                            books = [analyzedBook("a"), analyzedBook("b")],
+                            changes = [ChangeEventDto.Added(analyzedBook("b"))],
                             scope = ScanScope.Full,
                         ),
                     )
 
                     // Only "b" went through resolveOrInsert — "a" was skipped entirely.
-                    fake.resolved shouldContainExactly listOf("b")
+                    fake.resolved shouldContainExactly ["b"]
                     // The full-scan sweep still runs with both paths so "a" is not tombstoned.
                     fake.softDeleteAbsentByPathsCalls shouldHaveSize 1
                     fake.softDeleteAbsentByPathsCalls.single() shouldBe setOf("a", "b")
@@ -202,13 +202,13 @@ class BookPersisterTest :
                         )
                     persister.persist(
                         scanResult(
-                            books = listOf(analyzedBook("a"), coverBearingB, analyzedBook("c")),
+                            books = [analyzedBook("a"), coverBearingB, analyzedBook("c")],
                             changes =
-                                listOf(
+                                [
                                     ChangeEventDto.Added(coverBearingB.withoutArtwork()),
                                     ChangeEventDto.Modified(analyzedBook("c"), previousRootRelPath = "c"),
                                     ChangeEventDto.Removed("d"),
-                                ),
+                                ],
                             scope = ScanScope.Full,
                         ),
                     )
@@ -218,7 +218,7 @@ class BookPersisterTest :
                     // It covers exactly the to-persist (Added/Modified/Moved) books — not "a" (unchanged)
                     // nor "d" (Removed) — and uses the cover-bearing copies (matching what persist writes).
                     val batchPaths = fake.resolveScanIdentitiesCalls.single().map { it.candidate.rootRelPath }
-                    batchPaths shouldContainExactly listOf("b", "c")
+                    batchPaths shouldContainExactly ["b", "c"]
                     fake.resolveScanIdentitiesCalls
                         .single()
                         .first { it.candidate.rootRelPath == "b" }
@@ -237,18 +237,18 @@ class BookPersisterTest :
 
                     persister.persist(
                         scanResult(
-                            books = listOf(analyzedBook("a"), analyzedBook("b"), analyzedBook("c")),
+                            books = [analyzedBook("a"), analyzedBook("b"), analyzedBook("c")],
                             changes =
-                                listOf(
+                                [
                                     ChangeEventDto.Added(analyzedBook("a")),
                                     ChangeEventDto.Added(analyzedBook("b")),
                                     ChangeEventDto.Added(analyzedBook("c")),
-                                ),
+                                ],
                             scope = ScanScope.Full,
                         ),
                     )
 
-                    fake.resolved shouldContainExactly listOf("a", "c")
+                    fake.resolved shouldContainExactly ["a", "c"]
                     val completed = eventBus.replayCache.filterIsInstance<ScanEvent.Completed>().single()
                     completed.result.failed shouldBe 1
                 }
@@ -263,12 +263,12 @@ class BookPersisterTest :
 
                     persister.persist(
                         scanResult(
-                            books = listOf(analyzedBook("a"), analyzedBook("b")),
+                            books = [analyzedBook("a"), analyzedBook("b")],
                             changes =
-                                listOf(
+                                [
                                     ChangeEventDto.Added(analyzedBook("a")),
                                     ChangeEventDto.Added(analyzedBook("b")),
-                                ),
+                                ],
                             scope = ScanScope.Full,
                         ),
                     )
@@ -290,10 +290,10 @@ class BookPersisterTest :
                     // book mid-replacement), so it is absent from `books` but present in `failedPaths`.
                     persister.persist(
                         scanResult(
-                            books = listOf(analyzedBook("a")),
-                            changes = listOf(ChangeEventDto.Added(analyzedBook("a"))),
+                            books = [analyzedBook("a")],
+                            changes = [ChangeEventDto.Added(analyzedBook("a"))],
                             scope = ScanScope.Full,
-                            failedPaths = listOf(FailedScanPath(folderRootPath = "/lib", rootRelPath = "b")),
+                            failedPaths = [FailedScanPath(folderRootPath = "/lib", rootRelPath = "b")],
                         ),
                     )
 
@@ -314,12 +314,12 @@ class BookPersisterTest :
 
                     persister.persist(
                         scanResult(
-                            books = listOf(analyzedBook("a"), analyzedBook("b")),
+                            books = [analyzedBook("a"), analyzedBook("b")],
                             changes =
-                                listOf(
+                                [
                                     ChangeEventDto.Added(analyzedBook("a")),
                                     ChangeEventDto.Added(analyzedBook("b")),
-                                ),
+                                ],
                             scope = ScanScope.Full,
                         ),
                     )
@@ -328,7 +328,7 @@ class BookPersisterTest :
                     // before it (the premature-Completed race). Its summary reflects the total books.
                     val completed = eventBus.replayCache.filterIsInstance<ScanEvent.Completed>().single()
                     completed.result.totalBooks shouldBe 2
-                    fake.resolved shouldContainExactly listOf("a", "b")
+                    fake.resolved shouldContainExactly ["a", "b"]
                 }
             }
         }
@@ -342,13 +342,13 @@ class BookPersisterTest :
 
                     persister.persist(
                         scanResult(
-                            books = listOf(analyzedBook("a"), analyzedBook("b"), analyzedBook("c")),
+                            books = [analyzedBook("a"), analyzedBook("b"), analyzedBook("c")],
                             changes =
-                                listOf(
+                                [
                                     ChangeEventDto.Added(analyzedBook("a")),
                                     ChangeEventDto.Added(analyzedBook("b")),
                                     ChangeEventDto.Added(analyzedBook("c")),
-                                ),
+                                ],
                             scope = ScanScope.Full,
                         ),
                     )
@@ -387,14 +387,14 @@ class BookPersisterTest :
 
                     persister.persist(
                         scanResult(
-                            books = listOf(analyzedBook("a"), analyzedBook("b"), analyzedBook("c"), analyzedBook("d")),
+                            books = [analyzedBook("a"), analyzedBook("b"), analyzedBook("c"), analyzedBook("d")],
                             changes =
-                                listOf(
+                                [
                                     ChangeEventDto.Added(analyzedBook("a")),
                                     ChangeEventDto.Added(analyzedBook("b")),
                                     ChangeEventDto.Added(analyzedBook("c")),
                                     ChangeEventDto.Added(analyzedBook("d")),
-                                ),
+                                ],
                             scope = ScanScope.Full,
                         ),
                     )
@@ -416,12 +416,12 @@ class BookPersisterTest :
 
                     persister.persist(
                         scanResult(
-                            books = listOf(analyzedBook("a"), analyzedBook("b")),
+                            books = [analyzedBook("a"), analyzedBook("b")],
                             changes =
-                                listOf(
+                                [
                                     ChangeEventDto.Added(analyzedBook("a")),
                                     ChangeEventDto.Added(analyzedBook("b")),
-                                ),
+                                ],
                             scope = ScanScope.Full,
                         ),
                     )
@@ -444,13 +444,13 @@ class BookPersisterTest :
                     shouldThrow<OutOfMemoryError> {
                         persister.persist(
                             scanResult(
-                                books = listOf(analyzedBook("a"), analyzedBook("b"), analyzedBook("c")),
+                                books = [analyzedBook("a"), analyzedBook("b"), analyzedBook("c")],
                                 changes =
-                                    listOf(
+                                    [
                                         ChangeEventDto.Added(analyzedBook("a")),
                                         ChangeEventDto.Added(analyzedBook("b")),
                                         ChangeEventDto.Added(analyzedBook("c")),
-                                    ),
+                                    ],
                                 scope = ScanScope.Full,
                             ),
                         )
@@ -462,7 +462,7 @@ class BookPersisterTest :
                     completed.result.failed shouldBe 1 // "b" OOM'd — "c" never ran
 
                     // "c" was never reached because the loop stopped on OOM
-                    fake.resolved shouldContainExactly listOf("a")
+                    fake.resolved shouldContainExactly ["a"]
                 }
             }
         }
@@ -478,24 +478,24 @@ class BookPersisterTest :
 
                     bus.emit(
                         scanResult(
-                            books = listOf(analyzedBook("a")),
-                            changes = listOf(ChangeEventDto.Added(analyzedBook("a"))),
+                            books = [analyzedBook("a")],
+                            changes = [ChangeEventDto.Added(analyzedBook("a"))],
                             scope = ScanScope.Subtree("a"),
                         ).copy(correlationId = "faulty"),
                     )
                     bus.emit(
                         scanResult(
-                            books = listOf(analyzedBook("b")),
-                            changes = listOf(ChangeEventDto.Added(analyzedBook("b"))),
+                            books = [analyzedBook("b")],
+                            changes = [ChangeEventDto.Added(analyzedBook("b"))],
                             scope = ScanScope.Subtree("b"),
                         ).copy(correlationId = "healthy"),
                     )
 
                     // Both scans end for clients: the faulty one reports its change as failed.
                     val completed = eventBus.filterIsInstance<ScanEvent.Completed>().take(2).toList()
-                    completed.map { it.correlationId } shouldContainExactly listOf("faulty", "healthy")
+                    completed.map { it.correlationId } shouldContainExactly ["faulty", "healthy"]
                     completed.first().result.failed shouldBe 1
-                    fake.resolved shouldContainExactly listOf("b")
+                    fake.resolved shouldContainExactly ["b"]
                 }
             }
         }
@@ -508,20 +508,20 @@ class BookPersisterTest :
 
                     persister.persist(
                         scanResult(
-                            books = listOf(analyzedBook("a"), analyzedBook("b")),
+                            books = [analyzedBook("a"), analyzedBook("b")],
                             changes =
-                                listOf(
+                                [
                                     ChangeEventDto.Added(analyzedBook("a")),
                                     ChangeEventDto.Added(analyzedBook("b")),
-                                ),
+                                ],
                             scope = ScanScope.Full,
                         ),
                     )
 
                     // Every book is persisted with FirehoseSuppressed active, so the bulk burst
                     // never hits the lossy live tail; the sweep runs suppressed too.
-                    fake.suppressionObserved shouldContainExactly listOf(true, true)
-                    fake.softDeleteAbsentByPathsSuppressed shouldContainExactly listOf(true)
+                    fake.suppressionObserved shouldContainExactly [true, true]
+                    fake.softDeleteAbsentByPathsSuppressed shouldContainExactly [true]
                 }
             }
         }
@@ -534,14 +534,14 @@ class BookPersisterTest :
 
                     persister.persist(
                         scanResult(
-                            books = listOf(analyzedBook("a")),
-                            changes = listOf(ChangeEventDto.Modified(analyzedBook("a"), previousRootRelPath = "a")),
+                            books = [analyzedBook("a")],
+                            changes = [ChangeEventDto.Modified(analyzedBook("a"), previousRootRelPath = "a")],
                             scope = ScanScope.Subtree("some/path"),
                         ),
                     )
 
                     // Incremental scans ARE live deltas — they publish normally.
-                    fake.suppressionObserved shouldContainExactly listOf(false)
+                    fake.suppressionObserved shouldContainExactly [false]
                 }
             }
         }
@@ -580,13 +580,13 @@ class BookPersisterTest :
 
                     persister.persist(
                         scanResult(
-                            books = listOf(analyzedBook("a")),
-                            changes = listOf(ChangeEventDto.Modified(analyzedBook("a"), previousRootRelPath = "a")),
+                            books = [analyzedBook("a")],
+                            changes = [ChangeEventDto.Modified(analyzedBook("a"), previousRootRelPath = "a")],
                             scope = ScanScope.Subtree("some/path"),
                         ),
                     )
 
-                    fake.resolved shouldContainExactly listOf("a")
+                    fake.resolved shouldContainExactly ["a"]
                     fake.softDeleteAbsentByPathsCalls.shouldBeEmpty()
                 }
             }
@@ -602,14 +602,14 @@ class BookPersisterTest :
                     // now it is gone — the Differ emits Removed. The full-scan sweep does NOT run.
                     persister.persist(
                         scanResult(
-                            books = emptyList(), // nothing on disk under the subtree anymore
-                            changes = listOf(ChangeEventDto.Removed(rootRelPath = "deleted-book")),
+                            books = [], // nothing on disk under the subtree anymore
+                            changes = [ChangeEventDto.Removed(rootRelPath = "deleted-book")],
                             scope = ScanScope.Subtree("deleted-book"),
                         ),
                     )
 
                     // softDeleteByPath must be called with the removed path.
-                    fake.softDeleteByPathCalls shouldContainExactly listOf("deleted-book")
+                    fake.softDeleteByPathCalls shouldContainExactly ["deleted-book"]
                     // No full-scan sweep runs for an incremental scan.
                     fake.softDeleteAbsentByPathsCalls.shouldBeEmpty()
                 }
@@ -626,18 +626,18 @@ class BookPersisterTest :
                     // Full scan where one book was removed: the Differ emits Removed and the sweep runs.
                     persister.persist(
                         scanResult(
-                            books = listOf(analyzedBook("a")),
+                            books = [analyzedBook("a")],
                             changes =
-                                listOf(
+                                [
                                     ChangeEventDto.Added(analyzedBook("a")),
                                     ChangeEventDto.Removed(rootRelPath = "gone-book"),
-                                ),
+                                ],
                             scope = ScanScope.Full,
                         ),
                     )
 
                     // Explicit tombstone fires for the Removed change.
-                    fake.softDeleteByPathCalls shouldContainExactly listOf("gone-book")
+                    fake.softDeleteByPathCalls shouldContainExactly ["gone-book"]
                     // Full-scan sweep also runs (with only the surviving paths).
                     fake.softDeleteAbsentByPathsCalls shouldHaveSize 1
                     fake.softDeleteAbsentByPathsCalls.single() shouldBe setOf("a")
@@ -691,17 +691,17 @@ class BookPersisterTest :
 
                     persister.persist(
                         scanResult(
-                            books = emptyList(), // the subtree under the vanished book is empty now
+                            books = [], // the subtree under the vanished book is empty now
                             changes =
-                                listOf(
+                                [
                                     ChangeEventDto.Removed(rootRelPath = "Shared/Book", folderRootPath = "/mnt/B"),
-                                ),
+                                ],
                             scope = ScanScope.Subtree("Shared/Book"),
                             rootPath = "/mnt/A", // primary root is folder A — the OLD buggy resolution target
                         ),
                     )
 
-                    fake.softDeleteByPathCalls shouldContainExactly listOf("Shared/Book")
+                    fake.softDeleteByPathCalls shouldContainExactly ["Shared/Book"]
                     // Resolved to folder B (the vanished book's owning folder), NOT folder A (primary root),
                     // so a same-relpath book in folder A is never tombstoned.
                     fake.softDeleteByPathFolderIds["Shared/Book"] shouldBe FolderId("folder-b")
@@ -715,13 +715,13 @@ class BookPersisterTest :
                     val fake = FakeBookIngest()
                     // The disk probe says the book is gone, so only the failedPaths guard can hold it back.
                     val persister = persister(fake, scope = this, isOnDisk = goneAt("b"))
-                    val failed = listOf(FailedScanPath(folderRootPath = "/lib", rootRelPath = "b"))
+                    val failed = [FailedScanPath(folderRootPath = "/lib", rootRelPath = "b")]
 
-                    for (scope in listOf(ScanScope.Full, ScanScope.Subtree("b"))) {
+                    for (scope in [ScanScope.Full, ScanScope.Subtree("b")]) {
                         persister.persist(
                             scanResult(
-                                books = listOf(analyzedBook("a")),
-                                changes = listOf(ChangeEventDto.Removed(rootRelPath = "b", folderRootPath = "/lib")),
+                                books = [analyzedBook("a")],
+                                changes = [ChangeEventDto.Removed(rootRelPath = "b", folderRootPath = "/lib")],
                                 scope = scope,
                                 failedPaths = failed,
                             ),
@@ -741,8 +741,8 @@ class BookPersisterTest :
 
                     persister.persist(
                         scanResult(
-                            books = listOf(analyzedBook("a")),
-                            changes = listOf(ChangeEventDto.Removed(rootRelPath = "b", folderRootPath = "/lib")),
+                            books = [analyzedBook("a")],
+                            changes = [ChangeEventDto.Removed(rootRelPath = "b", folderRootPath = "/lib")],
                             scope = ScanScope.Full,
                             fullScanAuthoritative = false,
                         ),
@@ -761,8 +761,8 @@ class BookPersisterTest :
 
                     persister.persist(
                         scanResult(
-                            books = emptyList(),
-                            changes = listOf(ChangeEventDto.Removed(rootRelPath = "b", folderRootPath = "/lib")),
+                            books = [],
+                            changes = [ChangeEventDto.Removed(rootRelPath = "b", folderRootPath = "/lib")],
                             scope = ScanScope.Subtree("b"),
                         ),
                     )
@@ -785,13 +785,13 @@ class BookPersisterTest :
                     val ghost = analyzedBook("Book").copy(folderRootPath = "/mnt/ghost")
                     persister.persist(
                         scanResult(
-                            books = listOf(ghost),
-                            changes = listOf(ChangeEventDto.Added(ghost)),
+                            books = [ghost],
+                            changes = [ChangeEventDto.Added(ghost)],
                             scope = ScanScope.Full,
                         ),
                     )
 
-                    fake.resolved shouldContainExactly listOf("Book")
+                    fake.resolved shouldContainExactly ["Book"]
                     // No sweep ran — the sentinel guard tripped.
                     fake.softDeleteAbsentByPathsCalls.shouldBeEmpty()
                 }
@@ -810,15 +810,15 @@ class BookPersisterTest :
                     // be skipped even though scope == Full and every resolved root is a real folder.
                     persister.persist(
                         scanResult(
-                            books = listOf(analyzedBook("a")),
-                            changes = listOf(ChangeEventDto.Added(analyzedBook("a"))),
+                            books = [analyzedBook("a")],
+                            changes = [ChangeEventDto.Added(analyzedBook("a"))],
                             scope = ScanScope.Full,
                             fullScanAuthoritative = false,
                         ),
                     )
 
                     // The book still persists — only the destructive sweep is suppressed.
-                    fake.resolved shouldContainExactly listOf("a")
+                    fake.resolved shouldContainExactly ["a"]
                     fake.softDeleteAbsentByPathsCalls.shouldBeEmpty()
                 }
             }
@@ -833,18 +833,18 @@ class BookPersisterTest :
 
                     persister.persist(
                         scanResult(
-                            books = listOf(analyzedBook("a"), analyzedBook("b"), analyzedBook("c")),
+                            books = [analyzedBook("a"), analyzedBook("b"), analyzedBook("c")],
                             changes =
-                                listOf(
+                                [
                                     ChangeEventDto.Added(analyzedBook("a")),
                                     ChangeEventDto.Added(analyzedBook("b")),
                                     ChangeEventDto.Added(analyzedBook("c")),
-                                ),
+                                ],
                             scope = ScanScope.Full,
                         ),
                     )
 
-                    fake.resolved shouldContainExactly listOf("a", "c")
+                    fake.resolved shouldContainExactly ["a", "c"]
                     val completed = eventBus.replayCache.filterIsInstance<ScanEvent.Completed>().single()
                     completed.result.failed shouldBe 1
                 }
@@ -859,12 +859,12 @@ class BookPersisterTest :
 
                     persister.persist(
                         scanResult(
-                            books = listOf(analyzedBook("a"), analyzedBook("b")),
+                            books = [analyzedBook("a"), analyzedBook("b")],
                             changes =
-                                listOf(
+                                [
                                     ChangeEventDto.Added(analyzedBook("a")),
                                     ChangeEventDto.Added(analyzedBook("b")),
-                                ),
+                                ],
                             scope = ScanScope.Full,
                         ),
                     )
@@ -894,9 +894,9 @@ internal const val LARGE_INCREMENTAL_COUNT = 60
  * throws [OutOfMemoryError] — covering the must-not-swallow OOM branch.
  */
 internal class FakeBookIngest(
-    private val failForRootRelPath: Set<String> = emptySet(),
-    private val throwForRootRelPath: Set<String> = emptySet(),
-    private val oomForRootRelPath: Set<String> = emptySet(),
+    private val failForRootRelPath: Set<String> = [],
+    private val throwForRootRelPath: Set<String> = [],
+    private val oomForRootRelPath: Set<String> = [],
     private val sweepTombstoneCount: Int = 0,
 ) : BookIngestPort {
     /** rootRelPaths successfully resolved, in call order. */
@@ -1080,14 +1080,14 @@ internal fun scanResult(
     scope: ScanScope,
     rootPath: String = "/lib",
     fullScanAuthoritative: Boolean = true,
-    failedPaths: List<FailedScanPath> = emptyList(),
+    failedPaths: List<FailedScanPath> = [],
 ): ScanResult =
     ScanResult(
         correlationId = "c",
         rootPath = rootPath,
         books = books,
         changes = changes,
-        errors = emptyList(),
+        errors = [],
         durationMs = 0L,
         filesWalked = 0,
         filesSkipped = 0,
@@ -1112,11 +1112,11 @@ internal fun analyzedBook(rootRelPath: String): AnalyzedBook {
         CandidateBook(
             rootRelPath = rootRelPath,
             isFile = false,
-            files = listOf(file),
+            files = [file],
         )
     return AnalyzedBook(
         candidate = candidate,
         title = rootRelPath,
-        tracks = listOf(TrackEntry(file = file)),
+        tracks = [TrackEntry(file = file)],
     )
 }

@@ -202,7 +202,7 @@ class LibrarySettingsViewModel(
             ready.copy(
                 showFolderBrowser = show,
                 browserPath = "/",
-                browserEntries = emptyList(),
+                browserEntries = [],
                 browserParent = null,
             )
         }
@@ -305,7 +305,7 @@ sealed interface LibrarySettingsUiState {
         val isBrowserLoading: Boolean = false,
         val browserPath: String = "/",
         val browserParent: String? = null,
-        val browserEntries: List<DirectoryEntryResponse> = emptyList(),
+        val browserEntries: List<DirectoryEntryResponse> = [],
         val browserIsRoot: Boolean = true,
     ) : LibrarySettingsUiState
 

@@ -35,7 +35,7 @@ class ChapterListSearchTest {
     val composeRule = createComposeRule()
 
     private val chapters =
-        listOf("Prologue", "The Way of Kings", "Words of Radiance", "Oathbringer")
+        ["Prologue", "The Way of Kings", "Words of Radiance", "Oathbringer"]
             .mapIndexed { i, t ->
                 Chapter(id = "c$i", title = t, duration = 10_000L, startTime = i * 10_000L)
             }

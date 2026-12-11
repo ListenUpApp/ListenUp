@@ -128,7 +128,7 @@ class FieldTest :
 
             box.click()
             awaitFrame()
-            asked shouldBe listOf(false)
+            asked shouldBe [false]
             box.checked shouldBe true
 
             checked = false

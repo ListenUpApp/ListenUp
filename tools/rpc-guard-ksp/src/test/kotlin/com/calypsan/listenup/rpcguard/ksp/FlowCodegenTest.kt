@@ -71,14 +71,14 @@ class FlowCodegenTest :
         test("a live session's stream passes every event through, then completes") {
             val guard = compileFakeStream().guardOf(FakeStreamBehaviour.EMIT_TWO) { true }
 
-            guard.collectWithin() shouldBe listOf(RpcEvent.Data("a"), RpcEvent.Data("b"))
+            guard.collectWithin() shouldBe [RpcEvent.Data("a"), RpcEvent.Data("b")]
             guard.subscriptions() shouldBe 1
         }
 
         test("an unarmed guard streams untouched") {
             val guard = compileFakeStream().guardOf(FakeStreamBehaviour.EMIT_TWO, liveness = null)
 
-            guard.collectWithin() shouldBe listOf(RpcEvent.Data("a"), RpcEvent.Data("b"))
+            guard.collectWithin() shouldBe [RpcEvent.Data("a"), RpcEvent.Data("b")]
         }
 
         test("a throw while building the service's flow ends the stream with a sanitized InternalError") {

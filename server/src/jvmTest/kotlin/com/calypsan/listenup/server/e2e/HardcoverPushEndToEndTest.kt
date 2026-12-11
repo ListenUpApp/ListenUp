@@ -60,7 +60,7 @@ class HardcoverPushEndToEndTest :
                     id = 9_001L,
                     bookId = 427_578L,
                     title = "Project Hail Mary",
-                    authors = listOf("Andy Weir"),
+                    authors = ["Andy Weir"],
                     asin = "B08G9RZBTT",
                     readingFormatId = 2,
                     defaultAudioEditionId = 9_001L,
@@ -169,7 +169,7 @@ class HardcoverPushEndToEndTest :
                                 .toString()
                     }
                     // One shelf entry, and the read Hardcover opened for it adopted: nothing was duplicated on the way.
-                    hardcover.operations.filter { it.startsWith("insert_") } shouldBe listOf("insert_user_book")
+                    hardcover.operations.filter { it.startsWith("insert_") } shouldBe ["insert_user_book"]
                     hardcover.shelfFor(427_578L)!!.reads.size shouldBe 1
                     // Every read update carried the read's whole state, so replacing the read kept its
                     // start date, its position and its edition.

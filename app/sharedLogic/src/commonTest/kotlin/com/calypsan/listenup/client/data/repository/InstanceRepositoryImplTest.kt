@@ -102,7 +102,7 @@ class InstanceRepositoryImplTest :
             verified.data
                 .shouldBeInstanceOf<com.calypsan.listenup.client.domain.repository.VerifiedServer>()
                 .verifiedUrl shouldBe "http://library.example.com"
-            factory.attempted shouldBe listOf("wss://library.example.com", "ws://library.example.com")
+            factory.attempted shouldBe ["wss://library.example.com", "ws://library.example.com"]
         }
 
         test("verifyServer does NOT fall back on a non-TLS failure (proxy 500 upgrade)") {
@@ -125,7 +125,7 @@ class InstanceRepositoryImplTest :
             val result = repository.verifyServer("library.example.com")
 
             result.shouldBeInstanceOf<AppResult.Failure>()
-            factory.attempted shouldBe listOf("wss://library.example.com")
+            factory.attempted shouldBe ["wss://library.example.com"]
         }
 
         test("getServerInfo returns failure without touching the factory when no URL is configured") {
@@ -241,7 +241,7 @@ class InstanceRepositoryImplTest :
                     persistRemoteUrl = { },
                 )
 
-            repository.findReachableUrl(listOf("http://192.168.86.37:8080")) shouldBe "http://192.168.86.37:8080"
+            repository.findReachableUrl(["http://192.168.86.37:8080"]) shouldBe "http://192.168.86.37:8080"
             repository.getServerInfo(forceRefresh = true).shouldBeInstanceOf<AppResult.Success<ServerInfo>>()
 
             calls shouldBe 1

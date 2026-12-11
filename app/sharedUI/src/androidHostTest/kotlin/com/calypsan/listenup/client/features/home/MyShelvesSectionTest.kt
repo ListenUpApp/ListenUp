@@ -40,7 +40,7 @@ class MyShelvesSectionTest {
         totalDurationSeconds = seconds,
         createdAtMs = 0,
         updatedAtMs = 0,
-        covers = listOf(ShelfCover("b1", coverPath = "/tmp/cover-b1.webp", coverHash = "h1")),
+        covers = [ShelfCover("b1", coverPath = "/tmp/cover-b1.webp", coverHash = "h1")],
     )
 
     private fun show(
@@ -63,7 +63,7 @@ class MyShelvesSectionTest {
 
     @Test
     fun `a shelf says how many books and how long, and a private one says so`() {
-        show(listOf(shelf("Winter reads", 6, 266_400L), shelf("Road trip", 1, 111_600L, isPrivate = true)))
+        show([shelf("Winter reads", 6, 266_400L), shelf("Road trip", 1, 111_600L, isPrivate = true)])
         composeRule.onNodeWithText("6 books · 74h").assertIsDisplayed()
         composeRule.onNodeWithText("1 book · 31h").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Private shelf").assertIsDisplayed()
@@ -72,14 +72,14 @@ class MyShelvesSectionTest {
     @Test
     fun `New shelf is always there`() {
         var created = false
-        show(emptyList(), onCreateShelf = { created = true })
+        show([], onCreateShelf = { created = true })
         composeRule.onNodeWithText("New shelf").performClick()
         created shouldBe true
     }
 
     @Test
     fun `no shelves is an invitation, not a gap`() {
-        show(emptyList())
+        show([])
         composeRule
             .onNodeWithText("A shelf is your own list of audiobooks — a series, a mood, a plan for the winter.")
             .assertIsDisplayed()
@@ -88,27 +88,27 @@ class MyShelvesSectionTest {
     @Test
     fun `See all appears with one shelf or more and opens the list`() {
         var seeAll = false
-        show(listOf(shelf("Winter reads", 6, 266_400L)), onSeeAll = { seeAll = true })
+        show([shelf("Winter reads", 6, 266_400L)], onSeeAll = { seeAll = true })
         composeRule.onNodeWithContentDescription("See all shelves").performClick()
         seeAll shouldBe true
     }
 
     @Test
     fun `no shelves, no See all`() {
-        show(emptyList())
+        show([])
         composeRule.onAllNodesWithContentDescription("See all shelves").assertCountEquals(0)
     }
 
     @Test
     fun `a host with no list offers no See all`() {
-        show(listOf(shelf("Winter reads", 6, 266_400L)), onSeeAll = null)
+        show([shelf("Winter reads", 6, 266_400L)], onSeeAll = null)
         composeRule.onAllNodesWithText("See all", substring = true, ignoreCase = true).assertCountEquals(0)
     }
 
     @Test
     fun `a shelf opens itself`() {
         var opened: String? = null
-        show(listOf(shelf("Winter reads", 6, 266_400L)), width = HomeWidth.Expanded, onOpenShelf = { opened = it })
+        show([shelf("Winter reads", 6, 266_400L)], width = HomeWidth.Expanded, onOpenShelf = { opened = it })
         composeRule.onNodeWithText("Winter reads").performClick()
         opened shouldBe "s-Winter reads"
     }

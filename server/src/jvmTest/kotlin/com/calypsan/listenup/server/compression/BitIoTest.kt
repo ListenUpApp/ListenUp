@@ -8,7 +8,7 @@ import kotlinx.io.Buffer
 class BitIoTest :
     FunSpec({
         test("write then read arbitrary bit-widths round-trips") {
-            val values = listOf(1 to 1, 0 to 1, 5 to 3, 255 to 8, 0x1FF to 9, 13 to 5, 0 to 13, 0x1FFF to 13)
+            val values = [1 to 1, 0 to 1, 5 to 3, 255 to 8, 0x1FF to 9, 13 to 5, 0 to 13, 0x1FFF to 13]
             val out = Buffer()
             val w = BitWriter(out)
             for ([v, n] in values) w.writeBits(v, n)

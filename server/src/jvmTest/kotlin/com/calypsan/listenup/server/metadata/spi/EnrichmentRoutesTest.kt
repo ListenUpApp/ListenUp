@@ -20,21 +20,21 @@ class EnrichmentRoutesTest :
         test("orderFor falls through to the domain order when the field has no override") {
             val routes =
                 EnrichmentRoutes(
-                    domainOrder = mapOf(MetadataDomain.CONTRIBUTORS to listOf(audnexus, audible)),
+                    domainOrder = mapOf(MetadataDomain.CONTRIBUTORS to [audnexus, audible]),
                     fieldOverrides = emptyMap(),
                 )
-            routes.orderFor(BookField.AUTHORS) shouldBe listOf(audnexus, audible)
+            routes.orderFor(BookField.AUTHORS) shouldBe [audnexus, audible]
         }
 
         test("orderFor prefers a field override over the domain order") {
             val routes =
                 EnrichmentRoutes(
-                    domainOrder = mapOf(MetadataDomain.CONTRIBUTORS to listOf(audnexus, audible)),
-                    fieldOverrides = mapOf(BookField.NARRATORS to listOf(audible)),
+                    domainOrder = mapOf(MetadataDomain.CONTRIBUTORS to [audnexus, audible]),
+                    fieldOverrides = mapOf(BookField.NARRATORS to [audible]),
                 )
             // NARRATORS overridden, AUTHORS still follows the domain.
-            routes.orderFor(BookField.NARRATORS) shouldBe listOf(audible)
-            routes.orderFor(BookField.AUTHORS) shouldBe listOf(audnexus, audible)
+            routes.orderFor(BookField.NARRATORS) shouldBe [audible]
+            routes.orderFor(BookField.AUTHORS) shouldBe [audnexus, audible]
         }
 
         // ---- code defaults ----
@@ -44,18 +44,18 @@ class EnrichmentRoutesTest :
             MetadataDomain.entries.forEach { domain ->
                 d.domainOrder.containsKey(domain) shouldBe true
             }
-            d.orderFor(BookField.TITLE) shouldBe listOf(audible, audnexus, hardcover)
-            d.orderFor(BookField.DESCRIPTION) shouldBe listOf(audible, audnexus, hardcover)
-            d.orderFor(BookField.AUTHORS) shouldBe listOf(audnexus, audible, hardcover)
-            d.orderFor(BookField.CHAPTERS) shouldBe listOf(audnexus, audible)
-            d.orderFor(BookField.COVER) shouldBe listOf(audible, itunes, hardcover)
-            d.orderFor(BookField.GENRES) shouldBe listOf(audible, audnexus, hardcover)
-            d.orderFor(BookField.SERIES) shouldBe listOf(audible, audnexus, hardcover)
-            d.orderFor(BookField.MOODS) shouldBe listOf(hardcover)
+            d.orderFor(BookField.TITLE) shouldBe [audible, audnexus, hardcover]
+            d.orderFor(BookField.DESCRIPTION) shouldBe [audible, audnexus, hardcover]
+            d.orderFor(BookField.AUTHORS) shouldBe [audnexus, audible, hardcover]
+            d.orderFor(BookField.CHAPTERS) shouldBe [audnexus, audible]
+            d.orderFor(BookField.COVER) shouldBe [audible, itunes, hardcover]
+            d.orderFor(BookField.GENRES) shouldBe [audible, audnexus, hardcover]
+            d.orderFor(BookField.SERIES) shouldBe [audible, audnexus, hardcover]
+            d.orderFor(BookField.MOODS) shouldBe [hardcover]
         }
 
         test("CHARACTERS is the honest empty slot") {
-            EnrichmentRoutes.DEFAULT.domainOrder.getValue(MetadataDomain.CHARACTERS) shouldBe emptyList()
+            EnrichmentRoutes.DEFAULT.domainOrder.getValue(MetadataDomain.CHARACTERS) shouldBe []
         }
 
         // ---- H4: the dead 'local' pseudo-provider is gone, not silently stranding a route ----
@@ -79,7 +79,7 @@ class EnrichmentRoutesTest :
             val parsed = EnrichmentRoutes.parse(order = "audible,audnexus,itunes", routes = null)
             MetadataDomain.entries.forEach { domain ->
                 if (domain == MetadataDomain.CHARACTERS) return@forEach
-                parsed.domainOrder.getValue(domain) shouldBe listOf(audible, audnexus, itunes)
+                parsed.domainOrder.getValue(domain) shouldBe [audible, audnexus, itunes]
             }
         }
 
@@ -92,12 +92,12 @@ class EnrichmentRoutesTest :
                             "cover=itunes,audible; description=audible; narrators=itunes",
                 )
             // Domain clause.
-            parsed.orderFor(BookField.AUTHORS) shouldBe listOf(audnexus, audible)
-            parsed.orderFor(BookField.CHAPTERS) shouldBe listOf(audnexus, audible)
-            parsed.orderFor(BookField.COVER) shouldBe listOf(itunes, audible)
+            parsed.orderFor(BookField.AUTHORS) shouldBe [audnexus, audible]
+            parsed.orderFor(BookField.CHAPTERS) shouldBe [audnexus, audible]
+            parsed.orderFor(BookField.COVER) shouldBe [itunes, audible]
             // Field clauses (description is BOOK_CORE, narrators is CONTRIBUTORS).
-            parsed.orderFor(BookField.DESCRIPTION) shouldBe listOf(audible)
-            parsed.orderFor(BookField.NARRATORS) shouldBe listOf(itunes)
+            parsed.orderFor(BookField.DESCRIPTION) shouldBe [audible]
+            parsed.orderFor(BookField.NARRATORS) shouldBe [itunes]
             // A sibling field under an overridden domain still follows the domain clause.
             parsed.orderFor(BookField.TITLE) shouldBe EnrichmentRoutes.DEFAULT.orderFor(BookField.TITLE)
         }
@@ -106,7 +106,7 @@ class EnrichmentRoutesTest :
             val parsed = EnrichmentRoutes.parse(order = null, routes = "series=itunes")
             // SERIES token is both a domain and a field name; domain wins → domainOrder changes,
             // not a field override, so the whole SERIES domain is affected.
-            parsed.domainOrder.getValue(MetadataDomain.SERIES) shouldBe listOf(itunes)
+            parsed.domainOrder.getValue(MetadataDomain.SERIES) shouldBe [itunes]
             parsed.fieldOverrides.containsKey(BookField.SERIES) shouldBe false
         }
 
@@ -119,9 +119,9 @@ class EnrichmentRoutesTest :
                     routes = "garbage-no-equals; =audible; description=; cover=itunes,unknownprov; foo=audible",
                 )
             // Unknown provider dropped from global order, valid one kept → global baseline of just audible.
-            parsed.domainOrder.getValue(MetadataDomain.BOOK_CORE) shouldBe listOf(audible)
+            parsed.domainOrder.getValue(MetadataDomain.BOOK_CORE) shouldBe [audible]
             // cover clause keeps the valid provider, drops the unknown one.
-            parsed.orderFor(BookField.COVER) shouldBe listOf(itunes)
+            parsed.orderFor(BookField.COVER) shouldBe [itunes]
             // 'foo' is neither a domain nor a field token → skipped, no field override leaked.
             parsed.fieldOverrides.keys.none { it.token == "foo" } shouldBe true
         }
@@ -132,7 +132,7 @@ class EnrichmentRoutesTest :
 
         test("a custom:<name> token resolves so a route can name an operator's custom provider") {
             val parsed = EnrichmentRoutes.parse(order = null, routes = "characters=custom:mysource")
-            parsed.domainOrder.getValue(MetadataDomain.CHARACTERS) shouldBe listOf(MetadataProviderId.custom("mysource"))
+            parsed.domainOrder.getValue(MetadataDomain.CHARACTERS) shouldBe [MetadataProviderId.custom("mysource")]
         }
 
         // ---- providersFor: domain order ∪ its fields' overrides (M3 fan-out filter) ----
@@ -140,8 +140,8 @@ class EnrichmentRoutesTest :
         test("providersFor unions the domain order with any override for one of the domain's fields") {
             val routes =
                 EnrichmentRoutes(
-                    domainOrder = mapOf(MetadataDomain.CONTRIBUTORS to listOf(audnexus)),
-                    fieldOverrides = mapOf(BookField.NARRATORS to listOf(audible, itunes)),
+                    domainOrder = mapOf(MetadataDomain.CONTRIBUTORS to [audnexus]),
+                    fieldOverrides = mapOf(BookField.NARRATORS to [audible, itunes]),
                 )
             routes.providersFor(MetadataDomain.CONTRIBUTORS) shouldBe setOf(audnexus, audible, itunes)
         }
@@ -155,11 +155,11 @@ class EnrichmentRoutesTest :
                 EnrichmentRoutes.parse(order = null, routes = "cover=custom:declared; series=custom:typo")
 
             // Only the custom id absent from the registry is reported; the declared one and built-ins are not.
-            routes.unresolvedCustomProviders(knownIds = setOf(audible, audnexus, itunes, declared)) shouldBe listOf(typo)
+            routes.unresolvedCustomProviders(knownIds = setOf(audible, audnexus, itunes, declared)) shouldBe [typo]
         }
 
         test("unresolvedCustomProviders never reports built-in ids") {
-            EnrichmentRoutes.DEFAULT.unresolvedCustomProviders(knownIds = emptySet()) shouldBe emptyList()
+            EnrichmentRoutes.DEFAULT.unresolvedCustomProviders(knownIds = emptySet()) shouldBe []
         }
 
         test("property: arbitrary garbage never throws and always leaves every domain routable") {
@@ -184,15 +184,15 @@ class EnrichmentRoutesTest :
         test("a global order replaces every domain's chain but leaves moods on Hardcover") {
             val parsed = EnrichmentRoutes.parse(order = "audible,audnexus", routes = null)
 
-            parsed.orderFor(BookField.GENRES) shouldBe listOf(audible, audnexus)
-            parsed.orderFor(BookField.MOODS) shouldBe listOf(hardcover)
+            parsed.orderFor(BookField.GENRES) shouldBe [audible, audnexus]
+            parsed.orderFor(BookField.MOODS) shouldBe [hardcover]
         }
 
         test("an env route can move moods, or name Hardcover anywhere") {
             val parsed = EnrichmentRoutes.parse(order = null, routes = "moods=audnexus; core=hardcover,audible")
 
-            parsed.orderFor(BookField.MOODS) shouldBe listOf(audnexus)
-            parsed.orderFor(BookField.TITLE) shouldBe listOf(hardcover, audible)
+            parsed.orderFor(BookField.MOODS) shouldBe [audnexus]
+            parsed.orderFor(BookField.TITLE) shouldBe [hardcover, audible]
         }
 
         test("Hardcover is consulted for genres, and through the moods route even when genres leave it out") {

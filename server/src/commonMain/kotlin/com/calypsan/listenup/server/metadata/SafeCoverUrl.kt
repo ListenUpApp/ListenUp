@@ -83,7 +83,7 @@ object SafeCoverUrl {
      * 255.255.255.255).
      */
     private val RESERVED_IPV4_BLOCKS =
-        listOf(
+        [
             cidr4("0.0.0.0", 8),
             cidr4("10.0.0.0", 8),
             cidr4("100.64.0.0", 10),
@@ -98,7 +98,7 @@ object SafeCoverUrl {
             cidr4("203.0.113.0", 24),
             cidr4("224.0.0.0", 4),
             cidr4("240.0.0.0", 4),
-        )
+        ]
 
     private fun isReservedIPv4(addr: UInt): Boolean =
         RESERVED_IPV4_BLOCKS.any { (network, bits = prefixBits) ->

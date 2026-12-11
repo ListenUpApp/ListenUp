@@ -100,7 +100,7 @@ class ActivityFeedSectionTest {
 
     private fun show(
         rows: List<ActivityUiModel>,
-        listeningNow: List<ListeningNowUiModel> = emptyList(),
+        listeningNow: List<ListeningNowUiModel> = [],
         onBookClick: (String) -> Unit = {},
         onShelfClick: (String) -> Unit = {},
         onUserClick: (String) -> Unit = {},
@@ -124,7 +124,7 @@ class ActivityFeedSectionTest {
 
     @Test
     fun theHeadingIsActivity() {
-        show(listOf(row("a", "finished_book")))
+        show([row("a", "finished_book")])
         composeRule.onNode(hasText("Activity") and isHeading()).assertExists()
     }
 
@@ -153,7 +153,7 @@ class ActivityFeedSectionTest {
 
     @Test
     fun yourRowReadsYou() {
-        show(listOf(row("a", "finished_book", userId = "me", name = "Simon Hull", isYou = true)))
+        show([row("a", "finished_book", userId = "me", name = "Simon Hull", isYou = true)])
         composeRule.onNodeWithText("You finished Piranesi by Susanna Clarke", substring = true).assertExists()
     }
 
@@ -161,11 +161,11 @@ class ActivityFeedSectionTest {
     fun aBookRowOpensTheBookAShelfRowTheShelfAndAJoinTheActor() {
         val opened = mutableListOf<String>()
         show(
-            listOf(
+            [
                 row("b", "finished_book"),
                 row("s", "shelf_created", bookId = null, shelfId = "sh1"),
                 row("j", "user_joined", userId = "ellie", name = "Ellie Ward", bookId = null),
-            ),
+            ],
             onBookClick = { opened += "book:$it" },
             onShelfClick = { opened += "shelf:$it" },
             onUserClick = { opened += "user:$it" },
@@ -173,24 +173,24 @@ class ActivityFeedSectionTest {
         composeRule.onNode(hasText("finished", substring = true) and hasClickAction()).performClick()
         composeRule.onNode(hasText("created the shelf", substring = true) and hasClickAction()).performClick()
         composeRule.onNode(hasText("joined the server", substring = true) and hasClickAction()).performClick()
-        assertEquals(listOf("book:b-b", "shelf:sh1", "user:ellie"), opened)
+        assertEquals(["book:b-b", "shelf:sh1", "user:ellie"], opened)
     }
 
     @Test
     fun theAvatarIsItsOwnProfileLink() {
-        show(listOf(row("a", "finished_book")))
+        show([row("a", "finished_book")])
         composeRule.onNodeWithContentDescription("Maya Chen's profile").assertHasClickAction()
     }
 
     @Test
     fun aBookRowCarriesItsCover() {
-        show(listOf(row("a", "finished_book"), row("j", "user_joined", bookId = null)))
+        show([row("a", "finished_book"), row("j", "user_joined", bookId = null)])
         composeRule.onAllNodesWithTag("activity-cover", useUnmergedTree = true).assertCountEquals(1)
     }
 
     @Test
     fun longPressingABookRowOpensTheMenuWithTheBoardsWords() {
-        show(listOf(row("a1", "finished_book")))
+        show([row("a1", "finished_book")])
         composeRule.onNode(hasText("Piranesi", substring = true) and hasClickAction()).performTouchInput { longClick() }
         composeRule.onNodeWithText("Open Piranesi").assertIsDisplayed()
         composeRule.onNodeWithText("Maya Chen's profile").assertIsDisplayed()
@@ -199,20 +199,20 @@ class ActivityFeedSectionTest {
 
     @Test
     fun talkBackReachesEveryActionWithoutALongPress() {
-        show(listOf(row("a1", "finished_book")))
+        show([row("a1", "finished_book")])
         val labels =
             composeRule
                 .onNode(hasClickAction() and hasText("Piranesi", substring = true))
                 .fetchSemanticsNode()
                 .config[SemanticsActions.CustomActions]
                 .map { it.label }
-        assertEquals(listOf("Open Piranesi", "Maya Chen's profile", "Add Piranesi to a shelf"), labels)
+        assertEquals(["Open Piranesi", "Maya Chen's profile", "Add Piranesi to a shelf"], labels)
     }
 
     @Test
     fun addToAShelfAsksToShelveThatOneBook() {
         var shelved: String? = null
-        show(listOf(row("a1", "finished_book", bookId = "b-a1")), onAddToShelf = { shelved = it })
+        show([row("a1", "finished_book", bookId = "b-a1")], onAddToShelf = { shelved = it })
         composeRule.onNode(hasText("Piranesi", substring = true) and hasClickAction()).performTouchInput { longClick() }
         composeRule.onNodeWithText("Add Piranesi to a shelf").performClick()
         assertEquals("b-a1", shelved)
@@ -220,7 +220,7 @@ class ActivityFeedSectionTest {
 
     @Test
     fun theMenuKeyOnAFocusedRowOpensTheMenu() {
-        show(listOf(row("a1", "finished_book")))
+        show([row("a1", "finished_book")])
         composeRule.onNode(hasClickAction() and hasText("Piranesi", substring = true)).apply {
             requestFocus()
             performKeyInput { pressKey(Key.Menu) }
@@ -230,7 +230,7 @@ class ActivityFeedSectionTest {
 
     @Test
     fun aJoinRowOffersNoActionsBecauseItsTapIsAlreadyThePerson() {
-        show(listOf(row("j", "user_joined", bookId = null)))
+        show([row("j", "user_joined", bookId = null)])
         val config =
             composeRule
                 .onNode(hasClickAction() and hasText("joined", substring = true))
@@ -243,7 +243,7 @@ class ActivityFeedSectionTest {
     fun aBookRowsSentenceSitsInsideTheBodysRoundedCornersSoNoLetterIsClipped() {
         // The body is clipped to a rounded shape for its ripple; text flush against its corner lost
         // its first letter ("ines Duarte", "?d ago") on rows tall enough to fill it.
-        show(listOf(row("a1", "finished_book")))
+        show([row("a1", "finished_book")])
         val body = composeRule.onNode(hasClickAction() and hasText("Piranesi", substring = true)).fetchSemanticsNode()
         val sentence =
             composeRule
@@ -256,7 +256,7 @@ class ActivityFeedSectionTest {
 
     @Test
     fun someoneListeningNowReadsIsListeningToWithListeningNowForTalkBack() {
-        show(emptyList(), listeningNow = listOf(listener()))
+        show([], listeningNow = [listener()])
         // TalkBack reads the merged row: the sentence, then "Listening now" where an event says when.
         composeRule
             .onNode(
@@ -271,7 +271,7 @@ class ActivityFeedSectionTest {
     @Test
     fun aLiveRowSitsAboveEveryEventAndOpensTheBookItNames() {
         var opened: String? = null
-        show(listOf(row("a1", "finished_book")), listeningNow = listOf(listener()), onBookClick = { opened = it })
+        show([row("a1", "finished_book")], listeningNow = [listener()], onBookClick = { opened = it })
         val rows = composeRule.onAllNodesWithTag("activity-row").fetchSemanticsNodes()
         val live = composeRule.onNode(hasClickAction() and hasText("is listening to", substring = true))
         (live.fetchSemanticsNode().boundsInRoot.top < rows.last().boundsInRoot.top) shouldBe true
@@ -281,13 +281,13 @@ class ActivityFeedSectionTest {
 
     @Test
     fun aLiveRowOffersTheSameActionsAsABookRow() {
-        show(emptyList(), listeningNow = listOf(listener()))
+        show([], listeningNow = [listener()])
         val labels =
             composeRule
                 .onNode(hasClickAction() and hasText("is listening to", substring = true))
                 .fetchSemanticsNode()
                 .config[SemanticsActions.CustomActions]
                 .map { it.label }
-        assertEquals(listOf("Open Red Rising", "Kyle Harnett's profile", "Add Red Rising to a shelf"), labels)
+        assertEquals(["Open Red Rising", "Kyle Harnett's profile", "Add Red Rising to a shelf"], labels)
     }
 }

@@ -71,7 +71,7 @@ class BookDetailDeleteTest :
             open.querySelector(".dlg-p")?.textContent shouldBe
                 "This deletes 5 files (515 MB) and everything else in its folder from your server. Every member " +
                 "loses it, and downloads are removed from their devices. This can’t be undone."
-            actions(host).map { it.textContent } shouldBe listOf("Cancel", "Delete book")
+            actions(host).map { it.textContent } shouldBe ["Cancel", "Delete book"]
         }
 
         test("Delete book waits for the checkbox, every time the dialog opens") {

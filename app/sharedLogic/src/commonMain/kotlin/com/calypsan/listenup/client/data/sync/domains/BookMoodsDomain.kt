@@ -70,7 +70,7 @@ internal fun bookMoodsDomain(database: ListenUpDatabase): MirroredDomain<BookMoo
         outboxKeying =
             OutboxKeying(
                 keysOf = { setOf(junctionOutboxKey(it.bookId, it.moodId)) },
-                refetchFor = { key -> TargetedFetch.ByBookIds(listOf(junctionOutboxParent(key))) },
+                refetchFor = { key -> TargetedFetch.ByBookIds([junctionOutboxParent(key)]) },
             ),
     )
 }

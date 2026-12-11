@@ -11,7 +11,7 @@ class PlayerKeysTest :
         val onPage = KeyContext(isLoaded = true, onPlayingPage = true)
 
         val table =
-            listOf(
+            [
                 KeyPress(" ") to PlayerKey.PlayPause,
                 KeyPress("ArrowLeft") to PlayerKey.SkipBack,
                 KeyPress("ArrowRight") to PlayerKey.SkipForward,
@@ -24,7 +24,7 @@ class PlayerKeysTest :
                 KeyPress("c") to PlayerKey.Chapters,
                 KeyPress("p") to PlayerKey.TogglePlayer,
                 KeyPress("?", shift = true) to PlayerKey.Shortcuts,
-            )
+            ]
 
         test("every row of the table maps to its key on the page itself") {
             table.forEach { [press, key] -> playerKeyFor(press, loaded) shouldBe key }
@@ -86,7 +86,7 @@ class PlayerKeysTest :
 
         test("the sheet's table names each key once and spells its aria-keyshortcuts") {
             playerShortcuts(platform = "MacIntel").map { it.aria } shouldBe
-                listOf(
+                [
                     "Space",
                     "ArrowLeft ArrowRight",
                     "Shift+ArrowLeft Shift+ArrowRight",
@@ -97,16 +97,16 @@ class PlayerKeysTest :
                     "Escape",
                     "?",
                     "/ Control+K Meta+K",
-                )
+                ]
         }
 
         test("search reads ⌘K on Apple platforms and Ctrl+K everywhere else; both work everywhere") {
             val mac = playerShortcuts(platform = "macOS").last()
-            mac.keys shouldBe listOf("/", "⌘K")
-            playerShortcuts(platform = "iPad").last().keys shouldBe listOf("/", "⌘K")
-            listOf("Windows", "Linux x86_64", "Android", "").forEach { platform ->
+            mac.keys shouldBe ["/", "⌘K"]
+            playerShortcuts(platform = "iPad").last().keys shouldBe ["/", "⌘K"]
+            ["Windows", "Linux x86_64", "Android", ""].forEach { platform ->
                 val search = playerShortcuts(platform = platform).last()
-                search.keys shouldBe listOf("/", "Ctrl+K")
+                search.keys shouldBe ["/", "Ctrl+K"]
                 search.aria shouldBe "/ Control+K Meta+K"
             }
         }

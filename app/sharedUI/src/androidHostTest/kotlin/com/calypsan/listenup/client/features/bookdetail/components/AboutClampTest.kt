@@ -41,9 +41,9 @@ class AboutClampTest {
             MaterialTheme {
                 AboutSection(
                     description = description,
-                    genres = emptyList(),
-                    tags = emptyList(),
-                    moods = emptyList(),
+                    genres = [],
+                    tags = [],
+                    moods = [],
                     isLoadingTags = false,
                     isCard = true,
                     collapsedLines = collapsedLines,

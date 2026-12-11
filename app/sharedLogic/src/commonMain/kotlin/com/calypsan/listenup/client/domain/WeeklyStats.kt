@@ -34,7 +34,7 @@ data class WeeklyStats(
                 dailyBuckets = List(7) { offset -> DayBucket(dayOffsetFromToday = offset, totalSeconds = 0L) },
                 currentStreakDays = 0,
                 longestStreakDays = 0,
-                topGenres = emptyList(),
+                topGenres = [],
                 totalSecondsThisWeek = 0L,
             )
     }

@@ -101,13 +101,13 @@ class SeriesServiceImplPermissionTest :
                     val b = SeriesId("s-b")
                     val receipt = MergeReceiptId("r-1")
 
-                    for (refused in listOf(editor, nobody)) {
+                    for (refused in [editor, nobody]) {
                         refused.mergeSeries(a, b).shouldBeDeniedPermission()
                         refused.listMergeReceipts(b).shouldBeDeniedPermission()
                         refused.undoSeriesMerge(receipt).shouldBeDeniedPermission()
                         refused.deleteSeries(a).shouldBeDeniedPermission()
                     }
-                    for (allowed in listOf(curator, admin)) {
+                    for (allowed in [curator, admin]) {
                         allowed.mergeSeries(a, b).shouldPassThePermissionGate()
                         allowed.listMergeReceipts(b).shouldPassThePermissionGate()
                         allowed.undoSeriesMerge(receipt).shouldPassThePermissionGate()

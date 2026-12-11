@@ -165,7 +165,7 @@ class BoostPickerTest :
 
             val group = host.querySelector("[role=radiogroup][aria-label='Boost level']").shouldNotBeNull()
             group.querySelectorAll("[role=radio]").asList().map { it.textContent } shouldBe
-                listOf("Off", "+3", "+6", "+9", "+12")
+                ["Off", "+3", "+6", "+9", "+12"]
             host.buttonSaying("+3")!!.click()
             awaitFrame()
 
@@ -225,7 +225,7 @@ class BoostBarTest :
                             loadedPlayerState(
                                 durationMs = BOOK_MS,
                                 boostDb = volumeBoostDb,
-                                chapters = if (chapters) chapterRows(3) else emptyList(),
+                                chapters = if (chapters) chapterRows(3) else [],
                                 currentChapterIndex = if (chapters) 0 else null,
                             ),
                         progress = playerProgress(durationMs = BOOK_MS),

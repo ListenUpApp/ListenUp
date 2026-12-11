@@ -40,7 +40,7 @@ class ChapterListFilterTest {
     fun `a bare number finds that chapter rather than every title containing the digit`() {
         val found = book(311).matching("213")
 
-        assertEquals(listOf(213), found.map { it.number })
+        assertEquals([213], found.map { it.number })
     }
 
     @Test
@@ -51,14 +51,14 @@ class ChapterListFilterTest {
     @Test
     fun `a title match and a number match are both kept`() {
         val chapters =
-            listOf(
+            [
                 Chapter(id = "a", title = "The 7 Pillars", duration = 1L, startTime = 0L),
                 Chapter(id = "b", title = "Interlude", duration = 1L, startTime = 1L),
                 Chapter(id = "c", title = "Nothing relevant", duration = 1L, startTime = 2L),
-            ).numbered()
+            ].numbered()
 
         // "7" matches the first by title; nothing here is numbered 7, so that is the only hit.
-        assertEquals(listOf("a"), chapters.matching("7").map { it.chapter.id })
+        assertEquals(["a"], chapters.matching("7").map { it.chapter.id })
     }
 
     @Test

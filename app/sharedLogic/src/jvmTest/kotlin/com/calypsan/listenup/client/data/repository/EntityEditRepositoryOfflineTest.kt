@@ -132,7 +132,7 @@ class EntityEditRepositoryOfflineTest :
                     .latestQueuedPayload("entities", created.entityId.value, "delete")
                     .shouldNotBeNull()
                 rig.drain()
-                rig.sent.map { it.opType } shouldBe listOf("upsert", "delete")
+                rig.sent.map { it.opType } shouldBe ["upsert", "delete"]
                 rig.db.close()
             }
         }
@@ -156,7 +156,7 @@ class EntityEditRepositoryOfflineTest :
                     .shouldNotBeNull()
                     .name shouldBe "Sevro"
                 rig.drain()
-                rig.sent.map { it.opType } shouldBe listOf("upsert")
+                rig.sent.map { it.opType } shouldBe ["upsert"]
                 // The revert path is chosen by "the Delete was sent", and it wasn't: no server call at all.
                 verifySuspend(VerifyMode.not) { service.listHistory(any()) }
                 verifySuspend(VerifyMode.not) { service.revert(any()) }
@@ -172,16 +172,16 @@ class EntityEditRepositoryOfflineTest :
                 val id = created.entityId
                 val deleted = (rig.repo.deleteEntity(id) as AppResult.Success).data
                 rig.drain()
-                rig.sent.map { it.opType } shouldBe listOf("upsert", "delete")
+                rig.sent.map { it.opType } shouldBe ["upsert", "delete"]
 
                 val live = payload(id, name = "Sevro", revision = 3)
                 val tomb = live.copy(revision = 4, deletedAt = 40)
                 everySuspend { service.listHistory(id) } returns
                     AppResult.Success(
-                        listOf(
+                        [
                             change("h2", id, StoryWorldOp.DELETE, before = live, after = tomb),
                             change("h1", id, StoryWorldOp.CREATE, before = null, after = live),
-                        ),
+                        ],
                     )
                 everySuspend { service.revert(StoryWorldHistoryId("h2")) } returns
                     AppResult.Success(change("h3", id, StoryWorldOp.REVERT, before = tomb, after = live.copy(revision = 5)))
@@ -200,7 +200,7 @@ class EntityEditRepositoryOfflineTest :
 
         test("undoing a sent delete offline fails with a typed error and the row stays deleted") {
             runTest {
-                val rig = Rig(channel = RpcChannel.forTestScripted(mock<EntityService>(), faults = listOf(IOException("offline"))))
+                val rig = Rig(channel = RpcChannel.forTestScripted(mock<EntityService>(), faults = [IOException("offline")]))
                 val created = (rig.repo.createEntity(DRAFT.copy(name = "Sevro")) as AppResult.Success).data
                 val deleted = (rig.repo.deleteEntity(created.entityId) as AppResult.Success).data
                 rig.drain()
@@ -234,10 +234,10 @@ class EntityEditRepositoryOfflineTest :
                 val live = payload(id, name = "Darrow", revision = 3)
                 everySuspend { service.listHistory(id) } returns
                     AppResult.Success(
-                        listOf(
+                        [
                             change("h3", id, StoryWorldOp.REVERT, before = live.copy(deletedAt = 40), after = live),
                             change("h2", id, StoryWorldOp.DELETE, before = live, after = live.copy(deletedAt = 40)),
-                        ),
+                        ],
                     )
 
                 rig.repo
@@ -312,16 +312,16 @@ class EntityEditRepositoryOfflineTest :
                 val live = payload(id, name = "Darrow", revision = 3)
                 everySuspend { service.listHistory(id) } returns
                     AppResult.Success(
-                        listOf(
+                        [
                             change("h2", id, StoryWorldOp.UNKNOWN, before = live, after = live),
                             change("h1", id, StoryWorldOp.CREATE, before = null, after = live),
-                        ),
+                        ],
                     )
 
                 val history = (rig.repo.listHistory(id) as AppResult.Success).data
 
-                history.map { it.op } shouldBe listOf(WorldEntityChangeOp.UNKNOWN, WorldEntityChangeOp.CREATE)
-                history.map { it.isRevertible } shouldBe listOf(false, true)
+                history.map { it.op } shouldBe [WorldEntityChangeOp.UNKNOWN, WorldEntityChangeOp.CREATE]
+                history.map { it.isRevertible } shouldBe [false, true]
                 rig.db.close()
             }
         }
@@ -374,10 +374,10 @@ class EntityEditRepositoryOfflineTest :
                 val live = payload(id, name = "Darrow", revision = 3)
                 everySuspend { service.listHistory(id) } returns
                     AppResult.Success(
-                        listOf(
+                        [
                             change("h3", id, StoryWorldOp.DELETE, before = live, after = live.copy(deletedAt = 50), actorId = "u2"),
                             change("h2", id, StoryWorldOp.DELETE, before = live, after = live.copy(deletedAt = 40)),
-                        ),
+                        ],
                     )
 
                 rig.repo
@@ -408,7 +408,7 @@ class EntityEditRepositoryOfflineTest :
                 val service = mock<EntityService>()
                 everySuspend { service.listHistory(EntityId("e1")) } returns
                     AppResult.Success(
-                        listOf(
+                        [
                             EntityChange(
                                 id = StoryWorldHistoryId("h1"),
                                 entityId = EntityId("e1"),
@@ -416,7 +416,7 @@ class EntityEditRepositoryOfflineTest :
                                 actorId = "u1",
                                 occurredAt = 7,
                             ),
-                        ),
+                        ],
                     )
                 val rig = Rig(service)
                 val history =

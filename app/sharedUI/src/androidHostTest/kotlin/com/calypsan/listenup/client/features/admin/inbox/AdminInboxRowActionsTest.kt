@@ -32,34 +32,34 @@ class AdminInboxRowActionsTest {
     fun `on a phone, tapping a row opens the book's detail page`() {
         render(isWide = false)
         composeRule.onNodeWithText(TITLE).performClick()
-        assertTaps(opened = listOf(BOOK_ID))
+        assertTaps(opened = [BOOK_ID])
     }
 
     @Test
     fun `on a wide window, tapping a row opens the book's detail page`() {
         render(isWide = true)
         composeRule.onNodeWithText(TITLE).performClick()
-        assertTaps(opened = listOf(BOOK_ID))
+        assertTaps(opened = [BOOK_ID])
     }
 
     @Test
     fun `the row's edit button opens Edit`() {
         render(isWide = false)
         composeRule.onNodeWithContentDescription("Review & edit").performClick()
-        assertTaps(edited = listOf(BOOK_ID))
+        assertTaps(edited = [BOOK_ID])
     }
 
     @Test
     fun `the checkbox selects, and opens nothing`() {
         render(isWide = false)
         composeRule.onNodeWithContentDescription("Select $TITLE").performClick()
-        assertTaps(toggled = listOf(BOOK_ID))
+        assertTaps(toggled = [BOOK_ID])
     }
 
     private fun assertTaps(
-        opened: List<String> = emptyList(),
-        edited: List<String> = emptyList(),
-        toggled: List<String> = emptyList(),
+        opened: List<String> = [],
+        edited: List<String> = [],
+        toggled: List<String> = [],
     ) {
         composeRule.runOnIdle {
             this.opened shouldBe opened
@@ -74,9 +74,9 @@ class AdminInboxRowActionsTest {
                 AdminInboxBody(
                     state =
                         AdminInboxUiState.Ready(
-                            bookIds = listOf(BOOK_ID),
+                            bookIds = [BOOK_ID],
                             books =
-                                listOf(
+                                [
                                     InboxBookItem(
                                         id = BOOK_ID,
                                         title = TITLE,
@@ -85,7 +85,7 @@ class AdminInboxRowActionsTest {
                                         coverPath = "/tmp/cover-$BOOK_ID.webp",
                                         durationMs = 3_600_000L,
                                     ),
-                                ),
+                                ],
                         ),
                     isWide = isWide,
                     innerPadding = PaddingValues(),

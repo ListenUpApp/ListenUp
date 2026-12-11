@@ -59,7 +59,7 @@ class DownloadNotificationTest {
         (notification.flags and Notification.FLAG_ONGOING_EVENT != 0) shouldBe true
         (notification.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0) shouldBe true
         notification.visibility shouldBe Notification.VISIBILITY_PUBLIC
-        notification.actions.map { it.title.toString() } shouldBe listOf("Pause", "Cancel")
+        notification.actions.map { it.title.toString() } shouldBe ["Pause", "Cancel"]
         notification.extras.getInt(NotificationCompat.EXTRA_PROGRESS_MAX) shouldBe 1_000
         notification.extras.getInt(NotificationCompat.EXTRA_PROGRESS) shouldBe 331
     }
@@ -116,7 +116,7 @@ class DownloadNotificationTest {
 
         paused.title() shouldBe "Download paused"
         paused.text() shouldBe "Project Hail Mary · 212 MB of 640 MB"
-        paused.actions.map { it.title.toString() } shouldBe listOf("Resume", "Cancel")
+        paused.actions.map { it.title.toString() } shouldBe ["Resume", "Cancel"]
         (paused.flags and Notification.FLAG_ONGOING_EVENT != 0) shouldBe false
         // Resume opens the app, where a download can be scheduled again.
         shadowOf(paused.actions.first().actionIntent).isActivity shouldBe true
@@ -131,10 +131,10 @@ class DownloadNotificationTest {
 
         wifi.title() shouldBe "Waiting for Wi-Fi"
         wifi.text() shouldBe "Dune · downloads use Wi-Fi only"
-        wifi.actions.map { it.title.toString() } shouldBe listOf("Cancel")
+        wifi.actions.map { it.title.toString() } shouldBe ["Cancel"]
         waiting.title() shouldBe "Waiting to continue"
         waiting.text() shouldBe "Dune · resumes automatically"
-        waiting.actions.map { it.title.toString() } shouldBe listOf("Cancel")
+        waiting.actions.map { it.title.toString() } shouldBe ["Cancel"]
     }
 
     @Test

@@ -129,7 +129,7 @@ class MorphDragHidesPageTest {
     /** Where the flying parts are drawn: their nodes, and the line's band (its handle's height). */
     private fun flyingRects(isRtl: Boolean): List<Rect> {
         val parts =
-            listOf(MORPH_COVER_TAG, MORPH_TITLE_TAG, MORPH_PLAY_TAG).flatMap { tag ->
+            [MORPH_COVER_TAG, MORPH_TITLE_TAG, MORPH_PLAY_TAG].flatMap { tag ->
                 composeRule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().map {
                     it.layoutInfo.coordinates.boundsInRoot()
                 }

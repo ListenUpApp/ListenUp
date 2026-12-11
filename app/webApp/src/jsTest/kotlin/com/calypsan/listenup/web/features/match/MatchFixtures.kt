@@ -51,12 +51,12 @@ internal val ITUNES = MetadataSource(id = "src-i", label = "iTunes")
 internal fun yourCopy(
     title: String = "Project Hail Mary",
     durationMs: Long? = 58_200_000,
-    narrators: List<String> = listOf("Ray Porter"),
+    narrators: List<String> = ["Ray Porter"],
     chapterCount: Int? = 36,
 ): YourCopyUi =
     YourCopyUi(
         title = title,
-        authors = listOf("Andy Weir"),
+        authors = ["Andy Weir"],
         coverPath = null,
         coverHash = "h1",
         durationMs = durationMs,
@@ -72,19 +72,19 @@ internal fun candidate(
     tier: MatchTier = MatchTier.STRONG,
     isBest: Boolean = false,
     isCurrentLink: Boolean = false,
-    foundIn: List<FoundIn> = listOf(FoundIn(AUDIBLE, "us"), FoundIn(HARDCOVER)),
+    foundIn: List<FoundIn> = [FoundIn(AUDIBLE, "us"), FoundIn(HARDCOVER)],
     reasons: List<MatchReason> =
-        listOf(MatchReason.SameNarrator, MatchReason.SameLength, MatchReason.SameChapterCount(36)),
+        [MatchReason.SameNarrator, MatchReason.SameLength, MatchReason.SameChapterCount(36)],
     durationMs: Long? = 58_200_000,
-    narrators: List<String> = listOf("Ray Porter"),
+    narrators: List<String> = ["Ray Porter"],
     chapterCount: Int? = 36,
 ): CandidateUi =
     CandidateUi(
         id = "audible:$id:us",
-        key = BookCandidateKey(listOf(ExternalRef("audible", id, "us"))),
+        key = BookCandidateKey([ExternalRef("audible", id, "us")]),
         title = title,
         subtitle = null,
-        authors = listOf("Andy Weir"),
+        authors = ["Andy Weir"],
         narrators = narrators,
         durationMs = durationMs,
         year = 2021,
@@ -102,21 +102,21 @@ internal val US = MetadataLocale("us")
 internal val UK = MetadataLocale("uk")
 internal val CA = MetadataLocale("ca")
 
-internal fun region(): RegionUi = RegionUi(AUDIBLE, US, RegionOrigin.LIBRARY, listOf(US, UK, CA))
+internal fun region(): RegionUi = RegionUi(AUDIBLE, US, RegionOrigin.LIBRARY, [US, UK, CA])
 
 internal fun results(
-    strong: List<CandidateUi> = listOf(candidate(isBest = true)),
+    strong: List<CandidateUi> = [candidate(isBest = true)],
     maybe: List<CandidateUi> =
-        listOf(
+        [
             candidate(
                 id = "B2",
                 title = "Project Hail Mary (Abridged)",
                 tier = MatchTier.MAYBE,
-                reasons = listOf(MatchReason.LengthDiffers(-386)),
+                reasons = [MatchReason.LengthDiffers(-386)],
             ),
-        ),
+        ],
     partialFailure: PartialFailure? = null,
-    steps: List<SearchStep> = listOf(SearchStep.ExistingLink(AUDIBLE), SearchStep.TitleAuthorLength),
+    steps: List<SearchStep> = [SearchStep.ExistingLink(AUDIBLE), SearchStep.TitleAuthorLength],
     pickedKey: BookCandidateKey? = null,
     copy: YourCopyUi? = yourCopy(),
 ): FindUiState.Results =
@@ -143,8 +143,8 @@ internal fun field(
     current: FieldValue? = FieldValue.Text("Old"),
     proposed: FieldValue = FieldValue.Text("New"),
     ticked: Boolean = state == FieldState.CHANGES || state == FieldState.FILLS_GAP,
-    sources: List<MetadataSource> = listOf(AUDIBLE),
-    extraOptions: List<FieldOptionUi> = emptyList(),
+    sources: List<MetadataSource> = [AUDIBLE],
+    extraOptions: List<FieldOptionUi> = [],
     handEdit: HandEdit? = null,
 ): FieldUi {
     val option = FieldOptionUi("${field.name}-1", proposed, sources)
@@ -152,7 +152,7 @@ internal fun field(
         field = field,
         state = state,
         current = current,
-        options = listOf(option) + extraOptions,
+        options = [option] + extraOptions,
         choice = if (ticked) FieldChoice.Option(option.optionId) else FieldChoice.KeepCurrent,
         proposed = option,
         handEdit = handEdit,
@@ -162,26 +162,26 @@ internal fun field(
 @Suppress("LongParameterList")
 internal fun ready(
     candidate: CandidateUi = candidate(isBest = true),
-    changes: List<FieldUi> = listOf(field(BookField.DESCRIPTION), field(BookField.PUBLISHER)),
+    changes: List<FieldUi> = [field(BookField.DESCRIPTION), field(BookField.PUBLISHER)],
     fillsGap: List<FieldUi> =
-        listOf(field(BookField.PUBLISH_YEAR, FieldState.FILLS_GAP, current = null, proposed = FieldValue.Year(2021))),
+        [field(BookField.PUBLISH_YEAR, FieldState.FILLS_GAP, current = null, proposed = FieldValue.Year(2021))],
     youEdited: List<FieldUi> =
-        listOf(
+        [
             field(
                 BookField.SUBTITLE,
                 FieldState.USER_EDITED,
                 handEdit = HandEdit(byUserId = "u-me", byName = "Simon", at = SEP_12),
             ),
-        ),
+        ],
     cover: CoverUi = coverUi(),
     genres: LabelSetUi =
         LabelSetUi(
-            yours = listOf(YourLabelUi("Science Fiction", removed = false)),
-            suggested = listOf(SuggestionUi("Space Opera", listOf(AUDIBLE, HARDCOVER), selected = true)),
+            yours = [YourLabelUi("Science Fiction", removed = false)],
+            suggested = [SuggestionUi("Space Opera", [AUDIBLE, HARDCOVER], selected = true)],
         ),
-    moods: LabelSetUi = LabelSetUi(emptyList(), emptyList()),
+    moods: LabelSetUi = LabelSetUi([], []),
     chapterNames: ChapterNamesUi = chapters(),
-    alreadySame: List<BookField> = listOf(BookField.TITLE, BookField.AUTHORS),
+    alreadySame: List<BookField> = [BookField.TITLE, BookField.AUTHORS],
     applyBar: ApplySummary = ApplySummary(fieldCount = 5, coverChanges = true, chapterNameCount = 16),
     applying: Boolean = false,
     applyError: AppError? = null,
@@ -218,10 +218,10 @@ internal fun coverUi(choice: ImageChoice = ImageChoice.Candidate("cv-h")): Cover
         current = CurrentCover(hash = "h1", setByHand = false),
         currentCoverPath = null,
         options =
-            listOf(
+            [
                 CoverCandidate("cv-h", HARDCOVER, "https://img.test/h.jpg", 1400, 1400),
                 CoverCandidate("cv-a", AUDIBLE, "https://img.test/a.jpg", 500, 500),
-            ),
+            ],
         choice = choice,
     )
 
@@ -245,12 +245,12 @@ internal fun receipt(undoable: Boolean = true): MatchReceiptUi =
         photoSource = null,
         biographySource = null,
         changes =
-            listOf(
+            [
                 AppliedChange.Field(BookField.DESCRIPTION, AUDIBLE),
                 AppliedChange.Cover(HARDCOVER),
-                AppliedChange.Genres(added = listOf("Space Opera"), removed = emptyList()),
+                AppliedChange.Genres(added = ["Space Opera"], removed = []),
                 AppliedChange.ChapterNames(16, AUDIBLE),
-            ),
+            ],
         undoable = undoable,
     )
 

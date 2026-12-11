@@ -156,7 +156,7 @@ class PlaybackManagerAutoRewindOnResumeTest :
                 ),
             )
             db.audioFileDao().upsertAll(
-                listOf(
+                [
                     AudioFileEntity(
                         bookId = BookId("book-1"),
                         index = 0,
@@ -167,7 +167,7 @@ class PlaybackManagerAutoRewindOnResumeTest :
                         duration = 1_800_000L,
                         size = 1_000L,
                     ),
-                ),
+                ],
             )
         }
 

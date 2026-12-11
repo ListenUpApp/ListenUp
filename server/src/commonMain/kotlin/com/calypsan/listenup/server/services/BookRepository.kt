@@ -256,7 +256,7 @@ class BookRepository(
      * series, chapters, genres, and audio files. Returns null when the book row
      * is absent. Bound to the open SQLDelight transaction opened by the substrate.
      */
-    override fun readPayload(idStr: String): BookSyncPayload? = db.readBookPayloads(listOf(idStr)).firstOrNull()
+    override fun readPayload(idStr: String): BookSyncPayload? = db.readBookPayloads([idStr]).firstOrNull()
 
     /** Batched hydration: fetches each child table once per id-chunk and assembles in input-id order. */
     override fun readPayloads(idStrs: List<String>): List<BookSyncPayload> = db.readBookPayloads(idStrs)
@@ -284,14 +284,14 @@ class BookRepository(
             rootRelPath = "",
             inode = null,
             scannedAt = 0L,
-            contributors = emptyList(),
-            series = emptyList(),
-            genres = emptyList(),
-            audioFiles = emptyList(),
-            documents = emptyList(),
-            chapters = emptyList(),
+            contributors = [],
+            series = [],
+            genres = [],
+            audioFiles = [],
+            documents = [],
+            chapters = [],
             chapterSource = ChapterSource.EMBEDDED,
-            externalRefs = emptyList(),
+            externalRefs = [],
             releaseDate = null,
             lastMatch = null,
         )

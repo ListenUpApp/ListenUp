@@ -32,7 +32,7 @@ class ReadingOrderRepositoriesTest :
                     repo.liveIdForName("mistborn", "Ultimate Read Order") shouldBe null
                     // Every user pulls every order: the domain is global.
                     repo.pullSince(userId = "anyone", cursor = 0, limit = 50).items.map { it.id } shouldContainExactly
-                        listOf("ro")
+                        ["ro"]
                 }
             }
         }
@@ -116,7 +116,7 @@ class ReadingOrderRepositoriesTest :
                     repo.upsert(follow("sam", "cosmere", ReadingOrderChoiceKind.SERIES, null), userId = "sam")
                     repo.liveFollowersOf("ro").size shouldBe 2
                     repo.softDelete("priya:mistborn", userId = "priya")
-                    repo.liveFollowersOf("ro") shouldContainExactly listOf(ReadingOrderFollower("jess:cosmere", "jess"))
+                    repo.liveFollowersOf("ro") shouldContainExactly [ReadingOrderFollower("jess:cosmere", "jess")]
                 }
             }
         }

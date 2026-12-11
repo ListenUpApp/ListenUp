@@ -21,32 +21,32 @@ class SeriesHierarchyTest :
         val hierarchy =
             SeriesHierarchy(
                 series =
-                    listOf(
+                    [
                         series("cosmere"),
                         series("mistborn", "cosmere", 0),
                         series("stormlight", "cosmere", 1),
                         series("era1", "mistborn", 0, name = "Mistborn Era 1"),
                         series("era2", "mistborn", 1),
                         series("dune"),
-                    ),
+                    ],
                 memberships =
-                    listOf(
+                    [
                         SeriesBookRef("era1", "final-empire"),
                         SeriesBookRef("era1", "well"),
                         SeriesBookRef("mistborn", "final-empire"),
                         SeriesBookRef("era2", "alloy"),
                         SeriesBookRef("stormlight", "way-of-kings"),
                         SeriesBookRef("cosmere", "warbreaker"),
-                    ),
+                    ],
             )
 
         test("a path lists the series above, root first") {
-            hierarchy.pathNames("era1") shouldContainExactly listOf("Cosmere", "Mistborn")
+            hierarchy.pathNames("era1") shouldContainExactly ["Cosmere", "Mistborn"]
             hierarchy.ancestorsOf("cosmere").shouldBeEmpty()
         }
 
         test("children come in sibling order") {
-            hierarchy.childrenOf("cosmere").map { it.id.value } shouldContainExactly listOf("mistborn", "stormlight")
+            hierarchy.childrenOf("cosmere").map { it.id.value } shouldContainExactly ["mistborn", "stormlight"]
         }
 
         test("a subtree's book count counts a book in two of its series once") {
@@ -57,12 +57,12 @@ class SeriesHierarchyTest :
         }
 
         test("the roots are the top-level series, by name") {
-            hierarchy.roots.map { it.id.value } shouldContainExactly listOf("cosmere", "dune")
+            hierarchy.roots.map { it.id.value } shouldContainExactly ["cosmere", "dune"]
             hierarchy.isRoot("era1") shouldBe false
         }
 
         test("a series whose parent is not live is a root") {
-            val orphaned = SeriesHierarchy(listOf(series("child", "gone", 0)), emptyList())
+            val orphaned = SeriesHierarchy([series("child", "gone", 0)], [])
             orphaned.isRoot("child") shouldBe true
             orphaned.pathNames("child").shouldBeEmpty()
         }

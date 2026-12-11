@@ -147,7 +147,7 @@ class ShelfRepositoryOfflineTest :
                 db.shelfBookDao().upsert(junction("s1", "b1", 0)) // existing member at sortOrder 0
                 val repo = repo(db)
 
-                val result = repo.addBooksToShelf(ShelfId("s1"), listOf(BookId("b2"), BookId("b3")))
+                val result = repo.addBooksToShelf(ShelfId("s1"), [BookId("b2"), BookId("b3")])
 
                 result shouldBe AppResult.Success(2)
                 // SERVER-SYNC-04: the optimistic row's id is a freshly-minted opaque value, not the
@@ -174,14 +174,14 @@ class ShelfRepositoryOfflineTest :
                 db.shelfBookDao().upsert(junction("s1", "b1", 0))
                 val repo = repo(db)
 
-                val result = repo.addBooksToShelf(ShelfId("s1"), listOf(BookId("b1"), BookId("b2")))
+                val result = repo.addBooksToShelf(ShelfId("s1"), [BookId("b1"), BookId("b2")])
 
                 result shouldBe AppResult.Success(1)
                 // b1 keeps its original row — no duplicate, no re-sort.
                 val kept = db.shelfBookDao().findByShelfAndBook("s1", "b1").shouldNotBeNull()
                 kept.id shouldBe "s1:b1"
                 kept.sortOrder shouldBe 0
-                db.pendingOperationV2Dao().nextDispatchable().map { it.entityId } shouldBe listOf("s1:b2")
+                db.pendingOperationV2Dao().nextDispatchable().map { it.entityId } shouldBe ["s1:b2"]
                 db.close()
             }
         }
@@ -220,7 +220,7 @@ class ShelfRepositoryOfflineTest :
                 db.shelfBookDao().upsert(junction("s1", "b2", 1))
                 val repo = repo(db)
 
-                val result = repo.reorderBooks(ShelfId("s1"), listOf(BookId("b2"), BookId("b1")))
+                val result = repo.reorderBooks(ShelfId("s1"), [BookId("b2"), BookId("b1")])
 
                 result shouldBe AppResult.Success(Unit)
                 db.shelfBookDao().findByShelfAndBook("s1", "b2")?.sortOrder shouldBe 0
@@ -237,7 +237,7 @@ class ShelfRepositoryOfflineTest :
                 op.payload shouldContain "\"b2\""
                 val decoded = contractJson.decodeFromString<ShelfBookMutation>(op.payload)
                 decoded.shouldBeInstanceOf<ShelfBookMutation.Reorder>()
-                decoded.orderedBookIds shouldBe listOf("b2", "b1")
+                decoded.orderedBookIds shouldBe ["b2", "b1"]
                 db.close()
             }
         }
@@ -252,8 +252,8 @@ class ShelfRepositoryOfflineTest :
                 db.shelfBookDao().upsert(junction("s1", "b3", 2))
                 val repo = repo(db)
 
-                repo.reorderBooks(ShelfId("s1"), listOf(BookId("b2"), BookId("b1"), BookId("b3")))
-                repo.reorderBooks(ShelfId("s1"), listOf(BookId("b3"), BookId("b2"), BookId("b1")))
+                repo.reorderBooks(ShelfId("s1"), [BookId("b2"), BookId("b1"), BookId("b3")])
+                repo.reorderBooks(ShelfId("s1"), [BookId("b3"), BookId("b2"), BookId("b1")])
 
                 // countDispatchable, NOT nextDispatchable: the latter returns one op per entity
                 // (`WHERE rn = 1`, preserving per-entity FIFO), so it reads as 1 whether or not the
@@ -280,7 +280,7 @@ class ShelfRepositoryOfflineTest :
                 // "gone" holds index 0 and is skipped; b3 is named at index 1 and moves there.
                 // b1 and b2 are not named at all, so whatever happens must not touch them — which
                 // is only visible because b2 sits where the skipped id's index would land.
-                repo.reorderBooks(ShelfId("s1"), listOf(BookId("gone"), BookId("b3")))
+                repo.reorderBooks(ShelfId("s1"), [BookId("gone"), BookId("b3")])
 
                 db.shelfBookDao().findByShelfAndBook("s1", "b3")?.sortOrder shouldBe 1
                 db.shelfBookDao().findByShelfAndBook("s1", "b1")?.sortOrder shouldBe 0
@@ -299,7 +299,7 @@ class ShelfRepositoryOfflineTest :
                 db.shelfBookDao().softDelete(id = "s1:b2", deletedAt = 123L, revision = 0)
                 val repo = repo(db)
 
-                repo.reorderBooks(ShelfId("s1"), listOf(BookId("b2"), BookId("b1")))
+                repo.reorderBooks(ShelfId("s1"), [BookId("b2"), BookId("b1")])
 
                 val dead = db.shelfBookDao().findByShelfAndBook("s1", "b2").shouldNotBeNull()
                 dead.deletedAt shouldBe 123L

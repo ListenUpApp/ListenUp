@@ -119,7 +119,7 @@ internal class AudnexusProvider(
         book: BookIdentity,
         locale: MetadataLocale,
     ): AppResult<List<CoverMeta>> {
-        val asin = book.asin ?: return AppResult.Success(emptyList())
+        val asin = book.asin ?: return AppResult.Success([])
         return fetchBook(asin, locale.region, refresh = false).map { it?.toCoverMetas().orEmpty() }
     }
 

@@ -29,8 +29,8 @@ class PlayerContributorPickerTest {
     private fun picker(type: ContributorPickerType) {
         val book =
             loadedPlayerState(
-                authors = listOf(PlayerContributor("a1", "Brandon Sanderson", 0)),
-                narrators = listOf(PlayerContributor("n1", "Michael Kramer", 14), PlayerContributor("n2", "Kate Reading", 1)),
+                authors = [PlayerContributor("a1", "Brandon Sanderson", 0)],
+                narrators = [PlayerContributor("n1", "Michael Kramer", 14), PlayerContributor("n2", "Kate Reading", 1)],
             ).book
         composeRule.setContent {
             MaterialTheme {
@@ -61,7 +61,7 @@ class PlayerContributorPickerTest {
     fun `a tap reports the person`() {
         picker(ContributorPickerType.NARRATORS)
         composeRule.onNodeWithText("Michael Kramer").performClick()
-        opened shouldBe listOf("n1")
+        opened shouldBe ["n1"]
     }
 
     @Test

@@ -62,10 +62,10 @@ class FtsPopulatorTest :
             val fixture = TestFixture()
 
             // Default stubs - empty lists
-            everySuspend { fixture.bookDao.getAllLive() } returns emptyList()
-            everySuspend { fixture.contributorDao.getAll() } returns emptyList()
-            everySuspend { fixture.contributorDao.getAllWithAliases() } returns emptyList()
-            everySuspend { fixture.seriesDao.getAll() } returns emptyList()
+            everySuspend { fixture.bookDao.getAllLive() } returns []
+            everySuspend { fixture.contributorDao.getAll() } returns []
+            everySuspend { fixture.contributorDao.getAllWithAliases() } returns []
+            everySuspend { fixture.seriesDao.getAll() } returns []
 
             // Stub clear and insert operations
             everySuspend { fixture.searchDao.clearBooksFts() } returns Unit
@@ -73,10 +73,10 @@ class FtsPopulatorTest :
             everySuspend { fixture.searchDao.clearSeriesFts() } returns Unit
 
             // Batch query stubs (the new API — no per-book queries)
-            everySuspend { fixture.searchDao.getAllPrimaryAuthorNames() } returns emptyList()
-            everySuspend { fixture.searchDao.getAllPrimaryNarratorNames() } returns emptyList()
-            everySuspend { fixture.searchDao.getAllSeriesNamesGrouped() } returns emptyList()
-            everySuspend { fixture.searchDao.getAllGenreNamesGrouped() } returns emptyList()
+            everySuspend { fixture.searchDao.getAllPrimaryAuthorNames() } returns []
+            everySuspend { fixture.searchDao.getAllPrimaryNarratorNames() } returns []
+            everySuspend { fixture.searchDao.getAllSeriesNamesGrouped() } returns []
+            everySuspend { fixture.searchDao.getAllGenreNamesGrouped() } returns []
 
             everySuspend { fixture.searchDao.insertBookFts(any(), any(), any(), any(), any(), any(), any(), any()) } returns
                 Unit
@@ -164,7 +164,7 @@ class FtsPopulatorTest :
                 val book1 = createBookEntity(id = "book-1", title = "Book One")
                 val book2 = createBookEntity(id = "book-2", title = "Book Two")
 
-                everySuspend { fixture.bookDao.getAllLive() } returns listOf(book1, book2)
+                everySuspend { fixture.bookDao.getAllLive() } returns [book1, book2]
                 val ftsPopulator = fixture.build()
 
                 // When
@@ -184,10 +184,10 @@ class FtsPopulatorTest :
                 val contributor2 = createContributorEntity(id = "contributor-2", name = "Author Two")
 
                 everySuspend { fixture.contributorDao.getAllWithAliases() } returns
-                    listOf(
-                        ContributorWithAliases(contributor1, emptyList()),
-                        ContributorWithAliases(contributor2, emptyList()),
-                    )
+                    [
+                        ContributorWithAliases(contributor1, []),
+                        ContributorWithAliases(contributor2, []),
+                    ]
                 val ftsPopulator = fixture.build()
 
                 // When
@@ -205,7 +205,7 @@ class FtsPopulatorTest :
                 val contributor =
                     createContributorEntity(id = "c1", name = "J.K. Rowling").copy(sortName = "Rowling, J.K.")
                 everySuspend { fixture.contributorDao.getAllWithAliases() } returns
-                    listOf(ContributorWithAliases(contributor, listOf("Robert Galbraith", "Newt Scamander")))
+                    [ContributorWithAliases(contributor, ["Robert Galbraith", "Newt Scamander"])]
                 val ftsPopulator = fixture.build()
 
                 ftsPopulator.rebuildAll()
@@ -230,7 +230,7 @@ class FtsPopulatorTest :
                 val series1 = createSeriesEntity(id = "series-1", name = "Series One")
                 val series2 = createSeriesEntity(id = "series-2", name = "Series Two")
 
-                everySuspend { fixture.seriesDao.getAll() } returns listOf(series1, series2)
+                everySuspend { fixture.seriesDao.getAll() } returns [series1, series2]
                 val ftsPopulator = fixture.build()
 
                 // When
@@ -254,7 +254,7 @@ class FtsPopulatorTest :
                         description = "This is a description",
                     )
 
-                everySuspend { fixture.bookDao.getAllLive() } returns listOf(book)
+                everySuspend { fixture.bookDao.getAllLive() } returns [book]
                 val ftsPopulator = fixture.build()
 
                 // When
@@ -282,11 +282,11 @@ class FtsPopulatorTest :
                 val fixture = createFixture()
                 val book = createBookEntity(id = "book-1", title = "Test Book")
 
-                everySuspend { fixture.bookDao.getAllLive() } returns listOf(book)
+                everySuspend { fixture.bookDao.getAllLive() } returns [book]
                 everySuspend { fixture.searchDao.getAllPrimaryAuthorNames() } returns
-                    listOf(BookIdNameRow(bookId = "book-1", authorName = "John Author"))
+                    [BookIdNameRow(bookId = "book-1", authorName = "John Author")]
                 everySuspend { fixture.searchDao.getAllPrimaryNarratorNames() } returns
-                    listOf(BookIdNameRow(bookId = "book-1", authorName = "Jane Narrator"))
+                    [BookIdNameRow(bookId = "book-1", authorName = "Jane Narrator")]
                 val ftsPopulator = fixture.build()
 
                 // When
@@ -318,9 +318,9 @@ class FtsPopulatorTest :
                         title = "Fantasy Book",
                     )
 
-                everySuspend { fixture.bookDao.getAllLive() } returns listOf(book)
+                everySuspend { fixture.bookDao.getAllLive() } returns [book]
                 everySuspend { fixture.searchDao.getAllGenreNamesGrouped() } returns
-                    listOf(BookIdNameRow(bookId = "book-1", authorName = "Fantasy, Adventure"))
+                    [BookIdNameRow(bookId = "book-1", authorName = "Fantasy, Adventure")]
                 val ftsPopulator = fixture.build()
 
                 // When
@@ -354,7 +354,7 @@ class FtsPopulatorTest :
                     )
 
                 everySuspend { fixture.contributorDao.getAllWithAliases() } returns
-                    listOf(ContributorWithAliases(contributor, emptyList()))
+                    [ContributorWithAliases(contributor, [])]
                 val ftsPopulator = fixture.build()
 
                 // When
@@ -384,7 +384,7 @@ class FtsPopulatorTest :
                         description = "An epic fantasy saga",
                     )
 
-                everySuspend { fixture.seriesDao.getAll() } returns listOf(series)
+                everySuspend { fixture.seriesDao.getAll() } returns [series]
                 val ftsPopulator = fixture.build()
 
                 // When
@@ -409,12 +409,12 @@ class FtsPopulatorTest :
                 val fixture = createFixture()
                 val changedIds = (1..501).map { "book-$it" }
                 everySuspend { fixture.searchDao.bookIdsChangedSince(any()) } returns changedIds
-                everySuspend { fixture.searchDao.bookIdsWithContributorsChangedSince(any()) } returns emptyList()
-                everySuspend { fixture.searchDao.bookIdsWithSeriesChangedSince(any()) } returns emptyList()
-                everySuspend { fixture.searchDao.bookIdsWithGenresChangedSince(any()) } returns emptyList()
+                everySuspend { fixture.searchDao.bookIdsWithContributorsChangedSince(any()) } returns []
+                everySuspend { fixture.searchDao.bookIdsWithSeriesChangedSince(any()) } returns []
+                everySuspend { fixture.searchDao.bookIdsWithGenresChangedSince(any()) } returns []
                 everySuspend { fixture.searchDao.countContributorsChangedSince(any()) } returns 0
                 everySuspend { fixture.searchDao.countSeriesChangedSince(any()) } returns 0
-                everySuspend { fixture.searchDao.liveBookIdsMissingFromIndex() } returns emptyList()
+                everySuspend { fixture.searchDao.liveBookIdsMissingFromIndex() } returns []
                 everySuspend { fixture.searchDao.countLiveContributorsMissingFromIndex() } returns 0
                 everySuspend { fixture.searchDao.countLiveSeriesMissingFromIndex() } returns 0
                 val ftsPopulator = fixture.build()
@@ -433,7 +433,7 @@ class FtsPopulatorTest :
             runTest {
                 // Given
                 val fixture = createFixture()
-                everySuspend { fixture.bookDao.getAllLive() } returns emptyList()
+                everySuspend { fixture.bookDao.getAllLive() } returns []
                 val ftsPopulator = fixture.build()
 
                 // When
@@ -448,7 +448,7 @@ class FtsPopulatorTest :
             runTest {
                 // Given
                 val fixture = createFixture()
-                everySuspend { fixture.contributorDao.getAll() } returns emptyList()
+                everySuspend { fixture.contributorDao.getAll() } returns []
                 val ftsPopulator = fixture.build()
 
                 // When
@@ -463,7 +463,7 @@ class FtsPopulatorTest :
             runTest {
                 // Given
                 val fixture = createFixture()
-                everySuspend { fixture.seriesDao.getAll() } returns emptyList()
+                everySuspend { fixture.seriesDao.getAll() } returns []
                 val ftsPopulator = fixture.build()
 
                 // When

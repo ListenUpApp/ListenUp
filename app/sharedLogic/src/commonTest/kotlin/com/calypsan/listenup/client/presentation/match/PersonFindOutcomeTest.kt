@@ -22,7 +22,7 @@ class PersonFindOutcomeTest :
             outcome.strong shouldHaveSize 1
             outcome.maybe shouldHaveSize 1
             outcome.strong.single().shownRole shouldBe ContributorRole.NARRATOR
-            outcome.strong.single().libraryCredits shouldBe listOf(LibraryCredit(ContributorRole.NARRATOR, 5))
+            outcome.strong.single().libraryCredits shouldBe [LibraryCredit(ContributorRole.NARRATOR, 5)]
             outcome.maybe.single().shownRole shouldBe ContributorRole.AUTHOR
             outcome.maybe.single().noBooksInLibrary shouldBe true
             outcome.partialFailure.shouldBeNull()
@@ -31,36 +31,36 @@ class PersonFindOutcomeTest :
         test("a row names the role they hold on most of your books when the source lists it, else the source's first") {
             val both =
                 personCandidate(
-                    roles = listOf(ContributorRole.AUTHOR, ContributorRole.NARRATOR),
+                    roles = [ContributorRole.AUTHOR, ContributorRole.NARRATOR],
                     libraryCredits =
-                        listOf(LibraryCredit(ContributorRole.TRANSLATOR, 4), LibraryCredit(ContributorRole.NARRATOR, 2)),
+                        [LibraryCredit(ContributorRole.TRANSLATOR, 4), LibraryCredit(ContributorRole.NARRATOR, 2)],
                 )
             val onlyAuthor =
                 personCandidate(
                     key = personKey(id = "other"),
-                    roles = listOf(ContributorRole.AUTHOR),
-                    libraryCredits = listOf(LibraryCredit(ContributorRole.NARRATOR, 3)),
+                    roles = [ContributorRole.AUTHOR],
+                    libraryCredits = [LibraryCredit(ContributorRole.NARRATOR, 3)],
                 )
             val rows =
-                choosePersonFindOutcome(personFindResult(candidates = listOf(both, onlyAuthor)))
+                choosePersonFindOutcome(personFindResult(candidates = [both, onlyAuthor]))
                     .shouldBeInstanceOf<PersonFindOutcome.Candidates>()
                     .strong
-            rows.map { it.shownRole } shouldBe listOf(ContributorRole.NARRATOR, ContributorRole.AUTHOR)
+            rows.map { it.shownRole } shouldBe [ContributorRole.NARRATOR, ContributorRole.AUTHOR]
         }
 
         test("no candidates and every source answered empty is No profiles") {
-            choosePersonFindOutcome(personFindResult(candidates = emptyList())) shouldBe PersonFindOutcome.NoProfiles
+            choosePersonFindOutcome(personFindResult(candidates = [])) shouldBe PersonFindOutcome.NoProfiles
         }
 
         test("no candidates with a source unavailable and none failed is still No profiles") {
             val result =
                 personFindResult(
-                    candidates = emptyList(),
+                    candidates = [],
                     sources =
-                        listOf(
+                        [
                             SourceStatus.Answered(AUDIBLE, 0),
                             SourceStatus.Unavailable(HARDCOVER, UnavailableReason.NOT_CONFIGURED),
-                        ),
+                        ],
                 )
             choosePersonFindOutcome(result) shouldBe PersonFindOutcome.NoProfiles
         }
@@ -68,8 +68,8 @@ class PersonFindOutcomeTest :
         test("no candidates because a source timed out is a failure with Retry, not No profiles") {
             val result =
                 personFindResult(
-                    candidates = emptyList(),
-                    sources = listOf(SourceStatus.Answered(AUDIBLE, 0), SourceStatus.TimedOut(HARDCOVER)),
+                    candidates = [],
+                    sources = [SourceStatus.Answered(AUDIBLE, 0), SourceStatus.TimedOut(HARDCOVER)],
                 )
             choosePersonFindOutcome(result).shouldBeInstanceOf<PersonFindOutcome.Failure>().failure shouldBe
                 FindFailure.TimedOut(HARDCOVER)
@@ -78,8 +78,8 @@ class PersonFindOutcomeTest :
         test("a rate limit counts down to the latest retry-after") {
             val result =
                 personFindResult(
-                    candidates = emptyList(),
-                    sources = listOf(SourceStatus.RateLimited(HARDCOVER, 30), SourceStatus.RateLimited(AUDIBLE, 45)),
+                    candidates = [],
+                    sources = [SourceStatus.RateLimited(HARDCOVER, 30), SourceStatus.RateLimited(AUDIBLE, 45)],
                 )
             choosePersonFindOutcome(result).shouldBeInstanceOf<PersonFindOutcome.Failure>().failure shouldBe
                 FindFailure.RateLimited(HARDCOVER, 45)
@@ -87,9 +87,9 @@ class PersonFindOutcomeTest :
 
         test("a failed source beside candidates is the partial banner") {
             val result =
-                personFindResult(sources = listOf(SourceStatus.Answered(AUDIBLE, 2), SourceStatus.Failed(HARDCOVER)))
+                personFindResult(sources = [SourceStatus.Answered(AUDIBLE, 2), SourceStatus.Failed(HARDCOVER)])
             val outcome = choosePersonFindOutcome(result).shouldBeInstanceOf<PersonFindOutcome.Candidates>()
-            outcome.partialFailure shouldBe PartialFailure(failed = listOf(HARDCOVER), answered = listOf(AUDIBLE))
+            outcome.partialFailure shouldBe PartialFailure(failed = [HARDCOVER], answered = [AUDIBLE])
             outcome.strong.single().tier shouldBe MatchTier.STRONG
         }
     })

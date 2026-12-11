@@ -116,11 +116,11 @@ class BookEditViewModelTest :
 
             // Default stubs for delegate operations
             everySuspend { fixture.contributorRepository.searchContributors(any(), any()) } returns
-                ContributorSearchResponse(emptyList(), false, 0L)
+                ContributorSearchResponse([], false, 0L)
             everySuspend { fixture.seriesRepository.searchSeries(any(), any()) } returns
-                SeriesSearchResponse(emptyList(), false, 0L)
-            every { fixture.collectionRepository.observeCollections() } returns flowOf(emptyList())
-            every { fixture.collectionRepository.observeBookCollectionIds(any()) } returns flowOf(emptyList())
+                SeriesSearchResponse([], false, 0L)
+            every { fixture.collectionRepository.observeCollections() } returns flowOf([])
+            every { fixture.collectionRepository.observeBookCollectionIds(any()) } returns flowOf([])
             every { fixture.userRepository.observeIsAdmin() } returns flowOf(false)
 
             return fixture
@@ -138,14 +138,14 @@ class BookEditViewModelTest :
             asin: String = "",
             abridged: Boolean = false,
             addedAt: Long? = null,
-            contributors: List<EditableContributor> = emptyList(),
-            series: List<EditableSeries> = emptyList(),
-            genres: List<EditableGenre> = emptyList(),
-            tags: List<EditableTag> = emptyList(),
-            moods: List<EditableMood> = emptyList(),
-            allGenres: List<EditableGenre> = emptyList(),
-            allTags: List<EditableTag> = emptyList(),
-            allMoods: List<EditableMood> = emptyList(),
+            contributors: List<EditableContributor> = [],
+            series: List<EditableSeries> = [],
+            genres: List<EditableGenre> = [],
+            tags: List<EditableTag> = [],
+            moods: List<EditableMood> = [],
+            allGenres: List<EditableGenre> = [],
+            allTags: List<EditableTag> = [],
+            allMoods: List<EditableMood> = [],
             coverPath: String? = null,
         ): BookEditData =
             BookEditData(
@@ -211,7 +211,7 @@ class BookEditViewModelTest :
                         publishYear = "2010",
                         publisher = "Tor Books",
                         language = "en",
-                        contributors = listOf(author, narrator),
+                        contributors = [author, narrator],
                     )
                 everySuspend { fixture.loadBookForEditUseCase("book-1") } returns AppResult.Success(editData)
                 val viewModel = fixture.build()
@@ -381,7 +381,7 @@ class BookEditViewModelTest :
                     createBookEditData(
                         bookId = "book-1",
                         title = "The Name of the Wind",
-                        contributors = listOf(contributor),
+                        contributors = [contributor],
                     )
                 everySuspend { fixture.loadBookForEditUseCase("book-1") } returns AppResult.Success(editData)
                 val viewModel = fixture.build()
@@ -511,7 +511,7 @@ class BookEditViewModelTest :
             runTest {
                 // Given
                 val fixture = createFixture()
-                val editData = createBookEditData(bookId = "book-1", contributors = emptyList())
+                val editData = createBookEditData(bookId = "book-1", contributors = [])
                 everySuspend { fixture.loadBookForEditUseCase("book-1") } returns AppResult.Success(editData)
                 val viewModel = fixture.build()
                 viewModel.loadBook("book-1")
@@ -534,7 +534,7 @@ class BookEditViewModelTest :
             runTest {
                 // Given
                 val fixture = createFixture()
-                val editData = createBookEditData(bookId = "book-1", contributors = emptyList())
+                val editData = createBookEditData(bookId = "book-1", contributors = [])
                 val searchResult = ContributorSearchResult(id = "existing-1", name = "Existing Author", bookCount = 10)
                 everySuspend { fixture.loadBookForEditUseCase("book-1") } returns AppResult.Success(editData)
                 val viewModel = fixture.build()
@@ -558,7 +558,7 @@ class BookEditViewModelTest :
                 // Given
                 val fixture = createFixture()
                 val author = EditableContributor(id = "author-1", name = "Author Name", roles = setOf(ContributorRole.AUTHOR))
-                val editData = createBookEditData(bookId = "book-1", contributors = listOf(author))
+                val editData = createBookEditData(bookId = "book-1", contributors = [author])
                 everySuspend { fixture.loadBookForEditUseCase("book-1") } returns AppResult.Success(editData)
                 val viewModel = fixture.build()
                 viewModel.loadBook("book-1")
@@ -639,7 +639,7 @@ class BookEditViewModelTest :
                 // Given
                 val fixture = createFixture()
                 val series = EditableSeries(id = "series-1", name = "Mistborn", sequence = null)
-                val editData = createBookEditData(bookId = "book-1", series = listOf(series))
+                val editData = createBookEditData(bookId = "book-1", series = [series])
                 everySuspend { fixture.loadBookForEditUseCase("book-1") } returns AppResult.Success(editData)
                 val viewModel = fixture.build()
                 viewModel.loadBook("book-1")
@@ -695,7 +695,7 @@ class BookEditViewModelTest :
                 // Given
                 val fixture = createFixture()
                 val genre = EditableGenre(id = "genre-1", name = "Fantasy", path = "/fiction/fantasy")
-                val editData = createBookEditData(bookId = "book-1", genres = listOf(genre))
+                val editData = createBookEditData(bookId = "book-1", genres = [genre])
                 everySuspend { fixture.loadBookForEditUseCase("book-1") } returns AppResult.Success(editData)
                 val viewModel = fixture.build()
                 viewModel.loadBook("book-1")
@@ -748,7 +748,7 @@ class BookEditViewModelTest :
                 // Given
                 val fixture = createFixture()
                 val tag = EditableTag(id = "tag-1", slug = "favorites")
-                val editData = createBookEditData(bookId = "book-1", tags = listOf(tag))
+                val editData = createBookEditData(bookId = "book-1", tags = [tag])
                 everySuspend { fixture.loadBookForEditUseCase("book-1") } returns AppResult.Success(editData)
                 val viewModel = fixture.build()
                 viewModel.loadBook("book-1")
@@ -801,7 +801,7 @@ class BookEditViewModelTest :
                 // Given
                 val fixture = createFixture()
                 val mood = EditableMood(id = "mood-1", slug = "feel-good")
-                val editData = createBookEditData(bookId = "book-1", moods = listOf(mood))
+                val editData = createBookEditData(bookId = "book-1", moods = [mood])
                 everySuspend { fixture.loadBookForEditUseCase("book-1") } returns AppResult.Success(editData)
                 val viewModel = fixture.build()
                 viewModel.loadBook("book-1")
@@ -1057,9 +1057,9 @@ class BookEditViewModelTest :
                 val fixture = createFixture()
                 val collection = makeCollection(id = "coll-1", name = "Favorites")
                 every { fixture.collectionRepository.observeCollections() } returns
-                    flowOf(listOf(collection))
+                    flowOf([collection])
                 every { fixture.collectionRepository.observeBookCollectionIds(any()) } returns
-                    flowOf(emptyList())
+                    flowOf([])
                 val editData = createBookEditData(bookId = "book-1", title = "Original")
                 everySuspend { fixture.loadBookForEditUseCase("book-1") } returns AppResult.Success(editData)
                 everySuspend { fixture.updateBookUseCase(any(), any()) } returns AppResult.Success(SaveOutcome.Saved)
@@ -1086,9 +1086,9 @@ class BookEditViewModelTest :
                 val fixture = createFixture()
                 val collection = makeCollection(id = "coll-1", name = "Favorites")
                 every { fixture.collectionRepository.observeCollections() } returns
-                    flowOf(listOf(collection))
+                    flowOf([collection])
                 every { fixture.collectionRepository.observeBookCollectionIds(any()) } returns
-                    flowOf(listOf("coll-1"))
+                    flowOf(["coll-1"])
                 val editData = createBookEditData(bookId = "book-1", title = "Original")
                 everySuspend { fixture.loadBookForEditUseCase("book-1") } returns AppResult.Success(editData)
                 everySuspend { fixture.updateBookUseCase(any(), any()) } returns AppResult.Success(SaveOutcome.Saved)
@@ -1127,9 +1127,9 @@ class BookEditViewModelTest :
                 // Given — the book's membership carries the ALL_BOOKS system row beside a real one
                 val fixture = createFixture()
                 every { fixture.collectionRepository.observeCollections() } returns
-                    flowOf(listOf(makeSystemCollection("all-books", isInbox = false), makeCollection("coll-1", "Favorites")))
+                    flowOf([makeSystemCollection("all-books", isInbox = false), makeCollection("coll-1", "Favorites")])
                 every { fixture.collectionRepository.observeBookCollectionIds(any()) } returns
-                    flowOf(listOf("all-books", "coll-1"))
+                    flowOf(["all-books", "coll-1"])
                 val editData = createBookEditData(bookId = "book-1", title = "Original")
                 everySuspend { fixture.loadBookForEditUseCase("book-1") } returns AppResult.Success(editData)
                 everySuspend { fixture.updateBookUseCase(any(), any()) } returns AppResult.Success(SaveOutcome.Saved)
@@ -1152,9 +1152,9 @@ class BookEditViewModelTest :
             runTest {
                 val fixture = createFixture()
                 every { fixture.collectionRepository.observeCollections() } returns
-                    flowOf(listOf(makeSystemCollection("all-books", isInbox = false), makeCollection("coll-1", "Favorites")))
+                    flowOf([makeSystemCollection("all-books", isInbox = false), makeCollection("coll-1", "Favorites")])
                 every { fixture.collectionRepository.observeBookCollectionIds(any()) } returns
-                    flowOf(listOf("all-books", "coll-1"))
+                    flowOf(["all-books", "coll-1"])
                 val editData = createBookEditData(bookId = "book-1", title = "Original")
                 everySuspend { fixture.loadBookForEditUseCase("book-1") } returns AppResult.Success(editData)
                 val viewModel = fixture.build()
@@ -1175,9 +1175,9 @@ class BookEditViewModelTest :
                 val fixture = createFixture()
                 fixture.inbox.hold("book-1")
                 every { fixture.collectionRepository.observeCollections() } returns
-                    flowOf(listOf(makeSystemCollection("inbox", isInbox = true), makeCollection("coll-1", "Favorites")))
+                    flowOf([makeSystemCollection("inbox", isInbox = true), makeCollection("coll-1", "Favorites")])
                 every { fixture.collectionRepository.observeBookCollectionIds(any()) } returns
-                    flowOf(listOf("inbox"))
+                    flowOf(["inbox"])
                 val editData = createBookEditData(bookId = "book-1", title = "Original")
                 everySuspend { fixture.loadBookForEditUseCase("book-1") } returns AppResult.Success(editData)
                 everySuspend { fixture.updateBookUseCase(any(), any()) } returns AppResult.Success(SaveOutcome.Saved)

@@ -31,9 +31,9 @@ class UploadDuplicateDetectorTest :
             title: String,
             author: String? = null,
             asin: String? = null,
-            chapters: List<Chapter> = emptyList(),
+            chapters: List<Chapter> = [],
         ) = AnalyzedBook(
-            candidate = CandidateBook(rootRelPath = "staged", isFile = false, files = emptyList()),
+            candidate = CandidateBook(rootRelPath = "staged", isFile = false, files = []),
             title = title,
             authors = listOfNotNull(author),
             asin = asin,
@@ -73,10 +73,10 @@ class UploadDuplicateDetectorTest :
                 sql.seedBookWithChapters(title = "Some Other Spelling", chapters = CHAPTERS)
 
                 val different =
-                    listOf(
+                    [
                         Chapter(index = 1, title = "Prologue", startMs = 0L, endMs = 60_000L),
                         Chapter(index = 2, title = "Chapter One", startMs = 0L, endMs = 999_000L),
-                    )
+                    ]
 
                 runBlocking {
                     UploadDuplicateDetector(sql)
@@ -88,7 +88,7 @@ class UploadDuplicateDetectorTest :
         test("an ASIN match wins before chapters are ever consulted") {
             withSqlDatabase {
                 sql.seedTestLibraryAndFolder()
-                val existing = sql.seedBookWithChapters(title = "By ASIN", chapters = emptyList(), asin = "B00TESTASIN")
+                val existing = sql.seedBookWithChapters(title = "By ASIN", chapters = [], asin = "B00TESTASIN")
 
                 runBlocking {
                     UploadDuplicateDetector(sql).findExisting(libraryId, analyzed(title = "Whatever", asin = "B00TESTASIN"))
@@ -119,10 +119,10 @@ class UploadDuplicateDetectorTest :
 
 /** Two chapters whose durations sit comfortably inside distinct 5-second fingerprint buckets. */
 private val CHAPTERS =
-    listOf(
+    [
         "Prologue" to 120_000L,
         "Chapter One" to 1_800_000L,
-    )
+    ]
 
 /** Inserts a live book (plus its chapter rows) directly — the fixture the fingerprint tier reads. */
 private fun ListenUpDatabase.seedBookWithChapters(

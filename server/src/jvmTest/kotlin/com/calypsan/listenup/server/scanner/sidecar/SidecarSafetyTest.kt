@@ -41,7 +41,7 @@ class SidecarSafetyTest :
 
         val metadataReader = AbsMetadataReader(contractJson)
         val embeddedParser =
-            EmbeddedMetadataParser(detector = AudioFormatDetector(), parsers = listOf(Mp3Parser()))
+            EmbeddedMetadataParser(detector = AudioFormatDetector(), parsers = [Mp3Parser()])
 
         test("a symlinked sidecar is not read") {
             audioLibrary {}.use { fixture ->
@@ -123,16 +123,16 @@ private suspend fun analyzeWithDescTxt(
             rootRelPath = rel,
             isFile = false,
             files =
-                listOf(
+                [
                     fileEntry("$rel/01.mp3", FileType.AUDIO),
                     fileEntry("$rel/desc.txt", FileType.TEXT),
-                ),
+                ],
         )
     return Analyzer(
         IoPath(libraryRoot.toString()),
         metadataReader,
         embeddedParser,
-        sidecarParsers = listOf(DescTxtParser()),
+        sidecarParsers = [DescTxtParser()],
     ).analyze(flowOf(candidate))
         .toList()
         .single()

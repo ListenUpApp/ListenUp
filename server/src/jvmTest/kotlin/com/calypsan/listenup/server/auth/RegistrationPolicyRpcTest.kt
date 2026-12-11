@@ -91,7 +91,7 @@ class RegistrationPolicyRpcTest :
                         .take(2)
                         .toList()
 
-                seen shouldBe listOf(RegistrationPolicy.OPEN, RegistrationPolicy.CLOSED)
+                seen shouldBe [RegistrationPolicy.OPEN, RegistrationPolicy.CLOSED]
             }
         }
 
@@ -113,7 +113,7 @@ class RegistrationPolicyRpcTest :
                         }.take(2)
                         .toList()
 
-                seen shouldBe listOf(RegistrationPolicy.OPEN, RegistrationPolicy.APPROVAL_QUEUE)
+                seen shouldBe [RegistrationPolicy.OPEN, RegistrationPolicy.APPROVAL_QUEUE]
             }
         }
 
@@ -134,7 +134,7 @@ class RegistrationPolicyRpcTest :
                         }.take(2)
                         .toList()
 
-                seen shouldBe listOf(RegistrationPolicy.OPEN, RegistrationPolicy.CLOSED)
+                seen shouldBe [RegistrationPolicy.OPEN, RegistrationPolicy.CLOSED]
             }
         }
 

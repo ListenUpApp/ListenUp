@@ -38,13 +38,13 @@ data class CustomProviderSpec(
          * endpoint for contributors, chapters, or book search.
          */
         val SUPPORTED_CAPABILITIES: Set<MetadataDomain> =
-            setOf(
+            [
                 MetadataDomain.BOOK_CORE,
                 MetadataDomain.CHARACTERS,
                 MetadataDomain.COVER,
                 MetadataDomain.GENRES,
                 MetadataDomain.SERIES,
-            )
+            ]
 
         /**
          * Parses `LISTENUP_CUSTOM_PROVIDERS` into provider specs, never-strand.
@@ -70,7 +70,7 @@ data class CustomProviderSpec(
          * first and warns. Blank/absent input yields an empty list.
          */
         fun parse(raw: String?): List<CustomProviderSpec> {
-            if (raw.isNullOrBlank()) return emptyList()
+            if (raw.isNullOrBlank()) return []
             val byId = LinkedHashMap<MetadataProviderId, CustomProviderSpec>()
             raw.split(";").forEach { entry ->
                 parseEntry(entry.trim())?.let { spec ->

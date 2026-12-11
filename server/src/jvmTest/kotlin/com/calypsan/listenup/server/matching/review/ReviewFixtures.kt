@@ -19,7 +19,7 @@ internal fun yourBook(
     title: String = "Project Hail Mary",
     description: String? = null,
     publishYear: Int? = 2021,
-    authors: List<String> = listOf("Andy Weir"),
+    authors: List<String> = ["Andy Weir"],
 ): BookSyncPayload =
     bookPayloadFixture(
         id = "b1",
@@ -39,8 +39,8 @@ internal fun core(
     description: String? = null,
     publisher: String? = null,
     releaseDate: String? = null,
-    authors: List<String> = emptyList(),
-    narrators: List<String> = emptyList(),
+    authors: List<String> = [],
+    narrators: List<String> = [],
 ): BookCoreMeta =
     BookCoreMeta(
         title = title,

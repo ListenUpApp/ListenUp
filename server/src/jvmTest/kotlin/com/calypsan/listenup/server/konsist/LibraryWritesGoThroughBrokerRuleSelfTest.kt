@@ -20,6 +20,6 @@ class LibraryWritesGoThroughBrokerRuleSelfTest :
                     .single()
 
             LibraryWritesGoThroughBrokerRule.forbiddenTokensIn(fixture.text) shouldContainExactly
-                listOf("writeBytesAtomically(")
+                ["writeBytesAtomically("]
         }
     })

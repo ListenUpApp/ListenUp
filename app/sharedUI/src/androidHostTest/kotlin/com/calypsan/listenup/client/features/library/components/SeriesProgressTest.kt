@@ -29,7 +29,7 @@ class SeriesProgressTest {
     private val stormlight =
         SeriesWithBooks(
             series = Series(id = SeriesId("s1"), name = "Stormlight"),
-            books = emptyList(),
+            books = [],
             bookSequences = emptyMap(),
         )
 
@@ -65,10 +65,10 @@ class SeriesProgressTest {
     fun `the series tab hands each card its own series' progress`() {
         composeRule.setContent {
             SeriesContent(
-                series = listOf(stormlight),
+                series = [stormlight],
                 seriesProgress = mapOf(SeriesId("s1") to SeriesProgress(finishedCount = 2, totalCount = 4)),
                 sortState = SortState(SortCategory.NAME, SortDirection.ASCENDING),
-                letters = emptyList(),
+                letters = [],
                 ignoreArticles = false,
                 onCategorySelected = {},
                 onDirectionToggle = {},

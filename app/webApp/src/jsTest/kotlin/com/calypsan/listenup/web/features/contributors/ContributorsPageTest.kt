@@ -57,7 +57,7 @@ class ContributorsPageTest :
             onEvent: (LibraryUiEvent) -> Unit = {},
             // What the shared state carries: letters on a name sort, none on any other.
             letters: List<LetterSection> =
-                if (sortState.category == SortCategory.NAME) lettersOf(state.orEmpty().map { it.contributor.name }) else emptyList(),
+                if (sortState.category == SortCategory.NAME) lettersOf(state.orEmpty().map { it.contributor.name }) else [],
         ): HTMLElement =
             mounts.mount {
                 ContributorsPage(
@@ -74,7 +74,7 @@ class ContributorsPageTest :
         test("rows render the contributor's name, role chip, and book count") {
             val root =
                 contributorsPage(
-                    state = listOf(contributor("c1", "Andrew Peterson", bookCount = 6)),
+                    state = [contributor("c1", "Andrew Peterson", bookCount = 6)],
                 )
 
             root.textContent!! shouldContain "Andrew Peterson"
@@ -83,7 +83,7 @@ class ContributorsPageTest :
         }
 
         test("a single book reads as '1 book', not '1 books'") {
-            val root = contributorsPage(state = listOf(contributor("c1", "Andy Weir", bookCount = 1)))
+            val root = contributorsPage(state = [contributor("c1", "Andy Weir", bookCount = 1)])
 
             (root.querySelector(".contrib-book-count") as HTMLElement).textContent shouldBe "1 book"
         }
@@ -95,25 +95,25 @@ class ContributorsPageTest :
             val root =
                 contributorsPage(
                     state =
-                        listOf(
+                        [
                             contributor("c2", "Andy Weir"),
                             contributor("c3", "The Kingkiller Trio"),
                             contributor("c1", "Zoe Quinn"),
-                        ),
+                        ],
                 )
 
             val letters =
                 root.querySelectorAll(".contrib-letter").let { nodes ->
                     (0 until nodes.length).map { (nodes.item(it) as HTMLElement).textContent }
                 }
-            letters shouldBe listOf("A", "T", "Z")
+            letters shouldBe ["A", "T", "Z"]
         }
 
         test("the narrator chip fires onSelectFacet with the narrator facet") {
             val selected = mutableListOf<LibraryFacet>()
             val root =
                 contributorsPage(
-                    state = listOf(contributor("c1", "Andy Weir")),
+                    state = [contributor("c1", "Andy Weir")],
                     onSelectFacet = { selected += it },
                 )
 
@@ -131,7 +131,7 @@ class ContributorsPageTest :
             val opened = mutableListOf<String>()
             val root =
                 contributorsPage(
-                    state = listOf(contributor("c-andy", "Andy Weir")),
+                    state = [contributor("c-andy", "Andy Weir")],
                     onOpenContributor = { opened += it },
                 )
 
@@ -141,10 +141,10 @@ class ContributorsPageTest :
         }
 
         test("an empty list renders honest, role-specific text rather than a blank box") {
-            val authors = contributorsPage(state = emptyList(), role = ContributorRole.AUTHOR)
+            val authors = contributorsPage(state = [], role = ContributorRole.AUTHOR)
             authors.textContent!! shouldContain "No authors yet."
 
-            val narrators = contributorsPage(state = emptyList(), role = ContributorRole.NARRATOR)
+            val narrators = contributorsPage(state = [], role = ContributorRole.NARRATOR)
             narrators.textContent!! shouldContain "No narrators yet."
         }
 
@@ -156,7 +156,7 @@ class ContributorsPageTest :
         }
 
         test("an empty list renders the empty text, not Loading") {
-            val root = contributorsPage(state = emptyList(), role = ContributorRole.AUTHOR)
+            val root = contributorsPage(state = [], role = ContributorRole.AUTHOR)
 
             root.textContent!! shouldContain "No authors yet."
             root.textContent!! shouldNotContain "Loading…"
@@ -165,15 +165,15 @@ class ContributorsPageTest :
         test("headings come from the shared letter sections, keyed to the people they cover") {
             val root =
                 contributorsPage(
-                    state = listOf(contributor("c1", "Zoe Quinn"), contributor("c2", "Andy Weir"), contributor("c3", "3 Doors Down")),
-                    letters = listOf(LetterSection("Z", 0, 1), LetterSection("A", 1, 1), LetterSection("#", 2, 1)),
+                    state = [contributor("c1", "Zoe Quinn"), contributor("c2", "Andy Weir"), contributor("c3", "3 Doors Down")],
+                    letters = [LetterSection("Z", 0, 1), LetterSection("A", 1, 1), LetterSection("#", 2, 1)],
                 )
 
-            root.querySelectorAll(".contrib-letter").asList().map { it.textContent } shouldBe listOf("Z", "A", "#")
+            root.querySelectorAll(".contrib-letter").asList().map { it.textContent } shouldBe ["Z", "A", "#"]
         }
 
         test("the active section is aria-current=page and the others are not") {
-            val root = contributorsPage(state = emptyList(), role = ContributorRole.AUTHOR)
+            val root = contributorsPage(state = [], role = ContributorRole.AUTHOR)
 
             val chips = root.querySelectorAll(".lib-seg-i")
             val authors = (0 until chips.length).map { chips.item(it) as HTMLElement }.first { it.textContent == "Authors" }
@@ -187,7 +187,7 @@ class ContributorsPageTest :
         }
 
         test("a contributor row is reachable by keyboard and announces itself as a control") {
-            val root = contributorsPage(state = listOf(contributor("c1", "Andy Weir")))
+            val root = contributorsPage(state = [contributor("c1", "Andy Weir")])
 
             val row = root.querySelector(".contrib-row") as HTMLElement
             row.getAttribute("tabindex") shouldBe "0"
@@ -198,72 +198,72 @@ class ContributorsPageTest :
             val opened = mutableListOf<String>()
             val root =
                 contributorsPage(
-                    state = listOf(contributor("c-andy", "Andy Weir")),
+                    state = [contributor("c-andy", "Andy Weir")],
                     onOpenContributor = { opened += it },
                 )
 
             (root.querySelector(".contrib-row") as HTMLElement).press("Enter")
 
-            opened shouldBe listOf("c-andy")
+            opened shouldBe ["c-andy"]
         }
 
         test("Space opens the contributor row too, as a button would") {
             val opened = mutableListOf<String>()
             val root =
                 contributorsPage(
-                    state = listOf(contributor("c-andy", "Andy Weir")),
+                    state = [contributor("c-andy", "Andy Weir")],
                     onOpenContributor = { opened += it },
                 )
 
             (root.querySelector(".contrib-row") as HTMLElement).press(" ")
 
-            opened shouldBe listOf("c-andy")
+            opened shouldBe ["c-andy"]
         }
 
         test("a key that is not an activation leaves the contributor row alone") {
             val opened = mutableListOf<String>()
             val root =
                 contributorsPage(
-                    state = listOf(contributor("c-andy", "Andy Weir")),
+                    state = [contributor("c-andy", "Andy Weir")],
                     onOpenContributor = { opened += it },
                 )
 
             (root.querySelector(".contrib-row") as HTMLElement).press("ArrowDown")
 
-            opened shouldBe emptyList()
+            opened shouldBe []
         }
 
         test("a section is a real link to its page, so the keyboard and a new tab both reach it") {
-            val root = contributorsPage(state = emptyList())
+            val root = contributorsPage(state = [])
 
             val links = root.querySelectorAll(".lib-seg-i").let { nodes -> (0 until nodes.length).map { nodes.item(it) as HTMLElement } }
-            links.map { it.tagName.lowercase() }.distinct() shouldBe listOf("a")
+            links.map { it.tagName.lowercase() }.distinct() shouldBe ["a"]
             links.first { it.textContent == "Narrators" }.getAttribute("href") shouldBe "/library/contributors?role=narrator"
             links.first { it.textContent == "Authors" }.getAttribute("href") shouldBe "/library/contributors"
         }
 
         test("the avatar is decorative and hidden from the row's accessible name") {
-            val root = contributorsPage(state = listOf(contributor("c1", "Andy Weir")))
+            val root = contributorsPage(state = [contributor("c1", "Andy Weir")])
 
             (root.querySelector(".contrib-avatar") as HTMLElement).getAttribute("aria-hidden") shouldBe "true"
         }
         test("the sort menu offers the two categories a person list can be ordered by, and no Ignore articles") {
-            val root = contributorsPage(listOf(contributor("c1", "Andy Weir", 3)))
+            val root = contributorsPage([contributor("c1", "Andy Weir", 3)])
             openSort(root)
 
             root.querySelectorAll("[role=group][aria-label=\"Sort by\"] [role=menuitemradio]").asList().map { it.textContent } shouldBe
-                listOf("Name", "Number of books")
+                ["Name", "Number of books"]
             root.querySelector("[role=menuitemcheckbox]") shouldBe null
         }
 
         test("choosing a category reports the Authors event when Authors is showing") {
             val events = mutableListOf<LibraryUiEvent>()
-            val root = contributorsPage(listOf(contributor("c1", "Andy Weir", 3)), onEvent = { events += it })
+            val root = contributorsPage([contributor("c1", "Andy Weir", 3)], onEvent = { events += it })
             openSort(root)
 
             (root.querySelectorAll("[role=menuitemradio]").item(1) as HTMLElement).click()
 
-            events shouldBe listOf(LibraryUiEvent.AuthorsCategoryChanged(SortCategory.BOOK_COUNT))
+            events shouldBe [LibraryUiEvent.AuthorsCategoryChanged(SortCategory.BOOK_COUNT)]
         }
 
         // ⛔ The two lists keep separate sorts. Sorting Narrators by book count must not silently
@@ -272,7 +272,7 @@ class ContributorsPageTest :
             val events = mutableListOf<LibraryUiEvent>()
             val root =
                 contributorsPage(
-                    listOf(contributor("c1", "Rosamund Pike", 9)),
+                    [contributor("c1", "Rosamund Pike", 9)],
                     role = ContributorRole.NARRATOR,
                     onEvent = { events += it },
                 )
@@ -280,14 +280,14 @@ class ContributorsPageTest :
 
             (root.querySelectorAll("[role=menuitemradio]").item(1) as HTMLElement).click()
 
-            events shouldBe listOf(LibraryUiEvent.NarratorsCategoryChanged(SortCategory.BOOK_COUNT))
+            events shouldBe [LibraryUiEvent.NarratorsCategoryChanged(SortCategory.BOOK_COUNT)]
         }
 
         test("choosing the other direction reports the role's own toggle") {
             val events = mutableListOf<LibraryUiEvent>()
             val root =
                 contributorsPage(
-                    listOf(contributor("c1", "Rosamund Pike", 9)),
+                    [contributor("c1", "Rosamund Pike", 9)],
                     role = ContributorRole.NARRATOR,
                     onEvent = { events += it },
                 )
@@ -296,7 +296,7 @@ class ContributorsPageTest :
             // Z → A: the direction not in force.
             (root.querySelectorAll("[role=group][aria-label=\"Direction\"] [role=menuitemradio]").item(1) as HTMLElement).click()
 
-            events shouldBe listOf(LibraryUiEvent.NarratorsDirectionToggled)
+            events shouldBe [LibraryUiEvent.NarratorsDirectionToggled]
         }
 
         // ⛔ The bug the old local `sortedBy { name.lowercase() }` would cause once the ViewModel
@@ -305,21 +305,21 @@ class ContributorsPageTest :
         test("a book-count sort keeps the ViewModel's order rather than re-alphabetising it") {
             val root =
                 contributorsPage(
-                    listOf(
+                    [
                         contributor("c1", "Zoe Quinn", 47),
                         contributor("c2", "Andy Weir", 3),
-                    ),
+                    ],
                     sortState = SortState(SortCategory.BOOK_COUNT, SortDirection.DESCENDING),
                 )
 
             root.querySelectorAll(".contrib-name").asList().map { it.textContent } shouldBe
-                listOf("Zoe Quinn", "Andy Weir")
+                ["Zoe Quinn", "Andy Weir"]
         }
 
         // The rail labels runs of people with a letter. Under "Most books" that letter means
         // nothing — the same call the Books tab makes for its Added and Duration sorts.
         test("the letter rail belongs to a name sort and disappears under any other") {
-            val people = listOf(contributor("c1", "Andy Weir", 3), contributor("c2", "Zoe Quinn", 47))
+            val people = [contributor("c1", "Andy Weir", 3), contributor("c2", "Zoe Quinn", 47)]
 
             contributorsPage(people).querySelectorAll(".contrib-letter").length shouldBe 2
             contributorsPage(
@@ -334,27 +334,27 @@ class ContributorsPageTest :
         test("a descending name sort runs the letter rail Z to A, not A to Z") {
             val root =
                 contributorsPage(
-                    listOf(contributor("c2", "Zoe Quinn", 47), contributor("c1", "Andy Weir", 3)),
+                    [contributor("c2", "Zoe Quinn", 47), contributor("c1", "Andy Weir", 3)],
                     sortState = SortState(SortCategory.NAME, SortDirection.DESCENDING),
                 )
 
-            root.querySelectorAll(".contrib-letter").asList().map { it.textContent } shouldBe listOf("Z", "A")
+            root.querySelectorAll(".contrib-letter").asList().map { it.textContent } shouldBe ["Z", "A"]
         }
 
         test("an ascending name sort still runs A to Z") {
             val root =
                 contributorsPage(
-                    listOf(contributor("c1", "Andy Weir", 3), contributor("c2", "Zoe Quinn", 47)),
+                    [contributor("c1", "Andy Weir", 3), contributor("c2", "Zoe Quinn", 47)],
                     sortState = SortState(SortCategory.NAME, SortDirection.ASCENDING),
                 )
 
-            root.querySelectorAll(".contrib-letter").asList().map { it.textContent } shouldBe listOf("A", "Z")
+            root.querySelectorAll(".contrib-letter").asList().map { it.textContent } shouldBe ["A", "Z"]
         }
 
         // Spec L25/L26: Authors and Narrators by name get the same A–Z jump rail as Books.
         test("a name-sorted list gets the jump rail, which jumps to the letter's first person") {
             val people =
-                listOf(contributor("c1", "Andy Weir", 3), contributor("c2", "Ann Leckie", 4), contributor("c3", "Zoe Quinn", 47))
+                [contributor("c1", "Andy Weir", 3), contributor("c2", "Ann Leckie", 4), contributor("c3", "Zoe Quinn", 47)]
             val root = contributorsPage(people)
 
             val jumpZ = root.querySelector(".lib-rail button[aria-label=\"Jump to Z\"]") as HTMLElement
@@ -365,7 +365,7 @@ class ContributorsPageTest :
         }
 
         test("no rail under a book-count sort") {
-            val people = listOf(contributor("c1", "Andy Weir", 3), contributor("c2", "Zoe Quinn", 47))
+            val people = [contributor("c1", "Andy Weir", 3), contributor("c2", "Zoe Quinn", 47)]
             contributorsPage(people, sortState = SortState(SortCategory.BOOK_COUNT, SortDirection.DESCENDING))
                 .querySelector(".lib-rail") shouldBe null
         }
@@ -374,7 +374,7 @@ class ContributorsPageTest :
         // rule the Library's own header follows.
         test("sorting is offered only once the list has actually answered") {
             contributorsPage(null).querySelectorAll(".lib-sort-trigger").length shouldBe 0
-            contributorsPage(listOf(contributor("c1", "Andy Weir", 3)))
+            contributorsPage([contributor("c1", "Andy Weir", 3)])
                 .querySelectorAll(".lib-sort-trigger")
                 .length shouldBe 1
         }

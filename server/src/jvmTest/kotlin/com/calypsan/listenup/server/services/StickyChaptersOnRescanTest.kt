@@ -42,10 +42,10 @@ class StickyChaptersOnRescanTest :
                     repo.upsert(
                         bookFixture("bx").copy(
                             chapters =
-                                listOf(
+                                [
                                     BookChapterPayload(id = "ch-p", title = "Prologue", duration = 600_000L, startTime = 0L),
                                     BookChapterPayload(id = "ch-a", title = "Act One", duration = 2_400_000L, startTime = 600_000L),
-                                ),
+                                ],
                             chapterSource = ChapterSource.USER,
                         ),
                     )
@@ -54,11 +54,11 @@ class StickyChaptersOnRescanTest :
                     repo.upsert(
                         bookFixture("bx").copy(
                             chapters =
-                                listOf(
+                                [
                                     BookChapterPayload(id = "ch-1", title = "Ch1", duration = 100_000L, startTime = 0L),
                                     BookChapterPayload(id = "ch-2", title = "Ch2", duration = 100_000L, startTime = 100_000L),
                                     BookChapterPayload(id = "ch-3", title = "Ch3", duration = 100_000L, startTime = 200_000L),
-                                ),
+                                ],
                             chapterSource = ChapterSource.EMBEDDED,
                         ),
                     )
@@ -95,9 +95,9 @@ class StickyChaptersOnRescanTest :
                     repo.upsert(
                         bookFixture("bx").copy(
                             chapters =
-                                listOf(
+                                [
                                     BookChapterPayload(id = "ch-a", title = "A", duration = 3_600_000L, startTime = 0L),
-                                ),
+                                ],
                             chapterSource = ChapterSource.USER,
                         ),
                     )
@@ -106,10 +106,10 @@ class StickyChaptersOnRescanTest :
                     repo.upsert(
                         bookFixture("bx").copy(
                             chapters =
-                                listOf(
+                                [
                                     BookChapterPayload(id = "ch-b", title = "B", duration = 50_000L, startTime = 0L),
                                     BookChapterPayload(id = "ch-c", title = "C", duration = 3_550_000L, startTime = 50_000L),
-                                ),
+                                ],
                             chapterSource = ChapterSource.USER,
                         ),
                     )
@@ -148,10 +148,10 @@ private fun bookFixture(
         rootRelPath = rootRelPath,
         inode = null,
         scannedAt = 1_730_000_000_000L,
-        contributors = emptyList(),
-        series = emptyList(),
+        contributors = [],
+        series = [],
         audioFiles =
-            listOf(
+            [
                 BookAudioFilePayload(
                     id = "af-$id",
                     index = 0,
@@ -161,11 +161,11 @@ private fun bookFixture(
                     duration = 3_600_000L,
                     size = 500_000_000L,
                 ),
-            ),
+            ],
         chapters =
-            listOf(
+            [
                 BookChapterPayload(id = "ch-$id", title = "Prologue", duration = 3_600_000L, startTime = 0L),
-            ),
+            ],
         chapterSource = ChapterSource.EMBEDDED,
         revision = 0L,
         updatedAt = 0L,

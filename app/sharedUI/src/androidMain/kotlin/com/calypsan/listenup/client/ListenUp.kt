@@ -648,7 +648,7 @@ class ListenUp :
      */
     private fun verifyCriticalKoinBindings() {
         checkCriticalKoinBindings(
-            listOf(
+            [
                 "ServerConfig" to {
                     get<com.calypsan.listenup.client.domain.repository.ServerConfig>()
                 },
@@ -670,7 +670,7 @@ class ListenUp :
                 "PlaybackController" to {
                     get<PlaybackController>()
                 },
-            ),
+            ],
         )
     }
 }

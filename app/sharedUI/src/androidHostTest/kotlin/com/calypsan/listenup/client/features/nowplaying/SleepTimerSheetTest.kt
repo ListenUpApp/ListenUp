@@ -105,7 +105,7 @@ class SleepTimerSheetTest {
     @Test
     fun `the durations read 15 min, 30 min, 45 min, 1 hour, 2 hours`() {
         sheet()
-        listOf("15 min", "30 min", "45 min", "1 hour", "2 hours").forEach {
+        ["15 min", "30 min", "45 min", "1 hour", "2 hours"].forEach {
             composeRule.onNodeWithText(it).assertExists()
         }
     }
@@ -115,7 +115,7 @@ class SleepTimerSheetTest {
         sheet()
         composeRule.onNodeWithText("30 min").performClick()
         composeRule.onNodeWithText("End of chapter").performClick()
-        set shouldBe listOf(SleepTimerMode.Duration(30), SleepTimerMode.EndOfChapter)
+        set shouldBe [SleepTimerMode.Duration(30), SleepTimerMode.EndOfChapter]
     }
 
     @Test
@@ -124,7 +124,7 @@ class SleepTimerSheetTest {
         composeRule.onNodeWithText("20 min").assertExists()
         repeat(2) { composeRule.onNodeWithContentDescription("5 minutes more").performClick() }
         composeRule.onNodeWithText("Start").performClick()
-        set shouldBe listOf(SleepTimerMode.Duration(30))
+        set shouldBe [SleepTimerMode.Duration(30)]
     }
 
     @Test
@@ -163,7 +163,7 @@ class SleepTimerSheetTest {
     @Test
     fun `Start and every duration keep a 48dp target`() {
         sheet()
-        (listOf("Start", "End of chapter") + listOf("15 min", "30 min", "45 min", "1 hour", "2 hours")).forEach {
+        (["Start", "End of chapter"] + listOf("15 min", "30 min", "45 min", "1 hour", "2 hours")).forEach {
             composeRule.onNodeWithText(it).assertTouchTargetAtLeast()
         }
         composeRule.onNodeWithContentDescription("5 minutes less").assertTouchTargetAtLeast()
@@ -198,7 +198,7 @@ class SleepTimerSheetTest {
     fun `plus 10 reports 10`() {
         sheet(sleepSheetState(timer = THIRTY_MINUTES_RUNNING))
         composeRule.onNodeWithText("+10 min").performClick()
-        extended shouldBe listOf(10)
+        extended shouldBe [10]
     }
 
     @Test

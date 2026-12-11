@@ -211,7 +211,7 @@ class PlayerSessionErrorsTest :
                     dismissedStreamFailure(manager, rig)
                     rig.session.playPause()
                     runCurrent()
-                    manager.prepareForPlaybackCalls shouldBe listOf(BookId("b1"), BookId("b1"))
+                    manager.prepareForPlaybackCalls shouldBe [BookId("b1"), BookId("b1")]
                     controller.startPlaybackCalls.size shouldBe 2
                 } finally {
                     rig.close()
@@ -228,7 +228,7 @@ class PlayerSessionErrorsTest :
                     dismissedStreamFailure(manager, rig)
                     rig.session.playBook(BookId("b1"), null)
                     runCurrent()
-                    manager.prepareForPlaybackCalls shouldBe listOf(BookId("b1"), BookId("b1"))
+                    manager.prepareForPlaybackCalls shouldBe [BookId("b1"), BookId("b1")]
                     controller.startPlaybackCalls.size shouldBe 2
                 } finally {
                     rig.close()
@@ -503,7 +503,7 @@ class PlayerSessionErrorsTest :
                     rig.loaded.phase shouldBe PlayerPhase.Unavailable(BookError.HeldForReview())
                     rig.session.retry()
                     runCurrent()
-                    rig.engine.loads shouldBe emptyList()
+                    rig.engine.loads shouldBe []
                 } finally {
                     rig.close()
                 }
@@ -521,7 +521,7 @@ class PlayerSessionErrorsTest :
                     rig.engine.error.value = PlaybackError.AutoplayBlocked()
                     runCurrent()
                     rig.session.playPause()
-                    rig.engine.calls.takeLast(2) shouldContainExactly listOf("clearError", "play")
+                    rig.engine.calls.takeLast(2) shouldContainExactly ["clearError", "play"]
                     rig.engine.loads.size shouldBe 1
                 } finally {
                     rig.close()

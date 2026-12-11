@@ -18,7 +18,7 @@ class KoinTestRuleTest :
                 single<Greeter> { HelloGreeter() }
             }
 
-        val koinRule = KoinTestRule(listOf(fakeModule))
+        val koinRule = KoinTestRule([fakeModule])
 
         beforeTest { koinRule.setUp() }
 

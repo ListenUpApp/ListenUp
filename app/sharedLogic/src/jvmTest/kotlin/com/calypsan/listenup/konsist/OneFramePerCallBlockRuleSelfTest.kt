@@ -28,11 +28,11 @@ class OneFramePerCallBlockRuleSelfTest :
                 listener.callback { it.first(); it.second() }
                 """.trimIndent()
             source.callBlocks() shouldBe
-                listOf(
+                [
                     CallBlock(token = "call", frames = 1),
                     CallBlock(token = "callMutation", frames = 2),
                     CallBlock(token = "call", frames = 1),
-                )
+                ]
         }
 
         test("counts implicit-receiver frames at the top level of the block") {

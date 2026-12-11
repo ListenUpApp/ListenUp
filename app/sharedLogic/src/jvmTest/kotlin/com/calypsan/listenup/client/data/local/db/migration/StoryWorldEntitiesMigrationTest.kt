@@ -33,7 +33,7 @@ class StoryWorldEntitiesMigrationTest :
                 )
                 v19.close()
 
-                val v20 = helper.runMigrationsAndValidate(version = 20, migrations = listOf(MIGRATION_19_20))
+                val v20 = helper.runMigrationsAndValidate(version = 20, migrations = [MIGRATION_19_20])
 
                 v20.withStatement(
                     "SELECT canContributeStoryWorld, canCurateStoryWorld, canCurateLibrary FROM users WHERE id = 'u1'",

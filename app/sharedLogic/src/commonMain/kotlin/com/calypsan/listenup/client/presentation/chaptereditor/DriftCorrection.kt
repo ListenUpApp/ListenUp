@@ -23,7 +23,7 @@ import com.calypsan.listenup.client.domain.model.Chapter
 data class DriftProposal(
     val first: ChapterAnchor,
     val second: ChapterAnchor? = null,
-    val lockedIds: Set<String> = emptySet(),
+    val lockedIds: Set<String> = [],
 ) {
     /** The anchors in the order [correctDrift] expects. */
     val anchors: List<ChapterAnchor> get() = listOfNotNull(first, second)

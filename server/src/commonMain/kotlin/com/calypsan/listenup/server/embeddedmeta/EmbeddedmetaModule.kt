@@ -23,7 +23,7 @@ internal val embeddedmetaModule =
         singleOf(::AudioFormatDetector)
         singleOf(::Mp3Parser)
         singleOf(::Mp4Parser)
-        single<List<AudioFormatParser>> { listOf(get<Mp3Parser>(), get<Mp4Parser>()) }
+        single<List<AudioFormatParser>> { [get<Mp3Parser>(), get<Mp4Parser>()] }
         // Explicit factory — `singleOf` would try to resolve EmbeddedMetadataParser's
         // sourceFactory lambda parameter from the graph; the default value handles it.
         single { EmbeddedMetadataParser(detector = get(), parsers = get()) }

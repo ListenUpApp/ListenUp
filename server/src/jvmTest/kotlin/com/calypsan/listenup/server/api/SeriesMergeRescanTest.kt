@@ -44,7 +44,7 @@ class SeriesMergeRescanTest :
                 val f = rescanFixture(sql, driver)
                 runTest {
                     val libraryId = f.libraries.currentLibrary()
-                    val scan = scanFor("King/DarkTower01", series = listOf(SeriesEntry("The Dark Tower (Bachman)", "1")))
+                    val scan = scanFor("King/DarkTower01", series = [SeriesEntry("The Dark Tower (Bachman)", "1")])
                     val bookId = f.books.resolveOrInsert(libraryId, TEST_FOLDER, scan).resolved()
                     val sourceId =
                         SeriesId(
@@ -62,7 +62,7 @@ class SeriesMergeRescanTest :
                     f.books
                         .findById(bookId)!!
                         .series
-                        .map { it.id } shouldBe listOf(targetId.value)
+                        .map { it.id } shouldBe [targetId.value]
                     f.series
                         .findById(sourceId.value)
                         .shouldNotBeNull()
@@ -132,9 +132,9 @@ private fun scanFor(
             fileType = FileType.AUDIO,
         )
     return AnalyzedBook(
-        candidate = CandidateBook(rootRelPath = rootRelPath, isFile = false, files = listOf(file)),
+        candidate = CandidateBook(rootRelPath = rootRelPath, isFile = false, files = [file]),
         title = rootRelPath.substringAfterLast('/'),
         series = series,
-        tracks = listOf(TrackEntry(file = file)),
+        tracks = [TrackEntry(file = file)],
     )
 }

@@ -97,7 +97,7 @@ class SeriesHierarchyServiceTest :
                     recreated.deletedAt shouldBe null
                     recreated.parentId shouldBe null
                     recreated.parentPosition shouldBe null
-                    deps.seriesRepo.liveTree().childrenOf(cosmere.value) shouldContainExactly emptyList()
+                    deps.seriesRepo.liveTree().childrenOf(cosmere.value) shouldContainExactly []
                 }
             }
         }
@@ -152,7 +152,7 @@ class SeriesHierarchyServiceTest :
                     revived.id shouldBe mistborn.id
                     revived.parentPosition shouldBe 1
                     deps.seriesRepo.liveTree().childrenOf(cosmere.value) shouldContainExactly
-                        listOf(stormlight.id, mistborn.id)
+                        [stormlight.id, mistborn.id]
                 }
             }
         }
@@ -172,7 +172,7 @@ class SeriesHierarchyServiceTest :
                     deps.service.setSeriesParent(stormlight, cosmere).shouldBeInstanceOf<AppResult.Success<Unit>>()
 
                     deps.seriesRepo.liveTree().childrenOf(cosmere.value) shouldContainExactly
-                        listOf(mistborn.value, stormlight.value)
+                        [mistborn.value, stormlight.value]
 
                     deps.service.setSeriesParent(mistborn, null).shouldBeInstanceOf<AppResult.Success<Unit>>()
 
@@ -241,12 +241,12 @@ class SeriesHierarchyServiceTest :
                     val a = deps.seriesRepo.resolveOrCreate("Mistborn")
                     val b = deps.seriesRepo.resolveOrCreate("Stormlight Archive")
                     val c = deps.seriesRepo.resolveOrCreate("Warbreaker")
-                    listOf(a, b, c).forEachIndexed { index, id -> deps.place(id, parent = cosmere, position = index) }
+                    [a, b, c].forEachIndexed { index, id -> deps.place(id, parent = cosmere, position = index) }
 
-                    deps.service.reorderChildSeries(cosmere, listOf(c, a, b)).shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    deps.service.reorderChildSeries(cosmere, [c, a, b]).shouldBeInstanceOf<AppResult.Success<Unit>>()
 
                     deps.seriesRepo.liveTree().childrenOf(cosmere.value) shouldContainExactly
-                        listOf(c.value, a.value, b.value)
+                        [c.value, a.value, b.value]
                 }
             }
         }
@@ -263,9 +263,9 @@ class SeriesHierarchyServiceTest :
                     deps.place(a, parent = cosmere, position = 0)
                     deps.place(b, parent = cosmere, position = 1)
 
-                    deps.service.reorderChildSeries(cosmere, listOf(a)).shouldFailWith<SeriesError.InvalidInput>()
-                    deps.service.reorderChildSeries(cosmere, listOf(a, stranger)).shouldFailWith<SeriesError.InvalidInput>()
-                    deps.service.reorderChildSeries(cosmere, listOf(a, a)).shouldFailWith<SeriesError.InvalidInput>()
+                    deps.service.reorderChildSeries(cosmere, [a]).shouldFailWith<SeriesError.InvalidInput>()
+                    deps.service.reorderChildSeries(cosmere, [a, stranger]).shouldFailWith<SeriesError.InvalidInput>()
+                    deps.service.reorderChildSeries(cosmere, [a, a]).shouldFailWith<SeriesError.InvalidInput>()
                 }
             }
         }
@@ -282,7 +282,7 @@ class SeriesHierarchyServiceTest :
 
                     unscoped.createSeries("New", null).shouldFailWith<AuthError.PermissionDenied>()
                     unscoped.setSeriesParent(cosmere, null).shouldFailWith<AuthError.PermissionDenied>()
-                    unscoped.reorderChildSeries(cosmere, emptyList()).shouldFailWith<AuthError.PermissionDenied>()
+                    unscoped.reorderChildSeries(cosmere, []).shouldFailWith<AuthError.PermissionDenied>()
                 }
             }
         }

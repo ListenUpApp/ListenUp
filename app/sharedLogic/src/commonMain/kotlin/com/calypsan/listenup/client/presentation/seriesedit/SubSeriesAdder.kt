@@ -283,7 +283,7 @@ internal class SubSeriesAdder(
         tree: SeriesHierarchy,
         parent: Series?,
     ): List<SubSeriesCandidateUi> {
-        val parentId = parent?.run { id.value } ?: return emptyList()
+        val parentId = parent?.run { id.value } ?: return []
         val excluded = tree.ancestorsOf(parentId).mapTo(hashSetOf(parentId)) { it.id.value }
         return tree.series
             .filter { it.id.value !in excluded }

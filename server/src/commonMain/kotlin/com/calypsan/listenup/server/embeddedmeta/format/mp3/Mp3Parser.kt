@@ -42,7 +42,7 @@ import kotlinx.io.IOException
  * - File-level read errors → [AudioMetadataError.IoError].
  */
 internal class Mp3Parser : AudioFormatParser {
-    override val supports: Set<AudioFormat> = setOf(AudioFormat.Mp3)
+    override val supports: Set<AudioFormat> = [AudioFormat.Mp3]
 
     override suspend fun parse(source: SeekableSource): AppResult<EmbeddedAudioMetadata> =
         try {
@@ -127,10 +127,10 @@ internal class Mp3Parser : AudioFormatParser {
         AudioTags(
             title = null,
             subtitle = null,
-            authors = emptyList(),
-            narrators = emptyList(),
-            series = emptyList(),
-            genres = emptyList(),
+            authors = [],
+            narrators = [],
+            series = [],
+            genres = [],
             description = null,
             publisher = null,
             publishedYear = null,

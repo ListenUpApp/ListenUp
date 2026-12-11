@@ -76,7 +76,7 @@ class SearchTokenizerCharacterizationTest :
 
             val hits = db.searchDao().searchBooks(query = "undat")
 
-            hits.map { it.book.id.value } shouldBe listOf("b1")
+            hits.map { it.book.id.value } shouldBe ["b1"]
         }
 
         test("substring in the middle of a word matches — not merely a whole-token hit") {
@@ -89,7 +89,7 @@ class SearchTokenizerCharacterizationTest :
             // substring matching. Mid-word is the only honest probe.
             val hits = db.searchDao().searchBooks(query = "arkne")
 
-            hits.map { it.book.id.value } shouldBe listOf("b2")
+            hits.map { it.book.id.value } shouldBe ["b2"]
         }
 
         // ---- The capability we are trading away -------------------------------------------

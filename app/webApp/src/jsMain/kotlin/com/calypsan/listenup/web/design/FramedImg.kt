@@ -34,11 +34,11 @@ fun FramedImg(
     src: String,
     alt: String,
     frame: ImageFrame?,
-    classes: List<String> = emptyList(),
+    classes: List<String> = [],
     onError: (() -> Unit)? = null,
 ) {
     var natural by remember(src) { mutableStateOf<Pair<Double, Double>?>(null) }
-    Div(attrs = { classes(listOf(FRAMED) + classes) }) {
+    Div(attrs = { classes([FRAMED] + classes) }) {
         Img(src = src, attrs = {
             classes(FRAMED_IMG)
             alt(alt)

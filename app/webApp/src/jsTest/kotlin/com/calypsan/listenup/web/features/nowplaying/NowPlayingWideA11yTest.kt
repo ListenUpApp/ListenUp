@@ -45,7 +45,7 @@ class NowPlayingWideA11yTest :
         /** The Way of Kings, 68 chapters, at chapter 39 with 8m 31s of it left. */
         val book =
             wayOfKings(
-                narrators = listOf(PlayerContributor("n1", "Michael Kramer", 1), PlayerContributor("n2", "Kate Reading", 1)),
+                narrators = [PlayerContributor("n1", "Michael Kramer", 1), PlayerContributor("n2", "Kate Reading", 1)],
                 chapters = chapterRows(68, CHAPTER_MS),
                 currentChapterIndex = CURRENT,
             )
@@ -65,7 +65,7 @@ class NowPlayingWideA11yTest :
             val frame = page()
             awaitFrame()
             frame.focusableNames(frame.host) shouldBe
-                listOf(
+                [
                     "Back",
                     "More actions for The Way of Kings",
                     "The Stormlight Archive · Book 1",
@@ -73,7 +73,7 @@ class NowPlayingWideA11yTest :
                     "Brandon Sanderson",
                     "Michael Kramer",
                     "Kate Reading",
-                ) + book.chapters.map { PlayerSheetWords.chapterRowLabel(it, it.index == CURRENT, LEFT_MS) }
+                ] + book.chapters.map { PlayerSheetWords.chapterRowLabel(it, it.index == CURRENT, LEFT_MS) }
         }
 
         test("Back to current chapter, when offered, is the last stop, after the rows") {
@@ -113,7 +113,7 @@ class NowPlayingWideA11yTest :
                 .map { it as HTMLElement }
                 .filter { it.tabIndex >= 0 }
                 .map { it.getAttribute("aria-label") } shouldBe
-                listOf(
+                [
                     "Open Now Playing: The Way of Kings, Chapter 39, 8 minutes left in the chapter",
                     "Skip back 10 seconds",
                     "Pause",
@@ -124,10 +124,10 @@ class NowPlayingWideA11yTest :
                     "Chapters",
                     "Keyboard shortcuts",
                     "Close Now Playing",
-                )
+                ]
         }
 
-        listOf(false to LIGHT_COVER_WASHES, true to DARK_COVER_WASHES).forEach { [dark, covers] ->
+        [false to LIGHT_COVER_WASHES, true to DARK_COVER_WASHES].forEach { [dark, covers] ->
             val theme = if (dark) "dark" else "light"
 
             test("$theme: the list's words read at 4.5:1 on its ground over the neutral and every cover wash") {
@@ -136,13 +136,13 @@ class NowPlayingWideA11yTest :
                     val washColour = rgb(frame.css(frame.find(".np-page"), "background-color"))
                     val listGround = over(rgba(frame.css(frame.find(".np-list"), "background-color")), washColour)
                     val row = frame.findAll(".np-row").first { !it.classList.contains("on") }
-                    listOf(".np-row-t", ".np-row-n", ".np-row-d").forEach { part ->
+                    [".np-row-t", ".np-row-n", ".np-row-d"].forEach { part ->
                         val ink = rgb(frame.css(row.querySelector(part)!!, "color"))
                         withClue("$part on the list over ${wash ?: "the neutral"} ($theme)") {
                             contrast(ink, listGround) shouldBeGreaterThanOrEqual AA_TEXT
                         }
                     }
-                    listOf(".np-listhead h2", ".np-listhead .np-listsum").forEach { part ->
+                    [".np-listhead h2", ".np-listhead .np-listsum"].forEach { part ->
                         val ink = rgb(frame.css(frame.find(part), "color"))
                         withClue("$part on ${wash ?: "the neutral"} ($theme)") {
                             contrast(ink, washColour) shouldBeGreaterThanOrEqual AA_TEXT
@@ -186,7 +186,7 @@ class NowPlayingWideA11yTest :
             frame.rect(frame.find(".np-back-current")).height shouldBeGreaterThanOrEqual MIN_TARGET
         }
 
-        listOf(DESKTOP_WIDTH to DESKTOP_HEIGHT, SMALL_DESKTOP_WIDTH to SMALL_DESKTOP_HEIGHT).forEach { [width, height] ->
+        [DESKTOP_WIDTH to DESKTOP_HEIGHT, SMALL_DESKTOP_WIDTH to SMALL_DESKTOP_HEIGHT].forEach { [width, height] ->
             test("at 200% text and ${width}px the list scrolls, the page never scrolls sideways, and the bar stays in its row") {
                 val frame = page(width, height)
                 frame.host.ownerDocument!!
@@ -200,7 +200,7 @@ class NowPlayingWideA11yTest :
                 list.scrollHeight shouldBeGreaterThan list.clientHeight
                 frame.horizontalOverflow() shouldBeLessThanOrEqual 0
                 val row = frame.rect(frame.find(".np-row.on"))
-                listOf(frame.find(".np-row-bar"), frame.find(".np-row-now")).forEach { part ->
+                [frame.find(".np-row-bar"), frame.find(".np-row-now")].forEach { part ->
                     val box = frame.rect(part)
                     withClue(part.className) {
                         box.left shouldBeGreaterThanOrEqual row.left

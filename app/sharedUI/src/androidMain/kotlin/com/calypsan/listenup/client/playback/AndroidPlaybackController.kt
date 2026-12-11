@@ -55,7 +55,7 @@ class AndroidPlaybackController(
     private val packageName: String,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
 ) : PlaybackController {
-    private var cachedQueue: List<PlaybackMediaItem> = emptyList()
+    private var cachedQueue: List<PlaybackMediaItem> = []
 
     override fun acquire() {
         holder.acquire()

@@ -40,46 +40,46 @@ class BookDetailDerivationsTest :
             val all = SectionPresence(hasChapters = true)
             test("not started leads with About, Hardcover straight after Ratings") {
                 sectionOrderFor(ReadingStage.NotStarted, all) shouldBe
-                    listOf(
+                    [
                         BookDetailSection.About,
                         BookDetailSection.Ratings,
                         BookDetailSection.Hardcover,
                         BookDetailSection.Readers,
                         BookDetailSection.Chapters,
                         BookDetailSection.Details,
-                    )
+                    ]
             }
             test("in progress leads with Chapters, then About") {
                 sectionOrderFor(ReadingStage.InProgress, all) shouldBe
-                    listOf(
+                    [
                         BookDetailSection.Chapters,
                         BookDetailSection.About,
                         BookDetailSection.Readers,
                         BookDetailSection.Ratings,
                         BookDetailSection.Hardcover,
                         BookDetailSection.Details,
-                    )
+                    ]
             }
             test("finished leads with Ratings (How was it?)") {
                 sectionOrderFor(ReadingStage.Finished, all) shouldBe
-                    listOf(
+                    [
                         BookDetailSection.Ratings,
                         BookDetailSection.Hardcover,
                         BookDetailSection.Readers,
                         BookDetailSection.Chapters,
                         BookDetailSection.About,
                         BookDetailSection.Details,
-                    )
+                    ]
             }
             test("a book with no chapters skips them, leaving no gap") {
                 sectionOrderFor(ReadingStage.InProgress, SectionPresence(hasChapters = false)) shouldBe
-                    listOf(
+                    [
                         BookDetailSection.About,
                         BookDetailSection.Readers,
                         BookDetailSection.Ratings,
                         BookDetailSection.Hardcover,
                         BookDetailSection.Details,
-                    )
+                    ]
             }
         }
 
@@ -120,10 +120,10 @@ class BookDetailDerivationsTest :
                 currentChapterOf(chapters, 1_800_000L)?.index shouldBe 2
             }
             test("no chapters, no current chapter") {
-                currentChapterOf(emptyList(), 1_000L) shouldBe null
+                currentChapterOf([], 1_000L) shouldBe null
             }
             test("before the first chapter starts there is no current chapter") {
-                val introFirst = listOf(Chapter(id = "a", title = "A", duration = 10_000L, startTime = 30_000L))
+                val introFirst = [Chapter(id = "a", title = "A", duration = 10_000L, startTime = 30_000L)]
                 currentChapterOf(introFirst, positionMs = 10_000L) shouldBe null
                 visiblePlayhead(10_000L, introFirst).chapterIndex shouldBe -1
             }
@@ -135,20 +135,20 @@ class BookDetailDerivationsTest :
             fun ids(window: List<ChapterUiModel>) = window.map { it.id }
 
             test("no current chapter shows the first five") {
-                ids(chapterWindow(rows(20), currentIndex = null)) shouldBe listOf("c0", "c1", "c2", "c3", "c4")
+                ids(chapterWindow(rows(20), currentIndex = null)) shouldBe ["c0", "c1", "c2", "c3", "c4"]
             }
             test("the current chapter sits in the middle, two either side") {
-                ids(chapterWindow(rows(20), currentIndex = 10)) shouldBe listOf("c8", "c9", "c10", "c11", "c12")
+                ids(chapterWindow(rows(20), currentIndex = 10)) shouldBe ["c8", "c9", "c10", "c11", "c12"]
             }
             test("clamped at the start") {
-                ids(chapterWindow(rows(20), currentIndex = 0)) shouldBe listOf("c0", "c1", "c2", "c3", "c4")
-                ids(chapterWindow(rows(20), currentIndex = 1)) shouldBe listOf("c0", "c1", "c2", "c3", "c4")
+                ids(chapterWindow(rows(20), currentIndex = 0)) shouldBe ["c0", "c1", "c2", "c3", "c4"]
+                ids(chapterWindow(rows(20), currentIndex = 1)) shouldBe ["c0", "c1", "c2", "c3", "c4"]
             }
             test("clamped at the end") {
-                ids(chapterWindow(rows(20), currentIndex = 19)) shouldBe listOf("c15", "c16", "c17", "c18", "c19")
+                ids(chapterWindow(rows(20), currentIndex = 19)) shouldBe ["c15", "c16", "c17", "c18", "c19"]
             }
             test("fewer than five chapters shows them all") {
-                ids(chapterWindow(rows(3), currentIndex = 2)) shouldBe listOf("c0", "c1", "c2")
+                ids(chapterWindow(rows(3), currentIndex = 2)) shouldBe ["c0", "c1", "c2"]
             }
         }
     })

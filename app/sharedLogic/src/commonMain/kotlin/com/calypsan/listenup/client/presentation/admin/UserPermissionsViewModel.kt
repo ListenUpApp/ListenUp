@@ -199,7 +199,7 @@ class UserPermissionsViewModel(
             internal val changedPermissions: List<Permission>
                 get() =
                     if (draftRole != UserRole.MEMBER) {
-                        emptyList()
+                        []
                     } else {
                         shown.filter { draftFlags.allows(it) != savedFlags.allows(it) }
                     }

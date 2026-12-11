@@ -14,48 +14,48 @@ class BookDetailFormattingTest :
 
         test("audioFormatSummary derives codec (upper-cased) and approx bitrate") {
             // 1,000,000 bytes over 60,000 ms → 1_000_000*8 / 60 / 1000 ≈ 133 kbps
-            val f = audioFormatSummary(listOf(file("aac", 1_000_000, 60_000)))
+            val f = audioFormatSummary([file("aac", 1_000_000, 60_000)])
             f?.codec shouldBe "AAC"
             f?.approxBitrateKbps shouldBe 133
         }
 
         test("audioFormatSummary returns null when there are no files") {
-            audioFormatSummary(emptyList()) shouldBe null
+            audioFormatSummary([]) shouldBe null
         }
 
         test("audioFormatSummary omits bitrate (codec only) when total duration is zero") {
-            val f = audioFormatSummary(listOf(file("mp3", 1000, 0)))
+            val f = audioFormatSummary([file("mp3", 1000, 0)])
             f?.codec shouldBe "MP3"
             f?.approxBitrateKbps shouldBe null
         }
 
         test("audioFormatSummary picks the most common codec across files") {
-            val f = audioFormatSummary(listOf(file("aac", 100, 1000), file("aac", 100, 1000), file("mp3", 100, 1000)))
+            val f = audioFormatSummary([file("aac", 100, 1000), file("aac", 100, 1000), file("mp3", 100, 1000)])
             f?.codec shouldBe "AAC"
         }
 
         test("audioFormatSummary shows bitrate alone when codec is blank") {
-            val f = audioFormatSummary(listOf(file("", 1_000_000, 60_000)))
+            val f = audioFormatSummary([file("", 1_000_000, 60_000)])
             f?.codec shouldBe ""
             f?.approxBitrateKbps shouldBe 133
         }
 
         test("audioFormatSummary returns null when codec blank and no bitrate") {
-            audioFormatSummary(listOf(file("", 1000, 0))) shouldBe null
+            audioFormatSummary([file("", 1000, 0)]) shouldBe null
         }
 
         test("audioFormatSummary prefers a real codec over blank entries") {
-            val f = audioFormatSummary(listOf(file("", 100, 1000), file("aac", 100, 1000)))
+            val f = audioFormatSummary([file("", 100, 1000), file("aac", 100, 1000)])
             f?.codec shouldBe "AAC"
         }
 
         test("audioFormatDisplay derives rows from the primary file; bitrate falls back to approx") {
             val atmos =
                 audioFormatDisplay(
-                    listOf(
+                    [
                         file("ac4", 1_000_000, 60_000)
                             .copy(spatial = "atmos", bitrate = 320_000, sampleRate = 48_000, channels = 6),
-                    ),
+                    ],
                 )
             atmos.format shouldBe "Dolby Atmos"
             atmos.bitrate shouldBe "320 kbps"
@@ -63,13 +63,13 @@ class BookDetailFormattingTest :
             atmos.channels shouldBe "5.1"
 
             // No exact bitrate → falls back to the size/duration approximation; no rate/channels.
-            val approx = audioFormatDisplay(listOf(file("aac", 1_000_000, 60_000)))
+            val approx = audioFormatDisplay([file("aac", 1_000_000, 60_000)])
             approx.format shouldBe "AAC"
             approx.bitrate shouldBe "~133 kbps"
             approx.sampleRate shouldBe null
             approx.channels shouldBe null
 
-            audioFormatDisplay(emptyList()).format shouldBe null
+            audioFormatDisplay([]).format shouldBe null
         }
 
         test("languageDisplayName maps known codes and falls back to the upper-cased code") {

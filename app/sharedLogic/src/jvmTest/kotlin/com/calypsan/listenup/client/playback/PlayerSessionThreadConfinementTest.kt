@@ -38,7 +38,7 @@ class PlayerSessionThreadConfinementTest :
 
                 withTimeout(5.seconds) { rig.session.state.first { it == PlayerSessionState.NothingLoaded } }
                 threadsThatTouchedTheEngine.shouldNotBeEmpty()
-                threadsThatTouchedTheEngine shouldContainOnly listOf("player")
+                threadsThatTouchedTheEngine shouldContainOnly ["player"]
             } finally {
                 rig.close()
                 playerThread.close()

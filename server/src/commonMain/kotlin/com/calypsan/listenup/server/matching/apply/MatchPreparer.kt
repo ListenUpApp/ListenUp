@@ -200,7 +200,7 @@ internal class MatchPreparer(
         val currentIds = current.map { it.id }.toSet()
         return when (plan) {
             LabelPlan.Unchanged -> {
-                emptyList<String>() to emptyList()
+                emptyList<String>() to []
             }
 
             is LabelPlan.AddRemove -> {

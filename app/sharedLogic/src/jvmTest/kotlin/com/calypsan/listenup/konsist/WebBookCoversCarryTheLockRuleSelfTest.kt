@@ -22,7 +22,7 @@ class WebBookCoversCarryTheLockRuleSelfTest :
                 |)
                 """.trimMargin()
 
-            bareCoverLines(source) shouldBe listOf(1, 2)
+            bareCoverLines(source) shouldBe [1, 2]
         }
 
         test("prose, the declaration and look-alike names are not calls") {
@@ -51,6 +51,6 @@ class WebBookCoversCarryTheLockRuleSelfTest :
                 |Cover(title = t, overlay = { RestrictedMarker(id) })
                 """.trimMargin()
 
-            bareCoverLines(source) shouldBe listOf(1, 2)
+            bareCoverLines(source) shouldBe [1, 2]
         }
     })

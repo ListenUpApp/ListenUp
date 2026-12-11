@@ -59,10 +59,10 @@ class SeriesDetailPageTest :
                 seriesDetailPage(
                     readySeries(
                         seriesAuthors =
-                            listOf(
+                            [
                                 BookContributor(id = "c1", name = "Robert Jordan"),
                                 BookContributor(id = "c2", name = "Brandon Sanderson"),
-                            ),
+                            ],
                     ),
                 )
 
@@ -77,18 +77,18 @@ class SeriesDetailPageTest :
                 seriesDetailPage(
                     readySeries(
                         seriesAuthors =
-                            listOf(
+                            [
                                 BookContributor(id = "c1", name = "Robert Jordan"),
                                 BookContributor(id = "c2", name = "Brandon Sanderson"),
-                            ),
+                            ],
                     ),
                 )
 
             val byline = root.querySelector(".sd-by") as HTMLElement
             val links = byline.querySelectorAll("a").asList().filterIsInstance<HTMLAnchorElement>()
-            links.map { it.textContent } shouldBe listOf("Robert Jordan", "Brandon Sanderson")
+            links.map { it.textContent } shouldBe ["Robert Jordan", "Brandon Sanderson"]
             links.map { it.getAttribute("href") } shouldBe
-                listOf(Routes.Contributor.detail("c1").toUrl(), Routes.Contributor.detail("c2").toUrl())
+                [Routes.Contributor.detail("c1").toUrl(), Routes.Contributor.detail("c2").toUrl()]
             byline.textContent shouldBe "Robert Jordan, Brandon Sanderson"
         }
 
@@ -96,17 +96,17 @@ class SeriesDetailPageTest :
             val opened = mutableListOf<String>()
             val root =
                 seriesDetailPage(
-                    readySeries(seriesAuthors = listOf(BookContributor(id = "c7", name = "Ursula K. Le Guin"))),
+                    readySeries(seriesAuthors = [BookContributor(id = "c7", name = "Ursula K. Le Guin")]),
                     onOpenContributor = { opened += it },
                 )
 
             (root.querySelector(".sd-by a") as HTMLElement).click()
 
-            opened shouldBe listOf("c7")
+            opened shouldBe ["c7"]
         }
 
         test("a series whose books name no author renders no byline at all") {
-            val root = seriesDetailPage(readySeries(seriesAuthors = emptyList()))
+            val root = seriesDetailPage(readySeries(seriesAuthors = []))
 
             root.querySelector(".sd-by") shouldBe null
         }
@@ -129,7 +129,7 @@ class SeriesDetailPageTest :
         }
 
         test("a one-book series reads as '1 book', not '1 books'") {
-            val root = seriesDetailPage(readySeries(books = listOf(seriesBook("b1", "Elantris", 1.0))))
+            val root = seriesDetailPage(readySeries(books = [seriesBook("b1", "Elantris", 1.0)]))
 
             (root.querySelector(".sd-stat") as HTMLElement).textContent.orEmpty() shouldContain "1 book"
         }
@@ -152,10 +152,10 @@ class SeriesDetailPageTest :
                 seriesDetailPage(
                     readySeries(
                         books =
-                            listOf(
+                            [
                                 seriesBook("b2", "Words of Radiance", 2.0),
                                 seriesBook("b1", "The Way of Kings", 1.0),
-                            ),
+                            ],
                     ),
                 )
 
@@ -171,14 +171,14 @@ class SeriesDetailPageTest :
                 seriesDetailPage(
                     readySeries(
                         books =
-                            listOf(
+                            [
                                 seriesBook(
                                     id = "b1",
                                     title = "The Way of Kings",
                                     sequence = 1.0,
-                                    extraSeries = listOf(BookSeries(seriesId = "s-cosmere", seriesName = "The Cosmere", sequence = 7.0)),
+                                    extraSeries = [BookSeries(seriesId = "s-cosmere", seriesName = "The Cosmere", sequence = 7.0)],
                                 ),
-                            ),
+                            ],
                     ),
                 )
 
@@ -191,19 +191,19 @@ class SeriesDetailPageTest :
         // "Book 1.0" bug this guards against everywhere else is unreachable in a browser. The
         // call site still reads `sequenceLabel`, because the JVM and Native ones must.
         test("a whole-numbered position reads '#1', never '#1.0'") {
-            val root = seriesDetailPage(readySeries(books = listOf(seriesBook("b1", "The Way of Kings", 1.0))))
+            val root = seriesDetailPage(readySeries(books = [seriesBook("b1", "The Way of Kings", 1.0)]))
 
             (root.querySelector(".sd-seq") as HTMLElement).textContent shouldBe "#1"
         }
 
         test("an interquel keeps its fractional position") {
-            val root = seriesDetailPage(readySeries(books = listOf(seriesBook("b1", "Edgedancer", 2.5))))
+            val root = seriesDetailPage(readySeries(books = [seriesBook("b1", "Edgedancer", 2.5)]))
 
             (root.querySelector(".sd-seq") as HTMLElement).textContent shouldBe "#2.5"
         }
 
         test("an unnumbered book draws no position rather than a placeholder") {
-            val root = seriesDetailPage(readySeries(books = listOf(seriesBook("b1", "Arcanum Unbounded", null))))
+            val root = seriesDetailPage(readySeries(books = [seriesBook("b1", "Arcanum Unbounded", null)]))
 
             root.querySelector(".sd-seq") shouldBe null
         }
@@ -232,7 +232,7 @@ class SeriesDetailPageTest :
 
             (root.querySelectorAll(".sd-book").item(1) as HTMLElement).click()
 
-            opened shouldBe listOf("b2")
+            opened shouldBe ["b2"]
         }
 
         // Two different things — picking up where you left off, and starting something new. The
@@ -286,7 +286,7 @@ class SeriesDetailPageTest :
 
             (root.querySelector(".sd-actions button") as HTMLElement).click()
 
-            played shouldBe listOf("b2")
+            played shouldBe ["b2"]
         }
 
         test("a series with no description renders no About panel") {

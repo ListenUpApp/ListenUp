@@ -86,7 +86,7 @@ class ImportServiceTest :
 
                     val list = service.listImports()
                     list.shouldBeInstanceOf<AppResult.Success<*>>()
-                    (list as AppResult.Success).data.map { it.id } shouldBe listOf(importId)
+                    (list as AppResult.Success).data.map { it.id } shouldBe [importId]
 
                     service.deleteImport(importId).shouldBeInstanceOf<AppResult.Success<*>>()
                     store.getImport(importId) shouldBe null

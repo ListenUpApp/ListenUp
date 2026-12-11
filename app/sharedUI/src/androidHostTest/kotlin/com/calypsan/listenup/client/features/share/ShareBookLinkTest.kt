@@ -23,7 +23,7 @@ class ShareBookLinkTest {
             )
 
             shared shouldBe
-                listOf("Check out The Way of Kings on ListenUp!\nhttps://listenup.example/b/1" to "https://listenup.example/b/1")
+                ["Check out The Way of Kings on ListenUp!\nhttps://listenup.example/b/1" to "https://listenup.example/b/1"]
             explained shouldBe 0
         }
 

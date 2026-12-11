@@ -10,12 +10,12 @@ import com.calypsan.listenup.domain.embeddedmeta.AudioTags
 internal class AudioTagsBuilder {
     var title: String? = null
     var subtitle: String? = null
-    val authors: MutableList<String> = mutableListOf()
-    val narrators: MutableList<String> = mutableListOf()
+    val authors: MutableList<String> = []
+    val narrators: MutableList<String> = []
     var seriesName: String? = null
     var seriesPart: String? = null
     var grouping: String? = null
-    val genres: MutableList<String> = mutableListOf()
+    val genres: MutableList<String> = []
     var description: String? = null
     var publisher: String? = null
     var publishedYear: Int? = null
@@ -60,10 +60,10 @@ internal fun emptyAudioTags(): AudioTags =
     AudioTags(
         title = null,
         subtitle = null,
-        authors = emptyList(),
-        narrators = emptyList(),
-        series = emptyList(),
-        genres = emptyList(),
+        authors = [],
+        narrators = [],
+        series = [],
+        genres = [],
         description = null,
         publisher = null,
         publishedYear = null,

@@ -71,7 +71,7 @@ internal class FakePlaybackManager(
     override val volumeBoostDb = MutableStateFlow(0f)
     override val playbackState = MutableStateFlow<PlaybackState>(PlaybackState.Idle)
     override val playbackError = MutableStateFlow<AppError?>(null)
-    override val chapters = MutableStateFlow<List<Chapter>>(emptyList())
+    override val chapters = MutableStateFlow<List<Chapter>>([])
     override val currentChapter = MutableStateFlow<ChapterInfo?>(null)
     override val effectiveGainDb = MutableStateFlow(0f)
     override var onChapterChanged: ((ChapterInfo) -> Unit)? = null
@@ -139,7 +139,7 @@ internal class FakePlaybackManager(
                 bookId = bookId,
                 totalDurationMs = segment.durationMs,
                 files =
-                    listOf(
+                    [
                         PlaybackTimeline.FileSegment(
                             audioFileId = "af-1",
                             filename = "one.wav",
@@ -152,7 +152,7 @@ internal class FakePlaybackManager(
                             localPath = null,
                             mediaItemIndex = 0,
                         ),
-                    ),
+                    ],
             )
         currentTimeline.value = timeline
         totalDurationMs.value = segment.durationMs
@@ -188,7 +188,7 @@ internal class FakePlaybackManager(
         resumePositionMs: Long,
         resumeSpeed: Float,
     ) {
-        player.load(listOf(segment))
+        player.load([segment])
         player.setSpeed(resumeSpeed)
         if (resumePositionMs > 0) player.seekTo(resumePositionMs)
         scope.launch {

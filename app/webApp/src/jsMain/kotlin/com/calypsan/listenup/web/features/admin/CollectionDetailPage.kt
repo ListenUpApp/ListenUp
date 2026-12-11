@@ -77,7 +77,7 @@ fun CollectionDetailPage(
     val guard = rememberUnsavedWorkGuard(dirty = renameDraft)
     guard.Dialog()
     Div(attrs = { classes("cdet") }) {
-        Breadcrumb(trail = listOf("Collections", name), onNavigate = { guard.leave(onOpenCollections) })
+        Breadcrumb(trail = ["Collections", name], onNavigate = { guard.leave(onOpenCollections) })
 
         PageHeader(
             title = name,

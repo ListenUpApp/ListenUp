@@ -31,7 +31,7 @@ private fun rowAt(
 
 /** Play "b1" from 1 h (this device's own save), then pause it, leaving the engine holding the book at 1 h. */
 private fun TestScope.pausedAtOneHour(rig: PlayerSessionRig) {
-    rig.withBook("b1", chapters = emptyList(), durationMs = BOOK_MS)
+    rig.withBook("b1", chapters = [], durationMs = BOOK_MS)
     rig.engine.preparedPositionMs = HOUR
     rig.positions.setPosition(rowAt(HOUR, OWN_STAMP))
     runCurrent()
@@ -52,7 +52,7 @@ class PlayerSessionRemotePositionTest :
                     runCurrent()
                     rig.session.playBook(BookId("b1"), startAtMs = null)
                     rig.engine.loads.size shouldBe 1
-                    rig.engine.calls.takeLast(3) shouldContainExactly listOf("seekTo:${3 * HOUR}", "clearError", "play")
+                    rig.engine.calls.takeLast(3) shouldContainExactly ["seekTo:${3 * HOUR}", "clearError", "play"]
                 } finally {
                     rig.close()
                 }
@@ -67,8 +67,8 @@ class PlayerSessionRemotePositionTest :
                     rig.positions.setPosition(rowAt(3 * HOUR, OWN_STAMP))
                     runCurrent()
                     rig.session.playBook(BookId("b1"), startAtMs = null)
-                    rig.engine.calls.takeLast(2) shouldContainExactly listOf("clearError", "play")
-                    rig.engine.calls.filter { it.startsWith("seekTo") } shouldBe emptyList()
+                    rig.engine.calls.takeLast(2) shouldContainExactly ["clearError", "play"]
+                    rig.engine.calls.filter { it.startsWith("seekTo") } shouldBe []
                 } finally {
                     rig.close()
                 }
@@ -83,8 +83,8 @@ class PlayerSessionRemotePositionTest :
                     rig.positions.setPosition(rowAt(HOUR + 4_000, LATER_STAMP))
                     runCurrent()
                     rig.session.playBook(BookId("b1"), startAtMs = null)
-                    rig.engine.calls.takeLast(2) shouldContainExactly listOf("clearError", "play")
-                    rig.engine.calls.filter { it.startsWith("seekTo") } shouldBe emptyList()
+                    rig.engine.calls.takeLast(2) shouldContainExactly ["clearError", "play"]
+                    rig.engine.calls.filter { it.startsWith("seekTo") } shouldBe []
                 } finally {
                     rig.close()
                 }
@@ -101,7 +101,7 @@ class PlayerSessionRemotePositionTest :
                     rig.loaded.phase shouldBe PlayerPhase.Paused
                     rig.session.playPause()
                     rig.engine.loads.size shouldBe 1
-                    rig.engine.calls.takeLast(3) shouldContainExactly listOf("seekTo:${3 * HOUR}", "clearError", "play")
+                    rig.engine.calls.takeLast(3) shouldContainExactly ["seekTo:${3 * HOUR}", "clearError", "play"]
                 } finally {
                     rig.close()
                 }
@@ -119,7 +119,7 @@ class PlayerSessionRemotePositionTest :
                     runCurrent()
                     rig.engine.calls shouldNotContain "seekTo:$HOUR"
                     rig.engine.loads.map { it.second } shouldContainExactly
-                        listOf(PlaybackStart.Resume, PlaybackStart.Resume)
+                        [PlaybackStart.Resume, PlaybackStart.Resume]
                 } finally {
                     rig.close()
                 }

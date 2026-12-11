@@ -20,7 +20,7 @@ data class Server(
      * several). [localUrl] is the first of these; the connect path tries each so an unreachable
      * primary falls back to a reachable LAN address. Empty when the server has no local URL.
      */
-    val localUrls: List<String> = emptyList(),
+    val localUrls: List<String> = [],
 ) {
     /**
      * Get the best URL to use for connecting to this server.

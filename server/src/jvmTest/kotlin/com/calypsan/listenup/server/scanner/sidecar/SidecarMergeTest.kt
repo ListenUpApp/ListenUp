@@ -42,9 +42,9 @@ class SidecarMergeTest :
 
         val metadataReader = AbsMetadataReader(contractJson)
         val embeddedParserEmpty =
-            EmbeddedMetadataParser(detector = AudioFormatDetector(), parsers = emptyList())
+            EmbeddedMetadataParser(detector = AudioFormatDetector(), parsers = [])
         val embeddedParserReal =
-            EmbeddedMetadataParser(detector = AudioFormatDetector(), parsers = listOf(Mp3Parser()))
+            EmbeddedMetadataParser(detector = AudioFormatDetector(), parsers = [Mp3Parser()])
 
         test("sidecar description is used when no metadata.json and no embedded description") {
             audioLibrary {}.use { fixture ->
@@ -55,16 +55,16 @@ class SidecarMergeTest :
                             IoPath(fixture.root.toString()),
                             metadataReader,
                             embeddedParserEmpty,
-                            sidecarParsers = listOf(FakeNfoParser(SidecarMetadata(description = "from-sidecar"))),
+                            sidecarParsers = [FakeNfoParser(SidecarMetadata(description = "from-sidecar"))],
                         )
                     val candidate =
                         candidateOf(
                             rel,
                             files =
-                                listOf(
+                                [
                                     fileEntry("$rel/01.mp3", FileType.AUDIO),
                                     fileEntry("$rel/book.nfo", FileType.METADATA),
-                                ),
+                                ],
                         )
 
                     val book =
@@ -90,17 +90,17 @@ class SidecarMergeTest :
                             IoPath(fixture.root.toString()),
                             metadataReader,
                             embeddedParserEmpty,
-                            sidecarParsers = listOf(FakeNfoParser(SidecarMetadata(description = "from-sidecar"))),
+                            sidecarParsers = [FakeNfoParser(SidecarMetadata(description = "from-sidecar"))],
                         )
                     val candidate =
                         candidateOf(
                             rel,
                             files =
-                                listOf(
+                                [
                                     fileEntry("$rel/01.mp3", FileType.AUDIO),
                                     fileEntry("$rel/metadata.json", FileType.METADATA),
                                     fileEntry("$rel/book.nfo", FileType.METADATA),
-                                ),
+                                ],
                         )
 
                     val book =
@@ -133,16 +133,16 @@ class SidecarMergeTest :
                             IoPath(fixture.root.toString()),
                             metadataReader,
                             embeddedParserReal,
-                            sidecarParsers = listOf(FakeNfoParser(SidecarMetadata(description = "from-sidecar"))),
+                            sidecarParsers = [FakeNfoParser(SidecarMetadata(description = "from-sidecar"))],
                         )
                     val candidate =
                         candidateOf(
                             rel,
                             files =
-                                listOf(
+                                [
                                     fileEntry("$rel/01.mp3", FileType.AUDIO, size = Files.size(audioPath)),
                                     fileEntry("$rel/book.nfo", FileType.METADATA),
-                                ),
+                                ],
                         )
 
                     val book =
@@ -168,16 +168,16 @@ class SidecarMergeTest :
                             IoPath(fixture.root.toString()),
                             metadataReader,
                             embeddedParserEmpty,
-                            sidecarParsers = listOf(FakeNfoParser(SidecarMetadata(publishYear = 2018))),
+                            sidecarParsers = [FakeNfoParser(SidecarMetadata(publishYear = 2018))],
                         )
                     val candidate =
                         candidateOf(
                             rel,
                             files =
-                                listOf(
+                                [
                                     fileEntry("$rel/01.mp3", FileType.AUDIO),
                                     fileEntry("$rel/book.nfo", FileType.METADATA),
-                                ),
+                                ],
                         )
 
                     val book =
@@ -210,16 +210,16 @@ class SidecarMergeTest :
                             IoPath(fixture.root.toString()),
                             metadataReader,
                             embeddedParserReal,
-                            sidecarParsers = listOf(FakeNfoParser(SidecarMetadata(publishYear = 2018))),
+                            sidecarParsers = [FakeNfoParser(SidecarMetadata(publishYear = 2018))],
                         )
                     val candidate =
                         candidateOf(
                             rel,
                             files =
-                                listOf(
+                                [
                                     fileEntry("$rel/01.mp3", FileType.AUDIO, size = Files.size(audioPath)),
                                     fileEntry("$rel/book.nfo", FileType.METADATA),
-                                ),
+                                ],
                         )
 
                     val book =
@@ -241,27 +241,27 @@ class SidecarMergeTest :
                     val sidecar =
                         SidecarMetadata(
                             contributors =
-                                listOf(
+                                [
                                     SidecarContributor("Brandon Sanderson", "author"),
                                     SidecarContributor("Michael Kramer", "narrator"),
                                     SidecarContributor("Kate Reading", "narrator"),
-                                ),
+                                ],
                         )
                     val analyzer =
                         Analyzer(
                             IoPath(fixture.root.toString()),
                             metadataReader,
                             embeddedParserEmpty,
-                            sidecarParsers = listOf(FakeNfoParser(sidecar)),
+                            sidecarParsers = [FakeNfoParser(sidecar)],
                         )
                     val candidate =
                         candidateOf(
                             rel,
                             files =
-                                listOf(
+                                [
                                     fileEntry("$rel/01.mp3", FileType.AUDIO),
                                     fileEntry("$rel/book.nfo", FileType.METADATA),
-                                ),
+                                ],
                         )
 
                     val book =
@@ -272,8 +272,8 @@ class SidecarMergeTest :
                             .getOrThrow()
 
                     // Sidecar authors win over the "FolderAuthor" folder tier.
-                    book.authors shouldContainExactly listOf("Brandon Sanderson")
-                    book.narrators shouldContainExactly listOf("Michael Kramer", "Kate Reading")
+                    book.authors shouldContainExactly ["Brandon Sanderson"]
+                    book.narrators shouldContainExactly ["Michael Kramer", "Kate Reading"]
                 }
             }
         }
@@ -287,11 +287,11 @@ class SidecarMergeTest :
                             IoPath(fixture.root.toString()),
                             metadataReader,
                             embeddedParserEmpty,
-                            sidecarParsers = listOf(FakeNfoParser(SidecarMetadata(description = "from-sidecar"))),
+                            sidecarParsers = [FakeNfoParser(SidecarMetadata(description = "from-sidecar"))],
                         )
                     // No .nfo file — nothing matches the fake parser.
                     val candidate =
-                        candidateOf(rel, files = listOf(fileEntry("$rel/01.mp3", FileType.AUDIO)))
+                        candidateOf(rel, files = [fileEntry("$rel/01.mp3", FileType.AUDIO)])
 
                     val book =
                         analyzer
@@ -315,16 +315,16 @@ class SidecarMergeTest :
                             IoPath(fixture.root.toString()),
                             metadataReader,
                             embeddedParserEmpty,
-                            sidecarParsers = listOf(ThrowingNfoParser()),
+                            sidecarParsers = [ThrowingNfoParser()],
                         )
                     val candidate =
                         candidateOf(
                             rel,
                             files =
-                                listOf(
+                                [
                                     fileEntry("$rel/01.mp3", FileType.AUDIO),
                                     fileEntry("$rel/book.nfo", FileType.METADATA),
-                                ),
+                                ],
                         )
 
                     val book =
@@ -347,16 +347,16 @@ class SidecarMergeTest :
 private class FakeNfoParser(
     private val result: SidecarMetadata,
 ) : SidecarParser {
-    override val supportedFilenames: Set<String> = emptySet()
-    override val supportedExtensions: Set<String> = setOf("nfo")
+    override val supportedFilenames: Set<String> = []
+    override val supportedExtensions: Set<String> = ["nfo"]
 
     override suspend fun parse(file: IoPath): SidecarMetadata = result
 }
 
 /** Always throws — verifies the Analyzer defends against parser defects. */
 private class ThrowingNfoParser : SidecarParser {
-    override val supportedFilenames: Set<String> = emptySet()
-    override val supportedExtensions: Set<String> = setOf("nfo")
+    override val supportedFilenames: Set<String> = []
+    override val supportedExtensions: Set<String> = ["nfo"]
 
     override suspend fun parse(file: IoPath): SidecarMetadata = error("parser defect")
 }

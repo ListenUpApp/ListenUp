@@ -45,6 +45,6 @@ class NoConcaveShapeShadowsRule :
                                 .findAll(text)
                                 .any { usedAsShadowArg(it.groupValues[1]).containsMatchIn(text) }
                     }.map { it.path }
-            offenders shouldBe emptyList()
+            offenders shouldBe []
         }
     })

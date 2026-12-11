@@ -153,7 +153,7 @@ class HomeViewModel internal constructor(
 
     private val shelvesFlow: Flow<List<Shelf>> =
         userFlow.flatMapLatest { user ->
-            val userId = user?.run { id.value } ?: return@flatMapLatest flowOf(emptyList())
+            val userId = user?.run { id.value } ?: return@flatMapLatest flowOf([])
             shelfRepository.observeMyShelves(userId)
         }
 
@@ -170,7 +170,7 @@ class HomeViewModel internal constructor(
             .fallbackTo { e ->
                 logger.error(e) { "Error observing continue listening" }
                 continueListeningFailed = true
-                ContinueListeningRead(emptyList(), ErrorMapper.map(e))
+                ContinueListeningRead([], ErrorMapper.map(e))
             }
 
     /** The library's first population and this device's first catch-up, folded (`combine` is typed to five flows). */
@@ -283,7 +283,7 @@ class HomeViewModel internal constructor(
                         // A failed read leaves Continue Listening empty, which the slot rules would read as a new
                         // listener or nothing in progress. The slot is the failure instead.
                         slot = if (read.error == null) slotState.slot else HomeSlot.Absent,
-                        everythingInProgress = if (read.error == null) slotState.everythingInProgress else emptyList(),
+                        everythingInProgress = if (read.error == null) slotState.everythingInProgress else [],
                         connectivity = shell.connectivity,
                         continueListeningError = read.error,
                     )

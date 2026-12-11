@@ -69,7 +69,7 @@ class BookExternalRatingRepositoryTest :
                     second.average shouldBe 4.6
                     second.count shouldBe 150
 
-                    repo.findForBook("book1") shouldBe listOf(second)
+                    repo.findForBook("book1") shouldBe [second]
                 }
             }
         }
@@ -178,7 +178,7 @@ class BookExternalRatingRepositoryTest :
                         )
                     }
 
-                    repo.sweepCandidates(limit = 10) shouldBe listOf("never-fetched", "no-asin", "old-fetch", "new-fetch")
+                    repo.sweepCandidates(limit = 10) shouldBe ["never-fetched", "no-asin", "old-fetch", "new-fetch"]
                 }
             }
         }
@@ -196,7 +196,7 @@ class BookExternalRatingRepositoryTest :
                     // confident miss) but WAS tried, more recently than "old-fetch" was last fetched.
                     repo.recordAttempt("attempted-only", ExternalRatingSource.AUDIBLE, at = 5_000L)
 
-                    repo.sweepCandidates(limit = 10) shouldBe listOf("old-fetch", "attempted-only")
+                    repo.sweepCandidates(limit = 10) shouldBe ["old-fetch", "attempted-only"]
                 }
             }
         }
@@ -216,7 +216,7 @@ class BookExternalRatingRepositoryTest :
                     // would still sort first.
                     repo.recordAttempt("book1", ExternalRatingSource.AUDIBLE, at = 2_000L)
 
-                    repo.sweepCandidates(limit = 10) shouldBe listOf("book2", "book1")
+                    repo.sweepCandidates(limit = 10) shouldBe ["book2", "book1"]
                 }
             }
         }
@@ -274,7 +274,7 @@ class BookExternalRatingRepositoryTest :
                     repo.recordAttempt("book1", ExternalRatingSource.HARDCOVER, at = 3_000L)
                     repo.recordAttempt("book2", ExternalRatingSource.AUDIBLE, at = 2_000L)
 
-                    repo.sweepCandidates(limit = 10) shouldBe listOf("book2", "book1")
+                    repo.sweepCandidates(limit = 10) shouldBe ["book2", "book1"]
                 }
             }
         }
@@ -304,13 +304,13 @@ class BookExternalRatingRepositoryTest :
                     val audibleAndHardcover = setOf(ExternalRatingSource.AUDIBLE, ExternalRatingSource.HARDCOVER)
 
                     repo.booksMissingAttempt(audibleAndHardcover, after = "", limit = 10) shouldBe
-                        listOf("audible-only", "no-asin")
+                        ["audible-only", "no-asin"]
                     repo.booksMissingAttempt(setOf(ExternalRatingSource.AUDIBLE), after = "", limit = 10) shouldBe
-                        listOf("no-asin")
+                        ["no-asin"]
                     repo.booksMissingAttempt(audibleAndHardcover, after = "audible-only", limit = 10) shouldBe
-                        listOf("no-asin")
-                    repo.booksMissingAttempt(audibleAndHardcover, after = "", limit = 1) shouldBe listOf("audible-only")
-                    repo.booksMissingAttempt(emptySet(), after = "", limit = 10) shouldBe emptyList()
+                        ["no-asin"]
+                    repo.booksMissingAttempt(audibleAndHardcover, after = "", limit = 1) shouldBe ["audible-only"]
+                    repo.booksMissingAttempt(emptySet(), after = "", limit = 10) shouldBe []
                     repo.attemptedSources("both") shouldBe audibleAndHardcover
                 }
             }

@@ -44,4 +44,4 @@ internal fun TestWideNowPlaying(
 
 /** The fixture book with no chapters: one whole-book chapter and an empty list (§3.2). */
 internal fun wholeBookState(): PlayerUiState.Loaded =
-    loadedPlayerState(coverPath = NO_COVER, isWholeBook = true).copy(chapters = emptyList())
+    loadedPlayerState(coverPath = NO_COVER, isWholeBook = true).copy(chapters = [])

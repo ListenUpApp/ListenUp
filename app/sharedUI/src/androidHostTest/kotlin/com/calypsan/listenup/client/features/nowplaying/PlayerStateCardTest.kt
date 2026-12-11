@@ -66,7 +66,7 @@ class PlayerStateCardTest {
         composeRule.onNodeWithText("Your place is saved.").assertExists()
         composeRule.onNodeWithText("Retry").performClick()
         composeRule.onNodeWithText("Dismiss").performClick()
-        actions shouldBe listOf(PlayerCardAction.Retry, PlayerCardAction.Dismiss)
+        actions shouldBe [PlayerCardAction.Retry, PlayerCardAction.Dismiss]
     }
 
     @Test
@@ -81,7 +81,7 @@ class PlayerStateCardTest {
         composeRule.onNodeWithText("No longer in your library.").assertExists()
         composeRule.onNodeWithText("Your place is saved.").assertDoesNotExist()
         composeRule.onNodeWithText("Close book").performClick()
-        actions shouldBe listOf(PlayerCardAction.CloseBook)
+        actions shouldBe [PlayerCardAction.CloseBook]
     }
 
     @Test
@@ -100,7 +100,7 @@ class PlayerStateCardTest {
         composeRule.onNodeWithText("Words of Radiance").assertExists()
         composeRule.onNodeWithText("Play next book").performClick()
         composeRule.onNodeWithText("Listen again").performClick()
-        actions shouldBe listOf(PlayerCardAction.PlayNextBook, PlayerCardAction.ListenAgain)
+        actions shouldBe [PlayerCardAction.PlayNextBook, PlayerCardAction.ListenAgain]
     }
 
     @Test
@@ -133,6 +133,6 @@ class PlayerStateCardTest {
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
         composeRule.onNodeWithText("Your sleep timer is ending. Playback pauses in a moment.").assertExists()
         composeRule.onNodeWithText("Keep listening").performClick()
-        actions shouldBe listOf(PlayerCardAction.KeepListening)
+        actions shouldBe [PlayerCardAction.KeepListening]
     }
 }

@@ -65,10 +65,10 @@ class BrowseFacetViewModelTest :
             val moodRepository: MoodRepository = mock()
             val bookRepository: BookRepository = mock()
             every { tagRepository.observeById(any()) } returns MutableStateFlow(null)
-            every { tagRepository.observeBookIdsForTag(any()) } returns MutableStateFlow(emptyList())
+            every { tagRepository.observeBookIdsForTag(any()) } returns MutableStateFlow([])
             every { moodRepository.observeById(any()) } returns MutableStateFlow(null)
-            every { moodRepository.observeBookIdsForMood(any()) } returns MutableStateFlow(emptyList())
-            every { bookRepository.observeBookListItems(any()) } returns MutableStateFlow(emptyList())
+            every { moodRepository.observeBookIdsForMood(any()) } returns MutableStateFlow([])
+            every { bookRepository.observeBookListItems(any()) } returns MutableStateFlow([])
             everySuspend { tagRepository.getTagStats(any()) } returns AppResult.Success(FacetStats.EMPTY)
             everySuspend { moodRepository.getMoodStats(any()) } returns AppResult.Success(FacetStats.EMPTY)
             val vm =
@@ -93,13 +93,13 @@ class BrowseFacetViewModelTest :
                 val fixture = createFixture()
                 val tag = Tag(id = "tag-1", name = "Staff Pick", slug = "staff-pick")
                 val books =
-                    listOf(
+                    [
                         TestData.bookListItem(id = "book-2", title = "Zelda", duration = 3_600_000L),
                         TestData.bookListItem(id = "book-1", title = "Alpha", duration = 1_800_000L),
-                    )
+                    ]
                 every { fixture.tagRepository.observeById("tag-1") } returns MutableStateFlow(tag)
                 every { fixture.tagRepository.observeBookIdsForTag("tag-1") } returns
-                    MutableStateFlow(listOf("book-1", "book-2"))
+                    MutableStateFlow(["book-1", "book-2"])
                 every { fixture.bookRepository.observeBookListItems(any()) } returns MutableStateFlow(books)
                 everySuspend { fixture.tagRepository.getTagStats(TagId("tag-1")) } returns
                     AppResult.Success(FacetStats(bookCount = 2, totalDurationMs = 5_400_000L))
@@ -113,7 +113,7 @@ class BrowseFacetViewModelTest :
                         .shouldBeInstanceOf<BrowseFacetUiState.Ready>()
                 ready.kind shouldBe FacetKind.Tag
                 ready.facetName shouldBe "Staff Pick"
-                ready.books.map { it.title } shouldBe listOf("Alpha", "Zelda")
+                ready.books.map { it.title } shouldBe ["Alpha", "Zelda"]
                 ready.bookCount shouldBe 2
                 ready.totalDurationMs shouldBe 5_400_000L
             }
@@ -126,10 +126,10 @@ class BrowseFacetViewModelTest :
                 // Only one book is hydrated locally (e.g. the local list is capped/partial), but the
                 // server aggregate knows about the full live set — the page must report the server's
                 // numbers, not the sum of what happens to be in the local list.
-                val books = listOf(TestData.bookListItem(id = "book-1", title = "Alpha", duration = 1_800_000L))
+                val books = [TestData.bookListItem(id = "book-1", title = "Alpha", duration = 1_800_000L)]
                 every { fixture.tagRepository.observeById("tag-1") } returns MutableStateFlow(tag)
                 every { fixture.tagRepository.observeBookIdsForTag("tag-1") } returns
-                    MutableStateFlow(listOf("book-1"))
+                    MutableStateFlow(["book-1"])
                 every { fixture.bookRepository.observeBookListItems(any()) } returns MutableStateFlow(books)
                 everySuspend { fixture.tagRepository.getTagStats(TagId("tag-1")) } returns
                     AppResult.Success(FacetStats(bookCount = 42, totalDurationMs = 999_000_000L))
@@ -151,13 +151,13 @@ class BrowseFacetViewModelTest :
                 val fixture = createFixture()
                 val tag = Tag(id = "tag-1", name = "Staff Pick", slug = "staff-pick")
                 val books =
-                    listOf(
+                    [
                         TestData.bookListItem(id = "book-2", title = "Zelda", duration = 3_600_000L),
                         TestData.bookListItem(id = "book-1", title = "Alpha", duration = 1_800_000L),
-                    )
+                    ]
                 every { fixture.tagRepository.observeById("tag-1") } returns MutableStateFlow(tag)
                 every { fixture.tagRepository.observeBookIdsForTag("tag-1") } returns
-                    MutableStateFlow(listOf("book-1", "book-2"))
+                    MutableStateFlow(["book-1", "book-2"])
                 every { fixture.bookRepository.observeBookListItems(any()) } returns MutableStateFlow(books)
                 everySuspend { fixture.tagRepository.getTagStats(TagId("tag-1")) } returns
                     AppResult.Failure(TransportError.NetworkUnavailable(debugInfo = "test"))
@@ -169,7 +169,7 @@ class BrowseFacetViewModelTest :
                 val ready =
                     fixture.viewModel.state.value
                         .shouldBeInstanceOf<BrowseFacetUiState.Ready>()
-                ready.books.map { it.title } shouldBe listOf("Alpha", "Zelda")
+                ready.books.map { it.title } shouldBe ["Alpha", "Zelda"]
                 ready.bookCount shouldBe 2
                 ready.totalDurationMs shouldBe 5_400_000L
             }
@@ -179,10 +179,10 @@ class BrowseFacetViewModelTest :
             runTest {
                 val fixture = createFixture()
                 val mood = Mood(id = "mood-1", name = "Atmospheric", slug = "atmospheric")
-                val books = listOf(TestData.bookListItem(id = "book-1", title = "Piranesi"))
+                val books = [TestData.bookListItem(id = "book-1", title = "Piranesi")]
                 every { fixture.moodRepository.observeById("mood-1") } returns MutableStateFlow(mood)
                 every { fixture.moodRepository.observeBookIdsForMood("mood-1") } returns
-                    MutableStateFlow(listOf("book-1"))
+                    MutableStateFlow(["book-1"])
                 every { fixture.bookRepository.observeBookListItems(any()) } returns MutableStateFlow(books)
 
                 backgroundScope.launch { fixture.viewModel.state.collect { } }
@@ -194,7 +194,7 @@ class BrowseFacetViewModelTest :
                         .shouldBeInstanceOf<BrowseFacetUiState.Ready>()
                 ready.kind shouldBe FacetKind.Mood
                 ready.facetName shouldBe "Atmospheric"
-                ready.books.map { it.title } shouldBe listOf("Piranesi")
+                ready.books.map { it.title } shouldBe ["Piranesi"]
             }
         }
 

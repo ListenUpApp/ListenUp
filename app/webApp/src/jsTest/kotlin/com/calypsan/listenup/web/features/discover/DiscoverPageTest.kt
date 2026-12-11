@@ -188,7 +188,7 @@ class DiscoverPageTest :
                         leaderboard = LeaderboardUiState.Error(UnexpectedClientError()),
                         currentlyListening =
                             CurrentlyListeningUiState.Ready(
-                                listOf(listener(isLive = true)),
+                                [listener(isLive = true)],
                                 observedAtMs = null,
                                 isStale = false,
                             ),
@@ -316,7 +316,7 @@ class DiscoverPageTest :
                     page(
                         currentlyListening =
                             CurrentlyListeningUiState.Ready(
-                                listOf(listener(isLive = true)),
+                                [listener(isLive = true)],
                                 observedAtMs = null,
                                 isStale = false,
                             ),
@@ -333,7 +333,7 @@ class DiscoverPageTest :
                     page(
                         currentlyListening =
                             CurrentlyListeningUiState.Ready(
-                                listOf(listener(isLive = false, lastActiveAt = NOW_MS - TWO_DAYS_MS)),
+                                [listener(isLive = false, lastActiveAt = NOW_MS - TWO_DAYS_MS)],
                                 observedAtMs = null,
                                 isStale = false,
                             ),
@@ -350,7 +350,7 @@ class DiscoverPageTest :
                     page(
                         leaderboard =
                             LeaderboardUiState.Data(
-                                snapshot = LeaderboardSnapshot(listOf(entry("Ada")), emptyList(), emptyList()),
+                                snapshot = LeaderboardSnapshot([entry("Ada")], [], []),
                             ),
                         leaderboardSelection = LeaderboardSelection(LeaderboardPeriod.Month, LeaderboardCategory.Time),
                     )
@@ -370,7 +370,7 @@ class DiscoverPageTest :
                     page(
                         leaderboard =
                             LeaderboardUiState.Data(
-                                snapshot = LeaderboardSnapshot(listOf(entry("Ada")), emptyList(), emptyList()),
+                                snapshot = LeaderboardSnapshot([entry("Ada")], [], []),
                             ),
                         leaderboardSelection = LeaderboardSelection(LeaderboardPeriod.Week, LeaderboardCategory.Time),
                     )
@@ -378,7 +378,7 @@ class DiscoverPageTest :
 
             val chips = host.querySelectorAll("[role=radio]")
             val periods = (0 until 4).map { chips.item(it) as HTMLElement }
-            periods.map { it.textContent } shouldBe listOf("Week", "Month", "Year", "All time")
+            periods.map { it.textContent } shouldBe ["Week", "Month", "Year", "All time"]
         }
 
         test("pressing a period and a category reports each once, and not the other") {
@@ -389,7 +389,7 @@ class DiscoverPageTest :
                     page(
                         leaderboard =
                             LeaderboardUiState.Data(
-                                snapshot = LeaderboardSnapshot(listOf(entry("Ada")), emptyList(), emptyList()),
+                                snapshot = LeaderboardSnapshot([entry("Ada")], [], []),
                             ),
                         leaderboardSelection = LeaderboardSelection(LeaderboardPeriod.Week, LeaderboardCategory.Time),
                         onSelectPeriod = { period = it },
@@ -417,9 +417,9 @@ class DiscoverPageTest :
                             LeaderboardUiState.Data(
                                 snapshot =
                                     LeaderboardSnapshot(
-                                        time = listOf(entry("WrongList", totalSeconds = 9_000)),
-                                        books = listOf(entry("AlsoWrong", booksFinished = 5)),
-                                        streak = listOf(entry("Ada", currentStreakDays = 3, longestStreakDays = 90)),
+                                        time = [entry("WrongList", totalSeconds = 9_000)],
+                                        books = [entry("AlsoWrong", booksFinished = 5)],
+                                        streak = [entry("Ada", currentStreakDays = 3, longestStreakDays = 90)],
                                     ),
                             ),
                         leaderboardSelection = LeaderboardSelection(LeaderboardPeriod.Week, LeaderboardCategory.Streak),
@@ -438,7 +438,7 @@ class DiscoverPageTest :
                 mounts.mount {
                     page(
                         activityState =
-                            ActivityFeedUiState.Ready(listOf(activity("finished_book"), activity("user_joined", bookId = null))),
+                            ActivityFeedUiState.Ready([activity("finished_book"), activity("user_joined", bookId = null)]),
                         onOpenBook = { opened = it },
                     )
                 }
@@ -461,16 +461,16 @@ class DiscoverPageTest :
                     page(
                         shelves =
                             DiscoverShelvesUiState.Ready(
-                                listOf(
+                                [
                                     DiscoverUserShelves(
                                         user = DiscoverShelfOwner(id = "u1", displayName = "Ada"),
                                         shelves =
-                                            listOf(
-                                                DiscoverShelfUi("s1", "Comfort reads", null, SHELF_BOOK_COUNT, 0, emptyList()),
-                                                DiscoverShelfUi("s2", "Long haul", null, 1, 0, emptyList()),
-                                            ),
+                                            [
+                                                DiscoverShelfUi("s1", "Comfort reads", null, SHELF_BOOK_COUNT, 0, []),
+                                                DiscoverShelfUi("s2", "Long haul", null, 1, 0, []),
+                                            ],
                                     ),
-                                ),
+                                ],
                             ),
                         onOpenShelf = { opened = it },
                     )
@@ -490,7 +490,7 @@ class DiscoverPageTest :
                     page(
                         books =
                             DiscoverBooksUiState.Ready(
-                                listOf(DiscoverUiBook("b7", "Dune", "Frank Herbert", null, null, null, null, 0L)),
+                                [DiscoverUiBook("b7", "Dune", "Frank Herbert", null, null, null, null, 0L)],
                             ),
                         onOpenBook = { opened = it },
                     )
@@ -505,10 +505,10 @@ class DiscoverPageTest :
             val host =
                 mounts.mount {
                     page(
-                        recentlyAdded = RecentlyAddedUiState.Ready(emptyList()),
+                        recentlyAdded = RecentlyAddedUiState.Ready([]),
                         books =
                             DiscoverBooksUiState.Ready(
-                                listOf(DiscoverUiBook("b1", "Dune", null, null, null, null, null, 0L)),
+                                [DiscoverUiBook("b1", "Dune", null, null, null, null, null, 0L)],
                             ),
                     )
                 }
@@ -524,7 +524,7 @@ class DiscoverPageTest :
                     page(
                         recentlyAdded =
                             RecentlyAddedUiState.Ready(
-                                listOf(RecentlyAddedUiBook("b9", "Piranesi", "Susanna Clarke", null, null, 0L)),
+                                [RecentlyAddedUiBook("b9", "Piranesi", "Susanna Clarke", null, null, 0L)],
                             ),
                     )
                 }
@@ -541,13 +541,13 @@ class DiscoverPageTest :
                 mounts.mount {
                     page(
                         currentlyListening =
-                            CurrentlyListeningUiState.Ready(listOf(listener(isLive = true)), observedAtMs = null, isStale = false),
+                            CurrentlyListeningUiState.Ready([listener(isLive = true)], observedAtMs = null, isStale = false),
                         leaderboard =
                             LeaderboardUiState.Data(
-                                snapshot = LeaderboardSnapshot(listOf(entry("Grace")), emptyList(), emptyList()),
+                                snapshot = LeaderboardSnapshot([entry("Grace")], [], []),
                             ),
                         leaderboardSelection = LeaderboardSelection(LeaderboardPeriod.Month, LeaderboardCategory.Time),
-                        activityState = ActivityFeedUiState.Ready(listOf(activity("finished_book"))),
+                        activityState = ActivityFeedUiState.Ready([activity("finished_book")]),
                         onOpenProfile = { opened += it },
                     )
                 }
@@ -561,7 +561,7 @@ class DiscoverPageTest :
 
             // The listener card, the leaderboard row, and the activity row's avatar — each its own person. The
             // activity row's body opens its book, so the person is not linked twice in one row.
-            opened shouldContainExactly listOf("u1", "u-Grace", "u1")
+            opened shouldContainExactly ["u1", "u-Grace", "u1"]
         }
 
         test("opening a listener's profile does not also open the book they are on") {
@@ -573,7 +573,7 @@ class DiscoverPageTest :
                 mounts.mount {
                     page(
                         currentlyListening =
-                            CurrentlyListeningUiState.Ready(listOf(listener(isLive = true)), observedAtMs = null, isStale = false),
+                            CurrentlyListeningUiState.Ready([listener(isLive = true)], observedAtMs = null, isStale = false),
                         onOpenBook = { books += it },
                         onOpenProfile = { profiles += it },
                     )
@@ -582,7 +582,7 @@ class DiscoverPageTest :
             (host.querySelector(".disc-listener .disc-person") as HTMLElement).click()
             awaitFrame()
 
-            profiles shouldContainExactly listOf("u1")
+            profiles shouldContainExactly ["u1"]
             books.shouldBeEmpty()
         }
 
@@ -591,7 +591,7 @@ class DiscoverPageTest :
                 mounts.mount {
                     page(
                         currentlyListening =
-                            CurrentlyListeningUiState.Ready(listOf(listener(isLive = true)), observedAtMs = null, isStale = false),
+                            CurrentlyListeningUiState.Ready([listener(isLive = true)], observedAtMs = null, isStale = false),
                     )
                 }
 
@@ -609,7 +609,7 @@ class DiscoverPageTest :
                     page(
                         books =
                             DiscoverBooksUiState.Ready(
-                                listOf(DiscoverUiBook("b7", "Dune", null, null, null, null, null, 0L)),
+                                [DiscoverUiBook("b7", "Dune", null, null, null, null, null, 0L)],
                             ),
                         onOpenBook = { opened = it },
                         selection = idleSelection(onToggle = { picked += it }),
@@ -619,7 +619,7 @@ class DiscoverPageTest :
             (host.querySelector(".disc-card") as HTMLElement).click()
 
             opened shouldBe "b7"
-            picked shouldBe emptyList()
+            picked shouldBe []
         }
 
         test("while selecting, a cover card picks the book rather than opening it") {
@@ -630,7 +630,7 @@ class DiscoverPageTest :
                     page(
                         books =
                             DiscoverBooksUiState.Ready(
-                                listOf(DiscoverUiBook("b7", "Dune", "Frank Herbert", null, null, null, null, 0L)),
+                                [DiscoverUiBook("b7", "Dune", "Frank Herbert", null, null, null, null, 0L)],
                             ),
                         onOpenBook = { opened = it },
                         selection = selecting(onToggle = { picked += it }),
@@ -639,7 +639,7 @@ class DiscoverPageTest :
 
             (host.querySelector(".disc-card") as HTMLElement).click()
 
-            picked shouldBe listOf("b7")
+            picked shouldBe ["b7"]
             opened shouldBe null
         }
 
@@ -649,7 +649,7 @@ class DiscoverPageTest :
                     page(
                         books =
                             DiscoverBooksUiState.Ready(
-                                listOf(DiscoverUiBook("b7", "Dune", null, null, null, null, null, 0L)),
+                                [DiscoverUiBook("b7", "Dune", null, null, null, null, null, 0L)],
                             ),
                         selection = selecting(selected = setOf("b7")),
                     )
@@ -675,7 +675,7 @@ class DiscoverPageTest :
             (host.querySelector(".disc-feed-hi") as HTMLElement).click()
 
             opened shouldBe FEED_BOOK_ID
-            picked shouldBe emptyList()
+            picked shouldBe []
         }
 
         test("landing on the leaderboard selects Week once and focuses its heading") {
@@ -683,7 +683,7 @@ class DiscoverPageTest :
             mounts.mount {
                 page(
                     leaderboard =
-                        LeaderboardUiState.Data(snapshot = LeaderboardSnapshot(listOf(entry("Ada")), emptyList(), emptyList())),
+                        LeaderboardUiState.Data(snapshot = LeaderboardSnapshot([entry("Ada")], [], [])),
                     leaderboardSelection = LeaderboardSelection(LeaderboardPeriod.Year, LeaderboardCategory.Time),
                     onSelectPeriod = { periods += it },
                     landOnLeaderboard = true,
@@ -691,7 +691,7 @@ class DiscoverPageTest :
             }
             awaitFrame()
 
-            periods shouldBe listOf(LeaderboardPeriod.Week)
+            periods shouldBe [LeaderboardPeriod.Week]
             document.activeElement?.textContent shouldBe "Leaderboard"
         }
 
@@ -708,11 +708,11 @@ private fun idleSelection(onToggle: (String) -> Unit = {}) =
     testBookSelection(isSelecting = false, selectedIds = emptySet(), onToggle = onToggle)
 
 private fun selecting(
-    selected: Set<String> = emptySet(),
+    selected: Set<String> = [],
     onToggle: (String) -> Unit = {},
 ) = testBookSelection(isSelecting = true, selectedIds = selected, onToggle = onToggle)
 
 private const val FEED_BOOK_ID = "b-feed"
 
 /** One feed row that names a book, so pressing it has somewhere to go. */
-private fun activityWithOneBook() = ActivityFeedUiState.Ready(listOf(activity("finished_book", bookId = FEED_BOOK_ID)))
+private fun activityWithOneBook() = ActivityFeedUiState.Ready([activity("finished_book", bookId = FEED_BOOK_ID)])

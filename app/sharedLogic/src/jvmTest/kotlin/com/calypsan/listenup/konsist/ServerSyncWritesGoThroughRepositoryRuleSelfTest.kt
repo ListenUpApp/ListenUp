@@ -24,7 +24,7 @@ class ServerSyncWritesGoThroughRepositoryRuleSelfTest :
 
         test("catches root-table writes whatever their name, including the ones a verb list missed") {
             val writes =
-                listOf(
+                [
                     "db.booksQueries.clearManagedCover(id)",
                     "db.booksQueries.setCoverColumns(a, b, id)",
                     "db.booksQueries.touchRevision(rev, id)",
@@ -32,24 +32,24 @@ class ServerSyncWritesGoThroughRepositoryRuleSelfTest :
                     "sql.seriesQueries.setHierarchy(parent, id)",
                     "db.contributorsQueries.repointMergedInto(to, from)",
                     "db.collectionsQueries.setType(type, id)",
-                )
-            writes.filter { detect(it).isEmpty() } shouldBe emptyList()
+                ]
+            writes.filter { detect(it).isEmpty() } shouldBe []
         }
 
         test("does not fire on reads, on a non-syncable table, on an exempt column write, or in a comment") {
             val clean =
-                listOf(
+                [
                     "db.booksQueries.selectIdsAboveRevision(cursor)",
                     "db.tagsQueries.existsById(id)",
                     "sql.usersQueries.updatePassword(hash, id)",
                     "sql.bookRatingsQueries.setHardcoverSeen(0, book, user)",
                     "// db.booksQueries.clearManagedCover(id)",
-                )
-            clean.filter { detect(it).isNotEmpty() } shouldBe emptyList()
+                ]
+            clean.filter { detect(it).isNotEmpty() } shouldBe []
         }
 
         test("names the queries wrapper and the label it caught") {
-            detect("db.booksQueries.clearManagedCover(id)") shouldContainExactly listOf("booksQueries.clearManagedCover")
+            detect("db.booksQueries.clearManagedCover(id)") shouldContainExactly ["booksQueries.clearManagedCover"]
         }
 
         test("a label is a write unless its statement is a SELECT") {

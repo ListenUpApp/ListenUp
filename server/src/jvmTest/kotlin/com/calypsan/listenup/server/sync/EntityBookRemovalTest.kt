@@ -92,7 +92,7 @@ class EntityBookRemovalTest :
                         .error
                         .shouldBeInstanceOf<EntityError.NotFound>()
 
-                    rig.books.reviveByIds(listOf(BookId("b1")), cascadeFloor = bookRemovedAt)
+                    rig.books.reviveByIds([BookId("b1")], cascadeFloor = bookRemovedAt)
 
                     val kept = rig.entities.findById(EntityId("kept")).shouldNotBeNull()
                     kept.deletedAt.shouldBeNull()
@@ -124,7 +124,7 @@ class EntityBookRemovalTest :
                     rig.books.softDelete(BookId("b1"), clientOpId = null)
                     val secondRemovalAt = rig.clock.instant.toEpochMilliseconds()
 
-                    rig.books.reviveByIds(listOf(BookId("b1")), cascadeFloor = secondRemovalAt)
+                    rig.books.reviveByIds([BookId("b1")], cascadeFloor = secondRemovalAt)
 
                     rig.entities
                         .findById(EntityId("kept"))
@@ -155,7 +155,7 @@ class EntityBookRemovalTest :
                         .deleteEntity(EntityId("curated"), UserId("admin"))
                         .shouldBeInstanceOf<AppResult.Success<*>>()
 
-                    rig.books.reviveByIds(listOf(BookId("b1")), cascadeFloor = bookRemovedAt)
+                    rig.books.reviveByIds([BookId("b1")], cascadeFloor = bookRemovedAt)
 
                     rig.entities
                         .findById(EntityId("curated"))

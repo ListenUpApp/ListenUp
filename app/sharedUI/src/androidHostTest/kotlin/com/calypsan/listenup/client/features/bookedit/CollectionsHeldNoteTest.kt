@@ -34,9 +34,9 @@ class CollectionsHeldNoteTest {
         composeRule.setContent {
             MaterialTheme {
                 CollectionsSubsection(
-                    collections = emptyList(),
+                    collections = [],
                     searchQuery = "",
-                    searchResults = emptyList(),
+                    searchResults = [],
                     onSearchQueryChange = {},
                     onCollectionSelected = {},
                     onRemoveCollection = {},

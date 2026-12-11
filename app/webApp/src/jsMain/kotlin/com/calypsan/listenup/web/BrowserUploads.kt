@@ -55,6 +55,6 @@ internal fun relPathOf(file: File): String {
 
 /** Every file a picker collected, in the order the browser reported them. */
 internal fun HTMLInputElement.pickedFiles(): List<File> {
-    val list = files ?: return emptyList()
+    val list = files ?: return []
     return (0 until list.length).mapNotNull { list.item(it) }
 }

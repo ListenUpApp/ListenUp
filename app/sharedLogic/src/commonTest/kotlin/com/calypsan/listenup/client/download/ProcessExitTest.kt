@@ -9,7 +9,7 @@ import io.kotest.matchers.shouldBe
  */
 class ProcessExitTest :
     FunSpec({
-        val exits = listOf(ProcessExit(at = 4_000L, reason = 13), ProcessExit(at = 2_000L, reason = 10))
+        val exits = [ProcessExit(at = 4_000L, reason = 13), ProcessExit(at = 2_000L, reason = 10)]
 
         test("a transfer is ended by the first exit after it started") {
             exitThatEnded(exits, startedAt = 1_000L) shouldBe ProcessExit(at = 2_000L, reason = 10)

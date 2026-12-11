@@ -205,21 +205,21 @@ internal enum class DiscoverBlock { ListeningNow, SomethingNew, Community, Shelv
  */
 internal fun discoverReadingOrder(isWide: Boolean): List<DiscoverBlock> =
     if (isWide) {
-        listOf(
+        [
             DiscoverBlock.ListeningNow,
             DiscoverBlock.SomethingNew,
             DiscoverBlock.ShelvesByOthers,
             DiscoverBlock.RecentlyAdded,
             DiscoverBlock.Community,
-        )
+        ]
     } else {
-        listOf(
+        [
             DiscoverBlock.ListeningNow,
             DiscoverBlock.SomethingNew,
             DiscoverBlock.Community,
             DiscoverBlock.ShelvesByOthers,
             DiscoverBlock.RecentlyAdded,
-        )
+        ]
     }
 
 /** Where the aside moves beside the main column. Must match the `.disc-body` media query in 34-discover.css. */

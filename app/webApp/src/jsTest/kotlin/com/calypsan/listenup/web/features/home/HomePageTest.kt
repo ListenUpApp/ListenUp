@@ -86,7 +86,7 @@ class HomePageTest :
             val host =
                 homePage(
                     readyHome(
-                        everythingInProgress = listOf(continuing("b1", "The Institute", progress = 0.5f, totalHours = 10)),
+                        everythingInProgress = [continuing("b1", "The Institute", progress = 0.5f, totalHours = 10)],
                     ),
                 )
 
@@ -102,10 +102,10 @@ class HomePageTest :
                 homePage(
                     readyHome(
                         everythingInProgress =
-                            listOf(
+                            [
                                 continuing("b1", "The Institute"),
                                 ContinueListeningItem.Loading("b2"),
-                            ),
+                            ],
                     ),
                 )
 
@@ -117,7 +117,7 @@ class HomePageTest :
             var opened: String? = null
             val host =
                 homePage(
-                    readyHome(everythingInProgress = listOf(continuing("b1", "The Institute"))),
+                    readyHome(everythingInProgress = [continuing("b1", "The Institute")]),
                     actions = homeActions(onOpenBook = { opened = it }),
                 )
 
@@ -130,7 +130,7 @@ class HomePageTest :
             var opened: String? = null
             val host =
                 homePage(
-                    readyHome(everythingInProgress = listOf(continuing("b1", "The Institute"))),
+                    readyHome(everythingInProgress = [continuing("b1", "The Institute")]),
                     actions = homeActions(onOpenBook = { opened = it }),
                 )
 
@@ -141,7 +141,7 @@ class HomePageTest :
 
         test("Everything in progress names each card once, with author, percent and time left (§2.5, §8.2)") {
             val host =
-                homePage(readyHome(everythingInProgress = listOf(continuing("b1", "Babel", progress = 0.11f, totalHours = 21))))
+                homePage(readyHome(everythingInProgress = [continuing("b1", "Babel", progress = 0.11f, totalHours = 21)]))
             val card = host.querySelector(".home-card") as HTMLElement
             card.getAttribute("aria-label") shouldBe "Babel, by A. Writer, 11% listened, 18h 41m left"
             card.querySelector(".home-card-a")?.textContent shouldBe "A. Writer"
@@ -150,7 +150,7 @@ class HomePageTest :
 
         test("the book in the player bar is the first card") {
             val host =
-                homePage(readyHome(everythingInProgress = listOf(continuing("loaded", "The Loaded Book"), continuing("b1", "Babel"))))
+                homePage(readyHome(everythingInProgress = [continuing("loaded", "The Loaded Book"), continuing("b1", "Babel")]))
             (host.querySelector(".home-card") as HTMLElement).getAttribute("aria-label").orEmpty() shouldStartWith "The Loaded Book"
         }
 
@@ -158,7 +158,7 @@ class HomePageTest :
             var opened = false
             val host =
                 homePage(
-                    readyHome(everythingInProgress = listOf(continuing("b1", "Babel"))),
+                    readyHome(everythingInProgress = [continuing("b1", "Babel")]),
                     actions = homeActions(onOpenInProgress = { opened = true }),
                 )
             host.textOf(".home-progress-h") shouldBe "Everything in progress"
@@ -168,13 +168,13 @@ class HomePageTest :
 
         test("only a wide page says who reads each book") {
             val narrated = continuing("b1", "Babel", narrators = "Chris Lew Kum Hoi")
-            homePage(readyHome(everythingInProgress = listOf(narrated)), isWide = true).textOf(".home-card-n") shouldBe
+            homePage(readyHome(everythingInProgress = [narrated]), isWide = true).textOf(".home-card-n") shouldBe
                 "Read by Chris Lew Kum Hoi"
-            homePage(readyHome(everythingInProgress = listOf(narrated)), isWide = false).count(".home-card-n") shouldBe 0
+            homePage(readyHome(everythingInProgress = [narrated]), isWide = false).count(".home-card-n") shouldBe 0
         }
 
         test("nothing in progress means no Everything in progress section at all") {
-            homePage(readyHome(everythingInProgress = emptyList())).count(".home-progress") shouldBe 0
+            homePage(readyHome(everythingInProgress = [])).count(".home-progress") shouldBe 0
         }
 
         test("at most six cards") {
@@ -186,7 +186,7 @@ class HomePageTest :
         test("a slot on a wide page sits beside the stats, before Everything in progress (§3.4)") {
             val host =
                 homePage(
-                    readyHome(slot = finishedSlot(), everythingInProgress = listOf(continuing("b1", "Babel"))),
+                    readyHome(slot = finishedSlot(), everythingInProgress = [continuing("b1", "Babel")]),
                     stats = weekStats(),
                     isWide = true,
                 )
@@ -195,13 +195,13 @@ class HomePageTest :
             row.querySelector(".home-stats-card") shouldNotBe null
             val order = host.querySelectorAll(".home-row, .home-progress, .home-shelves-section")
             (0 until order.length).map { (order.item(it) as HTMLElement).className.split(" ").first() } shouldBe
-                listOf("home-row", "home-section", "home-section")
+                ["home-row", "home-section", "home-section"]
         }
 
         test("a phone keeps the fixed order: the slot, Everything in progress, stats, shelves") {
             val host =
                 homePage(
-                    readyHome(slot = finishedSlot(), everythingInProgress = listOf(continuing("b1", "Babel"))),
+                    readyHome(slot = finishedSlot(), everythingInProgress = [continuing("b1", "Babel")]),
                     stats = weekStats(),
                 )
             host.count(".home-row") shouldBe 0
@@ -214,13 +214,13 @@ class HomePageTest :
                     classes.contains("home-stats-card") -> "stats"
                     else -> "shelves"
                 }
-            } shouldBe listOf("slot", "progress", "stats", "shelves")
+            } shouldBe ["slot", "progress", "stats", "shelves"]
         }
 
         test("a loaded book on a wide page sets stats beside shelves after Everything in progress") {
             val host =
                 homePage(
-                    readyHome(slot = HomeSlot.Absent, everythingInProgress = listOf(continuing("b1", "Babel"))),
+                    readyHome(slot = HomeSlot.Absent, everythingInProgress = [continuing("b1", "Babel")]),
                     stats = weekStats(),
                     isWide = true,
                 )
@@ -229,7 +229,7 @@ class HomePageTest :
         }
 
         test("books in progress and nothing loaded: no Resume hero, Everything in progress holds them, one book too") {
-            val host = homePage(readyHome(slot = HomeSlot.Absent, everythingInProgress = listOf(continuing("b1", "Babel"))))
+            val host = homePage(readyHome(slot = HomeSlot.Absent, everythingInProgress = [continuing("b1", "Babel")]))
             host.count(".home-hero") shouldBe 0
             host.count(".home-card") shouldBe 1
         }
@@ -237,7 +237,7 @@ class HomePageTest :
         test("nothing in progress offers a way into the library") {
             var opened = false
             homePage(
-                readyHome(slot = HomeSlot.NothingInProgress(candidate = null), everythingInProgress = emptyList()),
+                readyHome(slot = HomeSlot.NothingInProgress(candidate = null), everythingInProgress = []),
                 actions = homeActions(onOpenLibrary = { opened = true }),
             ).buttonsLabelled("Browse the Library").single().click()
             opened shouldBe true
@@ -248,7 +248,7 @@ class HomePageTest :
         test("See all appears only with a shelf, and opens the My shelves list (H24)") {
             var seeAll = false
             homePage(
-                readyHome(myShelves = listOf(shelf("Winter"))),
+                readyHome(myShelves = [shelf("Winter")]),
                 actions = homeActions(onSeeAllShelves = { seeAll = true }),
             ).buttonsLabelled("See all").single().apply {
                 getAttribute("aria-label") shouldBe "See all shelves"
@@ -256,13 +256,13 @@ class HomePageTest :
             }
             seeAll shouldBe true
 
-            homePage(readyHome(myShelves = emptyList())).buttonsLabelled("See all").size shouldBe 0
+            homePage(readyHome(myShelves = [])).buttonsLabelled("See all").size shouldBe 0
         }
 
         test("Select in the Everything in progress header starts selecting, and hides while selecting (H16)") {
             var started = false
             val idle = testBookSelection(isSelecting = false, onStart = { started = true })
-            homePage(readyHome(everythingInProgress = listOf(continuing("babel", "Babel"))), selection = idle)
+            homePage(readyHome(everythingInProgress = [continuing("babel", "Babel")]), selection = idle)
                 .buttonsLabelled("Select")
                 .single()
                 .click()
@@ -270,16 +270,16 @@ class HomePageTest :
 
             val page =
                 homePage(
-                    readyHome(everythingInProgress = listOf(continuing("babel", "Babel"), continuing("dcc", "DCC"))),
+                    readyHome(everythingInProgress = [continuing("babel", "Babel"), continuing("dcc", "DCC")]),
                     selection = selecting(selected = setOf("babel")),
                 )
             page.querySelectorAll("[role=checkbox]").asList().map { (it as HTMLElement).getAttribute("aria-checked") } shouldBe
-                listOf("true", "false")
+                ["true", "false"]
             page.buttonsLabelled("Select").size shouldBe 0
         }
 
         test("a Home that cannot select offers no Select") {
-            homePage(readyHome(everythingInProgress = listOf(continuing("babel", "Babel")))).buttonsLabelled("Select").size shouldBe
+            homePage(readyHome(everythingInProgress = [continuing("babel", "Babel")])).buttonsLabelled("Select").size shouldBe
                 0
         }
 
@@ -287,7 +287,7 @@ class HomePageTest :
             // This spec used to assert the opposite: Home withheld the section entirely while there
             // was no shelf screen, because a row that cannot be opened is worse than an absent one.
             // The screen exists, so the honesty guard flips rather than being deleted.
-            val host = homePage(readyHome(myShelves = listOf(shelf("Finished"), shelf("Want to Listen"))))
+            val host = homePage(readyHome(myShelves = [shelf("Finished"), shelf("Want to Listen")]))
 
             host.textContent.orEmpty() shouldContain "Finished"
             host.textContent.orEmpty() shouldContain "Want to Listen"
@@ -298,7 +298,7 @@ class HomePageTest :
             var opened: String? = null
             val host =
                 homePage(
-                    readyHome(myShelves = listOf(shelf("Finished"), shelf("Want to Listen"))),
+                    readyHome(myShelves = [shelf("Finished"), shelf("Want to Listen")]),
                     actions = homeActions(onOpenShelf = { opened = it }),
                 )
 
@@ -308,20 +308,20 @@ class HomePageTest :
         }
 
         test("a shelf card is a mosaic, its name, and how many books and how long") {
-            val host = homePage(readyHome(myShelves = listOf(shelf("Winter reads", books = 6, seconds = 266_400L))))
+            val host = homePage(readyHome(myShelves = [shelf("Winter reads", books = 6, seconds = 266_400L)]))
             host.count(".home-shelf .mosaic-tile") shouldBe 4
             host.textOf(".home-shelf-sub") shouldBe "6 books · 74h"
         }
 
         test("a private shelf says so to everyone") {
             val host =
-                homePage(readyHome(myShelves = listOf(shelf("Road trip", books = 1, seconds = 0L, isPrivate = true))))
+                homePage(readyHome(myShelves = [shelf("Road trip", books = 1, seconds = 0L, isPrivate = true)]))
             (host.querySelector(".home-shelf-lock") as HTMLElement).getAttribute("aria-label") shouldBe "Private"
             host.textOf(".home-shelf-sub") shouldBe "1 book"
         }
 
         test("no shelves is an invitation beside New shelf") {
-            val host = homePage(readyHome(myShelves = emptyList()))
+            val host = homePage(readyHome(myShelves = []))
             host.textContent.orEmpty() shouldContain
                 "A shelf is your own list of audiobooks — a series, a mood, a plan for the winter."
             host.buttonsLabelled("New shelf").size shouldBe 1
@@ -365,7 +365,7 @@ class HomePageTest :
                     readyHome(),
                     stats =
                         weekStats(
-                            topGenres = listOf(GenreShare("Fiction", 3), GenreShare("Sci-Fi", 1)),
+                            topGenres = [GenreShare("Fiction", 3), GenreShare("Sci-Fi", 1)],
                         ),
                 )
 
@@ -430,7 +430,7 @@ class HomePageTest :
         test("failing stats do not take the rest of Home down with them") {
             val host =
                 homePage(
-                    readyHome(everythingInProgress = listOf(continuing("b1", "The Institute"))),
+                    readyHome(everythingInProgress = [continuing("b1", "The Institute")]),
                     stats = HomeStatsUiState.Error(isRetryable = true),
                 )
 
@@ -515,7 +515,7 @@ class HomePageTest :
                 host.querySelectorAll(".home-notice, .lib-status, .home-hero").asList().map {
                     (it as HTMLElement).className
                 }
-            order.map { it.substringBefore(' ') } shouldBe listOf("home-notice", "lib-status", "home-hero")
+            order.map { it.substringBefore(' ') } shouldBe ["home-notice", "lib-status", "home-hero"]
         }
 
         test("offline and a failed Continue Listening show together") {
@@ -580,7 +580,7 @@ class HomePageTest :
         }
 
         test("unreachable or offline: one status notice with Retry") {
-            listOf(HomeConnectivity.ServerUnreachable, HomeConnectivity.Offline).forEach { connectivity ->
+            [HomeConnectivity.ServerUnreachable, HomeConnectivity.Offline].forEach { connectivity ->
                 var retried = false
                 val page =
                     homePage(
@@ -659,7 +659,7 @@ class HomePageTest :
             (host.querySelector(".home-card") as HTMLElement).click()
 
             opened shouldBe CONTINUE_BOOK_ID
-            picked shouldBe emptyList()
+            picked shouldBe []
         }
 
         test("while selecting, a press picks the book rather than opening it") {
@@ -674,7 +674,7 @@ class HomePageTest :
 
             (host.querySelector(".home-card") as HTMLElement).click()
 
-            picked shouldBe listOf(CONTINUE_BOOK_ID)
+            picked shouldBe [CONTINUE_BOOK_ID]
             opened shouldBe null
         }
 
@@ -694,18 +694,18 @@ class HomePageTest :
             (host.querySelector(".home-card") as HTMLElement)
                 .dispatchEvent(KeyboardEvent("keydown", KeyboardEventInit(key = "Enter", bubbles = true)))
 
-            picked shouldBe listOf(CONTINUE_BOOK_ID)
+            picked shouldBe [CONTINUE_BOOK_ID]
         }
     })
 
 private fun idleSelection(onToggle: (String) -> Unit = {}) = testBookSelection(isSelecting = false, onToggle = onToggle)
 
 private fun selecting(
-    selected: Set<String> = emptySet(),
+    selected: Set<String> = [],
     onToggle: (String) -> Unit = {},
 ) = testBookSelection(isSelecting = true, selectedIds = selected, onToggle = onToggle)
 
 /** A Home with exactly one Continue Listening card, which is what the selection specs press. */
-private fun withOneBook() = readyHome(everythingInProgress = listOf(continuing(CONTINUE_BOOK_ID, "Elantris")))
+private fun withOneBook() = readyHome(everythingInProgress = [continuing(CONTINUE_BOOK_ID, "Elantris")])
 
 private const val CONTINUE_BOOK_ID = "b7"

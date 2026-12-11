@@ -222,7 +222,7 @@ internal fun BookWithContributors.toDetail(
     genres: List<Genre>,
     tags: List<Tag>,
     moods: List<Mood>,
-    audioFiles: List<AudioFile> = emptyList(),
+    audioFiles: List<AudioFile> = [],
 ): BookDetail {
     val contributorsById = contributors.associateBy { it.id }
 

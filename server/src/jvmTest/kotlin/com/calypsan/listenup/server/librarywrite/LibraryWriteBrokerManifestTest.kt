@@ -27,11 +27,11 @@ class LibraryWriteBrokerManifestTest :
                     WriteManifest(
                         opId = "manifest-1",
                         ops =
-                            listOf(
+                            [
                                 WriteOp.EnsureDir(bookDir),
                                 WriteOp.WriteFile(sidecar, bytes),
                                 WriteOp.MoveFile(sidecar, renamed),
-                            ),
+                            ],
                     )
 
                 val result = broker.executeManifest(manifest)
@@ -39,7 +39,7 @@ class LibraryWriteBrokerManifestTest :
                 result.shouldBeInstanceOf<AppResult.Success<Unit>>()
                 SystemFileSystem.exists(renamed) shouldBe true
                 SystemFileSystem.exists(sidecar) shouldBe false
-                journal.listPending() shouldBe emptyList()
+                journal.listPending() shouldBe []
             }
         }
 
@@ -53,7 +53,7 @@ class LibraryWriteBrokerManifestTest :
                 val manifest =
                     WriteManifest(
                         opId = "manifest-2",
-                        ops = listOf(WriteOp.WriteFile(target, byteArrayOf(1))),
+                        ops = [WriteOp.WriteFile(target, byteArrayOf(1))],
                     )
                 broker.executeManifest(manifest).shouldBeInstanceOf<AppResult.Success<Unit>>()
 
@@ -73,13 +73,13 @@ class LibraryWriteBrokerManifestTest :
                 val manifest =
                     WriteManifest(
                         opId = "manifest-3",
-                        ops = listOf(WriteOp.WriteFile(target, byteArrayOf(1))),
+                        ops = [WriteOp.WriteFile(target, byteArrayOf(1))],
                     )
 
                 val result = broker.executeManifest(manifest)
 
                 result.shouldBeInstanceOf<AppResult.Failure>()
-                journal.listPending().map { it.manifest.opId } shouldBe listOf("manifest-3")
+                journal.listPending().map { it.manifest.opId } shouldBe ["manifest-3"]
             }
         }
 
@@ -93,10 +93,10 @@ class LibraryWriteBrokerManifestTest :
                     WriteManifest(
                         opId = "manifest-4",
                         ops =
-                            listOf(
+                            [
                                 WriteOp.WriteFile(firstTarget, byteArrayOf(1)),
                                 WriteOp.WriteFile(secondTarget, byteArrayOf(2)),
-                            ),
+                            ],
                     )
 
                 // Simulate a crash after op 0 completed: persist the manifest, apply op 0's
@@ -116,11 +116,11 @@ class LibraryWriteBrokerManifestTest :
                 broker.recoverJournal()
 
                 SystemFileSystem.source(secondTarget).buffered().use { it.readByteArray() } shouldBe byteArrayOf(2)
-                recoveredJournal.listPending() shouldBe emptyList()
+                recoveredJournal.listPending() shouldBe []
 
                 // Re-running recovery with nothing left in the journal is a no-op.
                 broker.recoverJournal()
-                recoveredJournal.listPending() shouldBe emptyList()
+                recoveredJournal.listPending() shouldBe []
             }
         }
 
@@ -136,7 +136,7 @@ class LibraryWriteBrokerManifestTest :
                 WriteJournal(journalDir).persist(
                     WriteManifest(
                         opId = "valid-op",
-                        ops = listOf(WriteOp.WriteFile(target, byteArrayOf(7))),
+                        ops = [WriteOp.WriteFile(target, byteArrayOf(7))],
                     ),
                 )
 
@@ -147,7 +147,7 @@ class LibraryWriteBrokerManifestTest :
                 SystemFileSystem.source(target).buffered().use { it.readByteArray() } shouldBe byteArrayOf(7)
                 // The corrupt file stays on disk for inspection and no longer aborts anything.
                 SystemFileSystem.exists(corruptFile) shouldBe true
-                WriteJournal(journalDir).listPending() shouldBe emptyList()
+                WriteJournal(journalDir).listPending() shouldBe []
             }
         }
 
@@ -163,11 +163,11 @@ class LibraryWriteBrokerManifestTest :
 
                 val result =
                     broker.executeManifest(
-                        WriteManifest(opId = "move-ambiguous", ops = listOf(WriteOp.MoveFile(from, to))),
+                        WriteManifest(opId = "move-ambiguous", ops = [WriteOp.MoveFile(from, to)]),
                     )
 
                 result.shouldBeInstanceOf<AppResult.Failure>()
-                journal.listPending().map { it.manifest.opId } shouldBe listOf("move-ambiguous")
+                journal.listPending().map { it.manifest.opId } shouldBe ["move-ambiguous"]
                 // Neither file was touched — the ambiguity is preserved for inspection.
                 SystemFileSystem.exists(from) shouldBe true
                 SystemFileSystem.exists(to) shouldBe true
@@ -185,11 +185,11 @@ class LibraryWriteBrokerManifestTest :
 
                 val result =
                     broker.executeManifest(
-                        WriteManifest(opId = "move-done", ops = listOf(WriteOp.MoveFile(from, to))),
+                        WriteManifest(opId = "move-done", ops = [WriteOp.MoveFile(from, to)]),
                     )
 
                 result.shouldBeInstanceOf<AppResult.Success<Unit>>()
-                journal.listPending() shouldBe emptyList()
+                journal.listPending() shouldBe []
                 SystemFileSystem.source(to).buffered().use { it.readByteArray() } shouldBe byteArrayOf(9)
             }
         }
@@ -204,12 +204,12 @@ class LibraryWriteBrokerManifestTest :
                     broker.executeManifest(
                         WriteManifest(
                             opId = "move-lost",
-                            ops = listOf(WriteOp.MoveFile(Path(dir, "gone.json"), Path(dir, "never.json"))),
+                            ops = [WriteOp.MoveFile(Path(dir, "gone.json"), Path(dir, "never.json"))],
                         ),
                     )
 
                 result.shouldBeInstanceOf<AppResult.Failure>()
-                journal.listPending().map { it.manifest.opId } shouldBe listOf("move-lost")
+                journal.listPending().map { it.manifest.opId } shouldBe ["move-lost"]
             }
         }
     })

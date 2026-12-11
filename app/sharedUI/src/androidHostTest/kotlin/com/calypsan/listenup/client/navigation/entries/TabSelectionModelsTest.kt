@@ -47,11 +47,11 @@ class TabSelectionModelsTest {
                                 },
                             collectionRepository =
                                 mock<CollectionRepository>(MockMode.autoUnit) {
-                                    every { observeCollections() } returns flowOf(emptyList())
+                                    every { observeCollections() } returns flowOf([])
                                 },
                             shelfRepository =
                                 mock<ShelfRepository>(MockMode.autoUnit) {
-                                    every { observeMyShelves(any()) } returns flowOf(emptyList())
+                                    every { observeMyShelves(any()) } returns flowOf([])
                                 },
                             addBooksToShelfUseCase = mock(MockMode.autoUnit),
                             addBooksToCollectionUseCase = mock(MockMode.autoUnit),

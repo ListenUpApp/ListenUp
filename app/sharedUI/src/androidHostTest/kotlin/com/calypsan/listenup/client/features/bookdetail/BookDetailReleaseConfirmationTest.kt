@@ -184,8 +184,8 @@ class BookDetailReleaseConfirmationTest {
                 libraryId = LibraryId("lib"),
                 folderId = FolderId("folder"),
                 title = "The Ministry of Time",
-                authors = emptyList(),
-                narrators = emptyList(),
+                authors = [],
+                narrators = [],
                 duration = 42_720_000L,
                 // A local path keeps the cover on its synchronous path, clear of Koin.
                 coverPath = "/tmp/cover-$BOOK_ID.webp",
@@ -196,10 +196,10 @@ class BookDetailReleaseConfirmationTest {
             bookRepository =
                 mock<BookRepository> {
                     every { observeBookDetail(BOOK_ID) } returns flowOf(book)
-                    every { observeChapters(BOOK_ID) } returns flowOf(emptyList())
+                    every { observeChapters(BOOK_ID) } returns flowOf([])
                     every { observeMatchRecord(BOOK_ID) } returns flowOf(null)
                 },
-            tagRepository = mock<TagRepository> { every { observeAll() } returns flowOf(emptyList()) },
+            tagRepository = mock<TagRepository> { every { observeAll() } returns flowOf([]) },
             playbackPositionRepository =
                 mock<PlaybackPositionRepository> {
                     every { observe(any()) } returns flowOf(null)
@@ -212,11 +212,11 @@ class BookDetailReleaseConfirmationTest {
             permissionsRepository = mock<PermissionsRepository> { every { observeCan(any()) } returns flowOf(true) },
             shelfRepository =
                 mock<ShelfRepository> {
-                    every { observeMyShelves(any()) } returns flowOf(emptyList())
-                    every { observeShelvesContainingBook(any()) } returns flowOf(emptyList())
+                    every { observeMyShelves(any()) } returns flowOf([])
+                    every { observeShelvesContainingBook(any()) } returns flowOf([])
                 },
             collectionRepository =
-                mock<CollectionRepository> { every { observeCollections() } returns flowOf(emptyList()) },
+                mock<CollectionRepository> { every { observeCollections() } returns flowOf([]) },
             addBooksToShelfUseCase = mock(MockMode.autoUnit),
             createShelfUseCase = mock(MockMode.autoUnit),
             errorBus = ErrorBus(),
@@ -243,7 +243,7 @@ class BookDetailReleaseConfirmationTest {
                     override suspend fun retry() = Unit
                 },
             documentRepository =
-                mock<DocumentRepository> { every { observeDocuments(any()) } returns flowOf(emptyList()) },
+                mock<DocumentRepository> { every { observeDocuments(any()) } returns flowOf([]) },
             inboxRepository = inbox,
             bookVisibilityRepository =
                 mock<BookVisibilityRepository> { every { observeBookVisibility(any()) } returns flowOf(null) },
@@ -283,7 +283,7 @@ class BookDetailReleaseConfirmationTest {
             awaitCancellation()
         }
 
-        override suspend fun listScanIssues(): AppResult<List<ScanIssue>> = AppResult.Success(emptyList())
+        override suspend fun listScanIssues(): AppResult<List<ScanIssue>> = AppResult.Success([])
 
         override suspend fun dismissScanIssue(issueId: String): AppResult<Unit> = AppResult.Success(Unit)
     }

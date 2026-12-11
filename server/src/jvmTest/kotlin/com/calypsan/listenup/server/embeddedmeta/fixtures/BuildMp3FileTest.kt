@@ -18,7 +18,7 @@ class BuildMp3FileTest :
                 }
             bytes.size shouldNotBe 0
             // ID3 magic at start
-            listOf(bytes[0], bytes[1], bytes[2]) shouldBe listOf<Byte>(0x49, 0x44, 0x33)
+            [bytes[0], bytes[1], bytes[2]] shouldBe listOf<Byte>(0x49, 0x44, 0x33)
         }
 
         test("buildMp3File with id3v2 v3 emits big-endian frame sizes") {
@@ -30,7 +30,7 @@ class BuildMp3FileTest :
                     mpegFrames(durationSeconds = 1)
                 }
             // Header is 10 bytes; first frame begins at byte 10 with id "TIT2"
-            listOf(bytes[10], bytes[11], bytes[12], bytes[13]) shouldBe listOf<Byte>(0x54, 0x49, 0x54, 0x32)
+            [bytes[10], bytes[11], bytes[12], bytes[13]] shouldBe listOf<Byte>(0x54, 0x49, 0x54, 0x32)
         }
 
         test("buildMp3File without id3v2 still emits an MPEG frame block") {
@@ -49,7 +49,7 @@ class BuildMp3FileTest :
                     id3v1(title = "Hi", artist = "Me", album = "Album")
                 }
             val tagOffset = bytes.size - 128
-            listOf(bytes[tagOffset], bytes[tagOffset + 1], bytes[tagOffset + 2]) shouldBe listOf<Byte>(0x54, 0x41, 0x47)
+            [bytes[tagOffset], bytes[tagOffset + 1], bytes[tagOffset + 2]] shouldBe listOf<Byte>(0x54, 0x41, 0x47)
         }
 
         // The parser fix these fixtures pin is only as trustworthy as the fixtures: a builder bug
@@ -64,13 +64,13 @@ class BuildMp3FileTest :
                 val expectedSampleRateIdx: Int,
             )
             val cases =
-                listOf(
+                [
                     Case(MpegVersion.V1, 128_000, 44_100, expectedBitrateIdx = 9, expectedSampleRateIdx = 0),
                     Case(MpegVersion.V2, 64_000, 22_050, expectedBitrateIdx = 8, expectedSampleRateIdx = 0),
                     Case(MpegVersion.V2_5, 32_000, 11_025, expectedBitrateIdx = 4, expectedSampleRateIdx = 0),
                     Case(MpegVersion.V2, 16_000, 24_000, expectedBitrateIdx = 2, expectedSampleRateIdx = 1),
                     Case(MpegVersion.V2_5, 8_000, 8_000, expectedBitrateIdx = 1, expectedSampleRateIdx = 2),
-                )
+                ]
             for (case in cases) {
                 val header =
                     decodeFrameHeader(
@@ -115,11 +115,11 @@ class BuildMp3FileTest :
         test("the Xing tag lands immediately past the version- and channel-dependent side info") {
             // MPEG-1 stereo → side info 32 → Xing at 36; MPEG-2 stereo → 17 → 21; MPEG-2 mono → 9 → 13.
             val expectations =
-                listOf(
+                [
                     Triple(MpegVersion.V1, false, 36),
                     Triple(MpegVersion.V2, false, 21),
                     Triple(MpegVersion.V2, true, 13),
-                )
+                ]
             for ([version, mono, expectedOffset] in expectations) {
                 val bytes =
                     buildMp3File {

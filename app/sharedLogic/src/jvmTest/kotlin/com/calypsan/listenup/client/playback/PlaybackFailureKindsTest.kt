@@ -21,7 +21,7 @@ private data class Kind(
 )
 
 private val kinds: List<Kind> =
-    listOf(
+    [
         Kind(PlaybackError.Stalled(), isCurable = true, isOutOfReach = false),
         Kind(PlaybackError.BlockedInBackground(), isCurable = false, isOutOfReach = false),
         Kind(PlaybackError.CouldNotStart(), isCurable = false, isOutOfReach = false),
@@ -42,7 +42,7 @@ private val kinds: List<Kind> =
         Kind(TransportError.ImageUploadQueued(), isCurable = false, isOutOfReach = false),
         Kind(AuthError.SessionExpired(), isCurable = false, isOutOfReach = false),
         Kind(BookError.HeldForReview(), isCurable = false, isOutOfReach = false),
-    )
+    ]
 
 private fun coveredSubtypesOf(parent: KClass<out AppError>): Set<KClass<*>> =
     kinds

@@ -26,7 +26,7 @@ class ShelfCoverMosaicTest {
         composeRule.setContent {
             MaterialTheme {
                 ShelfCoverMosaic(
-                    listOf(ShelfCover("b1", "/tmp/1.webp", null), ShelfCover("b2", "/tmp/2.webp", null)),
+                    [ShelfCover("b1", "/tmp/1.webp", null), ShelfCover("b2", "/tmp/2.webp", null)],
                     Modifier.size(156.dp),
                 )
             }

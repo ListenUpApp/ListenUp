@@ -33,7 +33,7 @@ class BookHeaderOnAPhoneTest :
                 }
             }
 
-        listOf(SMALL_PHONE, PHONE).forEach { width ->
+        [SMALL_PHONE, PHONE].forEach { width ->
             test("at ${width}px every header action is on screen") {
                 val frame = header(width)
                 // The page settles to its one column once it has read its own frame's width.

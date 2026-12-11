@@ -136,10 +136,10 @@ class PasswordResetRepositoryImplTest :
                 val storage = InMemoryPasswordResetSecureStorage()
                 val service = mock<AuthServicePublic>()
                 everySuspend { service.requestPasswordReset(any(), any()) } sequentiallyReturns
-                    listOf(
+                    [
                         AppResult.Success(ticket("ticket-1")),
                         AppResult.Failure(TransportError.NetworkUnavailable()),
-                    )
+                    ]
                 val repo = repository(service, storage)
 
                 repo.requestReset("ada@example.com") // succeeds: CLAIM_KEY=claim-A, TICKET_KEY=ticket-1
@@ -171,10 +171,10 @@ class PasswordResetRepositoryImplTest :
                 val storage = InMemoryPasswordResetSecureStorage()
                 val service = mock<AuthServicePublic>()
                 everySuspend { service.requestPasswordReset(any(), any()) } sequentiallyReturns
-                    listOf(
+                    [
                         AppResult.Failure(TransportError.NetworkUnavailable()),
                         AppResult.Success(ticket("ticket-2")),
-                    )
+                    ]
                 val repo = repository(service, storage)
 
                 repo.requestReset("ada@example.com") // fails
@@ -227,10 +227,10 @@ class PasswordResetRepositoryImplTest :
                 val events = repo.observeStatus("ticket-1").toList()
 
                 events shouldBe
-                    listOf(
+                    [
                         PasswordResetStatusEvent(PasswordResetStatus.PENDING, expiresAt = 100L),
                         PasswordResetStatusEvent(PasswordResetStatus.APPROVED, expiresAt = 100L),
-                    )
+                    ]
             }
         }
 
@@ -290,10 +290,10 @@ class PasswordResetRepositoryImplTest :
                 val events = repo.observeStatus("ticket-1").toList()
 
                 events shouldBe
-                    listOf(
+                    [
                         PasswordResetStatusEvent(PasswordResetStatus.PENDING, expiresAt = 100L),
                         PasswordResetStatusEvent(PasswordResetStatus.APPROVED, expiresAt = 200L),
-                    )
+                    ]
             }
         }
 

@@ -121,13 +121,13 @@ class ChapterWindowPlayer(
         return baseState
             .buildUpon()
             .setPlaylist(
-                listOf(
+                [
                     chapterMediaItemData(
                         window = context.window,
                         chapters = context.chapters,
                         underlyingPlayer = player,
                     ),
-                ),
+                ],
             ).setCurrentMediaItemIndex(0)
             .setContentPositionMs(windowPositionSupplier(context.window))
             .setAvailableCommands(

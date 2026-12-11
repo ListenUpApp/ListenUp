@@ -92,31 +92,31 @@ class EnrichmentCoordinatorTest :
                                 language = "english",
                                 runtimeMinutes = 2734,
                                 authors =
-                                    listOf(
+                                    [
                                         BookContributorMeta(key = "a1", name = "Brandon Sanderson", role = ContributorRole.AUTHOR),
-                                    ),
-                                narrators = listOf(BookContributorMeta(key = "n1", name = "Kate Reading", role = ContributorRole.NARRATOR)),
+                                    ],
+                                narrators = [BookContributorMeta(key = "n1", name = "Kate Reading", role = ContributorRole.NARRATOR)],
                             ),
                         ),
-                    covers = AppResult.Success(listOf(CoverMeta(url = "https://audible.test/cover.jpg", sourceKey = "B01"))),
+                    covers = AppResult.Success([CoverMeta(url = "https://audible.test/cover.jpg", sourceKey = "B01")]),
                     genres =
                         AppResult.Success(
-                            listOf(GenreMeta("Fantasy", GenreKind.GENRE), GenreMeta("Epic", GenreKind.GENRE)),
+                            [GenreMeta("Fantasy", GenreKind.GENRE), GenreMeta("Epic", GenreKind.GENRE)],
                         ),
-                    series = AppResult.Success(listOf(SeriesMeta(key = "S1", title = "The Stormlight Archive", sequence = "1"))),
+                    series = AppResult.Success([SeriesMeta(key = "S1", title = "The Stormlight Archive", sequence = "1")]),
                 )
             val itunes =
                 FakeProvider(
                     id = MetadataProviderId.ITUNES,
                     covers =
                         AppResult.Success(
-                            listOf(
+                            [
                                 CoverMeta(
                                     url = "https://itunes.test/100.jpg",
                                     maxSizeUrl = "https://itunes.test/7000.jpg",
                                     sourceKey = "123",
                                 ),
-                            ),
+                            ],
                         ),
                 )
 
@@ -131,10 +131,10 @@ class EnrichmentCoordinatorTest :
                 book.core.releaseDate shouldBe "2010-08-31"
                 book.core.language shouldBe "english"
                 book.core.runtimeMinutes shouldBe 2734
-                book.core.authors.map { it.name } shouldContainExactly listOf("Brandon Sanderson")
-                book.core.narrators.map { it.name } shouldContainExactly listOf("Kate Reading")
-                book.series.map { it.title } shouldContainExactly listOf("The Stormlight Archive")
-                book.genres.map { it.name } shouldContainExactly listOf("Fantasy", "Epic")
+                book.core.authors.map { it.name } shouldContainExactly ["Brandon Sanderson"]
+                book.core.narrators.map { it.name } shouldContainExactly ["Kate Reading"]
+                book.series.map { it.title } shouldContainExactly ["The Stormlight Archive"]
+                book.genres.map { it.name } shouldContainExactly ["Fantasy", "Epic"]
                 // Audible provides the primary cover; iTunes provides the max-resolution rendition.
                 book.coverUrl shouldBe "https://audible.test/cover.jpg"
                 book.coverUrlMaxSize shouldBe "https://itunes.test/7000.jpg"
@@ -148,20 +148,20 @@ class EnrichmentCoordinatorTest :
                 FakeProvider(
                     id = MetadataProviderId.AUDIBLE,
                     core = AppResult.Success(BookCoreMeta(title = "T")),
-                    covers = AppResult.Success(emptyList()),
+                    covers = AppResult.Success([]),
                 )
             val itunes =
                 FakeProvider(
                     id = MetadataProviderId.ITUNES,
                     covers =
                         AppResult.Success(
-                            listOf(
+                            [
                                 CoverMeta(
                                     url = "https://itunes.test/c.jpg",
                                     maxSizeUrl = "https://itunes.test/max.jpg",
                                     sourceKey = "1",
                                 ),
-                            ),
+                            ],
                         ),
                 )
 
@@ -214,12 +214,12 @@ class EnrichmentCoordinatorTest :
             val audnexus =
                 FakeProvider(
                     id = MetadataProviderId.AUDNEXUS,
-                    chapters = AppResult.Success(ChapterListMeta(listOf(ChapterMeta(title = "Guess", startMs = 0)), accurate = false)),
+                    chapters = AppResult.Success(ChapterListMeta([ChapterMeta(title = "Guess", startMs = 0)], accurate = false)),
                 )
             val audible =
                 FakeProvider(
                     id = MetadataProviderId.AUDIBLE,
-                    chapters = AppResult.Success(ChapterListMeta(listOf(ChapterMeta(title = "Prologue", startMs = 0)), accurate = true)),
+                    chapters = AppResult.Success(ChapterListMeta([ChapterMeta(title = "Prologue", startMs = 0)], accurate = true)),
                 )
 
             runTest {
@@ -234,16 +234,16 @@ class EnrichmentCoordinatorTest :
             val audible =
                 FakeProvider(
                     id = MetadataProviderId.AUDIBLE,
-                    matches = AppResult.Success(listOf(BookMatch(asin = "B1", title = "First", score = 1.0))),
+                    matches = AppResult.Success([BookMatch(asin = "B1", title = "First", score = 1.0)]),
                 )
             val audnexus =
                 FakeProvider(
                     id = MetadataProviderId.AUDNEXUS,
-                    matches = AppResult.Success(listOf(BookMatch(asin = "B2", title = "Second", score = 1.0))),
+                    matches = AppResult.Success([BookMatch(asin = "B2", title = "Second", score = 1.0)]),
                 )
 
             runTest {
-                coordinator(audible, audnexus).searchBooks("query", US).map { it.asin } shouldContainExactly listOf("B1", "B2")
+                coordinator(audible, audnexus).searchBooks("query", US).map { it.asin } shouldContainExactly ["B1", "B2"]
             }
         }
 
@@ -255,7 +255,7 @@ class EnrichmentCoordinatorTest :
                     id = MetadataProviderId.AUDNEXUS,
                     chapters =
                         AppResult.Success(
-                            ChapterListMeta(listOf(ChapterMeta(title = "Chapter 1", startMs = 0)), accurate = true),
+                            ChapterListMeta([ChapterMeta(title = "Chapter 1", startMs = 0)], accurate = true),
                         ),
                 )
 
@@ -284,15 +284,15 @@ class EnrichmentCoordinatorTest :
                     id = MetadataProviderId.AUDNEXUS,
                     contributorHits =
                         AppResult.Success(
-                            listOf(
+                            [
                                 ContributorHitMeta(key = "A1", name = "Patrick Rothfuss"),
                                 ContributorHitMeta(key = "A2", name = "Pat Rothfuss"),
-                            ),
+                            ],
                         ),
                 )
 
             runTest {
-                coordinator(audnexus).searchContributors("rothfuss", US).map { it.key } shouldContainExactly listOf("A1", "A2")
+                coordinator(audnexus).searchContributors("rothfuss", US).map { it.key } shouldContainExactly ["A1", "A2"]
             }
         }
 
@@ -361,13 +361,13 @@ class EnrichmentCoordinatorTest :
                 FakeProvider(
                     id = MetadataProviderId.AUDIBLE,
                     core = AppResult.Success(BookCoreMeta(title = "From Audible", description = null)),
-                    genres = AppResult.Success(listOf(GenreMeta("Fantasy", GenreKind.GENRE))),
+                    genres = AppResult.Success([GenreMeta("Fantasy", GenreKind.GENRE)]),
                 )
             val audnexus =
                 FakeProvider(
                     id = MetadataProviderId.AUDNEXUS,
                     core = AppResult.Success(BookCoreMeta(title = "From Audnexus", description = "Synopsis")),
-                    series = AppResult.Success(listOf(SeriesMeta(key = "S1", title = "Series", sequence = "1"))),
+                    series = AppResult.Success([SeriesMeta(key = "S1", title = "Series", sequence = "1")]),
                 )
 
             runTest {
@@ -387,18 +387,18 @@ class EnrichmentCoordinatorTest :
                 FakeProvider(
                     id = MetadataProviderId.AUDIBLE,
                     core = AppResult.Success(BookCoreMeta(title = "T")),
-                    genres = AppResult.Success(emptyList()),
+                    genres = AppResult.Success([]),
                 )
             val audnexus =
                 FakeProvider(
                     id = MetadataProviderId.AUDNEXUS,
-                    genres = AppResult.Success(listOf(GenreMeta("Fantasy", GenreKind.GENRE))),
+                    genres = AppResult.Success([GenreMeta("Fantasy", GenreKind.GENRE)]),
                 )
             val routes =
                 EnrichmentRoutes.DEFAULT.copy(
                     domainOrder =
                         EnrichmentRoutes.DEFAULT.domainOrder +
-                            (MetadataDomain.GENRES to listOf(MetadataProviderId.AUDIBLE)),
+                            (MetadataDomain.GENRES to [MetadataProviderId.AUDIBLE]),
                 )
 
             runTest {
@@ -415,7 +415,7 @@ class EnrichmentCoordinatorTest :
             val audnexus =
                 FakeProvider(
                     id = MetadataProviderId.AUDNEXUS,
-                    chapters = AppResult.Success(ChapterListMeta(listOf(ChapterMeta(title = "Ch 1", startMs = 0)), accurate = true)),
+                    chapters = AppResult.Success(ChapterListMeta([ChapterMeta(title = "Ch 1", startMs = 0)], accurate = true)),
                 )
 
             runTest {
@@ -428,7 +428,7 @@ class EnrichmentCoordinatorTest :
             val audnexus =
                 FakeProvider(
                     id = MetadataProviderId.AUDNEXUS,
-                    chapters = AppResult.Success(ChapterListMeta(listOf(ChapterMeta(title = "Ch 1", startMs = 0)), accurate = true)),
+                    chapters = AppResult.Success(ChapterListMeta([ChapterMeta(title = "Ch 1", startMs = 0)], accurate = true)),
                 )
 
             runTest {
@@ -443,12 +443,12 @@ class EnrichmentCoordinatorTest :
             val audible =
                 FakeProvider(
                     id = MetadataProviderId.AUDIBLE,
-                    genreLadders = AppResult.Success(listOf(listOf("Fiction", "Science Fiction & Fantasy", "Fantasy"))),
+                    genreLadders = AppResult.Success([["Fiction", "Science Fiction & Fantasy", "Fantasy"]]),
                 )
 
             runTest {
                 coordinator(audible).composeGenreLadders(identity(), US) shouldBe
-                    listOf(listOf("Fiction", "Science Fiction & Fantasy", "Fantasy"))
+                    [["Fiction", "Science Fiction & Fantasy", "Fantasy"]]
             }
         }
 
@@ -476,7 +476,7 @@ class EnrichmentCoordinatorTest :
                     )
                 val metadataService =
                     MetadataService(
-                        audible = ComposeStubAudibleApi(book = audibleCoreBook(), searchResults = listOf(audibleCoverHit())),
+                        audible = ComposeStubAudibleApi(book = audibleCoreBook(), searchResults = [audibleCoverHit()]),
                         itunes = itunes,
                         cache = MetadataCacheRepository(sql),
                     )
@@ -502,13 +502,13 @@ class EnrichmentCoordinatorTest :
 private class FakeProvider(
     override val id: MetadataProviderId,
     private val core: AppResult<BookCoreMeta?> = AppResult.Success(null),
-    private val covers: AppResult<List<CoverMeta>> = AppResult.Success(emptyList()),
+    private val covers: AppResult<List<CoverMeta>> = AppResult.Success([]),
     private val genres: AppResult<List<GenreMeta>?> = AppResult.Success(null),
     private val series: AppResult<List<SeriesMeta>?> = AppResult.Success(null),
     private val chapters: AppResult<ChapterListMeta?> = AppResult.Success(null),
     private val genreLadders: AppResult<List<List<String>>?> = AppResult.Success(null),
-    private val matches: AppResult<List<BookMatch>> = AppResult.Success(emptyList()),
-    private val contributorHits: AppResult<List<ContributorHitMeta>> = AppResult.Success(emptyList()),
+    private val matches: AppResult<List<BookMatch>> = AppResult.Success([]),
+    private val contributorHits: AppResult<List<ContributorHitMeta>> = AppResult.Success([]),
     private val contributorProfile: AppResult<ContributorMeta?> = AppResult.Success(null),
 ) : BookCoreSource,
     CoverSource,
@@ -594,15 +594,15 @@ private fun audibleCoreBook(): AudibleBook =
         asin = "B1",
         title = "The Way of Kings",
         subtitle = "",
-        authors = emptyList(),
-        narrators = emptyList(),
+        authors = [],
+        narrators = [],
         publisher = "",
         releaseDate = "",
         runtimeMinutes = 0,
         description = "",
         coverUrl = "",
-        series = emptyList(),
-        genres = emptyList(),
+        series = [],
+        genres = [],
         language = "",
         rating = 0f,
         ratingCount = 0,
@@ -614,8 +614,8 @@ private fun audibleCoverHit(): AudibleSearchResult =
         asin = "B1",
         title = "The Way of Kings",
         subtitle = "",
-        authors = emptyList(),
-        narrators = emptyList(),
+        authors = [],
+        narrators = [],
         coverUrl = "https://audible.test/cover.jpg",
         runtimeMinutes = 0,
         releaseDate = "",
@@ -624,7 +624,7 @@ private fun audibleCoverHit(): AudibleSearchResult =
 /** An [AudibleApi] returning [book] for `getBook` and [searchResults] for `search` — core + base cover. */
 private class ComposeStubAudibleApi(
     private val book: AudibleBook,
-    private val searchResults: List<AudibleSearchResult> = emptyList(),
+    private val searchResults: List<AudibleSearchResult> = [],
 ) : AudibleApi {
     override suspend fun search(
         region: AudibleRegion,
@@ -639,12 +639,12 @@ private class ComposeStubAudibleApi(
     override suspend fun getChapters(
         region: AudibleRegion,
         asin: String,
-    ): AppResult<List<AudibleChapter>> = AppResult.Success(emptyList())
+    ): AppResult<List<AudibleChapter>> = AppResult.Success([])
 
     override suspend fun getProductTags(
         region: AudibleRegion,
         asin: String,
-    ): AppResult<List<ProductTag>> = AppResult.Success(emptyList())
+    ): AppResult<List<ProductTag>> = AppResult.Success([])
 }
 
 /** An [ITunesApi] whose `searchCovers` returns a single [hit] — carries a max-size rendition. */
@@ -659,5 +659,5 @@ private class StubITunesApi(
     override suspend fun searchCovers(
         title: String,
         author: String,
-    ): AppResult<List<ITunesCoverHit>> = AppResult.Success(listOf(hit))
+    ): AppResult<List<ITunesCoverHit>> = AppResult.Success([hit])
 }

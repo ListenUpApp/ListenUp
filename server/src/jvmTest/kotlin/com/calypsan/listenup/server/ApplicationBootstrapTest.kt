@@ -47,7 +47,7 @@ class ApplicationBootstrapTest :
                         libraryAdminService = service,
                         scanOrchestrator = orchestrator,
                         libraryRegistry = registry,
-                        libraryPaths = emptyList(),
+                        libraryPaths = [],
                         rescanOnStartup = false,
                     )
 
@@ -69,7 +69,7 @@ class ApplicationBootstrapTest :
                         libraryAdminService = service,
                         scanOrchestrator = orchestrator,
                         libraryRegistry = registry,
-                        libraryPaths = listOf(Path(dir1.toString()), Path(dir2.toString())),
+                        libraryPaths = [Path(dir1.toString()), Path(dir2.toString())],
                         rescanOnStartup = false,
                     )
 
@@ -94,7 +94,7 @@ class ApplicationBootstrapTest :
                         libraryAdminService = service,
                         scanOrchestrator = orchestrator,
                         libraryRegistry = registry,
-                        libraryPaths = listOf(Path(realDir.toString()), Path(nonDir.toString())),
+                        libraryPaths = [Path(realDir.toString()), Path(nonDir.toString())],
                         rescanOnStartup = false,
                     )
 
@@ -118,7 +118,7 @@ class ApplicationBootstrapTest :
                         libraryAdminService = service,
                         scanOrchestrator = orchestrator,
                         libraryRegistry = registry,
-                        libraryPaths = listOf(Path(dir.toString())),
+                        libraryPaths = [Path(dir.toString())],
                         rescanOnStartup = false,
                     )
                     // Second boot with same path — DuplicateFolder is skipped, not crash
@@ -128,7 +128,7 @@ class ApplicationBootstrapTest :
                         libraryAdminService = service2,
                         scanOrchestrator = orchestrator2,
                         libraryRegistry = registry2,
-                        libraryPaths = listOf(Path(dir.toString())),
+                        libraryPaths = [Path(dir.toString())],
                         rescanOnStartup = false,
                     )
 
@@ -232,9 +232,9 @@ private fun fakeBundle(library: Library): ScannerBundle {
                 ScanResult(
                     correlationId = "test",
                     rootPath = library.folders.firstOrNull()?.rootPath ?: "/tmp",
-                    books = emptyList(),
-                    changes = emptyList(),
-                    errors = emptyList(),
+                    books = [],
+                    changes = [],
+                    errors = [],
                     durationMs = 0,
                     filesWalked = 0,
                     filesSkipped = 0,

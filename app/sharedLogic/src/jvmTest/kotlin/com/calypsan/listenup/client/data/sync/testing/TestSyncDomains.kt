@@ -34,7 +34,7 @@ internal fun registerTestSyncDomains(
     registry: ClientSyncDomainRegistry,
     transactionRunner: TransactionRunner = RoomTransactionRunner(db),
     authSession: AuthSession = FakeAuthSession(userId = "test-user"),
-    exclude: Set<String> = emptySet(),
+    exclude: Set<String> = [],
     inFlightOutbox: OutboxInFlightQuery = NoOutboxInFlight,
 ): SyncDomainCatalog {
     val catalog =

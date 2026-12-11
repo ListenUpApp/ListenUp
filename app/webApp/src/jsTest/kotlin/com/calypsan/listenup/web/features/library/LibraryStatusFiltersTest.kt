@@ -43,7 +43,7 @@ class LibraryStatusFiltersTest :
 
             open()
 
-            sent shouldBe listOf(LibraryUiEvent.StatusFilterChanged(BookStatusFilter.FINISHED))
+            sent shouldBe [LibraryUiEvent.StatusFilterChanged(BookStatusFilter.FINISHED)]
         }
 
         test("a first session sends nothing: All is the ViewModel's own default") {
@@ -56,7 +56,7 @@ class LibraryStatusFiltersTest :
                     onShareBook = { _, _ -> ShareOutcome.FAILED },
                 )
             }()
-            sent shouldBe emptyList()
+            sent shouldBe []
         }
 
         test("the card's last line says time left, Finished and length, or the length") {
@@ -85,8 +85,8 @@ class LibraryStatusFiltersTest :
         test("the card's tooltip carries the narrator, so the dense grid can drop the line") {
             val book =
                 contractBook("b1", "Dune").copy(
-                    authors = listOf(BookContributor("a1", "Frank Herbert")),
-                    narrators = listOf(BookContributor("n1", "Scott Brick")),
+                    authors = [BookContributor("a1", "Frank Herbert")],
+                    narrators = [BookContributor("n1", "Scott Brick")],
                     duration = 75_720_000L,
                 )
             val root = mounts.mount { BookCard(book = book, status = BookCardStatus.NotStarted(75_720_000L), onOpen = {}) }

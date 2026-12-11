@@ -34,7 +34,7 @@ class ExternalRatingSourceRepairMigrationTest :
                 v10.execSQL("INSERT INTO sync_cursor (domainName, revision) VALUES ('book_ratings', 700)")
                 v10.close()
 
-                val v11 = helper.runMigrationsAndValidate(version = 11, migrations = listOf(MIGRATION_10_11))
+                val v11 = helper.runMigrationsAndValidate(version = 11, migrations = [MIGRATION_10_11])
 
                 v11.withStatement("SELECT source FROM book_external_ratings ORDER BY source") { statement ->
                     statement.step() shouldBe true

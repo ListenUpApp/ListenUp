@@ -16,7 +16,7 @@ class LiveGlowTest :
         }
 
         test("the breath ends at 1.7 times the avatar, faded out, and rests there until the cycle turns") {
-            listOf(1_600f, 1_800f, 1_999f).forEach { cycleMs ->
+            [1_600f, 1_800f, 1_999f].forEach { cycleMs ->
                 val pose = liveGlowPoseAt(cycleMs)
                 pose.scale shouldBe (1.7f plusOrMinus 0.0001f)
                 pose.alpha shouldBe (0f plusOrMinus 0.0001f)

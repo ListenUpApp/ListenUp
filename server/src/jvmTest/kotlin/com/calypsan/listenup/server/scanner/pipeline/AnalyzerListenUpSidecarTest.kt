@@ -48,7 +48,7 @@ class AnalyzerListenUpSidecarTest :
     FunSpec({
 
         val metadataReader = AbsMetadataReader(contractJson)
-        val emptyParser = EmbeddedMetadataParser(detector = AudioFormatDetector(), parsers = emptyList())
+        val emptyParser = EmbeddedMetadataParser(detector = AudioFormatDetector(), parsers = [])
 
         fun curatedSidecar(
             title: String,
@@ -57,7 +57,7 @@ class AnalyzerListenUpSidecarTest :
         ): ListenUpSidecar =
             ListenUpSidecar(
                 identity = SidecarIdentity(titleAuthor = "$title / Author"),
-                metadata = SidecarCuratedMetadata(title = title, tags = listOf("restored-tag")),
+                metadata = SidecarCuratedMetadata(title = title, tags = ["restored-tag"]),
                 fieldProvenance = fieldProvenance,
                 chapters = chapters,
             )
@@ -78,7 +78,7 @@ class AnalyzerListenUpSidecarTest :
                         val book = analyze(fixture.root.toString(), "Author/My Book", metadataReader, emptyParser, reader)
 
                         book.title shouldBe "Curated Title"
-                        book.tags shouldContainExactly listOf("restored-tag")
+                        book.tags shouldContainExactly ["restored-tag"]
                         val curation = book.sidecarCuration
                         curation.shouldNotBeNull()
                         curation.fieldProvenance shouldBe
@@ -202,10 +202,10 @@ class AnalyzerListenUpSidecarTest :
                                     SidecarChapters(
                                         source = "USER",
                                         entries =
-                                            listOf(
+                                            [
                                                 SidecarChapter(title = "Prelude", startMs = 0L),
                                                 SidecarChapter(title = "Chapter One", startMs = 90_000L),
-                                            ),
+                                            ],
                                     ),
                             )
                         (bookDir / "listenup.json").writeBytes(SidecarJson.serialize(sidecar))
@@ -216,10 +216,10 @@ class AnalyzerListenUpSidecarTest :
                         val curation = book.sidecarCuration
                         curation.shouldNotBeNull()
                         curation.userChapters shouldBe
-                            listOf(
+                            [
                                 SidecarCurationChapter(title = "Prelude", startMs = 0L),
                                 SidecarCurationChapter(title = "Chapter One", startMs = 90_000L),
-                            )
+                            ]
                     }
                 }
             }
@@ -244,14 +244,14 @@ class AnalyzerListenUpSidecarTest :
                                     SidecarChapters(
                                         source = "USER",
                                         entries =
-                                            listOf(
+                                            [
                                                 SidecarChapter(
                                                     title = "Prelude",
                                                     startMs = 0L,
                                                     partTitle = "   ",
                                                     bookTitle = "Book One",
                                                 ),
-                                            ),
+                                            ],
                                         bookTierLabel = "",
                                         partTierLabel = "Sequence",
                                     ),

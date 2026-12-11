@@ -38,7 +38,7 @@ class DiscoverSelectTest :
                     discoverPage(
                         books = picks(2),
                         recentlyAdded = recent(1),
-                        currentlyListening = readyListening(listOf(listenerOf("u9", live = true))),
+                        currentlyListening = readyListening([listenerOf("u9", live = true)]),
                         selection = selection(isSelecting = true, selected = setOf("p0")),
                     )
                 }
@@ -53,7 +53,7 @@ class DiscoverSelectTest :
             val host =
                 mounts.mount {
                     discoverPage(
-                        currentlyListening = readyListening(listOf(listenerOf("u9", live = true))),
+                        currentlyListening = readyListening([listenerOf("u9", live = true)]),
                         selection = selection(isSelecting = true),
                     )
                 }
@@ -86,7 +86,7 @@ class DiscoverSelectTest :
             val host =
                 mounts.mount {
                     discoverPage(
-                        currentlyListening = readyListening(listOf(listenerOf("u9", live = true))),
+                        currentlyListening = readyListening([listenerOf("u9", live = true)]),
                         selection = selection(isSelecting = true, selected = setOf("b-u9")),
                     )
                 }

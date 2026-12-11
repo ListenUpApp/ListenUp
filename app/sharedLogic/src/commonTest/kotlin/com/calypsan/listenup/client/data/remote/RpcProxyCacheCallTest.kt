@@ -126,10 +126,10 @@ class RpcProxyCacheCallTest :
                 val [cache, connects] =
                     scriptedCache(
                         ArrayDeque(
-                            listOf(
+                            [
                                 { throw CancellationException("Client cancelled") },
                                 { "must-not-run" },
-                            ),
+                            ],
                         ),
                     )
 
@@ -149,10 +149,10 @@ class RpcProxyCacheCallTest :
                 val [cache, connects] =
                     scriptedCache(
                         ArrayDeque(
-                            listOf(
+                            [
                                 { throw IllegalStateException("RpcClient was cancelled") },
                                 { "healed" },
-                            ),
+                            ],
                         ),
                         preDeliveryRetryBackoff = backoff,
                     )
@@ -173,10 +173,10 @@ class RpcProxyCacheCallTest :
                 val [cache, connects] =
                     scriptedCache(
                         ArrayDeque(
-                            listOf(
+                            [
                                 { throw IllegalStateException("RpcClient was cancelled") },
                                 { "healed" },
-                            ),
+                            ],
                         ),
                     )
 
@@ -189,7 +189,7 @@ class RpcProxyCacheCallTest :
             runTest {
                 // A vararg element cannot be a trailing lambda; the braces are required.
                 @Suppress("UnnecessaryBracesAroundTrailingLambda")
-                    val [cache, connects] = scriptedCache(ArrayDeque(listOf({ awaitCancellation() })))
+                    val [cache, connects] = scriptedCache(ArrayDeque([{ awaitCancellation() }]))
 
                 // UNDISPATCHED so the body runs to awaitCancellation (past connect) before we cancel.
                 val job = launch(start = CoroutineStart.UNDISPATCHED) { cache.call { it.work() } }
@@ -207,7 +207,7 @@ class RpcProxyCacheCallTest :
 
         test("a business AppResult.Failure returned by the block passes through — no invalidate, no retry") {
             runTest {
-                val [cache, connects] = scriptedCache(ArrayDeque(listOf({ "healthy" }, { "unused" })))
+                val [cache, connects] = scriptedCache(ArrayDeque([{ "healthy" }, { "unused" }]))
 
                 val result: AppResult<String> =
                     cache.call { AppResult.Failure(ValidationError(message = "duplicate")) }
@@ -225,13 +225,13 @@ class RpcProxyCacheCallTest :
                 val [cache, connects] =
                     scriptedCache(
                         ArrayDeque(
-                            listOf(
+                            [
                                 {
                                     calls++
                                     awaitCancellation()
                                 },
                                 { "reconnected" },
-                            ),
+                            ],
                         ),
                     )
 
@@ -258,13 +258,13 @@ class RpcProxyCacheCallTest :
                 val [cache, connects] =
                     scriptedCache(
                         ArrayDeque(
-                            listOf(
+                            [
                                 {
                                     calls++
                                     awaitCancellation()
                                 },
                                 { "must-not-run" },
-                            ),
+                            ],
                         ),
                     )
 
@@ -288,13 +288,13 @@ class RpcProxyCacheCallTest :
                 val [cache, connects] =
                     scriptedCache(
                         ArrayDeque(
-                            listOf(
+                            [
                                 {
                                     barrier.await()
                                     error("RpcClient was cancelled")
                                 },
                                 { "healed" },
-                            ),
+                            ],
                         ),
                     )
 
@@ -314,7 +314,7 @@ class RpcProxyCacheCallTest :
                 val recovery = ScriptedAuthRecovery(AuthRecoveryOutcome.SessionInvalid)
                 val [cache, connects] =
                     scriptedCache(
-                        ArrayDeque(listOf(statuslessHandshake(), { "must-not-run" })),
+                        ArrayDeque([statuslessHandshake(), { "must-not-run" }]),
                         authRecovery = recovery,
                         handshakeStatusVisible = false,
                     )
@@ -337,7 +337,7 @@ class RpcProxyCacheCallTest :
                 val recovery = ScriptedAuthRecovery(AuthRecoveryOutcome.Transient)
                 val [cache, _] =
                     scriptedCache(
-                        ArrayDeque(listOf(statuslessHandshake(), { "must-not-run" })),
+                        ArrayDeque([statuslessHandshake(), { "must-not-run" }]),
                         authRecovery = recovery,
                         handshakeStatusVisible = false,
                     )
@@ -356,7 +356,7 @@ class RpcProxyCacheCallTest :
                 val recovery = ScriptedAuthRecovery(AuthRecoveryOutcome.Refreshed)
                 val [cache, connects] =
                     scriptedCache(
-                        ArrayDeque(listOf(statuslessHandshake(), { "healed" })),
+                        ArrayDeque([statuslessHandshake(), { "healed" }]),
                         authRecovery = recovery,
                         handshakeStatusVisible = false,
                     )
@@ -376,7 +376,7 @@ class RpcProxyCacheCallTest :
                 // network fault — so the ambiguity arm must not fire here at all.
                 val [cache, connects] =
                     scriptedCache(
-                        ArrayDeque(listOf(statuslessHandshake(), statuslessHandshake())),
+                        ArrayDeque([statuslessHandshake(), statuslessHandshake()]),
                         handshakeStatusVisible = false,
                     )
 
@@ -397,7 +397,7 @@ class RpcProxyCacheCallTest :
                 val recovery = ScriptedAuthRecovery(AuthRecoveryOutcome.SessionInvalid)
                 val [cache, connects] =
                     scriptedCache(
-                        ArrayDeque(listOf(statuslessHandshake(), statuslessHandshake())),
+                        ArrayDeque([statuslessHandshake(), statuslessHandshake()]),
                         authRecovery = recovery,
                         handshakeStatusVisible = true,
                     )
@@ -419,10 +419,10 @@ class RpcProxyCacheCallTest :
                 val [cache, connects] =
                     scriptedCache(
                         ArrayDeque(
-                            listOf(
+                            [
                                 { throw WebSocketException("expected status code 101 but was 401") },
                                 { throw WebSocketException("expected status code 101 but was 401") },
-                            ),
+                            ],
                         ),
                         authRecovery = recovery,
                     )
@@ -453,10 +453,10 @@ class RpcProxyCacheCallTest :
                 val [cache, connects] =
                     scriptedCache(
                         ArrayDeque(
-                            listOf(
+                            [
                                 { throw WebSocketException("expected status code 101 but was 401") },
                                 { "must-not-run" },
-                            ),
+                            ],
                         ),
                         authRecovery = failingRecovery,
                     )
@@ -487,10 +487,10 @@ class RpcProxyCacheCallTest :
                 val [cache, connects] =
                     scriptedCache(
                         ArrayDeque(
-                            listOf(
+                            [
                                 { throw WebSocketException("expected status code 101 but was 401") },
                                 { "must-not-run" },
-                            ),
+                            ],
                         ),
                         authRecovery = transientRecovery,
                     )
@@ -530,10 +530,10 @@ class RpcProxyCacheCallTest :
                 val [cache, connects] =
                     scriptedCache(
                         ArrayDeque(
-                            listOf(
+                            [
                                 { throw WebSocketException("expected status code 101 but was 401") },
                                 { "must-not-run" },
-                            ),
+                            ],
                         ),
                         authRecovery = hangingRecovery,
                     )
@@ -604,10 +604,10 @@ class RpcProxyCacheCallTest :
                 val [cache, connects] =
                     scriptedCache(
                         ArrayDeque(
-                            listOf(
+                            [
                                 { throw CancellationException("Client cancelled") },
                                 { "healed" },
-                            ),
+                            ],
                         ),
                     )
 
@@ -622,13 +622,13 @@ class RpcProxyCacheCallTest :
                 val [cache, connects] =
                     scriptedCache(
                         ArrayDeque(
-                            listOf(
+                            [
                                 {
                                     calls++
                                     awaitCancellation()
                                 },
                                 { "healed" },
-                            ),
+                            ],
                         ),
                     )
 
@@ -643,11 +643,11 @@ class RpcProxyCacheCallTest :
                 val [cache, connects] =
                     scriptedCache(
                         ArrayDeque(
-                            listOf(
+                            [
                                 { throw CancellationException("Client cancelled") },
                                 { throw CancellationException("Client cancelled") },
                                 { "must-not-run" },
-                            ),
+                            ],
                         ),
                     )
 
@@ -668,7 +668,7 @@ class RpcProxyCacheCallTest :
                 val [cache, connects] =
                     scriptedCache(
                         ArrayDeque(
-                            listOf(
+                            [
                                 {
                                     calls++
                                     awaitCancellation()
@@ -678,7 +678,7 @@ class RpcProxyCacheCallTest :
                                     awaitCancellation()
                                 },
                                 { "must-not-run" },
-                            ),
+                            ],
                         ),
                     )
 
@@ -701,10 +701,10 @@ class RpcProxyCacheCallTest :
                 val [cache, connects] =
                     scriptedCache(
                         ArrayDeque(
-                            listOf(
+                            [
                                 { throw CancellationException("Client cancelled") },
                                 { "must-not-run" },
-                            ),
+                            ],
                         ),
                     )
 

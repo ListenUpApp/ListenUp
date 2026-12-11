@@ -72,7 +72,7 @@ fun ImportFlowPage(
     Div(attrs = { classes("iflow") }) {
         // Only where leaving is harmless: before a file is picked, and after the run has ended.
         if (state is ImportFlowUiState.Idle || state is ImportFlowUiState.Done || state is ImportFlowUiState.Error) {
-            Breadcrumb(trail = listOf("Imports", "Audiobookshelf"), onNavigate = { onOpenImports() })
+            Breadcrumb(trail = ["Imports", "Audiobookshelf"], onNavigate = { onOpenImports() })
         }
 
         PageHeader(title = "Import from Audiobookshelf")

@@ -12,7 +12,7 @@ object Language {
      * Ordered by likely usage frequency in audiobook collections.
      */
     val commonLanguages: List<String> =
-        listOf(
+        [
             "en",
             "es",
             "fr",
@@ -28,7 +28,7 @@ object Language {
             "no",
             "pl",
             "ar",
-        )
+        ]
 
     /**
      * Complete ISO 639-1 code to display name mapping.

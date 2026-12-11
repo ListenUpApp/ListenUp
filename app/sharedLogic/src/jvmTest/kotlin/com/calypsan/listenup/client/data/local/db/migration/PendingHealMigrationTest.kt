@@ -24,7 +24,7 @@ class PendingHealMigrationTest :
                 )
                 v28.close()
 
-                val v29 = helper.runMigrationsAndValidate(version = 29, migrations = listOf(MIGRATION_28_29))
+                val v29 = helper.runMigrationsAndValidate(version = 29, migrations = [MIGRATION_28_29])
 
                 v29.withStatement("SELECT clientOpId, failureCount FROM pending_operation") { statement ->
                     statement.step() shouldBe true

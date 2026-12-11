@@ -45,7 +45,7 @@ data class ChapterReadership internal constructor(
         val you = current?.you ?: return this
         val placedYou =
             PlacedReader(face = you, chapterId = current.chapterId, chapterIndex = current.index, lastPlayedAtMs = null)
-        return copy(placed = listOf(placedYou) + placed.filterNot { it.face.isYou })
+        return copy(placed = [placedYou] + placed.filterNot { it.face.isYou })
     }
 
     /**
@@ -72,7 +72,7 @@ data class ChapterReadership internal constructor(
     /** Holds [None]. */
     companion object {
         /** Nobody on any chapter. */
-        val None: ChapterReadership = ChapterReadership(emptyList(), emptyMap())
+        val None: ChapterReadership = ChapterReadership([], emptyMap())
     }
 }
 

@@ -100,7 +100,7 @@ class ReadingOrderBookRepository(
             ?.toPayload()
 
     override fun readPayloads(idStrs: List<String>): List<ReadingOrderBookSyncPayload> {
-        if (idStrs.isEmpty()) return emptyList()
+        if (idStrs.isEmpty()) return []
         val byId =
             idStrs
                 .chunked(SQLITE_IN_CHUNK)

@@ -15,8 +15,8 @@ private val logger = loggerFor<DescTxtParser>()
  * multi-paragraph description survives intact. An empty file yields `null`.
  */
 internal class DescTxtParser : SidecarParser {
-    override val supportedFilenames: Set<String> = setOf("desc.txt")
-    override val supportedExtensions: Set<String> = emptySet()
+    override val supportedFilenames: Set<String> = ["desc.txt"]
+    override val supportedExtensions: Set<String> = []
 
     override suspend fun parse(file: Path): SidecarMetadata? =
         try {

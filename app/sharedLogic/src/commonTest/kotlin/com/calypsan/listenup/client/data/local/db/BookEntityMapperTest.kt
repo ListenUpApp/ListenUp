@@ -85,10 +85,10 @@ class BookEntityMapperTest :
                 rootRelPath = "books/way-of-kings",
                 inode = null,
                 scannedAt = PAYLOAD_CREATED_AT_MS,
-                contributors = emptyList(),
-                series = emptyList(),
-                audioFiles = emptyList(),
-                chapters = emptyList(),
+                contributors = [],
+                series = [],
+                audioFiles = [],
+                chapters = [],
                 revision = revision,
                 updatedAt = updatedAt,
                 createdAt = createdAt,
@@ -216,7 +216,7 @@ class BookEntityMapperTest :
         }
 
         test("toBookEntity carries the live match from payload, and clears it when the server has none") {
-            val match = LastMatch("r1", 5L, "u1", 3L, listOf(AppliedChange.Cover(MetadataSource("audible", "Audible"))))
+            val match = LastMatch("r1", 5L, "u1", 3L, [AppliedChange.Cover(MetadataSource("audible", "Audible"))])
             val existing = mapper.toBookEntity(bookPayload().copy(lastMatch = match), existing = null)
             existing.lastMatch shouldBe match
             mapper.toBookEntity(bookPayload(), existing = existing).lastMatch.shouldBeNull()
@@ -237,10 +237,10 @@ class BookEntityMapperTest :
                         hasScanWarning = hasScanWarning,
                         coverDownloadedAt = coverDownloadedAt,
                     ),
-                contributors = emptyList(),
-                contributorRoles = emptyList(),
-                series = emptyList(),
-                seriesSequences = emptyList(),
+                contributors = [],
+                contributorRoles = [],
+                series = [],
+                seriesSequences = [],
             )
 
         test("toDetail carries hasScanWarning from the book entity — true and false") {
@@ -250,10 +250,10 @@ class BookEntityMapperTest :
             val imageStorage = mock<ImageStorage> { every { getCoverPath(any()) } returns "/covers/book-1.jpg" }
 
             bookWithContributors(hasScanWarning = true)
-                .toDetail(imageStorage, genres = emptyList(), tags = emptyList(), moods = emptyList())
+                .toDetail(imageStorage, genres = [], tags = [], moods = [])
                 .hasScanWarning shouldBe true
             bookWithContributors(hasScanWarning = false)
-                .toDetail(imageStorage, genres = emptyList(), tags = emptyList(), moods = emptyList())
+                .toDetail(imageStorage, genres = [], tags = [], moods = [])
                 .hasScanWarning shouldBe false
         }
 
@@ -262,14 +262,14 @@ class BookEntityMapperTest :
             val withGain =
                 BookWithContributors(
                     book = bookEntity().copy(normalizationGainDb = -3.1f),
-                    contributors = emptyList(),
-                    contributorRoles = emptyList(),
-                    series = emptyList(),
-                    seriesSequences = emptyList(),
+                    contributors = [],
+                    contributorRoles = [],
+                    series = [],
+                    seriesSequences = [],
                 )
 
             withGain
-                .toDetail(imageStorage, genres = emptyList(), tags = emptyList(), moods = emptyList())
+                .toDetail(imageStorage, genres = [], tags = [], moods = [])
                 .normalizationGainDb shouldBe -3.1f
         }
 
@@ -292,11 +292,11 @@ class BookEntityMapperTest :
             val imageStorage = mock<ImageStorage> { every { getCoverPath(any()) } returns "/covers/book-1.jpg" }
 
             bookWithContributors(coverDownloadedAt = null)
-                .toDetail(imageStorage, genres = emptyList(), tags = emptyList(), moods = emptyList())
+                .toDetail(imageStorage, genres = [], tags = [], moods = [])
                 .coverPath
                 .shouldBeNull()
             bookWithContributors(coverDownloadedAt = Timestamp(ENTITY_UPDATED_AT_MS))
-                .toDetail(imageStorage, genres = emptyList(), tags = emptyList(), moods = emptyList())
+                .toDetail(imageStorage, genres = [], tags = [], moods = [])
                 .coverPath shouldBe "/covers/book-1.jpg"
         }
 

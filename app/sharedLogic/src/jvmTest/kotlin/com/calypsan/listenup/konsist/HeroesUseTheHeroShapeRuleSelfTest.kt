@@ -17,7 +17,7 @@ class HeroesUseTheHeroShapeRuleSelfTest :
                 |    ),
                 |)
                 """.trimMargin()
-            handRolledHeroShapeLines(source) shouldBe listOf(1, 3)
+            handRolledHeroShapeLines(source) shouldBe [1, 3]
         }
 
         test("the token, top-led geometry and percent avatar shapes are not reported") {
@@ -28,7 +28,7 @@ class HeroesUseTheHeroShapeRuleSelfTest :
                 |RoundedCornerShape(bottomStartPercent = 54, topStartPercent = 46)
                 |RoundedCornerShape(24.dp)
                 """.trimMargin()
-            handRolledHeroShapeLines(source) shouldBe emptyList()
+            handRolledHeroShapeLines(source) shouldBe []
         }
 
         test("a shape quoted in a comment is not reported") {
@@ -37,6 +37,6 @@ class HeroesUseTheHeroShapeRuleSelfTest :
                 |// was RoundedCornerShape(bottomStart = 44.dp, bottomEnd = 44.dp)
                 |/* RoundedCornerShape(bottomStart = 32.dp) */
                 """.trimMargin()
-            handRolledHeroShapeLines(source) shouldBe emptyList()
+            handRolledHeroShapeLines(source) shouldBe []
         }
     })

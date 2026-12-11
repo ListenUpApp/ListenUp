@@ -160,7 +160,7 @@ class BookDetailPanesTest :
                                 openDiscover = fixedDiscover(),
                                 openActivityFeed = fixedActivityFeed(),
                                 openSettings = fixedSettings(),
-                                openLicences = fixedLicences(LicencesUiState.Ready(emptyList())),
+                                openLicences = fixedLicences(LicencesUiState.Ready([])),
                                 openDevices = fixedDevices(),
                                 openHardcover = fixedHardcover(),
                                 openAdmin = fixedAdmin(),
@@ -255,7 +255,7 @@ class BookDetailPanesTest :
 
         test("a book whose files never got scanned says so rather than drawing an empty table") {
             val [host, router] =
-                mountAt("/book/42/files", fixedBookDetail(readyBook(audioFiles = emptyList())))
+                mountAt("/book/42/files", fixedBookDetail(readyBook(audioFiles = [])))
 
             try {
                 (host.querySelector(".bd .tblwrap") == null) shouldBe true
@@ -395,7 +395,7 @@ class BookDetailPanesTest :
             val [host, router] =
                 mountAt(
                     "/book/42/files",
-                    fixedBookDetail(readyBook(audioFiles = emptyList()), documents = sampleDocuments()),
+                    fixedBookDetail(readyBook(audioFiles = []), documents = sampleDocuments()),
                 )
 
             try {

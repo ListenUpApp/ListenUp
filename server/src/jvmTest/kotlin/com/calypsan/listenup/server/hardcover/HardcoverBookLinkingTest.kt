@@ -123,7 +123,7 @@ private class LinkingRig(
                 9_001L,
                 427_578L,
                 "Project Hail Mary",
-                listOf("Andy Weir"),
+                ["Andy Weir"],
                 readingFormatId = 2,
                 defaultAudioEditionId = 9_001L,
                 ratingsCount = 8_107,
@@ -149,26 +149,26 @@ class HardcoverBookLinkingTest :
                 connect()
                 serviceAs(UserRole.ROOT).searchCatalog("hail mary") shouldBe
                     AppResult.Success(
-                        listOf(
+                        [
                             HardcoverBookCandidate(
                                 427_578L,
                                 9_001L,
                                 "Project Hail Mary",
-                                listOf("Andy Weir"),
+                                ["Andy Weir"],
                                 releaseYear = 2021,
                                 ratingsCount = 8_107,
                             ),
-                        ),
+                        ],
                     )
-                hardcover.operations shouldBe listOf("search", "books_by_ids")
+                hardcover.operations shouldBe ["search", "books_by_ids"]
             }
         }
 
         test("a search with no hits asks Hardcover once and finds nothing") {
             linkingTest {
                 connect()
-                serviceAs(UserRole.ROOT).searchCatalog("nothing like it") shouldBe AppResult.Success(emptyList())
-                hardcover.operations shouldBe listOf("search")
+                serviceAs(UserRole.ROOT).searchCatalog("nothing like it") shouldBe AppResult.Success([])
+                hardcover.operations shouldBe ["search"]
             }
         }
 
@@ -178,7 +178,7 @@ class HardcoverBookLinkingTest :
                 serviceAs(
                     UserRole.ROOT,
                 ).searchCatalog("   ").shouldBeInstanceOf<AppResult.Failure>().error.shouldBeInstanceOf<ValidationError>()
-                hardcover.operations shouldBe emptyList()
+                hardcover.operations shouldBe []
             }
         }
 
@@ -215,7 +215,7 @@ class HardcoverBookLinkingTest :
                     .single()
                     .hcBookId shouldBe 427_578L
                 refreshes.get() shouldBe 1
-                hardcover.operations shouldBe listOf("search", "search", "books_by_ids")
+                hardcover.operations shouldBe ["search", "search", "books_by_ids"]
             }
         }
 
@@ -244,7 +244,7 @@ class HardcoverBookLinkingTest :
 
                 links.linkFor(USER, BOOK)!!.method shouldBe HardcoverMatchMethod.MANUAL
                 outbox.head(USER)!!.bookId shouldBe BOOK
-                nudged shouldBe listOf(USER)
+                nudged shouldBe [USER]
             }
         }
 
@@ -269,7 +269,7 @@ class HardcoverBookLinkingTest :
                         .shouldBeInstanceOf<HardcoverBookMatch.Linked>()
                 match.method shouldBe HardcoverMatchMethod.ASIN
                 match.chosenByYou shouldBe false
-                pulls.matchChanges shouldBe listOf(USER to BOOK, USER to BOOK)
+                pulls.matchChanges shouldBe [USER to BOOK, USER to BOOK]
             }
         }
 
@@ -282,7 +282,7 @@ class HardcoverBookLinkingTest :
                     AppResult.Success(Unit)
                 links.linkFor(USER, BOOK)!!.method shouldBe HardcoverMatchMethod.ISBN
                 outbox.head(USER)!!.bookId shouldBe BOOK
-                nudged shouldBe listOf(USER)
+                nudged shouldBe [USER]
             }
         }
 
@@ -369,7 +369,7 @@ class HardcoverBookLinkingTest :
                 connect()
                 serviceAs(UserRole.ROOT).linkBook(BookId(BOOK), 427_578L, 9_001L) shouldBe AppResult.Success(Unit)
                 serviceAs(UserRole.ROOT).unlinkBook(BookId(BOOK)) shouldBe AppResult.Success(Unit)
-                pulls.matchChanges shouldBe listOf(USER to BOOK, USER to BOOK)
+                pulls.matchChanges shouldBe [USER to BOOK, USER to BOOK]
             }
         }
 
@@ -392,7 +392,7 @@ class HardcoverBookLinkingTest :
                 links.recordAutomaticMatch(USER, "book-3", HardcoverMatch(1L, null, HardcoverMatchMethod.ASIN))
 
                 serviceAs(UserRole.ROOT).booksNeedingMatch() shouldBe
-                    AppResult.Success(listOf(BookId("book-2"), BookId(BOOK)))
+                    AppResult.Success([BookId("book-2"), BookId(BOOK)])
             }
         }
 
@@ -404,7 +404,7 @@ class HardcoverBookLinkingTest :
                 links.recordAutomaticMatch(USER, "book-2", null)
                 sql.seedExclusion(USER, BOOK, at = T0)
 
-                serviceAs(UserRole.ROOT).booksNeedingMatch() shouldBe AppResult.Success(listOf(BookId("book-2")))
+                serviceAs(UserRole.ROOT).booksNeedingMatch() shouldBe AppResult.Success([BookId("book-2")])
             }
         }
 
@@ -412,7 +412,7 @@ class HardcoverBookLinkingTest :
             linkingTest {
                 connect()
                 links.recordAutomaticMatch(USER, BOOK, null)
-                serviceAs(UserRole.MEMBER).booksNeedingMatch() shouldBe AppResult.Success(emptyList())
+                serviceAs(UserRole.MEMBER).booksNeedingMatch() shouldBe AppResult.Success([])
             }
         }
 
@@ -489,7 +489,7 @@ class HardcoverBookLinkingTest :
                         hcBookId = 427_578L,
                         hcEditionId = 9_001L,
                         title = "Project Hail Mary",
-                        authors = listOf("Andy Weir"),
+                        authors = ["Andy Weir"],
                         releaseYear = 2021,
                         chosenByYou = true,
                         sync = HardcoverBookSync.NOTHING_SENT_YET,

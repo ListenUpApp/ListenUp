@@ -232,7 +232,7 @@ private suspend fun scanAndIngest(
         Analyzer(
             rootPath = root,
             metadataReader = AbsMetadataReader(contractJson),
-            embeddedMetadataParser = EmbeddedMetadataParser(detector = AudioFormatDetector(), parsers = emptyList()),
+            embeddedMetadataParser = EmbeddedMetadataParser(detector = AudioFormatDetector(), parsers = []),
         )
     val analyzed: List<AnalyzedBook> =
         analyzer

@@ -22,7 +22,7 @@ fun stableAvatarColorHex(userId: String): String {
 }
 
 private val AVATAR_PALETTE =
-    listOf(
+    [
         "#E53935",
         "#D81B60",
         "#8E24AA",
@@ -35,4 +35,4 @@ private val AVATAR_PALETTE =
         "#43A047",
         "#FB8C00",
         "#6D4C41",
-    )
+    ]

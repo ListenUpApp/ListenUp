@@ -108,7 +108,7 @@ class SeriesRepositoryTest :
                     repo.resolveOrCreate("Series One")
                     repo.resolveOrCreate("Series Two")
                     val page = repo.pullSince(userId = null, cursor = 0L, limit = 10)
-                    page.items.map { it.name } shouldContainExactly listOf("Series One", "Series Two")
+                    page.items.map { it.name } shouldContainExactly ["Series One", "Series Two"]
                 }
             }
         }
@@ -152,7 +152,7 @@ class SeriesRepositoryTest :
                     // The digest counts LIVE rows only (F1); the parity helper mirrors that set, so a
                     // tombstoned series is excluded — feeding the client DigestComputer the same rows.
                     val ids = repo.allIdRevisionsForTest().map { it.first }
-                    ids shouldContainExactly listOf(keep.value)
+                    ids shouldContainExactly [keep.value]
                 }
             }
         }
@@ -175,7 +175,7 @@ class SeriesRepositoryTest :
                 runTest {
                     val existingId = repo.resolveOrCreate("The Stormlight Archive")
 
-                    val map = repo.resolveOrCreateAll(listOf("The Stormlight Archive", "Mistborn"))
+                    val map = repo.resolveOrCreateAll(["The Stormlight Archive", "Mistborn"])
 
                     map[normalizeForDedup("The Stormlight Archive")] shouldBe existingId
                     val newKey = normalizeForDedup("Mistborn")
@@ -191,7 +191,7 @@ class SeriesRepositoryTest :
                 runTest {
                     val map =
                         repo.resolveOrCreateAll(
-                            listOf("The Stormlight Archive", "  the   STORMLIGHT archive "),
+                            ["The Stormlight Archive", "  the   STORMLIGHT archive "],
                         )
                     map.values.toSet().size shouldBe 1
                     map.values.first() shouldBe repo.resolveOrCreate("The Stormlight Archive")
@@ -215,7 +215,7 @@ class SeriesRepositoryTest :
                         }
                     advanceUntilIdle()
 
-                    repo.resolveOrCreateAll(listOf("Pre Existing Series", "New Series A", "New Series B"))
+                    repo.resolveOrCreateAll(["Pre Existing Series", "New Series A", "New Series B"])
                     advanceUntilIdle()
                     collector.cancel()
 
@@ -234,7 +234,7 @@ class SeriesRepositoryTest :
             withSqlDatabase {
                 val repo = SeriesRepository(db = sql, bus = ChangeBus(), registry = SyncRegistry())
                 runTest {
-                    repo.resolveOrCreateAll(emptyList()) shouldBe emptyMap()
+                    repo.resolveOrCreateAll([]) shouldBe emptyMap()
                     repo.listLiveIds() shouldBe emptySet()
                 }
             }
@@ -288,7 +288,7 @@ class SeriesRepositoryTest :
                             .revision
 
                     val resolved =
-                        repo.resolveOrCreateAll(listOf("Purged Saga", "Live Saga", "Brand New Saga"))
+                        repo.resolveOrCreateAll(["Purged Saga", "Live Saga", "Brand New Saga"])
 
                     resolved.values.toSet().size shouldBe 3
                     resolved.values shouldContain purged // same id — no re-mint

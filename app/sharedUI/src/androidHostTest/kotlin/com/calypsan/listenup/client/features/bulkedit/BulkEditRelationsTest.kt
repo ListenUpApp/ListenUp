@@ -48,7 +48,7 @@ class BulkEditRelationsTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private fun editing(edits: List<BulkEdit> = emptyList()) =
+    private fun editing(edits: List<BulkEdit> = []) =
         BulkEditUiState.Editing(
             bookCount = 40,
             edits = edits,
@@ -79,9 +79,9 @@ class BulkEditRelationsTest {
                     state = state,
                     offers =
                         BulkEditOffers(
-                            genres = listOf(FANTASY, HORROR),
-                            tags = listOf(FOUND_FAMILY),
-                            moods = listOf(FEEL_GOOD),
+                            genres = [FANTASY, HORROR],
+                            tags = [FOUND_FAMILY],
+                            moods = [FEEL_GOOD],
                         ),
                     actions = actions,
                 )
@@ -93,8 +93,8 @@ class BulkEditRelationsTest {
     @Test
     fun `a series match says where it sits and how big it is`() {
         val era1 =
-            SeriesSearchResult(id = "era1", name = "Mistborn Era 1", bookCount = 4, parentPath = listOf("Cosmere", "Mistborn"))
-        renderCredits(editing(), offers = BulkEditOffers(seriesMatches = listOf(era1)))
+            SeriesSearchResult(id = "era1", name = "Mistborn Era 1", bookCount = 4, parentPath = ["Cosmere", "Mistborn"])
+        renderCredits(editing(), offers = BulkEditOffers(seriesMatches = [era1]))
 
         composeRule.onNodeWithText("Search series").performTextInput("Era")
 
@@ -119,14 +119,14 @@ class BulkEditRelationsTest {
         composeRule.onNodeWithText("Search genres").performTextInput("Fant")
         composeRule.onNodeWithText("Fantasy").performClick()
 
-        chosen?.map { it.genreId.value } shouldBe listOf("g1")
+        chosen?.map { it.genreId.value } shouldBe ["g1"]
     }
 
     @Test
     fun `an armed picker counts the books it would actually reach`() {
         // Twelve of forty, not forty: the count is this field's own preview row, because the books
         // that already carry the genre are not books this changes.
-        render(editing(listOf(BulkEdit.AddGenres(listOf(BookGenreInput(genreId = GenreId("g1")))))))
+        render(editing([BulkEdit.AddGenres([BookGenreInput(genreId = GenreId("g1"))])]))
 
         composeRule
             .onNodeWithText("Written to 12 of 40 books.", useUnmergedTree = true)
@@ -141,7 +141,7 @@ class BulkEditRelationsTest {
         composeRule.onNodeWithText("Search tags").performTextInput("Found")
         composeRule.onNodeWithText("Found Family").performClick()
 
-        chosen shouldBe listOf("Found Family")
+        chosen shouldBe ["Found Family"]
     }
 
     @Test
@@ -180,7 +180,7 @@ class BulkEditRelationsTest {
     fun `a picked mood is offered as a chip and can be taken back off`() {
         var chosen: List<String>? = null
         render(
-            editing(listOf(BulkEdit.AddMoods(listOf("Feel-Good")))),
+            editing([BulkEdit.AddMoods(["Feel-Good"])]),
             BulkEditFormActions(onMoodsChange = { chosen = it }),
         )
 

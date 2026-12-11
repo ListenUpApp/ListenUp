@@ -29,14 +29,14 @@ class ProfilePresentationModuleVerifyTest :
         test("profilePresentationModule wires up against its declared external dependencies") {
             profilePresentationModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         PublicProfileDao::class,
                         ShelfRepository::class,
                         UserRepository::class,
                         ProfileEditRepository::class,
                         UserProfileRepository::class,
                         ActivityRepository::class,
-                    ),
+                    ],
             )
         }
     })

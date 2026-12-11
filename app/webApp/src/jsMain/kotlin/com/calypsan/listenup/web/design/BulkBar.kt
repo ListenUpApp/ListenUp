@@ -36,7 +36,7 @@ class BulkAction(
 fun BulkBar(
     count: Int,
     label: String,
-    actions: List<BulkAction> = emptyList(),
+    actions: List<BulkAction> = [],
     onClear: () -> Unit,
     /** "Select all N", before the actions and inside the roving toolbar; null offers none. */
     selectAll: BulkAction? = null,

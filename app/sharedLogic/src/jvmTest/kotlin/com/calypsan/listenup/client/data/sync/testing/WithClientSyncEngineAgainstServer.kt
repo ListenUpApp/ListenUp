@@ -289,7 +289,7 @@ internal fun withClientSyncEngineAgainstServer(block: suspend ClientEngineScope.
                             WriteJournal(
                                 kotlinx.io.files.Path(Files.createTempDirectory("listenup-c3-journal-").toString()),
                             ),
-                            { emptyList() },
+                            { [] },
                         ),
                     ),
                 sql = serverSqlDb,

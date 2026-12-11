@@ -676,9 +676,9 @@ private fun minimalBook(rootRelPath: String): AnalyzedBook {
             fileType = FileType.AUDIO,
         )
     return AnalyzedBook(
-        candidate = CandidateBook(rootRelPath = rootRelPath, isFile = false, files = listOf(file)),
+        candidate = CandidateBook(rootRelPath = rootRelPath, isFile = false, files = [file]),
         title = rootRelPath.substringAfterLast('/'),
-        tracks = listOf(TrackEntry(file = file)),
+        tracks = [TrackEntry(file = file)],
     )
 }
 
@@ -701,9 +701,9 @@ private fun minimalBookWithMp3(
             fileType = FileType.AUDIO,
         )
     return AnalyzedBook(
-        candidate = CandidateBook(rootRelPath = rootRelPath, isFile = false, files = listOf(file)),
+        candidate = CandidateBook(rootRelPath = rootRelPath, isFile = false, files = [file]),
         title = "Persist Test Book",
-        tracks = listOf(TrackEntry(file = file)),
+        tracks = [TrackEntry(file = file)],
     )
 }
 

@@ -160,8 +160,8 @@ class ShelfAccessTest :
             f.collectionBookRepo.upsert(membership("all-books", "glob")).shouldSucceed()
             f.grantRepo.upsert(share("all-books-grant-b", "all-books", "b", SharePermission.Read)).shouldSucceed()
 
-            val shelfS = seedShelf(f, "a", name = "Shared Picks", isPrivate = false, bookIds = listOf("pub", "priv", "glob"))
-            val shelfP = seedShelf(f, "a", name = "Secret", isPrivate = true, bookIds = listOf("pub"))
+            val shelfS = seedShelf(f, "a", name = "Shared Picks", isPrivate = false, bookIds = ["pub", "priv", "glob"])
+            val shelfP = seedShelf(f, "a", name = "Secret", isPrivate = true, bookIds = ["pub"])
             return shelfS to shelfP
         }
 
@@ -172,7 +172,7 @@ class ShelfAccessTest :
                 sql.seedTestLibraryAndFolder()
                 sql.seedTestUser("a")
                 sql.seedTestUser("b")
-                listOf("pub", "priv", "glob").forEach { sql.seedTestBook(it) }
+                ["pub", "priv", "glob"].forEach { sql.seedTestBook(it) }
                 val f = fixtures(this)
                 runTest {
                     val [shelfS, _] = seedBaseFixture(f)
@@ -184,7 +184,7 @@ class ShelfAccessTest :
                     val detail = service(this@withSqlDatabase).actAs("b").getShelf(shelfS).value()
                     detail.isOwner shouldBe false
                     detail.bookCount shouldBe 2
-                    detail.books.map { it.bookId } shouldContainExactly listOf("pub", "glob")
+                    detail.books.map { it.bookId } shouldContainExactly ["pub", "glob"]
                 }
             }
         }
@@ -194,7 +194,7 @@ class ShelfAccessTest :
                 sql.seedTestLibraryAndFolder()
                 sql.seedTestUser("a")
                 sql.seedTestUser("b")
-                listOf("pub", "priv", "glob").forEach { sql.seedTestBook(it) }
+                ["pub", "priv", "glob"].forEach { sql.seedTestBook(it) }
                 val f = fixtures(this)
                 runTest {
                     val [shelfS, _] = seedBaseFixture(f)
@@ -205,7 +205,7 @@ class ShelfAccessTest :
                     val detail = service(this@withSqlDatabase).actAs("a").getShelf(shelfS).value()
                     detail.isOwner shouldBe true
                     detail.bookCount shouldBe 3
-                    detail.books.map { it.bookId } shouldContainExactly listOf("pub", "priv", "glob")
+                    detail.books.map { it.bookId } shouldContainExactly ["pub", "priv", "glob"]
                 }
             }
         }
@@ -215,7 +215,7 @@ class ShelfAccessTest :
                 sql.seedTestLibraryAndFolder()
                 sql.seedTestUser("a")
                 sql.seedTestUser("b")
-                listOf("pub", "priv", "glob").forEach { sql.seedTestBook(it) }
+                ["pub", "priv", "glob"].forEach { sql.seedTestBook(it) }
                 val f = fixtures(this)
                 runTest {
                     val [shelfS, _] = seedBaseFixture(f)
@@ -223,7 +223,7 @@ class ShelfAccessTest :
                     val detail = service(this@withSqlDatabase).actAs("b", UserRole.ADMIN).getShelf(shelfS).value()
                     detail.isOwner shouldBe false
                     detail.bookCount shouldBe 3
-                    detail.books.map { it.bookId } shouldContainExactly listOf("pub", "priv", "glob")
+                    detail.books.map { it.bookId } shouldContainExactly ["pub", "priv", "glob"]
                 }
             }
         }
@@ -235,7 +235,7 @@ class ShelfAccessTest :
                 sql.seedTestLibraryAndFolder()
                 sql.seedTestUser("a")
                 sql.seedTestUser("b")
-                listOf("pub", "priv", "glob").forEach { sql.seedTestBook(it) }
+                ["pub", "priv", "glob"].forEach { sql.seedTestBook(it) }
                 val f = fixtures(this)
                 runTest {
                     val [_, shelfP] = seedBaseFixture(f)
@@ -254,12 +254,12 @@ class ShelfAccessTest :
                 sql.seedTestLibraryAndFolder()
                 sql.seedTestUser("a")
                 sql.seedTestUser("b")
-                listOf("pub", "priv", "glob").forEach { sql.seedTestBook(it) }
+                ["pub", "priv", "glob"].forEach { sql.seedTestBook(it) }
                 val f = fixtures(this)
                 runTest {
                     val [shelfS, _] = seedBaseFixture(f)
                     // B owns a public shelf of their own — it must be excluded from B's discovery.
-                    seedShelf(f, "b", name = "My Own", isPrivate = false, bookIds = listOf("pub"))
+                    seedShelf(f, "b", name = "My Own", isPrivate = false, bookIds = ["pub"])
 
                     val discovered = service(this@withSqlDatabase).actAs("b").discoverShelves().value()
 
@@ -276,7 +276,7 @@ class ShelfAccessTest :
                         .getShelf(s.shelf.id)
                         .value()
                         .books
-                        .map { it.bookId } shouldContainExactly listOf("pub", "glob")
+                        .map { it.bookId } shouldContainExactly ["pub", "glob"]
                 }
             }
         }
@@ -288,12 +288,12 @@ class ShelfAccessTest :
                 sql.seedTestLibraryAndFolder()
                 sql.seedTestUser("a")
                 sql.seedTestUser("b")
-                listOf("pub", "priv", "glob").forEach { sql.seedTestBook(it) }
+                ["pub", "priv", "glob"].forEach { sql.seedTestBook(it) }
                 val f = fixtures(this)
                 runTest {
                     seedBaseFixture(f)
                     // A second public shelf X whose ONLY book is priv (invisible to B).
-                    seedShelf(f, "a", name = "All Hidden", isPrivate = false, bookIds = listOf("priv"))
+                    seedShelf(f, "a", name = "All Hidden", isPrivate = false, bookIds = ["priv"])
 
                     val discovered = service(this@withSqlDatabase).actAs("b").discoverShelves().value()
 
@@ -309,7 +309,7 @@ class ShelfAccessTest :
                 sql.seedTestLibraryAndFolder()
                 sql.seedTestUser("a")
                 sql.seedTestUser("b")
-                listOf("pub", "priv", "glob").forEach { sql.seedTestBook(it) }
+                ["pub", "priv", "glob"].forEach { sql.seedTestBook(it) }
                 val f = fixtures(this)
                 runTest {
                     seedBaseFixture(f)
@@ -329,14 +329,14 @@ class ShelfAccessTest :
                 sql.seedTestLibraryAndFolder()
                 sql.seedTestUser("a")
                 sql.seedTestUser("b")
-                listOf("pub", "priv", "glob").forEach { sql.seedTestBook(it) }
+                ["pub", "priv", "glob"].forEach { sql.seedTestBook(it) }
                 val f = fixtures(this)
                 runTest {
                     seedBaseFixture(f) // S is discoverable (has pub, glob)
                     // A second discoverable public shelf, plus one all-inaccessible shelf that
                     // must NOT consume a limit slot.
-                    seedShelf(f, "a", name = "More", isPrivate = false, bookIds = listOf("glob"))
-                    seedShelf(f, "a", name = "Hidden", isPrivate = false, bookIds = listOf("priv"))
+                    seedShelf(f, "a", name = "More", isPrivate = false, bookIds = ["glob"])
+                    seedShelf(f, "a", name = "Hidden", isPrivate = false, bookIds = ["priv"])
 
                     // Two shelves are discoverable; limit 1 → exactly 1 returned.
                     service(this@withSqlDatabase).actAs("b").discoverShelves(limit = 1).value() shouldHaveSize 1
@@ -345,7 +345,7 @@ class ShelfAccessTest :
                         .actAs("b")
                         .discoverShelves(limit = 50)
                         .value()
-                        .map { it.shelf.name } shouldContainExactlyInAnyOrder listOf("Shared Picks", "More")
+                        .map { it.shelf.name } shouldContainExactlyInAnyOrder ["Shared Picks", "More"]
                 }
             }
         }
@@ -355,18 +355,18 @@ class ShelfAccessTest :
                 sql.seedTestLibraryAndFolder()
                 sql.seedTestUser("a")
                 sql.seedTestUser("b")
-                listOf("pub", "priv", "glob").forEach { sql.seedTestBook(it) }
+                ["pub", "priv", "glob"].forEach { sql.seedTestBook(it) }
                 val f = fixtures(this)
                 runTest {
                     seedBaseFixture(f)
                     // Four more public shelves; the 2nd in discovery order (created_at) shows only a hidden book.
                     val ids =
-                        listOf(
-                            seedShelf(f, "a", name = "One", isPrivate = false, bookIds = listOf("pub")),
-                            seedShelf(f, "a", name = "Two", isPrivate = false, bookIds = listOf("priv")),
-                            seedShelf(f, "a", name = "Three", isPrivate = false, bookIds = listOf("glob")),
-                            seedShelf(f, "a", name = "Four", isPrivate = false, bookIds = listOf("pub", "glob")),
-                        )
+                        [
+                            seedShelf(f, "a", name = "One", isPrivate = false, bookIds = ["pub"]),
+                            seedShelf(f, "a", name = "Two", isPrivate = false, bookIds = ["priv"]),
+                            seedShelf(f, "a", name = "Three", isPrivate = false, bookIds = ["glob"]),
+                            seedShelf(f, "a", name = "Four", isPrivate = false, bookIds = ["pub", "glob"]),
+                        ]
                     // "Shared Picks" (from the base fixture) goes last so only the four above lead.
                     driver.execute(null, "UPDATE shelves SET created_at = 9999 WHERE name = 'Shared Picks'", 0)
                     ids.forEachIndexed { index, id ->
@@ -380,12 +380,12 @@ class ShelfAccessTest :
                         .actAs("b")
                         .discoverShelves(limit = 2)
                         .value()
-                        .map { it.shelf.name } shouldContainExactly listOf("One", "Three")
+                        .map { it.shelf.name } shouldContainExactly ["One", "Three"]
                     service(this@withSqlDatabase)
                         .actAs("b")
                         .discoverShelves(limit = 50)
                         .value()
-                        .map { it.shelf.name } shouldContainExactly listOf("One", "Three", "Four", "Shared Picks")
+                        .map { it.shelf.name } shouldContainExactly ["One", "Three", "Four", "Shared Picks"]
                 }
             }
         }
@@ -395,11 +395,11 @@ class ShelfAccessTest :
                 sql.seedTestLibraryAndFolder()
                 sql.seedTestUser("a")
                 sql.seedTestUser("b")
-                listOf("pub", "priv", "glob").forEach { sql.seedTestBook(it) }
+                ["pub", "priv", "glob"].forEach { sql.seedTestBook(it) }
                 val f = fixtures(this)
                 runTest {
                     seedBaseFixture(f)
-                    repeat(12) { seedShelf(f, "a", name = "Extra $it", isPrivate = false, bookIds = listOf("pub", "glob")) }
+                    repeat(12) { seedShelf(f, "a", name = "Extra $it", isPrivate = false, bookIds = ["pub", "glob"]) }
 
                     val counting = CountingDriver(driver)
                     val countedSql = ListenUpDatabase(counting)
@@ -429,7 +429,7 @@ class ShelfAccessTest :
                 sql.seedTestLibraryAndFolder()
                 sql.seedTestUser("a")
                 sql.seedTestUser("b")
-                listOf("pub", "priv", "glob").forEach { sql.seedTestBook(it) }
+                ["pub", "priv", "glob"].forEach { sql.seedTestBook(it) }
                 val f = fixtures(this)
                 runTest {
                     val [shelfS, _] = seedBaseFixture(f)
@@ -440,13 +440,13 @@ class ShelfAccessTest :
                         .getShelf(shelfS)
                         .value()
                         .books
-                        .map { it.bookId } shouldContainExactly listOf("pub", "priv", "glob")
+                        .map { it.bookId } shouldContainExactly ["pub", "priv", "glob"]
 
                     // Revoke the share; the next read must drop priv.
                     f.grantRepo.softDeleteGrant("priv-col", "b")
                     val after = service(this@withSqlDatabase).actAs("b").getShelf(shelfS).value()
                     after.bookCount shouldBe 2
-                    after.books.map { it.bookId } shouldContainExactly listOf("pub", "glob")
+                    after.books.map { it.bookId } shouldContainExactly ["pub", "glob"]
                 }
             }
         }
@@ -458,7 +458,7 @@ class ShelfAccessTest :
                 sql.seedTestLibraryAndFolder()
                 sql.seedTestUser("a")
                 sql.seedTestUser("b")
-                listOf("pub", "priv", "glob").forEach { sql.seedTestBook(it) }
+                ["pub", "priv", "glob"].forEach { sql.seedTestBook(it) }
                 val f = fixtures(this)
                 runTest {
                     seedBaseFixture(f)
@@ -466,7 +466,7 @@ class ShelfAccessTest :
                     val discovered = service(this@withSqlDatabase).actAs("b").discoverShelves().value()
 
                     // S is [pub, priv, glob]; priv is invisible to B and must never leak as a cover.
-                    discovered.single().coverBookIds shouldContainExactly listOf("pub", "glob")
+                    discovered.single().coverBookIds shouldContainExactly ["pub", "glob"]
                 }
             }
         }
@@ -477,7 +477,7 @@ class ShelfAccessTest :
                 sql.seedTestUser("a")
                 sql.seedTestUser("b")
                 val many = (1..6).map { "c$it" }
-                (listOf("pub", "priv", "glob") + many).forEach { sql.seedTestBook(it) }
+                (["pub", "priv", "glob"] + many).forEach { sql.seedTestBook(it) }
                 val f = fixtures(this)
                 runTest {
                     seedBaseFixture(f)
@@ -492,7 +492,7 @@ class ShelfAccessTest :
                             .single { it.shelf.name == "Long Haul" }
 
                     longHaul.shelf.bookCount shouldBe 6
-                    longHaul.coverBookIds shouldContainExactly listOf("c1", "c2", "c3", "c4")
+                    longHaul.coverBookIds shouldContainExactly ["c1", "c2", "c3", "c4"]
                 }
             }
         }

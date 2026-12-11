@@ -48,12 +48,12 @@ class BookDetailRowsTest :
                         abridged = false,
                         duration = 163_800_000L,
                         genres =
-                            listOf(
+                            [
                                 Genre(id = "g1", name = "Fantasy", slug = "fantasy", path = "/fiction/fantasy"),
                                 Genre(id = "g2", name = "Epic fantasy", slug = "epic", path = "/fiction/fantasy/epic"),
-                            ),
+                            ],
                         allContributors = List(6) { BookContributor(id = "c$it", name = "P$it") },
-                        audioFiles = listOf(file),
+                        audioFiles = [file],
                     ),
                 year = 2010,
                 addedAt = 1_770_000_000_000L,
@@ -61,8 +61,8 @@ class BookDetailRowsTest :
             )
 
         test("every row the book carries, in the spec's order") {
-            bookDetailRows(full, documents = listOf(doc("map"))) shouldBe
-                listOf(
+            bookDetailRows(full, documents = [doc("map")]) shouldBe
+                [
                     BookDetailRow.Publisher("Macmillan Audio"),
                     BookDetailRow.Released(2010),
                     BookDetailRow.GenreLine(genreName = "Epic fantasy", abridged = false),
@@ -79,36 +79,36 @@ class BookDetailRowsTest :
                         format = "PDF",
                         totalBytes = 18L * 1024 * 1024,
                     ),
-                )
+                ]
         }
 
         test("a row whose datum is absent is not drawn") {
             val bare =
                 full.copy(
-                    book = full.book.copy(publisher = " ", isbn = null, asin = "", genres = emptyList(), language = null),
+                    book = full.book.copy(publisher = " ", isbn = null, asin = "", genres = [], language = null),
                     year = null,
                 )
-            bookDetailRows(bare, emptyList()).map { it::class } shouldBe
-                listOf(
+            bookDetailRows(bare, []).map { it::class } shouldBe
+                [
                     BookDetailRow.Length::class,
                     BookDetailRow.Added::class,
                     BookDetailRow.AllCredits::class,
                     BookDetailRow.FilesAndAudio::class,
-                )
+                ]
         }
 
         test("credits fall back to the byline's people, each counted once") {
             val book =
                 full.book.copy(
-                    allContributors = emptyList(),
-                    authors = listOf(BookContributor(id = "a", name = "A")),
-                    narrators = listOf(BookContributor(id = "a", name = "A"), BookContributor(id = "n", name = "N")),
+                    allContributors = [],
+                    authors = [BookContributor(id = "a", name = "A")],
+                    narrators = [BookContributor(id = "a", name = "A"), BookContributor(id = "n", name = "N")],
                 )
-            bookDetailRows(full.copy(book = book), emptyList()) shouldContainRow BookDetailRow.AllCredits(2)
+            bookDetailRows(full.copy(book = book), []) shouldContainRow BookDetailRow.AllCredits(2)
         }
 
         test("several documents open a list: no single id, and a format only when they share one") {
-            val rows = bookDetailRows(full, listOf(doc("map"), doc("notes", "epub", 512L)))
+            val rows = bookDetailRows(full, [doc("map"), doc("notes", "epub", 512L)])
             rows.last() shouldBe
                 BookDetailRow.MapsAndIllustrations(
                     count = 2,
@@ -122,15 +122,15 @@ class BookDetailRowsTest :
         // A bitrate that rounds to nothing is unknown, not "0 kbps" (the rig drive's "M4B · 0 kbps").
         test("Files & audio names the codec the sheet names, and drops a bitrate that rounds to 0") {
             val silent = file.copy(bitrate = 400, size = 0L)
-            bookDetailRows(full.copy(book = full.book.copy(audioFiles = listOf(silent))), emptyList())
+            bookDetailRows(full.copy(book = full.book.copy(audioFiles = [silent])), [])
                 .filterIsInstance<BookDetailRow.FilesAndAudio>()
                 .single() shouldBe BookDetailRow.FilesAndAudio(format = "AAC", bitrate = null)
-            audioFormatDisplay(listOf(silent)).bitrate shouldBe null
-            audioFormatDisplay(listOf(file.copy(bitrate = 0, size = 100L, duration = 3_600_000L))).bitrate shouldBe null
+            audioFormatDisplay([silent]).bitrate shouldBe null
+            audioFormatDisplay([file.copy(bitrate = 0, size = 100L, duration = 3_600_000L)]).bitrate shouldBe null
         }
 
         test("no audio files, no Files & audio row") {
-            bookDetailRows(full.copy(book = full.book.copy(audioFiles = emptyList())), emptyList())
+            bookDetailRows(full.copy(book = full.book.copy(audioFiles = [])), [])
                 .none { it is BookDetailRow.FilesAndAudio } shouldBe true
         }
     })

@@ -36,7 +36,7 @@ class BooksContentFilteredEmptyTest {
         composeRule.setContent {
             MaterialTheme {
                 BooksContent(
-                    books = emptyList(),
+                    books = [],
                     hasLoadedBooks = true,
                     syncState = SyncState.Idle,
                     isServerScanning = false,
@@ -67,8 +67,8 @@ class BooksContentFilteredEmptyTest {
             libraryId = LibraryId("lib"),
             folderId = FolderId("folder"),
             title = "Piranesi",
-            authors = emptyList(),
-            narrators = emptyList(),
+            authors = [],
+            narrators = [],
             duration = 3_600_000L,
             // A local path keeps BookCoverImage off the Koin-backed fallback.
             coverPath = "/tmp/cover-b1.webp",
@@ -82,7 +82,7 @@ class BooksContentFilteredEmptyTest {
     ) = composeRule.setContent {
         MaterialTheme {
             BooksContent(
-                books = listOf(piranesi()),
+                books = [piranesi()],
                 hasLoadedBooks = true,
                 syncState = SyncState.Idle,
                 isServerScanning = false,

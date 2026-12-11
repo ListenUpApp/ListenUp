@@ -251,7 +251,7 @@ object KoinHelper {
     fun getPendingApprovalViewModel(
         userId: String,
         email: String,
-    ): PendingApprovalViewModel = resolveWithParams(PendingApprovalViewModel::class, listOf(userId, email))
+    ): PendingApprovalViewModel = resolveWithParams(PendingApprovalViewModel::class, [userId, email])
 
     fun getServerSelectViewModel(): ServerSelectViewModel = resolve(ServerSelectViewModel::class)
 
@@ -392,7 +392,7 @@ object KoinHelper {
     fun getRestoreFromFileViewModel(): RestoreFromFileViewModel = resolve(RestoreFromFileViewModel::class)
 
     fun getRestoreBackupViewModel(backupId: String): RestoreBackupViewModel =
-        resolveWithParams(RestoreBackupViewModel::class, listOf(backupId))
+        resolveWithParams(RestoreBackupViewModel::class, [backupId])
 
     fun getImportFlowViewModel(): ImportFlowViewModel = resolve(ImportFlowViewModel::class)
 
@@ -407,13 +407,13 @@ object KoinHelper {
     fun getAdminCategoriesViewModel(): AdminCategoriesViewModel = resolve(AdminCategoriesViewModel::class)
 
     fun getAdminCollectionDetailViewModel(collectionId: String): AdminCollectionDetailViewModel =
-        resolveWithParams(AdminCollectionDetailViewModel::class, listOf(collectionId))
+        resolveWithParams(AdminCollectionDetailViewModel::class, [collectionId])
 
     fun getUserDetailViewModel(userId: String): UserDetailViewModel =
-        resolveWithParams(UserDetailViewModel::class, listOf(userId))
+        resolveWithParams(UserDetailViewModel::class, [userId])
 
     fun getUserPermissionsViewModel(userId: String): UserPermissionsViewModel =
-        resolveWithParams(UserPermissionsViewModel::class, listOf(userId))
+        resolveWithParams(UserPermissionsViewModel::class, [userId])
 
     fun getBookDetailViewModel(): BookDetailViewModel = resolve(BookDetailViewModel::class)
 
@@ -427,19 +427,19 @@ object KoinHelper {
      * uses, and one a caller cannot swap underneath a half-built form.
      */
     fun getBulkEditViewModel(bookIds: List<String>): BulkEditViewModel =
-        resolveWithParams(BulkEditViewModel::class, listOf(bookIds))
+        resolveWithParams(BulkEditViewModel::class, [bookIds])
 
     fun getBookReadersViewModel(bookId: String): BookReadersViewModel =
-        resolveWithParams(BookReadersViewModel::class, listOf(bookId))
+        resolveWithParams(BookReadersViewModel::class, [bookId])
 
     fun getBookRatingsViewModel(bookId: String): BookRatingsViewModel =
-        resolveWithParams(BookRatingsViewModel::class, listOf(bookId))
+        resolveWithParams(BookRatingsViewModel::class, [bookId])
 
     fun getHardcoverMatchViewModel(bookId: String): HardcoverMatchViewModel =
-        resolveWithParams(HardcoverMatchViewModel::class, listOf(bookId))
+        resolveWithParams(HardcoverMatchViewModel::class, [bookId])
 
     fun getBookHardcoverViewModel(bookId: String): BookHardcoverViewModel =
-        resolveWithParams(BookHardcoverViewModel::class, listOf(bookId))
+        resolveWithParams(BookHardcoverViewModel::class, [bookId])
 
     fun getSeriesDetailViewModel(): SeriesDetailViewModel = resolve(SeriesDetailViewModel::class)
 
@@ -462,7 +462,7 @@ object KoinHelper {
     fun getSeriesEditViewModel(): SeriesEditViewModel = resolve(SeriesEditViewModel::class)
 
     fun getChapterEditorViewModel(bookId: String): ChapterEditorViewModel =
-        resolveWithParams(ChapterEditorViewModel::class, listOf(bookId))
+        resolveWithParams(ChapterEditorViewModel::class, [bookId])
 
     fun getContributorEditViewModel(): ContributorEditViewModel = resolve(ContributorEditViewModel::class)
 
@@ -473,14 +473,14 @@ object KoinHelper {
     fun getBookEditViewModel(): BookEditViewModel = resolve(BookEditViewModel::class)
 
     fun getBookMatchViewModel(bookId: String): BookMatchViewModel =
-        resolveWithParams(BookMatchViewModel::class, listOf(bookId))
+        resolveWithParams(BookMatchViewModel::class, [bookId])
 
     fun getPersonMatchViewModel(contributorId: String): PersonMatchViewModel =
-        resolveWithParams(PersonMatchViewModel::class, listOf(contributorId))
+        resolveWithParams(PersonMatchViewModel::class, [contributorId])
 
     /** The receipt for [subjectId]: a book id on Book Detail, a contributor id on the contributor page. */
     fun getMatchReceiptViewModel(subjectId: String): MatchReceiptViewModel =
-        resolveWithParams(MatchReceiptViewModel::class, listOf(subjectId))
+        resolveWithParams(MatchReceiptViewModel::class, [subjectId])
 
     fun getPlaybackProgressReporter(): PlaybackProgressReporter = resolve(PlaybackProgressReporter::class)
 

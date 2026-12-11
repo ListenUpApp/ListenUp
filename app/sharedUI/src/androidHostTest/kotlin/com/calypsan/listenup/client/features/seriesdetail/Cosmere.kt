@@ -25,11 +25,11 @@ internal object Cosmere {
     ) = BookListItem(
         id = BookId(id),
         title = title,
-        series = listOf(BookSeries(seriesId = seriesId, seriesName = seriesId, sequence = sequence)),
+        series = [BookSeries(seriesId = seriesId, seriesName = seriesId, sequence = sequence)],
         // A local path: a null one sends the cover to Koin for a server fallback, absent in these tests.
         coverPath = "/tmp/cover-$id.webp",
-        authors = emptyList(),
-        narrators = emptyList(),
+        authors = [],
+        narrators = [],
         duration = 1.hours.inWholeMilliseconds,
         libraryId = LibraryId("lib1"),
         folderId = FolderId("folder1"),
@@ -67,7 +67,7 @@ internal object Cosmere {
         seriesId = id,
         title = title,
         kind = kind,
-        path = listOf(title),
+        path = [title],
         depth = depth,
         books = books,
         bookCount = bookCount,
@@ -83,31 +83,31 @@ internal object Cosmere {
         seriesId = "cosmere",
         seriesName = "Cosmere",
         seriesDescription = null,
-        seriesAuthors = emptyList(),
+        seriesAuthors = [],
         seriesNarrator = null,
         coverPath = null,
         featuredBookId = null,
         totalDuration = 4.hours,
-        books = listOf(finalEmpire, heroOfAges, elantris, warbreaker),
+        books = [finalEmpire, heroOfAges, elantris, warbreaker],
         bookProgress = mapOf(heroOfAges.id to inProgressAt(0.42f)),
         finishedBookIds = setOf(finalEmpire.id, elantris.id),
         resumeTarget = heroOfAges.id,
-        childSeries = listOf(mistborn, elantrisSeries),
+        childSeries = [mistborn, elantrisSeries],
         bookSections =
-            listOf(
-                section("mistborn", "Mistborn", SeriesSectionKind.SUB_SERIES, 1, emptyList(), bookCount = 8),
-                section("era1", "Mistborn Era 1", SeriesSectionKind.SUB_SERIES, 2, listOf(finalEmpire, heroOfAges)),
+            [
+                section("mistborn", "Mistborn", SeriesSectionKind.SUB_SERIES, 1, [], bookCount = 8),
+                section("era1", "Mistborn Era 1", SeriesSectionKind.SUB_SERIES, 2, [finalEmpire, heroOfAges]),
                 section(
                     "elantris",
                     "Elantris",
                     SeriesSectionKind.SUB_SERIES,
                     1,
-                    emptyList(),
+                    [],
                     bookCount = 4,
                     collapsed = true,
                 ),
-                section("cosmere", "Cosmere", SeriesSectionKind.OWN_BOOKS, 1, listOf(warbreaker)),
-            ),
+                section("cosmere", "Cosmere", SeriesSectionKind.OWN_BOOKS, 1, [warbreaker]),
+            ],
         resumeBook =
             SeriesResumeUi(
                 bookId = "hoa",
@@ -155,20 +155,20 @@ internal object Cosmere {
             seriesId = "era1",
             seriesName = "Mistborn Era 1",
             seriesDescription = null,
-            seriesAuthors = emptyList(),
+            seriesAuthors = [],
             seriesNarrator = null,
             coverPath = null,
             featuredBookId = null,
             totalDuration = 2.hours,
-            books = listOf(finalEmpire, heroOfAges),
+            books = [finalEmpire, heroOfAges],
             bookProgress = emptyMap(),
             finishedBookIds = emptySet(),
             resumeTarget = finalEmpire.id,
-            ancestors = listOf(SeriesCrumb("cosmere", "Cosmere"), SeriesCrumb("mistborn", "Mistborn")),
+            ancestors = [SeriesCrumb("cosmere", "Cosmere"), SeriesCrumb("mistborn", "Mistborn")],
             bookSections =
-                listOf(
-                    section("era1", "Mistborn Era 1", SeriesSectionKind.OWN_BOOKS, 1, listOf(finalEmpire, heroOfAges)),
-                ),
+                [
+                    section("era1", "Mistborn Era 1", SeriesSectionKind.OWN_BOOKS, 1, [finalEmpire, heroOfAges]),
+                ],
         )
 
     /**

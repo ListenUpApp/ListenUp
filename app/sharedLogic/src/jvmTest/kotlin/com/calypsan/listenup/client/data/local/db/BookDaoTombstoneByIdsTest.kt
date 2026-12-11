@@ -31,9 +31,9 @@ class BookDaoTombstoneByIdsTest :
                     seedBook(bookDao, "b3")
                     bookDao.liveIds().toSet() shouldBe setOf("b1", "b2", "b3")
 
-                    bookDao.tombstoneByIds(listOf("b1", "b2"), now = 777L)
+                    bookDao.tombstoneByIds(["b1", "b2"], now = 777L)
 
-                    bookDao.liveIds() shouldBe listOf("b3")
+                    bookDao.liveIds() shouldBe ["b3"]
                     bookDao.getById(BookId("b1"))!!.deletedAt shouldNotBe null
                     bookDao.getById(BookId("b2"))!!.deletedAt shouldNotBe null
                     bookDao.getById(BookId("b3"))!!.deletedAt shouldBe null
@@ -51,7 +51,7 @@ class BookDaoTombstoneByIdsTest :
                     seedBook(bookDao, "b1")
                     seedBook(bookDao, "b2")
 
-                    bookDao.tombstoneByIds(emptyList(), now = 777L)
+                    bookDao.tombstoneByIds([], now = 777L)
 
                     bookDao.liveIds().toSet() shouldBe setOf("b1", "b2")
                 }

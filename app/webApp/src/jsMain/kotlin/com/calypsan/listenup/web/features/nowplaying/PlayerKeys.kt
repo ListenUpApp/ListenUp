@@ -142,22 +142,22 @@ data class PlayerShortcut(
  * browser's); the palette takes either modifier everywhere, so `aria-keyshortcuts` names both.
  */
 fun playerShortcuts(platform: String = browserPlatform()): List<PlayerShortcut> =
-    listOf(
-        PlayerShortcut(listOf("Space"), "Space", "Play or pause"),
-        PlayerShortcut(listOf("←", "→"), "ArrowLeft ArrowRight", "Skip back or forward"),
-        PlayerShortcut(listOf("Shift+←", "Shift+→"), "Shift+ArrowLeft Shift+ArrowRight", "Previous or next chapter"),
-        PlayerShortcut(listOf("<", ">"), "< >", "Slower or faster"),
-        PlayerShortcut(listOf("T"), "T", "Sleep timer"),
-        PlayerShortcut(listOf("C"), "C", "Chapters"),
-        PlayerShortcut(listOf("P"), "P", "Open or close Now Playing"),
-        PlayerShortcut(listOf("Esc"), "Escape", "Close Now Playing"),
-        PlayerShortcut(listOf("?"), "?", "Keyboard shortcuts"),
+    [
+        PlayerShortcut(["Space"], "Space", "Play or pause"),
+        PlayerShortcut(["←", "→"], "ArrowLeft ArrowRight", "Skip back or forward"),
+        PlayerShortcut(["Shift+←", "Shift+→"], "Shift+ArrowLeft Shift+ArrowRight", "Previous or next chapter"),
+        PlayerShortcut(["<", ">"], "< >", "Slower or faster"),
+        PlayerShortcut(["T"], "T", "Sleep timer"),
+        PlayerShortcut(["C"], "C", "Chapters"),
+        PlayerShortcut(["P"], "P", "Open or close Now Playing"),
+        PlayerShortcut(["Esc"], "Escape", "Close Now Playing"),
+        PlayerShortcut(["?"], "?", "Keyboard shortcuts"),
         PlayerShortcut(
-            listOf("/", if (isApplePlatform(platform)) "⌘K" else "Ctrl+K"),
+            ["/", if (isApplePlatform(platform)) "⌘K" else "Ctrl+K"],
             "/ Control+K Meta+K",
             "Search",
         ),
-    )
+    ]
 
 /** The `aria-keyshortcuts` value of each control the table names. */
 object PlayerKeyAria {

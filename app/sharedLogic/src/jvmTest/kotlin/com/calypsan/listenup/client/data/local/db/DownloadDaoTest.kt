@@ -43,13 +43,13 @@ class DownloadDaoTest :
             try {
                 runTest {
                     dao.insertAll(
-                        listOf(
+                        [
                             entity("file-1", state = DownloadState.QUEUED),
                             entity("file-2", state = DownloadState.DOWNLOADING),
                             entity("file-3", state = DownloadState.COMPLETED),
                             entity("file-4", state = DownloadState.DELETED),
                             entity("file-5", state = DownloadState.PAUSED),
-                        ),
+                        ],
                     )
                     val incomplete = dao.getIncomplete()
                     // Expect: file-1, file-2, file-5 (QUEUED, DOWNLOADING, PAUSED)
@@ -68,12 +68,12 @@ class DownloadDaoTest :
             try {
                 runTest {
                     dao.insertAll(
-                        listOf(
+                        [
                             entity("file-cancelled", state = DownloadState.CANCELLED),
                             entity("file-deleted", state = DownloadState.DELETED),
                             entity("file-completed", state = DownloadState.COMPLETED),
                             entity("file-active", state = DownloadState.DOWNLOADING),
-                        ),
+                        ],
                     )
 
                     // A late worker-cleanup pause must NOT clobber a terminal state.
@@ -100,12 +100,12 @@ class DownloadDaoTest :
             try {
                 runTest {
                     dao.insertAll(
-                        listOf(
+                        [
                             entity("failed-exhausted", state = DownloadState.FAILED).copy(retryCount = 3),
                             entity("failed-retriable", state = DownloadState.FAILED).copy(retryCount = 1),
                             entity("queued", state = DownloadState.QUEUED),
                             entity("downloading", state = DownloadState.DOWNLOADING),
-                        ),
+                        ],
                     )
 
                     val incomplete = dao.getIncomplete()
@@ -124,10 +124,10 @@ class DownloadDaoTest :
             try {
                 runTest {
                     dao.insertAll(
-                        listOf(
+                        [
                             entity("file-1", state = DownloadState.COMPLETED).copy(localPath = "/path/to/file-1"),
                             entity("file-2", state = DownloadState.DOWNLOADING).copy(localPath = "/path/to/file-2"),
-                        ),
+                        ],
                     )
                     dao.getLocalPath("file-1") shouldBe "/path/to/file-1"
                     // For non-COMPLETED rows, query should return null even if localPath is set.
@@ -144,12 +144,12 @@ class DownloadDaoTest :
             try {
                 runTest {
                     dao.insertAll(
-                        listOf(
+                        [
                             entity("file-1", bookId = "book-1", state = DownloadState.COMPLETED)
                                 .copy(localPath = "/path"),
                             entity("file-2", bookId = "book-1", state = DownloadState.DOWNLOADING),
                             entity("file-3", bookId = "book-2", state = DownloadState.QUEUED), // different book
-                        ),
+                        ],
                     )
                     dao.markDeletedForBook("book-1")
                     val all = dao.observeAll().first()
@@ -170,13 +170,13 @@ class DownloadDaoTest :
             try {
                 runTest {
                     dao.insertAll(
-                        listOf(
+                        [
                             entity("file-1", bookId = "book-1", state = DownloadState.COMPLETED)
                                 .copy(localPath = "/path/to/file-1"),
                             entity("file-2", bookId = "book-1", state = DownloadState.DELETED),
                             entity("file-3", bookId = "book-1", state = DownloadState.QUEUED),
                             entity("file-4", bookId = "book-2", state = DownloadState.DELETED), // other book
-                        ),
+                        ],
                     )
 
                     dao.deleteDeletedRecordsForBook("book-1")
@@ -202,10 +202,10 @@ class DownloadDaoTest :
             try {
                 runTest {
                     dao.insertAll(
-                        listOf(
+                        [
                             entity("file-1", bookId = "book-1", state = DownloadState.DELETED),
                             entity("file-2", bookId = "book-2", state = DownloadState.COMPLETED),
-                        ),
+                        ],
                     )
                     dao.hasDeletedRecords("book-1") shouldBe true
                     dao.hasDeletedRecords("book-2") shouldBe false
@@ -221,7 +221,7 @@ class DownloadDaoTest :
             val dao = db.downloadDao()
             try {
                 runTest {
-                    dao.insertAll(listOf(entity("file-1", state = DownloadState.QUEUED)))
+                    dao.insertAll([entity("file-1", state = DownloadState.QUEUED)])
 
                     dao.claimForTransfer("file-1", startedAt = 42L) shouldBe 1
                     val claimed = dao.getByAudioFileId("file-1")!!
@@ -241,10 +241,10 @@ class DownloadDaoTest :
             try {
                 runTest {
                     dao.insertAll(
-                        listOf(
+                        [
                             entity("file-failed", state = DownloadState.FAILED),
                             entity("file-paused", state = DownloadState.PAUSED),
-                        ),
+                        ],
                     )
 
                     dao.claimForTransfer("file-failed", startedAt = 1L) shouldBe 1
@@ -261,12 +261,12 @@ class DownloadDaoTest :
             try {
                 runTest {
                     val refused =
-                        listOf(
+                        [
                             DownloadState.COMPLETED,
                             DownloadState.CANCELLED,
                             DownloadState.DELETED,
                             DownloadState.DOWNLOADING,
-                        )
+                        ]
                     dao.insertAll(refused.map { entity("file-$it", state = it) })
 
                     refused.forEach { state ->
@@ -285,7 +285,7 @@ class DownloadDaoTest :
             val dao = db.downloadDao()
             try {
                 runTest {
-                    dao.insertAll(listOf(entity("file-1", state = DownloadState.DOWNLOADING)))
+                    dao.insertAll([entity("file-1", state = DownloadState.DOWNLOADING)])
                     dao.updateProgress("file-1", downloaded = 400L, total = 1000L)
 
                     dao.markPausedIfNotTerminal("file-1", DownloadPauseReason.NETWORK_LOST)
@@ -306,7 +306,7 @@ class DownloadDaoTest :
             val dao = db.downloadDao()
             try {
                 runTest {
-                    dao.insertAll(listOf(entity("file-1", state = DownloadState.DOWNLOADING)))
+                    dao.insertAll([entity("file-1", state = DownloadState.DOWNLOADING)])
 
                     dao.markFailedIfNotTerminal("file-1", "boom")
 
@@ -325,7 +325,7 @@ class DownloadDaoTest :
             val dao = db.downloadDao()
             try {
                 runTest {
-                    val terminal = listOf(DownloadState.CANCELLED, DownloadState.DELETED, DownloadState.COMPLETED)
+                    val terminal = [DownloadState.CANCELLED, DownloadState.DELETED, DownloadState.COMPLETED]
                     dao.insertAll(terminal.map { entity("file-$it", state = it) })
 
                     terminal.forEach { state ->
@@ -347,14 +347,14 @@ class DownloadDaoTest :
             try {
                 runTest {
                     dao.insertAll(
-                        listOf(
+                        [
                             entity("file-live", state = DownloadState.DOWNLOADING).copy(downloadedBytes = 40L),
                             entity("file-queued", state = DownloadState.QUEUED),
                             entity("file-cancelled", state = DownloadState.CANCELLED),
-                        ),
+                        ],
                     )
 
-                    dao.getDownloading().map { it.audioFileId } shouldBe listOf("file-live")
+                    dao.getDownloading().map { it.audioFileId } shouldBe ["file-live"]
                     dao.releaseOrphan("file-live") shouldBe 1
                     dao.releaseOrphan("file-live") shouldBe 0
                     dao.releaseOrphan("file-queued") shouldBe 0
@@ -377,7 +377,7 @@ class DownloadDaoTest :
             val dao = db.downloadDao()
             try {
                 runTest {
-                    val terminal = listOf(DownloadState.CANCELLED, DownloadState.DELETED)
+                    val terminal = [DownloadState.CANCELLED, DownloadState.DELETED]
                     dao.insertAll(terminal.map { entity("file-$it", state = it) })
 
                     terminal.forEach { state ->
@@ -398,7 +398,7 @@ class DownloadDaoTest :
             val dao = db.downloadDao()
             try {
                 runTest {
-                    val live = listOf(DownloadState.DOWNLOADING, DownloadState.QUEUED)
+                    val live = [DownloadState.DOWNLOADING, DownloadState.QUEUED]
                     dao.insertAll(live.map { entity("file-$it", state = it) })
 
                     live.forEach { state ->
@@ -418,7 +418,7 @@ class DownloadDaoTest :
             val dao = db.downloadDao()
             try {
                 runTest {
-                    dao.insertAll(listOf(entity("file-1", state = DownloadState.DOWNLOADING), entity("file-2")))
+                    dao.insertAll([entity("file-1", state = DownloadState.DOWNLOADING), entity("file-2")])
                     dao.pauseBookForUser("book-1") shouldBe 2
                     dao.markPausedIfNotTerminal("file-1", DownloadPauseReason.INTERRUPTED)
 
@@ -437,18 +437,18 @@ class DownloadDaoTest :
             try {
                 runTest {
                     dao.insertAll(
-                        listOf(
+                        [
                             entity("exhausted", state = DownloadState.FAILED).copy(fileIndex = 0, retryCount = 3),
                             entity("waiting", state = DownloadState.PAUSED).copy(fileIndex = 2),
                             entity("retryable", state = DownloadState.FAILED).copy(fileIndex = 1, retryCount = 1),
-                        ),
+                        ],
                     )
                     dao.markPausedIfNotTerminal("waiting", DownloadPauseReason.NETWORK_LOST)
 
                     dao.nextForRun("book-1", MAX_DOWNLOAD_RETRIES)?.audioFileId shouldBe "retryable"
                     dao.claimForRun("retryable", startedAt = 1L, maxRetries = MAX_DOWNLOAD_RETRIES) shouldBe 1
                     dao.nextForRun("book-1", MAX_DOWNLOAD_RETRIES)?.audioFileId shouldBe "waiting"
-                    dao.booksWithRunnableFiles(MAX_DOWNLOAD_RETRIES) shouldBe listOf("book-1")
+                    dao.booksWithRunnableFiles(MAX_DOWNLOAD_RETRIES) shouldBe ["book-1"]
                 }
             } finally {
                 db.close()
@@ -460,7 +460,7 @@ class DownloadDaoTest :
             val dao = db.downloadDao()
             try {
                 runTest {
-                    dao.insertAll(listOf(entity("file-1")))
+                    dao.insertAll([entity("file-1")])
                     repeat(205) { index ->
                         dao.recordStop("file-1", DownloadStopReason.QUOTA, code = 10, at = index.toLong(), transport = null)
                         db.downloadStopEventDao().insertStopEvent(
@@ -503,7 +503,7 @@ class DownloadDaoTest :
             val dao = db.downloadDao()
             try {
                 runTest {
-                    dao.insertAll(listOf(entity("live"), entity("cancelled", state = DownloadState.CANCELLED)))
+                    dao.insertAll([entity("live"), entity("cancelled", state = DownloadState.CANCELLED)])
                     dao.recordFailure("live", "Download failed.", "TRANSPORT_SERVER_5XX")
                     dao.recordFailure("cancelled", "Download failed.", "TRANSPORT_SERVER_5XX")
 
@@ -522,11 +522,11 @@ class DownloadDaoTest :
             try {
                 runTest {
                     dao.insertAll(
-                        listOf(
+                        [
                             entity("done", state = DownloadState.COMPLETED).copy(localPath = "/x"),
                             entity("moving", state = DownloadState.DOWNLOADING),
                             entity("tomb", state = DownloadState.DELETED),
-                        ),
+                        ],
                     )
                     dao.discardBook("book-1")
 
@@ -547,7 +547,7 @@ class DownloadDaoTest :
             try {
                 runTest {
                     dao.insertAll(
-                        listOf(
+                        [
                             entity("current", bookId = "current", state = DownloadState.DOWNLOADING),
                             entity("queued", bookId = "queued"),
                             entity("lost", bookId = "lost", state = DownloadState.DOWNLOADING),
@@ -555,7 +555,7 @@ class DownloadDaoTest :
                             entity("yours", bookId = "yours", state = DownloadState.DOWNLOADING),
                             entity("failed", bookId = "failed", state = DownloadState.FAILED),
                             entity("done", bookId = "done", state = DownloadState.COMPLETED),
-                        ),
+                        ],
                     )
                     dao.markPausedIfNotTerminal("lost", DownloadPauseReason.NETWORK_LOST)
                     dao.markPausedIfNotTerminal("stopped", DownloadPauseReason.INTERRUPTED)

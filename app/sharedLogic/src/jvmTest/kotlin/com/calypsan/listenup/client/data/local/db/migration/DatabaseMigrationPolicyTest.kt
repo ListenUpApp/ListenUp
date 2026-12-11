@@ -21,11 +21,11 @@ import java.nio.file.Paths
 class DatabaseMigrationPolicyTest :
     FunSpec({
         val builderSources =
-            listOf(
+            [
                 "src/androidMain/kotlin/com/calypsan/listenup/client/data/local/db/DatabaseModule.kt",
                 "src/appleMain/kotlin/com/calypsan/listenup/client/data/local/db/DatabaseModule.kt",
                 "src/jvmMain/kotlin/com/calypsan/listenup/client/data/local/db/DatabaseModule.jvm.kt",
-            )
+            ]
 
         // Tolerate whitespace so a re-add in any formatting is caught.
         val destructiveFallback = Regex("""\.\s*fallbackToDestructiveMigration\s*\(""")

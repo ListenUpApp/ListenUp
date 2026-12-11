@@ -70,16 +70,16 @@ class PersonMatchViewModelTest :
                 searching.query shouldBe "Ray Porter"
                 val strip = searching.inLibrary.shouldNotBeNull()
                 strip.credits shouldBe
-                    listOf(LibraryCredit(ContributorRole.NARRATOR, 5), LibraryCredit(ContributorRole.AUTHOR, 1))
+                    [LibraryCredit(ContributorRole.NARRATOR, 5), LibraryCredit(ContributorRole.AUTHOR, 1)]
                 strip.bookCount shouldBe 6
-                strip.titles shouldBe listOf("Narrated 1", "Narrated 2", "Narrated 3")
-                strip.covers.map { it.coverPath } shouldBe listOf("covers/n-1.jpg", "covers/n-2.jpg", "covers/n-3.jpg")
+                strip.titles shouldBe ["Narrated 1", "Narrated 2", "Narrated 3"]
+                strip.covers.map { it.coverPath } shouldBe ["covers/n-1.jpg", "covers/n-2.jpg", "covers/n-3.jpg"]
                 gate.complete(Unit)
                 advanceUntilIdle()
                 rig.vm.findState.value
                     .shouldBeInstanceOf<PersonFindUiState.Results>()
                     .strong shouldHaveSize 1
-                rig.repo.personFindRequests shouldBe listOf(PersonFindRequest())
+                rig.repo.personFindRequests shouldBe [PersonFindRequest()]
             }
         }
 
@@ -87,16 +87,16 @@ class PersonMatchViewModelTest :
             runTest(dispatcher) {
                 val rig = Rig()
                 rig.people.roles.value =
-                    listOf(
+                    [
                         RoleWithBookCount("author", 1),
                         RoleWithBookCount("translator", 2),
                         RoleWithBookCount("narrator", 1),
-                    )
+                    ]
                 rig.people.booksByRole.value =
                     mapOf(
-                        "author" to listOf(libraryBook("both", "Both")),
-                        "narrator" to listOf(libraryBook("both", "Both")),
-                        "translator" to listOf(libraryBook("t-1", "Translated 1"), libraryBook("t-2", "Translated 2")),
+                        "author" to [libraryBook("both", "Both")],
+                        "narrator" to [libraryBook("both", "Both")],
+                        "translator" to [libraryBook("t-1", "Translated 1"), libraryBook("t-2", "Translated 2")],
                     )
                 subscribe(rig.vm)
                 advanceUntilIdle()
@@ -104,9 +104,9 @@ class PersonMatchViewModelTest :
                     rig.vm.findState.value.inLibrary
                         .shouldNotBeNull()
                 strip.credits.map { it.role } shouldBe
-                    listOf(ContributorRole.TRANSLATOR, ContributorRole.AUTHOR, ContributorRole.NARRATOR)
+                    [ContributorRole.TRANSLATOR, ContributorRole.AUTHOR, ContributorRole.NARRATOR]
                 strip.bookCount shouldBe 3
-                strip.titles shouldBe listOf("Translated 1", "Translated 2", "Both")
+                strip.titles shouldBe ["Translated 1", "Translated 2", "Both"]
             }
         }
 
@@ -122,7 +122,7 @@ class PersonMatchViewModelTest :
                 advanceUntilIdle()
                 rig.vm.findState.value.query shouldBe "Ray Porter"
                 rig.repo.personFindRequests shouldBe
-                    listOf(PersonFindRequest(), PersonFindRequest(query = "R. Porter"), PersonFindRequest())
+                    [PersonFindRequest(), PersonFindRequest(query = "R. Porter"), PersonFindRequest()]
             }
         }
 
@@ -134,7 +134,7 @@ class PersonMatchViewModelTest :
                 val results =
                     rig.vm.findState.value
                         .shouldBeInstanceOf<PersonFindUiState.Results>()
-                results.strong.single().libraryCredits shouldBe listOf(LibraryCredit(ContributorRole.NARRATOR, 5))
+                results.strong.single().libraryCredits shouldBe [LibraryCredit(ContributorRole.NARRATOR, 5)]
                 results.maybe.single().noBooksInLibrary shouldBe true
                 results.maybe.single().tier shouldBe MatchTier.MAYBE
             }
@@ -143,7 +143,7 @@ class PersonMatchViewModelTest :
         test("no profile anywhere is its own state, not a failure and not a guess") {
             runTest(dispatcher) {
                 val rig = Rig()
-                rig.repo.personFindReply = { AppResult.Success(personFindResult(candidates = emptyList())) }
+                rig.repo.personFindReply = { AppResult.Success(personFindResult(candidates = [])) }
                 subscribe(rig.vm)
                 advanceUntilIdle()
                 val none =
@@ -160,9 +160,9 @@ class PersonMatchViewModelTest :
                 rig.repo.personFindReply = {
                     AppResult.Success(
                         personFindResult(
-                            candidates = emptyList(),
+                            candidates = [],
                             sources =
-                                listOf(SourceStatus.Answered(AUDIBLE, 0), SourceStatus.TimedOut(HARDCOVER)),
+                                [SourceStatus.Answered(AUDIBLE, 0), SourceStatus.TimedOut(HARDCOVER)],
                         ),
                     )
                 }
@@ -258,7 +258,7 @@ class PersonMatchViewModelTest :
                 ready =
                     rig.vm.reviewState.value
                         .shouldBeInstanceOf<PersonReviewUiState.Ready>()
-                ready.applyBar shouldBe PersonApplySummary(photo = true, biography = false, sources = listOf(HARDCOVER))
+                ready.applyBar shouldBe PersonApplySummary(photo = true, biography = false, sources = [HARDCOVER])
             }
         }
 

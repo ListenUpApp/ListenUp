@@ -57,13 +57,13 @@ class BulkEditResolutionTest :
                             // The pickers read their catalogues at construction, so these have to
                             // answer rather than merely exist.
                             single<TagRepository> {
-                                mock(MockMode.autoUnit) { every { observeAllTags() } returns flowOf(emptyList()) }
+                                mock(MockMode.autoUnit) { every { observeAllTags() } returns flowOf([]) }
                             }
                             single<MoodRepository> {
-                                mock(MockMode.autoUnit) { every { observeAllMoods() } returns flowOf(emptyList()) }
+                                mock(MockMode.autoUnit) { every { observeAllMoods() } returns flowOf([]) }
                             }
                             single<GenreRepository> {
-                                mock(MockMode.autoUnit) { every { observeAll() } returns flowOf(emptyList()) }
+                                mock(MockMode.autoUnit) { every { observeAll() } returns flowOf([]) }
                             }
                             single<SeriesRepository> { mock(MockMode.autoUnit) }
                             single<ContributorRepository> { mock(MockMode.autoUnit) }
@@ -73,7 +73,7 @@ class BulkEditResolutionTest :
                 }
 
             val viewModel =
-                app.koin.get<BulkEditViewModel> { parametersOf(listOf("book-1", "book-2")) }
+                app.koin.get<BulkEditViewModel> { parametersOf(["book-1", "book-2"]) }
 
             viewModel.shouldNotBeNull()
             viewModel.close()

@@ -81,8 +81,8 @@ class RpcSyncStreamClientResubscribeTest :
             // Subscription 1: hello + frames 1, 2, then a mid-stream drop → Disconnected.
             client.connect()
             scope.testScheduler.runCurrent()
-            subscriptions shouldContainExactly listOf(null)
-            received.map { it.revision } shouldContainExactly listOf(1L, 2L)
+            subscriptions shouldContainExactly [null]
+            received.map { it.revision } shouldContainExactly [1L, 2L]
             state.value.connection shouldBe ConnectionState.Disconnected("reconnecting")
 
             // Backoff honored: 1ms short of the 1s ladder step, no resubscribe yet.
@@ -94,21 +94,21 @@ class RpcSyncStreamClientResubscribeTest :
             // delivers 3, 4, drops again.
             scope.testScheduler.advanceTimeBy(1)
             scope.testScheduler.runCurrent()
-            subscriptions shouldContainExactly listOf(null, 2L)
-            received.map { it.revision } shouldContainExactly listOf(1L, 2L, 3L, 4L)
+            subscriptions shouldContainExactly [null, 2L]
+            received.map { it.revision } shouldContainExactly [1L, 2L, 3L, 4L]
             state.value.connection shouldBe ConnectionState.Disconnected("reconnecting")
 
             // reconnectNow() short-circuits the second backoff wait entirely: subscription 3 is
             // already in flight (Connecting) with the cursor advanced to 4.
             client.reconnectNow()
             scope.testScheduler.runCurrent()
-            subscriptions shouldContainExactly listOf(null, 2L, 4L)
+            subscriptions shouldContainExactly [null, 2L, 4L]
             state.value.connection shouldBe ConnectionState.Connecting
 
             // The held-back hello arrives: Connected latches, frame 5 lands exactly once.
             scope.testScheduler.advanceTimeBy(10)
             scope.testScheduler.runCurrent()
-            received.map { it.revision } shouldContainExactly listOf(1L, 2L, 3L, 4L, 5L)
+            received.map { it.revision } shouldContainExactly [1L, 2L, 3L, 4L, 5L]
             state.value.connection shouldBe ConnectionState.Connected(5L)
 
             // Heartbeats were swallowed — only data frames crossed the bus.

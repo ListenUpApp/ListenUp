@@ -36,7 +36,7 @@ class RatingSourcesGroupTest {
             MaterialTheme {
                 RatingSourcesGroup(
                     sources =
-                        listOf(
+                        [
                             RatingSourceStatus(
                                 source = ExternalRatingSource.AUDIBLE,
                                 enabled = true,
@@ -49,7 +49,7 @@ class RatingSourcesGroupTest {
                                 lastFetchedAt = null,
                                 lastError = "Timed out",
                             ),
-                        ),
+                        ],
                     onSourceEnabledChange = { _, _ -> },
                 )
             }
@@ -67,14 +67,14 @@ class RatingSourcesGroupTest {
             MaterialTheme {
                 RatingSourcesGroup(
                     sources =
-                        listOf(
+                        [
                             RatingSourceStatus(
                                 source = ExternalRatingSource.AUDIBLE,
                                 enabled = true,
                                 lastFetchedAt = null,
                                 lastError = null,
                             ),
-                        ),
+                        ],
                     onSourceEnabledChange = { _, _ -> },
                 )
             }
@@ -91,14 +91,14 @@ class RatingSourcesGroupTest {
             MaterialTheme {
                 RatingSourcesGroup(
                     sources =
-                        listOf(
+                        [
                             RatingSourceStatus(
                                 source = ExternalRatingSource.AUDIBLE,
                                 enabled = true,
                                 lastFetchedAt = null,
                                 lastError = null,
                             ),
-                        ),
+                        ],
                     onSourceEnabledChange = { source, enabled ->
                         toggledSource = source
                         toggledEnabled = enabled
@@ -118,7 +118,7 @@ class RatingSourcesGroupTest {
     private fun showOne(status: RatingSourceStatus) {
         composeRule.setContent {
             MaterialTheme {
-                RatingSourcesGroup(sources = listOf(status), onSourceEnabledChange = { _, _ -> })
+                RatingSourcesGroup(sources = [status], onSourceEnabledChange = { _, _ -> })
             }
         }
     }

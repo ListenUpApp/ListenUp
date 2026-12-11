@@ -31,7 +31,7 @@ fun AccountMenu(
      * Destinations the phone's header folds in here, between the profile and Sign out: the sidebar's footer entries
      * (Admin, Settings), which have no tab of their own below 760px. Empty everywhere the sidebar shows them.
      */
-    destinations: List<MenuAction> = emptyList(),
+    destinations: List<MenuAction> = [],
     /** Who is signed in; null while not yet known. */
     account: AccountIdentity? = null,
     /** The trigger's classes: the phone header draws it as one of its 44px buttons. */

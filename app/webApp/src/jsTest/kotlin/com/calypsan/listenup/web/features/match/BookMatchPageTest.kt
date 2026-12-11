@@ -155,7 +155,7 @@ class BookMatchPageTest :
             awaitFrame()
 
             host.texts(".bmx-group-t").map { it.filter { c -> !c.isDigit() } } shouldContainExactly
-                listOf("Strong match", "Maybe")
+                ["Strong match", "Maybe"]
             val best =
                 host
                     .querySelectorAll(".bmx-row")
@@ -164,7 +164,7 @@ class BookMatchPageTest :
                     .first()
             best.text(".bmx-badges") shouldContain "Best match"
             best.text(".bmx-row-meta") shouldBe "Ray Porter · 16h 10m · 2021 · Unabridged"
-            best.texts(".bmx-reason") shouldContainExactly listOf("Same narrator", "Same length", "36 chapters")
+            best.texts(".bmx-reason") shouldContainExactly ["Same narrator", "Same length", "36 chapters"]
             best.querySelectorAll(".bmx-reason.is-strong svg").length shouldBe 3
             best.text(".bmx-row-found") shouldBe "Found in Audible and Hardcover"
             host.text(".bmx-note") shouldBe "Started from your Audible link, then title, author and length."
@@ -180,12 +180,12 @@ class BookMatchPageTest :
                     .asList()
                     .filterIsInstance<HTMLElement>()
                     .last()
-            maybe.texts(".bmx-reason") shouldContainExactly listOf("6h 26m shorter")
+            maybe.texts(".bmx-reason") shouldContainExactly ["6h 26m shorter"]
             maybe.querySelector(".bmx-reason.is-strong").shouldBeNull()
         }
 
         test("Your copy is shown from this device, and the current link is badged") {
-            val rig = MatchRig(find = results(strong = listOf(candidate(isBest = true, isCurrentLink = true))))
+            val rig = MatchRig(find = results(strong = [candidate(isBest = true, isCurrentLink = true)]))
             val host = rig.mount()
             awaitFrame()
 
@@ -203,12 +203,12 @@ class BookMatchPageTest :
             field.value = "Hail Mary Weir"
             field.dispatchEvent(Event("input", EventInit(bubbles = true)))
             awaitFrame()
-            rig.calls.said shouldBe listOf("twoPane:true")
+            rig.calls.said shouldBe ["twoPane:true"]
 
             host.buttonNamed("Search").shouldNotBeNull().click()
             awaitFrame()
 
-            rig.calls.said shouldContainExactly listOf("twoPane:true", "search:Hail Mary Weir")
+            rig.calls.said shouldContainExactly ["twoPane:true", "search:Hail Mary Weir"]
         }
 
         test("the store is one menu button, and picking a store searches it for this search only") {
@@ -222,7 +222,7 @@ class BookMatchPageTest :
             trigger.click()
             awaitFrame()
             val items = host.querySelectorAll("[role=menuitemradio]").asList().filterIsInstance<HTMLElement>()
-            items.map { it.getAttribute("aria-checked") } shouldContainExactly listOf("true", "false", "false")
+            items.map { it.getAttribute("aria-checked") } shouldContainExactly ["true", "false", "false"]
             items[1].click()
             awaitFrame()
 
@@ -252,7 +252,7 @@ class BookMatchPageTest :
         }
 
         test("when one source fails, the banner names it and Retry asks it again") {
-            val rig = MatchRig(find = results(partialFailure = PartialFailure(listOf(HARDCOVER), listOf(AUDIBLE, ITUNES))))
+            val rig = MatchRig(find = results(partialFailure = PartialFailure([HARDCOVER], [AUDIBLE, ITUNES])))
             val host = rig.mount()
             awaitFrame()
 
@@ -308,7 +308,7 @@ class BookMatchPageTest :
             retry.getAttribute("aria-disabled") shouldBe "true"
             retry.click()
             awaitFrame()
-            rig.calls.said shouldBe listOf("twoPane:true")
+            rig.calls.said shouldBe ["twoPane:true"]
         }
 
         test("the countdown is announced when it starts and when it ends, never each second") {
@@ -339,7 +339,7 @@ class BookMatchPageTest :
                 MatchRig(
                     find =
                         failed(
-                            FindFailure.NotFoundInStore(AUDIBLE, UK, listOf(US, MetadataLocale("au"), CA)),
+                            FindFailure.NotFoundInStore(AUDIBLE, UK, [US, MetadataLocale("au"), CA]),
                         ),
                 )
             val host = rig.mount()
@@ -347,12 +347,12 @@ class BookMatchPageTest :
 
             host.text(".bmx-failure") shouldContain "No match in the United Kingdom store"
             host.texts(".bmx-fail-acts button") shouldContainExactly
-                listOf("Try United States", "Try Australia", "Search by title")
+                ["Try United States", "Try Australia", "Search by title"]
             host.buttonNamed("Try Australia").shouldNotBeNull().click()
             host.buttonNamed("Search by title").shouldNotBeNull().click()
             awaitFrame()
 
-            rig.calls.said.takeLast(2) shouldContainExactly listOf("store:au", "searchByTitle")
+            rig.calls.said.takeLast(2) shouldContainExactly ["store:au", "searchByTitle"]
         }
 
         test("nothing found offers Search by title") {
@@ -399,7 +399,7 @@ class BookMatchPageTest :
             val chosen = candidate(id = "B2", title = "Other")
             val rig =
                 MatchRig(
-                    find = results(maybe = listOf(chosen), pickedKey = chosen.key),
+                    find = results(maybe = [chosen], pickedKey = chosen.key),
                     review = ready(candidate = chosen),
                 )
             val host = rig.mount()
@@ -434,7 +434,7 @@ class BookMatchPageTest :
             awaitFrame()
 
             host.texts(".bmx-sec-t") shouldContainExactly
-                listOf(
+                [
                     "Cover",
                     "Changes",
                     "Fills a gap",
@@ -442,7 +442,7 @@ class BookMatchPageTest :
                     "Genres & moods",
                     "Chapter names",
                     "Already the same",
-                )
+                ]
         }
 
         test("What will change counts each part, and each count jumps to its section") {
@@ -462,15 +462,15 @@ class BookMatchPageTest :
                 MatchRig(
                     review =
                         ready(
-                            fillsGap = emptyList(),
-                            youEdited = emptyList(),
+                            fillsGap = [],
+                            youEdited = [],
                             chapterNames = ChapterNamesUi.Hidden,
-                            alreadySame = emptyList(),
+                            alreadySame = [],
                         ).copy(lengthAlreadySame = false),
                 ).mount()
             awaitFrame()
 
-            host.texts(".bmx-sec-t") shouldContainExactly listOf("Cover", "Changes", "Genres & moods")
+            host.texts(".bmx-sec-t") shouldContainExactly ["Cover", "Changes", "Genres & moods"]
         }
 
         test("only what changes is ticked; your own edit is left unticked and says who made it") {
@@ -488,7 +488,7 @@ class BookMatchPageTest :
         test("someone else's edit is named, and an undated one says no date") {
             val other =
                 field(BookField.SUBTITLE, FieldState.USER_EDITED, handEdit = HandEdit("u-other", "Ana", at = null))
-            val host = MatchRig(review = ready(youEdited = listOf(other))).mount()
+            val host = MatchRig(review = ready(youEdited = [other])).mount()
             awaitFrame()
 
             host.text(".bmx-edited-note") shouldBe "Edited by Ana. Kept unless you tick it."
@@ -499,27 +499,27 @@ class BookMatchPageTest :
                 field(
                     BookField.DESCRIPTION,
                     extraOptions =
-                        listOf(
+                        [
                             FieldOptionUi(
                                 "DESCRIPTION-2",
                                 FieldValue.Text("Other"),
-                                listOf(HARDCOVER),
+                                [HARDCOVER],
                             ),
-                        ),
+                        ],
                 )
-            val rig = MatchRig(review = ready(changes = listOf(twoSources)))
+            val rig = MatchRig(review = ready(changes = [twoSources]))
             val host = rig.mount()
             awaitFrame()
 
             host.checkbox("Description, proposed from Audible, changes yours").shouldNotBeNull().click()
             val segments = host.querySelectorAll(".bmx-src input[type=radio]").asList().filterIsInstance<HTMLInputElement>()
-            host.texts(".bmx-seg") shouldContainExactly listOf("Audible", "Hardcover", "Keep yours")
+            host.texts(".bmx-seg") shouldContainExactly ["Audible", "Hardcover", "Keep yours"]
             segments[1].click()
             segments[2].click()
             awaitFrame()
 
             rig.calls.said.takeLast(3) shouldContainExactly
-                listOf("tick:DESCRIPTION:false", "source:DESCRIPTION:DESCRIPTION-2", "source:DESCRIPTION:keep")
+                ["tick:DESCRIPTION:false", "source:DESCRIPTION:DESCRIPTION-2", "source:DESCRIPTION:keep"]
         }
 
         test("the cover is one radio group with Keep current first") {
@@ -529,7 +529,7 @@ class BookMatchPageTest :
 
             val radios = host.querySelectorAll(".bmx-covers input[type=radio]").asList().filterIsInstance<HTMLInputElement>()
             radios.map { it.getAttribute("aria-label") } shouldContainExactly
-                listOf("Keep current cover", "Cover from Hardcover, 1400 by 1400", "Cover from Audible, 500 by 500")
+                ["Keep current cover", "Cover from Hardcover, 1400 by 1400", "Cover from Audible, 500 by 500"]
             radios[1].checked shouldBe true
             radios[0].click()
             awaitFrame()
@@ -545,18 +545,18 @@ class BookMatchPageTest :
                             genres =
                                 LabelSetUi(
                                     yours =
-                                        listOf(
+                                        [
                                             YourLabelUi("Science Fiction", false),
                                             YourLabelUi("Thriller", true),
-                                        ),
+                                        ],
                                     suggested =
-                                        listOf(
+                                        [
                                             SuggestionUi(
                                                 "Space Opera",
-                                                listOf(AUDIBLE, HARDCOVER),
+                                                [AUDIBLE, HARDCOVER],
                                                 selected = false,
                                             ),
-                                        ),
+                                        ],
                                 ),
                         ),
                 )
@@ -571,11 +571,11 @@ class BookMatchPageTest :
             awaitFrame()
 
             rig.calls.said.takeLast(3) shouldContainExactly
-                listOf(
+                [
                     "remove:${LabelKind.GENRES}:Science Fiction",
                     "restore:${LabelKind.GENRES}:Thriller",
                     "suggest:${LabelKind.GENRES}:Space Opera",
-                )
+                ]
             host.text(".bmx-sec[aria-labelledby=$SECTION_LABELS]") shouldContain "Tags are yours. Matching never changes them."
         }
 
@@ -593,7 +593,7 @@ class BookMatchPageTest :
             awaitFrame()
 
             section.querySelectorAll(".bmx-chapter").length shouldBe 16
-            rig.calls.said.takeLast(2) shouldContainExactly listOf("chapters:false", "chapter:0")
+            rig.calls.said.takeLast(2) shouldContainExactly ["chapters:false", "chapter:0"]
         }
 
         test("a different chapter count is said, never offered") {
@@ -621,12 +621,12 @@ class BookMatchPageTest :
                     review =
                         ready(
                             changes =
-                                listOf(
+                                [
                                     field(
                                         BookField.DESCRIPTION,
                                         proposed = FieldValue.Text("<p>$long</p>"),
                                     ),
-                                ),
+                                ],
                         ),
                 ).mount()
             awaitFrame()
@@ -684,7 +684,7 @@ class BookMatchPageTest :
             rig.mount()
             awaitFrame()
 
-            rig.events.send(BookMatchEvent.Applied(MatchReceipt("r-1", 0, emptyList(), undoable = true)))
+            rig.events.send(BookMatchEvent.Applied(MatchReceipt("r-1", 0, [], undoable = true)))
             awaitFrame()
 
             rig.applied shouldBe 1
@@ -710,22 +710,22 @@ class BookMatchPageTest :
                     find =
                         results(
                             maybe =
-                                listOf(
+                                [
                                     candidate(
                                         id = "B2",
-                                        narrators = emptyList(),
+                                        narrators = [],
                                         chapterCount = null,
                                         durationMs = null,
-                                        reasons = emptyList(),
+                                        reasons = [],
                                     ),
-                                ),
+                                ],
                         ),
                 )
             val host = rig.mount(view = MatchView.Compare)
             awaitFrame()
 
             host.texts(".bmx-cmp tbody th[scope=row]") shouldContainExactly
-                listOf("Length", "Narrator", "Chapters", "Year", "Format", "Store", "Found in")
+                ["Length", "Narrator", "Chapters", "Year", "Format", "Store", "Found in"]
             val narratorRow = host.querySelectorAll(".bmx-cmp tbody tr").asList()[1] as HTMLElement
             narratorRow.texts("td").last() shouldBe "Not listed"
             rig.calls.said.none { it.startsWith("search") } shouldBe true
@@ -759,6 +759,6 @@ class BookMatchPageTest :
             awaitFrame()
 
             host.texts("nav.crumb li").map { it.removePrefix("/").trim() } shouldContainExactly
-                listOf("Library", "Project Hail Mary", "Match details")
+                ["Library", "Project Hail Mary", "Match details"]
         }
     })

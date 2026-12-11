@@ -70,7 +70,7 @@ internal class CustomHttpProvider(
         book: BookIdentity,
         locale: MetadataLocale,
     ): AppResult<List<CoverMeta>> {
-        if (!serves(MetadataDomain.COVER)) return AppResult.Success(emptyList())
+        if (!serves(MetadataDomain.COVER)) return AppResult.Success([])
         return client
             .getCovers(asin = book.asin, title = book.title, author = book.primaryAuthor, region = locale.region)
             .map { it?.toCoverMetas().orEmpty() }

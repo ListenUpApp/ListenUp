@@ -31,7 +31,7 @@ class BookDaoDocumentsTest :
 
                     // Give only b1 a document.
                     documentDao.upsertAll(
-                        listOf(
+                        [
                             BookDocumentEntity(
                                 bookId = BookId("b1"),
                                 index = 0,
@@ -41,12 +41,12 @@ class BookDaoDocumentsTest :
                                 size = 1024L,
                                 hash = "abc123",
                             ),
-                        ),
+                        ],
                     )
 
                     bookDao.observeBookIdsWithDocuments().test {
                         val ids = awaitItem()
-                        ids shouldContainExactly listOf("b1")
+                        ids shouldContainExactly ["b1"]
                         cancelAndIgnoreRemainingEvents()
                     }
                 }

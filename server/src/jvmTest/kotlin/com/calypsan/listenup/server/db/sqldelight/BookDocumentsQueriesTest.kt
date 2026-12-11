@@ -42,10 +42,10 @@ class BookDocumentsQueriesTest :
                     )
                 }
 
-                val rows = sql.bookDocumentsQueries.selectByBookIds(listOf("b1")).executeAsList()
-                rows.map { it.ordinal } shouldBe listOf(0L, 1L)
-                rows.map { it.id } shouldBe listOf("doc-0", "doc-1")
-                rows.map { it.filename } shouldBe listOf("map.pdf", "extras/liner-notes.pdf")
+                val rows = sql.bookDocumentsQueries.selectByBookIds(["b1"]).executeAsList()
+                rows.map { it.ordinal } shouldBe [0L, 1L]
+                rows.map { it.id } shouldBe ["doc-0", "doc-1"]
+                rows.map { it.filename } shouldBe ["map.pdf", "extras/liner-notes.pdf"]
             }
         }
 
@@ -99,13 +99,13 @@ class BookDocumentsQueriesTest :
                 }
 
                 // Verify rows exist before deletion.
-                val before = sql.bookDocumentsQueries.selectByBookIds(listOf("b1")).executeAsList()
+                val before = sql.bookDocumentsQueries.selectByBookIds(["b1"]).executeAsList()
                 before.size shouldBe 2
 
                 // Hard-delete the parent book — triggers ON DELETE CASCADE on book_documents.
                 driver.execute(null, "DELETE FROM books WHERE id = 'b1'", 0)
 
-                val after = sql.bookDocumentsQueries.selectByBookIds(listOf("b1")).executeAsList()
+                val after = sql.bookDocumentsQueries.selectByBookIds(["b1"]).executeAsList()
                 after.shouldBeEmpty()
             }
         }
@@ -148,11 +148,11 @@ class BookDocumentsQueriesTest :
                 // Directly exercise the wholesale-replace delete query.
                 sql.bookDocumentsQueries.deleteByBookId("b1")
 
-                val afterB1 = sql.bookDocumentsQueries.selectByBookIds(listOf("b1")).executeAsList()
+                val afterB1 = sql.bookDocumentsQueries.selectByBookIds(["b1"]).executeAsList()
                 afterB1.shouldBeEmpty()
 
                 // b2 rows must be unaffected.
-                val afterB2 = sql.bookDocumentsQueries.selectByBookIds(listOf("b2")).executeAsList()
+                val afterB2 = sql.bookDocumentsQueries.selectByBookIds(["b2"]).executeAsList()
                 afterB2.size shouldBe 1
             }
         }

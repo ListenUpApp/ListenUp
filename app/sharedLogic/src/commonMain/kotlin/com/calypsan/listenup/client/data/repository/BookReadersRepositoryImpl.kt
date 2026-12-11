@@ -113,7 +113,7 @@ internal class BookReadersRepositoryImpl(
                         displayName = displayName,
                         isYou = rating.userId == myId,
                         currentProgressPct = null,
-                        finishes = emptyList(),
+                        finishes = [],
                         rating = rating,
                     )
                 }
@@ -179,7 +179,7 @@ private fun BookReadershipEntity.toReader(currentUserId: String?): Reader =
 
 /** The epoch-ms list a readership column holds, comma-joined (empty string = none). */
 private fun timestampsIn(column: String): List<Long> =
-    if (column.isEmpty()) emptyList() else column.split(",").map { it.toLong() }
+    if (column.isEmpty()) [] else column.split(",").map { it.toLong() }
 
 private fun BookRatingEntity.toListenerRating(): ListenerRating =
     ListenerRating(

@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.emptyFlow
 /** A session over a state that never changes — the shape specs pass in place of the graph. */
 fun fixedContributorEdit(
     state: ContributorEditUiState,
-    mergeCandidates: List<ContributorCandidate> = emptyList(),
+    mergeCandidates: List<ContributorCandidate> = [],
     navActions: Flow<ContributorEditNavAction> = emptyFlow(),
     onEvent: (ContributorEditUiEvent) -> Unit = {},
     onMergeQuery: (String) -> Unit = {},

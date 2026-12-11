@@ -38,11 +38,11 @@ class TabIndicatorTest :
                 WebAppSurface {
                     Tabs(
                         items =
-                            listOf(
+                            [
                                 TabItem("overview", "Overview"),
                                 TabItem("chapters", "Chapters", count = chapters.value),
                                 TabItem("files", "Files", count = "3"),
-                            ),
+                            ],
                         active = active.value,
                         idBase = "t",
                         onSelect = { active.value = it },

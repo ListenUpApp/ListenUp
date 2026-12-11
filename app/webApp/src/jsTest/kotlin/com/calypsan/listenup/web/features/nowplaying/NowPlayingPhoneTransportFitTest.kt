@@ -21,7 +21,7 @@ class NowPlayingPhoneTransportFitTest :
         val frames = ViewportFrames()
         afterTest { frames.disposeAll() }
 
-        listOf(SMALL_PHONE, NARROW_PHONE).forEach { width ->
+        [SMALL_PHONE, NARROW_PHONE].forEach { width ->
             test("at ${width}px the five transport controls fit the window with 44px targets, and nothing scrolls sideways") {
                 val frame =
                     frames.mount(width = width, height = PHONE_HEIGHT) {

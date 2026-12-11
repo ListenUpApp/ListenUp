@@ -11,7 +11,7 @@ import io.kotest.matchers.shouldBe
 class EveryErrorStampsItselfTest :
     FunSpec({
         val onePerFamily: List<AppError> =
-            listOf(
+            [
                 AdminError.CannotModifyRoot(debugInfo = "admin"),
                 AudioMetadataError.UnsupportedFormat(pathString = "/a.xyz", detectedMagic = "FOO"),
                 AuthError.ResetCodeIncorrect(attemptsRemaining = 3),
@@ -50,7 +50,7 @@ class EveryErrorStampsItselfTest :
                 UnexpectedClientError(debugInfo = "client"),
                 UnknownError(code = "FUTURE_CODE", message = "From a newer server.", isRetryable = true),
                 ValidationError(message = "Too short.", field = "password"),
-            )
+            ]
 
         test("the population covers every family and every direct implementor") {
             onePerFamily.size shouldBe 38

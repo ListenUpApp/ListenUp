@@ -101,7 +101,7 @@ data class ContributorEditForm(
     val birthDate: String = "", // ISO 8601 format (YYYY-MM-DD)
     val deathDate: String = "", // ISO 8601 format (YYYY-MM-DD)
     // Alias management (Room-observed; updated reactively by the firehose)
-    val aliases: List<String> = emptyList(),
+    val aliases: List<String> = [],
     // Merge-target picker visibility — candidates are computed only while true
     val mergeDialogVisible: Boolean = false,
     // Merge-target picker query (drives candidate filtering)

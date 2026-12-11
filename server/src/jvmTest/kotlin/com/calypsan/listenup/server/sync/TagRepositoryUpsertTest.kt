@@ -113,7 +113,7 @@ class TagRepositoryUpsertTest :
                     val r2 = (repo.upsert(Tag("b", "n2", "n2", 0, 0)) as AppResult.Success).data.revision
                     val r3 = (repo.upsert(Tag("a", "n1-updated", "n1-updated", 0, 0)) as AppResult.Success).data.revision
 
-                    listOf(r1, r2, r3).distinct().size shouldBe 3
+                    [r1, r2, r3].distinct().size shouldBe 3
                     (r2 > r1) shouldBe true
                     (r3 > r2) shouldBe true
                 }

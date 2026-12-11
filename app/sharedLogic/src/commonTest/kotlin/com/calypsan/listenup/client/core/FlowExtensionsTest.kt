@@ -53,7 +53,7 @@ class FlowExtensionsTest :
                 shouldThrow<CancellationException> {
                     cancelling.fallbackTo { -1 }.collect { emitted += it }
                 }
-                emitted shouldBe emptyList()
+                emitted shouldBe []
             }
         }
     })

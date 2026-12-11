@@ -28,11 +28,11 @@ class SqlAdminConnectionNativeTest :
                             bind = { bindString(1, "shallan") },
                             map = { row -> row.getString("name") },
                         )
-                    names shouldBe listOf("shallan")
+                    names shouldBe ["shallan"]
                 }
             } finally {
                 // journal_mode=WAL (set for read-write) leaves -wal / -shm sidecars; remove all three.
-                for (suffix in listOf("", "-wal", "-shm")) {
+                for (suffix in ["", "-wal", "-shm"]) {
                     SystemFileSystem.delete(Path(dbName + suffix), mustExist = false)
                 }
             }

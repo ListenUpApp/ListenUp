@@ -30,8 +30,8 @@ private val PHM =
     FakeHardcoverCatalog.Book(
         id = 427_578L,
         title = "Project Hail Mary",
-        authors = listOf(WEIR),
-        narrators = listOf(PORTER),
+        authors = [WEIR],
+        narrators = [PORTER],
         asin = "B08G9RZBTT",
         isbn13 = "9780593135204",
         audioSeconds = 58_253L,
@@ -40,16 +40,16 @@ private val HEAVENS_RIVER =
     FakeHardcoverCatalog.Book(
         id = 428_002L,
         title = "Heaven's River",
-        authors = listOf(TAYLOR),
-        narrators = listOf(PORTER),
+        authors = [TAYLOR],
+        narrators = [PORTER],
         asin = "B088C51F5H",
     )
 private val THREE_BODY =
     FakeHardcoverCatalog.Book(
         id = 431_000L,
         title = "The Three-Body Problem",
-        authors = listOf(CIXIN),
-        translators = listOf(LIU),
+        authors = [CIXIN],
+        translators = [LIU],
         asin = "B00P0RZ3A8",
     )
 
@@ -98,13 +98,13 @@ private fun book(
     id: String,
     asin: String? = null,
     isbn: String? = null,
-    refs: List<ExternalRef> = emptyList(),
+    refs: List<ExternalRef> = [],
 ) = PersonLibraryBook(bookId = id, title = id, asin = asin, isbn = isbn, refs = refs, roles = setOf(ContributorRole.NARRATOR))
 
 private fun lookup(
     name: String = "Ray Porter",
-    keys: List<String> = emptyList(),
-    books: List<PersonLibraryBook> = emptyList(),
+    keys: List<String> = [],
+    books: List<PersonLibraryBook> = [],
 ) = PersonLookup(name = name, keys = keys, books = books)
 
 /**
@@ -116,9 +116,9 @@ class HardcoverPeopleTest :
     FunSpec({
         test("a search finds the narrator with roles, photo, works, and your books he narrates") {
             peopleTest {
-                val answer = answer(lookup(books = listOf(book("b-phm", asin = "B08G9RZBTT"), book("b-hr", asin = "B088C51F5H"))))
+                val answer = answer(lookup(books = [book("b-phm", asin = "B08G9RZBTT"), book("b-hr", asin = "B088C51F5H")]))
 
-                hardcover.operations shouldBe listOf("people_search", "people_details")
+                hardcover.operations shouldBe ["people_search", "people_details"]
                 answer.steps shouldBe setOf(PersonStep.NAME, PersonStep.VIA_BOOKS)
                 // The books' authors come back as co-credits, never found by name; the ranker drops them by name.
                 answer.people
@@ -130,7 +130,7 @@ class HardcoverPeopleTest :
                 porter.name shouldBe "Ray Porter"
                 porter.roles shouldBe setOf(ContributorRole.NARRATOR)
                 porter.photoUrl shouldBe "https://hc/porter.jpg"
-                porter.knownWorks shouldBe listOf("Project Hail Mary", "Heaven's River")
+                porter.knownWorks shouldBe ["Project Hail Mary", "Heaven's River"]
                 porter.worksCount shouldBe 2
                 porter.creditedBookIds shouldBe setOf("b-phm", "b-hr")
                 porter.foundByName shouldBe true
@@ -140,7 +140,7 @@ class HardcoverPeopleTest :
 
         test("a credit in any role on your book counts: its author and its narrator are both credited on it") {
             peopleTest {
-                val answer = answer(lookup(name = "Andy Weir", books = listOf(book("b-phm", asin = "B08G9RZBTT"))))
+                val answer = answer(lookup(name = "Andy Weir", books = [book("b-phm", asin = "B08G9RZBTT")]))
 
                 val weir = answer.people.first { it.key == "123645" }
                 weir.roles shouldBe setOf(ContributorRole.AUTHOR)
@@ -154,7 +154,7 @@ class HardcoverPeopleTest :
 
         test("a translator is found by name, credited on your book, in the role Hardcover gives them") {
             peopleTest {
-                val answer = answer(lookup(name = "Ken Liu", books = listOf(book("b-3bp", asin = "B00P0RZ3A8"))))
+                val answer = answer(lookup(name = "Ken Liu", books = [book("b-3bp", asin = "B00P0RZ3A8")]))
 
                 val liu = answer.people.first { it.key == "301002" }
                 liu.foundByName shouldBe true
@@ -171,14 +171,14 @@ class HardcoverPeopleTest :
                         lookup(
                             name = "",
                             books =
-                                listOf(
+                                [
                                     book("b-phm", isbn = "9780593135204"),
-                                    book("b-hr", refs = listOf(ExternalRef("hardcover", "428002"))),
-                                ),
+                                    book("b-hr", refs = [ExternalRef("hardcover", "428002")]),
+                                ],
                         ),
                     )
 
-                hardcover.operations shouldBe listOf("people_details")
+                hardcover.operations shouldBe ["people_details"]
                 answer.steps shouldBe setOf(PersonStep.VIA_BOOKS)
                 answer.people.single { it.key == "250716" }.creditedBookIds shouldBe setOf("b-phm", "b-hr")
                 answer.people.single { it.key == "123645" }.creditedBookIds shouldBe setOf("b-phm")
@@ -187,9 +187,9 @@ class HardcoverPeopleTest :
 
         test("the person's own ref is read in the same batch and marked as the current link") {
             peopleTest {
-                val answer = answer(lookup(name = "Ray", keys = listOf("250716")))
+                val answer = answer(lookup(name = "Ray", keys = ["250716"]))
 
-                hardcover.operations shouldBe listOf("people_search", "people_details")
+                hardcover.operations shouldBe ["people_search", "people_details"]
                 answer.steps shouldContainExactly setOf(PersonStep.LINK, PersonStep.NAME)
                 answer.people.first().key shouldBe "250716"
                 answer.people.first().viaLink shouldBe true
@@ -198,8 +198,8 @@ class HardcoverPeopleTest :
 
         test("nothing to ask means no call at all") {
             peopleTest {
-                answer(lookup(name = " ")).people shouldBe emptyList()
-                hardcover.operations shouldBe emptyList()
+                answer(lookup(name = " ")).people shouldBe []
+                hardcover.operations shouldBe []
             }
         }
 

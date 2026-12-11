@@ -30,7 +30,7 @@ class RegularFileContainmentTest :
         test("a plain file inside the root is a contained regular file") {
             withDirs { root, _ ->
                 val file = root.resolve("a.mp3").apply { writeText("x") }
-                isRegularFileInsideAnyRoot(file.io(), listOf(root.io())) shouldBe true
+                isRegularFileInsideAnyRoot(file.io(), [root.io()]) shouldBe true
             }
         }
 
@@ -39,7 +39,7 @@ class RegularFileContainmentTest :
                 val target = root.resolve("a.mp3").apply { writeText("x") }
                 val link = root.resolve("alias.mp3")
                 runCatching { Files.createSymbolicLink(link, target) }.getOrElse { return@withDirs }
-                isRegularFileInsideAnyRoot(IoPath(link.toString()), listOf(root.io())) shouldBe true
+                isRegularFileInsideAnyRoot(IoPath(link.toString()), [root.io()]) shouldBe true
             }
         }
 
@@ -48,7 +48,7 @@ class RegularFileContainmentTest :
                 val target = outside.resolve("secret.txt").apply { writeText("x") }
                 val link = root.resolve("escape.pdf")
                 runCatching { Files.createSymbolicLink(link, target) }.getOrElse { return@withDirs }
-                isRegularFileInsideAnyRoot(IoPath(link.toString()), listOf(root.io())) shouldBe false
+                isRegularFileInsideAnyRoot(IoPath(link.toString()), [root.io()]) shouldBe false
             }
         }
 
@@ -57,7 +57,7 @@ class RegularFileContainmentTest :
                 val dir = root.resolve("sub").apply { createDirectories() }
                 val link = root.resolve("dirlink")
                 runCatching { Files.createSymbolicLink(link, dir) }.getOrElse { return@withDirs }
-                isRegularFileInsideAnyRoot(IoPath(link.toString()), listOf(root.io())) shouldBe false
+                isRegularFileInsideAnyRoot(IoPath(link.toString()), [root.io()]) shouldBe false
             }
         }
 
@@ -65,20 +65,20 @@ class RegularFileContainmentTest :
             withDirs { root, _ ->
                 val link = root.resolve("dangling")
                 runCatching { Files.createSymbolicLink(link, root.resolve("missing")) }.getOrElse { return@withDirs }
-                isRegularFileInsideAnyRoot(IoPath(link.toString()), listOf(root.io())) shouldBe false
+                isRegularFileInsideAnyRoot(IoPath(link.toString()), [root.io()]) shouldBe false
             }
         }
 
         test("a directory is refused") {
             withDirs { root, _ ->
                 val dir = root.resolve("sub").apply { createDirectories() }
-                isRegularFileInsideAnyRoot(dir.io(), listOf(root.io())) shouldBe false
+                isRegularFileInsideAnyRoot(dir.io(), [root.io()]) shouldBe false
             }
         }
 
         test("a path that does not exist is refused") {
             withDirs { root, _ ->
-                isRegularFileInsideAnyRoot(IoPath(root.resolve("nope.mp3").toString()), listOf(root.io())) shouldBe false
+                isRegularFileInsideAnyRoot(IoPath(root.resolve("nope.mp3").toString()), [root.io()]) shouldBe false
             }
         }
     })

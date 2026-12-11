@@ -140,7 +140,7 @@ class AndroidPlaybackControllerTest :
                 val holder = FakeControllerHolder()
                 val sut = AndroidPlaybackController(holder, "com.calypsan.listenup.client", scope = this)
 
-                sut.setMediaQueue(emptyList(), 0L)
+                sut.setMediaQueue([], 0L)
             }
         }
 
@@ -251,7 +251,7 @@ class AndroidPlaybackControllerTest :
                 val holder = FakeControllerHolder()
                 val sut = AndroidPlaybackController(holder, "com.calypsan.listenup.client", scope = this)
 
-                sut.setMediaQueue(emptyList(), 0L)
+                sut.setMediaQueue([], 0L)
 
                 holder.awaitControllerCallCount shouldBe 1
             }
@@ -284,8 +284,8 @@ class AndroidPlaybackControllerTest :
             val holder = FakeControllerHolder()
             val sut = AndroidPlaybackController(holder, "com.calypsan.listenup.client")
 
-            sut.resolveQueuePosition(emptyList(), 0L) shouldBe (0 to 0L)
-            sut.resolveQueuePosition(emptyList(), 12_345L) shouldBe (0 to 0L)
+            sut.resolveQueuePosition([], 0L) shouldBe (0 to 0L)
+            sut.resolveQueuePosition([], 12_345L) shouldBe (0 to 0L)
         }
 
         test("resolveQueuePosition maps bookPosition to correct segment index and local offset") {
@@ -293,10 +293,10 @@ class AndroidPlaybackControllerTest :
             val sut = AndroidPlaybackController(holder, "com.calypsan.listenup.client")
 
             val items =
-                listOf(
+                [
                     PlaybackMediaItem("f1", "/1", null, 60_000L, 0L, "T", null, null, null),
                     PlaybackMediaItem("f2", "/2", null, 90_000L, 60_000L, "T", null, null, null),
-                )
+                ]
 
             // Position 75_000 → second item, offset 15_000
             sut.resolveQueuePosition(items, 75_000L) shouldBe (1 to 15_000L)
@@ -313,9 +313,9 @@ class AndroidPlaybackControllerTest :
             val sut = AndroidPlaybackController(holder, "com.calypsan.listenup.client")
 
             val items =
-                listOf(
+                [
                     PlaybackMediaItem("f1", "/1", null, 60_000L, 100L, "T", null, null, null),
-                )
+                ]
 
             sut.resolveQueuePosition(items, 0L) shouldBe (0 to 0L)
             sut.resolveQueuePosition(items, 50L) shouldBe (0 to 0L) // before offsetMs=100
@@ -326,10 +326,10 @@ class AndroidPlaybackControllerTest :
             val sut = AndroidPlaybackController(holder, "com.calypsan.listenup.client")
 
             val items =
-                listOf(
+                [
                     PlaybackMediaItem("f1", "/1", null, 60_000L, 0L, "T", null, null, null),
                     PlaybackMediaItem("f2", "/2", null, 90_000L, 60_000L, "T", null, null, null),
-                )
+                ]
 
             // Total duration = 150_000. seekTo(200_000) — past end.
             // Should return (1, 90_000L) — LAST item's durationMs, not controller.duration

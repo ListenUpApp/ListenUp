@@ -122,6 +122,6 @@ class PredictiveBackMorphTest {
 
     private fun bounds(tag: String): List<Float> {
         val r = composeRule.onNodeWithTag(tag, useUnmergedTree = true).getBoundsInRoot()
-        return listOf(r.left.value, r.top.value, r.right.value, r.bottom.value)
+        return [r.left.value, r.top.value, r.right.value, r.bottom.value]
     }
 }

@@ -55,8 +55,8 @@ class ListenUpAlertDialogTest {
         composeRule.onNodeWithText("Body").assertIsDisplayed()
         composeRule.onNodeWithText("Save").performClick()
 
-        events shouldBe listOf("confirm")
-        haptics.felt shouldBe listOf("commit")
+        events shouldBe ["confirm"]
+        haptics.felt shouldBe ["commit"]
     }
 
     @Test
@@ -65,8 +65,8 @@ class ListenUpAlertDialogTest {
 
         composeRule.onNodeWithText("Cancel").performClick()
 
-        events shouldBe listOf("dismiss")
-        haptics.felt shouldBe listOf("press")
+        events shouldBe ["dismiss"]
+        haptics.felt shouldBe ["press"]
     }
 
     @Test
@@ -75,8 +75,8 @@ class ListenUpAlertDialogTest {
 
         composeRule.onNodeWithText("Save").assertIsNotEnabled().performClick()
 
-        events shouldBe emptyList()
-        haptics.felt shouldBe emptyList()
+        events shouldBe []
+        haptics.felt shouldBe []
     }
 
     private class RecordingHaptics : Haptics {

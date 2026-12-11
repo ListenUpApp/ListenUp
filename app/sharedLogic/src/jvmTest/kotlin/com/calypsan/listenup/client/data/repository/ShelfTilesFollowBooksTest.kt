@@ -41,13 +41,13 @@ class ShelfTilesFollowBooksTest :
             runTest {
                 val db = createInMemoryTestDatabase()
                 try {
-                    seedShelf(db, "s1", books = listOf("b1", "b2"))
+                    seedShelf(db, "s1", books = ["b1", "b2"])
                     seedBook(db, "b1", coverHash = "old", durationMs = 1_000L)
                     seedBook(db, "b2", coverHash = "h2", durationMs = 2_000L)
 
                     shelfRepo(db).observeMyShelves("u1").test {
                         val first = awaitItem().single()
-                        first.covers.map { it.coverHash } shouldBe listOf("old", "h2")
+                        first.covers.map { it.coverHash } shouldBe ["old", "h2"]
                         first.totalDurationSeconds shouldBe 3L
 
                         seedBook(db, "b1", coverHash = "new", coverDownloadedAt = 5L, durationMs = 1_000L)
@@ -68,16 +68,16 @@ class ShelfTilesFollowBooksTest :
             runTest {
                 val db = createInMemoryTestDatabase()
                 try {
-                    seedShelf(db, "s1", books = listOf("b1"))
+                    seedShelf(db, "s1", books = ["b1"])
 
                     shelfRepo(db).observeMyShelves("u1").test {
                         val blank = awaitItem().single()
-                        blank.covers shouldBe emptyList()
+                        blank.covers shouldBe []
                         blank.totalDurationSeconds shouldBe 0L
 
                         seedBook(db, "b1", coverHash = "h1", durationMs = 4_000L)
                         val filled = awaitShelf { it.covers.isNotEmpty() }
-                        filled.covers.map { it.bookId } shouldBe listOf("b1")
+                        filled.covers.map { it.bookId } shouldBe ["b1"]
                         filled.totalDurationSeconds shouldBe 4L
                         cancelAndIgnoreRemainingEvents()
                     }
@@ -91,11 +91,11 @@ class ShelfTilesFollowBooksTest :
             runTest {
                 val db = createInMemoryTestDatabase()
                 try {
-                    seedShelf(db, "s1", books = listOf("b1"))
+                    seedShelf(db, "s1", books = ["b1"])
                     seedBook(db, "b1", coverHash = "old", durationMs = 1_000L)
 
                     shelfRepo(db).observeById(ShelfId("s1")).test {
-                        awaitItem()!!.covers.map { it.coverHash } shouldBe listOf("old")
+                        awaitItem()!!.covers.map { it.coverHash } shouldBe ["old"]
                         seedBook(db, "b1", coverHash = "new", durationMs = 9_000L)
                         var latest = awaitItem()
                         while (latest?.covers?.firstOrNull()?.coverHash != "new") latest = awaitItem()

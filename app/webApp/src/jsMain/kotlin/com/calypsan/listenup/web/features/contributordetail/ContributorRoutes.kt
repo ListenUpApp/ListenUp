@@ -237,7 +237,7 @@ internal fun ContributorRouteContent(
                 onOpenRoleBooks = { roleValue ->
                     router.navigate(
                         Route(
-                            listOf(CONTRIBUTOR_KEY, contributorId, BOOKS_KEY),
+                            [CONTRIBUTOR_KEY, contributorId, BOOKS_KEY],
                             mapOf(ROLE_QUERY_KEY to roleValue),
                         ),
                     )

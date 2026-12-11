@@ -263,7 +263,7 @@ private class Rig(
 /** The shared in-memory repository, counting the first-bytes writes and able to hold every write back. */
 private class CountingRepository(
     initial: DownloadEntity,
-) : FakeDownloadRepository(listOf(initial)) {
+) : FakeDownloadRepository([initial]) {
     var transferringCalls = 0
         private set
     private var gate: CompletableDeferred<Unit>? = null

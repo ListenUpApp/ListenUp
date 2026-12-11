@@ -66,7 +66,7 @@ class RegistrationStatusRpcTest :
                     }
                 }
 
-                statuses shouldBe listOf("pending", "approved")
+                statuses shouldBe ["pending", "approved"]
 
                 // The now-ACTIVE applicant can log in with no further ceremony.
                 service
@@ -91,7 +91,7 @@ class RegistrationStatusRpcTest :
                         service.observeRegistrationStatus(pendingId).toList()
                     }
 
-                events shouldBe listOf(RpcEvent.Data(RegistrationStatusEvent(status = "approved")))
+                events shouldBe [RpcEvent.Data(RegistrationStatusEvent(status = "approved"))]
             }
         }
 

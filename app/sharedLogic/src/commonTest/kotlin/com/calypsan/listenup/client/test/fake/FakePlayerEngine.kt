@@ -23,7 +23,7 @@ class FakePlayerEngine : PlayerEngine {
     override val durationMs = MutableStateFlow(0L)
     override val speed = MutableStateFlow(1.0f)
     override val boostDb = MutableStateFlow(0f)
-    override val chapters = MutableStateFlow<List<Chapter>>(emptyList())
+    override val chapters = MutableStateFlow<List<Chapter>>([])
     override val currentChapter = MutableStateFlow<ChapterInfo?>(null)
     override val timeline = MutableStateFlow<PlaybackTimeline?>(null)
     override val outputDeviceName = MutableStateFlow<String?>(null)
@@ -41,7 +41,7 @@ class FakePlayerEngine : PlayerEngine {
     var phaseAfterLoad: EnginePhase = EnginePhase.PLAYING
 
     /** Chapters and duration a successful [load] installs (what a prepare would return). */
-    var preparedChapters: List<Chapter> = emptyList()
+    var preparedChapters: List<Chapter> = []
     var preparedDurationMs: Long = 0L
     var preparedPositionMs: Long = 0L
 

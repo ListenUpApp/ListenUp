@@ -30,14 +30,14 @@ class HomeChartProjectionsTest :
             val columns = weekChartColumns(week(1, 1, 1, 1, 1, 1, 1), wednesday)
 
             // Six days before Wednesday is Thursday; the week reads T F S S M T W.
-            columns.map { it.label } shouldBe listOf("T", "F", "S", "S", "M", "T", "W")
+            columns.map { it.label } shouldBe ["T", "F", "S", "S", "M", "T", "W"]
         }
 
         test("a day's own offset decides isToday, so a short week still marks the right column") {
             // Only three buckets, and today is not at either end of the input order.
             val columns =
                 weekChartColumns(
-                    listOf(DayBucket(2, 5), DayBucket(0, 9), DayBucket(1, 7)),
+                    [DayBucket(2, 5), DayBucket(0, 9), DayBucket(1, 7)],
                     wednesday,
                 )
 
@@ -47,25 +47,25 @@ class HomeChartProjectionsTest :
         test("genre percentages are a share of the genres SHOWN, so they sum to about 100") {
             val bars =
                 genreShareBars(
-                    listOf(
+                    [
                         GenreShare("Fiction", 3),
                         GenreShare("Sci-Fi", 2),
                         GenreShare("Mystery", 1),
-                    ),
+                    ],
                 )
 
             // Raw seconds are 3/2/1 — nothing near a percentage — so this only passes if the
             // seconds are normalised against the sum of the three, not passed through.
-            bars.map { it.percent } shouldBe listOf(50, 33, 16)
+            bars.map { it.percent } shouldBe [50, 33, 16]
         }
 
         test("all-zero listening yields zero bars rather than dividing by zero") {
-            val bars = genreShareBars(listOf(GenreShare("Fiction", 0), GenreShare("Sci-Fi", 0)))
+            val bars = genreShareBars([GenreShare("Fiction", 0), GenreShare("Sci-Fi", 0)])
 
-            bars.map { it.percent } shouldBe listOf(0, 0)
+            bars.map { it.percent } shouldBe [0, 0]
         }
 
         test("no genres yields no bars") {
-            genreShareBars(emptyList()) shouldBe emptyList()
+            genreShareBars([]) shouldBe []
         }
     })

@@ -20,10 +20,10 @@ class AutoStartPositionTest :
             PlaybackTimeline.build(
                 bookId = BookId("book1"),
                 files =
-                    listOf(
+                    [
                         TimelineFileInput("af-1", "part1.mp3", "mp3", 600_000L, 1L, null, "https://s/1"),
                         TimelineFileInput("af-2", "part2.mp3", "mp3", 600_000L, 1L, null, "https://s/2"),
-                    ),
+                    ],
             )
 
         test("voice-search shape (one item, no explicit start) resumes at the saved position") {

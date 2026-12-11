@@ -63,7 +63,7 @@ private fun withConnectedReader(block: suspend ApplicationTestBuilder.(PickedSta
             id = 9_001L,
             bookId = HC_BOOK,
             title = "Project Hail Mary",
-            authors = listOf("Andy Weir"),
+            authors = ["Andy Weir"],
             asin = "B08G9RZBTT",
             readingFormatId = 2,
             defaultAudioEditionId = 9_001L,

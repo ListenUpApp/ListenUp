@@ -205,7 +205,7 @@ private class ShownPath {
 }
 
 /** The reader taking the wheel: any of these during a restoration cancels it. */
-private val READER_SCROLL_EVENTS = listOf("wheel", "touchstart", "keydown", "pointerdown")
+private val READER_SCROLL_EVENTS = ["wheel", "touchstart", "keydown", "pointerdown"]
 
 /** About a second at 60 fps — long enough for a local read and a list's first measurement. */
 private const val RESTORE_WAIT_FRAMES = 60

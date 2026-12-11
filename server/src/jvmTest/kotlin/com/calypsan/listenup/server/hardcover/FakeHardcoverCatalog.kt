@@ -56,12 +56,12 @@ class FakeHardcoverCatalog {
         val asin: String? = null,
         val isbn13: String? = null,
         val description: String? = null,
-        val genres: List<Pair<String, Int>> = emptyList(),
-        val moods: List<Pair<String, Int>> = emptyList(),
-        val series: List<Series> = emptyList(),
-        val narrators: List<Author> = emptyList(),
+        val genres: List<Pair<String, Int>> = [],
+        val moods: List<Pair<String, Int>> = [],
+        val series: List<Series> = [],
+        val narrators: List<Author> = [],
         /** Credited on the book with Hardcover's free-text "Translator" role. */
-        val translators: List<Author> = emptyList(),
+        val translators: List<Author> = [],
         val ratingsCount: Int = 0,
         val subtitle: String? = null,
         /** The audiobook edition's length; null means the book has no default audiobook edition. */
@@ -79,7 +79,7 @@ class FakeHardcoverCatalog {
     val asked = CopyOnWriteArrayList<Asked>()
 
     @Volatile
-    var rejected: Set<String> = emptySet()
+    var rejected: Set<String> = []
 
     @Volatile
     var accounts: Map<String, String> = emptyMap()
@@ -113,8 +113,8 @@ class FakeHardcoverCatalog {
                                 headersOf(HttpHeaders.ContentType, "application/json")
                             } else {
                                 headersOf(
-                                    HttpHeaders.ContentType to listOf("application/json"),
-                                    HttpHeaders.RetryAfter to listOf((retryAfter / 1_000).toString()),
+                                    HttpHeaders.ContentType to ["application/json"],
+                                    HttpHeaders.RetryAfter to [(retryAfter / 1_000).toString()],
                                 )
                             }
                         respond(reply, status, headers)

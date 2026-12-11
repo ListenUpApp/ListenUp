@@ -90,12 +90,12 @@ class AdminCategoriesWideLayoutTest {
             Genre(id = "g2", name = "Science Fiction", slug = "science-fiction", path = "/science-fiction", bookCount = 7)
         val STATE =
             AdminCategoriesUiState.Ready(
-                genres = listOf(FANTASY, SCIENCE_FICTION),
+                genres = [FANTASY, SCIENCE_FICTION],
                 tree =
-                    listOf(
-                        GenreTreeNode(genre = FANTASY, children = emptyList(), depth = 0),
-                        GenreTreeNode(genre = SCIENCE_FICTION, children = emptyList(), depth = 0),
-                    ),
+                    [
+                        GenreTreeNode(genre = FANTASY, children = [], depth = 0),
+                        GenreTreeNode(genre = SCIENCE_FICTION, children = [], depth = 0),
+                    ],
                 totalBookCount = 19,
                 canEditMetadata = true,
                 canCurateLibrary = true,

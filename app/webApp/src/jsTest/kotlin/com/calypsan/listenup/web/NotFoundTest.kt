@@ -28,7 +28,7 @@ class NotFoundTest :
             window.history.replaceState(null, "", originalUrl)
         }
 
-        listOf("/nowhere", "/settings/nonsense", "/admin/nonsense").forEach { path ->
+        ["/nowhere", "/settings/nonsense", "/admin/nonsense"].forEach { path ->
             test("$path is a page that was not found, headed and titled as one") {
                 val [host, router, composition] = mountAt(path)
 

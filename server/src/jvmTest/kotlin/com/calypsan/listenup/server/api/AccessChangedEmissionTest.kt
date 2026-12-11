@@ -137,12 +137,12 @@ class AccessChangedEmissionTest :
                     drainControlFrames()
 
                     frames shouldContainExactlyInAnyOrder
-                        listOf(
+                        [
                             ControlFrame(
-                                SyncControl.AccessChanged(AccessScope(listOf(created.data.id.value), emptyList())),
+                                SyncControl.AccessChanged(AccessScope([created.data.id.value], [])),
                                 "u2",
                             ),
-                        )
+                        ]
                 }
             }
         }
@@ -169,12 +169,12 @@ class AccessChangedEmissionTest :
                     drainControlFrames()
 
                     frames shouldContainExactlyInAnyOrder
-                        listOf(
+                        [
                             ControlFrame(
-                                SyncControl.AccessChanged(AccessScope(listOf(created.data.id.value), emptyList())),
+                                SyncControl.AccessChanged(AccessScope([created.data.id.value], [])),
                                 "u2",
                             ),
-                        )
+                        ]
                 }
             }
         }
@@ -197,7 +197,7 @@ class AccessChangedEmissionTest :
                     owner.revokeShare(created.data.id, "u2") shouldBe AppResult.Success(Unit)
                     drainControlFrames()
 
-                    frames shouldBe emptyList()
+                    frames shouldBe []
                 }
             }
         }
@@ -230,14 +230,14 @@ class AccessChangedEmissionTest :
 
                     admin.releaseBooks(
                         LibraryId("test-library"),
-                        mapOf(BookId("book1") to listOf(target.data.id)),
+                        mapOf(BookId("book1") to [target.data.id]),
                     ) shouldBe AppResult.Success(Unit)
                     drainControlFrames()
 
-                    frames.map { it.userId } shouldContainExactlyInAnyOrder listOf("u1", "u2")
+                    frames.map { it.userId } shouldContainExactlyInAnyOrder ["u1", "u2"]
                     frames.forEach { frame ->
                         frame.control shouldBe
-                            SyncControl.AccessChanged(AccessScope(listOf(target.data.id.value), listOf("book1")))
+                            SyncControl.AccessChanged(AccessScope([target.data.id.value], ["book1"]))
                     }
                 }
             }
@@ -269,10 +269,10 @@ class AccessChangedEmissionTest :
                     u1.addBookToCollection(created.data.id, BookId("book1")) shouldBe AppResult.Success(Unit)
                     drainControlFrames()
 
-                    frames.map { it.userId } shouldContainExactlyInAnyOrder listOf("u1", "u2")
+                    frames.map { it.userId } shouldContainExactlyInAnyOrder ["u1", "u2"]
                     frames.forEach { frame ->
                         frame.control shouldBe
-                            SyncControl.AccessChanged(AccessScope(listOf(created.data.id.value), listOf("book1")))
+                            SyncControl.AccessChanged(AccessScope([created.data.id.value], ["book1"]))
                     }
                 }
             }
@@ -305,10 +305,10 @@ class AccessChangedEmissionTest :
                     u1.removeBookFromCollection(created.data.id, BookId("book1")) shouldBe AppResult.Success(Unit)
                     drainControlFrames()
 
-                    frames.map { it.userId } shouldContainExactlyInAnyOrder listOf("u1", "u2")
+                    frames.map { it.userId } shouldContainExactlyInAnyOrder ["u1", "u2"]
                     frames.forEach { frame ->
                         frame.control shouldBe
-                            SyncControl.AccessChanged(AccessScope(listOf(created.data.id.value), listOf("book1")))
+                            SyncControl.AccessChanged(AccessScope([created.data.id.value], ["book1"]))
                     }
                 }
             }
@@ -327,7 +327,7 @@ class AccessChangedEmissionTest :
                     val result =
                         admin.releaseBooks(
                             LibraryId("test-library"),
-                            mapOf(BookId("book1") to listOf(CollectionId("does-not-exist"))),
+                            mapOf(BookId("book1") to [CollectionId("does-not-exist")]),
                         )
                     require(result is AppResult.Failure)
                     result.error.shouldBeInstanceOf<CollectionError.NotFound>()

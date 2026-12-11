@@ -95,7 +95,7 @@ private class GroupingAccumulator(
                 CandidateBook(
                     rootRelPath = audio.relPath,
                     isFile = true,
-                    files = listOf(audio) + rootImages,
+                    files = [audio] + rootImages,
                 ),
             )
         }

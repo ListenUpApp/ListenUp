@@ -5,7 +5,7 @@ package com.calypsan.listenup.client.core
  * non-space and stays on one line, any spaces before the closing delimiter, and the closing delimiter.
  */
 private val STRONG_RUNS =
-    listOf("**", "__").map { delimiter ->
+    ["**", "__"].map { delimiter ->
         val quoted = Regex.escape(delimiter)
         val first = Regex.escape(delimiter.first().toString())
         Regex("""$quoted([ \t]*)([^\s$first](?:[^\n]*?\S)?)([ \t]*)$quoted""")

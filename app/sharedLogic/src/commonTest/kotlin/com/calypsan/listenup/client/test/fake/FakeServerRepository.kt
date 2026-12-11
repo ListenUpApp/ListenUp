@@ -13,7 +13,7 @@ class FakeServerRepository(
     private val serverFlow: Flow<List<ServerWithStatus>>? = null,
 ) : ServerRepository {
     /** The discovered servers, when no custom [serverFlow] was given. */
-    val servers = MutableStateFlow<List<ServerWithStatus>>(emptyList())
+    val servers = MutableStateFlow<List<ServerWithStatus>>([])
 
     /** Whether the platform is refusing to browse for want of local network access. */
     val localNetworkDenied = MutableStateFlow(false)

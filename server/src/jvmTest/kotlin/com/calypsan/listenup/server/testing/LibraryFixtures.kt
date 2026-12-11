@@ -20,7 +20,7 @@ import com.calypsan.listenup.core.LibraryId
 fun testLibrary(
     id: String = "test-lib-1",
     name: String = "Test Library",
-    folders: List<String> = listOf("/tmp/test"),
+    folders: List<String> = ["/tmp/test"],
 ): Library =
     Library(
         id = LibraryId(id),
@@ -64,10 +64,10 @@ fun filesystemCoverBook(
         rootRelPath = "books/$id",
         inode = null,
         scannedAt = 1_730_000_000_000L,
-        contributors = emptyList(),
-        series = emptyList(),
+        contributors = [],
+        series = [],
         audioFiles =
-            listOf(
+            [
                 BookAudioFilePayload(
                     id = "af-$id",
                     index = 0,
@@ -77,8 +77,8 @@ fun filesystemCoverBook(
                     duration = 3_600_000L,
                     size = 500_000_000L,
                 ),
-            ),
-        chapters = emptyList(),
+            ],
+        chapters = [],
         revision = 0L,
         updatedAt = 0L,
         createdAt = 0L,

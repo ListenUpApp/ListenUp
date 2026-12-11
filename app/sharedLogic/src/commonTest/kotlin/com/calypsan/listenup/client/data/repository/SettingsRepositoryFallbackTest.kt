@@ -86,7 +86,7 @@ class SettingsRepositoryFallbackTest :
 
             settings.switchToFallbackUrl()
 
-            gate.asked shouldBe listOf(REMOTE to LOCAL)
+            gate.asked shouldBe [REMOTE to LOCAL]
         }
 
         test("switching back from remote to local is gated the same way") {
@@ -96,7 +96,7 @@ class SettingsRepositoryFallbackTest :
 
             settings.switchToFallbackUrl() shouldBe ServerUrl(LOCAL)
 
-            gate.asked shouldBe listOf(LOCAL to REMOTE)
+            gate.asked shouldBe [LOCAL to REMOTE]
         }
 
         test("with no second address there is nothing to ask") {
@@ -105,7 +105,7 @@ class SettingsRepositoryFallbackTest :
 
             settings.switchToFallbackUrl() shouldBe null
 
-            gate.asked shouldBe emptyList()
+            gate.asked shouldBe []
         }
 
         test("a stored remote address with no scheme is refused by the real trust check and never persisted") {

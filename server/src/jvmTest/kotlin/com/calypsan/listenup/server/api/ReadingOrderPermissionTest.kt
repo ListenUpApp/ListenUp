@@ -91,7 +91,7 @@ class ReadingOrderPermissionTest :
                     priya.renameReadingOrder(ro, "Mine now").shouldFailWith<ReadingOrderError.Forbidden>()
                     priya.addBookToReadingOrder(ro, BookId("woa"), "m2").shouldFailWith<ReadingOrderError.Forbidden>()
                     priya.removeBookFromReadingOrder(ro, BookId("tfe")).shouldFailWith<ReadingOrderError.Forbidden>()
-                    priya.reorderReadingOrder(ro, emptyList()).shouldFailWith<ReadingOrderError.Forbidden>()
+                    priya.reorderReadingOrder(ro, []).shouldFailWith<ReadingOrderError.Forbidden>()
                     priya.deleteReadingOrder(ro).shouldFailWith<ReadingOrderError.Forbidden>()
                     deps.orders.findLive("ro")!!.name shouldBe "Jess's URO"
                 }

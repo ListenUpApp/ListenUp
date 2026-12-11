@@ -18,7 +18,7 @@ class BookReadsRepositoryTest :
                 runTest {
                     repo.recordRead(id = "r1", userId = "u1", bookId = "b1", finishedAt = 100L, source = "playback")
                     repo.finishesForBook("b1") shouldContainExactly
-                        listOf(BookReadRow("u1", "b1", 100L, "playback"))
+                        [BookReadRow("u1", "b1", 100L, "playback")]
                 }
             }
         }
@@ -29,7 +29,7 @@ class BookReadsRepositoryTest :
                 runTest {
                     repo.recordRead("r1", "u1", "b1", finishedAt = 100L, source = "playback")
                     repo.recordRead("r2", "u1", "b1", finishedAt = 300L, source = "playback")
-                    repo.finishesForUserBook("u1", "b1") shouldBe listOf(300L, 100L)
+                    repo.finishesForUserBook("u1", "b1") shouldBe [300L, 100L]
                 }
             }
         }

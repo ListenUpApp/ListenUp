@@ -32,10 +32,10 @@ class ChapterEditorRotationTest {
     private val restorationTester by lazy { StateRestorationTester(composeRule) }
 
     private val chapters =
-        listOf(
+        [
             Chapter(id = "c1", title = "Credits", duration = 1_000L, startTime = 0L),
             Chapter(id = "c2", title = "Part II", duration = 1_000L, startTime = 1_000L, partTitle = "Part II"),
-        )
+        ]
 
     @Test
     fun `an open rename dialog keeps its typed title across rotation`() {

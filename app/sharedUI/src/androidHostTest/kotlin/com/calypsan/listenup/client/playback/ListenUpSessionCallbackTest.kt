@@ -101,7 +101,7 @@ class ListenUpSessionCallbackTest {
         // The fake refuses every prepare, so the future fails; what matters is which book it asked for.
         val _ = runCatching { callback.resume() }
 
-        prepared shouldBe listOf(BookId("loaded"))
+        prepared shouldBe [BookId("loaded")]
     }
 
     @Test
@@ -147,7 +147,7 @@ class ListenUpSessionCallbackTest {
 
         val _ = runCatching { callback.resume() }
 
-        pausesAtPrepare shouldBe listOf(1)
+        pausesAtPrepare shouldBe [1]
     }
 
     @Test
@@ -206,7 +206,7 @@ class ListenUpSessionCallbackTest {
         // 120_000 + 30_000 = 150_000 book-relative → 30_000 into the third 60_000 ms file.
         // The published pair must match the seek exactly, or the in-app position disagrees
         // with where audio actually is.
-        published shouldBe listOf(2 to 30_000L)
+        published shouldBe [2 to 30_000L]
     }
 
     @Test
@@ -225,7 +225,7 @@ class ListenUpSessionCallbackTest {
 
         // 120_000 − 10_000 (the stock back interval) = 110_000 book-relative → 50_000 into
         // the second 60_000 ms file.
-        published shouldBe listOf(1 to 50_000L)
+        published shouldBe [1 to 50_000L]
     }
 
     @Test
@@ -244,7 +244,7 @@ class ListenUpSessionCallbackTest {
         callback.invokeCustomCommand(AudiobookNotificationProvider.COMMAND_NEXT_CHAPTER)
 
         // Second chapter starts 90_000 into the book → 30_000 into the second file.
-        published shouldBe listOf(1 to 30_000L)
+        published shouldBe [1 to 30_000L]
     }
 
     @Test
@@ -284,7 +284,7 @@ class ListenUpSessionCallbackTest {
 
         callback.invokeCustomCommand(AudiobookNotificationProvider.COMMAND_PREV_CHAPTER)
 
-        published shouldBe listOf(0 to 0L)
+        published shouldBe [0 to 0L]
     }
 
     @Test
@@ -303,8 +303,8 @@ class ListenUpSessionCallbackTest {
 
         // The only branch that legitimately seeks file-relatively: 45_000 − 10_000 within the
         // current item, so the published index must be the item the player is already on.
-        player.fileRelativeSeekCalls shouldBe listOf(35_000L)
-        published shouldBe listOf(1 to 35_000L)
+        player.fileRelativeSeekCalls shouldBe [35_000L]
+        published shouldBe [1 to 35_000L]
     }
 
     // ── Skip back ─────────────────────────────────────────────────────────────
@@ -319,7 +319,7 @@ class ListenUpSessionCallbackTest {
         // 120_000 − 10_000 = 110_000 book-relative, which lands 50_000 into the second
         // 60_000 ms file. Both halves of the pair matter: an index-only or offset-only
         // regression is still a wrong seek.
-        player.seekCalls shouldBe listOf(1 to 50_000L)
+        player.seekCalls shouldBe [1 to 50_000L]
         player.fileRelativeSeekCalls.shouldBeEmpty()
     }
 
@@ -332,7 +332,7 @@ class ListenUpSessionCallbackTest {
 
         // 120_000 − 15_000 = 105_000 book-relative → 45_000 into the second file. The app's own skip moves
         // seconds of listening (spec §3.3); a lock-screen skip used to move only 10 s of book.
-        player.seekCalls shouldBe listOf(1 to 45_000L)
+        player.seekCalls shouldBe [1 to 45_000L]
     }
 
     @Test
@@ -343,7 +343,7 @@ class ListenUpSessionCallbackTest {
         callback.invokeCustomCommand(AudiobookNotificationProvider.COMMAND_SKIP_FORWARD)
 
         // 60_000 + 2 × 30_000 = 120_000 → the start of the third file.
-        player.seekCalls shouldBe listOf(2 to 0L)
+        player.seekCalls shouldBe [2 to 0L]
     }
 
     @Test
@@ -355,7 +355,7 @@ class ListenUpSessionCallbackTest {
 
         // 5_000 − 10_000 would be −5_000. Clamped to 0, which resolves to the very
         // start of the first file rather than a negative offset ExoPlayer would reject.
-        player.seekCalls shouldBe listOf(0 to 0L)
+        player.seekCalls shouldBe [0 to 0L]
     }
 
     // ── Skip forward ──────────────────────────────────────────────────────────
@@ -374,7 +374,7 @@ class ListenUpSessionCallbackTest {
         // independently maps any past-the-end position to the last file, so deleting
         // `coerceAtMost(maxPosition)` would leave this green (verified by mutation). It does
         // catch a *wrong* clamp — halving the bound fails here — which is the likelier defect.
-        player.seekCalls shouldBe listOf(2 to 60_000L)
+        player.seekCalls shouldBe [2 to 60_000L]
         player.fileRelativeSeekCalls.shouldBeEmpty()
     }
 
@@ -400,7 +400,7 @@ class ListenUpSessionCallbackTest {
         callback.invokeCustomCommand(AudiobookNotificationProvider.COMMAND_SKIP_FORWARD)
 
         // 120_000 + 45_000 = 165_000 book-relative → 45_000 into the third 60_000 ms file.
-        player.seekCalls shouldBe listOf(2 to 45_000L)
+        player.seekCalls shouldBe [2 to 45_000L]
     }
 
     @Test
@@ -418,7 +418,7 @@ class ListenUpSessionCallbackTest {
 
         // 120_000 − 20_000 = 100_000 book-relative → 40_000 into the second file. The old code
         // subtracted 30_000 here, which is neither the configured value nor the in-app one.
-        player.seekCalls shouldBe listOf(1 to 40_000L)
+        player.seekCalls shouldBe [1 to 40_000L]
     }
 
     @Test
@@ -434,7 +434,7 @@ class ListenUpSessionCallbackTest {
 
         callback.invokeCustomCommand(AudiobookNotificationProvider.COMMAND_SKIP_FORWARD)
 
-        player.fileRelativeSeekCalls shouldBe listOf(85_000L)
+        player.fileRelativeSeekCalls shouldBe [85_000L]
     }
 
     // ── The timeline == null fallback ─────────────────────────────────────────
@@ -451,7 +451,7 @@ class ListenUpSessionCallbackTest {
 
         // 40_000 − 10_000 = 30_000, file-relative. Had the fallback reached for the book
         // position instead, this would be 150_000 — a seek far past the end of the file.
-        player.fileRelativeSeekCalls shouldBe listOf(30_000L)
+        player.fileRelativeSeekCalls shouldBe [30_000L]
         player.seekCalls.shouldBeEmpty()
     }
 
@@ -464,7 +464,7 @@ class ListenUpSessionCallbackTest {
 
         // 40_000 + 30_000 = 70_000, past the file's 50_000 ms end, so it clamps to the
         // file duration — the file's end, not the book's.
-        player.fileRelativeSeekCalls shouldBe listOf(50_000L)
+        player.fileRelativeSeekCalls shouldBe [50_000L]
         player.seekCalls.shouldBeEmpty()
     }
 
@@ -479,7 +479,7 @@ class ListenUpSessionCallbackTest {
     fun `previous chapter with no chapters reports skipped, not success`() {
         val player = FakeExoPlayer()
         val callback =
-            callbackWith(player = player, bookPositionMs = 10_000L, timeline = threeFileTimeline(), chapters = emptyList())
+            callbackWith(player = player, bookPositionMs = 10_000L, timeline = threeFileTimeline(), chapters = [])
 
         val result = callback.invokeCustomCommand(AudiobookNotificationProvider.COMMAND_PREV_CHAPTER)
 
@@ -784,10 +784,10 @@ class ListenUpSessionCallbackTest {
 
     /** Two chapters over the 180 s book: 0–90 s and 90–180 s. */
     private fun twoChapters(): List<Chapter> =
-        listOf(
+        [
             Chapter(id = "c1", title = "One", duration = 90_000L, startTime = 0L),
             Chapter(id = "c2", title = "Two", duration = 90_000L, startTime = 90_000L),
-        )
+        ]
 
     /**
      * Builds the callback with only the two dependencies `onCustomCommand` touches wired for
@@ -800,8 +800,8 @@ class ListenUpSessionCallbackTest {
         player: Player?,
         bookPositionMs: Long,
         timeline: PlaybackTimeline?,
-        chapters: List<Chapter> = emptyList(),
-        publishedPositions: MutableList<Pair<Int, Long>> = mutableListOf(),
+        chapters: List<Chapter> = [],
+        publishedPositions: MutableList<Pair<Int, Long>> = [],
         uriPermissionGranter: UriPermissionGranter = FakeUriPermissionGranter(),
         skipIntervals: SkipIntervalsHolder = stockIntervals(),
     ): ListenUpSessionCallback {

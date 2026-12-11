@@ -22,7 +22,7 @@ class ContributorAndSessionHeldExclusionTest :
             HeldBookFixture.seedBook(db, "held")
             HeldBookFixture.publish(db, "visible")
             HeldBookFixture.hold(db, "held")
-            listOf("ann" to "Ann", "hal" to "Hal").forEach { [id, name] ->
+            ["ann" to "Ann", "hal" to "Hal"].forEach { [id, name] ->
                 db.contributorDao().upsert(
                     ContributorEntity(
                         id = ContributorId(id),
@@ -34,7 +34,7 @@ class ContributorAndSessionHeldExclusionTest :
                     ),
                 )
             }
-            listOf("ann" to "visible", "ann" to "held", "hal" to "held").forEach { [contributor, book] ->
+            ["ann" to "visible", "ann" to "held", "hal" to "held"].forEach { [contributor, book] ->
                 db.bookContributorDao().insert(
                     BookContributorCrossRef(bookId = BookId(book), contributorId = ContributorId(contributor), role = "author"),
                 )
@@ -93,11 +93,11 @@ class ContributorAndSessionHeldExclusionTest :
         test("getBookIdsForContributor — Android Auto's author shelf") {
             withHeldBookDb { db ->
                 seedAuthors(db)
-                db.contributorDao().getBookIdsForContributor("ann") shouldContainExactly listOf("visible")
+                db.contributorDao().getBookIdsForContributor("ann") shouldContainExactly ["visible"]
 
                 HeldBookFixture.applyReleaseEcho(db, "held")
 
-                db.contributorDao().getBookIdsForContributor("ann") shouldContainExactlyInAnyOrder listOf("visible", "held")
+                db.contributorDao().getBookIdsForContributor("ann") shouldContainExactlyInAnyOrder ["visible", "held"]
             }
         }
 
@@ -108,7 +108,7 @@ class ContributorAndSessionHeldExclusionTest :
                 HeldBookFixture.publish(db, "visible")
                 HeldBookFixture.hold(db, "held")
                 db.cachedActiveSessionDao().upsertAll(
-                    listOf("visible" to "u1", "held" to "u2").map { [book, user] ->
+                    ["visible" to "u1", "held" to "u2"].map { [book, user] ->
                         CachedActiveSessionEntity(
                             userId = user,
                             displayName = "Listener $user",
@@ -121,9 +121,9 @@ class ContributorAndSessionHeldExclusionTest :
                     },
                 )
                 db.cachedActiveSessionDao().observeWithBooks().map { rows -> rows.map { it.session.bookId } }.test {
-                    awaitItem() shouldContainExactly listOf("visible")
+                    awaitItem() shouldContainExactly ["visible"]
                     HeldBookFixture.applyReleaseEcho(db, "held")
-                    awaitItemMatching { "held" in it } shouldContainExactlyInAnyOrder listOf("visible", "held")
+                    awaitItemMatching { "held" in it } shouldContainExactlyInAnyOrder ["visible", "held"]
                     cancelAndIgnoreRemainingEvents()
                 }
             }

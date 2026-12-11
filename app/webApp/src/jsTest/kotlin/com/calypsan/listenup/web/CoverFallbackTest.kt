@@ -33,10 +33,10 @@ class CoverFallbackTest :
             val series =
                 mounts.mount {
                     testSeriesDetailPage(
-                        state = readySeries(books = listOf(seriesBook("b1", TITLE, 1.0))),
+                        state = readySeries(books = [seriesBook("b1", TITLE, 1.0)]),
                     )
                 }
-            val hosts = listOf(library, contributor, series.querySelector(".sd-book") as HTMLElement)
+            val hosts = [library, contributor, series.querySelector(".sd-book") as HTMLElement]
 
             // The server has no artwork: every cover's request fails.
             hosts.forEach { host -> host.querySelectorAll(".cover img").asList().forEach { it.dispatchEvent(Event("error")) } }

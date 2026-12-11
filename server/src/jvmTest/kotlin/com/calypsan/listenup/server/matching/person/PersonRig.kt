@@ -55,7 +55,7 @@ internal class PersonRig(
             profiles = mapOf("250716" to ray("250716", bio = "Hardcover bio.", photo = HARDCOVER_PHOTO))
         }
     val coordinator =
-        EnrichmentCoordinator(MetadataProviderRegistry(listOf(audnexus, hardcover)), EnrichmentRoutes.DEFAULT)
+        EnrichmentCoordinator(MetadataProviderRegistry([audnexus, hardcover]), EnrichmentRoutes.DEFAULT)
     val reviewer = PersonReviewer(coordinator, displayName = { null })
     val receipts = MatchReceiptStore(db.sql)
     var fault: () -> Unit = {}
@@ -90,8 +90,8 @@ internal class PersonRig(
                     asin = "B0OLD",
                     description = "Old bio.",
                     imagePath = "contributors/old.jpg",
-                    externalRefs = listOf(ExternalRef("audible", "B0OLD"), ExternalRef("custom:wiki", "ray")),
-                    aliases = listOf("R. Porter"),
+                    externalRefs = [ExternalRef("audible", "B0OLD"), ExternalRef("custom:wiki", "ray")],
+                    aliases = ["R. Porter"],
                 ),
             ).shouldSucceed()
         return person()

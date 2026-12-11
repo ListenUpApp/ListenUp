@@ -39,7 +39,7 @@ class SeriesCardTest :
         }
 
         test("at desktop width a series' three covers share one top") {
-            val frame = page(DESKTOP, listOf(dcc(7)))
+            val frame = page(DESKTOP, [dcc(7)])
             awaitFrame()
             frame
                 .findAll(".srs-card .srs-stack .cover")
@@ -50,7 +50,7 @@ class SeriesCardTest :
         }
 
         test("on a phone the three covers overlap in a row inside the card, with the '7' badge, hidden from screen readers") {
-            val frame = page(PHONE, listOf(dcc(7)))
+            val frame = page(PHONE, [dcc(7)])
             awaitFrame()
 
             val covers = frame.findAll(".srs-card .srs-stack .cover")
@@ -74,7 +74,7 @@ class SeriesCardTest :
         }
 
         test("meta reads '7 books · Matt Dinniman'") {
-            val frame = page(PHONE, listOf(dcc(7)))
+            val frame = page(PHONE, [dcc(7)])
             awaitFrame()
 
             frame.find(".srs-count").textContent shouldBe "7 books · Matt Dinniman"
@@ -82,7 +82,7 @@ class SeriesCardTest :
 
         test("a started series has a progressbar with aria-valuenow and '2 of 7'") {
             val series = dcc(7)
-            val frame = page(PHONE, listOf(series), mapOf(series.series.id to SeriesProgress(finishedCount = 2, totalCount = 7)))
+            val frame = page(PHONE, [series], mapOf(series.series.id to SeriesProgress(finishedCount = 2, totalCount = 7)))
             awaitFrame()
 
             val bar = frame.find(".srs-card [role=progressbar]")
@@ -97,21 +97,21 @@ class SeriesCardTest :
             val frame =
                 page(
                     PHONE,
-                    listOf(done, fresh),
+                    [done, fresh],
                     mapOf(done.series.id to SeriesProgress(3, 3), fresh.series.id to SeriesProgress(0, 3)),
                 )
             awaitFrame()
 
-            frame.findAll(".srs-progress").map { it.textContent } shouldBe listOf("Complete", "Not started")
+            frame.findAll(".srs-progress").map { it.textContent } shouldBe ["Complete", "Not started"]
             frame.findAll(".srs-progress")[0].classList.contains("is-complete") shouldBe true
         }
 
         test("every card is one height, on a phone and on a desktop (the list is virtualised)") {
-            listOf(PHONE, DESKTOP).forEach { width ->
+            [PHONE, DESKTOP].forEach { width ->
                 val long = seriesOf("long", "A Series Whose Name Runs Long Enough To Wrap Twice Over At Least", 1)
                 val started = dcc(7)
                 val frame =
-                    page(width, listOf(long, started), mapOf(started.series.id to SeriesProgress(2, 7)))
+                    page(width, [long, started], mapOf(started.series.id to SeriesProgress(2, 7)))
                 awaitFrame()
 
                 frame
@@ -124,7 +124,7 @@ class SeriesCardTest :
         }
 
         test("a phone lists series as one column of row cards; a desktop keeps the grid") {
-            val phone = page(PHONE, listOf(dcc(7), seriesOf("b", "B", 2)))
+            val phone = page(PHONE, [dcc(7), seriesOf("b", "B", 2)])
             awaitFrame()
             phone
                 .findAll(".srs-card")
@@ -138,7 +138,7 @@ class SeriesCardTest :
             (card.width > card.height) shouldBe true
             frames.disposeAll()
 
-            val desktop = page(DESKTOP, listOf(dcc(7), seriesOf("b", "B", 2)))
+            val desktop = page(DESKTOP, [dcc(7), seriesOf("b", "B", 2)])
             awaitFrame()
             desktop
                 .findAll(".srs-card")
@@ -152,7 +152,7 @@ private fun dcc(bookCount: Int): SeriesWithBooks {
     val books =
         (1..bookCount).map {
             contractBook("dcc-b$it", "Dungeon Crawler Carl $it")
-                .copy(authors = listOf(BookContributor(id = "md", name = "Matt Dinniman")))
+                .copy(authors = [BookContributor(id = "md", name = "Matt Dinniman")])
         }
     return SeriesWithBooks(
         series = Series(id = SeriesId("dcc"), name = "Dungeon Crawler Carl"),

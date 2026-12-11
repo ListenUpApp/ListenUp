@@ -43,9 +43,9 @@ class LeaderboardPeriodChipsTest {
         composeRule.setContent { MaterialTheme { LeaderboardPeriodChips(selected = LeaderboardPeriod.Month, onSelect = {}) } }
         val chips = composeRule.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
         chips.assertCountEquals(4)
-        listOf("Week", "Month", "Year", "All time").forEachIndexed { i, label -> chips[i].assertTextContains(label) }
+        ["Week", "Month", "Year", "All time"].forEachIndexed { i, label -> chips[i].assertTextContains(label) }
         chips[1].assertIsSelected()
-        listOf(0, 2, 3).forEach { chips[it].assertIsNotSelected() }
+        [0, 2, 3].forEach { chips[it].assertIsNotSelected() }
         composeRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)).assertExists()
     }
 
@@ -54,7 +54,7 @@ class LeaderboardPeriodChipsTest {
         val picked = mutableListOf<LeaderboardPeriod>()
         composeRule.setContent { MaterialTheme { LeaderboardPeriodChips(selected = LeaderboardPeriod.Week, onSelect = { picked += it }) } }
         composeRule.onNodeWithText("Year").performClick()
-        assertEquals(listOf(LeaderboardPeriod.Year), picked)
+        assertEquals([LeaderboardPeriod.Year], picked)
     }
 
     @Test

@@ -80,7 +80,7 @@ class NowPlayingTitleCentringTest :
             (chevron.left >= words.right) shouldBe true
         }
 
-        listOf(SMALL_PHONE, PHONE).forEach { width ->
+        [SMALL_PHONE, PHONE].forEach { width ->
             test("at ${width}px a two-line title's chevron follows its last line, inside the column, and the title runs past no edge") {
                 val long =
                     wayOfKings(chapters = chapterRows(75, 1_235_000), currentChapterIndex = 5).let {
@@ -117,7 +117,7 @@ class NowPlayingTitleCentringTest :
                         .filter {
                             it.getBoundingClientRect().right > edge + 0.5
                         }.map { "${it.tagName}.${it.getAttribute("class")}@${it.getBoundingClientRect().right}" }
-                past shouldBe emptyList()
+                past shouldBe []
             }
         }
     })

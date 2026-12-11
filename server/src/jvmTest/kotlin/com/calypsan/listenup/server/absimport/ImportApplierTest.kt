@@ -99,7 +99,7 @@ class ImportApplierTest :
                     // Three resolvable book sessions (kings, mist, fidelity); unresolved + podcast skipped.
                     result.sessionsImported shouldBe 3
                     listeningEventIdsFor(dbs.sql, LU_USER)
-                        .shouldContainAll(listOf("abs:sess-kings", "abs:sess-mist", "abs:sess-fidelity"))
+                        .shouldContainAll(["abs:sess-kings", "abs:sess-mist", "abs:sess-fidelity"])
                 }
             }
         }
@@ -162,7 +162,7 @@ class ImportApplierTest :
                     applier.apply(staged.importId) {}.shouldBeInstanceOf<AppResult.Success<*>>()
 
                     val absFinishedAt = 1_641_789_192_000L // 2022-01-10T04:33:12Z
-                    staged.bookReads.finishesForUserBook(LU_USER, LU_KINGS) shouldBe listOf(absFinishedAt)
+                    staged.bookReads.finishesForUserBook(LU_USER, LU_KINGS) shouldBe [absFinishedAt]
                     staged.repo
                         .getPosition(LU_USER, LU_KINGS)
                         .shouldNotBeNull()
@@ -454,7 +454,7 @@ class ImportApplierTest :
 
                     // mp-1 (book-1, "2022-01-16 04:33:12" UTC) triggers the false→true flip;
                     // the finish-flip dates the read by lastPlayedAt = that instant in epoch ms.
-                    staged.bookReads.finishesForUserBook(LU_USER, LU_KINGS) shouldBe listOf(1_642_307_592_000L)
+                    staged.bookReads.finishesForUserBook(LU_USER, LU_KINGS) shouldBe [1_642_307_592_000L]
                 }
             }
         }
@@ -501,7 +501,7 @@ class ImportApplierTest :
                         .shouldBeInstanceOf<AppResult.Failure>()
                         .error
                         .shouldBeInstanceOf<ImportError.ApplyFailed>()
-                    secondEvents shouldBe emptyList()
+                    secondEvents shouldBe []
                 }
             }
         }
@@ -521,7 +521,7 @@ class ImportApplierTest :
                         .error
                         .shouldBeInstanceOf<ImportError.MappingInvalid>()
                     staged.repo.getPosition(LU_USER, LU_MIST).shouldBeNull()
-                    listeningEventIdsFor(dbs.sql, LU_USER) shouldBe emptyList()
+                    listeningEventIdsFor(dbs.sql, LU_USER) shouldBe []
                     ImportStore(staged.paths).hasInterruptedApply(staged.importId) shouldBe false
                 }
             }
@@ -765,7 +765,7 @@ class ImportApplierTest :
                             applier = applier,
                             eventBus = MutableSharedFlow(extraBufferCapacity = 64),
                         )
-                    resumer.resumeAll() shouldBe listOf(staged.importId.value)
+                    resumer.resumeAll() shouldBe [staged.importId.value]
                     repeat(8) { yield() } // let the post-apply broadcast drain to the collector
 
                     store.statusOf(staged.importId) shouldBe ImportStatus.APPLIED
@@ -790,12 +790,12 @@ class ImportApplierTest :
 
                     val id = staged.importId.value
                     SystemFileSystem.exists(staged.paths.absDbFor(id)) shouldBe false
-                    listOf(
+                    [
                         staged.paths.analysisFor(id),
                         staged.paths.matchesFor(id),
                         staged.paths.mappingFor(id),
                         staged.paths.appliedMarkerFor(id),
-                    ).forEach { SystemFileSystem.exists(it) shouldBe true }
+                    ].forEach { SystemFileSystem.exists(it) shouldBe true }
                     ImportStore(staged.paths).getImport(staged.importId).shouldNotBeNull().status shouldBe
                         ImportStatus.APPLIED
                 }
@@ -817,7 +817,7 @@ class ImportApplierTest :
                         .shouldBeInstanceOf<AppResult.Failure>()
                         .error
                         .shouldBeInstanceOf<ImportError.ApplyFailed>()
-                    events shouldBe emptyList()
+                    events shouldBe []
                     SystemFileSystem.exists(staged.paths.applyingMarkerFor(staged.importId.value)) shouldBe false
                 }
             }
@@ -844,7 +844,7 @@ class ImportApplierTest :
                             eventBus = MutableSharedFlow(extraBufferCapacity = 64),
                         )
 
-                    repeat(3) { resumer.resumeAll() shouldBe listOf(staged.importId.value) }
+                    repeat(3) { resumer.resumeAll() shouldBe [staged.importId.value] }
                     resumer.resumeAll() shouldBe emptyList<String>()
                 }
             }

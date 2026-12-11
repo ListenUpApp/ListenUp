@@ -32,7 +32,7 @@ fun ContributorPhoto(
             src = contributorPhotoUrl(contributorId, imagePath),
             alt = "",
             frame = frame,
-            classes = listOf("contrib-photo"),
+            classes = ["contrib-photo"],
             onError = { failed = true },
         )
     } else {

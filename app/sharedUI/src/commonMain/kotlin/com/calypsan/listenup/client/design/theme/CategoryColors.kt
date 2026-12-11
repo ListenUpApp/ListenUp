@@ -138,7 +138,7 @@ object CategoryPalette {
         )
 
     /** Every palette entry, for exhaustive contrast checks. */
-    val all: List<CategoryColor> = listOf(Blue, Sky, Periwinkle, Violet, Green, Teal, Orange, Red, Magenta, Neutral)
+    val all: List<CategoryColor> = [Blue, Sky, Periwinkle, Violet, Green, Teal, Orange, Red, Magenta, Neutral]
 }
 
 private fun categoryColor(

@@ -45,10 +45,10 @@ class BookDetailDetailsTest :
                             asin = "B07T8TY2CP",
                             language = "en",
                             genres =
-                                listOf(
+                                [
                                     Genre(id = "g1", name = "Horror", slug = "horror", path = "/fiction/horror"),
                                     Genre(id = "g2", name = "Psychological horror", slug = "psych", path = "/fiction/horror/psych"),
-                                ),
+                                ],
                         ),
                     addedAt = 1_770_854_400_000L,
                 )
@@ -90,7 +90,7 @@ class BookDetailDetailsTest :
         test("the facts read in the spec's order, and the old Duration, Chapters and Narrator rows are gone") {
             val host = rendered()
             details(host).querySelectorAll("dt").asList().map { it.textContent } shouldBe
-                listOf("Publisher", "Released", "Genre", "Language", "Length", "Added", "ISBN", "ASIN")
+                ["Publisher", "Released", "Genre", "Language", "Length", "Added", "ISBN", "ASIN"]
             valueOf(host, "Genre").textContent shouldBe "Psychological horror · Unabridged"
             valueOf(host, "Length").textContent!!.endsWith(" chapters") shouldBe true
             valueOf(host, "Length").textContent!!.contains("h ") shouldBe true
@@ -101,7 +101,7 @@ class BookDetailDetailsTest :
         test("the three links read label first, and that is their accessible name") {
             val host = rendered()
             links(host).map { it.textContent.orEmpty().substringBefore(" (") } shouldBe
-                listOf("All credits", "Files & audio", "Maps & illustrations")
+                ["All credits", "Files & audio", "Maps & illustrations"]
             links(host).forEach { it.getAttribute("aria-label") shouldBe null }
             link(host, "All credits").textContent shouldBe "All credits (2)›"
             link(host, "Files & audio").textContent.orEmpty().startsWith("Files & audio (") shouldBe true

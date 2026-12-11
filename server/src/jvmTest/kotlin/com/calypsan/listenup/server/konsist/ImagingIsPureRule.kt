@@ -28,24 +28,24 @@ class ImagingIsPureRule :
 
         /** Package prefixes `server.imaging` is allowed to reach for inside our own codebase. */
         val allowedInternalPrefixes =
-            listOf(
+            [
                 "com.calypsan.listenup.server.imaging.",
                 "com.calypsan.listenup.server.compression.",
-            )
+            ]
 
         /**
          * Impurity by any other route: transport, filesystem, and the platform image APIs a JVM
          * shortcut would reach for — which would also not compile on Kotlin/Native.
          */
         val forbiddenPrefixes =
-            listOf(
+            [
                 "io.ktor.",
                 "kotlinx.io.files.",
                 "java.io.",
                 "java.nio.file.",
                 "java.awt.",
                 "javax.imageio.",
-            )
+            ]
 
         test("server.imaging depends on nothing but itself and our own compression codec") {
             // Selected by PACKAGE, not by path. Konsist also scans sibling git worktrees, so a

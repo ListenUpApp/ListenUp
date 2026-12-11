@@ -51,10 +51,10 @@ class HomeRepositoryTest :
             val fixture = TestFixture()
 
             // Default stubs
-            every { fixture.playbackPositionDao.observeContinueListeningCandidates() } returns flowOf(emptyList())
+            every { fixture.playbackPositionDao.observeContinueListeningCandidates() } returns flowOf([])
             everySuspend { fixture.playbackPositionDao.get(any()) } returns null
             everySuspend { fixture.playbackPositionDao.save(any()) } returns Unit
-            every { fixture.bookRepository.observeBookListItems(any()) } returns flowOf(emptyList())
+            every { fixture.bookRepository.observeBookListItems(any()) } returns flowOf([])
 
             return fixture
         }
@@ -98,7 +98,7 @@ class HomeRepositoryTest :
             runTest {
                 // Given
                 val fixture = createFixture()
-                every { fixture.playbackPositionDao.observeContinueListeningCandidates() } returns flowOf(emptyList())
+                every { fixture.playbackPositionDao.observeContinueListeningCandidates() } returns flowOf([])
                 val repository = fixture.build()
 
                 // When
@@ -117,8 +117,8 @@ class HomeRepositoryTest :
                 val position = createPlaybackPosition("book-1", positionMs = 5000L)
                 val book = createBook(id = "book-1", title = "Test Book", duration = 10_000L)
 
-                every { fixture.playbackPositionDao.observeContinueListeningCandidates() } returns flowOf(listOf(position))
-                every { fixture.bookRepository.observeBookListItems(any()) } returns flowOf(listOf(book))
+                every { fixture.playbackPositionDao.observeContinueListeningCandidates() } returns flowOf([position])
+                every { fixture.bookRepository.observeBookListItems(any()) } returns flowOf([book])
                 val repository = fixture.build()
 
                 // When
@@ -145,9 +145,9 @@ class HomeRepositoryTest :
                 val position2 = createPlaybackPosition("book-2", positionMs = 3000L)
                 val book1 = createBook(id = "book-1", title = "Book One", duration = 10_000L)
 
-                every { fixture.playbackPositionDao.observeContinueListeningCandidates() } returns flowOf(listOf(position1, position2))
+                every { fixture.playbackPositionDao.observeContinueListeningCandidates() } returns flowOf([position1, position2])
                 // getBooks returns only book1 — book2 is absent (simulates "not found")
-                every { fixture.bookRepository.observeBookListItems(any()) } returns flowOf(listOf(book1))
+                every { fixture.bookRepository.observeBookListItems(any()) } returns flowOf([book1])
                 val repository = fixture.build()
 
                 // When
@@ -167,8 +167,8 @@ class HomeRepositoryTest :
                 val finishedPosition = createPlaybackPosition("book-1", positionMs = 9500L, isFinished = true)
                 val book = createBook(id = "book-1", duration = 10_000L)
 
-                every { fixture.playbackPositionDao.observeContinueListeningCandidates() } returns flowOf(listOf(finishedPosition))
-                every { fixture.bookRepository.observeBookListItems(any()) } returns flowOf(listOf(book))
+                every { fixture.playbackPositionDao.observeContinueListeningCandidates() } returns flowOf([finishedPosition])
+                every { fixture.bookRepository.observeBookListItems(any()) } returns flowOf([book])
                 val repository = fixture.build()
 
                 // When
@@ -189,8 +189,8 @@ class HomeRepositoryTest :
                 val almostDone = createPlaybackPosition("book-1", positionMs = twentyHours * 99 / 100, isFinished = false)
                 val book = createBook(id = "book-1", duration = twentyHours)
 
-                every { fixture.playbackPositionDao.observeContinueListeningCandidates() } returns flowOf(listOf(almostDone))
-                every { fixture.bookRepository.observeBookListItems(any()) } returns flowOf(listOf(book))
+                every { fixture.playbackPositionDao.observeContinueListeningCandidates() } returns flowOf([almostDone])
+                every { fixture.bookRepository.observeBookListItems(any()) } returns flowOf([book])
                 val repository = fixture.build()
 
                 // When
@@ -210,8 +210,8 @@ class HomeRepositoryTest :
                 val position = createPlaybackPosition("book-1", positionMs = 9800L) // 98%
                 val book = createBook(id = "book-1", duration = 10_000L)
 
-                every { fixture.playbackPositionDao.observeContinueListeningCandidates() } returns flowOf(listOf(position))
-                every { fixture.bookRepository.observeBookListItems(any()) } returns flowOf(listOf(book))
+                every { fixture.playbackPositionDao.observeContinueListeningCandidates() } returns flowOf([position])
+                every { fixture.bookRepository.observeBookListItems(any()) } returns flowOf([book])
                 val repository = fixture.build()
 
                 // When
@@ -231,8 +231,8 @@ class HomeRepositoryTest :
                 val position = createPlaybackPosition("book-1", positionMs = 5000L)
                 val book = createBook(id = "book-1", duration = 0L) // Not measured yet
 
-                every { fixture.playbackPositionDao.observeContinueListeningCandidates() } returns flowOf(listOf(position))
-                every { fixture.bookRepository.observeBookListItems(any()) } returns flowOf(listOf(book))
+                every { fixture.playbackPositionDao.observeContinueListeningCandidates() } returns flowOf([position])
+                every { fixture.bookRepository.observeBookListItems(any()) } returns flowOf([book])
                 val repository = fixture.build()
 
                 // When
@@ -253,8 +253,8 @@ class HomeRepositoryTest :
                 val position = createPlaybackPosition("book-1", positionMs = 5000L)
                 val book = createBook(id = "book-1", duration = 10_000L, authorNames = "Stephen King")
 
-                every { fixture.playbackPositionDao.observeContinueListeningCandidates() } returns flowOf(listOf(position))
-                every { fixture.bookRepository.observeBookListItems(any()) } returns flowOf(listOf(book))
+                every { fixture.playbackPositionDao.observeContinueListeningCandidates() } returns flowOf([position])
+                every { fixture.bookRepository.observeBookListItems(any()) } returns flowOf([book])
                 val repository = fixture.build()
 
                 // When
@@ -275,8 +275,8 @@ class HomeRepositoryTest :
                 val position = createPlaybackPosition("book-1", positionMs = 5000L)
                 val book = createBook(id = "book-1", duration = 10_000L, coverPath = "/path/to/cover.jpg")
 
-                every { fixture.playbackPositionDao.observeContinueListeningCandidates() } returns flowOf(listOf(position))
-                every { fixture.bookRepository.observeBookListItems(any()) } returns flowOf(listOf(book))
+                every { fixture.playbackPositionDao.observeContinueListeningCandidates() } returns flowOf([position])
+                every { fixture.bookRepository.observeBookListItems(any()) } returns flowOf([book])
                 val repository = fixture.build()
 
                 // When
@@ -297,8 +297,8 @@ class HomeRepositoryTest :
                 val position = createPlaybackPosition("book-1", positionMs = 5000L)
                 val book = createBook(id = "book-1", duration = 10_000L, coverHash = "cover-hash-1")
 
-                every { fixture.playbackPositionDao.observeContinueListeningCandidates() } returns flowOf(listOf(position))
-                every { fixture.bookRepository.observeBookListItems(any()) } returns flowOf(listOf(book))
+                every { fixture.playbackPositionDao.observeContinueListeningCandidates() } returns flowOf([position])
+                every { fixture.bookRepository.observeBookListItems(any()) } returns flowOf([book])
                 val repository = fixture.build()
 
                 // When
@@ -351,8 +351,8 @@ class HomeRepositoryTest :
                     )
                 val book = createBook(id = "book-1", duration = 10_000L)
 
-                every { fixture.playbackPositionDao.observeContinueListeningCandidates() } returns flowOf(listOf(position))
-                every { fixture.bookRepository.observeBookListItems(any()) } returns flowOf(listOf(book))
+                every { fixture.playbackPositionDao.observeContinueListeningCandidates() } returns flowOf([position])
+                every { fixture.bookRepository.observeBookListItems(any()) } returns flowOf([book])
                 val repository = fixture.build()
 
                 // When
@@ -382,8 +382,8 @@ class HomeRepositoryTest :
                     )
                 val book = createBook(id = "book-1", duration = 10_000L)
 
-                every { fixture.playbackPositionDao.observeContinueListeningCandidates() } returns flowOf(listOf(position))
-                every { fixture.bookRepository.observeBookListItems(any()) } returns flowOf(listOf(book))
+                every { fixture.playbackPositionDao.observeContinueListeningCandidates() } returns flowOf([position])
+                every { fixture.bookRepository.observeBookListItems(any()) } returns flowOf([book])
                 val repository = fixture.build()
 
                 // When
@@ -404,17 +404,17 @@ class HomeRepositoryTest :
                 // Given: Three positions — verifies a single batched call replaces N per-book calls
                 val fixture = createFixture()
                 val positions =
-                    listOf(
+                    [
                         createPlaybackPosition("book-1", positionMs = 1000L),
                         createPlaybackPosition("book-2", positionMs = 2000L),
                         createPlaybackPosition("book-3", positionMs = 3000L),
-                    )
+                    ]
                 val books =
-                    listOf(
+                    [
                         createBook(id = "book-1", duration = 10_000L),
                         createBook(id = "book-2", duration = 10_000L),
                         createBook(id = "book-3", duration = 10_000L),
-                    )
+                    ]
 
                 every { fixture.playbackPositionDao.observeContinueListeningCandidates() } returns flowOf(positions)
                 every { fixture.bookRepository.observeBookListItems(any()) } returns flowOf(books)
@@ -435,17 +435,17 @@ class HomeRepositoryTest :
                 // stays live — one subscription per position emission, never a per-book suspend call.
                 val fixture = createFixture()
                 val positions =
-                    listOf(
+                    [
                         createPlaybackPosition("book-1", positionMs = 1000L),
                         createPlaybackPosition("book-2", positionMs = 2000L),
                         createPlaybackPosition("book-3", positionMs = 3000L),
-                    )
+                    ]
                 val books =
-                    listOf(
+                    [
                         createBook(id = "book-1", duration = 10_000L),
                         createBook(id = "book-2", duration = 10_000L),
                         createBook(id = "book-3", duration = 10_000L),
-                    )
+                    ]
 
                 every { fixture.playbackPositionDao.observeContinueListeningCandidates() } returns flowOf(positions)
                 every { fixture.bookRepository.observeBookListItems(any()) } returns flowOf(books)

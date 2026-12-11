@@ -73,7 +73,7 @@ class FetchTransientTest :
                     return AppResult.Success(Unit)
                 }
 
-                override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = emptyList()
+                override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = []
             }
 
         fun client(
@@ -94,14 +94,14 @@ class FetchTransientTest :
                 dao.setCursor(SyncCursorEntity("tags", 99L))
                 val catchUp = client(fakeService(calls), dao)
 
-                val result = catchUp.fetchTransient(tagHandler(seen), TargetedFetch.ByIds(listOf("a", "b")))
+                val result = catchUp.fetchTransient(tagHandler(seen), TargetedFetch.ByIds(["a", "b"]))
 
                 result.shouldBeInstanceOf<AppResult.Success<Set<String>>>()
                 result.data shouldContainExactlyInAnyOrder setOf("a", "b")
-                seen.map { it.id } shouldContainExactlyInAnyOrder listOf("a", "b")
+                seen.map { it.id } shouldContainExactlyInAnyOrder ["a", "b"]
                 calls.single().domain shouldBe "tags"
                 calls.single().match shouldBe TargetedMatch.ID
-                calls.single().ids shouldBe listOf("a", "b")
+                calls.single().ids shouldBe ["a", "b"]
                 // The persisted cursor is never touched by a transient fetch.
                 dao.getCursor("tags") shouldBe 99L
             }
@@ -112,11 +112,11 @@ class FetchTransientTest :
                 val calls = mutableListOf<RecordedCall>()
                 val catchUp = client(fakeService(calls), InMemoryCursorDao())
 
-                catchUp.fetchTransient(tagHandler(mutableListOf()), TargetedFetch.ByCollectionIds(listOf("c1")))
+                catchUp.fetchTransient(tagHandler(mutableListOf()), TargetedFetch.ByCollectionIds(["c1"]))
 
                 calls.single().domain shouldBe "tags"
                 calls.single().match shouldBe TargetedMatch.COLLECTION_ID
-                calls.single().ids shouldBe listOf("c1")
+                calls.single().ids shouldBe ["c1"]
             }
         }
 

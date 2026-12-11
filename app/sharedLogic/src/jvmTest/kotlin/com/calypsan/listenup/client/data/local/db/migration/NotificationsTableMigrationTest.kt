@@ -32,7 +32,7 @@ class NotificationsTableMigrationTest :
                 )
                 v6.close()
 
-                val v7 = helper.runMigrationsAndValidate(version = 7, migrations = listOf(MIGRATION_6_7))
+                val v7 = helper.runMigrationsAndValidate(version = 7, migrations = [MIGRATION_6_7])
 
                 v7.withStatement("SELECT name FROM tags WHERE id = 't1'") { statement ->
                     statement.step() shouldBe true

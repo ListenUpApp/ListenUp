@@ -17,9 +17,9 @@ class ReadRpcsNameTheirCallerRuleSelfTest :
                     "server/src/jvmTest/kotlin/com/calypsan/listenup/server/konsist/fixtures/RogueReadServiceImplFixture.kt",
                 )
             ReadRpcsNameTheirCallerRule.findOffenders(scope).map { it.substringBefore(" @") } shouldContainExactlyInAnyOrder
-                listOf(
+                [
                     "RogueReadServiceImpl.getEverything",
                     "RogueReadServiceImpl.listAllBooks",
-                )
+                ]
         }
     })

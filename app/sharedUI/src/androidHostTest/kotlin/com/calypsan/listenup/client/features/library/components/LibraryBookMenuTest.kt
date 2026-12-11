@@ -73,9 +73,9 @@ class LibraryBookMenuTest {
     fun `the board's order, and Select is one tap that closes the menu`() {
         show(BookMenuPrimary.Play)
 
-        itemLabels() shouldContainExactly listOf("Play", "Add to shelf…", "Share…", "Select")
+        itemLabels() shouldContainExactly ["Play", "Add to shelf…", "Share…", "Select"]
         composeRule.onNodeWithText("Select").performClick()
-        composeRule.runOnIdle { calls shouldBe listOf("select", "dismiss") }
+        composeRule.runOnIdle { calls shouldBe ["select", "dismiss"] }
     }
 
     @Test
@@ -84,7 +84,7 @@ class LibraryBookMenuTest {
 
         composeRule.onNodeWithText("Admin").assertExists()
         itemLabels() shouldContainExactly
-            listOf("Play", "Add to shelf…", "Share…", "Select", "Add to collection…", "Edit details")
+            ["Play", "Add to shelf…", "Share…", "Select", "Add to collection…", "Edit details"]
     }
 
     @Test

@@ -102,13 +102,13 @@ sealed interface LibraryUiState {
          * [books] cut into index-letter runs for a Title, Author or Series sort; empty for any other
          * sort. Every platform's letter headers and jump index read this, so they cannot disagree.
          */
-        val bookLetters: List<LetterSection> = emptyList(),
+        val bookLetters: List<LetterSection> = [],
         /** [series] cut into index-letter runs for a Name sort, honouring Ignore articles; empty otherwise. */
-        val seriesLetters: List<LetterSection> = emptyList(),
+        val seriesLetters: List<LetterSection> = [],
         /** [authors] cut into index-letter runs for a Name sort; empty otherwise. */
-        val authorLetters: List<LetterSection> = emptyList(),
+        val authorLetters: List<LetterSection> = [],
         /** [narrators] cut into index-letter runs for a Name sort; empty otherwise. */
-        val narratorLetters: List<LetterSection> = emptyList(),
+        val narratorLetters: List<LetterSection> = [],
     ) : LibraryUiState {
         /** Whether the library itself has no books. A filter that matches nothing is [isFilteredEmpty], not this. */
         val isEmpty: Boolean

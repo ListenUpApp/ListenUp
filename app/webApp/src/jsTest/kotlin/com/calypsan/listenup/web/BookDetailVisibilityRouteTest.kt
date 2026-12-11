@@ -54,7 +54,7 @@ class BookDetailVisibilityRouteTest :
 
         test("a collection's name opens its admin page") {
             val restricted =
-                BookVisibility.Restricted(listOf(CollectionRef("c9", "Sci-Fi Club")), HiddenFrom.Members(listOf("Alice")))
+                BookVisibility.Restricted([CollectionRef("c9", "Sci-Fi Club")], HiddenFrom.Members(["Alice"]))
             val [host, router, composition] =
                 mountAt(
                     "/book/42",

@@ -94,7 +94,7 @@ class RegisterFormTest :
                     RegisterForm(
                         state = RegisterUiState.Idle,
                         onSubmit = { email, password, first, last ->
-                            submitted = listOf(email, password, first, last)
+                            submitted = [email, password, first, last]
                         },
                         onBack = {},
                     )
@@ -112,7 +112,7 @@ class RegisterFormTest :
             awaitFrame()
             (host.querySelector(".btn-primary") as HTMLButtonElement).click()
 
-            submitted shouldBe listOf("ada@example.com", "hunter2", "Ada", "Lovelace")
+            submitted shouldBe ["ada@example.com", "hunter2", "Ada", "Lovelace"]
         }
 
         test("a failure is shown verbatim") {

@@ -94,7 +94,7 @@ private class WorkerRig(
                 9_001L,
                 427_578L,
                 "Project Hail Mary",
-                listOf("Andy Weir"),
+                ["Andy Weir"],
                 asin = "B08G9RZBTT",
                 readingFormatId = 2,
             ),
@@ -137,7 +137,7 @@ class HardcoverPushWorkerTest :
                 links.linkFor(USER, BOOK)!!.method shouldBe HardcoverMatchMethod.ASIN
                 hardcover.shelfFor(427_578L)!!.statusId shouldBe HardcoverStatus.READING
                 hardcover.operations shouldBe
-                    listOf("edition_by_asin", "user_books", "insert_user_book", "user_books", "update_user_book_read")
+                    ["edition_by_asin", "user_books", "insert_user_book", "user_books", "update_user_book_read"]
                 connections.pushHealth(USER) shouldBe HardcoverPushHealth(lastSyncedAt = T0, pushError = null)
             }
         }
@@ -151,8 +151,8 @@ class HardcoverPushWorkerTest :
 
                 drain() shouldBe LaneStep.Stop
 
-                outbox.pendingFor(USER) shouldBe emptyList()
-                hardcover.operations shouldBe emptyList()
+                outbox.pendingFor(USER) shouldBe []
+                hardcover.operations shouldBe []
                 links.linkFor(USER, BOOK) shouldBe null
                 refreshes.get() shouldBe 0
             }
@@ -168,8 +168,8 @@ class HardcoverPushWorkerTest :
 
                 drain() shouldBe LaneStep.Stop
 
-                outbox.pendingFor(USER) shouldBe emptyList()
-                hardcover.operations shouldBe emptyList()
+                outbox.pendingFor(USER) shouldBe []
+                hardcover.operations shouldBe []
                 sql.hardcoverHistoryQueries
                     .selectHistory(USER)
                     .executeAsOne()
@@ -365,7 +365,7 @@ class HardcoverPushWorkerTest :
 
                 val shelf = hardcover.shelfFor(427_578L)!!
                 shelf.statusId shouldBe HardcoverStatus.READ
-                shelf.reads.map { it.startedAt to it.finishedAt } shouldBe listOf("2026-04-22" to "2026-05-02")
+                shelf.reads.map { it.startedAt to it.finishedAt } shouldBe ["2026-04-22" to "2026-05-02"]
                 sql.hardcoverHistory(USER, connectedAt = T0) shouldBe HardcoverHistory.Done(sentBooks = 1, needsMatchBooks = 0)
             }
         }

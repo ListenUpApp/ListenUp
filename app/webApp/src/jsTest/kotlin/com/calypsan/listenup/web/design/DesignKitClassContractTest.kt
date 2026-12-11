@@ -47,34 +47,34 @@ private fun kitShapes1(): Map<String, @Composable () -> Unit> =
         shape("#1: DataTable( columns = listOf( TableColumn<String>(a,") {
             DataTable(
                 columns =
-                    listOf(
+                    [
                         TableColumn<String>("a", "A", mono = true) { Text(it) },
                         TableColumn<String>("b", "B") { Text(it) },
-                    ),
-                rows = listOf("one", "two"),
+                    ],
+                rows = ["one", "two"],
                 selectable = true,
                 isSelected = { it == "one" },
                 isPlaying = { it == "two" },
                 sortKey = "a",
                 allState = SelectAllState.Some,
-                rowActions = listOf(WebIcon.Play, WebIcon.Pencil),
+                rowActions = [WebIcon.Play, WebIcon.Pencil],
             )
         },
         shape("#2: Shell( sections = listOf( NavSection(listOf(NavEntry") {
             Shell(
                 sections =
-                    listOf(
-                        NavSection(listOf(NavEntry("home", "Home", WebIcon.Home))),
-                        NavSection(listOf(NavEntry("shelves", "Shelves", WebIcon.Bookmark)), label = "Yours"),
-                    ),
+                    [
+                        NavSection([NavEntry("home", "Home", WebIcon.Home)]),
+                        NavSection([NavEntry("shelves", "Shelves", WebIcon.Bookmark)], label = "Yours"),
+                    ],
                 active = "home",
-                footer = listOf(NavEntry("settings", "Settings", WebIcon.Cog)),
+                footer = [NavEntry("settings", "Settings", WebIcon.Cog)],
                 onToggleCollapse = {},
             ) {}
         },
         shape("#3: Shell( sections = listOf(NavSection(listOf(NavEntry(") {
             Shell(
-                sections = listOf(NavSection(listOf(NavEntry("home", "Home", WebIcon.Home)))),
+                sections = [NavSection([NavEntry("home", "Home", WebIcon.Home)])],
                 active = "home",
                 collapsed = true,
                 onToggleCollapse = {},
@@ -84,31 +84,31 @@ private fun kitShapes1(): Map<String, @Composable () -> Unit> =
             BulkBar(
                 count = 2,
                 label = "2 rows selected",
-                actions = listOf(BulkAction("Merge", WebIcon.Merge) {}),
+                actions = [BulkAction("Merge", WebIcon.Merge) {}],
                 onClear = {},
             )
         },
         shape("#5: Panel(title = Details, trailing = { Text(x) }) { Met") {
             Panel(title = "Details", trailing = { Text("x") }) {
-                MetaList(listOf(MetaEntry("Duration", "18:40:11", machine = true)))
+                MetaList([MetaEntry("Duration", "18:40:11", machine = true)])
             }
         },
         shape("#6: Breadcrumb(listOf(Library, The Institute))") {
-            Breadcrumb(listOf("Library", "The Institute"))
+            Breadcrumb(["Library", "The Institute"])
         },
         shape("#7: Tabs(listOf(TabItem(a, A, count = 3)), active = a, i") {
-            Tabs(listOf(TabItem("a", "A", count = "3")), active = "a", idBase = "cc")
+            Tabs([TabItem("a", "A", count = "3")], active = "a", idBase = "cc")
         },
         shape("#8: TabPanel(idBase = cc, key = a) { Text(A) }") {
             TabPanel(idBase = "cc", key = "a") { Text("A") }
         },
         shape("#9: SegmentedControl(listOf(SegmentItem(s, S)), active =") {
-            SegmentedControl(listOf(SegmentItem("s", "S")), active = "s", label = "Show")
+            SegmentedControl([SegmentItem("s", "S")], active = "s", label = "Show")
         },
         shape("#10: SortDropdown( noun = books, categories = listOf(Sort") {
             SortDropdown(
                 noun = "books",
-                categories = listOf(SortCategory.TITLE, SortCategory.AUTHOR),
+                categories = [SortCategory.TITLE, SortCategory.AUTHOR],
                 state = SortState(SortCategory.TITLE, SortDirection.ASCENDING),
                 onCategory = {},
                 onToggleDirection = {},
@@ -231,14 +231,14 @@ private fun kitShapes3(): Map<String, @Composable () -> Unit> =
         shape("#31: listOf( ForgotPasswordUiState.EnterEmail, ForgotPass") {
             // Every step of the reset flow draws a different tree, so each belongs
             // in the contract for the same reason the pending states above do.
-            listOf(
+            [
                 ForgotPasswordUiState.EnterEmail,
                 ForgotPasswordUiState.AwaitingApproval("t1"),
                 ForgotPasswordUiState.EnterCode("t1", attemptsRemaining = 2, error = "That code is wrong."),
                 ForgotPasswordUiState.Denied,
                 ForgotPasswordUiState.Complete,
                 ForgotPasswordUiState.Error("Your reset request expired. Please start again."),
-            ).forEach { resetState ->
+            ].forEach { resetState ->
                 AuthLayout(title = "Reset your password") {
                     ForgotPasswordPanel(
                         state = resetState,
@@ -252,14 +252,14 @@ private fun kitShapes3(): Map<String, @Composable () -> Unit> =
             }
         },
         shape("#32: listOf( ClaimInviteUiState.Idle, ClaimInviteUiState.") {
-            listOf(
+            [
                 ClaimInviteUiState.Idle,
                 ClaimInviteUiState.Preview(invitePreview()),
                 ClaimInviteUiState.Preview(invitePreview(valid = false)),
                 ClaimInviteUiState.Submitting,
                 ClaimInviteUiState.Claimed,
                 ClaimInviteUiState.Error("That code does not exist."),
-            ).forEach { inviteState ->
+            ].forEach { inviteState ->
                 AuthLayout(title = "Join a library") {
                     ClaimInvitePanel(
                         state = inviteState,

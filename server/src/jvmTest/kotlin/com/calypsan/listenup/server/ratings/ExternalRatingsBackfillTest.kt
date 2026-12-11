@@ -122,7 +122,7 @@ class ExternalRatingsBackfillTest :
                     RecordingRatingSource(result = AppResult.Success(ExternalRatingMeta(4.0, 1)))
                 val fetcher =
                     object : ExternalRatingsFetcher(
-                        registry = MetadataProviderRegistry(listOf(audible)),
+                        registry = MetadataProviderRegistry([audible]),
                         ratings = ratings,
                         sourceSettings = settings,
                         books = books,
@@ -152,11 +152,11 @@ class ExternalRatingsBackfillTest :
                     backfill.run()
 
                     // Only the live, never-attempted books that don't throw ever reach the source.
-                    audible.calledBooks shouldBe listOf("b-ok", "c-noasin")
+                    audible.calledBooks shouldBe ["b-ok", "c-noasin"]
                     // The throwing book still ends up "attempted" — otherwise every later pass would
                     // offer it to the same source again.
                     ratings.booksMissingAttempt(setOf(ExternalRatingSource.AUDIBLE), after = "", limit = 10) shouldBe
-                        emptyList()
+                        []
                 }
             }
         }
@@ -171,12 +171,12 @@ class ExternalRatingsBackfillTest :
                 backfill.run()
 
                 fetcher.fetched shouldBe
-                    listOf(
+                    [
                         "book1" to setOf(ExternalRatingSource.HARDCOVER),
                         "book2" to setOf(ExternalRatingSource.AUDIBLE, ExternalRatingSource.HARDCOVER),
-                    )
-                audible.calledBooks shouldBe listOf("book2")
-                hardcover.calledBooks shouldBe listOf("book1", "book2")
+                    ]
+                audible.calledBooks shouldBe ["book2"]
+                hardcover.calledBooks shouldBe ["book1", "book2"]
                 ratings.attemptedSources("book1") shouldBe
                     setOf(ExternalRatingSource.AUDIBLE, ExternalRatingSource.HARDCOVER)
             }
@@ -188,11 +188,11 @@ class ExternalRatingsBackfillTest :
                 ratings.recordAttempt("book1", ExternalRatingSource.AUDIBLE, now.toEpochMilliseconds())
                 ratings.recordAttempt("book2", ExternalRatingSource.AUDIBLE, now.toEpochMilliseconds())
 
-                ratings.booksMissingAttempt(fetcher.runnableSources(), after = "", limit = 10) shouldBe emptyList()
+                ratings.booksMissingAttempt(fetcher.runnableSources(), after = "", limit = 10) shouldBe []
                 backfill.run()
 
-                fetcher.fetched shouldBe emptyList()
-                audible.calledBooks shouldBe emptyList()
+                fetcher.fetched shouldBe []
+                audible.calledBooks shouldBe []
                 hardcover.calls shouldBe 0
             }
         }
@@ -201,19 +201,19 @@ class ExternalRatingsBackfillTest :
             val hardcover = RecordingRatingSource(MetadataProviderId("hardcover"), ExternalRatingSource.HARDCOVER, available = false)
             backfillTest(RecordingRatingSource(), hardcover) { [audible], _, fetcher, backfill ->
                 backfill.run()
-                audible.calledBooks shouldBe listOf("book1", "book2")
+                audible.calledBooks shouldBe ["book1", "book2"]
 
                 hardcover.available = true
                 fetcher.fetched.clear()
                 backfill.run()
 
                 fetcher.fetched shouldBe
-                    listOf(
+                    [
                         "book1" to setOf(ExternalRatingSource.HARDCOVER),
                         "book2" to setOf(ExternalRatingSource.HARDCOVER),
-                    )
-                hardcover.calledBooks shouldBe listOf("book1", "book2")
-                audible.calledBooks shouldBe listOf("book1", "book2")
+                    ]
+                hardcover.calledBooks shouldBe ["book1", "book2"]
+                audible.calledBooks shouldBe ["book1", "book2"]
             }
         }
 
@@ -240,7 +240,7 @@ class ExternalRatingsBackfillTest :
                 var addedMidPass = false
                 val fetcher =
                     object : ExternalRatingsFetcher(
-                        registry = MetadataProviderRegistry(listOf(audible)),
+                        registry = MetadataProviderRegistry([audible]),
                         ratings = ratings,
                         sourceSettings = settings,
                         books = books,
@@ -274,7 +274,7 @@ class ExternalRatingsBackfillTest :
 
                     backfill.run()
 
-                    audible.calledBooks shouldBe listOf("book1", "book2")
+                    audible.calledBooks shouldBe ["book1", "book2"]
                 }
             }
         }
@@ -294,7 +294,7 @@ class ExternalRatingsBackfillTest :
                     RecordingRatingSource(result = AppResult.Success(ExternalRatingMeta(4.0, 1)))
                 val fetcher =
                     ExternalRatingsFetcher(
-                        registry = MetadataProviderRegistry(listOf(audible)),
+                        registry = MetadataProviderRegistry([audible]),
                         ratings = ratings,
                         sourceSettings = settings,
                         books = books,
@@ -315,7 +315,7 @@ class ExternalRatingsBackfillTest :
                     first.join()
                     second.join()
 
-                    audible.calledBooks shouldBe listOf("book1", "book2", "book3")
+                    audible.calledBooks shouldBe ["book1", "book2", "book3"]
                 }
             }
         }
@@ -336,7 +336,7 @@ class ExternalRatingsBackfillTest :
                     )
                 val fetcher =
                     ExternalRatingsFetcher(
-                        registry = MetadataProviderRegistry(listOf(hardcover)),
+                        registry = MetadataProviderRegistry([hardcover]),
                         ratings = ratings,
                         sourceSettings = RatingSourceSettings(ServerSettingsRepository(sql, RegistrationPolicy.CLOSED)),
                         books = sql.bookRepo(bus, registry, driver),
@@ -354,7 +354,7 @@ class ExternalRatingsBackfillTest :
                         connections.emit("user-1")
                         withTimeout(5.seconds) { fetchedSignal.await() }
 
-                        hardcover.calledBooks shouldBe listOf("book1")
+                        hardcover.calledBooks shouldBe ["book1"]
                     }
                 } finally {
                     scope.cancel()
@@ -379,7 +379,7 @@ class ExternalRatingsBackfillTest :
                     )
                 val fetcher =
                     ExternalRatingsFetcher(
-                        registry = MetadataProviderRegistry(listOf(audible)),
+                        registry = MetadataProviderRegistry([audible]),
                         ratings = ratings,
                         sourceSettings = settings,
                         books = books,
@@ -430,7 +430,7 @@ class ExternalRatingsBackfillTest :
                         )
                         withTimeout(5.seconds) { fetchedSignal.await() }
 
-                        audible.calledBooks shouldBe listOf("book1")
+                        audible.calledBooks shouldBe ["book1"]
                     }
                 } finally {
                     scope.cancel()

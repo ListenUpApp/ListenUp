@@ -9,14 +9,14 @@ class DeviceVisualTest :
     FunSpec({
         test("the kinds of device a person is likely to own each draw a distinct icon") {
             val owned =
-                listOf(
+                [
                     DeviceGlyph.Phone,
                     DeviceGlyph.Tablet,
                     DeviceGlyph.Computer,
                     DeviceGlyph.Browser,
                     DeviceGlyph.Tv,
                     DeviceGlyph.Watch,
-                )
+                ]
 
             owned.map { deviceVisualFor(it).icon }.toSet().size shouldBe owned.size
         }

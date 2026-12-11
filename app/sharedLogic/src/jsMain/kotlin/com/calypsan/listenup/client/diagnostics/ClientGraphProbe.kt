@@ -249,7 +249,7 @@ fun probeRuntimeEntryPoints(
 internal fun browserGraph(
     worker: Worker,
     dbName: String,
-    overrides: List<Module> = emptyList(),
+    overrides: List<Module> = [],
 ) = koinApplication {
     allowOverride(true)
     modules(
@@ -278,7 +278,7 @@ private suspend fun BookRepository.ingestProbeBook(): AppResult<*> =
                 createdAt = Timestamp(0L),
                 updatedAt = Timestamp(0L),
             ),
-        audioFiles = emptyList(),
+        audioFiles = [],
     )
 
 private val READY_TIMEOUT = 10.seconds

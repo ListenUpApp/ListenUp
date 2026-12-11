@@ -272,11 +272,11 @@ internal fun untouchedRelationConsequence(): FieldConsequence =
  * contributors are searched instead, because a library holds more of them than a dropdown can show.
  */
 internal data class BulkEditOffers(
-    val genres: List<Genre> = emptyList(),
-    val tags: List<Tag> = emptyList(),
-    val moods: List<Mood> = emptyList(),
-    val seriesMatches: List<SeriesSearchResult> = emptyList(),
-    val contributorMatches: List<ContributorSearchResult> = emptyList(),
+    val genres: List<Genre> = [],
+    val tags: List<Tag> = [],
+    val moods: List<Mood> = [],
+    val seriesMatches: List<SeriesSearchResult> = [],
+    val contributorMatches: List<ContributorSearchResult> = [],
 )
 
 /**
@@ -332,7 +332,7 @@ internal fun BulkEditCredits(
                 actions.onSeriesChange(BookSeriesInput(id = SeriesId(match.id), name = match.name))
                 seriesQuery.clearText()
             },
-            chosen = state.seriesInput?.let { listOf(RelationChip(key = it.name, label = it.name)) }.orEmpty(),
+            chosen = state.seriesInput?.let { [RelationChip(key = it.name, label = it.name)] }.orEmpty(),
             onRemove = { actions.onSeriesChange(null) },
             onCreate = { name ->
                 // No id: the server resolves-or-creates by name, exactly as the single-book editor's
@@ -567,5 +567,5 @@ private fun <T> List<T>.matching(
     name: (T) -> String,
 ): List<T> {
     val trimmed = query.trim()
-    return if (trimmed.isEmpty()) emptyList() else filter { name(it).contains(trimmed, ignoreCase = true) }
+    return if (trimmed.isEmpty()) [] else filter { name(it).contains(trimmed, ignoreCase = true) }
 }

@@ -167,7 +167,7 @@ class GenreServiceImplMergeTest :
                         .executeAsList()
                         .shouldBeEmpty()
                     sql.bookGenresQueries.bookIdsForGenre("g-target").executeAsList() shouldContainExactlyInAnyOrder
-                        listOf("book1", "book2")
+                        ["book1", "book2"]
                 }
             }
         }
@@ -186,7 +186,7 @@ class GenreServiceImplMergeTest :
                     require(result is AppResult.Success)
 
                     val targetBooks = sql.bookGenresQueries.bookIdsForGenre("g-target").executeAsList()
-                    targetBooks shouldContainExactlyInAnyOrder listOf("book-both")
+                    targetBooks shouldContainExactlyInAnyOrder ["book-both"]
                     sql.bookGenresQueries
                         .bookIdsForGenre("g-source")
                         .executeAsList()
@@ -212,7 +212,7 @@ class GenreServiceImplMergeTest :
                         .executeAsList()
                         .shouldBeEmpty()
                     sql.genreAliasesQueries.aliasesForGenre("g-target").executeAsList() shouldContainExactlyInAnyOrder
-                        listOf("source-alias-a", "source-alias-b", "target-existing")
+                        ["source-alias-a", "source-alias-b", "target-existing"]
                 }
             }
         }
@@ -245,7 +245,7 @@ class GenreServiceImplMergeTest :
                 runTest {
                     val service = makeService(sql, driver)
                     service.mergeGenres(GenreId("g-source"), GenreId("g-target"))
-                    sql.bookGenresQueries.bookIdsForGenre("g-target").executeAsList() shouldContainExactlyInAnyOrder listOf("book1")
+                    sql.bookGenresQueries.bookIdsForGenre("g-target").executeAsList() shouldContainExactlyInAnyOrder ["book1"]
                 }
             }
         }

@@ -41,7 +41,7 @@ sealed interface BookDetailUiState {
          * The book's series as paths — one line per series, "Cosmere › Mistborn #1" — with every
          * part a link. A membership already implied by a deeper one is left out.
          */
-        val seriesPaths: List<BookSeriesPath> = emptyList(),
+        val seriesPaths: List<BookSeriesPath> = [],
         /**
          * Book synopsis for the Description section. Named `descriptionText` (not `description`)
          * deliberately: every bridged object already carries `NSObject.description` on the Swift
@@ -54,16 +54,16 @@ sealed interface BookDetailUiState {
         val year: Int? = null,
         val addedAt: Long? = null,
         val hasScanWarning: Boolean = false,
-        val chapters: List<ChapterUiModel> = emptyList(),
+        val chapters: List<ChapterUiModel> = [],
         /** How far through the book, `0..1`, for the bar while in progress; null otherwise. Printed as [progressPercent]. */
         val progress: Float? = null,
         /** The percent to print or announce while in progress (`BookProgress.InProgress.percent`); null otherwise. */
         val progressPercent: Int? = null,
         val timeRemainingFormatted: String? = null,
-        val genres: List<Genre> = emptyList(),
-        val tags: List<Tag> = emptyList(),
-        val allTags: List<Tag> = emptyList(),
-        val moods: List<Mood> = emptyList(),
+        val genres: List<Genre> = [],
+        val tags: List<Tag> = [],
+        val allTags: List<Tag> = [],
+        val moods: List<Mood> = [],
         val isLoadingTags: Boolean = false,
         val showShelfPicker: Boolean = false,
         val isAddingToShelf: Boolean = false,
@@ -118,13 +118,13 @@ sealed interface BookDetailUiState {
          * while the page is open, even when [readingStage] changes. Platforms skip a section they have
          * nothing to show for (Readers, Ratings, Hardcover); Series and Chapters are already left out when absent.
          */
-        val sectionOrder: List<BookDetailSection> = emptyList(),
+        val sectionOrder: List<BookDetailSection> = [],
         /** The primary button. Live. Disabled only when [PrimaryAction.UnavailableOffline]. */
         val primaryAction: PrimaryAction = PrimaryAction.Play,
         /** The chapter the saved position is in, while in progress; null otherwise. */
         val currentChapter: CurrentChapter? = null,
         /** The collapsed chapter list: five rows around [currentChapter], or the first five. [chapters] stays the full list. */
-        val chapterPreview: List<ChapterUiModel> = emptyList(),
+        val chapterPreview: List<ChapterUiModel> = [],
         /** [chapters] with their parts and books; null for a book with no markers, which draws [chapterPreview] as ever. */
         val groupedChapters: GroupedChapters? = null,
         /** Time left in milliseconds while in progress, for platforms to format in their own units; null otherwise. */

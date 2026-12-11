@@ -77,7 +77,7 @@ class LibraryWriteBrokerAdversarialTest :
 
                 val result =
                     broker.executeManifest(
-                        WriteManifest(opId = "delete-nonempty-dir", ops = listOf(WriteOp.DeleteFile(bookDir))),
+                        WriteManifest(opId = "delete-nonempty-dir", ops = [WriteOp.DeleteFile(bookDir)]),
                     )
 
                 result.shouldBeInstanceOf<AppResult.Failure>()
@@ -88,7 +88,7 @@ class LibraryWriteBrokerAdversarialTest :
                     bytesAt(hidden) shouldBe "finder junk".encodeToByteArray()
                 }
                 withClue("the failed manifest stays journalled for inspection/retry") {
-                    journal.listPending().map { it.manifest.opId } shouldContainExactly listOf("delete-nonempty-dir")
+                    journal.listPending().map { it.manifest.opId } shouldContainExactly ["delete-nonempty-dir"]
                 }
             }
         }
@@ -103,7 +103,7 @@ class LibraryWriteBrokerAdversarialTest :
 
                 val result =
                     broker.executeManifest(
-                        WriteManifest(opId = "delete-book-dir", ops = listOf(WriteOp.DeleteFile(bookDir))),
+                        WriteManifest(opId = "delete-book-dir", ops = [WriteOp.DeleteFile(bookDir)]),
                     )
 
                 result.shouldBeInstanceOf<AppResult.Failure>()
@@ -126,7 +126,7 @@ class LibraryWriteBrokerAdversarialTest :
 
                 val result =
                     broker.executeManifest(
-                        WriteManifest(opId = "delete-empty-dir", ops = listOf(WriteOp.DeleteFile(emptyBookDir))),
+                        WriteManifest(opId = "delete-empty-dir", ops = [WriteOp.DeleteFile(emptyBookDir)]),
                     )
 
                 result.shouldBeInstanceOf<AppResult.Success<Unit>>()
@@ -171,7 +171,7 @@ class LibraryWriteBrokerAdversarialTest :
                 val manifest =
                     WriteManifest(
                         opId = "crash-after-move",
-                        ops = listOf(WriteOp.EnsureDir(toDir), WriteOp.MoveFile(from, to)),
+                        ops = [WriteOp.EnsureDir(toDir), WriteOp.MoveFile(from, to)],
                     )
 
                 // The nastiest crash window: the filesystem effect of op 1 completed, but the
@@ -209,11 +209,11 @@ class LibraryWriteBrokerAdversarialTest :
                 journal.persist(
                     WriteManifest(
                         opId = "aaa-doomed",
-                        ops = listOf(WriteOp.MoveFile(Path(dir, "gone.m4b"), Path(dir, "never.m4b"))),
+                        ops = [WriteOp.MoveFile(Path(dir, "gone.m4b"), Path(dir, "never.m4b"))],
                     ),
                 )
                 journal.persist(
-                    WriteManifest(opId = "zzz-good", ops = listOf(WriteOp.WriteFile(good, AUDIO_BYTES))),
+                    WriteManifest(opId = "zzz-good", ops = [WriteOp.WriteFile(good, AUDIO_BYTES)]),
                 )
 
                 testBroker(journal = WriteJournal(journalDir)).recoverJournal()
@@ -223,7 +223,7 @@ class LibraryWriteBrokerAdversarialTest :
                 }
                 withClue("only the doomed manifest may remain, for the next boot to retry") {
                     WriteJournal(journalDir).listPending().map { it.manifest.opId } shouldContainExactly
-                        listOf("aaa-doomed")
+                        ["aaa-doomed"]
                 }
             }
         }
@@ -244,10 +244,10 @@ class LibraryWriteBrokerAdversarialTest :
                         WriteManifest(
                             opId = "vanished-source",
                             ops =
-                                listOf(
+                                [
                                     WriteOp.WriteFile(sidecar, MANIFEST_BYTES),
                                     WriteOp.MoveFile(movedFrom, movedTo),
-                                ),
+                                ],
                         ),
                     )
 
@@ -256,7 +256,7 @@ class LibraryWriteBrokerAdversarialTest :
                     bytesAt(sidecar) shouldBe MANIFEST_BYTES
                 }
                 withClue("op 0 is recorded done so a retry cannot re-apply it") {
-                    journal.listPending().single().doneFlags shouldBe listOf(true, false)
+                    journal.listPending().single().doneFlags shouldBe [true, false]
                 }
                 withClue("a failed op must leave no partial destination behind") {
                     SystemFileSystem.exists(movedTo) shouldBe false
@@ -298,18 +298,18 @@ class LibraryWriteBrokerAdversarialTest :
                     dest: Path,
                 ) = WriteManifest(
                     opId = opId,
-                    ops = listOf(WriteOp.EnsureDir(dest.parent!!), WriteOp.MoveFile(source, dest)),
+                    ops = [WriteOp.EnsureDir(dest.parent!!), WriteOp.MoveFile(source, dest)],
                 )
 
                 val [resultA, resultB] =
                     withContext(Dispatchers.Default) {
-                        listOf(
+                        [
                             async { broker.executeManifest(manifestFor("race-a", destA)) },
                             async { broker.executeManifest(manifestFor("race-b", destB)) },
-                        ).awaitAll()
+                        ].awaitAll()
                     }
 
-                val landed = listOf(destA, destB).filter { SystemFileSystem.exists(it) }
+                val landed = [destA, destB].filter { SystemFileSystem.exists(it) }
                 withClue("the file must exist at exactly one destination — never both, never neither") {
                     landed.size shouldBe 1
                 }
@@ -320,11 +320,11 @@ class LibraryWriteBrokerAdversarialTest :
                     SystemFileSystem.exists(source) shouldBe false
                 }
                 withClue("exactly one manifest may claim success; the loser must fail typed") {
-                    listOf(resultA, resultB).count { it is AppResult.Success } shouldBe 1
+                    [resultA, resultB].count { it is AppResult.Success } shouldBe 1
                 }
                 val loser = if (resultA is AppResult.Failure) "race-a" else "race-b"
                 withClue("only the loser's manifest stays journalled for inspection") {
-                    journal.listPending().map { it.manifest.opId } shouldContainExactly listOf(loser)
+                    journal.listPending().map { it.manifest.opId } shouldContainExactly [loser]
                 }
             }
         }
@@ -338,10 +338,10 @@ class LibraryWriteBrokerAdversarialTest :
                 val second = ByteArray(WIDE_PAYLOAD) { 2 }
 
                 withContext(Dispatchers.Default) {
-                    listOf(
+                    [
                         async { broker.writeFile(target, first) },
                         async { broker.writeFile(target, second) },
-                    ).awaitAll()
+                    ].awaitAll()
                 }
 
                 withClue("temp-file staging plus rename must make the write all-or-nothing") {

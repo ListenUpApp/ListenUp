@@ -48,8 +48,8 @@ class ContributorBooksPageTest :
             val root =
                 booksPage(
                     readyBooks(
-                        seriesGroups = listOf(seriesGroup("The Dark Tower", listOf(bookItem("b1", "The Gunslinger")))),
-                        standaloneBooks = listOf(bookItem("b2", "The Institute"), bookItem("b3", "Misery")),
+                        seriesGroups = [seriesGroup("The Dark Tower", [bookItem("b1", "The Gunslinger")])],
+                        standaloneBooks = [bookItem("b2", "The Institute"), bookItem("b3", "Misery")],
                     ),
                 )
 
@@ -58,7 +58,7 @@ class ContributorBooksPageTest :
         }
 
         test("one book reads as one book, not one books") {
-            val root = booksPage(readyBooks(standaloneBooks = listOf(bookItem("b1", "Misery"))))
+            val root = booksPage(readyBooks(standaloneBooks = [bookItem("b1", "Misery")]))
 
             (root.querySelector(".page-sub") as HTMLElement).textContent shouldBe "1 book by Stephen King"
         }
@@ -68,13 +68,13 @@ class ContributorBooksPageTest :
                 booksPage(
                     readyBooks(
                         seriesGroups =
-                            listOf(
-                                seriesGroup("Billy Summers", listOf(bookItem("b1", "One"))),
+                            [
+                                seriesGroup("Billy Summers", [bookItem("b1", "One")]),
                                 seriesGroup(
                                     "The Dark Tower",
-                                    listOf(bookItem("b2", "The Gunslinger"), bookItem("b3", "The Drawing of the Three")),
+                                    [bookItem("b2", "The Gunslinger"), bookItem("b3", "The Drawing of the Three")],
                                 ),
-                            ),
+                            ],
                     ),
                 )
 
@@ -92,8 +92,8 @@ class ContributorBooksPageTest :
             val root =
                 booksPage(
                     readyBooks(
-                        seriesGroups = listOf(seriesGroup("The Dark Tower", listOf(bookItem("b1", "The Gunslinger")))),
-                        standaloneBooks = listOf(bookItem("b2", "Misery")),
+                        seriesGroups = [seriesGroup("The Dark Tower", [bookItem("b1", "The Gunslinger")])],
+                        standaloneBooks = [bookItem("b2", "Misery")],
                     ),
                 )
 
@@ -101,7 +101,7 @@ class ContributorBooksPageTest :
         }
 
         test("a page of nothing but standalone books has no Other Books heading to contrast with") {
-            val root = booksPage(readyBooks(standaloneBooks = listOf(bookItem("b1", "Misery"))))
+            val root = booksPage(readyBooks(standaloneBooks = [bookItem("b1", "Misery")]))
 
             root.querySelector(".cb-standalone h2") shouldBe null
             root.querySelectorAll(".cd-tile").length shouldBe 1
@@ -113,7 +113,7 @@ class ContributorBooksPageTest :
             val root =
                 booksPage(
                     readyBooks(
-                        standaloneBooks = listOf(started, untouched),
+                        standaloneBooks = [started, untouched],
                         bookProgress = mapOf(started.id to inProgressAt(0.5f)),
                     ),
                 )
@@ -126,7 +126,7 @@ class ContributorBooksPageTest :
             var opened: String? = null
             val root =
                 booksPage(
-                    readyBooks(standaloneBooks = listOf(bookItem("b1", "Misery"), bookItem("b2", "The Institute"))),
+                    readyBooks(standaloneBooks = [bookItem("b1", "Misery"), bookItem("b2", "The Institute")]),
                     onOpenBook = { opened = it },
                 )
 
@@ -139,7 +139,7 @@ class ContributorBooksPageTest :
             val root =
                 booksPage(
                     readyBooks(
-                        standaloneBooks = listOf(bookItem("b1", "Naked in Death")),
+                        standaloneBooks = [bookItem("b1", "Naked in Death")],
                         bookCreditedAs = mapOf("b1" to "J.D. Robb"),
                     ),
                 )
@@ -148,7 +148,7 @@ class ContributorBooksPageTest :
         }
 
         test("no alias line at all when every book credits the person's own name") {
-            val root = booksPage(readyBooks(standaloneBooks = listOf(bookItem("b1", "Misery"))))
+            val root = booksPage(readyBooks(standaloneBooks = [bookItem("b1", "Misery")]))
 
             root.querySelector(".cb-alias") shouldBe null
         }
@@ -186,7 +186,7 @@ class ContributorBooksPageTest :
             var toContributors = 0
             val root =
                 booksPage(
-                    readyBooks(standaloneBooks = listOf(bookItem("b1", "Misery"))),
+                    readyBooks(standaloneBooks = [bookItem("b1", "Misery")]),
                     onOpenContributors = { toContributors++ },
                     onOpenContributor = { toContributor++ },
                 )
@@ -202,8 +202,8 @@ class ContributorBooksPageTest :
 private fun readyBooks(
     contributorName: String = "Stephen King",
     roleDisplayName: String = "Written By",
-    seriesGroups: List<SeriesGroup> = emptyList(),
-    standaloneBooks: List<BookListItem> = emptyList(),
+    seriesGroups: List<SeriesGroup> = [],
+    standaloneBooks: List<BookListItem> = [],
     bookProgress: Map<BookId, BookProgress.InProgress> = emptyMap(),
     bookCreditedAs: Map<String, String> = emptyMap(),
 ): ContributorBooksUiState.Ready =

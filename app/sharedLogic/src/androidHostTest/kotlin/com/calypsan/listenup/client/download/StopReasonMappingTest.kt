@@ -11,7 +11,7 @@ import io.kotest.matchers.shouldBe
  */
 class StopReasonMappingTest :
     FunSpec({
-        listOf(
+        [
             WorkInfo.STOP_REASON_NOT_STOPPED to DownloadStopReason.UNKNOWN,
             WorkInfo.STOP_REASON_UNKNOWN to DownloadStopReason.UNKNOWN,
             WorkInfo.STOP_REASON_CANCELLED_BY_APP to DownloadStopReason.CANCELLED_BY_APP,
@@ -32,7 +32,7 @@ class StopReasonMappingTest :
             WorkInfo.STOP_REASON_ESTIMATED_APP_LAUNCH_TIME_CHANGED to DownloadStopReason.SYSTEM_PROCESSING,
             WorkInfo.STOP_REASON_FOREGROUND_SERVICE_TIMEOUT to DownloadStopReason.FGS_TIMEOUT,
             4_242 to DownloadStopReason.UNKNOWN,
-        ).forEach { [code, reason] ->
+        ].forEach { [code, reason] ->
             test("stop code $code reads as $reason and keeps its code") {
                 stopCauseOf(code) shouldBe StopCause(reason, code)
             }

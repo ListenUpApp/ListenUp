@@ -161,7 +161,7 @@ private fun editable(
     imageWidth: Double,
     imageHeight: Double,
     viewport: Double,
-): Boolean = listOf(imageWidth, imageHeight, viewport).all { it > 0.0 && it.isFinite() }
+): Boolean = [imageWidth, imageHeight, viewport].all { it > 0.0 && it.isFinite() }
 
 private fun unchanged(frame: ImageFrame) = FrameEdit(frame, hitEdge = false, hitZoomLimit = false)
 

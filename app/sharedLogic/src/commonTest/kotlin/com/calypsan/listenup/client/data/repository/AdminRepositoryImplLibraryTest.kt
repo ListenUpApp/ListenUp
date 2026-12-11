@@ -26,7 +26,7 @@ import io.kotest.matchers.shouldBe
 private fun contractLibrary(
     id: String = "lib1",
     name: String = "My Library",
-    folders: List<LibraryFolderRef> = emptyList(),
+    folders: List<LibraryFolderRef> = [],
 ) = Library(
     id = LibraryId(id),
     name = name,
@@ -49,7 +49,7 @@ private class FakeLibraryAdminService : LibraryAdminService {
     var scanFolderResult: AppResult<Unit> = AppResult.Success(Unit)
     var scanLibraryCount = 0
     val browsePaths = mutableListOf<String>()
-    var browseResult: List<DirectoryEntry> = emptyList()
+    var browseResult: List<DirectoryEntry> = []
     private var folderSeq = 0
 
     fun seed(library: Library) {
@@ -115,10 +115,10 @@ class AdminRepositoryImplLibraryTest :
                 contractLibrary(
                     id = "lib1",
                     folders =
-                        listOf(
+                        [
                             LibraryFolderRef(id = FolderId("f1"), rootPath = "/audiobooks"),
                             LibraryFolderRef(id = FolderId("f2"), rootPath = null),
-                        ),
+                        ],
                 ),
             )
             val repo = buildRepo(service)
@@ -128,8 +128,8 @@ class AdminRepositoryImplLibraryTest :
             (result is AppResult.Success) shouldBe true
             val lib = (result as AppResult.Success).data
             lib.id shouldBe "lib1"
-            lib.folders.map { it.id } shouldBe listOf("f1", "f2")
-            lib.folders.map { it.rootPath } shouldBe listOf("/audiobooks", null)
+            lib.folders.map { it.id } shouldBe ["f1", "f2"]
+            lib.folders.map { it.rootPath } shouldBe ["/audiobooks", null]
         }
 
         test("an access mode this build cannot read never maps to a mode that says everyone can see the library") {
@@ -149,10 +149,10 @@ class AdminRepositoryImplLibraryTest :
 
             val result = repo.addScanPath("/new/path")
 
-            service.addFolderCalls shouldBe listOf("/new/path")
+            service.addFolderCalls shouldBe ["/new/path"]
             (result is AppResult.Success) shouldBe true
             val lib = (result as AppResult.Success).data
-            lib.folders.map { it.rootPath } shouldBe listOf("/new/path")
+            lib.folders.map { it.rootPath } shouldBe ["/new/path"]
         }
 
         test("addScanPath scans ONLY the added folder, never a full library rescan") {
@@ -164,7 +164,7 @@ class AdminRepositoryImplLibraryTest :
 
             (result is AppResult.Success) shouldBe true
             // The fake mints "f0" for the first added folder; the per-folder scan must target it.
-            service.scannedFolderIds shouldBe listOf("f0")
+            service.scannedFolderIds shouldBe ["f0"]
             // A full rescan (minutes on a large library) must NOT be triggered.
             service.scanLibraryCount shouldBe 0
         }
@@ -185,7 +185,7 @@ class AdminRepositoryImplLibraryTest :
             // fail the add — the admin is never stranded with a folder that looks like it failed.
             (result is AppResult.Success) shouldBe true
             val lib = (result as AppResult.Success).data
-            lib.folders.map { it.rootPath } shouldBe listOf("/new/path")
+            lib.folders.map { it.rootPath } shouldBe ["/new/path"]
         }
 
         test("triggerScan calls scanLibrary") {
@@ -202,26 +202,26 @@ class AdminRepositoryImplLibraryTest :
         test("browseFilesystem at root maps entries with parent=null and isRoot=true") {
             val service = FakeLibraryAdminService()
             service.browseResult =
-                listOf(
+                [
                     DirectoryEntry(name = "data", path = "/data", hasChildren = true, itemCount = 3),
-                )
+                ]
             val repo = buildRepo(service)
 
             val result = repo.browseFilesystem("/")
 
-            service.browsePaths shouldBe listOf("/")
+            service.browsePaths shouldBe ["/"]
             (result is AppResult.Success) shouldBe true
             val resp = (result as AppResult.Success).data
             resp.path shouldBe "/"
             resp.parent shouldBe null
             resp.isRoot shouldBe true
-            resp.entries.map { it.name } shouldBe listOf("data")
-            resp.entries.map { it.path } shouldBe listOf("/data")
+            resp.entries.map { it.name } shouldBe ["data"]
+            resp.entries.map { it.path } shouldBe ["/data"]
         }
 
         test("browseFilesystem at a nested path derives the parent segment and isRoot=false") {
             val service = FakeLibraryAdminService()
-            service.browseResult = emptyList()
+            service.browseResult = []
             val repo = buildRepo(service)
 
             val result = repo.browseFilesystem("/data/audiobooks")
@@ -235,7 +235,7 @@ class AdminRepositoryImplLibraryTest :
 
         test("browseFilesystem one level below root derives parent=root") {
             val service = FakeLibraryAdminService()
-            service.browseResult = emptyList()
+            service.browseResult = []
             val repo = buildRepo(service)
 
             val resp = (repo.browseFilesystem("/data") as AppResult.Success).data
@@ -248,14 +248,14 @@ class AdminRepositoryImplLibraryTest :
             service.seed(
                 contractLibrary(
                     id = "lib1",
-                    folders = listOf(LibraryFolderRef(id = FolderId("f1"), rootPath = "/a")),
+                    folders = [LibraryFolderRef(id = FolderId("f1"), rootPath = "/a")],
                 ),
             )
             val repo = buildRepo(service)
 
             val result = repo.removeFolder("f1")
 
-            service.removedFolderIds shouldBe listOf("f1")
+            service.removedFolderIds shouldBe ["f1"]
             (result is AppResult.Success<*>) shouldBe true
         }
     })

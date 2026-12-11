@@ -204,7 +204,7 @@ class ContributorServiceImplTest :
                                 .BookId("b1"),
                         )!!
                     updatedB1.revision shouldNotBe initialB1.revision
-                    updatedB1.contributors.map { it.id } shouldBe listOf(coauthorId.value)
+                    updatedB1.contributors.map { it.id } shouldBe [coauthorId.value]
 
                     // b2 was re-upserted: revision bumped, contributor list empty.
                     val updatedB2 =
@@ -258,7 +258,7 @@ class ContributorServiceImplTest :
             }
         }
 
-        for (refused in listOf("decoy.txt", "series/$MANAGED_HEX.jpg", "contributors/$MANAGED_HEX.txt")) {
+        for (refused in ["decoy.txt", "series/$MANAGED_HEX.jpg", "contributors/$MANAGED_HEX.txt"]) {
             test("updateContributor refuses the photo path '$refused' with a ValidationError naming imagePath") {
                 withSqlDatabase {
                     sql.seedTestLibraryAndFolder()
@@ -486,7 +486,7 @@ private fun bookFixtureWithContributor(
         inode = null,
         scannedAt = 1_730_000_000_000L,
         contributors =
-            listOf(
+            [
                 BookContributorPayload(
                     id = contributorId.value,
                     name = "Brandon Sanderson",
@@ -494,10 +494,10 @@ private fun bookFixtureWithContributor(
                     role = "author",
                     creditedAs = null,
                 ),
-            ),
-        series = emptyList(),
+            ],
+        series = [],
         audioFiles =
-            listOf(
+            [
                 BookAudioFilePayload(
                     id = "af1",
                     index = 0,
@@ -507,11 +507,11 @@ private fun bookFixtureWithContributor(
                     duration = 3_600_000L,
                     size = 500_000_000L,
                 ),
-            ),
+            ],
         chapters =
-            listOf(
+            [
                 BookChapterPayload(id = "ch1", title = "Prologue", duration = 1_000_000L, startTime = 0L),
-            ),
+            ],
         revision = 0L,
         updatedAt = 0L,
         createdAt = 0L,
@@ -526,7 +526,7 @@ private fun bookFixtureWithTwoContributors(
 ): BookSyncPayload =
     bookFixtureWithContributor(id, title, firstId).copy(
         contributors =
-            listOf(
+            [
                 BookContributorPayload(
                     id = firstId.value,
                     name = "Brandon Sanderson",
@@ -541,7 +541,7 @@ private fun bookFixtureWithTwoContributors(
                     role = "author",
                     creditedAs = null,
                 ),
-            ),
+            ],
     )
 
 private const val MANAGED_HEX = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"

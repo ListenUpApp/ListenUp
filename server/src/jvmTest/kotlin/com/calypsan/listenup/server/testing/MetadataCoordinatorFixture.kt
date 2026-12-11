@@ -21,7 +21,7 @@ import com.calypsan.listenup.server.services.MetadataService
 internal fun testCoordinator(
     metadataService: MetadataService,
     itunes: ITunesApi? = null,
-    extraProviders: List<MetadataCapability> = emptyList(),
+    extraProviders: List<MetadataCapability> = [],
 ): EnrichmentCoordinator =
     EnrichmentCoordinator(
         registry =

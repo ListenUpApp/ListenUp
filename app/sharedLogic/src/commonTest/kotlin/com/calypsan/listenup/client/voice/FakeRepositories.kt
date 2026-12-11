@@ -43,7 +43,7 @@ import kotlinx.coroutines.flow.emptyFlow
  * different resolution scenarios including error paths.
  */
 class FakeSearchRepository : SearchRepository {
-    var searchResults: List<SearchHit> = emptyList()
+    var searchResults: List<SearchHit> = []
     var lastQuery: String? = null
     var lastTypes: List<SearchHitType>? = null
 
@@ -93,7 +93,7 @@ class FakeSearchRepository : SearchRepository {
         exceptionToThrow?.let { throw it }
 
         lastQuery = query
-        lastTypes = listOf(SearchHitType.BOOK)
+        lastTypes = [SearchHitType.BOOK]
         return searchResults.filter { it.type == SearchHitType.BOOK && !it.isHeld }.take(limit)
     }
 }
@@ -106,7 +106,7 @@ class FakeSearchRepository : SearchRepository {
  * Provides configurable continue listening data for testing resume scenarios.
  */
 class FakeHomeRepository : HomeRepository {
-    var continueListeningBooks: List<ContinueListeningBook> = emptyList()
+    var continueListeningBooks: List<ContinueListeningBook> = []
 
     /**
      * Set the continue listening book (most recently played).
@@ -162,9 +162,9 @@ class FakeBookRepository : BookRepository {
 
     override fun observeIsBookLive(id: String): Flow<Boolean> = MutableStateFlow(true)
 
-    override fun observeRandomUnstartedBooks(limit: Int): Flow<List<DiscoveryPick>> = MutableStateFlow(emptyList())
+    override fun observeRandomUnstartedBooks(limit: Int): Flow<List<DiscoveryPick>> = MutableStateFlow([])
 
-    override fun observeRecentlyAddedBooks(limit: Int): Flow<List<DiscoveryBook>> = MutableStateFlow(emptyList())
+    override fun observeRecentlyAddedBooks(limit: Int): Flow<List<DiscoveryBook>> = MutableStateFlow([])
 
     override fun observeBookListItems(): Flow<List<BookListItem>> = MutableStateFlow(books.values.toList())
 
@@ -183,7 +183,7 @@ class FakeBookRepository : BookRepository {
 
     override fun observeFirstSeriesId(id: String): Flow<String?> = MutableStateFlow(null)
 
-    override fun search(query: String): Flow<List<BookListItem>> = MutableStateFlow(emptyList())
+    override fun search(query: String): Flow<List<BookListItem>> = MutableStateFlow([])
 
     override suspend fun getBookDetail(id: String): BookDetail? = null
 
@@ -259,7 +259,7 @@ class FakeSeriesRepository : SeriesRepository {
         MutableStateFlow(seriesWithBooksMap.values.toList())
 
     override fun observeHierarchy(): Flow<SeriesHierarchy> =
-        MutableStateFlow(SeriesHierarchy(seriesMap.values.toList(), emptyList()))
+        MutableStateFlow(SeriesHierarchy(seriesMap.values.toList(), []))
 
     override fun observeSeriesWithBooks(seriesId: String): Flow<SeriesWithBooks?> =
         MutableStateFlow(seriesWithBooksMap[seriesId])
@@ -271,7 +271,7 @@ class FakeSeriesRepository : SeriesRepository {
         limit: Int,
     ): SeriesSearchResponse =
         SeriesSearchResponse(
-            series = emptyList(),
+            series = [],
             isOfflineResult = false,
             tookMs = 5,
         )
@@ -290,22 +290,22 @@ fun testBook(
     seriesId: String? = null,
     seriesName: String? = null,
     seriesSequence: Double? = null,
-    series: List<com.calypsan.listenup.client.domain.model.BookSeries> = emptyList(),
+    series: List<com.calypsan.listenup.client.domain.model.BookSeries> = [],
     duration: Long = 3_600_000, // 1 hour
 ): BookListItem {
     // Use explicit series list if provided, otherwise build from individual params
     val bookSeries =
         series.ifEmpty {
             if (seriesId != null && seriesName != null) {
-                listOf(
+                [
                     com.calypsan.listenup.client.domain.model.BookSeries(
                         seriesId = seriesId,
                         seriesName = seriesName,
                         sequence = seriesSequence,
                     ),
-                )
+                ]
             } else {
-                emptyList()
+                []
             }
         }
 
@@ -314,8 +314,8 @@ fun testBook(
         libraryId = LibraryId("test-library"),
         folderId = FolderId("test-folder"),
         title = title,
-        authors = listOf(BookContributor(id = "author-1", name = authorName, roles = listOf("author"))),
-        narrators = listOf(BookContributor(id = "narrator-1", name = narratorName, roles = listOf("narrator"))),
+        authors = [BookContributor(id = "author-1", name = authorName, roles = ["author"])],
+        narrators = [BookContributor(id = "narrator-1", name = narratorName, roles = ["narrator"])],
         duration = duration,
         coverPath = null,
         addedAt = Timestamp(1000),

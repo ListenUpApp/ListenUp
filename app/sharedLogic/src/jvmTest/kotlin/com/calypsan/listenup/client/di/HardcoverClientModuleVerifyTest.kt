@@ -21,10 +21,10 @@ class HardcoverClientModuleVerifyTest :
         test("hardcoverClientModule wires up against its declared external dependencies") {
             hardcoverClientModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         ApiClientFactory::class,
                         ServerConfig::class,
-                    ) + RPC_CHANNEL_INLINE_ARGUMENTS,
+                    ] + RPC_CHANNEL_INLINE_ARGUMENTS,
             )
         }
     })

@@ -51,18 +51,18 @@ internal object MatchFixtures {
     val yourCopy =
         YourCopyUi(
             title = "Project Hail Mary",
-            authors = listOf("Andy Weir"),
+            authors = ["Andy Weir"],
             // A local path keeps the cover on its synchronous path, clear of global Koin.
             coverPath = LOCAL_COVER,
             coverHash = null,
             durationMs = (16 * 60 + 10) * 60_000L,
-            narrators = listOf("Ray Porter"),
+            narrators = ["Ray Porter"],
             chapterCount = 36,
             year = null,
             isAbridged = false,
         )
 
-    private fun key(id: String) = BookCandidateKey(refs = listOf(ExternalRef(provider = "atlas", id = id)))
+    private fun key(id: String) = BookCandidateKey(refs = [ExternalRef(provider = "atlas", id = id)])
 
     val best =
         CandidateUi(
@@ -70,18 +70,18 @@ internal object MatchFixtures {
             key = key("best"),
             title = "Project Hail Mary",
             subtitle = null,
-            authors = listOf("Andy Weir"),
-            narrators = listOf("Ray Porter"),
+            authors = ["Andy Weir"],
+            narrators = ["Ray Porter"],
             durationMs = (16 * 60 + 10) * 60_000L,
             year = 2021,
             format = EditionFormat.UNABRIDGED,
             chapterCount = 36,
             coverUrl = null,
-            foundIn = listOf(FoundIn(ATLAS, "us"), FoundIn(BEACON), FoundIn(COMPASS)),
+            foundIn = [FoundIn(ATLAS, "us"), FoundIn(BEACON), FoundIn(COMPASS)],
             tier = MatchTier.STRONG,
             isBest = true,
             isCurrentLink = true,
-            reasons = listOf(MatchReason.SameNarrator, MatchReason.SameLength, MatchReason.SameChapterCount(36)),
+            reasons = [MatchReason.SameNarrator, MatchReason.SameLength, MatchReason.SameChapterCount(36)],
         )
 
     val maybe =
@@ -89,15 +89,15 @@ internal object MatchFixtures {
             id = "atlas:maybe",
             key = key("maybe"),
             title = "Project Hail Mary (Abridged)",
-            narrators = emptyList(),
+            narrators = [],
             durationMs = null,
             chapterCount = null,
             format = EditionFormat.ABRIDGED,
-            foundIn = listOf(FoundIn(BEACON)),
+            foundIn = [FoundIn(BEACON)],
             tier = MatchTier.MAYBE,
             isBest = false,
             isCurrentLink = false,
-            reasons = listOf(MatchReason.DifferentNarrators),
+            reasons = [MatchReason.DifferentNarrators],
         )
 
     val region =
@@ -105,16 +105,16 @@ internal object MatchFixtures {
             source = ATLAS,
             region = MetadataLocale(region = "us"),
             origin = RegionOrigin.LIBRARY,
-            choices = listOf(MetadataLocale(region = "us"), MetadataLocale(region = "uk")),
+            choices = [MetadataLocale(region = "us"), MetadataLocale(region = "uk")],
         )
 
     val results =
         FindUiState.Results(
             yourCopy = yourCopy,
-            steps = listOf(SearchStep.ExistingLink(ATLAS), SearchStep.TitleAuthorLength),
+            steps = [SearchStep.ExistingLink(ATLAS), SearchStep.TitleAuthorLength],
             query = "Project Hail Mary",
-            strong = listOf(best),
-            maybe = listOf(maybe),
+            strong = [best],
+            maybe = [maybe],
             partialFailure = null,
             region = region,
             pickedKey = null,
@@ -127,14 +127,14 @@ internal object MatchFixtures {
         proposed: FieldValue,
         ticked: Boolean,
         handEdit: HandEdit? = null,
-        sources: List<MetadataSource> = listOf(ATLAS),
+        sources: List<MetadataSource> = [ATLAS],
     ): FieldUi {
         val option = FieldOptionUi(optionId = "${field.name}-1", value = proposed, sources = sources)
         return FieldUi(
             field = field,
             state = state,
             current = current,
-            options = listOf(option),
+            options = [option],
             choice = if (ticked) FieldChoice.Option(option.optionId) else FieldChoice.KeepCurrent,
             proposed = option,
             handEdit = handEdit,
@@ -198,23 +198,23 @@ internal object MatchFixtures {
                     current = CurrentCover(hash = null, setByHand = false),
                     currentCoverPath = LOCAL_COVER,
                     options =
-                        listOf(
+                        [
                             CoverCandidate(optionId = "cover-1", source = BEACON, url = "", width = 1000, height = 1000),
-                        ),
+                        ],
                     choice = ImageChoice.Candidate("cover-1"),
                 ),
-            changes = listOf(description),
-            fillsGap = listOf(publisher),
-            youEdited = listOf(handEditedTitle),
+            changes = [description],
+            fillsGap = [publisher],
+            youEdited = [handEditedTitle],
             genres =
                 LabelSetUi(
-                    yours = listOf(YourLabelUi("Science Fiction", removed = false)),
-                    suggested = listOf(SuggestionUi("Space Opera", listOf(BEACON), selected = true)),
+                    yours = [YourLabelUi("Science Fiction", removed = false)],
+                    suggested = [SuggestionUi("Space Opera", [BEACON], selected = true)],
                 ),
-            moods = LabelSetUi(yours = emptyList(), suggested = emptyList()),
+            moods = LabelSetUi(yours = [], suggested = []),
             chapterNames = chapterNames,
-            alreadySame = listOf(BookField.TITLE, BookField.AUTHORS),
-            alreadySameNames = listOf("TITLE", "AUTHORS"),
+            alreadySame = [BookField.TITLE, BookField.AUTHORS],
+            alreadySameNames = ["TITLE", "AUTHORS"],
             lengthAlreadySame = true,
             applyBar = ApplySummary(fieldCount = 2, coverChanges = true, chapterNameCount = 16),
             applying = false,
@@ -230,16 +230,16 @@ internal object MatchFixtures {
             photoSource = null,
             biographySource = null,
             changes =
-                listOf(
+                [
                     AppliedChange.Field(BookField.DESCRIPTION, ATLAS),
                     AppliedChange.Cover(BEACON),
-                    AppliedChange.Genres(added = listOf("Space Opera"), removed = emptyList()),
+                    AppliedChange.Genres(added = ["Space Opera"], removed = []),
                     AppliedChange.ChapterNames(count = 16, source = ATLAS),
-                ),
+                ],
             undoable = true,
         )
 
-    val partial = PartialFailure(failed = listOf(COMPASS), answered = listOf(ATLAS, BEACON))
+    val partial = PartialFailure(failed = [COMPASS], answered = [ATLAS, BEACON])
 }
 
 /** Records every action the screen asks for, so a content test can assert what a tap did. */

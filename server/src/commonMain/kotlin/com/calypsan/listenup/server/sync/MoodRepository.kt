@@ -85,7 +85,7 @@ class MoodRepository(
             ?.toMood()
 
     override fun readPayloads(idStrs: List<String>): List<Mood> {
-        if (idStrs.isEmpty()) return emptyList()
+        if (idStrs.isEmpty()) return []
         // SQLite's variable limit (SQLITE_MAX_VARIABLE_NUMBER, 999 by default) caps an
         // `IN (?, ?, …)` list, so batch in chunks of 900 and preserve the requested order.
         val byId =
@@ -149,7 +149,7 @@ class MoodRepository(
      * One round-trip (per 900-id chunk) instead of one `findById` per id.
      */
     suspend fun findByIds(ids: List<String>): List<Mood> {
-        if (ids.isEmpty()) return emptyList()
+        if (ids.isEmpty()) return []
         return suspendTransaction(db) {
             val byId =
                 ids

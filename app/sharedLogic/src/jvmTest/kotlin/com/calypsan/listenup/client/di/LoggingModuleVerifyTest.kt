@@ -22,13 +22,13 @@ class LoggingModuleVerifyTest :
         test("loggingModule wires up against its declared external dependencies") {
             loggingModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         StoragePaths::class,
                         Path::class,
                         CoroutineDispatcher::class,
                         Long::class,
                         Int::class,
-                    ),
+                    ],
             )
         }
     })

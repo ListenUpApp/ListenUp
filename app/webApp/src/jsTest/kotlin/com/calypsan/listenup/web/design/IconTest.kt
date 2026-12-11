@@ -63,7 +63,7 @@ class IconTest :
             // empty or malformed path compiles and renders an invisible icon — the exact failure
             // the enum exists to prevent — so assert geometry, not just presence.
             val authIcons =
-                listOf(
+                [
                     WebIcon.Mail,
                     WebIcon.Lock,
                     WebIcon.Eye,
@@ -72,7 +72,7 @@ class IconTest :
                     WebIcon.LogOut,
                     WebIcon.UserPlus,
                     WebIcon.Clock,
-                )
+                ]
 
             authIcons.forEach { icon ->
                 val host = mounts.mount { Icon(icon) }

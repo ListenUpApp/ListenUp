@@ -39,7 +39,7 @@ class ListeningModuleVerifyTest :
         test("listeningModule wires up against its declared external dependencies") {
             listeningModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         ListeningEventDao::class,
                         TentativeSpanDao::class,
                         GenreDao::class,
@@ -55,7 +55,7 @@ class ListeningModuleVerifyTest :
                         Function0::class,
                         Function1::class,
                         Function6::class,
-                    ),
+                    ],
             )
         }
     })

@@ -83,11 +83,11 @@ class LibraryRepositoryImplTest :
             runTest {
                 val libraryDao = mock<LibraryDao>(MockMode.autoUnit)
                 val folderDao = mock<LibraryFolderDao>(MockMode.autoUnit)
-                every { libraryDao.observeAll() } returns flowOf(listOf(libraryEntity))
+                every { libraryDao.observeAll() } returns flowOf([libraryEntity])
 
                 val result = makeRepo(libraryDao, folderDao).observeAll().first()
 
-                result shouldBe listOf(expectedLibrary)
+                result shouldBe [expectedLibrary]
             }
         }
 
@@ -96,7 +96,7 @@ class LibraryRepositoryImplTest :
                 val libraryDao = mock<LibraryDao>(MockMode.autoUnit)
                 val folderDao = mock<LibraryFolderDao>(MockMode.autoUnit)
                 every { libraryDao.observeAll() } returns
-                    flowOf(listOf(libraryEntity.copy(accessMode = "restricted")))
+                    flowOf([libraryEntity.copy(accessMode = "restricted")])
 
                 val result = makeRepo(libraryDao, folderDao).observeAll().first()
 
@@ -108,11 +108,11 @@ class LibraryRepositoryImplTest :
             runTest {
                 val libraryDao = mock<LibraryDao>(MockMode.autoUnit)
                 val folderDao = mock<LibraryFolderDao>(MockMode.autoUnit)
-                every { libraryDao.observeAll() } returns flowOf(emptyList())
+                every { libraryDao.observeAll() } returns flowOf([])
 
                 val result = makeRepo(libraryDao, folderDao).observeAll().first()
 
-                result shouldBe emptyList()
+                result shouldBe []
             }
         }
 
@@ -148,11 +148,11 @@ class LibraryRepositoryImplTest :
             runTest {
                 val libraryDao = mock<LibraryDao>(MockMode.autoUnit)
                 val folderDao = mock<LibraryFolderDao>(MockMode.autoUnit)
-                every { folderDao.observeForLibrary("lib-1") } returns flowOf(listOf(folderEntity))
+                every { folderDao.observeForLibrary("lib-1") } returns flowOf([folderEntity])
 
                 val result = makeRepo(libraryDao, folderDao).observeFolders("lib-1").first()
 
-                result shouldBe listOf(expectedFolder)
+                result shouldBe [expectedFolder]
             }
         }
 

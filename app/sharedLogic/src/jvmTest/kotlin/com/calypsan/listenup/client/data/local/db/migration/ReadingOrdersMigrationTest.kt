@@ -35,7 +35,7 @@ class ReadingOrdersMigrationTest :
                 v20.execSQL("INSERT INTO sync_cursor (domainName, revision) VALUES ('books', 700)")
                 v20.close()
 
-                val v21 = helper.runMigrationsAndValidate(version = 21, migrations = listOf(MIGRATION_20_21))
+                val v21 = helper.runMigrationsAndValidate(version = 21, migrations = [MIGRATION_20_21])
 
                 v21.withStatement("SELECT releaseDate FROM books WHERE id = 'b1'") { s ->
                     s.step() shouldBe true
@@ -45,7 +45,7 @@ class ReadingOrdersMigrationTest :
                     s.step() shouldBe true
                     s.getLong(0) shouldBe 700
                 }
-                for (table in listOf("users", "admin_user_roster")) {
+                for (table in ["users", "admin_user_roster"]) {
                     v21.withStatement("SELECT canMakeReadingOrders FROM $table WHERE id = 'u1'") { s ->
                         s.step() shouldBe true
                         s.getLong(0) shouldBe 1
@@ -57,7 +57,7 @@ class ReadingOrdersMigrationTest :
                         s.getText(0) shouldBe "1"
                     }
                 }
-                for (table in listOf("reading_orders", "reading_order_books", "reading_order_follows")) {
+                for (table in ["reading_orders", "reading_order_books", "reading_order_follows"]) {
                     v21.withStatement("SELECT COUNT(*) FROM $table") { s ->
                         s.step() shouldBe true
                         s.getLong(0) shouldBe 0

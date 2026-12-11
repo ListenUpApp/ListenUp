@@ -29,7 +29,7 @@ import org.w3c.dom.pointerevents.PointerEventInit
 private fun shelfBook(
     id: String,
     title: String,
-) = ShelfBook(id = BookId(id), title = title, authorNames = listOf("Susanna Clarke"), coverPath = null, coverHash = null)
+) = ShelfBook(id = BookId(id), title = title, authorNames = ["Susanna Clarke"], coverPath = null, coverHash = null)
 
 private val DUNE = shelfBook("a", "Dune")
 private val PIRANESI = shelfBook("b", "Piranesi")
@@ -78,9 +78,9 @@ class ShelfTouchReorderTest :
         fun shelf(
             width: Int = PHONE,
             pointer: Pointer = Pointer.Touch,
-            sent: MutableList<List<String>> = mutableListOf(),
+            sent: MutableList<List<String>> = [],
         ) = frames.mount(width, pointer = pointer) {
-            var books by remember { mutableStateOf(listOf(DUNE, PIRANESI, EMMA)) }
+            var books by remember { mutableStateOf([DUNE, PIRANESI, EMMA]) }
             InShell {
                 ShelfDetailPage(
                     state = owned(books),
@@ -90,7 +90,7 @@ class ShelfTouchReorderTest :
                     onRemoveBook = {},
                     onReorder = { ids ->
                         sent += ids
-                        books = ids.map { id -> listOf(DUNE, PIRANESI, EMMA).first { it.idString == id } }
+                        books = ids.map { id -> [DUNE, PIRANESI, EMMA].first { it.idString == id } }
                     },
                     onEditShelf = {},
                     onOpenLibrary = {},
@@ -104,14 +104,14 @@ class ShelfTouchReorderTest :
             val frame = shelf()
 
             frame.findAll(".shelf-move").map { it.getAttribute("aria-label") } shouldBe
-                listOf(
+                [
                     "Move Dune earlier",
                     "Move Dune later",
                     "Move Piranesi earlier",
                     "Move Piranesi later",
                     "Move Emma earlier",
                     "Move Emma later",
-                )
+                ]
         }
 
         test("a move that would fall off either end is not offered") {
@@ -130,8 +130,8 @@ class ShelfTouchReorderTest :
             frame.find("[aria-label='Move Dune later']").click()
             awaitFrame()
 
-            sent shouldBe listOf(listOf("b", "a", "c"))
-            titles(frame) shouldBe listOf("Piranesi", "Dune", "Emma")
+            sent shouldBe [["b", "a", "c"]]
+            titles(frame) shouldBe ["Piranesi", "Dune", "Emma"]
         }
 
         test("a move is announced, with where the book landed") {
@@ -179,7 +179,7 @@ class ShelfTouchReorderTest :
             }
         }
 
-        listOf(SMALL_PHONE, PHONE).forEach { width ->
+        [SMALL_PHONE, PHONE].forEach { width ->
             test("at ${width}px every reorder and remove control is a thumb-sized target, and the row fits") {
                 val frame = shelf(width = width)
 
@@ -222,14 +222,14 @@ class ShelfTouchReorderTest :
             grip.dispatchEvent(touch("pointerup", rowCentre(frame, 2)))
             awaitFrame()
 
-            sent shouldBe listOf(listOf("b", "c", "a"))
+            sent shouldBe [["b", "c", "a"]]
             frame.findAll(".shelf-book.is-target").size shouldBe 0
         }
 
         test("a finger drag the browser takes back moves nothing") {
             // `pointercancel` is the browser reclaiming the gesture (a scroll, a system swipe), and
             // `lostpointercapture` is capture ending without a release. Neither is a drop.
-            listOf("pointercancel", "lostpointercapture").forEach { ending ->
+            ["pointercancel", "lostpointercapture"].forEach { ending ->
                 val sent = mutableListOf<List<String>>()
                 val frame = shelf(sent = sent)
                 val grip = frame.findAll(".shelf-grip").first()
@@ -240,7 +240,7 @@ class ShelfTouchReorderTest :
                 grip.dispatchEvent(touch("pointerup", rowCentre(frame, 2)))
                 awaitFrame()
 
-                sent shouldBe emptyList()
+                sent shouldBe []
                 frame.findAll(".shelf-book.is-target").size shouldBe 0
                 frames.disposeAll()
             }
@@ -262,6 +262,6 @@ class ShelfTouchReorderTest :
             grip.dispatchEvent(mouse("pointerup", rowCentre(frame, 2)))
             awaitFrame()
 
-            sent shouldBe emptyList()
+            sent shouldBe []
         }
     })

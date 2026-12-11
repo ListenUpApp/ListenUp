@@ -9,14 +9,14 @@ class AdminErrorSerializationTest :
     FunSpec({
         test("every AdminError subtype round-trips as AppError") {
             val errors: List<AdminError> =
-                listOf(
+                [
                     AdminError.UserNotFound(),
                     AdminError.CannotModifyRoot(),
                     AdminError.CannotDemoteLastAdmin(),
                     AdminError.CannotDeleteSelf(),
                     AdminError.CannotDeleteLastAdmin(),
                     AdminError.InvalidInput(debugInfo = "bad role"),
-                )
+                ]
             errors.forEach { e ->
                 val decoded =
                     contractJson.decodeFromString<AppError>(

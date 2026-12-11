@@ -98,7 +98,7 @@ class ShelfRepositoryTest :
                             ).shouldBeInstanceOf<AppResult.Success<ShelfSyncPayload>>()
                             .data
 
-                    repo.listOwnedBy("userA").map { it.id to it.name } shouldContainExactly listOf(made.id to "Want to Read")
+                    repo.listOwnedBy("userA").map { it.id to it.name } shouldContainExactly [made.id to "Want to Read"]
                     made.isPrivate shouldBe false
                     sql.usersQueries
                         .selectShelfTargets("userA")
@@ -217,12 +217,12 @@ class ShelfRepositoryTest :
                     junctionRepo.addBook("shelfA", "book2", "userA")
                     junctionRepo.addBook("shelfA", "book3", "userA")
 
-                    val result = junctionRepo.reorder("shelfA", listOf("book3", "book1", "book2"), "userA")
+                    val result = junctionRepo.reorder("shelfA", ["book3", "book1", "book2"], "userA")
                     result.shouldBeInstanceOf<AppResult.Success<Unit>>()
 
                     val rows = junctionRepo.listByShelf("shelfA")
-                    rows.map { it.bookId } shouldBe listOf("book3", "book1", "book2")
-                    rows.map { it.sortOrder } shouldBe listOf(0, 1, 2)
+                    rows.map { it.bookId } shouldBe ["book3", "book1", "book2"]
+                    rows.map { it.sortOrder } shouldBe [0, 1, 2]
                 }
             }
         }
@@ -253,7 +253,7 @@ class ShelfRepositoryTest :
                     // A removed book is resurrected at the END of the shelf (next free sort_order).
                     junctionRepo.addBook("shelfA", "book1", "userA")
                     val resurrected = junctionRepo.listByShelf("shelfA")
-                    resurrected.map { it.bookId } shouldBe listOf("book2", "book1")
+                    resurrected.map { it.bookId } shouldBe ["book2", "book1"]
                     resurrected.last().sortOrder shouldBe 2
                 }
             }
@@ -297,10 +297,10 @@ class ShelfRepositoryTest :
                     repo.upsert(shelfPayload("b1"), userId = "userB")
 
                     val aPage = repo.pullSince(userId = "userA", cursor = 0L, limit = 50)
-                    aPage.items.map { it.id } shouldContainExactlyInAnyOrder listOf("a1", "a2")
+                    aPage.items.map { it.id } shouldContainExactlyInAnyOrder ["a1", "a2"]
 
                     val bPage = repo.pullSince(userId = "userB", cursor = 0L, limit = 50)
-                    bPage.items.map { it.id } shouldContainExactlyInAnyOrder listOf("b1")
+                    bPage.items.map { it.id } shouldContainExactlyInAnyOrder ["b1"]
                 }
             }
         }
@@ -321,12 +321,12 @@ class ShelfRepositoryTest :
                     )
 
                     val aPage = repo.pullSince(userId = "userA", cursor = 0L, limit = 50)
-                    aPage.items.map { it.id } shouldContainExactly listOf("a1")
+                    aPage.items.map { it.id } shouldContainExactly ["a1"]
                     aPage.items.first().deletedAt shouldNotBe null
 
                     // user B's pull is wholly unaffected by user A's tombstone.
                     val bPage = repo.pullSince(userId = "userB", cursor = 0L, limit = 50)
-                    bPage.items.map { it.id } shouldContainExactly listOf("b1")
+                    bPage.items.map { it.id } shouldContainExactly ["b1"]
                 }
             }
         }
@@ -374,10 +374,10 @@ class ShelfRepositoryTest :
                     junctionRepo.addBook("shelfB", "book2", "userB")
 
                     val aPage = junctionRepo.pullSince(userId = "userA", cursor = 0L, limit = 50)
-                    aPage.items.map { it.bookId } shouldContainExactly listOf("book1")
+                    aPage.items.map { it.bookId } shouldContainExactly ["book1"]
 
                     val bPage = junctionRepo.pullSince(userId = "userB", cursor = 0L, limit = 50)
-                    bPage.items.map { it.bookId } shouldContainExactly listOf("book2")
+                    bPage.items.map { it.bookId } shouldContainExactly ["book2"]
 
                     junctionRepo.digest(userId = "userA", cursor = Long.MAX_VALUE).count shouldBe 1
                     junctionRepo.digest(userId = "userB", cursor = Long.MAX_VALUE).count shouldBe 1

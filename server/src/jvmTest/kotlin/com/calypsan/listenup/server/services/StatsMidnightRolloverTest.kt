@@ -74,7 +74,7 @@ class StatsMidnightRolloverTest :
                 )
 
                 runTest {
-                    for (id in listOf("simon", "reader")) {
+                    for (id in ["simon", "reader"]) {
                         statsRepo.upsert(deriveUserStats(sql, id, clock.now().toEpochMilliseconds()), clientOpId = null, userId = id)
                         maintainer.refresh(id)
                     }

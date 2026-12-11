@@ -206,7 +206,7 @@ internal class ViewportFrame(
         val x = box.left + box.width / 2
         val y = box.top + box.height / 2
         val document = host.ownerDocument!!
-        return listOf(x - reach to y, x + reach to y, x to y - reach, x to y + reach).all { [px, py] ->
+        return [x - reach to y, x + reach to y, x to y - reach, x to y + reach].all { [px, py] ->
             val hit = document.elementFromPoint(px, py)
             hit != null && (hit == element || element.contains(hit))
         }

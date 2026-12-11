@@ -58,10 +58,10 @@ class ImportRepositoryImplTest :
 
         fun stubAnalysis() =
             ImportAnalysis(
-                userMatches = emptyList(),
+                userMatches = [],
                 bookMatchCounts = emptyMap(),
-                ambiguous = emptyList(),
-                unmatched = emptyList(),
+                ambiguous = [],
+                unmatched = [],
             )
 
         fun stubResult() = ImportResult(importedCount = 8, booksNotInLibrary = 3, perUser = emptyMap())
@@ -152,7 +152,7 @@ class ImportRepositoryImplTest :
 
         test("listImports returns Success wrapping the list on wire success") {
             runTest {
-                val summaries = listOf(stubSummary("abs-1"), stubSummary("abs-2"))
+                val summaries = [stubSummary("abs-1"), stubSummary("abs-2")]
                 val svc = mock<ImportService>()
                 everySuspend { svc.listImports() } returns WireAppResult.Success(summaries)
 
@@ -237,12 +237,12 @@ class ImportRepositoryImplTest :
                 buildRepo(svc).observeProgress(importId).collect { events.add(it) }
 
                 events shouldBe
-                    listOf(
+                    [
                         ImportEvent.Parsing,
                         ImportEvent.Applied(
                             ImportResult(importedCount = 8, sessionsImported = 5, booksNotInLibrary = 3, perUser = emptyMap()),
                         ),
-                    )
+                    ]
             }
         }
     })

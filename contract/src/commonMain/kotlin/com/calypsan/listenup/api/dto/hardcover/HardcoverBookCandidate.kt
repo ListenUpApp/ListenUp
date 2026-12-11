@@ -15,7 +15,7 @@ data class HardcoverBookCandidate(
     @SerialName("hcBookId") val hcBookId: Long,
     @SerialName("hcEditionId") val hcEditionId: Long? = null,
     @SerialName("title") val title: String,
-    @SerialName("authors") val authors: List<String> = emptyList(),
+    @SerialName("authors") val authors: List<String> = [],
     @SerialName("releaseYear") val releaseYear: Int? = null,
     @SerialName("ratingsCount") val ratingsCount: Int? = null,
 )

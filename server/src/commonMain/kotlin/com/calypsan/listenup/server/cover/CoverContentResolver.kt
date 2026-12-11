@@ -18,12 +18,12 @@ internal const val LIBRARY_COVER_MAX_BYTES: Long = 10L * 1024 * 1024
 
 /** The only types an embedded cover may be served as; see [CoverContentResolver]. */
 private val ALLOWED_EMBEDDED_TYPES =
-    listOf(
+    [
         ContentType.Image.JPEG,
         ContentType.Image.PNG,
         ContentType.parse("image/webp"),
         ContentType.Image.GIF,
-    )
+    ]
 
 /**
  * A cover's full-size bytes paired with the content type they should be served under.

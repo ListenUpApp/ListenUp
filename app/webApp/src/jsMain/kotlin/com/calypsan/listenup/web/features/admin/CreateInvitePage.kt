@@ -42,7 +42,7 @@ fun CreateInvitePage(
     onOpenAdmin: () -> Unit,
 ) {
     Div(attrs = { classes("inv") }) {
-        Breadcrumb(trail = listOf("People", "Invite"), onNavigate = { onOpenAdmin() })
+        Breadcrumb(trail = ["People", "Invite"], onNavigate = { onOpenAdmin() })
 
         val ready = state as? CreateInviteUiState.Ready
         val status = ready?.status
@@ -282,4 +282,4 @@ private const val ROLE_ADMIN = "admin"
 
 private const val DEFAULT_EXPIRY_DAYS = 7
 
-private val EXPIRY_OPTIONS = listOf(1, 7, 30)
+private val EXPIRY_OPTIONS = [1, 7, 30]

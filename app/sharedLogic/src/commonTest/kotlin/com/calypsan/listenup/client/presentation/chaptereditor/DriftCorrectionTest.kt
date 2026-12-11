@@ -175,7 +175,7 @@ class DriftCorrectionTest :
         test("an empty book has nothing to correct and does not fail trying") {
             val proposal = DriftProposal(first = ChapterAnchor("c0", trueStartMs = 1_000L))
 
-            previewDrift(emptyList(), proposal, BOOK_MS)
+            previewDrift([], proposal, BOOK_MS)
                 .shouldBeInstanceOf<DriftPreview.Ready>()
                 .affectedCount shouldBe 0
         }

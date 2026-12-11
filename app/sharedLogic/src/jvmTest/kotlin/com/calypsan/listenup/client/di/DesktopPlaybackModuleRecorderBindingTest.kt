@@ -64,7 +64,7 @@ class DesktopPlaybackModuleRecorderBindingTest :
                             mock { every { autoRewindEnabled } returns MutableStateFlow(false) }
                         }
                     }
-                val koinRule = KoinTestRule(listOf(fixtureModule, desktopPlaybackModule))
+                val koinRule = KoinTestRule([fixtureModule, desktopPlaybackModule])
                 koinRule.setUp()
                 try {
                     val reporter = KoinPlatform.getKoin().get<PlaybackProgressReporter>()

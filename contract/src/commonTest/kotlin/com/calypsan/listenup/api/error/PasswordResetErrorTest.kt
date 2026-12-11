@@ -10,13 +10,13 @@ class PasswordResetErrorTest :
         val json = contractJson
 
         test("every reset error is non-retryable — all of them need user action") {
-            listOf(
+            [
                 AuthError.ResetRequestNotFound(),
                 AuthError.ResetNotApproved(),
                 AuthError.ResetCodeIncorrect(attemptsRemaining = 3),
                 AuthError.ResetAttemptsExhausted(),
                 AuthError.RootResetUnavailable(),
-            ).forEach { it.isRetryable shouldBe false }
+            ].forEach { it.isRetryable shouldBe false }
         }
 
         test("reset errors round-trip as AuthError") {

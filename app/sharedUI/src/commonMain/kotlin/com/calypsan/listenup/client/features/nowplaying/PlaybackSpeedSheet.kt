@@ -217,7 +217,7 @@ private fun FineSpeedControl(
         modifier = Modifier.fillMaxWidth().padding(horizontal = MinTouchTarget + Spacing.sm),
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        listOf(PLAYBACK_SPEED_MIN, PLAYBACK_SPEED_MAX).forEach { bound ->
+        [PLAYBACK_SPEED_MIN, PLAYBACK_SPEED_MAX].forEach { bound ->
             Text(
                 text = PlaybackPresets.speedLabel(bound),
                 style = MaterialTheme.typography.labelMedium,

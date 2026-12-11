@@ -20,7 +20,7 @@ class PendingImageUploadMigrationTest :
                 v24.execSQL("INSERT INTO sync_cursor (domainName, revision) VALUES ('books', 700)")
                 v24.close()
 
-                val v25 = helper.runMigrationsAndValidate(version = 25, migrations = listOf(MIGRATION_24_25))
+                val v25 = helper.runMigrationsAndValidate(version = 25, migrations = [MIGRATION_24_25])
 
                 v25.withStatement("SELECT domainName, revision FROM sync_cursor") { statement ->
                     statement.step() shouldBe true

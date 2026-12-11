@@ -75,12 +75,12 @@ class BookDetailViewModelCollectionTest :
             fun setup() {
                 every { playbackPositionRepository.observe(any()) } returns flowOf(null)
                 every { userRepository.observeCurrentUser() } returns flowOf(null)
-                every { shelfRepository.observeMyShelves(any()) } returns flowOf(emptyList())
-                every { shelfRepository.observeShelvesContainingBook(any()) } returns flowOf(emptyList())
-                every { tagRepository.observeAll() } returns flowOf(emptyList())
+                every { shelfRepository.observeMyShelves(any()) } returns flowOf([])
+                every { shelfRepository.observeShelvesContainingBook(any()) } returns flowOf([])
+                every { tagRepository.observeAll() } returns flowOf([])
                 every { userRepository.observeIsAdmin() } returns flowOf(false)
-                every { documentRepository.observeDocuments(any()) } returns flowOf(emptyList())
-                every { collectionRepository.observeCollections() } returns flowOf(emptyList())
+                every { documentRepository.observeDocuments(any()) } returns flowOf([])
+                every { collectionRepository.observeCollections() } returns flowOf([])
             }
 
             fun build(): BookDetailViewModel =
@@ -134,7 +134,7 @@ class BookDetailViewModelCollectionTest :
                 val fixture = createTestFixture()
                 val book = TestData.bookDetail(id = "book-1")
                 every { fixture.bookRepository.observeBookDetail("book-1") } returns flowOf(book)
-                every { fixture.bookRepository.observeChapters("book-1") } returns flowOf(emptyList())
+                every { fixture.bookRepository.observeChapters("book-1") } returns flowOf([])
                 everySuspend { fixture.collectionRepository.addBook("col-1", "book-1") } returns
                     AppResult.Success(true)
                 val viewModel = fixture.build()
@@ -195,7 +195,7 @@ class BookDetailViewModelCollectionTest :
                         isOwner = true,
                     )
                 every { fixture.collectionRepository.observeCollections() } returns
-                    flowOf(listOf(systemCollection, normalCollection))
+                    flowOf([systemCollection, normalCollection])
                 val viewModel = fixture.build()
 
                 turbineScope {

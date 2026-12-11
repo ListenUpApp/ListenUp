@@ -24,12 +24,12 @@ private data class SeedTag(
 )
 
 private val DEMO_TAGS =
-    listOf(
+    [
         SeedTag("Science Fiction", "science-fiction"),
         SeedTag("Fantasy", "fantasy"),
         SeedTag("Mystery", "mystery"),
         SeedTag("Non-Fiction", "non-fiction"),
-    )
+    ]
 
 /**
  * Seeds a curated set of demo tags for the demo profile.

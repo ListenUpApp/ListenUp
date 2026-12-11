@@ -38,31 +38,31 @@ import kotlinx.coroutines.test.runTest
 private fun MatchRig.service(): MatchingServiceImpl {
     val audibleFind = FakeRegionalFindSource(MetadataProviderId.AUDIBLE)
     audibleFind.answers(
-        listOf(
+        [
             FoundBook(
                 key = "B0X",
                 title = "Project Hail Mary",
-                authors = listOf("Andy Weir"),
-                narrators = listOf("Ray Porter"),
+                authors = ["Andy Weir"],
+                narrators = ["Ray Porter"],
                 durationMs = 3_000L,
                 region = "us",
             ),
-        ),
+        ],
     )
     return MatchingServiceImpl(
-        finder = BookFinder(MetadataProviderRegistry(listOf(audibleFind)), EnrichmentRoutes.DEFAULT),
+        finder = BookFinder(MetadataProviderRegistry([audibleFind]), EnrichmentRoutes.DEFAULT),
         loadBook = { books.findById(it) },
         libraryRegion = { null },
         permissionPolicy = PermissionPolicy(db.sql),
         bookAccessPolicy = BookAccessPolicy(db.sql, db.driver),
-        peopleFinder = PeopleFinder(MetadataProviderRegistry(emptyList()), EnrichmentRoutes.DEFAULT),
+        peopleFinder = PeopleFinder(MetadataProviderRegistry([]), EnrichmentRoutes.DEFAULT),
         loadPeople = { _, _ -> null },
         peopleRegion = { com.calypsan.listenup.api.metadata.MetadataLocale.DEFAULT },
         details = details(),
     )
 }
 
-private val AUDIBLE_KEY = BookCandidateKey(listOf(ExternalRef("audible", "B0X", "us")))
+private val AUDIBLE_KEY = BookCandidateKey([ExternalRef("audible", "B0X", "us")])
 
 private fun AppResult<*>.error() = (this as AppResult.Failure).error
 
@@ -90,7 +90,7 @@ class MatchDetailsServiceTest :
                             cover = review.cover.defaultChoice,
                             genres = LabelSetChange(add = review.genres.suggested.map { it.label }),
                             moods = LabelSetChange(add = review.moods.suggested.map { it.label }),
-                            chapterOrdinals = emptyList(),
+                            chapterOrdinals = [],
                         )
                     val applied = admin.applyBookMatch(BookId(BOOK), request).shouldSucceed()
                     applied.frames.count { it.domain == SyncDomains.BOOKS.name } shouldBe 1
@@ -125,14 +125,14 @@ class MatchDetailsServiceTest :
                             cover = ImageChoice.KeepCurrent,
                             genres = LabelSetChange(),
                             moods = LabelSetChange(),
-                            chapterOrdinals = emptyList(),
+                            chapterOrdinals = [],
                         )
                     val applied = admin.applyBookMatch(BookId(BOOK), request).shouldSucceed()
-                    refreshed shouldBe listOf(BOOK)
+                    refreshed shouldBe [BOOK]
 
                     admin.undoMatch(applied.value.receiptId).shouldSucceed()
 
-                    refreshed shouldBe listOf(BOOK, BOOK)
+                    refreshed shouldBe [BOOK, BOOK]
                 }
             }
         }
@@ -152,11 +152,11 @@ class MatchDetailsServiceTest :
                                     AUDIBLE_KEY,
                                     null,
                                     review.basedOnRevision,
-                                    emptyList(),
+                                    [],
                                     ImageChoice.KeepCurrent,
                                     LabelSetChange(),
                                     LabelSetChange(),
-                                    emptyList(),
+                                    [],
                                 ),
                             ).shouldSucceed()
 
@@ -170,11 +170,11 @@ class MatchDetailsServiceTest :
                                 AUDIBLE_KEY,
                                 null,
                                 1,
-                                emptyList(),
+                                [],
                                 ImageChoice.KeepCurrent,
                                 LabelSetChange(),
                                 LabelSetChange(),
-                                emptyList(),
+                                [],
                             ),
                         ).error()
                         .shouldBeInstanceOf<AuthError.PermissionDenied>()

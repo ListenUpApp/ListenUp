@@ -96,7 +96,7 @@ private fun libraryShapes1(): Map<String, @Composable () -> Unit> =
             // from a loaded page, and the two empty states, which are the ones most
             // likely to be styled by eye and never looked at again.
             testLibraryPage(
-                state = contractLibrary(books = listOf(contractBook("b1", "Dune"))),
+                state = contractLibrary(books = [contractBook("b1", "Dune")]),
             )
         },
         shape("#2: LibraryPage( state = contractLibrary(syncing = true)") {
@@ -117,7 +117,7 @@ private fun libraryShapes1(): Map<String, @Composable () -> Unit> =
         shape("#6: LibraryPage( state = contractLibrary(books = listOf(") {
             testLibraryPage(
                 state =
-                    contractLibrary(books = listOf(contractBook("b1", "Dune")))
+                    contractLibrary(books = [contractBook("b1", "Dune")])
                         .copy(isServerScanning = true, scanProgress = scanning()),
             )
         },
@@ -130,19 +130,19 @@ private fun libraryShapes1(): Map<String, @Composable () -> Unit> =
             // classes nothing catches (which is exactly how `.contrib-list` shipped
             // undefined).
             testContributorsPage(
-                state = listOf(contributor("c1", "Andy Weir", 3)),
+                state = [contributor("c1", "Andy Weir", 3)],
                 role = ContributorRole.AUTHOR,
             )
         },
         shape("#8: ContributorsPage( state = listOf(contributor(c2, San") {
             testContributorsPage(
-                state = listOf(contributor("c2", "Santino Fontana", 2)),
+                state = [contributor("c2", "Santino Fontana", 2)],
                 role = ContributorRole.NARRATOR,
             )
         },
         shape("#9: ContributorsPage( state = emptyList(), role = Contri") {
             testContributorsPage(
-                state = emptyList(),
+                state = [],
                 role = ContributorRole.NARRATOR,
             )
         },
@@ -164,15 +164,15 @@ private fun libraryShapes2(): Map<String, @Composable () -> Unit> =
                 state =
                     readyContributor(
                         roleSections =
-                            listOf(
+                            [
                                 roleSection(
                                     displayName = "Written By",
                                     bookCount = 58,
-                                    previewBooks = listOf(bookItem("b1", "The Institute")),
+                                    previewBooks = [bookItem("b1", "The Institute")],
                                 ),
-                            ),
+                            ],
                         bookCreditedAs = mapOf("b1" to "Richard Bachman"),
-                        series = listOf(seriesWithBooks()),
+                        series = [seriesWithBooks()],
                     ),
             )
         },
@@ -200,10 +200,10 @@ private fun libraryShapes2(): Map<String, @Composable () -> Unit> =
                 state =
                     editingContributor(
                         error = ValidationError(message = "That name is already taken."),
-                        aliases = listOf("Richard Bachman"),
+                        aliases = ["Richard Bachman"],
                         imagePath = "contributors/c-king.jpg",
                     ),
-                mergeCandidates = emptyList(),
+                mergeCandidates = [],
                 onEvent = {},
                 onMergeQuery = {},
             )
@@ -211,7 +211,7 @@ private fun libraryShapes2(): Map<String, @Composable () -> Unit> =
         shape("#16: ContributorEditPage( state = editingContributor(isLo") {
             ContributorEditPage(
                 state = editingContributor(isLoading = true),
-                mergeCandidates = emptyList(),
+                mergeCandidates = [],
                 onEvent = {},
                 onMergeQuery = {},
             )
@@ -223,7 +223,7 @@ private fun libraryShapes3(): Map<String, @Composable () -> Unit> =
         shape("#17: ContributorEditPage( state = editingContributor(merg") {
             ContributorEditPage(
                 state = editingContributor(mergeDialogVisible = true, mergeQuery = "Bach"),
-                mergeCandidates = listOf(candidate()),
+                mergeCandidates = [candidate()],
                 onEvent = {},
                 onMergeQuery = {},
             )
@@ -231,7 +231,7 @@ private fun libraryShapes3(): Map<String, @Composable () -> Unit> =
         shape("#18: ContributorEditPage( state = editingContributor(rena") {
             ContributorEditPage(
                 state = editingContributor(renameCollisionCandidate = candidate()),
-                mergeCandidates = emptyList(),
+                mergeCandidates = [],
                 onEvent = {},
                 onMergeQuery = {},
             )
@@ -297,10 +297,10 @@ private fun libraryShapes4(): Map<String, @Composable () -> Unit> =
                     readySeries(
                         seriesDescription = "Ten orders of Knights Radiant.",
                         books =
-                            listOf(
+                            [
                                 seriesBook("b1", "The Way of Kings", 1.0),
                                 seriesBook("b2", "Words of Radiance", 2.0),
-                            ),
+                            ],
                         bookProgress = mapOf(BookId("b2") to inProgressAt(0.4f)),
                         finishedBookIds = setOf(BookId("b1")),
                         resumeTarget = BookId("b2"),
@@ -351,7 +351,7 @@ private fun libraryShapes5(): Map<String, @Composable () -> Unit> =
                     SearchUiState.Results(
                         query = "zzzzz",
                         selectedTypes = emptySet(),
-                        result = searchResult(query = "zzzzz", hits = emptyList()),
+                        result = searchResult(query = "zzzzz", hits = []),
                     ),
             )
         },
@@ -368,10 +368,10 @@ private fun libraryShapes5(): Map<String, @Composable () -> Unit> =
                             searchResult(
                                 query = "dune",
                                 hits =
-                                    listOf(
+                                    [
                                         bookHit("b1", "Dune", author = "Frank Herbert"),
                                         contributorHit("c1", "Frank Herbert"),
-                                    ),
+                                    ],
                             ),
                     ),
                 openableTypes = setOf(SearchHitType.BOOK),
@@ -411,7 +411,7 @@ private fun libraryShapes6(): Map<String, @Composable () -> Unit> =
                     SearchUiState.Results(
                         query = "zzzzz",
                         selectedTypes = emptySet(),
-                        result = searchResult(query = "zzzzz", hits = emptyList()),
+                        result = searchResult(query = "zzzzz", hits = []),
                     ),
             )
         },
@@ -426,7 +426,7 @@ private fun libraryShapes6(): Map<String, @Composable () -> Unit> =
                             result =
                                 searchResult(
                                     query = "dune",
-                                    hits = listOf(hit, contributorHit("c1", "Frank Herbert")),
+                                    hits = [hit, contributorHit("c1", "Frank Herbert")],
                                 ),
                         ),
                     openableTypes = setOf(SearchHitType.BOOK),
@@ -457,19 +457,19 @@ private fun browseShapes(): Map<String, @Composable () -> Unit> {
 
     return shapes(
         "browse #1: facet(facetReady(kind = FacetKind.Mood," to facet(facetReady(kind = FacetKind.Mood, facetName = "Cosy")),
-        "browse #2: facet(facetReady(books = emptyList(), bo" to facet(facetReady(books = emptyList(), bookCount = 0)),
+        "browse #2: facet(facetReady(books = emptyList(), bo" to facet(facetReady(books = [], bookCount = 0)),
         "browse #3: facet(BrowseFacetUiState.Loading)" to facet(BrowseFacetUiState.Loading),
         "browse #4: facet(BrowseFacetUiState.NotFound(FacetK" to facet(BrowseFacetUiState.NotFound(FacetKind.Tag)),
         "browse #5: genre( genreReady( blurb = Fantasy with" to
             genre(
                 genreReady(
                     blurb = "Fantasy with the shine taken off.",
-                    breadcrumb = listOf(GenreCrumb(GenreId("g-fantasy"), "Fantasy")),
-                    subGenres = listOf(SubGenre(GenreId("g-heroic"), "Heroic", 4)),
+                    breadcrumb = [GenreCrumb(GenreId("g-fantasy"), "Fantasy")],
+                    subGenres = [SubGenre(GenreId("g-heroic"), "Heroic", 4)],
                     includeSubGenres = true,
                 ),
             ),
-        "browse #6: genre(genreReady(books = emptyList(), bo" to genre(genreReady(books = emptyList(), bookCount = 0)),
+        "browse #6: genre(genreReady(books = emptyList(), bo" to genre(genreReady(books = [], bookCount = 0)),
         "browse #7: genre(GenreDestinationUiState.Loading)" to genre(GenreDestinationUiState.Loading),
         "browse #8: genre(GenreDestinationUiState.NotFound)" to genre(GenreDestinationUiState.NotFound),
     )
@@ -499,7 +499,7 @@ private fun seeAllShapes(): Map<String, @Composable () -> Unit> {
             )
         },
         "seeAll #2: page(SeeAllSearchUiState.Results(SearchH" to page(SeeAllSearchUiState.Results(SearchHitType.BOOK, "book", hits)),
-        "seeAll #3: page(SeeAllSearchUiState.Results(SearchH" to page(SeeAllSearchUiState.Results(SearchHitType.BOOK, "zzz", emptyList())),
+        "seeAll #3: page(SeeAllSearchUiState.Results(SearchH" to page(SeeAllSearchUiState.Results(SearchHitType.BOOK, "zzz", [])),
         "seeAll #4: page(SeeAllSearchUiState.Loading)" to page(SeeAllSearchUiState.Loading),
         "seeAll #5: page(SeeAllSearchUiState.TooShort)" to page(SeeAllSearchUiState.TooShort),
         "seeAll #6: page(SeeAllSearchUiState.Error(Search un" to page(SeeAllSearchUiState.Error("Search unavailable.")),
@@ -517,7 +517,7 @@ private fun shelfShapes(): Map<String, @Composable () -> Unit> {
         ShelfBook(
             id = BookId("b1"),
             title = "The Institute",
-            authorNames = listOf("Stephen King"),
+            authorNames = ["Stephen King"],
             coverPath = null,
             coverHash = null,
         )
@@ -557,9 +557,9 @@ private fun shelfShapes(): Map<String, @Composable () -> Unit> {
         "shelf #2: detailPage(ShelfDetailUiState.Loading, n" to
             detailPage(ShelfDetailUiState.Loading, notice = "Could not reorder this shelf."),
         "shelf #3: detailPage(ShelfDetailUiState.Error(nope" to detailPage(ShelfDetailUiState.Error("nope")),
-        "shelf #4: detailPage(detail(isOwner = true, books" to detailPage(detail(isOwner = true, books = emptyList())),
-        "shelf #5: detailPage(detail(isOwner = true, books" to detailPage(detail(isOwner = true, books = listOf(book), isPrivate = true)),
-        "shelf #6: detailPage(detail(isOwner = false, books" to detailPage(detail(isOwner = false, books = listOf(book))),
+        "shelf #4: detailPage(detail(isOwner = true, books" to detailPage(detail(isOwner = true, books = [])),
+        "shelf #5: detailPage(detail(isOwner = true, books" to detailPage(detail(isOwner = true, books = [book], isPrivate = true)),
+        "shelf #6: detailPage(detail(isOwner = false, books" to detailPage(detail(isOwner = false, books = [book])),
         "shelf #7: editPage(CreateEditShelfUiState.Idle, is" to editPage(CreateEditShelfUiState.Idle, isEditing = false),
         "shelf #8: editPage(CreateEditShelfUiState.LoadingE" to editPage(CreateEditShelfUiState.LoadingExisting, isEditing = true),
         "shelf #9: editPage(CreateEditShelfUiState.Loaded(C" to
@@ -586,7 +586,7 @@ private val stagedCoverSeries = editingSeries(pendingCoverData = byteArrayOf(1, 
 private val contractMergeHistory =
     MergeHistoryState.Ready(
         receipts =
-            listOf(
+            [
                 com.calypsan.listenup.api.dto.MergeReceipt(
                     id =
                         com.calypsan.listenup.core
@@ -596,7 +596,7 @@ private val contractMergeHistory =
                     mergedByName = "Simon",
                     bookCount = 4,
                 ),
-            ),
+            ],
         outcome =
             com.calypsan.listenup.client.presentation.merge.MergeUndoOutcome(
                 sourceName = "Mistborne",

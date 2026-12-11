@@ -19,13 +19,13 @@ fun ContributorBackdrop(
     surfaceColor: Color,
 ) {
     val gradientColors =
-        listOf(
+        [
             colorScheme.primaryDark,
             colorScheme.primaryMuted.copy(alpha = 0.7f),
             colorScheme.primaryMuted.copy(alpha = 0.3f),
             surfaceColor.copy(alpha = 0.95f),
             surfaceColor,
-        )
+        ]
 
     Box(
         modifier =

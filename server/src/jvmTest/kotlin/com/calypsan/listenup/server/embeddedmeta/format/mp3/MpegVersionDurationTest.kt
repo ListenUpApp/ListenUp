@@ -178,11 +178,11 @@ class MpegVersionDurationTest :
         // Only Layer III matches this calculator's tables — everything else must decline rather
         // than produce a plausible-looking wrong duration. Declining is not rejecting the file:
         // the parser still surfaces its tags, only the duration is reported as unknown.
-        listOf(
+        [
             "Layer II" to 0b10,
             "Layer I" to 0b11,
             "the reserved layer" to 0b00,
-        ).forEach { [label, layerBits] ->
+        ].forEach { [label, layerBits] ->
             test("a frame declaring $label yields no duration, and the tags still parse") {
                 val bytes =
                     buildMp3File {

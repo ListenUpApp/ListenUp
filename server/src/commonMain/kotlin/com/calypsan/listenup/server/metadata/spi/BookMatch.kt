@@ -23,5 +23,5 @@ data class BookMatch(
     /** Match confidence in `0.0..1.0`; higher ranks first. */
     val score: Double,
     /** The candidate's narrators, when the catalogue lists them. */
-    val narrators: List<String> = emptyList(),
+    val narrators: List<String> = [],
 )

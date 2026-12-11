@@ -69,7 +69,7 @@ internal class MatchUndoer(
                         hash = snapshot.cover.hash,
                     ),
                 genreIds = snapshot.genreIds,
-                ladderRungIds = emptyList(),
+                ladderRungIds = [],
                 revision = books.allocateRevision(),
                 suppressed = suppressed,
                 capture = capture,

@@ -86,7 +86,7 @@ internal class ContributorEnrichmentSeeder(
 
     private companion object {
         val ENRICHMENTS =
-            listOf(
+            [
                 EnrichmentSpec(
                     displayName = "Wren Halloway",
                     sortName = "Halloway, Wren",
@@ -140,7 +140,7 @@ internal class ContributorEnrichmentSeeder(
                             "a lighthouse keeper through eleven months of solitude.",
                     website = null,
                 ),
-            )
+            ]
     }
 }
 

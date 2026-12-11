@@ -126,7 +126,7 @@ class BookCatchUpAccessTest :
                     val page = f.bookRepo.pullSince("member", cursor = 0L, limit = 100, extraWhere = extra)
                     val ids = page.items.map { it.id }
 
-                    ids shouldContainExactlyInAnyOrder listOf("public-book", "owned-book")
+                    ids shouldContainExactlyInAnyOrder ["public-book", "owned-book"]
                 }
             }
         }

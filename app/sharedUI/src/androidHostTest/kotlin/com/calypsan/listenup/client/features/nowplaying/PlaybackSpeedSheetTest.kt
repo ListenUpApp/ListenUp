@@ -65,7 +65,7 @@ class PlaybackSpeedSheetTest {
         composeRule
             .onNode(hasText("1.25×") and SemanticsMatcher.keyNotDefined(SemanticsProperties.Role))
             .textDirection() shouldBe TextDirection.ContentOrLtr
-        listOf("0.5×", "3.0×").forEach { bound ->
+        ["0.5×", "3.0×"].forEach { bound ->
             composeRule
                 .onNode(hasText(bound) and SemanticsMatcher.keyNotDefined(SemanticsProperties.Role))
                 .textDirection() shouldBe TextDirection.ContentOrLtr

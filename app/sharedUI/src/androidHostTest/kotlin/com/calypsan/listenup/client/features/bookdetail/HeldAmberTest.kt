@@ -40,13 +40,13 @@ class HeldAmberTest {
 
     /** Tertiary roles a wallpaper might hand out: pink, green and blue seeds, light and dark. */
     private val wallpapers =
-        listOf(
+        [
             false to lightColorScheme(tertiary = Color(0xFF8E4A63), tertiaryContainer = Color(0xFFFFD9E4)),
             false to lightColorScheme(tertiary = Color(0xFF3B6939), tertiaryContainer = Color(0xFFBCF0B4)),
             false to lightColorScheme(tertiary = Color(0xFF345CA8), tertiaryContainer = Color(0xFFD9E2FF)),
             true to darkColorScheme(tertiary = Color(0xFFFFB0CB), tertiaryContainer = Color(0xFF6F334B)),
             true to darkColorScheme(tertiary = Color(0xFFA1D39A), tertiaryContainer = Color(0xFF235024)),
-        )
+        ]
 
     @Test
     fun `the held panel and its Release stay amber under every wallpaper`() {

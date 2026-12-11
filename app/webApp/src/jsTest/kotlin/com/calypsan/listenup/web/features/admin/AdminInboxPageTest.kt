@@ -69,12 +69,12 @@ internal fun scanIssue(
 
 @Suppress("LongParameterList")
 internal fun readyInbox(
-    books: List<InboxBookItem> = listOf(inboxBook()),
-    selectedBookIds: Set<String> = emptySet(),
+    books: List<InboxBookItem> = [inboxBook()],
+    selectedBookIds: Set<String> = [],
     isReleasing: Boolean = false,
     lastReleasedCount: Int? = null,
     error: String? = null,
-    scanIssues: List<ScanIssue> = emptyList(),
+    scanIssues: List<ScanIssue> = [],
     bookIds: List<String>? = null,
     lastUnreleasedCount: Int = 0,
 ): AdminInboxUiState.Ready =
@@ -231,11 +231,11 @@ class AdminInboxPageTest :
                 page(
                     readyInbox(
                         books =
-                            listOf(
+                            [
                                 inboxBook(id = "b1", title = "Elantris", author = "Brandon Sanderson"),
                                 inboxBook(id = "b2", title = LONG_TITLE, author = "Brandon Sanderson"),
                                 inboxBook(id = "b3", title = "Elantris", author = ""),
-                            ),
+                            ],
                     ),
                 )
             awaitFrame()
@@ -250,7 +250,7 @@ class AdminInboxPageTest :
         // screen reader.
         test("a clamped title still carries its full text") {
             val long = LONG_TITLE
-            val host = page(readyInbox(books = listOf(inboxBook(title = long))))
+            val host = page(readyInbox(books = [inboxBook(title = long)]))
 
             host.querySelector(".inbox-book-title")!!.getAttribute("title") shouldBe long
             host.querySelector(".inbox-book-title")!!.textContent shouldBe long
@@ -295,7 +295,7 @@ class AdminInboxPageTest :
         }
 
         test("a held book shows what it is, who wrote it, and how long it runs") {
-            val host = page(readyInbox(books = listOf(inboxBook(title = "Elantris", author = "Brandon Sanderson"))))
+            val host = page(readyInbox(books = [inboxBook(title = "Elantris", author = "Brandon Sanderson")]))
 
             val row = bookRows(host).single()
             row.textContent.orEmpty() shouldContain "Elantris"
@@ -306,7 +306,7 @@ class AdminInboxPageTest :
         // A book whose author the scan could not work out is one of the reasons it is in here, so
         // the byline is absent rather than an empty line.
         test("a book with no author shows no byline") {
-            val host = page(readyInbox(books = listOf(inboxBook(author = null))))
+            val host = page(readyInbox(books = [inboxBook(author = null)]))
 
             host.querySelector(".inbox-book-by").shouldBeNull()
         }
@@ -318,7 +318,7 @@ class AdminInboxPageTest :
             var opened: String? = null
             val host =
                 page(
-                    readyInbox(books = listOf(inboxBook(id = "b1"), inboxBook(id = "b7"))),
+                    readyInbox(books = [inboxBook(id = "b1"), inboxBook(id = "b7")]),
                     onToggleBook = { toggled += it },
                     onOpenBook = { opened = it },
                 )
@@ -327,11 +327,11 @@ class AdminInboxPageTest :
             awaitFrame()
 
             opened shouldBe "b7"
-            toggled shouldBe emptyList()
+            toggled shouldBe []
         }
 
         test("a row is a plain button, not a checkbox wearing one") {
-            val host = page(readyInbox(books = listOf(inboxBook(id = "b7"))))
+            val host = page(readyInbox(books = [inboxBook(id = "b7")]))
 
             bookRows(host).single().getAttribute("role").shouldBeNull()
         }
@@ -341,7 +341,7 @@ class AdminInboxPageTest :
             var opened: String? = null
             val host =
                 page(
-                    readyInbox(books = listOf(inboxBook(id = "b7", title = "Elantris"))),
+                    readyInbox(books = [inboxBook(id = "b7", title = "Elantris")]),
                     onToggleBook = { toggled += it },
                     onOpenBook = { opened = it },
                 )
@@ -352,14 +352,14 @@ class AdminInboxPageTest :
             box.click()
             awaitFrame()
 
-            toggled shouldContainExactly listOf("b7")
+            toggled shouldContainExactly ["b7"]
             opened.shouldBeNull()
         }
 
         // WCAG 2.5.8: the drawn box is 17px, but the input over it is what takes the tap, and it
         // spans the row's full height so a thumb aimed at the box cannot land on nothing.
         test("a row's checkbox takes taps across a target at least 44px square") {
-            val host = page(readyInbox(books = listOf(inboxBook(id = "b7"))))
+            val host = page(readyInbox(books = [inboxBook(id = "b7")]))
             awaitFrame()
 
             val target = rowCheckboxes(host).single().getBoundingClientRect()
@@ -368,15 +368,15 @@ class AdminInboxPageTest :
         }
 
         test("a selected row says so, to the screen reader as well as the eye") {
-            val host = page(readyInbox(books = listOf(inboxBook(id = "b7")), selectedBookIds = setOf("b7")))
+            val host = page(readyInbox(books = [inboxBook(id = "b7")], selectedBookIds = setOf("b7")))
 
             rowCheckboxes(host).single().checked shouldBe true
             host.querySelector(".inbox-book-row")!!.className shouldContain "is-sel"
         }
 
         test("Select all offers itself until everything is selected, then offers the way back") {
-            val all = page(readyInbox(books = listOf(inboxBook(id = "b1")), selectedBookIds = setOf("b1")))
-            val none = page(readyInbox(books = listOf(inboxBook(id = "b1"))))
+            val all = page(readyInbox(books = [inboxBook(id = "b1")], selectedBookIds = setOf("b1")))
+            val none = page(readyInbox(books = [inboxBook(id = "b1")]))
 
             button(all, "Deselect all").shouldNotBeNull()
             button(none, "Select all").shouldNotBeNull()
@@ -389,13 +389,13 @@ class AdminInboxPageTest :
             var cleared = 0
             val none =
                 page(
-                    readyInbox(books = listOf(inboxBook(id = "b1"))),
+                    readyInbox(books = [inboxBook(id = "b1")]),
                     onSelectAll = { selectedAll++ },
                     onClearSelection = { cleared++ },
                 )
             val all =
                 page(
-                    readyInbox(books = listOf(inboxBook(id = "b1")), selectedBookIds = setOf("b1")),
+                    readyInbox(books = [inboxBook(id = "b1")], selectedBookIds = setOf("b1")),
                     onSelectAll = { selectedAll++ },
                     onClearSelection = { cleared++ },
                 )
@@ -463,14 +463,14 @@ class AdminInboxPageTest :
             host.querySelector("dialog.dlg .dlg-t")?.textContent shouldBe "Release to members?"
             host.querySelector("dialog.dlg .dlg-p")?.textContent shouldBe "Every member will be able to find and play it."
             host.querySelectorAll("dialog.dlg .dlg-actions button").asList().map { it.textContent } shouldBe
-                listOf("Cancel", "Release")
+                ["Cancel", "Release"]
         }
 
         test("several books are asked about in the plural") {
             val host =
                 page(
                     readyInbox(
-                        books = listOf(inboxBook(id = "b1"), inboxBook(id = "b2", title = "Words of Radiance")),
+                        books = [inboxBook(id = "b1"), inboxBook(id = "b2", title = "Words of Radiance")],
                         selectedBookIds = setOf("b1", "b2"),
                     ),
                 )
@@ -498,8 +498,8 @@ class AdminInboxPageTest :
             val host =
                 page(
                     readyInbox(
-                        books = emptyList(),
-                        scanIssues = listOf(scanIssue(rootRelPath = "Sanderson/Elantris")),
+                        books = [],
+                        scanIssues = [scanIssue(rootRelPath = "Sanderson/Elantris")],
                     ),
                 )
 
@@ -513,7 +513,7 @@ class AdminInboxPageTest :
             val host =
                 page(
                     readyInbox(
-                        books = emptyList(),
+                        books = [],
                         scanIssues =
                             ScanIssueReason.entries.mapIndexed { index, reason ->
                                 scanIssue(id = "i$index", reason = reason)
@@ -537,8 +537,8 @@ class AdminInboxPageTest :
         }
 
         test("the scan's own words appear only when it had any") {
-            val without = page(readyInbox(books = emptyList(), scanIssues = listOf(scanIssue())))
-            val with = page(readyInbox(books = emptyList(), scanIssues = listOf(scanIssue(detail = "ffprobe: EBML"))))
+            val without = page(readyInbox(books = [], scanIssues = [scanIssue()]))
+            val with = page(readyInbox(books = [], scanIssues = [scanIssue(detail = "ffprobe: EBML")]))
 
             without.querySelector(".inbox-issue-detail").shouldBeNull()
             with.querySelector(".inbox-issue-detail")?.textContent shouldBe "ffprobe: EBML"
@@ -548,34 +548,34 @@ class AdminInboxPageTest :
             val dismissed = mutableListOf<String>()
             val host =
                 page(
-                    readyInbox(books = emptyList(), scanIssues = listOf(scanIssue(id = "i9"))),
+                    readyInbox(books = [], scanIssues = [scanIssue(id = "i9")]),
                     onDismissIssue = { dismissed += it },
                 )
 
             button(host, "Dismiss").shouldNotBeNull().click()
             awaitFrame()
 
-            dismissed shouldContainExactly listOf("i9")
+            dismissed shouldContainExactly ["i9"]
         }
 
         // The two halves are independent: an issue is not a book awaiting a decision, it is a thing
         // that went wrong and produced no book at all.
         test("issues alone are still content — the inbox does not claim to be empty") {
-            val host = page(readyInbox(books = emptyList(), scanIssues = listOf(scanIssue())))
+            val host = page(readyInbox(books = [], scanIssues = [scanIssue()]))
 
             host.textContent.orEmpty() shouldContain "Needs attention"
             host.querySelector(".empty").shouldBeNull()
         }
 
         test("books alone are still content") {
-            val host = page(readyInbox(scanIssues = emptyList()))
+            val host = page(readyInbox(scanIssues = []))
 
             host.textContent.orEmpty() shouldContain "Waiting for review"
             host.querySelector(".empty").shouldBeNull()
         }
 
         test("only both halves empty says so") {
-            val host = page(readyInbox(books = emptyList(), scanIssues = emptyList()))
+            val host = page(readyInbox(books = [], scanIssues = []))
 
             host.querySelector(".empty")?.textContent.orEmpty() shouldContain "Inbox empty"
         }
@@ -656,23 +656,23 @@ class AdminInboxPageTest :
         // ⛔ Beside the row, not inside it. The row is a <button> and a <button> cannot contain
         // another control — invalid markup, and a screen reader loses the inner control.
         test("a book's actions live beside the selection target, never nested inside it") {
-            val host = page(readyInbox(books = listOf(inboxBook(id = "b7"))))
+            val host = page(readyInbox(books = [inboxBook(id = "b7")]))
 
             host.querySelectorAll(".inbox-book :is(button, input, a, [tabindex])").length shouldBe 0
             host.querySelectorAll(".inbox-book-row > .menu-anchor").length shouldBe 1
         }
 
         test("the menu offers editing and matching that book") {
-            val host = page(readyInbox(books = listOf(inboxBook(id = "b7"))))
+            val host = page(readyInbox(books = [inboxBook(id = "b7")]))
 
-            openRowMenu(host).map { it.textContent?.trim() } shouldBe listOf("Edit details", "Match details")
+            openRowMenu(host).map { it.textContent?.trim() } shouldBe ["Edit details", "Match details"]
         }
 
         test("editing reports that row's book, not the first on the page") {
             var edited: String? = null
             val host =
                 page(
-                    readyInbox(books = listOf(inboxBook(id = "b1"), inboxBook(id = "b7"))),
+                    readyInbox(books = [inboxBook(id = "b1"), inboxBook(id = "b7")]),
                     onOpenBookEdit = { edited = it },
                 )
 
@@ -685,7 +685,7 @@ class AdminInboxPageTest :
             var matched: String? = null
             val host =
                 page(
-                    readyInbox(books = listOf(inboxBook(id = "b1"), inboxBook(id = "b7"))),
+                    readyInbox(books = [inboxBook(id = "b1"), inboxBook(id = "b7")]),
                     onOpenMatch = { matched = it },
                 )
 
@@ -697,7 +697,7 @@ class AdminInboxPageTest :
         // A row of identical "More actions" buttons is unusable by anyone who cannot see which row
         // they sit on.
         test("each row's actions button names the book it belongs to") {
-            val host = page(readyInbox(books = listOf(inboxBook(id = "b7", title = "Elantris"))))
+            val host = page(readyInbox(books = [inboxBook(id = "b7", title = "Elantris")]))
 
             val trigger = host.querySelector(".inbox-book-row .menu-anchor button") as HTMLElement
             trigger.getAttribute("aria-label") shouldBe "Actions for Elantris"
@@ -705,11 +705,11 @@ class AdminInboxPageTest :
 
         test("opening the menu does not select the book") {
             val toggled = mutableListOf<String>()
-            val host = page(readyInbox(books = listOf(inboxBook(id = "b7"))), onToggleBook = { toggled += it })
+            val host = page(readyInbox(books = [inboxBook(id = "b7")]), onToggleBook = { toggled += it })
 
             openRowMenu(host)
 
-            toggled shouldBe emptyList()
+            toggled shouldBe []
         }
 
         test("the breadcrumb names the page under Admin and leads back to it") {

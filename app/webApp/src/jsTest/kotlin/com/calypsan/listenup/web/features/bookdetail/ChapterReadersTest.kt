@@ -102,7 +102,7 @@ class ChapterReadersTest :
         ): String? = button.getAttribute("aria-describedby")?.let { id -> root.querySelector("[id='$id']")?.textContent }
 
         test("a chapter's readers sit between its title and its length, hidden from screen readers") {
-            val root = mount(PlacedReaders(mapOf("c1" to listOf(face("Jonah")))))
+            val root = mount(PlacedReaders(mapOf("c1" to [face("Jonah")])))
 
             val button = row(root, 2)
             button.children
@@ -118,7 +118,7 @@ class ChapterReadersTest :
         test("the readers leave the row's height alone") {
             val bare = row(mount(PlacedReaders(emptyMap())), 2).getBoundingClientRect().height
             val withReaders =
-                row(mount(PlacedReaders(mapOf("c1" to listOf(face("Jonah"), face("Priya"))))), 2)
+                row(mount(PlacedReaders(mapOf("c1" to [face("Jonah"), face("Priya")]))), 2)
                     .getBoundingClientRect()
                     .height
 
@@ -126,7 +126,7 @@ class ChapterReadersTest :
         }
 
         test("on a desktop the readers follow the title in its cell") {
-            val root = mount(PlacedReaders(mapOf("c1" to listOf(face("Jonah")))), wide = true)
+            val root = mount(PlacedReaders(mapOf("c1" to [face("Jonah")])), wide = true)
 
             row(root, 2)
                 .children
@@ -136,7 +136,7 @@ class ChapterReadersTest :
         }
 
         test("three readers all show; a fourth turns the third into a +N disc, with every name on hover") {
-            val three = listOf(face("Priya"), face("Tom"), face("Sam"))
+            val three = [face("Priya"), face("Tom"), face("Sam")]
             val root =
                 mount(PlacedReaders(mapOf("c1" to three, "c3" to three + face("Lee") + face("Ann"))))
 
@@ -150,7 +150,7 @@ class ChapterReadersTest :
         }
 
         test("the row is described by one sentence: who is listening now, then who else is on the chapter") {
-            val readers = listOf(face("Maya Ross", isLive = true), face("Priya"), face("Tom"), face("Sam"), face("Lee"))
+            val readers = [face("Maya Ross", isLive = true), face("Priya"), face("Tom"), face("Sam"), face("Lee")]
             val root = mount(PlacedReaders(mapOf("c1" to readers)))
 
             val button = row(root, 2)
@@ -161,18 +161,18 @@ class ChapterReadersTest :
         }
 
         test("a row nobody else is on carries no avatars and no description") {
-            val root = mount(PlacedReaders(mapOf("c1" to listOf(face("Jonah")))))
+            val root = mount(PlacedReaders(mapOf("c1" to [face("Jonah")])))
 
             row(root, 1).querySelector(".bd-chr").shouldBeNull()
             row(root, 1).hasAttribute("aria-describedby") shouldBe false
         }
 
         test("a reader listening now has the still coral ring and a glow; the others have neither") {
-            val root = mount(PlacedReaders(mapOf("c1" to listOf(face("Maya", isLive = true), face("Tom")))))
+            val root = mount(PlacedReaders(mapOf("c1" to [face("Maya", isLive = true), face("Tom")])))
 
             val faces = row(root, 2).querySelectorAll(".bd-chr-f").asList().filterIsInstance<HTMLElement>()
-            faces.map { it.classList.contains("is-live") } shouldBe listOf(true, false)
-            faces.map { it.querySelector(".bd-chr-glow") != null } shouldBe listOf(true, false)
+            faces.map { it.classList.contains("is-live") } shouldBe [true, false]
+            faces.map { it.querySelector(".bd-chr-glow") != null } shouldBe [true, false]
             val liveRing = window.getComputedStyle(faces[0].querySelector(".uav") as HTMLElement)
             liveRing.outlineStyle shouldBe "solid"
             liveRing.outlineOffset shouldBe "2px"
@@ -180,7 +180,7 @@ class ChapterReadersTest :
         }
 
         test("every glow breathes on one clock, however late it appears") {
-            val live = PlacedReaders(mapOf("c1" to listOf(face("Maya", isLive = true))))
+            val live = PlacedReaders(mapOf("c1" to [face("Maya", isLive = true)]))
             val first = mount(live)
             delay(CLOCK_OFFSET_MS)
             val second = mount(live)
@@ -223,7 +223,7 @@ class ChapterReadersTest :
             val root =
                 mount(
                     PlacedReaders(
-                        mapOf("c1" to listOf(face("Jonah")), "c7" to listOf(face("Maya", isLive = true), face("Tom"))),
+                        mapOf("c1" to [face("Jonah")], "c7" to [face("Maya", isLive = true), face("Tom")]),
                     ),
                 )
 
@@ -242,7 +242,7 @@ class ChapterReadersTest :
         }
 
         test("Show all carries nothing when everyone's row is already shown") {
-            val root = mount(PlacedReaders(mapOf("c1" to listOf(face("Jonah")))))
+            val root = mount(PlacedReaders(mapOf("c1" to [face("Jonah")])))
 
             val all = root.querySelector(".bd-ch-all") as HTMLButtonElement
             all.querySelector(".bd-chr").shouldBeNull()
@@ -252,7 +252,7 @@ class ChapterReadersTest :
         context("a marked book") {
             // Credits, then Part I (its own "Part I" chapter, then 1 to 6), then Part II ("Part II", then 7 to 9).
             val book =
-                listOf("Credits", "Part I", "1", "2", "3", "4", "5", "6", "Part II", "7", "8", "9").mapIndexed {
+                ["Credits", "Part I", "1", "2", "3", "4", "5", "6", "Part II", "7", "8", "9"].mapIndexed {
                     i,
                     title,
                     ->
@@ -285,7 +285,7 @@ class ChapterReadersTest :
                 }
 
             test("a reader on a part's opening chapter sits on that row, never on the divider above it") {
-                val root = mountMarked(PlacedReaders(byChapter = mapOf("c1" to listOf(face("Priya")))))
+                val root = mountMarked(PlacedReaders(byChapter = mapOf("c1" to [face("Priya")])))
 
                 val row = root.querySelector("button[aria-label='Play from chapter 2: Part I']") as HTMLButtonElement
                 row.querySelector(".bd-chr").shouldNotBeNull()
@@ -295,7 +295,7 @@ class ChapterReadersTest :
             }
 
             test("a reader in a part the collapsed list leaves out is carried by Show all") {
-                val root = mountMarked(PlacedReaders(byChapter = mapOf("c10" to listOf(face("Tom")))))
+                val root = mountMarked(PlacedReaders(byChapter = mapOf("c10" to [face("Tom")])))
 
                 val all = root.querySelector(".bd-ch-all") as HTMLButtonElement
                 all.querySelector(".bd-chr").shouldNotBeNull()
@@ -330,10 +330,10 @@ class ChapterReadersTest :
                             state =
                                 BookReadersUiState.Data(
                                     BookReaders(
-                                        listOf(
+                                        [
                                             reader(userId = "u1", displayName = "Maya", progressPct = 20),
                                             reader(userId = "u2", displayName = "Tom", progressPct = 19),
-                                        ),
+                                        ],
                                     ),
                                     liveUserIds = setOf("u1"),
                                 ),
@@ -346,8 +346,8 @@ class ChapterReadersTest :
                 }
 
             val rows = root.querySelectorAll(".rdr-row").asList().filterIsInstance<HTMLElement>()
-            rows.map { it.querySelector(".rdr-s")?.textContent } shouldBe listOf("Listening now · 20%", "Listening · 19%")
-            rows.map { it.classList.contains("is-live") } shouldBe listOf(true, false)
+            rows.map { it.querySelector(".rdr-s")?.textContent } shouldBe ["Listening now · 20%", "Listening · 19%"]
+            rows.map { it.classList.contains("is-live") } shouldBe [true, false]
             val ring = window.getComputedStyle(rows[0].querySelector(".uav") as HTMLElement)
             ring.outlineStyle shouldBe "solid"
             ring.outlineColor shouldBe "rgb(215, 56, 18)"

@@ -152,7 +152,7 @@ private fun SettingRowLayout(
     text: @Composable () -> Unit,
 ) {
     Layout(
-        contents = listOf(leading ?: {}, text, trailing ?: {}),
+        contents = [leading ?: {}, text, trailing ?: {}],
         modifier = modifier,
     ) { [leadingMeasurables, textMeasurables, trailingMeasurables], constraints ->
         val gap = ROW_GAP.roundToPx()

@@ -25,7 +25,7 @@ class ActivityRowMenuTest :
             more.click()
             awaitFrame()
             host.querySelectorAll("[role=menuitem]").asList().map { it.textContent } shouldBe
-                listOf("Open The Institute", "Ada's profile", "Add The Institute to a shelf")
+                ["Open The Institute", "Ada's profile", "Add The Institute to a shelf"]
         }
 
         test("your own row's ⋯ says it is yours") {
@@ -74,7 +74,7 @@ class ActivityRowMenuTest :
             (host.querySelector("[aria-haspopup=menu]") as HTMLElement).click()
             awaitFrame()
             host.querySelectorAll("[role=menuitem]").asList().map { it.textContent } shouldBe
-                listOf("Open The Institute", "Ada's profile")
+                ["Open The Institute", "Ada's profile"]
             shelved shouldBe null
         }
 
@@ -83,6 +83,6 @@ class ActivityRowMenuTest :
             (host.querySelector("[aria-haspopup=menu]") as HTMLElement).click()
             awaitFrame()
             host.querySelectorAll("[role=menuitem]").asList().map { it.textContent } shouldBe
-                listOf("Open The Institute", "Ada's profile")
+                ["Open The Institute", "Ada's profile"]
         }
     })

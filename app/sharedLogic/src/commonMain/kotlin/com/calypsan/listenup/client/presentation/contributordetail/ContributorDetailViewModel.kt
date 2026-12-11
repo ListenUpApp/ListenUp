@@ -135,7 +135,7 @@ class ContributorDetailViewModel(
         contributorId: String,
         rolesWithCount: List<RoleWithBookCount>,
     ): Flow<List<RoleBooks>> {
-        if (rolesWithCount.isEmpty()) return flowOf(emptyList())
+        if (rolesWithCount.isEmpty()) return flowOf([])
         val perRole =
             rolesWithCount.map { roleWithCount ->
                 contributorRepository
@@ -149,7 +149,7 @@ class ContributorDetailViewModel(
     private fun observeSeries(roleBooks: List<RoleBooks>): Flow<List<SeriesWithBooks>> {
         val distinctBooks = roleBooks.flatMap { it.booksWithRole }.map { it.book }.distinctBy { it.id }
         val seriesIds = distinctBooks.flatMap { it.series }.map { it.seriesId }.distinct()
-        if (seriesIds.isEmpty()) return flowOf(emptyList())
+        if (seriesIds.isEmpty()) return flowOf([])
         val flows = seriesIds.map { seriesRepository.observeSeriesWithBooks(it) }
         return combine(flows) { emitted ->
             emitted

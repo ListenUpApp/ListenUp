@@ -166,7 +166,7 @@ class AuthServiceDeviceTest :
                 svc.sessions.isLive(phone.sessionId) shouldBe false
                 svc.sessions.isLive(laptop.sessionId) shouldBe false
                 // seedUser's own registration session is another device too — only this one is left.
-                authedHere.listSessions().shouldSucceed().map { it.id } shouldBe listOf(here.sessionId)
+                authedHere.listSessions().shouldSucceed().map { it.id } shouldBe [here.sessionId]
             }
         }
 

@@ -48,8 +48,8 @@ class AdminBackupWideLayoutTest {
         composeRule.setContent {
             MaterialTheme {
                 AdminBackupReadyContent(
-                    state = AdminBackupUiState.Ready(backups = listOf(BACKUP)),
-                    absImports = listOf(IMPORT),
+                    state = AdminBackupUiState.Ready(backups = [BACKUP]),
+                    absImports = [IMPORT],
                     isLoadingImports = false,
                     onRestoreClick = {},
                     onRestoreFromFileClick = {},

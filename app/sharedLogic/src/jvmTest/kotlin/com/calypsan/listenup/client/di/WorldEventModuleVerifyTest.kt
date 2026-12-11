@@ -27,7 +27,7 @@ class WorldEventModuleVerifyTest :
         test("worldEventModule wires up against its declared external dependencies") {
             worldEventModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         WorldEventDao::class,
                         EntityDao::class,
                         OfflineEditor::class,
@@ -35,7 +35,7 @@ class WorldEventModuleVerifyTest :
                         ServerConfig::class,
                         RpcAuthRecovery::class,
                         AuthSession::class,
-                    ) + RPC_CHANNEL_INLINE_ARGUMENTS,
+                    ] + RPC_CHANNEL_INLINE_ARGUMENTS,
             )
         }
     })

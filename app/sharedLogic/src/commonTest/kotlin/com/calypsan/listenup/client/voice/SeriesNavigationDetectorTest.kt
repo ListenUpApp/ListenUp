@@ -32,12 +32,12 @@ class SeriesNavigationDetectorTest :
 
         test("word numbers return BySequence") {
             val testCases =
-                listOf(
+                [
                     "second book" to "2",
                     "third book" to "3",
                     "fourth book" to "4",
                     "fifth book" to "5",
-                )
+                ]
             testCases.forEach { [input, expected] ->
                 val result =
                     withClue("Expected BySequence for '$input'") {

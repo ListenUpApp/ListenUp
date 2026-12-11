@@ -29,7 +29,7 @@ class ImageFrameMigrationTest :
                 v25.execSQL("INSERT INTO sync_cursor (domainName, revision) VALUES ('contributors', 700)")
                 v25.close()
 
-                val v26 = helper.runMigrationsAndValidate(version = 26, migrations = listOf(MIGRATION_25_26))
+                val v26 = helper.runMigrationsAndValidate(version = 26, migrations = [MIGRATION_25_26])
 
                 v26.withStatement("SELECT imagePath, imageFrame FROM contributors") { statement ->
                     statement.step() shouldBe true

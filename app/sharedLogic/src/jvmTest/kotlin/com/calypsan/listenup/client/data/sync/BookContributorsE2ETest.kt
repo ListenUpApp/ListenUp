@@ -60,7 +60,7 @@ class BookContributorsE2ETest :
                 bookEditRepository
                     .setBookContributors(
                         BookId("contrib-b1"),
-                        listOf(BookContributorInput(id = null, name = NEW_AUTHOR_NAME, role = "author", position = 0)),
+                        [BookContributorInput(id = null, name = NEW_AUTHOR_NAME, role = "author", position = 0)],
                     ).shouldBeInstanceOf<AppResult.Success<Unit>>()
 
                 // Drain the op for real: client → kotlinx.rpc → server → resolveOrCreate + book upsert.
@@ -123,10 +123,10 @@ private fun bookFixture(
         rootRelPath = "books/$id",
         inode = null,
         scannedAt = 1L,
-        contributors = emptyList(),
-        series = emptyList(),
-        audioFiles = emptyList(),
-        chapters = emptyList(),
+        contributors = [],
+        series = [],
+        audioFiles = [],
+        chapters = [],
         revision = 0L,
         updatedAt = 0L,
         createdAt = 0L,

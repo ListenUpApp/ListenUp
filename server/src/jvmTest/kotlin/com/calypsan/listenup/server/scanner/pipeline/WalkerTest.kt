@@ -33,7 +33,7 @@ class WalkerTest :
                 runTest {
                     val entries = walker.walk(IoPath(fixture.root.toString())).toList()
                     entries.map { it.relPath } shouldContainExactlyInAnyOrder
-                        listOf("track-01.mp3", "track-02.mp3", "cover.jpg")
+                        ["track-01.mp3", "track-02.mp3", "cover.jpg"]
                 }
             }
         }
@@ -49,11 +49,11 @@ class WalkerTest :
                     val entries = walker.walk(IoPath(fixture.root.toString())).toList()
                     val paths = entries.map { it.relPath }
                     paths shouldContainAll
-                        listOf(
+                        [
                             "Author/Series/Title/01 - Track.mp3",
                             "Author/Series/Title/02 - Track.mp3",
                             "Author/Series/Title/cover.jpg",
-                        )
+                        ]
                     withClue("relPath must use POSIX separators on every OS") {
                         paths.forEach { it shouldBe it.replace('\\', '/') }
                     }
@@ -143,7 +143,7 @@ class WalkerTest :
                 }.getOrElse { return@use }
                 runTest {
                     val paths = walker.walk(IoPath(fixture.root.toString())).toList().map { it.relPath }
-                    paths shouldContainExactlyInAnyOrder listOf("real-track.mp3", "alias.mp3")
+                    paths shouldContainExactlyInAnyOrder ["real-track.mp3", "alias.mp3"]
                 }
             }
         }
@@ -215,8 +215,8 @@ class WalkerTest :
                                 .walk(IoPath(fixture.root.toString()), onUnreadable = { unreadable += it })
                                 .toList()
                                 .map { it.relPath }
-                        paths shouldContainExactlyInAnyOrder listOf("loose.mp3")
-                        unreadable shouldContainExactlyInAnyOrder listOf(IoPath(locked.toString()))
+                        paths shouldContainExactlyInAnyOrder ["loose.mp3"]
+                        unreadable shouldContainExactlyInAnyOrder [IoPath(locked.toString())]
                     }
                 } finally {
                     Files.setPosixFilePermissions(locked, original)
@@ -228,7 +228,7 @@ class WalkerTest :
             runTest {
                 val notADir: Path = Files.createTempFile("listenup-not-a-dir-", ".txt")
                 try {
-                    walker.walk(IoPath(notADir.toString())).toList() shouldBe emptyList()
+                    walker.walk(IoPath(notADir.toString())).toList() shouldBe []
                 } finally {
                     Files.deleteIfExists(notADir)
                 }

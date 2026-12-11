@@ -12,7 +12,7 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 class PlayerErrorCopyTest :
     FunSpec({
         val playerErrors: List<AppError> =
-            listOf(
+            [
                 PlaybackError.ConnectionLost(),
                 PlaybackError.Stalled(),
                 PlaybackError.CouldNotStart(),
@@ -25,7 +25,7 @@ class PlayerErrorCopyTest :
                 PlaybackError.BlockedInBackground(),
                 PlaybackError.AutoplayBlocked(),
                 TranscodeError.TranscoderUnavailable(),
-            )
+            ]
 
         playerErrors.forEach { error ->
             test("${error.code} has a player title and cause") {

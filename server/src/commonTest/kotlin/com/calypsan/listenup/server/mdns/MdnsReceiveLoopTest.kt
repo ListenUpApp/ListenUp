@@ -21,7 +21,7 @@ class MdnsReceiveLoopTest :
     FunSpec({
 
         test("an empty datagram does not end the loop — the next real browse is still answered") {
-            val socket = ScriptedMdnsSocket(listOf(ByteArray(0), listenupBrowseQuery(), null))
+            val socket = ScriptedMdnsSocket([ByteArray(0), listenupBrowseQuery(), null])
             val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
             val responder = responder(scope)
 
@@ -37,7 +37,7 @@ class MdnsReceiveLoopTest :
         }
 
         test("a closed socket ends the loop without answering anything") {
-            val socket = ScriptedMdnsSocket(listOf(null))
+            val socket = ScriptedMdnsSocket([null])
             val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
             val responder = responder(scope)
 

@@ -60,7 +60,7 @@ data class BookReaderEntry(
     /** ListenUp finishes, finished_at epoch ms, newest-first; empty when the user is only currently reading. */
     val finishes: List<Long>,
     /** Hardcover reads, finished_at epoch ms, newest-first; empty when the user has none. */
-    val hardcoverFinishes: List<Long> = emptyList(),
+    val hardcoverFinishes: List<Long> = [],
     /**
      * The [finishes] that were also logged on Hardcover, newest-first — a subset of [finishes]. Each
      * was paired 1:1 with a Hardcover read within three calendar days of it in the reader's home
@@ -68,7 +68,7 @@ data class BookReaderEntry(
      * "Also on Hardcover" rather than two. Empty from a server that predates the pairing.
      */
     @SerialName("finishesAlsoOnHardcover")
-    val finishesAlsoOnHardcover: List<Long> = emptyList(),
+    val finishesAlsoOnHardcover: List<Long> = [],
     /**
      * Where the in-progress position is, book-relative ms: the same position [currentProgressPct] is
      * derived from, exact enough to name the chapter a reader is on. Null when not in progress, and

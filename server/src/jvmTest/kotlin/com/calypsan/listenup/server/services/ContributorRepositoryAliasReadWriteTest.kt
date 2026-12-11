@@ -21,14 +21,14 @@ class ContributorRepositoryAliasReadWriteTest :
                         contributorPayloadFixture(
                             id = "contributor-roundtrip",
                             name = "Stephen King",
-                            aliases = listOf("Richard Bachman", "John Swithen"),
+                            aliases = ["Richard Bachman", "John Swithen"],
                         ),
                     )
 
                     val readBack = repo.findById("contributor-roundtrip")
 
                     readBack.shouldNotBeNull()
-                    readBack.aliases shouldContainExactlyInAnyOrder listOf("Richard Bachman", "John Swithen")
+                    readBack.aliases shouldContainExactlyInAnyOrder ["Richard Bachman", "John Swithen"]
                 }
             }
         }
@@ -42,7 +42,7 @@ class ContributorRepositoryAliasReadWriteTest :
                         contributorPayloadFixture(
                             id = "contributor-clear",
                             name = "Test Author",
-                            aliases = listOf("alias-a", "alias-b"),
+                            aliases = ["alias-a", "alias-b"],
                         ),
                     )
                     // Overwrite with empty aliases
@@ -50,7 +50,7 @@ class ContributorRepositoryAliasReadWriteTest :
                         contributorPayloadFixture(
                             id = "contributor-clear",
                             name = "Test Author",
-                            aliases = emptyList(),
+                            aliases = [],
                         ),
                     )
 
@@ -66,7 +66,7 @@ private fun contributorPayloadFixture(
     id: String,
     name: String,
     sortName: String? = null,
-    aliases: List<String> = emptyList(),
+    aliases: List<String> = [],
 ): ContributorSyncPayload =
     ContributorSyncPayload(
         id = id,

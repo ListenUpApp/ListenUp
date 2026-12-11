@@ -91,7 +91,7 @@ class BookPresentationModuleVerifyTest :
         test("bookPresentationModule wires up against its declared external dependencies") {
             bookPresentationModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         PermissionsRepository::class,
                         BookRepository::class,
                         PlayerEngine::class,
@@ -131,7 +131,7 @@ class BookPresentationModuleVerifyTest :
                         // Who is listening now, and for whom: Book Detail's readers ring a live listener.
                         ActiveSessionRepository::class,
                         AuthSession::class,
-                    ),
+                    ],
             )
         }
     })

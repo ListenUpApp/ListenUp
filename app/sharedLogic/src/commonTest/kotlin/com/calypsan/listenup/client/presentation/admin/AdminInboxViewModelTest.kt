@@ -78,7 +78,7 @@ class AdminInboxViewModelTest :
                         updatedAt = Timestamp(0L),
                     ),
                 contributors =
-                    listOf(
+                    [
                         ContributorEntity(
                             id = ContributorId(authorId),
                             name = author,
@@ -87,13 +87,13 @@ class AdminInboxViewModelTest :
                             createdAt = Timestamp(0L),
                             updatedAt = Timestamp(0L),
                         ),
-                    ),
+                    ],
                 contributorRoles =
-                    listOf(
+                    [
                         BookContributorCrossRef(bookId = BookId(id), contributorId = ContributorId(authorId), role = "author"),
-                    ),
-                series = emptyList(),
-                seriesSequences = emptyList(),
+                    ],
+                series = [],
+                seriesSequences = [],
             )
         }
 
@@ -107,12 +107,12 @@ class AdminInboxViewModelTest :
             val errorBus = ErrorBus()
 
             init {
-                every { bookDao.observeByIdsWithContributors(any()) } returns flowOf(emptyList())
+                every { bookDao.observeByIdsWithContributors(any()) } returns flowOf([])
                 every { imageStorage.exists(any()) } returns false
                 every { imageStorage.getCoverPath(any()) } returns ""
                 every { libraryRepo.observeAll() } returns
                     MutableStateFlow(
-                        listOf(
+                        [
                             Library(
                                 id = "lib1",
                                 name = "Main",
@@ -122,7 +122,7 @@ class AdminInboxViewModelTest :
                                 createdAt = 0L,
                                 revision = 0L,
                             ),
-                        ),
+                        ],
                     )
                 every { eventStream.adminEvents } returns adminEvents
             }
@@ -143,7 +143,7 @@ class AdminInboxViewModelTest :
 
                 vm.state.value
                     .shouldBeInstanceOf<AdminInboxUiState.Ready>()
-                    .bookIds shouldBe listOf("b2", "b1")
+                    .bookIds shouldBe ["b2", "b1"]
             }
         }
 
@@ -153,10 +153,10 @@ class AdminInboxViewModelTest :
                 f.inbox.hold("b1", "b2")
                 every { f.bookDao.observeByIdsWithContributors(any()) } returns
                     flowOf(
-                        listOf(
+                        [
                             bookWith(id = "b1", title = "The Way of Kings", author = "Brandon Sanderson"),
                             bookWith(id = "b2", title = "Mistborn", author = "Brandon Sanderson"),
-                        ),
+                        ],
                     )
                 val vm = observed(f.build())
                 advanceUntilIdle()
@@ -175,10 +175,10 @@ class AdminInboxViewModelTest :
                 f.inbox.hold("b2", "b1")
                 every { f.bookDao.observeByIdsWithContributors(any()) } returns
                     flowOf(
-                        listOf(
+                        [
                             bookWith(id = "b1", title = "The Way of Kings", author = "Brandon Sanderson"),
                             bookWith(id = "b2", title = "Mistborn", author = "Brandon Sanderson"),
-                        ),
+                        ],
                     )
                 val vm = observed(f.build())
                 advanceUntilIdle()
@@ -186,7 +186,7 @@ class AdminInboxViewModelTest :
                 vm.state.value
                     .shouldBeInstanceOf<AdminInboxUiState.Ready>()
                     .books
-                    .map { it.id } shouldBe listOf("b2", "b1")
+                    .map { it.id } shouldBe ["b2", "b1"]
             }
         }
 
@@ -196,10 +196,10 @@ class AdminInboxViewModelTest :
                 f.inbox.hold("b1")
                 every { f.bookDao.observeByIdsWithContributors(any()) } returns
                     flowOf(
-                        listOf(
+                        [
                             bookWith(id = "b1", title = "The Way of Kings", author = "Brandon Sanderson"),
                             bookWith(id = "b9", title = "Released Elsewhere", author = "Someone Else"),
-                        ),
+                        ],
                     )
                 val vm = observed(f.build())
                 advanceUntilIdle()
@@ -207,7 +207,7 @@ class AdminInboxViewModelTest :
                 vm.state.value
                     .shouldBeInstanceOf<AdminInboxUiState.Ready>()
                     .books
-                    .map { it.id } shouldBe listOf("b1")
+                    .map { it.id } shouldBe ["b1"]
             }
         }
 
@@ -216,13 +216,13 @@ class AdminInboxViewModelTest :
                 val f = Fixture()
                 f.inbox.hold("b1", "b2")
                 every { f.bookDao.observeByIdsWithContributors(any()) } returns
-                    flowOf(listOf(bookWith(id = "b1", title = "The Way of Kings", author = "Brandon Sanderson")))
+                    flowOf([bookWith(id = "b1", title = "The Way of Kings", author = "Brandon Sanderson")])
                 val vm = observed(f.build())
                 advanceUntilIdle()
 
                 val ready = vm.state.value.shouldBeInstanceOf<AdminInboxUiState.Ready>()
-                ready.bookIds shouldBe listOf("b1", "b2")
-                ready.books.map { it.id } shouldBe listOf("b1")
+                ready.bookIds shouldBe ["b1", "b2"]
+                ready.books.map { it.id } shouldBe ["b1"]
             }
         }
 
@@ -239,7 +239,7 @@ class AdminInboxViewModelTest :
                 advanceUntilIdle()
 
                 val ready = vm.state.value.shouldBeInstanceOf<AdminInboxUiState.Ready>()
-                ready.bookIds shouldBe listOf("b1", "b3")
+                ready.bookIds shouldBe ["b1", "b3"]
                 withClue("a book that is no longer held cannot stay selected for release") {
                     ready.selectedBookIds shouldBe emptySet()
                 }
@@ -258,9 +258,9 @@ class AdminInboxViewModelTest :
                 vm.releaseSelected()
                 advanceUntilIdle()
 
-                f.inbox.releases.single() shouldBe ("lib1" to mapOf("b1" to emptyList<String>(), "b2" to emptyList()))
+                f.inbox.releases.single() shouldBe ("lib1" to mapOf("b1" to emptyList<String>(), "b2" to []))
                 val ready = vm.state.value.shouldBeInstanceOf<AdminInboxUiState.Ready>()
-                ready.bookIds shouldBe listOf("b3")
+                ready.bookIds shouldBe ["b3"]
                 ready.selectedBookIds shouldBe emptySet()
                 ready.lastReleasedCount shouldBe 2
                 ready.isReleasing shouldBe false
@@ -309,7 +309,7 @@ class AdminInboxViewModelTest :
                     withClue("every platform already shows the bus; a second, screen-level copy says it twice") {
                         ready.error shouldBe null
                     }
-                    ready.bookIds shouldBe listOf("b1")
+                    ready.bookIds shouldBe ["b1"]
                     ready.isReleasing shouldBe false
                     errors.cancel()
                 }
@@ -320,7 +320,7 @@ class AdminInboxViewModelTest :
             runTest(dispatcher) {
                 val f = Fixture()
                 f.inbox.hold("b1", "b2", "b3", "b4")
-                val incomplete = CollectionError.ReleaseIncomplete(failedBookIds = listOf("b2"))
+                val incomplete = CollectionError.ReleaseIncomplete(failedBookIds = ["b2"])
                 f.inbox.releaseResult = AppResult.Failure(incomplete)
                 val vm = observed(f.build())
                 advanceUntilIdle()
@@ -336,7 +336,7 @@ class AdminInboxViewModelTest :
 
                     val ready = vm.state.value.shouldBeInstanceOf<AdminInboxUiState.Ready>()
                     // b1 and b3 left; b2 is still held, and still selected so Release retries it.
-                    ready.bookIds shouldBe listOf("b2", "b4")
+                    ready.bookIds shouldBe ["b2", "b4"]
                     ready.selectedBookIds shouldBe setOf("b2")
                     ready.lastReleasedCount shouldBe 2
                     ready.lastUnreleasedCount shouldBe 1
@@ -360,7 +360,7 @@ class AdminInboxViewModelTest :
             runTest(dispatcher) {
                 val f = Fixture()
                 f.inbox.hold("b1", "b2")
-                val incomplete = CollectionError.ReleaseIncomplete(failedBookIds = listOf("b1", "b2"))
+                val incomplete = CollectionError.ReleaseIncomplete(failedBookIds = ["b1", "b2"])
                 f.inbox.releaseResult = AppResult.Failure(incomplete)
                 val vm = observed(f.build())
                 advanceUntilIdle()
@@ -376,7 +376,7 @@ class AdminInboxViewModelTest :
                     errors.awaitItem() shouldBe incomplete
                     errors.expectNoEvents()
                     val ready = vm.state.value.shouldBeInstanceOf<AdminInboxUiState.Ready>()
-                    ready.bookIds shouldBe listOf("b1", "b2")
+                    ready.bookIds shouldBe ["b1", "b2"]
                     ready.selectedBookIds shouldBe setOf("b1", "b2")
                     ready.lastReleasedCount shouldBe null
                     ready.lastUnreleasedCount shouldBe 0
@@ -432,7 +432,7 @@ class AdminInboxViewModelTest :
         test("a release with no library to release into says so, and sends nothing") {
             runTest(dispatcher) {
                 val f = Fixture()
-                every { f.libraryRepo.observeAll() } returns flowOf(emptyList())
+                every { f.libraryRepo.observeAll() } returns flowOf([])
                 f.inbox.hold("b1")
                 val vm = observed(f.build())
                 advanceUntilIdle()
@@ -444,7 +444,7 @@ class AdminInboxViewModelTest :
                 val ready = vm.state.value.shouldBeInstanceOf<AdminInboxUiState.Ready>()
                 ready.error shouldBe "No library available"
                 ready.isReleasing shouldBe false
-                f.inbox.releases shouldBe emptyList()
+                f.inbox.releases shouldBe []
             }
         }
 
@@ -464,7 +464,7 @@ class AdminInboxViewModelTest :
                 advanceUntilIdle()
 
                 val ready = vm.state.value.shouldBeInstanceOf<AdminInboxUiState.Ready>()
-                ready.bookIds shouldBe listOf("b2", "b1")
+                ready.bookIds shouldBe ["b2", "b1"]
                 withClue("a selection made for a hold that has ended must not carry over to the new one") {
                     ready.selectedBookIds shouldBe emptySet()
                 }
@@ -487,7 +487,7 @@ class AdminInboxViewModelTest :
                 val f = Fixture()
                 f.inbox.heldSource = MutableSharedFlow()
                 f.inbox.scanIssues =
-                    AppResult.Success(listOf(ScanIssue("i1", "Author/A", ScanIssueReason.FILE_UNREADABLE, null, 1L, 1L)))
+                    AppResult.Success([ScanIssue("i1", "Author/A", ScanIssueReason.FILE_UNREADABLE, null, 1L, 1L)])
                 val vm = observed(f.build())
                 advanceUntilIdle()
 
@@ -503,7 +503,7 @@ class AdminInboxViewModelTest :
                 f.inbox.heldSource = flow { throw IllegalStateException("disk I/O error") }
                 // Issues that load fine must not paper over the failed held read with a half-populated Ready.
                 f.inbox.scanIssues =
-                    AppResult.Success(listOf(ScanIssue("i1", "Author/A", ScanIssueReason.FILE_UNREADABLE, null, 1L, 1L)))
+                    AppResult.Success([ScanIssue("i1", "Author/A", ScanIssueReason.FILE_UNREADABLE, null, 1L, 1L)])
                 val vm = observed(f.build())
                 advanceUntilIdle()
 
@@ -516,7 +516,7 @@ class AdminInboxViewModelTest :
 
                 vm.state.value
                     .shouldBeInstanceOf<AdminInboxUiState.Ready>()
-                    .bookIds shouldBe listOf("b1")
+                    .bookIds shouldBe ["b1"]
             }
         }
 
@@ -534,7 +534,7 @@ class AdminInboxViewModelTest :
                 withClue("held books come from Room; the event must not invent one") {
                     vm.state.value
                         .shouldBeInstanceOf<AdminInboxUiState.Ready>()
-                        .bookIds shouldBe emptyList()
+                        .bookIds shouldBe []
                 }
             }
         }
@@ -544,7 +544,7 @@ class AdminInboxViewModelTest :
                 val f = Fixture()
                 f.inbox.scanIssues =
                     AppResult.Success(
-                        listOf(
+                        [
                             ScanIssue(
                                 id = "i1",
                                 rootRelPath = "Author/No Audio Here",
@@ -553,7 +553,7 @@ class AdminInboxViewModelTest :
                                 firstSeenAt = 1L,
                                 lastSeenAt = 2L,
                             ),
-                        ),
+                        ],
                     )
                 val vm = observed(f.build())
                 advanceUntilIdle()
@@ -576,8 +576,8 @@ class AdminInboxViewModelTest :
 
                 withClue("the held-books half is independently useful — show what we do have") {
                     val ready = vm.state.value.shouldBeInstanceOf<AdminInboxUiState.Ready>()
-                    ready.bookIds shouldBe listOf("b1")
-                    ready.scanIssues shouldBe emptyList()
+                    ready.bookIds shouldBe ["b1"]
+                    ready.scanIssues shouldBe []
                 }
             }
         }
@@ -587,10 +587,10 @@ class AdminInboxViewModelTest :
                 val f = Fixture()
                 f.inbox.scanIssues =
                     AppResult.Success(
-                        listOf(
+                        [
                             ScanIssue("i1", "Author/A", ScanIssueReason.FILE_UNREADABLE, null, 1L, 1L),
                             ScanIssue("i2", "Author/B", ScanIssueReason.FILE_UNREADABLE, null, 1L, 1L),
-                        ),
+                        ],
                     )
                 val vm = observed(f.build())
                 advanceUntilIdle()
@@ -601,7 +601,7 @@ class AdminInboxViewModelTest :
                 vm.state.value
                     .shouldBeInstanceOf<AdminInboxUiState.Ready>()
                     .scanIssues
-                    .map { it.id } shouldBe listOf("i2")
+                    .map { it.id } shouldBe ["i2"]
             }
         }
     })

@@ -96,7 +96,7 @@ class RestoreOrchestrator(
                                 ?.let { aside -> aside to paths.imageDir(name) }
                         }
                     } else {
-                        emptyList()
+                        []
                     }
 
                 // 5. Swap — NonCancellable so a cancellation mid-swap cannot leave the

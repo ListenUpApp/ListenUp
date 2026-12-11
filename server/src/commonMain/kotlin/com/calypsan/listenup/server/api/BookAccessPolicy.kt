@@ -132,7 +132,7 @@ class BookAccessPolicy(
         role: UserRole,
     ): SqlFragment? {
         if (role.isAdmin()) return null
-        return SqlFragment(sql = accessibleBookIdsSubquery, args = listOf(userId, userId))
+        return SqlFragment(sql = accessibleBookIdsSubquery, args = [userId, userId])
     }
 
     /**
@@ -200,7 +200,7 @@ class BookAccessPolicy(
                  WHERE m.book_id IN ($accessibleBookIdsSubquery)
                )
             """.trimIndent()
-        return SqlFragment(sql = sql, args = listOf(userId, userId, userId, userId))
+        return SqlFragment(sql = sql, args = [userId, userId, userId, userId])
     }
 
     /**
@@ -216,7 +216,7 @@ class BookAccessPolicy(
             if (role.isAdmin()) {
                 existsRow(
                     sql = "SELECT 1 FROM book_series WHERE id = ? AND deleted_at IS NULL LIMIT 1",
-                    args = listOf(seriesId),
+                    args = [seriesId],
                 )
             } else {
                 existsRow(
@@ -224,7 +224,7 @@ class BookAccessPolicy(
                         "SELECT 1 FROM book_series_memberships m " +
                             "JOIN book_series s ON s.id = m.series_id AND s.deleted_at IS NULL " +
                             "WHERE m.series_id = ? AND m.book_id IN ($accessibleBookIdsSubquery) LIMIT 1",
-                    args = listOf(seriesId, userId, userId),
+                    args = [seriesId, userId, userId],
                 )
             }
         }
@@ -297,7 +297,7 @@ class BookAccessPolicy(
             SELECT j.id FROM $table j
             WHERE j.book_id IN ($accessibleBookIdsSubquery)
             """.trimIndent()
-        return SqlFragment(sql = sql, args = listOf(userId, userId))
+        return SqlFragment(sql = sql, args = [userId, userId])
     }
 
     /**
@@ -341,7 +341,7 @@ class BookAccessPolicy(
     private fun bookExists(bookId: String): Boolean =
         existsRow(
             sql = "SELECT 1 FROM books WHERE id = ? AND deleted_at IS NULL LIMIT 1",
-            args = listOf(bookId),
+            args = [bookId],
         )
 
     /**
@@ -365,7 +365,7 @@ class BookAccessPolicy(
         role: UserRole,
     ): SqlFragment? {
         if (role.isAdmin()) return null
-        return SqlFragment(sql = accessibleCollectionIdsSubquery, args = listOf(userId, userId))
+        return SqlFragment(sql = accessibleCollectionIdsSubquery, args = [userId, userId])
     }
 
     /**
@@ -403,7 +403,7 @@ class BookAccessPolicy(
                 SELECT c.id FROM collections c WHERE c.deleted_at IS NULL AND c.owner_id = ?
               )
             """.trimIndent()
-        return SqlFragment(sql = sql, args = listOf(userId, userId))
+        return SqlFragment(sql = sql, args = [userId, userId])
     }
 
     /**
@@ -432,7 +432,7 @@ class BookAccessPolicy(
             WHERE cb.collection_id IN ($accessibleCollectionIdsSubquery)
               AND EXISTS (SELECT 1 FROM books b WHERE b.id = cb.book_id AND b.deleted_at IS NULL)
             """.trimIndent()
-        return SqlFragment(sql = sql, args = listOf(userId, userId))
+        return SqlFragment(sql = sql, args = [userId, userId])
     }
 
     /**
@@ -467,7 +467,7 @@ class BookAccessPolicy(
         suspendTransaction(db) {
             existsRow(
                 sql = "SELECT 1 FROM collections WHERE id = ? AND owner_id = ? AND deleted_at IS NULL LIMIT 1",
-                args = listOf(collectionId, userId),
+                args = [collectionId, userId],
             )
         }
 
@@ -475,7 +475,7 @@ class BookAccessPolicy(
     private fun collectionExists(collectionId: String): Boolean =
         existsRow(
             sql = "SELECT 1 FROM collections WHERE id = ? AND deleted_at IS NULL LIMIT 1",
-            args = listOf(collectionId),
+            args = [collectionId],
         )
 
     /**

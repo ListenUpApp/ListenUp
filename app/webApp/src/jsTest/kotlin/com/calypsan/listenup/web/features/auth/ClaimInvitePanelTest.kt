@@ -102,7 +102,7 @@ class ClaimInvitePanelTest :
             val host =
                 panel(
                     ClaimInviteUiState.Preview(invitePreview()),
-                    onClaim = { password, first, last -> claimed = listOf(password, first, last) },
+                    onClaim = { password, first, last -> claimed = [password, first, last] },
                 )
 
             host.typeInto("#auth-invite-first", "Ada")
@@ -111,7 +111,7 @@ class ClaimInvitePanelTest :
             host.typeInto("#auth-invite-confirm", "a-good-one")
             (host.querySelector("button[type=submit]") as HTMLButtonElement).click()
 
-            claimed shouldBe listOf("a-good-one", "Ada", "Lovelace")
+            claimed shouldBe ["a-good-one", "Ada", "Lovelace"]
         }
 
         test("a mismatched confirmation never burns the code") {
@@ -175,14 +175,14 @@ class ClaimInvitePanelTest :
         }
 
         test("every step keeps a way back to sign in") {
-            listOf(
+            [
                 ClaimInviteUiState.Idle,
                 ClaimInviteUiState.LookingUp,
                 ClaimInviteUiState.Preview(invitePreview()),
                 ClaimInviteUiState.Preview(invitePreview(valid = false)),
                 ClaimInviteUiState.Submitting,
                 ClaimInviteUiState.Error("nope"),
-            ).forEach { state ->
+            ].forEach { state ->
                 var backs = 0
                 val host = panel(state, onBackToSignIn = { backs++ })
 

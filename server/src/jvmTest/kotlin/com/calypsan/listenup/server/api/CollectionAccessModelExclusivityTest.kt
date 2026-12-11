@@ -103,7 +103,7 @@ class CollectionAccessModelExclusivityTest :
                     val c = admin.createCollection("test-library", "C")
                     require(c is AppResult.Success)
 
-                    admin.setBookCollections(BookId("B"), listOf(c.data.id)) shouldBe AppResult.Success(Unit)
+                    admin.setBookCollections(BookId("B"), [c.data.id]) shouldBe AppResult.Success(Unit)
                     h.bookAccessPolicy.canAccess("m", UserRole.MEMBER, "B").shouldBeFalse()
                     h.junctionDiagnostic("B").let { collectionIds ->
                         collectionIds shouldContain c.data.id.value
@@ -111,7 +111,7 @@ class CollectionAccessModelExclusivityTest :
                     }
 
                     // Empty target set: the book must NOT be orphaned — it returns to ALL_BOOKS and access returns.
-                    admin.setBookCollections(BookId("B"), emptyList()) shouldBe AppResult.Success(Unit)
+                    admin.setBookCollections(BookId("B"), []) shouldBe AppResult.Success(Unit)
                     h.bookAccessPolicy.canAccess("m", UserRole.MEMBER, "B").shouldBeTrue()
                     h.junctionDiagnostic("B").let { collectionIds ->
                         collectionIds shouldContain allBooksId
@@ -143,7 +143,7 @@ class CollectionAccessModelExclusivityTest :
 
                     admin.releaseBooks(
                         LibraryId("test-library"),
-                        mapOf(BookId("sorted") to listOf(c.data.id), BookId("unsorted") to emptyList()),
+                        mapOf(BookId("sorted") to [c.data.id], BookId("unsorted") to []),
                     ) shouldBe AppResult.Success(Unit)
 
                     val allBooksId =
@@ -226,7 +226,7 @@ class CollectionAccessModelExclusivityTest :
                     h.junctionDiagnostic("B").isNotEmpty() shouldBe true
                     admin.addBookToCollection(c2.data.id, BookId("B"))
                     h.junctionDiagnostic("B").isNotEmpty() shouldBe true
-                    admin.setBookCollections(BookId("B"), listOf(c2.data.id))
+                    admin.setBookCollections(BookId("B"), [c2.data.id])
                     h.junctionDiagnostic("B").isNotEmpty() shouldBe true
                     admin.removeBookFromCollection(c2.data.id, BookId("B"))
                     h.junctionDiagnostic("B").isNotEmpty() shouldBe true
@@ -235,7 +235,7 @@ class CollectionAccessModelExclusivityTest :
                     // ACCESS consequence, load-bearing: the book returned to ALL_BOOKS, not into a void.
                     h.bookAccessPolicy.canAccess("m", UserRole.MEMBER, "B").shouldBeTrue()
 
-                    admin.setBookCollections(BookId("B"), emptyList())
+                    admin.setBookCollections(BookId("B"), [])
                     h.junctionDiagnostic("B").isNotEmpty() shouldBe true
                     h.bookAccessPolicy.canAccess("m", UserRole.MEMBER, "B").shouldBeTrue()
 
@@ -261,7 +261,7 @@ class CollectionAccessModelExclusivityTest :
 
                     // Quarantine B, exactly as a scan does when the inbox gate is on.
                     admin.addBookToCollection(CollectionId(inboxId), BookId("B")) shouldBe AppResult.Success(Unit)
-                    inboxBookIds("test-library") shouldBe listOf(BookId("B"))
+                    inboxBookIds("test-library") shouldBe [BookId("B")]
 
                     // Curating a held book into a real collection is the transition under test:
                     // SystemCollectionType documents both system collections as exclusive with real
@@ -272,7 +272,7 @@ class CollectionAccessModelExclusivityTest :
                     admin.addBookToCollection(c.data.id, BookId("B")) shouldBe AppResult.Success(Unit)
 
                     // The invariant: B is no longer held.
-                    inboxBookIds("test-library") shouldBe emptyList()
+                    inboxBookIds("test-library") shouldBe []
                     // mechanism diagnostic — not the invariant this test asserts.
                     h.junctionDiagnostic("B").let { collectionIds ->
                         collectionIds shouldContain c.data.id.value
@@ -297,7 +297,7 @@ class CollectionAccessModelExclusivityTest :
                     val allBooks = admin.getOrCreateSystemCollection("test-library", SystemCollectionType.ALL_BOOKS)
                     require(allBooks is AppResult.Success)
                     val allBooksId = allBooks.data.id.value
-                    val books = listOf("b1", "b2", "b3")
+                    val books = ["b1", "b2", "b3"]
                     books.forEach { admin.addBookToCollection(CollectionId(allBooksId), BookId(it)) }
                     h.grantAllBooks(allBooksId, "m")
 

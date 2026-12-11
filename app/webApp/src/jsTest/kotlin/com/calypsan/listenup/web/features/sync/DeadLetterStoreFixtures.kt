@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 /** A session over a state that never changes — the shape specs pass in place of the graph. */
 fun fixedDeadLetters(
-    failed: List<PendingOperationUi> = emptyList(),
+    failed: List<PendingOperationUi> = [],
     onRetry: (String) -> Unit = {},
     onDismiss: (String) -> Unit = {},
     onRetryAll: () -> Unit = {},

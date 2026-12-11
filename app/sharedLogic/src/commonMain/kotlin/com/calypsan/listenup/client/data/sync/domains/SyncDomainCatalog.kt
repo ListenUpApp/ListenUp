@@ -38,7 +38,7 @@ internal fun syncDomainCatalog(
 ): SyncDomainCatalog =
     SyncDomainCatalog(
         mirrored =
-            listOf(
+            [
                 tagsDomain(database = database),
                 genresDomain(database = database),
                 moodsDomain(database = database),
@@ -76,13 +76,13 @@ internal fun syncDomainCatalog(
                 notificationsDomain(database = database),
                 entitiesDomain(database = database),
                 worldEventsDomain(database = database),
-            ),
+            ],
         refreshed =
-            listOf(
+            [
                 presenceDomain(ping = pingPresence),
                 serverInfoDomain(refetch = refetchServerInfo),
                 preferencesDomain(refetch = refetchPreferences),
-            ),
+            ],
     )
 
 /**

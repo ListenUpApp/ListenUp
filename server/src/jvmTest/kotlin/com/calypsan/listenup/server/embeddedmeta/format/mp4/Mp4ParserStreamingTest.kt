@@ -133,7 +133,7 @@ class Mp4ParserStreamingTest :
         test("parser does not allocate the full file length when mdat is huge") {
             val realPrefix =
                 buildMp4File {
-                    ftyp(brand = "M4B ", compatibleBrands = listOf("M4B ", "isom"))
+                    ftyp(brand = "M4B ", compatibleBrands = ["M4B ", "isom"])
                     moov {
                         mvhd(timescale = 1000, durationInTimescale = 60_000)
                         udta {
@@ -151,7 +151,7 @@ class Mp4ParserStreamingTest :
             val success = result.shouldBeInstanceOf<AppResult.Success<EmbeddedAudioMetadata>>()
             success.data.format shouldBe AudioFormat.Mp4
             success.data.tags.title shouldBe "Streaming Test Title"
-            success.data.tags.authors shouldBe listOf("Test Author")
+            success.data.tags.authors shouldBe ["Test Author"]
 
             // Bound check: total bytes pulled must be << real prefix size.
             // Streaming walker reads top-level atom headers (8-16 bytes each)

@@ -22,7 +22,7 @@ class UploadSelectionRefusalTest :
         ) = UploadCandidate(relPath = name, source = SizedSource(name, size))
 
         test("a selection within every cap is not refused") {
-            uploadSelectionRefusal(listOf(candidate("01.m4b", 1_000), candidate("02.m4b", 2_000))).shouldBeNull()
+            uploadSelectionRefusal([candidate("01.m4b", 1_000), candidate("02.m4b", 2_000)]).shouldBeNull()
         }
 
         test("more files than one session carries is refused, naming both counts") {
@@ -35,7 +35,7 @@ class UploadSelectionRefusalTest :
         test("one file over the per-file cap is refused by name") {
             val huge = UploadLimits.MAX_FILE_BYTES + 1
 
-            uploadSelectionRefusal(listOf(candidate("small.m4b", 10), candidate("huge.m4b", huge))) shouldBe
+            uploadSelectionRefusal([candidate("small.m4b", 10), candidate("huge.m4b", huge)]) shouldBe
                 UploadSelectionRefusal.FileTooLarge(
                     filename = "huge.m4b",
                     bytes = huge,
@@ -61,7 +61,7 @@ class UploadSelectionRefusalTest :
         // A cloud-backed provider may not know a file's size. That is not a reason to refuse — the
         // server still enforces the cap as the bytes arrive.
         test("unknown sizes count as nothing rather than refusing") {
-            uploadSelectionRefusal(listOf(candidate("cloud.m4b", null), candidate("local.m4b", 10))).shouldBeNull()
+            uploadSelectionRefusal([candidate("cloud.m4b", null), candidate("local.m4b", 10)]).shouldBeNull()
         }
     })
 

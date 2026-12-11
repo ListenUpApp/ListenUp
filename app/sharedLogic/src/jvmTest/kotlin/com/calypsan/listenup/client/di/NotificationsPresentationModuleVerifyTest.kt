@@ -23,11 +23,11 @@ class NotificationsPresentationModuleVerifyTest :
         test("notificationsPresentationModule wires up against its declared external dependencies") {
             notificationsPresentationModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         NotificationRepository::class,
                         ErrorBus::class,
                         CoroutineScope::class,
-                    ),
+                    ],
             )
         }
     })

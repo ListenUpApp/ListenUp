@@ -84,7 +84,7 @@ class BulkEditViewModel internal constructor(
     moodRepository: MoodRepository,
 ) : ViewModel() {
     private val books = MutableStateFlow<List<BookDetail>?>(null)
-    private val edits = MutableStateFlow<List<BulkEdit>>(emptyList())
+    private val edits = MutableStateFlow<List<BulkEdit>>([])
     private val applying = MutableStateFlow(false)
 
     private val eventChannel = Channel<BulkEditEvent>(Channel.BUFFERED)
@@ -106,7 +106,7 @@ class BulkEditViewModel internal constructor(
                             BulkEditPreviewRow(
                                 edit = edit,
                                 // Counted through the same function that will do the work.
-                                affectedCount = loaded.count { listOf(edit).actionsFor(it).isNotEmpty() },
+                                affectedCount = loaded.count { [edit].actionsFor(it).isNotEmpty() },
                             )
                         },
                     // The same planning function the preview and apply() use, so the number on
@@ -134,19 +134,19 @@ class BulkEditViewModel internal constructor(
     val genres: StateFlow<List<Genre>> =
         genreRepository
             .observeAll()
-            .stateIn(viewModelScope, WhileSubscribedForUi, emptyList())
+            .stateIn(viewModelScope, WhileSubscribedForUi, [])
 
     /** Every tag the library holds, as [genres]. */
     val tags: StateFlow<List<Tag>> =
         tagRepository
             .observeAllTags()
-            .stateIn(viewModelScope, WhileSubscribedForUi, emptyList())
+            .stateIn(viewModelScope, WhileSubscribedForUi, [])
 
     /** Every mood the library holds, as [genres]. */
     val moods: StateFlow<List<Mood>> =
         moodRepository
             .observeAllMoods()
-            .stateIn(viewModelScope, WhileSubscribedForUi, emptyList())
+            .stateIn(viewModelScope, WhileSubscribedForUi, [])
 
     /**
      * Turns a picker's query into its matches: debounced, latest-only, and empty until the query is
@@ -160,12 +160,12 @@ class BulkEditViewModel internal constructor(
         debounce(SEARCH_DEBOUNCE_MS)
             .flatMapLatest { query ->
                 flow {
-                    emit(if (query.trim().length < MIN_SEARCH_QUERY_LENGTH) emptyList() else search(query.trim()))
+                    emit(if (query.trim().length < MIN_SEARCH_QUERY_LENGTH) [] else search(query.trim()))
                 }
             }.stateIn(
                 viewModelScope,
                 WhileSubscribedForUi,
-                emptyList(),
+                [],
             )
 
     private val seriesQuery = MutableStateFlow("")

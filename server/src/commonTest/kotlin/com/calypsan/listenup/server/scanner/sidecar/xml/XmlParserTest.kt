@@ -18,7 +18,7 @@ class XmlParserTest :
 
         test("getElementsByTagName finds all descendants in document order") {
             val root = parseXml("<r><a>1</a><b><a>2</a></b><a>3</a></r>")
-            root.getElementsByTagName("a").map { it.textContent } shouldBe listOf("1", "2", "3")
+            root.getElementsByTagName("a").map { it.textContent } shouldBe ["1", "2", "3"]
         }
 
         test("textContent concatenates nested descendant text") {
@@ -92,7 +92,7 @@ class XmlParserTest :
 
         test("allText returns trimmed text of every matching descendant, blanks dropped") {
             val root = parseXml("<r><a> x </a><a></a><a>y</a></r>")
-            root.allText("a") shouldBe listOf("x", "y")
+            root.allText("a") shouldBe ["x", "y"]
         }
 
         test("preserves literal prefixed tag names (non-namespace-aware)") {
@@ -146,6 +146,6 @@ class XmlParserTest :
             val root = parseXml("<r><a>1</a><b><a>2</a></b>${nested(99)}<a>3</a></r>")
 
             root.textContent shouldBe "123"
-            root.allText("a") shouldBe listOf("1", "2", "3")
+            root.allText("a") shouldBe ["1", "2", "3"]
         }
     })

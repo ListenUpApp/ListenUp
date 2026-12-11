@@ -102,7 +102,7 @@ class BulkEditFormTest {
     fun `an armed field offers a way to disarm it`() {
         val typed = mutableListOf<String>()
         render(
-            BulkEditUiState.Editing(bookCount = 40, edits = listOf(BulkEdit.SetPublisher("Tor"))),
+            BulkEditUiState.Editing(bookCount = 40, edits = [BulkEdit.SetPublisher("Tor")]),
             onPublisher = { typed += it },
         )
 
@@ -166,12 +166,12 @@ class BulkEditFormTest {
         render(
             BulkEditUiState.Editing(
                 bookCount = 40,
-                edits = listOf(BulkEdit.SetPublisher("Recorded Books"), BulkEdit.SetLanguage("English")),
+                edits = [BulkEdit.SetPublisher("Recorded Books"), BulkEdit.SetLanguage("English")],
                 preview =
-                    listOf(
+                    [
                         BulkEditPreviewRow(BulkEdit.SetPublisher("Recorded Books"), affectedCount = 12),
                         BulkEditPreviewRow(BulkEdit.SetLanguage("English"), affectedCount = 30),
-                    ),
+                    ],
                 changedBookCount = 35,
             ),
         )
@@ -193,8 +193,8 @@ class BulkEditFormTest {
         render(
             BulkEditUiState.Editing(
                 bookCount = 40,
-                edits = listOf(BulkEdit.SetLanguage("English")),
-                preview = listOf(BulkEditPreviewRow(BulkEdit.SetLanguage("English"), affectedCount = 0)),
+                edits = [BulkEdit.SetLanguage("English")],
+                preview = [BulkEditPreviewRow(BulkEdit.SetLanguage("English"), affectedCount = 0)],
             ),
         )
 

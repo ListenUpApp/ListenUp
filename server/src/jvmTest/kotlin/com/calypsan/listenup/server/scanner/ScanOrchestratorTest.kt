@@ -150,7 +150,7 @@ class ScanOrchestratorTest :
                 factory.scannersCreated shouldBe 2
                 val rebuildLibrary = factory.librariesUsedForCreation.last()
                 rebuildLibrary.folders.map { it.id } shouldBe
-                    listOf(FolderId("lib-1-f-0"), FolderId("f-extra"))
+                    [FolderId("lib-1-f-0"), FolderId("f-extra")]
             }
         }
 
@@ -168,7 +168,7 @@ class ScanOrchestratorTest :
                 // Factory must have been invoked a second time with the folder removed.
                 factory.scannersCreated shouldBe 2
                 val rebuildLibrary = factory.librariesUsedForCreation.last()
-                rebuildLibrary.folders shouldBe emptyList()
+                rebuildLibrary.folders shouldBe []
             }
         }
 
@@ -246,7 +246,7 @@ class ScanOrchestratorTest :
                     Library(
                         id = LibraryId("lib-1"),
                         name = "Test Library",
-                        folders = emptyList(),
+                        folders = [],
                         metadataPrecedence = "embedded,abs,sidecar",
                         accessMode = AccessMode.SHARED,
                         createdByUserId = null,
@@ -262,7 +262,7 @@ class ScanOrchestratorTest :
                 // Drain the incremental channel so the runIncremental lambda fires.
                 testScheduler.runCurrent()
 
-                incrementalPaths.map { it.toString() } shouldBe listOf("/tmp/extras")
+                incrementalPaths.map { it.toString() } shouldBe ["/tmp/extras"]
             }
         }
 
@@ -299,7 +299,7 @@ class ScanOrchestratorTest :
                     Library(
                         id = LibraryId("lib-1"),
                         name = "Test Library",
-                        folders = listOf(realFolder, nullFolder),
+                        folders = [realFolder, nullFolder],
                         metadataPrecedence = "embedded,abs,sidecar",
                         accessMode = AccessMode.SHARED,
                         createdByUserId = null,
@@ -348,7 +348,7 @@ class ScanOrchestratorTest :
                     Library(
                         id = LibraryId("lib-1"),
                         name = "Test Library",
-                        folders = listOf(realFolder),
+                        folders = [realFolder],
                         metadataPrecedence = "embedded,abs,sidecar",
                         accessMode = AccessMode.SHARED,
                         createdByUserId = null,
@@ -394,7 +394,7 @@ private fun testLib(
     Library(
         id = LibraryId(id),
         name = "Test Library $id",
-        folders = listOf(LibraryFolderRef(FolderId("$id-f-0"), folderPath)),
+        folders = [LibraryFolderRef(FolderId("$id-f-0"), folderPath)],
         metadataPrecedence = "embedded,abs,sidecar",
         accessMode = AccessMode.SHARED,
         createdByUserId = null,
@@ -495,9 +495,9 @@ private fun emptyResult(): ScanResult =
     ScanResult(
         correlationId = "test",
         rootPath = "/library",
-        books = emptyList(),
-        changes = emptyList(),
-        errors = emptyList(),
+        books = [],
+        changes = [],
+        errors = [],
         durationMs = 0,
         filesWalked = 0,
         filesSkipped = 0,

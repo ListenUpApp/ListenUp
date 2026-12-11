@@ -217,7 +217,7 @@ internal fun mountAt(
     openLibrary: OpenLibrary = fakeLibrary(),
     openSettings: OpenSettings = fixedSettings(),
     openHardcover: OpenHardcover = fixedHardcover(),
-    openLicences: OpenLicences = fixedLicences(LicencesUiState.Ready(emptyList())),
+    openLicences: OpenLicences = fixedLicences(LicencesUiState.Ready([])),
     openLibrarySettings: OpenLibrarySettings = fixedLibrarySettings(LibrarySettingsUiState.Loading),
     openAdmin: OpenAdmin = fixedAdmin(),
     openAdminInbox: OpenAdminInbox = fixedAdminInbox(),
@@ -541,7 +541,7 @@ internal class RecordingSeriesDetail {
  */
 internal class RecordingChapterEditor(
     private val events: Flow<ChapterEditorEvent> = emptyFlow(),
-    private val chapters: List<Chapter> = emptyList(),
+    private val chapters: List<Chapter> = [],
 ) {
     val requestedIds = mutableListOf<String>()
     val resets = mutableListOf<Unit>()
@@ -598,12 +598,12 @@ internal class RecordingSeriesEdit(
                         SeriesEditUiState.Editing(form = it, original = it)
                     },
                 ),
-            mergeCandidates = MutableStateFlow(emptyList()),
-            mergeHistory = MutableStateFlow(MergeHistoryState.Ready(emptyList())),
+            mergeCandidates = MutableStateFlow([]),
+            mergeHistory = MutableStateFlow(MergeHistoryState.Ready([])),
             navActions = navActions,
             onEvent = {},
             onMergeQuery = {},
-            parentPickerRows = MutableStateFlow(emptyList()),
+            parentPickerRows = MutableStateFlow([]),
             addSubSeries = MutableStateFlow(AddSubSeriesUiState.Closed()),
             onAddSubSeriesEvent = {},
             close = {},
@@ -628,7 +628,7 @@ internal class RecordingContributorEdit(
                         ContributorEditUiState.Editing(form = it, original = it)
                     },
                 ),
-            mergeCandidates = MutableStateFlow(emptyList()),
+            mergeCandidates = MutableStateFlow([]),
             navActions = navActions,
             onEvent = {},
             onMergeQuery = {},
@@ -654,8 +654,8 @@ internal class RecordingContributorBooks {
                     ContributorBooksUiState.Ready(
                         contributorName = "Contributor $id",
                         roleDisplayName = "Role $role",
-                        seriesGroups = emptyList(),
-                        standaloneBooks = emptyList(),
+                        seriesGroups = [],
+                        standaloneBooks = [],
                         bookProgress = emptyMap(),
                         bookCreditedAs = emptyMap(),
                     ),

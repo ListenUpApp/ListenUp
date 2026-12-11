@@ -41,7 +41,7 @@ class SyncCatchUpFromZeroTest :
                     return AppResult.Success(Unit)
                 }
 
-                override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = emptyList()
+                override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = []
             }
 
         test("catchUpFromZero sends since=0 even when cursor is pre-seeded to a non-zero value") {
@@ -69,10 +69,10 @@ class SyncCatchUpFromZeroTest :
                                     domain = "tags",
                                     serializer = Tag.serializer(),
                                     items =
-                                        listOf(
+                                        [
                                             Tag("x", "ex", "ex", 1L, 10L),
                                             Tag("y", "why", "why", 2L, 20L),
-                                        ),
+                                        ],
                                     nextCursor = 2L,
                                     hasMore = false,
                                 ),
@@ -93,7 +93,7 @@ class SyncCatchUpFromZeroTest :
                 // First (and only) request must have used since=0, not the pre-seeded 500.
                 sinceValues.first() shouldBe 0L
                 // Both items were applied.
-                seenItems.map { it.id } shouldContainExactly listOf("x", "y")
+                seenItems.map { it.id } shouldContainExactly ["x", "y"]
                 // Cursor was advanced to the page's nextCursor.
                 store.getCursor("tags") shouldBe 2L
             }
@@ -121,16 +121,16 @@ class SyncCatchUpFromZeroTest :
         test("a complete from-zero pull reports every live id it returned and the revision it reached") {
             runTest {
                 val pages =
-                    listOf(
-                        syncPageOf("tags", Tag.serializer(), listOf(Tag("x", "ex", "ex", 1L, 10L)), 1L, hasMore = true),
+                    [
+                        syncPageOf("tags", Tag.serializer(), [Tag("x", "ex", "ex", 1L, 10L)], 1L, hasMore = true),
                         syncPageOf(
                             "tags",
                             Tag.serializer(),
-                            listOf(Tag("gone", "gone", "gone", 2L, 20L, deletedAt = 20L), Tag("y", "why", "why", 3L, 30L)),
+                            [Tag("gone", "gone", "gone", 2L, 20L, deletedAt = 20L), Tag("y", "why", "why", 3L, 30L)],
                             3L,
                             hasMore = false,
                         ),
-                    )
+                    ]
 
                 reportingClient(pages).catchUpFromZeroReporting(tagHandler(mutableListOf())) shouldBe
                     AppResult.Success(FromZeroPull.Complete(liveIds = setOf("x", "y"), throughRevision = 3L))
@@ -140,10 +140,10 @@ class SyncCatchUpFromZeroTest :
         test("a from-zero pull that meets an undecodable row reports nothing it could prune by") {
             runTest {
                 val page =
-                    syncPageOf("tags", Tag.serializer(), listOf(Tag("x", "ex", "ex", 1L, 10L)), 2L, hasMore = false)
+                    syncPageOf("tags", Tag.serializer(), [Tag("x", "ex", "ex", 1L, 10L)], 2L, hasMore = false)
                 val withUndecodable = page.copy(items = page.items + "{not a tag}")
 
-                reportingClient(listOf(withUndecodable)).catchUpFromZeroReporting(tagHandler(mutableListOf())) shouldBe
+                reportingClient([withUndecodable]).catchUpFromZeroReporting(tagHandler(mutableListOf())) shouldBe
                     AppResult.Success(FromZeroPull.Incomplete)
             }
         }

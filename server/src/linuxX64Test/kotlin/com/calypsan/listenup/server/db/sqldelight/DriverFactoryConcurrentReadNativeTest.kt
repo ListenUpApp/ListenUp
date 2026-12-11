@@ -49,7 +49,7 @@ class DriverFactoryConcurrentReadNativeTest :
                 results.all { it == "hello" } shouldBe true
             } finally {
                 driver.close()
-                listOf(dbName, "$dbName-wal", "$dbName-shm").forEach {
+                [dbName, "$dbName-wal", "$dbName-shm"].forEach {
                     SystemFileSystem.delete(Path(it), mustExist = false)
                 }
             }

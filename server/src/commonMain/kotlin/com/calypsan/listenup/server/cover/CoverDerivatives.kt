@@ -235,7 +235,7 @@ class CoverDerivatives(
          * scales: 600 is the most a 2400px cover can reach, and 300 covers a library grid tile at
          * 1x. A 1200px rung would need a 1/2 reduction — new transform code, not a new constant.
          */
-        val RUNGS = listOf(300, 600)
+        val RUNGS = [300, 600]
 
         /** Every derivative is a baseline JPEG, whatever the original was. */
         const val DERIVATIVE_SUFFIX = ".jpg"

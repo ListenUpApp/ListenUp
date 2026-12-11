@@ -75,11 +75,11 @@ class HardcoverShareModeTest {
         composeRule.onNodeWithText("Update Hardcover").performScrollTo().assertIsDisplayed()
         option("As I listen").performScrollTo().assertIsSelected()
         option("Only when I finish").assertIsNotSelected()
-        listOf(
+        [
             "Books you start, as Currently reading",
             "How far you've listened",
             "Books you finish, marked as read",
-        ).forEach { composeRule.onNodeWithText(it).performScrollTo().assertIsDisplayed() }
+        ].forEach { composeRule.onNodeWithText(it).performScrollTo().assertIsDisplayed() }
         composeRule.onNodeWithText("Nothing is shared while you're still listening").assertDoesNotExist()
     }
 
@@ -100,7 +100,7 @@ class HardcoverShareModeTest {
     fun `choosing the other mode asks for it`() {
         render(HardcoverShareMode.AS_I_LISTEN)
         option("Only when I finish").performScrollTo().performClick()
-        chosen shouldBe listOf(HardcoverShareMode.FINISHED_ONLY)
+        chosen shouldBe [HardcoverShareMode.FINISHED_ONLY]
     }
 
     @Test
@@ -113,7 +113,7 @@ class HardcoverShareModeTest {
     @Test
     fun `each option is a radio button at least 48dp tall`() {
         render(HardcoverShareMode.AS_I_LISTEN)
-        listOf("As I listen", "Only when I finish").forEach { label ->
+        ["As I listen", "Only when I finish"].forEach { label ->
             option(label)
                 .performScrollTo()
                 .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))

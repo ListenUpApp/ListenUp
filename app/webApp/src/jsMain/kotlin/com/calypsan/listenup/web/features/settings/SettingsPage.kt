@@ -246,11 +246,11 @@ private const val TYPE_BUTTON = "button"
 
 /** The theme choices, in the order someone reasons about them: follow, then override. */
 private val THEME_OPTIONS =
-    listOf(
+    [
         SelectOption(ThemeMode.SYSTEM.name, "Match my system"),
         SelectOption(ThemeMode.LIGHT.name, "Light"),
         SelectOption(ThemeMode.DARK.name, "Dark"),
-    )
+    ]
 
 /**
  * An unrecognised stored value falls back to following the system.

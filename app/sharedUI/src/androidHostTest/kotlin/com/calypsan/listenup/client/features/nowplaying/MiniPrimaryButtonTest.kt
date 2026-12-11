@@ -89,7 +89,7 @@ class MiniPrimaryButtonTest {
                 MiniPrimaryButton(primary = current, bookTitle = "The Way of Kings", onClick = { presses++ }, size = footprint)
             }
         }
-        listOf(DpSize(56.dp, 48.dp), DpSize(72.dp, 56.dp), DpSize(48.dp, 48.dp)).forEach { size ->
+        [DpSize(56.dp, 48.dp), DpSize(72.dp, 56.dp), DpSize(48.dp, 48.dp)].forEach { size ->
             footprint = size
             current = PrimaryControl.Play
             composeRule.waitForIdle()

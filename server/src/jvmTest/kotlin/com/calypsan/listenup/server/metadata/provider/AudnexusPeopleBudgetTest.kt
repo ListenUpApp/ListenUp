@@ -42,7 +42,7 @@ private fun ruocchio(): PeopleSubject =
     PeopleSubject(
         contributorId = "c-ruocchio",
         name = "Christopher Ruocchio",
-        refs = listOf(ExternalRef(ExternalRef.AUDIBLE, RUOCCHIO)),
+        refs = [ExternalRef(ExternalRef.AUDIBLE, RUOCCHIO)],
         books =
             (1..9).map { n ->
                 PersonLibraryBook(
@@ -50,7 +50,7 @@ private fun ruocchio(): PeopleSubject =
                     title = "Sun Eater $n",
                     asin = "A$n",
                     isbn = null,
-                    refs = emptyList(),
+                    refs = [],
                     roles = setOf(ContributorRole.AUTHOR),
                 )
             },
@@ -83,11 +83,11 @@ class AudnexusPeopleBudgetTest :
                             limiter.await()
                             calls++
                             AppResult.Success(
-                                listOf(
+                                [
                                     ContributorHitMeta(RUOCCHIO, "Christopher Ruocchio"),
                                     ContributorHitMeta(RUOCCHIO_UK, "Christopher Ruocchio"),
                                     ContributorHitMeta(RUOCCHIO_TYPO, "Christopher Ruochio"),
-                                ),
+                                ],
                             )
                         },
                         book = { asin ->

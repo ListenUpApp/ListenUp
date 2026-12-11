@@ -47,7 +47,7 @@ internal class BookLocationManager(
     ): BookId? {
         val identityFile = analyzed.candidate.identityFile() ?: return null
         val inode = identityFile.inode ?: return null
-        val candidates = bookFinder.findInodeCandidates(folderId, listOf(inode))[inode].orEmpty()
+        val candidates = bookFinder.findInodeCandidates(folderId, [inode])[inode].orEmpty()
         if (candidates.isEmpty()) return null
         val occupancy = MoveOccupancy(setOf(analyzed.candidate.rootRelPath), folderRootPath(folderId))
         return trustedMoveOnDisk(candidates, identityFile.size, occupancy)

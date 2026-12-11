@@ -37,7 +37,7 @@ class MediaFailureTest :
         }
 
         test("without a typed body, a gateway or overload status is retried") {
-            listOf(502, 503, 504).forEach { status -> MediaFailure.of(status, body = null) shouldBe MediaFailure.Transient }
+            [502, 503, 504].forEach { status -> MediaFailure.of(status, body = null) shouldBe MediaFailure.Transient }
             MediaFailure.of(status = 503, body = "<html>Bad gateway</html>") shouldBe MediaFailure.Transient
         }
 

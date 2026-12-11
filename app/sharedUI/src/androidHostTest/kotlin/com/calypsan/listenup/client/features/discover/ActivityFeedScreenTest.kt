@@ -104,7 +104,7 @@ class ActivityFeedScreenTest {
 
     @Test
     fun anEmptyFeedCanBePulledToRefresh() {
-        show(ActivityFeedUiState.Ready(emptyList()))
+        show(ActivityFeedUiState.Ready([]))
         composeRule.onNode(hasScrollAction()).assertExists()
     }
 

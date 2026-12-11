@@ -38,7 +38,7 @@ internal suspend fun SqlTestDatabases.collectionBookIds(id: CollectionId): List<
 internal suspend fun SqlTestDatabases.inboxBookIds(libraryId: String): List<BookId> {
     val inbox =
         CollectionRepository(db = sql, bus = ChangeBus(), registry = SyncRegistry(), driver = driver)
-            .findInboxForLibrary(libraryId) ?: return emptyList()
+            .findInboxForLibrary(libraryId) ?: return []
     return collectionBookIds(CollectionId(inbox.id))
 }
 

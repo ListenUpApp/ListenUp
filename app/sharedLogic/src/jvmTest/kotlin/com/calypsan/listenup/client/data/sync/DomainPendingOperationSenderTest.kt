@@ -29,7 +29,7 @@ class DomainPendingOperationSenderTest :
                 val result = sender.send(op)
 
                 result shouldBe AppResult.Success(Unit)
-                recorded shouldBe listOf(op)
+                recorded shouldBe [op]
             }
         }
 

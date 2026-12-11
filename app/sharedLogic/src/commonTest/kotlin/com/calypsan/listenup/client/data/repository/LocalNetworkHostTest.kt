@@ -11,7 +11,7 @@ import io.kotest.matchers.shouldBe
  */
 class LocalNetworkHostTest :
     FunSpec({
-        listOf(
+        [
             "10.0.0.5",
             "10.255.255.255",
             "172.16.0.1",
@@ -30,11 +30,11 @@ class LocalNetworkHostTest :
             "NAS.LOCAL",
             "nas.local.",
             "::ffff:192.168.1.5",
-        ).forEach { host ->
+        ].forEach { host ->
             test("'$host' is on the local network") { isLocalNetworkHost(host) shouldBe true }
         }
 
-        listOf(
+        [
             // Loopback is the device itself, not the network.
             "127.0.0.1",
             "localhost",
@@ -58,7 +58,7 @@ class LocalNetworkHostTest :
             "192.168.1",
             "192.168.1.256",
             "nas.localdomain",
-        ).forEach { host ->
+        ].forEach { host ->
             test("'$host' is not on the local network") { isLocalNetworkHost(host) shouldBe false }
         }
     })

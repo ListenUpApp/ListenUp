@@ -176,7 +176,7 @@ class RatingStarsTest {
 
         composeRule.onNodeWithTag(TAG).performTouchInput { click(Offset(width * 0.75f, height / 2f)) }
 
-        assertEquals(listOf(8), commits)
+        assertEquals([8], commits)
     }
 
     @Test
@@ -203,7 +203,7 @@ class RatingStarsTest {
             up()
         }
 
-        assertEquals(listOf(10), commits)
+        assertEquals([10], commits)
         assertTrue("a drag should preview more than one value, got $changes", changes.size > 1)
     }
 
@@ -221,7 +221,7 @@ class RatingStarsTest {
 
         composeRule.onNodeWithTag(TAG).requestFocus().performKeyInput { pressKey(Key.DirectionRight) }
 
-        assertEquals(listOf(7), commits)
+        assertEquals([7], commits)
     }
 
     @Test
@@ -238,7 +238,7 @@ class RatingStarsTest {
 
         composeRule.onNodeWithTag(TAG).performSemanticsAction(SemanticsActions.SetProgress) { val _ = it(8f) }
 
-        assertEquals(listOf(8), commits)
+        assertEquals([8], commits)
     }
 
     private companion object {

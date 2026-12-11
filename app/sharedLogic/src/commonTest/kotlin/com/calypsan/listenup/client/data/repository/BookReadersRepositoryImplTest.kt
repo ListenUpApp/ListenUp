@@ -58,9 +58,9 @@ class BookReadersRepositoryImplTest :
             userId: String,
             displayName: String,
             currentProgressPct: Int? = null,
-            finishes: List<Long> = emptyList(),
-            hardcoverFinishes: List<Long> = emptyList(),
-            finishesAlsoOnHardcover: List<Long> = emptyList(),
+            finishes: List<Long> = [],
+            hardcoverFinishes: List<Long> = [],
+            finishesAlsoOnHardcover: List<Long> = [],
             currentPositionMs: Long? = null,
             lastPlayedAtMs: Long? = null,
         ) = BookReaderEntry(
@@ -156,10 +156,10 @@ class BookReadersRepositoryImplTest :
                         everySuspend { bookReadership(BookId("b1")) } returns
                             AppResult.Success(
                                 BookReadership(
-                                    listOf(
-                                        entry("me", "You", currentProgressPct = null, finishes = listOf(300L, 100L)),
-                                        entry("u2", "Jake", currentProgressPct = 43, finishes = emptyList()),
-                                    ),
+                                    [
+                                        entry("me", "You", currentProgressPct = null, finishes = [300L, 100L]),
+                                        entry("u2", "Jake", currentProgressPct = 43, finishes = []),
+                                    ],
                                 ),
                             )
                     }
@@ -171,7 +171,7 @@ class BookReadersRepositoryImplTest :
                         val readers = awaitNonEmpty()
                         readers.first { it.userId == "me" }.let { reader ->
                             reader.isYou shouldBe true
-                            reader.finishes shouldBe listOf(300L, 100L)
+                            reader.finishes shouldBe [300L, 100L]
                             reader.currentProgressPct shouldBe null
                         }
                         readers.first { it.userId == "u2" }.let { reader ->
@@ -191,7 +191,7 @@ class BookReadersRepositoryImplTest :
                         everySuspend { bookReadership(BookId("b1")) } returns
                             AppResult.Success(
                                 BookReadership(
-                                    listOf(
+                                    [
                                         entry(
                                             "u2",
                                             "Jake",
@@ -200,7 +200,7 @@ class BookReadersRepositoryImplTest :
                                             lastPlayedAtMs = 7L,
                                         ),
                                         entry("u3", "Old Server", currentProgressPct = 10),
-                                    ),
+                                    ],
                                 ),
                             )
                     }
@@ -229,7 +229,7 @@ class BookReadersRepositoryImplTest :
                         everySuspend { bookReadership(BookId("b1")) } returns
                             AppResult.Success(
                                 BookReadership(
-                                    listOf(entry("u2", "Jake", finishes = listOf(300L), hardcoverFinishes = listOf(900L, 100L))),
+                                    [entry("u2", "Jake", finishes = [300L], hardcoverFinishes = [900L, 100L])],
                                 ),
                             )
                     }
@@ -238,8 +238,8 @@ class BookReadersRepositoryImplTest :
                     .observeReadersFor("b1")
                     .test {
                         val jake = awaitNonEmpty().single()
-                        jake.finishes shouldBe listOf(300L)
-                        jake.hardcoverFinishes shouldBe listOf(900L, 100L)
+                        jake.finishes shouldBe [300L]
+                        jake.hardcoverFinishes shouldBe [900L, 100L]
                         cancelAndIgnoreRemainingEvents()
                     }
             }
@@ -252,14 +252,14 @@ class BookReadersRepositoryImplTest :
                         everySuspend { bookReadership(BookId("b1")) } returns
                             AppResult.Success(
                                 BookReadership(
-                                    listOf(
+                                    [
                                         entry(
                                             "u2",
                                             "Jake",
-                                            finishes = listOf(900L, 300L),
-                                            finishesAlsoOnHardcover = listOf(900L),
+                                            finishes = [900L, 300L],
+                                            finishesAlsoOnHardcover = [900L],
                                         ),
-                                    ),
+                                    ],
                                 ),
                             )
                     }
@@ -268,9 +268,9 @@ class BookReadersRepositoryImplTest :
                     .observeReadersFor("b1")
                     .test {
                         val jake = awaitNonEmpty().single()
-                        jake.finishes shouldBe listOf(900L, 300L)
-                        jake.finishesAlsoOnHardcover shouldBe listOf(900L)
-                        jake.hardcoverFinishes shouldBe emptyList()
+                        jake.finishes shouldBe [900L, 300L]
+                        jake.finishesAlsoOnHardcover shouldBe [900L]
+                        jake.hardcoverFinishes shouldBe []
                         cancelAndIgnoreRemainingEvents()
                     }
             }
@@ -283,7 +283,7 @@ class BookReadersRepositoryImplTest :
                         everySuspend { bookReadership(BookId("b1")) } returns
                             AppResult.Success(
                                 BookReadership(
-                                    listOf(entry("u2", "Jake", finishes = listOf(900L, 300L), finishesAlsoOnHardcover = listOf(900L))),
+                                    [entry("u2", "Jake", finishes = [900L, 300L], finishesAlsoOnHardcover = [900L])],
                                 ),
                             )
                     }
@@ -310,7 +310,7 @@ class BookReadersRepositoryImplTest :
                     }
                 val dao = FakeBookReadershipDao()
                 dao.upsertAll(
-                    listOf(
+                    [
                         BookReadershipEntity(
                             bookId = "b1",
                             userId = "u2",
@@ -321,15 +321,15 @@ class BookReadersRepositoryImplTest :
                             observedAt = 1L,
                             finishesAlsoOnHardcoverJson = "900",
                         ),
-                    ),
+                    ],
                 )
 
                 repo(RpcChannel.forTest(service), dao, currentUser = user(id = "me"))
                     .observeReadersFor("b1")
                     .test {
                         val jake = awaitNonEmpty().single()
-                        jake.finishes shouldBe listOf(900L, 300L)
-                        jake.finishesAlsoOnHardcover shouldBe listOf(900L)
+                        jake.finishes shouldBe [900L, 300L]
+                        jake.finishesAlsoOnHardcover shouldBe [900L]
                         cancelAndIgnoreRemainingEvents()
                     }
             }
@@ -340,14 +340,14 @@ class BookReadersRepositoryImplTest :
                 val service =
                     mock<SocialService> {
                         everySuspend { bookReadership(BookId("b1")) } returns
-                            AppResult.Success(BookReadership(listOf(entry("u2", "Bob"), entry("u3", "Carol"))))
+                            AppResult.Success(BookReadership([entry("u2", "Bob"), entry("u3", "Carol")]))
                     }
 
                 repo(RpcChannel.forTest(service), FakeBookReadershipDao(), currentUser = null)
                     .observeReadersFor("b1")
                     .test {
                         val readers = awaitNonEmpty()
-                        readers.map { it.userId } shouldContainExactly listOf("u2", "u3")
+                        readers.map { it.userId } shouldContainExactly ["u2", "u3"]
                         readers.all { !it.isYou } shouldBe true
                         cancelAndIgnoreRemainingEvents()
                     }
@@ -359,10 +359,10 @@ class BookReadersRepositoryImplTest :
                 val service =
                     mock<SocialService> {
                         everySuspend { bookReadership(BookId("b1")) } sequentiallyReturns
-                            listOf(
-                                AppResult.Success(BookReadership(listOf(entry("u2", "Bob")))),
-                                AppResult.Success(BookReadership(listOf(entry("u2", "Bob"), entry("u3", "Carol")))),
-                            )
+                            [
+                                AppResult.Success(BookReadership([entry("u2", "Bob")])),
+                                AppResult.Success(BookReadership([entry("u2", "Bob"), entry("u3", "Carol")])),
+                            ]
                     }
                 val presence = PresenceRefreshSignal()
 
@@ -383,10 +383,10 @@ class BookReadersRepositoryImplTest :
                 val service =
                     mock<SocialService> {
                         everySuspend { bookReadership(BookId("b1")) } sequentiallyReturns
-                            listOf(
-                                AppResult.Success(BookReadership(listOf(entry("u2", "Bob")))),
-                                AppResult.Success(BookReadership(listOf(entry("u2", "Bob"), entry("u3", "Carol")))),
-                            )
+                            [
+                                AppResult.Success(BookReadership([entry("u2", "Bob")])),
+                                AppResult.Success(BookReadership([entry("u2", "Bob"), entry("u3", "Carol")])),
+                            ]
                     }
 
                 repo(RpcChannel.forTest(service), FakeBookReadershipDao(), currentUser = null)
@@ -406,7 +406,7 @@ class BookReadersRepositoryImplTest :
                 val service =
                     mock<SocialService> {
                         everySuspend { bookReadership(BookId("b1")) } returns
-                            AppResult.Success(BookReadership(listOf(entry("u2", "Bob"))))
+                            AppResult.Success(BookReadership([entry("u2", "Bob")]))
                     }
 
                 repo(RpcChannel.forTest(service), FakeBookReadershipDao(), currentUser = null)
@@ -428,17 +428,17 @@ class BookReadersRepositoryImplTest :
                 val service =
                     mock<SocialService> {
                         everySuspend { bookReadership(BookId("b1")) } sequentiallyReturns
-                            listOf(
-                                AppResult.Success(BookReadership(listOf(entry("u2", "Bob")))),
+                            [
+                                AppResult.Success(BookReadership([entry("u2", "Bob")])),
                                 AppResult.Failure(TransportError.NetworkUnavailable()),
-                            )
+                            ]
                     }
                 val presence = PresenceRefreshSignal()
 
                 repo(RpcChannel.forTest(service), FakeBookReadershipDao(), presence = presence, currentUser = null)
                     .observeReadersFor("b1")
                     .test {
-                        awaitNonEmpty().map { it.userId } shouldContainExactly listOf("u2")
+                        awaitNonEmpty().map { it.userId } shouldContainExactly ["u2"]
                         presence.ping() // triggers the failing refresh
                         // No new emission — the cache is untouched, still showing Bob.
                         expectNoEvents()
@@ -452,10 +452,10 @@ class BookReadersRepositoryImplTest :
                 val service =
                     mock<SocialService> {
                         everySuspend { bookReadership(BookId("b1")) } sequentiallyReturns
-                            listOf(
-                                AppResult.Success(BookReadership(listOf(entry("u2", "Bob")))),
-                                AppResult.Success(BookReadership(listOf(entry("u2", "Bob"), entry("u3", "Carol")))),
-                            )
+                            [
+                                AppResult.Success(BookReadership([entry("u2", "Bob")])),
+                                AppResult.Success(BookReadership([entry("u2", "Bob"), entry("u3", "Carol")])),
+                            ]
                     }
                 val presence = PresenceRefreshSignal()
 
@@ -493,7 +493,7 @@ class BookReadersRepositoryImplTest :
                 val service =
                     mock<SocialService> {
                         everySuspend { bookReadership(BookId("b1")) } returns
-                            AppResult.Success(BookReadership(listOf(entry("u2", "Jake", currentProgressPct = 43))))
+                            AppResult.Success(BookReadership([entry("u2", "Jake", currentProgressPct = 43)]))
                     }
                 val ratingDao = FakeBookRatingDao()
                 ratingDao.upsert(rating(bookId = "b1", userId = "u2", halfStars = 8, note = "Superb."))
@@ -515,7 +515,7 @@ class BookReadersRepositoryImplTest :
                 val service =
                     mock<SocialService> {
                         everySuspend { bookReadership(BookId("b1")) } returns
-                            AppResult.Success(BookReadership(emptyList()))
+                            AppResult.Success(BookReadership([]))
                     }
                 val ratingDao = FakeBookRatingDao()
                 ratingDao.upsert(rating(bookId = "b1", userId = "u9", halfStars = 6))
@@ -544,7 +544,7 @@ class BookReadersRepositoryImplTest :
 private class FakeBookReadershipDao : BookReadershipDao {
     private val byBook = mutableMapOf<String, MutableStateFlow<List<BookReadershipEntity>>>()
 
-    private fun flowFor(bookId: String) = byBook.getOrPut(bookId) { MutableStateFlow(emptyList()) }
+    private fun flowFor(bookId: String) = byBook.getOrPut(bookId) { MutableStateFlow([]) }
 
     override fun observeForBook(bookId: String): Flow<List<BookReadershipEntity>> = flowFor(bookId)
 
@@ -557,7 +557,7 @@ private class FakeBookReadershipDao : BookReadershipDao {
     }
 
     override suspend fun deleteForBook(bookId: String) {
-        flowFor(bookId).value = emptyList()
+        flowFor(bookId).value = []
     }
 
     // No books table in this fake — the book-tombstone sweep is exercised at the sync-domain seam,
@@ -565,7 +565,7 @@ private class FakeBookReadershipDao : BookReadershipDao {
     override suspend fun deleteWhereBookNotLive() = Unit
 
     override suspend fun deleteAll() {
-        byBook.keys.forEach { flowFor(it).value = emptyList() }
+        byBook.keys.forEach { flowFor(it).value = [] }
     }
 
     // Match the real DAO's @Transaction: one atomic replacement, not a delete-then-insert flicker.
@@ -607,7 +607,7 @@ private suspend fun app.cash.turbine.ReceiveTurbine<com.calypsan.listenup.client
 private class FakeBookRatingDao : BookRatingDao {
     private val byBook = mutableMapOf<String, MutableStateFlow<List<BookRatingEntity>>>()
 
-    private fun flowFor(bookId: String) = byBook.getOrPut(bookId) { MutableStateFlow(emptyList()) }
+    private fun flowFor(bookId: String) = byBook.getOrPut(bookId) { MutableStateFlow([]) }
 
     override suspend fun upsert(entity: BookRatingEntity) {
         flowFor(entity.bookId).update { existing -> existing.filter { it.userId != entity.userId } + entity }
@@ -652,7 +652,7 @@ private class FakeBookRatingDao : BookRatingDao {
 
 /** In-memory [PublicProfileDao] for commonTest — a single [MutableStateFlow] roster, live rows only. */
 private class FakeReaderPublicProfileDao : PublicProfileDao {
-    private val flow = MutableStateFlow<List<PublicProfileEntity>>(emptyList())
+    private val flow = MutableStateFlow<List<PublicProfileEntity>>([])
 
     override fun observeAll(): Flow<List<PublicProfileEntity>> = flow
 

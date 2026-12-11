@@ -89,13 +89,13 @@ internal class WorldEventEditRepositoryImpl(
         }
 
     override suspend fun recordEvent(draft: WorldEventDraft): AppResult<WorldEventEdit> =
-        recordEvents(listOf(draft)).map {
+        recordEvents([draft]).map {
             it.single()
         }
 
     override suspend fun recordEvents(drafts: List<WorldEventDraft>): AppResult<List<WorldEventEdit>> =
         editMutex.withLock {
-            if (drafts.isEmpty()) return@withLock AppResult.Success(emptyList())
+            if (drafts.isEmpty()) return@withLock AppResult.Success([])
             if (drafts.size > WorldEventRules.MAX_BATCH) {
                 return@withLock AppResult.Failure(
                     ValidationError(message = "Send at most ${WorldEventRules.MAX_BATCH} changes at once."),
@@ -301,7 +301,7 @@ internal class WorldEventEditRepositoryImpl(
         return offlineEditor.edit(
             channel = OutboxChannels.WorldEvents,
             entityId = row.id,
-            patch = EventsBatch(listOf(WorldEventOp.Upsert(upsert))),
+            patch = EventsBatch([WorldEventOp.Upsert(upsert)]),
             op = OpKind.Upsert,
         ) {
             applyRow(row)
@@ -314,7 +314,7 @@ internal class WorldEventEditRepositoryImpl(
         return offlineEditor.edit(
             channel = OutboxChannels.WorldEvents,
             entityId = row.id,
-            patch = EventsBatch(listOf(WorldEventOp.Delete(WorldEventId(row.id)))),
+            patch = EventsBatch([WorldEventOp.Delete(WorldEventId(row.id))]),
             op = OpKind.Delete,
         ) {
             worldEventDao.softDelete(id = row.id, deletedAt = now, revision = row.revision)

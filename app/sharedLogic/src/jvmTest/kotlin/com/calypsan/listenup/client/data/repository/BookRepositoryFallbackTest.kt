@@ -147,7 +147,7 @@ private fun withTestRepo(
 }
 
 /** A [MutableStateFlow]-backed empty list flow that emits once — so `combine` upstreams produce a value. */
-private fun <T> emptyFlowOf(): kotlinx.coroutines.flow.Flow<List<T>> = MutableStateFlow(emptyList())
+private fun <T> emptyFlowOf(): kotlinx.coroutines.flow.Flow<List<T>> = MutableStateFlow([])
 
 /** Seeds a minimal book aggregate into Room via the canonical sync write path. */
 private suspend fun seedRoom(
@@ -188,10 +188,10 @@ private fun payload(
         rootRelPath = "books/$id",
         inode = null,
         scannedAt = 1L,
-        contributors = emptyList(),
-        series = emptyList(),
-        audioFiles = emptyList(),
-        chapters = emptyList(),
+        contributors = [],
+        series = [],
+        audioFiles = [],
+        chapters = [],
         revision = 1L,
         updatedAt = 100L,
         createdAt = 1L,

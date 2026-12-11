@@ -31,13 +31,13 @@ class ListenUpSidecarRoundTripTest :
                             subtitle = "Book One of the Stormlight Archive",
                             description = "A war that could destroy the world.",
                             contributors =
-                                listOf(
+                                [
                                     SidecarContributor(name = "Brandon Sanderson", role = "author"),
                                     SidecarContributor(name = "Michael Kramer", role = "narrator"),
-                                ),
-                            series = listOf(SidecarSeriesEntry(name = "The Stormlight Archive", sequence = "1")),
-                            genres = listOf("Fantasy", "Epic Fantasy"),
-                            tags = listOf("favorites"),
+                                ],
+                            series = [SidecarSeriesEntry(name = "The Stormlight Archive", sequence = "1")],
+                            genres = ["Fantasy", "Epic Fantasy"],
+                            tags = ["favorites"],
                         ),
                     fieldProvenance =
                         mapOf(
@@ -53,10 +53,10 @@ class ListenUpSidecarRoundTripTest :
                         SidecarChapters(
                             source = "USER",
                             entries =
-                                listOf(
+                                [
                                     SidecarChapter(title = "Prelude", startMs = 0L),
                                     SidecarChapter(title = "Prologue", startMs = 120_000L),
-                                ),
+                                ],
                         ),
                 )
 

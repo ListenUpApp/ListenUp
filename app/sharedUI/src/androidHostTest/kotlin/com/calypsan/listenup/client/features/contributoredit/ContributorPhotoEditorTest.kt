@@ -110,7 +110,7 @@ class ContributorPhotoEditorTest {
         show(ContributorFrameEdit.Undecodable)
         compose.onNodeWithText("Choose another").performClick()
         choseAnother shouldBe true
-        events shouldBe emptyList()
+        events shouldBe []
     }
 
     @Test

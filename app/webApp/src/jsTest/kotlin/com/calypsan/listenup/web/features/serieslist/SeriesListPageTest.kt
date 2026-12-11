@@ -56,19 +56,19 @@ class SeriesListPageTest :
                 seriesPage(
                     contractLibrary(
                         series =
-                            listOf(
+                            [
                                 seriesWith("s2", "The Dark Tower", 7),
                                 seriesWith("s1", "Billy Summers", 1),
-                            ),
+                            ],
                     ),
                 )
 
             root.querySelectorAll(".srs-name").asList().map { it.textContent } shouldContainExactly
-                listOf("The Dark Tower", "Billy Summers")
+                ["The Dark Tower", "Billy Summers"]
         }
 
         test("a card counts its books, singular at one") {
-            val root = seriesPage(contractLibrary(series = listOf(seriesWith("s1", "Billy Summers", 1))))
+            val root = seriesPage(contractLibrary(series = [seriesWith("s1", "Billy Summers", 1)]))
 
             (root.querySelector(".srs-count") as HTMLElement).textContent shouldBe "1 book"
         }
@@ -77,10 +77,10 @@ class SeriesListPageTest :
         // as well as how many books — and wears a stacked edge so it reads as more than one series.
         test("a parent series' card counts its sub-series and its books, and wears a stack") {
             val parent = seriesWith("s1", "Cosmere", 23).copy(subSeriesCount = 4)
-            val root = seriesPage(contractLibrary(series = listOf(parent, seriesWith("s2", "Dune", 6))))
+            val root = seriesPage(contractLibrary(series = [parent, seriesWith("s2", "Dune", 6)]))
 
             val counts = root.querySelectorAll(".srs-count").asList().map { it.textContent }
-            counts shouldContainExactly listOf("4 series · 23 books", "6 books")
+            counts shouldContainExactly ["4 series · 23 books", "6 books"]
             root.querySelectorAll(".srs-cover.is-stack").length shouldBe 1
         }
 
@@ -89,7 +89,7 @@ class SeriesListPageTest :
             val root =
                 seriesPage(
                     contractLibrary(
-                        series = listOf(seriesWith("s1", "Billy Summers", 1), seriesWith("s2", "The Dark Tower", 7)),
+                        series = [seriesWith("s1", "Billy Summers", 1), seriesWith("s2", "The Dark Tower", 7)],
                     ),
                     onOpenSeries = { opened = it },
                 )
@@ -103,7 +103,7 @@ class SeriesListPageTest :
             val root =
                 seriesPage(
                     contractLibrary(
-                        series = listOf(seriesWith("s1", "The Dark Tower", 7)),
+                        series = [seriesWith("s1", "The Dark Tower", 7)],
                         seriesProgress = mapOf(SeriesId("s1") to SeriesProgress(finishedCount = 3, totalCount = 7)),
                     ),
                 )
@@ -115,7 +115,7 @@ class SeriesListPageTest :
             val root =
                 seriesPage(
                     contractLibrary(
-                        series = listOf(seriesWith("s1", "The Dark Tower", 7)),
+                        series = [seriesWith("s1", "The Dark Tower", 7)],
                         seriesProgress = mapOf(SeriesId("s1") to SeriesProgress(finishedCount = 7, totalCount = 7)),
                     ),
                 )
@@ -127,7 +127,7 @@ class SeriesListPageTest :
             val root =
                 seriesPage(
                     contractLibrary(
-                        series = listOf(seriesWith("s1", "The Dark Tower", 7)),
+                        series = [seriesWith("s1", "The Dark Tower", 7)],
                         seriesProgress = mapOf(SeriesId("s1") to SeriesProgress(finishedCount = 0, totalCount = 7)),
                     ),
                 )
@@ -138,16 +138,16 @@ class SeriesListPageTest :
         }
 
         test("series by name carry the shared letter headings, and no other sort does") {
-            val series = listOf(seriesWith("s1", "Dune", 2), seriesWith("s2", "The Wandering Inn", 9))
+            val series = [seriesWith("s1", "Dune", 2), seriesWith("s2", "The Wandering Inn", 9)]
             val byName =
                 seriesPage(
                     contractLibrary(
                         series = series,
-                        seriesLetters = listOf(LetterSection("D", 0, 1), LetterSection("W", 1, 1)),
+                        seriesLetters = [LetterSection("D", 0, 1), LetterSection("W", 1, 1)],
                     ),
                 )
             // Each letter is captioned with its size, as the Books grid's are ("96 books").
-            byName.querySelectorAll(".lib-section").asList().map { it.textContent } shouldBe listOf("D1 series", "W1 series")
+            byName.querySelectorAll(".lib-section").asList().map { it.textContent } shouldBe ["D1 series", "W1 series"]
 
             val byCount =
                 seriesPage(
@@ -166,7 +166,7 @@ class SeriesListPageTest :
                 seriesPage(
                     contractLibrary(
                         series = series,
-                        seriesLetters = listOf(LetterSection("D", 0, 3), LetterSection("W", 3, 3)),
+                        seriesLetters = [LetterSection("D", 0, 3), LetterSection("W", 3, 3)],
                     ),
                 )
             val jumpW = root.querySelector(".lib-rail button[aria-label=\"Jump to W\"]") as HTMLElement
@@ -181,7 +181,7 @@ class SeriesListPageTest :
             val root =
                 seriesPage(
                     contractLibrary(
-                        series = listOf(seriesWith("s1", "Dune", 2), seriesWith("s2", "Wool", 3)),
+                        series = [seriesWith("s1", "Dune", 2), seriesWith("s2", "Wool", 3)],
                         seriesSortState = SortState(SortCategory.BOOK_COUNT, SortDirection.DESCENDING),
                     ),
                 )
@@ -193,7 +193,7 @@ class SeriesListPageTest :
             val root =
                 seriesPage(
                     contractLibrary(
-                        series = listOf(seriesWith("s1", "The Dark Tower", 7)),
+                        series = [seriesWith("s1", "The Dark Tower", 7)],
                         seriesProgress = emptyMap(),
                     ),
                 )
@@ -206,7 +206,7 @@ class SeriesListPageTest :
             val root =
                 seriesPage(
                     contractLibrary(
-                        series = listOf(seriesWith("s1", "Billy Summers", 1)),
+                        series = [seriesWith("s1", "Billy Summers", 1)],
                         seriesSortState = SortState(SortCategory.BOOK_COUNT, SortDirection.ASCENDING),
                     ),
                     onEvent = { events += it },
@@ -218,14 +218,14 @@ class SeriesListPageTest :
                 "Number of books"
             (root.querySelectorAll("[role=menuitemradio]").item(0) as HTMLElement).click()
 
-            events shouldContainExactly listOf(LibraryUiEvent.SeriesCategoryChanged(SortCategory.NAME))
+            events shouldContainExactly [LibraryUiEvent.SeriesCategoryChanged(SortCategory.NAME)]
         }
 
         test("choosing the other direction reports the series toggle, not the books one") {
             val events = mutableListOf<LibraryUiEvent>()
             val root =
                 seriesPage(
-                    contractLibrary(series = listOf(seriesWith("s1", "Billy Summers", 1))),
+                    contractLibrary(series = [seriesWith("s1", "Billy Summers", 1)]),
                     onEvent = { events += it },
                 )
 
@@ -233,7 +233,7 @@ class SeriesListPageTest :
             awaitFrame()
             (root.querySelectorAll("[role=group][aria-label=\"Direction\"] [role=menuitemradio]").item(1) as HTMLElement).click()
 
-            events shouldContainExactly listOf(LibraryUiEvent.SeriesDirectionToggled)
+            events shouldContainExactly [LibraryUiEvent.SeriesDirectionToggled]
         }
 
         test("the Series chip is the active one, so the reader knows which tab they are on") {

@@ -105,12 +105,12 @@ class BookDetailViewModelTest :
             fun setup() {
                 every { playbackPositionRepository.observe(any()) } returns flowOf(null)
                 every { userRepository.observeCurrentUser() } returns flowOf(null)
-                every { shelfRepository.observeMyShelves(any()) } returns flowOf(emptyList())
-                every { shelfRepository.observeShelvesContainingBook(any()) } returns flowOf(emptyList())
-                every { tagRepository.observeAll() } returns flowOf(emptyList())
+                every { shelfRepository.observeMyShelves(any()) } returns flowOf([])
+                every { shelfRepository.observeShelvesContainingBook(any()) } returns flowOf([])
+                every { tagRepository.observeAll() } returns flowOf([])
                 every { userRepository.observeIsAdmin() } returns flowOf(false)
-                every { documentRepository.observeDocuments(any()) } returns flowOf(emptyList())
-                every { collectionRepository.observeCollections() } returns flowOf(emptyList())
+                every { documentRepository.observeDocuments(any()) } returns flowOf([])
+                every { collectionRepository.observeCollections() } returns flowOf([])
             }
 
             fun build(): BookDetailViewModel =
@@ -199,7 +199,7 @@ class BookDetailViewModelTest :
                 // Given
                 val fixture = createTestFixture()
                 val book = TestData.bookDetail(title = "My Book", description = "A description")
-                val chapters = listOf(TestData.chapter(id = "ch1"), TestData.chapter(id = "ch2"))
+                val chapters = [TestData.chapter(id = "ch1"), TestData.chapter(id = "ch2")]
                 every { fixture.bookRepository.observeBookDetail("book-1") } returns flowOf(book)
                 every { fixture.bookRepository.observeChapters("book-1") } returns flowOf(chapters)
                 val viewModel = fixture.build()
@@ -227,7 +227,7 @@ class BookDetailViewModelTest :
                 // Given
                 val fixture = createTestFixture()
                 every { fixture.bookRepository.observeBookDetail("nonexistent") } returns flowOf(null)
-                every { fixture.bookRepository.observeChapters(any()) } returns flowOf(emptyList())
+                every { fixture.bookRepository.observeChapters(any()) } returns flowOf([])
                 val viewModel = fixture.build()
 
                 turbineScope {
@@ -260,7 +260,7 @@ class BookDetailViewModelTest :
                         seriesSequence = 1.0,
                     )
                 every { fixture.bookRepository.observeBookDetail(any()) } returns flowOf(book)
-                every { fixture.bookRepository.observeChapters(any()) } returns flowOf(emptyList())
+                every { fixture.bookRepository.observeChapters(any()) } returns flowOf([])
                 val viewModel = fixture.build()
 
                 turbineScope {
@@ -289,10 +289,10 @@ class BookDetailViewModelTest :
                     parent: String? = null,
                 ) = Series(id = SeriesId(id), name = name, parentId = parent?.let(::SeriesId), parentPosition = 0)
                 fixture.hierarchy.value =
-                    SeriesHierarchy(listOf(series("mistborn", "Mistborn"), series("era1", "Era 1", "mistborn")), emptyList())
+                    SeriesHierarchy([series("mistborn", "Mistborn"), series("era1", "Era 1", "mistborn")], [])
                 val book = TestData.bookDetail(seriesId = "era1", seriesName = "Era 1", seriesSequence = 1.0)
                 every { fixture.bookRepository.observeBookDetail(any()) } returns flowOf(book)
-                every { fixture.bookRepository.observeChapters(any()) } returns flowOf(emptyList())
+                every { fixture.bookRepository.observeChapters(any()) } returns flowOf([])
                 val viewModel = fixture.build()
 
                 turbineScope {
@@ -303,23 +303,23 @@ class BookDetailViewModelTest :
                     first.seriesPaths
                         .single()
                         .ancestors
-                        .map { it.name } shouldBe listOf("Mistborn")
+                        .map { it.name } shouldBe ["Mistborn"]
 
                     fixture.hierarchy.value =
                         SeriesHierarchy(
-                            listOf(
+                            [
                                 series("cosmere", "Cosmere"),
                                 series("mistborn", "Mistborn", "cosmere"),
                                 series("era1", "Era 1", "mistborn"),
-                            ),
-                            emptyList(),
+                            ],
+                            [],
                         )
                     advanceUntilIdle()
                     val moved = states.expectMostRecentItem() as BookDetailUiState.Ready
                     moved.seriesPaths
                         .single()
                         .ancestors
-                        .map { it.name } shouldBe listOf("Cosmere", "Mistborn")
+                        .map { it.name } shouldBe ["Cosmere", "Mistborn"]
                     states.cancel()
                 }
             }
@@ -336,7 +336,7 @@ class BookDetailViewModelTest :
                         seriesSequence = 1.0,
                     )
                 every { fixture.bookRepository.observeBookDetail(any()) } returns flowOf(book)
-                every { fixture.bookRepository.observeChapters(any()) } returns flowOf(emptyList())
+                every { fixture.bookRepository.observeChapters(any()) } returns flowOf([])
                 val viewModel = fixture.build()
 
                 turbineScope {
@@ -365,7 +365,7 @@ class BookDetailViewModelTest :
                         seriesName = null,
                     )
                 every { fixture.bookRepository.observeBookDetail(any()) } returns flowOf(book)
-                every { fixture.bookRepository.observeChapters(any()) } returns flowOf(emptyList())
+                every { fixture.bookRepository.observeChapters(any()) } returns flowOf([])
                 val viewModel = fixture.build()
 
                 turbineScope {
@@ -391,14 +391,14 @@ class BookDetailViewModelTest :
                 // Given
                 val fixture = createTestFixture()
                 val bookGenres =
-                    listOf(
+                    [
                         Genre(id = "g1", name = "Fiction", slug = "fiction", path = "/fiction"),
                         Genre(id = "g2", name = "Fantasy", slug = "fantasy", path = "/fiction/fantasy"),
                         Genre(id = "g3", name = "Adventure", slug = "adventure", path = "/fiction/adventure"),
-                    )
+                    ]
                 val book = TestData.bookDetail(genres = bookGenres)
                 every { fixture.bookRepository.observeBookDetail(any()) } returns flowOf(book)
-                every { fixture.bookRepository.observeChapters(any()) } returns flowOf(emptyList())
+                every { fixture.bookRepository.observeChapters(any()) } returns flowOf([])
                 val viewModel = fixture.build()
 
                 turbineScope {
@@ -427,7 +427,7 @@ class BookDetailViewModelTest :
                 val fixture = createTestFixture()
                 val book = TestData.bookDetail()
                 every { fixture.bookRepository.observeBookDetail(any()) } returns flowOf(book)
-                every { fixture.bookRepository.observeChapters(any()) } returns flowOf(emptyList())
+                every { fixture.bookRepository.observeChapters(any()) } returns flowOf([])
                 // BookDetail genres default to empty
                 val viewModel = fixture.build()
 
@@ -455,7 +455,7 @@ class BookDetailViewModelTest :
                 val fixture = createTestFixture()
                 val book = TestData.bookDetail()
                 every { fixture.bookRepository.observeBookDetail(any()) } returns flowOf(book)
-                every { fixture.bookRepository.observeChapters(any()) } returns flowOf(emptyList())
+                every { fixture.bookRepository.observeChapters(any()) } returns flowOf([])
                 val viewModel = fixture.build()
 
                 turbineScope {
@@ -484,7 +484,7 @@ class BookDetailViewModelTest :
                 val book = TestData.bookDetail(duration = 3_600_000L) // 1 hour
                 val position = createPlaybackPosition(positionMs = 1_800_000L) // 30 min in
                 every { fixture.bookRepository.observeBookDetail(any()) } returns flowOf(book)
-                every { fixture.bookRepository.observeChapters(any()) } returns flowOf(emptyList())
+                every { fixture.bookRepository.observeChapters(any()) } returns flowOf([])
                 every { fixture.playbackPositionRepository.observe(any()) } returns flowOf(position)
                 val viewModel = fixture.build()
 
@@ -510,7 +510,7 @@ class BookDetailViewModelTest :
                 val fixture = createTestFixture()
                 val book = TestData.bookDetail(duration = 3_600_000L)
                 every { fixture.bookRepository.observeBookDetail(any()) } returns flowOf(book)
-                every { fixture.bookRepository.observeChapters(any()) } returns flowOf(emptyList())
+                every { fixture.bookRepository.observeChapters(any()) } returns flowOf([])
                 every { fixture.playbackPositionRepository.observe(any()) } returns flowOf(null)
                 val viewModel = fixture.build()
 
@@ -538,7 +538,7 @@ class BookDetailViewModelTest :
                 // 100 s from the end: past the one-hour book's 36 s of credits, so still in progress.
                 val position = createPlaybackPosition(positionMs = 3_500_000L)
                 every { fixture.bookRepository.observeBookDetail(any()) } returns flowOf(book)
-                every { fixture.bookRepository.observeChapters(any()) } returns flowOf(emptyList())
+                every { fixture.bookRepository.observeChapters(any()) } returns flowOf([])
                 every { fixture.playbackPositionRepository.observe(any()) } returns flowOf(position)
                 val viewModel = fixture.build()
 
@@ -570,7 +570,7 @@ class BookDetailViewModelTest :
                 val book = TestData.bookDetail(duration = 10_800_000L) // 3 hours
                 val position = createPlaybackPosition(positionMs = 2_700_000L) // 45 min in
                 every { fixture.bookRepository.observeBookDetail(any()) } returns flowOf(book)
-                every { fixture.bookRepository.observeChapters(any()) } returns flowOf(emptyList())
+                every { fixture.bookRepository.observeChapters(any()) } returns flowOf([])
                 every { fixture.playbackPositionRepository.observe(any()) } returns flowOf(position)
                 val viewModel = fixture.build()
 
@@ -597,7 +597,7 @@ class BookDetailViewModelTest :
                 val book = TestData.bookDetail(duration = 3_600_000L) // 1 hour
                 val position = createPlaybackPosition(positionMs = 2_700_000L) // 45 min in
                 every { fixture.bookRepository.observeBookDetail(any()) } returns flowOf(book)
-                every { fixture.bookRepository.observeChapters(any()) } returns flowOf(emptyList())
+                every { fixture.bookRepository.observeChapters(any()) } returns flowOf([])
                 every { fixture.playbackPositionRepository.observe(any()) } returns flowOf(position)
                 val viewModel = fixture.build()
 
@@ -624,17 +624,17 @@ class BookDetailViewModelTest :
                 // Given - tags come bundled with BookDetail; allTags is the picker-wide flow
                 val fixture = createTestFixture()
                 val bookTags =
-                    listOf(
+                    [
                         Tag(id = "tag-1", name = "Favorites", slug = "favorites"),
-                    )
+                    ]
                 val allTags =
-                    listOf(
+                    [
                         Tag(id = "tag-1", name = "Favorites", slug = "favorites"),
                         Tag(id = "tag-2", name = "To Read", slug = "to-read"),
-                    )
+                    ]
                 val book = TestData.bookDetail(tags = bookTags)
                 every { fixture.bookRepository.observeBookDetail(any()) } returns flowOf(book)
-                every { fixture.bookRepository.observeChapters(any()) } returns flowOf(emptyList())
+                every { fixture.bookRepository.observeChapters(any()) } returns flowOf([])
                 every { fixture.tagRepository.observeAll() } returns flowOf(allTags)
                 val viewModel = fixture.build()
 
@@ -663,7 +663,7 @@ class BookDetailViewModelTest :
                 val fixture = createTestFixture()
                 val book = TestData.bookDetail()
                 every { fixture.bookRepository.observeBookDetail(any()) } returns flowOf(book)
-                every { fixture.bookRepository.observeChapters(any()) } returns flowOf(emptyList())
+                every { fixture.bookRepository.observeChapters(any()) } returns flowOf([])
                 val viewModel = fixture.build()
 
                 turbineScope {
@@ -699,7 +699,7 @@ class BookDetailViewModelTest :
                         awaitCancellation()
                     }
                 every { fixture.bookRepository.observeBookDetail("book-Y") } returns flowOf(bookY)
-                every { fixture.bookRepository.observeChapters(any()) } returns flowOf(emptyList())
+                every { fixture.bookRepository.observeChapters(any()) } returns flowOf([])
                 val viewModel = fixture.build()
 
                 turbineScope {
@@ -732,7 +732,7 @@ class BookDetailViewModelTest :
                         awaitCancellation()
                     }
                 every { fixture.bookRepository.observeBookDetail("book-2") } returns flowOf(book2)
-                every { fixture.bookRepository.observeChapters(any()) } returns flowOf(emptyList())
+                every { fixture.bookRepository.observeChapters(any()) } returns flowOf([])
                 every { fixture.playbackPositionRepository.observe(any()) } returns flowOf(null)
                 val viewModel = fixture.build()
 
@@ -767,7 +767,7 @@ class BookDetailViewModelTest :
                 val fixture = createTestFixture()
                 val book = TestData.bookDetail(id = "book-1")
                 every { fixture.bookRepository.observeBookDetail("book-1") } returns flowOf(book)
-                every { fixture.bookRepository.observeChapters(any()) } returns flowOf(emptyList())
+                every { fixture.bookRepository.observeChapters(any()) } returns flowOf([])
                 // Set the fake to an availability state the VM must propagate
                 fixture.bookAvailability.stateFlow.value =
                     BookAvailability.State(
@@ -814,10 +814,10 @@ class BookDetailViewModelTest :
                 val fixture = createTestFixture()
                 val book = TestData.bookDetail(title = "My Book")
                 every { fixture.bookRepository.observeBookDetail("book-1") } returns flowOf(book)
-                every { fixture.bookRepository.observeChapters("book-1") } returns flowOf(emptyList())
+                every { fixture.bookRepository.observeChapters("book-1") } returns flowOf([])
                 every { fixture.shelfRepository.observeShelvesContainingBook(BookId("book-1")) } returns
                     flowOf(
-                        listOf(
+                        [
                             Shelf(
                                 id = ShelfId("s1"),
                                 name = "To Read",
@@ -830,7 +830,7 @@ class BookDetailViewModelTest :
                                 createdAtMs = 0L,
                                 updatedAtMs = 0L,
                             ),
-                        ),
+                        ],
                     )
                 val viewModel = fixture.build()
 
@@ -839,7 +839,7 @@ class BookDetailViewModelTest :
                     membership.awaitItem() // initial emptyList seed
                     viewModel.loadBook("book-1")
                     advanceUntilIdle()
-                    membership.expectMostRecentItem().map { it.id.value } shouldContainExactly listOf("s1")
+                    membership.expectMostRecentItem().map { it.id.value } shouldContainExactly ["s1"]
                     membership.cancel()
                 }
             }
@@ -854,9 +854,9 @@ class BookDetailViewModelTest :
                 val doc1 = TestData.bookDocument(id = "doc-1", index = 0, filename = "map.pdf")
                 val doc2 = TestData.bookDocument(id = "doc-2", index = 1, filename = "extras/notes.pdf")
                 every { fixture.bookRepository.observeBookDetail("book-1") } returns flowOf(book)
-                every { fixture.bookRepository.observeChapters("book-1") } returns flowOf(emptyList())
+                every { fixture.bookRepository.observeChapters("book-1") } returns flowOf([])
                 every { fixture.documentRepository.observeDocuments(BookId("book-1")) } returns
-                    flowOf(listOf(doc1, doc2))
+                    flowOf([doc1, doc2])
                 val viewModel = fixture.build()
 
                 turbineScope {
@@ -881,8 +881,8 @@ class BookDetailViewModelTest :
                 val book = TestData.bookDetail(id = "book-1")
                 val doc = TestData.bookDocument(id = "doc-1", format = "pdf")
                 every { fixture.bookRepository.observeBookDetail("book-1") } returns flowOf(book)
-                every { fixture.bookRepository.observeChapters("book-1") } returns flowOf(emptyList())
-                every { fixture.documentRepository.observeDocuments(BookId("book-1")) } returns flowOf(listOf(doc))
+                every { fixture.bookRepository.observeChapters("book-1") } returns flowOf([])
+                every { fixture.documentRepository.observeDocuments(BookId("book-1")) } returns flowOf([doc])
                 everySuspend {
                     fixture.documentRepository.ensureLocal(BookId("book-1"), "doc-1")
                 } returns AppResult.Success("/cache/book-1/doc-1.pdf")
@@ -925,8 +925,8 @@ class BookDetailViewModelTest :
                 val book = TestData.bookDetail(id = "book-1")
                 val doc = TestData.bookDocument(id = "doc-2", format = "epub")
                 every { fixture.bookRepository.observeBookDetail("book-1") } returns flowOf(book)
-                every { fixture.bookRepository.observeChapters("book-1") } returns flowOf(emptyList())
-                every { fixture.documentRepository.observeDocuments(BookId("book-1")) } returns flowOf(listOf(doc))
+                every { fixture.bookRepository.observeChapters("book-1") } returns flowOf([])
+                every { fixture.documentRepository.observeDocuments(BookId("book-1")) } returns flowOf([doc])
                 val viewModel = fixture.build()
 
                 turbineScope {
@@ -965,8 +965,8 @@ class BookDetailViewModelTest :
                 val book = TestData.bookDetail(id = "book-1")
                 val doc = TestData.bookDocument(id = "doc-1", format = "pdf")
                 every { fixture.bookRepository.observeBookDetail("book-1") } returns flowOf(book)
-                every { fixture.bookRepository.observeChapters("book-1") } returns flowOf(emptyList())
-                every { fixture.documentRepository.observeDocuments(BookId("book-1")) } returns flowOf(listOf(doc))
+                every { fixture.bookRepository.observeChapters("book-1") } returns flowOf([])
+                every { fixture.documentRepository.observeDocuments(BookId("book-1")) } returns flowOf([doc])
                 val gate = CompletableDeferred<AppResult<String>>()
                 everySuspend { fixture.documentRepository.ensureLocal(BookId("book-1"), "doc-1") } calls { gate.await() }
                 val viewModel = watch(fixture.build())
@@ -1016,7 +1016,7 @@ class BookDetailViewModelTest :
                 val fixture = createTestFixture()
                 val book = TestData.bookDetail(id = "book-1")
                 every { fixture.bookRepository.observeBookDetail("book-1") } returns flowOf(book)
-                every { fixture.bookRepository.observeChapters("book-1") } returns flowOf(emptyList())
+                every { fixture.bookRepository.observeChapters("book-1") } returns flowOf([])
                 val newCollection = collection(id = "col-1", name = "New Collection")
                 everySuspend { fixture.collectionRepository.create("test-library", "New Collection") } returns
                     AppResult.Success(newCollection)
@@ -1054,7 +1054,7 @@ class BookDetailViewModelTest :
                 val fixture = createTestFixture()
                 val book = TestData.bookDetail(id = "book-1")
                 every { fixture.bookRepository.observeBookDetail("book-1") } returns flowOf(book)
-                every { fixture.bookRepository.observeChapters("book-1") } returns flowOf(emptyList())
+                every { fixture.bookRepository.observeChapters("book-1") } returns flowOf([])
                 everySuspend { fixture.collectionRepository.create("test-library", "New Collection") } returns
                     AppResult.Failure(InternalError(debugInfo = "boom"))
                 val viewModel = fixture.build()
@@ -1087,7 +1087,7 @@ class BookDetailViewModelTest :
                 val fixture = createTestFixture()
                 val book = TestData.bookDetail(id = "book-1")
                 every { fixture.bookRepository.observeBookDetail("book-1") } returns flowOf(book)
-                every { fixture.bookRepository.observeChapters("book-1") } returns flowOf(emptyList())
+                every { fixture.bookRepository.observeChapters("book-1") } returns flowOf([])
                 val newCollection = collection(id = "col-1", name = "New Collection")
                 everySuspend { fixture.collectionRepository.create("test-library", "New Collection") } returns
                     AppResult.Success(newCollection)
@@ -1124,8 +1124,8 @@ class BookDetailViewModelTest :
                 val book = TestData.bookDetail(id = "book-1")
                 val doc = TestData.bookDocument(id = "doc-1", format = "pdf")
                 every { fixture.bookRepository.observeBookDetail("book-1") } returns flowOf(book)
-                every { fixture.bookRepository.observeChapters("book-1") } returns flowOf(emptyList())
-                every { fixture.documentRepository.observeDocuments(BookId("book-1")) } returns flowOf(listOf(doc))
+                every { fixture.bookRepository.observeChapters("book-1") } returns flowOf([])
+                every { fixture.documentRepository.observeDocuments(BookId("book-1")) } returns flowOf([doc])
                 val gate = CompletableDeferred<AppResult<String>>()
                 everySuspend { fixture.documentRepository.ensureLocal(BookId("book-1"), "doc-1") } calls { gate.await() }
                 val viewModel = watch(fixture.build())
@@ -1160,7 +1160,7 @@ class BookDetailViewModelTest :
                 val fixture = createTestFixture()
                 val book = TestData.bookDetail(id = "book-1")
                 every { fixture.bookRepository.observeBookDetail("book-1") } returns flowOf(book)
-                every { fixture.bookRepository.observeChapters("book-1") } returns flowOf(emptyList())
+                every { fixture.bookRepository.observeChapters("book-1") } returns flowOf([])
                 everySuspend { fixture.bookRepository.deleteBook(BookId("book-1")) } returns AppResult.Success(Unit)
                 val viewModel = fixture.build()
 
@@ -1191,7 +1191,7 @@ class BookDetailViewModelTest :
                 val book = TestData.bookDetail(id = "book-1")
                 val refusal = BookError.FolderNotExclusive(otherBookId = "book-2", otherBookTitle = "Animal Farm")
                 every { fixture.bookRepository.observeBookDetail("book-1") } returns flowOf(book)
-                every { fixture.bookRepository.observeChapters("book-1") } returns flowOf(emptyList())
+                every { fixture.bookRepository.observeChapters("book-1") } returns flowOf([])
                 everySuspend {
                     fixture.bookRepository.deleteBook(BookId("book-1"))
                 } returns AppResult.Failure(refusal)
@@ -1231,7 +1231,7 @@ class BookDetailViewModelTest :
                 val fixture = createTestFixture()
                 fixture.permissionsRepository.granted.value = emptySet()
                 every { fixture.bookRepository.observeBookDetail("book-1") } returns flowOf(TestData.bookDetail())
-                every { fixture.bookRepository.observeChapters("book-1") } returns flowOf(emptyList())
+                every { fixture.bookRepository.observeChapters("book-1") } returns flowOf([])
                 val viewModel = fixture.build()
 
                 turbineScope {

@@ -47,21 +47,21 @@ class ContributorPhotoParityTest :
         test("the contributors list shows a contributor's photo, framed, not only initials") {
             val host =
                 contributorsPage(
-                    listOf(
+                    [
                         contributor(
                             id = "c-weir",
                             name = "Andy Weir",
                             imagePath = "contributors/abc.jpg",
                             imageFrame = ImageFrame(0.5, 0.3, 1.5),
                         ),
-                    ),
+                    ],
                 )
             val img = (host.querySelector(".contrib-avatar img.framed-img") as? HTMLImageElement).shouldNotBeNull()
             img.getAttribute("src") shouldBe "/api/v1/contributors/c-weir/photo?v=contributors/abc.jpg"
         }
 
         test("a contributor with no photo keeps the initials and asks for nothing") {
-            val host = contributorsPage(listOf(contributor(id = "c-x", name = "Ann Leckie")))
+            val host = contributorsPage([contributor(id = "c-x", name = "Ann Leckie")])
             host.querySelector(".contrib-avatar img").shouldBeNull()
             host.querySelector(".contrib-avatar")!!.textContent shouldBe "AL"
         }

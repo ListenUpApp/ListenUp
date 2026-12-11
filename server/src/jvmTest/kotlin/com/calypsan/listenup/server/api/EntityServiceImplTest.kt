@@ -76,11 +76,11 @@ private class World(
 
 private suspend fun SqlTestDatabases.storyWorld(): World {
     sql.seedTestLibraryAndFolder()
-    listOf("member", "nocontrib", "curator").forEach { sql.seedTestUser(it) }
+    ["member", "nocontrib", "curator"].forEach { sql.seedTestUser(it) }
     sql.seedTestUser("root", UserRoleColumn.ROOT)
     val redRising = seedSeriesWithBooks("Red Rising", "open", "hidden")
     val sealed = seedSeriesWithBooks("Sealed", "hidden2")
-    listOf("member", "nocontrib", "curator").forEach { makeBookAccessible(sql, driver, bookId = "open", viewerId = it) }
+    ["member", "nocontrib", "curator"].forEach { makeBookAccessible(sql, driver, bookId = "open", viewerId = it) }
     val _ = sql.usersQueries.updateStoryWorldPermissionFlags(can_contribute_story_world = 0L, can_curate_story_world = 0L, id = "nocontrib")
     val _ = sql.usersQueries.updateStoryWorldPermissionFlags(can_contribute_story_world = 1L, can_curate_story_world = 1L, id = "curator")
     val service = EntityServiceImpl(entityRepository(), PermissionPolicy(sql), BookAccessPolicy(sql, driver))
@@ -114,7 +114,7 @@ class EntityServiceImplTest :
                     val world = storyWorld()
                     val member = world.asMember("member")
                     val root = world.asRoot()
-                    listOf("a", "b", "c").forEach { root.upsertEntity(upsert(it, homeBookId = "open")) }
+                    ["a", "b", "c"].forEach { root.upsertEntity(upsert(it, homeBookId = "open")) }
 
                     member.deleteEntity(EntityId("c")) shouldBe AppResult.Success(Unit)
                     member
@@ -136,18 +136,18 @@ class EntityServiceImplTest :
                 runTest {
                     val world = storyWorld()
                     val root = world.asRoot()
-                    listOf("a", "b").forEach { root.upsertEntity(upsert(it, homeBookId = "open")) }
+                    ["a", "b"].forEach { root.upsertEntity(upsert(it, homeBookId = "open")) }
                     root.upsertEntity(upsert("a", homeBookId = "open", name = "Renamed"))
                     val none = world.asMember("nocontrib")
 
-                    listOf(
+                    [
                         none.upsertEntity(upsert("x", homeBookId = "open")),
                         none.upsertEntity(upsert("a", homeBookId = "open", name = "Mine now")),
                         none.deleteEntity(EntityId("a")),
                         none.mergeEntities(EntityId("a"), EntityId("b")),
                         none.revert(world.changeOf("a", StoryWorldOp.UPDATE)),
                         none.revert(world.changeOf("b", StoryWorldOp.CREATE)),
-                    ).forEach { result ->
+                    ].forEach { result ->
                         result
                             .shouldBeInstanceOf<AppResult.Failure>()
                             .error
@@ -337,7 +337,7 @@ class EntityServiceImplTest :
                 runTest {
                     val world = storyWorld()
                     val root = world.asRoot()
-                    listOf("u", "c", "d", "m", "t").forEach { root.upsertEntity(upsert(it, homeBookId = "open")) }
+                    ["u", "c", "d", "m", "t"].forEach { root.upsertEntity(upsert(it, homeBookId = "open")) }
                     root.upsertEntity(upsert("u", homeBookId = "open", name = "Renamed"))
                     root.deleteEntity(EntityId("d"))
                     root.mergeEntities(EntityId("m"), EntityId("t"))
@@ -376,7 +376,7 @@ class EntityServiceImplTest :
                         .data
                         .after
                         ?.deletedAt shouldBe null
-                    entityRepository().listLiveForBook(BookId("open")).map { it.name } shouldBe listOf("d")
+                    entityRepository().listLiveForBook(BookId("open")).map { it.name } shouldBe ["d"]
                 }
             }
         }

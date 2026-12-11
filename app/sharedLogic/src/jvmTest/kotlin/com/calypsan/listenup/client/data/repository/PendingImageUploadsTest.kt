@@ -222,7 +222,7 @@ class PendingImageUploadsTest :
 
                     outcome.uploaded shouldBe 1
                     outcome.stillPending shouldBe 0
-                    f.api.sent shouldBe listOf(SentImage(PendingImageKind.BookCover, "b1", listOf<Byte>(1, 2, 3)))
+                    f.api.sent shouldBe [SentImage(PendingImageKind.BookCover, "b1", listOf<Byte>(1, 2, 3))]
                     f.uploads.isPending(PendingImageKind.BookCover, "b1") shouldBe false
                 } finally {
                     f.close()
@@ -315,7 +315,7 @@ class PendingImageUploadsTest :
 
                     f.uploads.drain().uploaded shouldBe 1
 
-                    f.api.sent shouldBe listOf(SentImage(PendingImageKind.BookCover, "b1", listOf<Byte>(9, 9)))
+                    f.api.sent shouldBe [SentImage(PendingImageKind.BookCover, "b1", listOf<Byte>(9, 9))]
                 } finally {
                     f.close()
                 }
@@ -412,7 +412,7 @@ class PendingImageUploadsTest :
                     val reopened = open()
                     try {
                         reopened.pendingImageUploadDao().pendingFor("u1").map { it.kind to it.entityId } shouldBe
-                            listOf("ContributorImage" to "c1")
+                            ["ContributorImage" to "c1"]
                     } finally {
                         reopened.close()
                     }

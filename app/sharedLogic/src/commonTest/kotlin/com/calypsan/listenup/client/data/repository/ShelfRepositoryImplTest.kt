@@ -76,7 +76,7 @@ class ShelfRepositoryImplTest :
             shelfBookDao: ShelfBookDao = mock(MockMode.autofill),
             userDao: UserDao = mock { everySuspend { getCurrentUser() } returns user() },
             service: ShelfService = mock(),
-            collectionBookDao: CollectionBookDao = mock { everySuspend { heldBookIds() } returns emptyList() },
+            collectionBookDao: CollectionBookDao = mock { everySuspend { heldBookIds() } returns [] },
             imageStorage: ImageStorage = mock { every { getCoverPath(any()) } calls { [id: BookId] -> "/covers/${id.value}.jpg" } },
         ): ShelfRepositoryImpl =
             ShelfRepositoryImpl(
@@ -123,13 +123,13 @@ class ShelfRepositoryImplTest :
                     mock<ShelfDao> {
                         every { observeMyShelvesWithBookCount() } returns
                             flowOf(
-                                listOf(ShelfWithBookCount(shelfEntity("s1", "Alpha", isPrivate = true), bookCount = 5)),
+                                [ShelfWithBookCount(shelfEntity("s1", "Alpha", isPrivate = true), bookCount = 5)],
                             )
                         every { observeShelfBookFacts() } returns
                             flowOf(
-                                listOf(
+                                [
                                     ShelfBookFactRow("s1", "b1", 0, "hash1", Timestamp(10L), totalDuration = 7_200_000L),
-                                ),
+                                ],
                             )
                     }
                 val shelf =
@@ -143,7 +143,7 @@ class ShelfRepositoryImplTest :
                 shelf.ownerId shouldBe "owner1"
                 shelf.ownerDisplayName shouldBe "Owner"
                 shelf.covers shouldContainExactly
-                    listOf(ShelfCover(bookId = "b1", coverPath = "/covers/b1.jpg", coverHash = "hash1"))
+                    [ShelfCover(bookId = "b1", coverPath = "/covers/b1.jpg", coverHash = "hash1")]
                 shelf.totalDurationSeconds shouldBe 7_200L
             }
         }
@@ -153,9 +153,9 @@ class ShelfRepositoryImplTest :
                 val dao =
                     mock<ShelfDao> {
                         every { observeMyShelvesWithBookCount() } returns
-                            flowOf(listOf(ShelfWithBookCount(shelfEntity("s1", "Alpha"), bookCount = 1)))
+                            flowOf([ShelfWithBookCount(shelfEntity("s1", "Alpha"), bookCount = 1)])
                         every { observeShelfBookFacts() } returns
-                            flowOf(listOf(ShelfBookFactRow("s1", "b1", 0, "hash1", null, totalDuration = 0L)))
+                            flowOf([ShelfBookFactRow("s1", "b1", 0, "hash1", null, totalDuration = 0L)])
                     }
 
                 val cover =
@@ -239,13 +239,13 @@ class ShelfRepositoryImplTest :
                     mock<ShelfService> {
                         everySuspend { discoverShelves() } returns
                             AppResult.Success(
-                                listOf(
+                                [
                                     DiscoveredShelf(
                                         shelf = summary("s9", "Sam's picks"),
                                         ownerId = "u2",
                                         ownerDisplayName = "Sam",
                                     ),
-                                ),
+                                ],
                             )
                     }
                 val result = repo(service = service).discoverShelves()
@@ -280,7 +280,7 @@ class ShelfRepositoryImplTest :
                     mock<ShelfService> {
                         everySuspend { getUserShelves(UserId("u1")) } returns
                             AppResult.Success(
-                                listOf(
+                                [
                                     ShelfDto(
                                         id = ShelfId("s9"),
                                         name = "Alice's picks",
@@ -289,7 +289,7 @@ class ShelfRepositoryImplTest :
                                         bookCount = 4,
                                         updatedAt = 100L,
                                     ),
-                                ),
+                                ],
                             )
                     }
                 val result = repo(service = service).getUserShelves("u1")
@@ -319,13 +319,13 @@ class ShelfRepositoryImplTest :
                     mock<ShelfDao> {
                         every { observeShelvesContainingBookWithBookCount("b1") } returns
                             flowOf(
-                                listOf(ShelfWithBookCount(shelfEntity("s1", "Alpha", isPrivate = false), bookCount = 3)),
+                                [ShelfWithBookCount(shelfEntity("s1", "Alpha", isPrivate = false), bookCount = 3)],
                             )
-                        everySuspend { coverRowsForShelf("s1") } returns listOf(ShelfCoverRow("b1", "hash1", null))
+                        everySuspend { coverRowsForShelf("s1") } returns [ShelfCoverRow("b1", "hash1", null)]
                         everySuspend { totalDurationMsFor("s1") } returns 3_600_000L
                     }
                 val result = repo(shelfDao = dao).observeShelvesContainingBook(BookId("b1")).first()
-                result.map { it.id.value } shouldContainExactly listOf("s1")
+                result.map { it.id.value } shouldContainExactly ["s1"]
                 result.first().bookCount shouldBe 3
                 result.first().ownerId shouldBe "owner1"
             }
@@ -344,10 +344,10 @@ class ShelfRepositoryImplTest :
                                     isPrivate = false,
                                     isOwner = true,
                                     books =
-                                        listOf(
-                                            ShelfBookView(bookId = "b1", title = "Mistborn", authors = listOf("Sanderson")),
-                                            ShelfBookView(bookId = "b2", title = "Elantris", authors = listOf("Sanderson")),
-                                        ),
+                                        [
+                                            ShelfBookView(bookId = "b1", title = "Mistborn", authors = ["Sanderson"]),
+                                            ShelfBookView(bookId = "b2", title = "Elantris", authors = ["Sanderson"]),
+                                        ],
                                     bookCount = 2,
                                     totalDurationMs = 0L,
                                 ),
@@ -356,10 +356,10 @@ class ShelfRepositoryImplTest :
                 val dao =
                     mock<ShelfDao> {
                         everySuspend { coverHashesByBookFor("s1") } returns
-                            listOf(
+                            [
                                 ShelfBookCoverHash(bookId = "b1", coverHash = "hash-b1"),
                                 ShelfBookCoverHash(bookId = "b2", coverHash = null),
-                            )
+                            ]
                     }
                 val result = repo(shelfDao = dao, service = service).getShelfDetail(ShelfId("s1"))
                 val detail = (result as AppResult.Success).data
@@ -381,10 +381,10 @@ class ShelfRepositoryImplTest :
                                     isPrivate = false,
                                     isOwner = true,
                                     books =
-                                        listOf(
-                                            ShelfBookView(bookId = "b1", title = "Mistborn", authors = listOf("Sanderson")),
-                                            ShelfBookView(bookId = "held", title = "Mistwraith", authors = listOf("Wurts")),
-                                        ),
+                                        [
+                                            ShelfBookView(bookId = "b1", title = "Mistborn", authors = ["Sanderson"]),
+                                            ShelfBookView(bookId = "held", title = "Mistwraith", authors = ["Wurts"]),
+                                        ],
                                     bookCount = 2,
                                     totalDurationMs = 7_200_000L,
                                 ),
@@ -392,20 +392,20 @@ class ShelfRepositoryImplTest :
                     }
                 val dao =
                     mock<ShelfDao> {
-                        everySuspend { coverHashesByBookFor("s1") } returns emptyList()
-                        everySuspend { totalDurationMsOfBooks(listOf("held")) } returns 3_000_000L
+                        everySuspend { coverHashesByBookFor("s1") } returns []
+                        everySuspend { totalDurationMsOfBooks(["held"]) } returns 3_000_000L
                     }
                 // "elsewhere" is held but not on this shelf: only the held books ON this shelf may
                 // come off its count and length.
                 val collectionBookDao =
-                    mock<CollectionBookDao> { everySuspend { heldBookIds() } returns listOf("held", "elsewhere") }
+                    mock<CollectionBookDao> { everySuspend { heldBookIds() } returns ["held", "elsewhere"] }
 
                 val result =
                     repo(shelfDao = dao, service = service, collectionBookDao = collectionBookDao)
                         .getShelfDetail(ShelfId("s1"))
 
                 val detail = (result as AppResult.Success).data
-                detail.books.map { it.id.value } shouldBe listOf("b1")
+                detail.books.map { it.id.value } shouldBe ["b1"]
                 detail.bookCount shouldBe 1
                 detail.totalDurationSeconds shouldBe 4_200L
             }
@@ -414,11 +414,11 @@ class ShelfRepositoryImplTest :
         test("addBooksToShelf refuses a book held for review, and adds nothing") {
             runTest {
                 val shelfBookDao = mock<ShelfBookDao>(MockMode.autofill)
-                val collectionBookDao = mock<CollectionBookDao> { everySuspend { heldBookIds() } returns listOf("held") }
+                val collectionBookDao = mock<CollectionBookDao> { everySuspend { heldBookIds() } returns ["held"] }
 
                 val result =
                     repo(shelfBookDao = shelfBookDao, collectionBookDao = collectionBookDao)
-                        .addBooksToShelf(ShelfId("s1"), listOf(BookId("b1"), BookId("held")))
+                        .addBooksToShelf(ShelfId("s1"), [BookId("b1"), BookId("held")])
 
                 result.shouldBeInstanceOf<AppResult.Failure>().error.shouldBeInstanceOf<BookError.HeldForReview>()
                 verifySuspend(VerifyMode.not) { shelfBookDao.upsert(any()) }
@@ -447,32 +447,32 @@ class ShelfRepositoryImplTest :
                     mock<ShelfService> {
                         everySuspend { discoverShelves() } returns
                             AppResult.Success(
-                                listOf(
+                                [
                                     DiscoveredShelf(
                                         shelf = summary("s9", "Sam's picks"),
                                         ownerId = "u2",
                                         ownerDisplayName = "Sam",
-                                        coverBookIds = listOf("b2", "missing", "b1"),
+                                        coverBookIds = ["b2", "missing", "b1"],
                                     ),
-                                ),
+                                ],
                             )
                     }
                 val dao =
                     mock<ShelfDao>(MockMode.autofill) {
                         everySuspend { coverRowsFor(any()) } returns
-                            listOf(
+                            [
                                 ShelfCoverRow(bookId = "b1", coverHash = "h1", coverDownloadedAt = Timestamp(5L)),
                                 ShelfCoverRow(bookId = "b2", coverHash = "h2", coverDownloadedAt = null),
-                            )
+                            ]
                     }
 
                 val shelf = (repo(shelfDao = dao, service = service).discoverShelves() as AppResult.Success).data.single()
 
                 shelf.covers shouldBe
-                    listOf(
+                    [
                         ShelfCover(bookId = "b2", coverPath = null, coverHash = "h2"),
                         ShelfCover(bookId = "b1", coverPath = "/covers/b1.jpg", coverHash = "h1"),
-                    )
+                    ]
             }
         }
     })

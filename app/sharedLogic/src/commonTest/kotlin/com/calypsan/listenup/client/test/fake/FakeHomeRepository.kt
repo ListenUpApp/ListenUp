@@ -13,9 +13,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * continue-listening reads start empty and [getContinueListening] answers a success over [continueListeningBooks].
  */
 internal class FakeHomeRepository(
-    val showcase: MutableStateFlow<LibraryShowcase> = MutableStateFlow(LibraryShowcase(covers = emptyList())),
-    val continueListening: MutableStateFlow<List<ContinueListeningItem>> = MutableStateFlow(emptyList()),
-    var continueListeningBooks: List<ContinueListeningBook> = emptyList(),
+    val showcase: MutableStateFlow<LibraryShowcase> = MutableStateFlow(LibraryShowcase(covers = [])),
+    val continueListening: MutableStateFlow<List<ContinueListeningItem>> = MutableStateFlow([]),
+    var continueListeningBooks: List<ContinueListeningBook> = [],
 ) : HomeRepository {
     override suspend fun getContinueListening(limit: Int): AppResult<List<ContinueListeningBook>> =
         AppResult.Success(continueListeningBooks.take(limit))

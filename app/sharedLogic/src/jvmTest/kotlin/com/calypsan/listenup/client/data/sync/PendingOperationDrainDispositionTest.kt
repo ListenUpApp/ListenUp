@@ -25,18 +25,18 @@ private val upsertOnlyChannel =
 
 // Session-level or client-local auth failures: the edit was never judged, so it parks and re-sends later.
 private val parkedAuthErrors: List<AuthError> =
-    listOf(
+    [
         AuthError.SessionExpired(),
         AuthError.SessionNotFound(),
         AuthError.InvalidRefreshToken(familyRevoked = false),
         AuthError.ServerInstanceChanged(),
         AuthError.CredentialsUnavailable(),
         AuthError.RateLimited(retryAfterSeconds = 1),
-    )
+    ]
 
 // Every other auth failure is the server answering about the request: the op dead-letters.
 private val terminalAuthErrors: List<AuthError> =
-    listOf(
+    [
         AuthError.PermissionDenied(),
         AuthError.InvalidCredentials(),
         AuthError.EmailAlreadyExists(),
@@ -52,7 +52,7 @@ private val terminalAuthErrors: List<AuthError> =
         AuthError.ResetCodeIncorrect(attemptsRemaining = 1),
         AuthError.ResetAttemptsExhausted(),
         AuthError.RootResetUnavailable(),
-    )
+    ]
 
 /**
  * Drain-failure disposition rules for [PendingOperationQueue]: how each failure class (unreachable, auth,
@@ -108,7 +108,7 @@ class PendingOperationDrainDispositionTest :
                 // No server verdict: failureCount unburned, op still dispatchable, recorded as parked.
                 stored?.failureCount shouldBe 0
                 stored?.lastError shouldBe TransportError.NetworkUnavailable().code
-                db.pendingOperationV2Dao().nextDispatchable().map { it.clientOpId } shouldContainExactly listOf(opId)
+                db.pendingOperationV2Dao().nextDispatchable().map { it.clientOpId } shouldContainExactly [opId]
                 outcome.parkedFailures shouldBe 1
                 outcome.retryableFailures shouldBe 0
                 outcome.terminalFailures shouldBe 0
@@ -134,7 +134,7 @@ class PendingOperationDrainDispositionTest :
                 // dispatchable, re-sends once the session recovers — never dead-lettered.
                 stored?.failureCount shouldBe 0
                 stored?.lastError shouldBe AuthError.SessionExpired().code
-                db.pendingOperationV2Dao().nextDispatchable().map { it.clientOpId } shouldContainExactly listOf(opId)
+                db.pendingOperationV2Dao().nextDispatchable().map { it.clientOpId } shouldContainExactly [opId]
                 outcome.parkedFailures shouldBe 1
                 outcome.terminalFailures shouldBe 0
                 db.close()
@@ -205,7 +205,7 @@ class PendingOperationDrainDispositionTest :
                 queue.enqueue(OutboxChannels.Tags, "t1", OpKind.Update, "{}", "u1")
                 queue.drain()
                 queue.pendingHeals().map { it.entity } shouldContainExactly
-                    listOf(SentEntityRef(OutboxChannels.Tags.name, "t1"))
+                    [SentEntityRef(OutboxChannels.Tags.name, "t1")]
                 db.close()
             }
         }
@@ -226,7 +226,7 @@ class PendingOperationDrainDispositionTest :
                 queue.drain().sent shouldBe 1
                 val remaining = db.pendingOperationV2Dao().get(refused)
                 remaining?.failureCount shouldBe MAX_RETRYABLE_ATTEMPTS + 1
-                db.pendingOperationV2Dao().nextDispatchable().map { it.clientOpId } shouldContainExactly emptyList()
+                db.pendingOperationV2Dao().nextDispatchable().map { it.clientOpId } shouldContainExactly []
                 db.close()
             }
         }
@@ -248,7 +248,7 @@ class PendingOperationDrainDispositionTest :
                 // one attempt, not an immediate dead-letter. A persistently-failing op still quarantines
                 // after MAX_RETRYABLE_ATTEMPTS.
                 stored?.failureCount shouldBe 1
-                db.pendingOperationV2Dao().nextDispatchable().map { it.clientOpId } shouldContainExactly listOf(opId)
+                db.pendingOperationV2Dao().nextDispatchable().map { it.clientOpId } shouldContainExactly [opId]
                 outcome.retryableFailures shouldBe 1
                 outcome.terminalFailures shouldBe 0
                 db.close()
@@ -314,7 +314,7 @@ class PendingOperationDrainDispositionTest :
                 val stored = db.pendingOperationV2Dao().get(opId)
                 stored shouldNotBe null
                 stored?.failureCount shouldBe 0
-                db.pendingOperationV2Dao().nextDispatchable().map { it.clientOpId } shouldContainExactly listOf(opId)
+                db.pendingOperationV2Dao().nextDispatchable().map { it.clientOpId } shouldContainExactly [opId]
                 outcome.parkedFailures shouldBe 1
                 outcome.retryableFailures shouldBe 0
                 outcome.terminalFailures shouldBe 0
@@ -338,7 +338,7 @@ class PendingOperationDrainDispositionTest :
                 val stored = db.pendingOperationV2Dao().get(opId)
                 stored shouldNotBe null
                 ((stored?.failureCount ?: 0) > MAX_RETRYABLE_ATTEMPTS) shouldBe true
-                db.pendingOperationV2Dao().nextDispatchable().map { it.clientOpId } shouldBe emptyList()
+                db.pendingOperationV2Dao().nextDispatchable().map { it.clientOpId } shouldBe []
                 db.close()
             }
         }
@@ -412,7 +412,7 @@ class PendingOperationDrainDispositionTest :
                 val parked = db.pendingOperationV2Dao().get(opId)
                 parked shouldNotBe null
                 parked?.failureCount shouldBe 0
-                db.pendingOperationV2Dao().nextDispatchable().map { it.clientOpId } shouldContainExactly listOf(opId)
+                db.pendingOperationV2Dao().nextDispatchable().map { it.clientOpId } shouldContainExactly [opId]
 
                 // Server returns — the very next drain delivers and removes the op.
                 reachable = true
@@ -436,7 +436,7 @@ class PendingOperationDrainDispositionTest :
                 val parked = db.pendingOperationV2Dao().get(opId)
                 parked shouldNotBe null
                 parked?.failureCount shouldBe 0
-                db.pendingOperationV2Dao().nextDispatchable().map { it.clientOpId } shouldContainExactly listOf(opId)
+                db.pendingOperationV2Dao().nextDispatchable().map { it.clientOpId } shouldContainExactly [opId]
                 db.close()
             }
         }
@@ -481,7 +481,7 @@ class PendingOperationDrainDispositionTest :
                 stored?.failureCount shouldBe 1
                 // Still dispatchable — it retries once the connection heals (firehose reconnect drops
                 // the dead proxy), instead of being permanently dead-lettered on the first blip.
-                db.pendingOperationV2Dao().nextDispatchable().map { it.clientOpId } shouldContainExactly listOf(opId)
+                db.pendingOperationV2Dao().nextDispatchable().map { it.clientOpId } shouldContainExactly [opId]
                 db.close()
             }
         }
@@ -504,7 +504,7 @@ class PendingOperationDrainDispositionTest :
                 val stored = db.pendingOperationV2Dao().get(opId)
                 stored shouldNotBe null
                 ((stored?.failureCount ?: 0) > MAX_RETRYABLE_ATTEMPTS) shouldBe true
-                db.pendingOperationV2Dao().nextDispatchable().map { it.clientOpId } shouldContainExactly emptyList()
+                db.pendingOperationV2Dao().nextDispatchable().map { it.clientOpId } shouldContainExactly []
                 db.close()
             }
         }
@@ -523,7 +523,7 @@ class PendingOperationDrainDispositionTest :
                 queue.drain()
                 // The dead-letter must signal a heal so the phantom optimistic edit re-fetches server truth.
                 queue.pendingHeals().map { it.entity } shouldContainExactly
-                    listOf(SentEntityRef(OutboxChannels.Tags.name, "t1"))
+                    [SentEntityRef(OutboxChannels.Tags.name, "t1")]
                 db.close()
             }
         }
@@ -541,11 +541,11 @@ class PendingOperationDrainDispositionTest :
                 // While the op can still land, the shield stays up: no heal.
                 repeat(MAX_RETRYABLE_ATTEMPTS) {
                     queue.drain()
-                    queue.pendingHeals() shouldBe emptyList()
+                    queue.pendingHeals() shouldBe []
                 }
                 queue.drain()
                 val heals = queue.pendingHeals()
-                heals.map { it.entity } shouldContainExactly listOf(SentEntityRef(OutboxChannels.Tags.name, "t1"))
+                heals.map { it.entity } shouldContainExactly [SentEntityRef(OutboxChannels.Tags.name, "t1")]
                 // Dead-lettered: later waves never pick it up, so never request the heal again.
                 queue.drain()
                 queue.pendingHeals() shouldBe heals
@@ -565,11 +565,11 @@ class PendingOperationDrainDispositionTest :
                 queue.enqueue(OutboxChannels.Tags, "t2", OpKind.Update, "{}", "u1")
                 repeat(MAX_RETRYABLE_ATTEMPTS) {
                     queue.drain()
-                    queue.pendingHeals() shouldBe emptyList()
+                    queue.pendingHeals() shouldBe []
                 }
                 queue.drain()
                 val heals = queue.pendingHeals()
-                heals.map { it.entity } shouldContainExactly listOf(SentEntityRef(OutboxChannels.Tags.name, "t2"))
+                heals.map { it.entity } shouldContainExactly [SentEntityRef(OutboxChannels.Tags.name, "t2")]
                 queue.drain()
                 queue.pendingHeals() shouldBe heals
                 db.close()
@@ -588,7 +588,7 @@ class PendingOperationDrainDispositionTest :
                 queue.enqueue(OutboxChannels.Tags, "t3", OpKind.Update, "{}", "u1")
                 queue.drain()
                 val heals = queue.pendingHeals()
-                heals.map { it.entity } shouldContainExactly listOf(SentEntityRef(OutboxChannels.Tags.name, "t3"))
+                heals.map { it.entity } shouldContainExactly [SentEntityRef(OutboxChannels.Tags.name, "t3")]
                 queue.drain()
                 queue.pendingHeals() shouldBe heals
                 db.close()
@@ -616,7 +616,7 @@ class PendingOperationDrainDispositionTest :
                 val opId = queue.enqueue(OutboxChannels.Tags, "t4", OpKind.Update, "{}", "u1")
                 repeat(MAX_RETRYABLE_ATTEMPTS + 1) {
                     queue.drain()
-                    queue.pendingHeals() shouldBe emptyList()
+                    queue.pendingHeals() shouldBe []
                 }
                 db.pendingOperationV2Dao().get(opId) shouldBe null
                 db.close()
@@ -636,7 +636,7 @@ class PendingOperationDrainDispositionTest :
                 queue.dismissOp(opId)
                 // Dismissing abandons the optimistic edit; the entity must heal to server truth.
                 queue.pendingHeals().map { it.entity } shouldContainExactly
-                    listOf(SentEntityRef(OutboxChannels.Tags.name, "t9"))
+                    [SentEntityRef(OutboxChannels.Tags.name, "t9")]
                 // The op row is gone.
                 db.pendingOperationV2Dao().get(opId) shouldBe null
                 db.close()
@@ -659,7 +659,7 @@ class PendingOperationDrainDispositionTest :
                 val healthy = queue.enqueue(upsertOnlyChannel, "healthy", OpKind.Upsert, "{}", "u1")
                 val outcome = queue.drain()
                 // The throw doesn't abort the wave — the healthy op still sends.
-                sent shouldContainExactly listOf(healthy)
+                sent shouldContainExactly [healthy]
                 outcome.sent shouldBe 1
                 // …and the thrower is retried, not terminally dead-lettered.
                 outcome.retryableFailures shouldBe 1

@@ -125,7 +125,7 @@ class PlayerSessionPlayTest :
                     rig.engine.loads.size shouldBe 1
                     rig.session.playBook(BookId("b1"), 100_000)
                     runCurrent()
-                    rig.engine.loads.map { it.second } shouldContainExactly listOf(PlaybackStart.Resume, PlaybackStart.At(100_000))
+                    rig.engine.loads.map { it.second } shouldContainExactly [PlaybackStart.Resume, PlaybackStart.At(100_000)]
                 } finally {
                     rig.close()
                 }
@@ -142,7 +142,7 @@ class PlayerSessionPlayTest :
                     rig.session.skipBack()
                     rig.session.playBook(BookId("b1"), null)
                     runCurrent()
-                    rig.engine.loads.single() shouldBe (BookId("b1") to PlaybackStart.Moved(listOf(PlaybackMove.Skip(-10_000))))
+                    rig.engine.loads.single() shouldBe (BookId("b1") to PlaybackStart.Moved([PlaybackMove.Skip(-10_000)]))
                 } finally {
                     rig.close()
                 }
@@ -161,7 +161,7 @@ class PlayerSessionPlayTest :
                     runCurrent()
                     rig.session.playBook(BookId("b1"), 200_000)
                     rig.engine.loads.size shouldBe 1
-                    rig.engine.calls.takeLast(3) shouldContainExactly listOf("seekTo:200000", "clearError", "play")
+                    rig.engine.calls.takeLast(3) shouldContainExactly ["seekTo:200000", "clearError", "play"]
                 } finally {
                     rig.close()
                 }

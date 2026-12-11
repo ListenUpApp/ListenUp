@@ -148,7 +148,7 @@ class KeptOffBooksViewModel(
 
     private fun booksNamed(ids: List<String>): Flow<List<KeptOffBook>> =
         if (ids.isEmpty()) {
-            flowOf(emptyList())
+            flowOf([])
         } else {
             bookRepository.observeBookListItems(ids).map { items ->
                 items.map { it.toKeptOffBook() }.sortedBy { it.title.lowercase() }

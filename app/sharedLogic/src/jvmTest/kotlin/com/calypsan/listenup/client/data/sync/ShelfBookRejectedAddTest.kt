@@ -65,7 +65,7 @@ class ShelfBookRejectedAddTest :
         test("a shelf add the server refuses is removed from the shelf") {
             runTest {
                 withHarness { h ->
-                    h.repo.addBooksToShelf(ShelfId("s1"), listOf(BookId("b1")))
+                    h.repo.addBooksToShelf(ShelfId("s1"), [BookId("b1")])
                     h.db
                         .shelfBookDao()
                         .findByShelfAndBook("s1", "b1")
@@ -84,7 +84,7 @@ class ShelfBookRejectedAddTest :
         test("a queued shelf add does not make the local digest differ from the server's") {
             runTest {
                 withHarness { h ->
-                    h.repo.addBooksToShelf(ShelfId("s1"), listOf(BookId("b1")))
+                    h.repo.addBooksToShelf(ShelfId("s1"), [BookId("b1")])
                     val optimisticId =
                         h.db
                             .shelfBookDao()
@@ -185,5 +185,5 @@ private object NoPullCatchUp : CatchUp {
 
     override suspend fun <T : Any> catchUpTransient(handler: SyncDomainHandler<T>): AppResult<Set<String>> = AppResult.Success(emptySet())
 
-    override suspend fun domains(): AppResult<List<String>> = AppResult.Success(emptyList())
+    override suspend fun domains(): AppResult<List<String>> = AppResult.Success([])
 }

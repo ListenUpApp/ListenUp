@@ -49,6 +49,6 @@ class ShellShortcutHelpTest {
         runTest {
             val loaded = loadShellShortcutLabels()
 
-            listOf(loaded.playPause, loaded.skipBack, loaded.skipForward, loaded.search).forEach { it.shouldNotBeBlank() }
+            [loaded.playPause, loaded.skipBack, loaded.skipForward, loaded.search].forEach { it.shouldNotBeBlank() }
         }
 }

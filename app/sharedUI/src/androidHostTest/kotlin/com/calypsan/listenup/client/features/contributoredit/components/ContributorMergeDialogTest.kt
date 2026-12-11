@@ -65,7 +65,7 @@ class ContributorMergeDialogTest {
         composeRule.setContent {
             MaterialTheme {
                 ContributorMergeDialog(
-                    candidates = emptyList(),
+                    candidates = [],
                     truncated = false,
                     query = "zzzz",
                     onQueryChange = {},
@@ -122,7 +122,7 @@ class ContributorMergeDialogTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText(CONFIRM).assertIsNotEnabled()
-        merged shouldBe emptyList()
+        merged shouldBe []
     }
 
     @Test

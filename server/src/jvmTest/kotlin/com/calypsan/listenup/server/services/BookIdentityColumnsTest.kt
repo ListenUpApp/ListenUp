@@ -13,27 +13,27 @@ class BookIdentityColumnsTest :
         val hardcover = ExternalRef("hardcover", "428")
 
         test("the ASIN column becomes the audible ref, beside every other catalogue's") {
-            BookIdentityColumns.reconcileRefs("B08G9PRS1K", listOf(hardcover)) shouldBe
-                listOf(ExternalRef("audible", "B08G9PRS1K"), hardcover)
+            BookIdentityColumns.reconcileRefs("B08G9PRS1K", [hardcover]) shouldBe
+                [ExternalRef("audible", "B08G9PRS1K"), hardcover]
         }
 
         test("an ASIN edit moves the audible ref and drops its old store") {
-            BookIdentityColumns.reconcileRefs("B0NEW", listOf(ExternalRef("audible", "B0OLD", region = "uk"), hardcover)) shouldBe
-                listOf(ExternalRef("audible", "B0NEW"), hardcover)
+            BookIdentityColumns.reconcileRefs("B0NEW", [ExternalRef("audible", "B0OLD", region = "uk"), hardcover]) shouldBe
+                [ExternalRef("audible", "B0NEW"), hardcover]
         }
 
         test("an unchanged ASIN keeps its store") {
             val linked = ExternalRef("audible", "B08G9PRS1K", region = "uk")
-            BookIdentityColumns.reconcileRefs("B08G9PRS1K", listOf(linked)) shouldBe listOf(linked)
+            BookIdentityColumns.reconcileRefs("B08G9PRS1K", [linked]) shouldBe [linked]
         }
 
         test("clearing the ASIN clears the audible ref and nothing else") {
-            BookIdentityColumns.reconcileRefs(null, listOf(ExternalRef("audible", "B0OLD"), hardcover)) shouldBe listOf(hardcover)
-            BookIdentityColumns.reconcileRefs("  ", listOf(ExternalRef("audible", "B0OLD"))) shouldBe emptyList()
+            BookIdentityColumns.reconcileRefs(null, [ExternalRef("audible", "B0OLD"), hardcover]) shouldBe [hardcover]
+            BookIdentityColumns.reconcileRefs("  ", [ExternalRef("audible", "B0OLD")]) shouldBe []
         }
 
         test("one ref per provider, first one wins") {
-            BookIdentityColumns.reconcileRefs(null, listOf(hardcover, ExternalRef("hardcover", "999"))) shouldBe listOf(hardcover)
+            BookIdentityColumns.reconcileRefs(null, [hardcover, ExternalRef("hardcover", "999")]) shouldBe [hardcover]
         }
 
         test("a full date whose year matches is kept") {

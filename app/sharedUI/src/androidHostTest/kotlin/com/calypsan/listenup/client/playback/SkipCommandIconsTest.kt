@@ -30,10 +30,10 @@ class SkipCommandIconsTest :
         }
 
         test("every other preset falls back to the value-neutral glyph rather than a wrong number") {
-            listOf(20, 45, 60, 90, 120).forEach { seconds ->
+            [20, 45, 60, 90, 120].forEach { seconds ->
                 SkipCommandIcons.forward(seconds) shouldBe CommandButton.ICON_SKIP_FORWARD
             }
-            listOf(20, 45, 60).forEach { seconds ->
+            [20, 45, 60].forEach { seconds ->
                 SkipCommandIcons.backward(seconds) shouldBe CommandButton.ICON_SKIP_BACK
             }
         }

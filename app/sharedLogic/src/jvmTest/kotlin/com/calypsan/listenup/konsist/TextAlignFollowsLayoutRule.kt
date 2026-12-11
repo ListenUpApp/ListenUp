@@ -36,7 +36,7 @@ class TextAlignFollowsLayoutRule :
 
             sources
                 .filter { !it.relativePath.endsWith(DIRECTION_RULE_FILE) && alignsByParagraph(it.text) }
-                .map { it.relativePath } shouldBe emptyList()
+                .map { it.relativePath } shouldBe []
         }
 
         test("no shared Compose source builds a text style that leaves its direction to the layout") {
@@ -48,7 +48,7 @@ class TextAlignFollowsLayoutRule :
             assertScopeNotEmpty(sources, expectedMin = 400, why = "Kotlin files in :app:sharedUI commonMain")
 
             sources.filter { rawTextStylesWithoutDirection(it.text).isNotEmpty() }.map { it.relativePath } shouldBe
-                emptyList()
+                []
         }
     })
 

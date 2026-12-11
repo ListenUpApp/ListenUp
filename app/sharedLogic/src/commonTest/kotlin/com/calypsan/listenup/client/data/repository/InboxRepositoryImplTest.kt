@@ -55,10 +55,10 @@ class InboxRepositoryImplTest :
         test("releaseBooks forwards the per-book assignment map verbatim") {
             runTest {
                 val service = mock<CollectionService>()
-                val typedAssignments = mapOf(BookId("b1") to listOf(CollectionId("col1")), BookId("b2") to emptyList())
+                val typedAssignments = mapOf(BookId("b1") to [CollectionId("col1")], BookId("b2") to [])
                 everySuspend { service.releaseBooks(LibraryId("lib1"), typedAssignments) } returns AppResult.Success(Unit)
 
-                val assignments = mapOf("b1" to listOf("col1"), "b2" to emptyList())
+                val assignments = mapOf("b1" to ["col1"], "b2" to [])
                 buildRepo(service).releaseBooks("lib1", assignments).shouldBeInstanceOf<AppResult.Success<Unit>>()
 
                 verifySuspend { service.releaseBooks(LibraryId("lib1"), typedAssignments) }
@@ -68,7 +68,7 @@ class InboxRepositoryImplTest :
         test("observeHeldBookIds types the Room ids and keeps the oldest-first order") {
             runTest {
                 // Five ids in an order no hash set would keep, so a `toHashSet()` refactor fails here.
-                val oldestFirst = listOf("b5", "b3", "b1", "b4", "b2")
+                val oldestFirst = ["b5", "b3", "b1", "b4", "b2"]
                 val dao = mock<CollectionBookDao> { every { observeHeldBookIds() } returns flowOf(oldestFirst) }
 
                 val held = buildRepo(mock(), dao).observeHeldBookIds().first()
@@ -84,14 +84,14 @@ class InboxRepositoryImplTest :
                 val dao =
                     mock<CollectionBookDao> {
                         every { observeHeldBookIds() } returns
-                            flowOf(listOf("b1", "b2"), listOf("b1", "b2"), listOf("b2", "b1"), listOf("b2", "b1"))
+                            flowOf(["b1", "b2"], ["b1", "b2"], ["b2", "b1"], ["b2", "b1"])
                     }
 
                 val emissions = buildRepo(mock(), dao).observeHeldBookIds().toList()
 
                 // Order is part of the contract (oldest hold first), so a reorder is a change.
                 emissions.map { it.toList() } shouldBe
-                    listOf(listOf(BookId("b1"), BookId("b2")), listOf(BookId("b2"), BookId("b1")))
+                    [[BookId("b1"), BookId("b2")], [BookId("b2"), BookId("b1")]]
             }
         }
 
@@ -102,10 +102,10 @@ class InboxRepositoryImplTest :
                 val dao = mock<CollectionBookDao>(MockMode.autoUnit)
 
                 buildRepo(service, dao)
-                    .releaseBooks("lib1", mapOf("b1" to emptyList(), "b2" to emptyList()))
+                    .releaseBooks("lib1", mapOf("b1" to [], "b2" to []))
                     .shouldBeInstanceOf<AppResult.Success<Unit>>()
 
-                verifySuspend { dao.tombstoneHeldRows(listOf("b1", "b2"), any()) }
+                verifySuspend { dao.tombstoneHeldRows(["b1", "b2"], any()) }
             }
         }
 
@@ -119,7 +119,7 @@ class InboxRepositoryImplTest :
                     }
 
                 buildRepo(service, dao)
-                    .releaseBooks("lib1", mapOf("b1" to emptyList()))
+                    .releaseBooks("lib1", mapOf("b1" to []))
                     .shouldBeInstanceOf<AppResult.Success<Unit>>()
             }
         }
@@ -134,7 +134,7 @@ class InboxRepositoryImplTest :
                     }
 
                 shouldThrow<CancellationException> {
-                    buildRepo(service, dao).releaseBooks("lib1", mapOf("b1" to emptyList()))
+                    buildRepo(service, dao).releaseBooks("lib1", mapOf("b1" to []))
                 }
             }
         }
@@ -147,7 +147,7 @@ class InboxRepositoryImplTest :
                 val dao = mock<CollectionBookDao>(MockMode.autoUnit)
 
                 buildRepo(service, dao)
-                    .releaseBooks("lib1", mapOf("b1" to emptyList()))
+                    .releaseBooks("lib1", mapOf("b1" to []))
                     .shouldBeInstanceOf<AppResult.Failure>()
 
                 verifySuspend(VerifyMode.not) { dao.tombstoneHeldRows(any(), any()) }
@@ -157,18 +157,18 @@ class InboxRepositoryImplTest :
         test("a partly failed release takes out only the books that left, and still reports the failure") {
             runTest {
                 val service = mock<CollectionService>()
-                val incomplete = CollectionError.ReleaseIncomplete(failedBookIds = listOf("b2"))
+                val incomplete = CollectionError.ReleaseIncomplete(failedBookIds = ["b2"])
                 everySuspend { service.releaseBooks(any(), any()) } returns AppResult.Failure(incomplete)
                 val dao = mock<CollectionBookDao>(MockMode.autoUnit)
 
                 val result =
                     buildRepo(service, dao)
-                        .releaseBooks("lib1", mapOf("b1" to emptyList(), "b2" to emptyList(), "b3" to emptyList()))
+                        .releaseBooks("lib1", mapOf("b1" to [], "b2" to [], "b3" to []))
 
                 result shouldBe AppResult.Failure(incomplete)
                 // b2 stayed held on the server; taking it out locally would hide it until the echo.
-                verifySuspend(VerifyMode.exactly(1)) { dao.tombstoneHeldRows(listOf("b1", "b3"), any()) }
-                verifySuspend(VerifyMode.not) { dao.tombstoneHeldRows(listOf("b1", "b2", "b3"), any()) }
+                verifySuspend(VerifyMode.exactly(1)) { dao.tombstoneHeldRows(["b1", "b3"], any()) }
+                verifySuspend(VerifyMode.not) { dao.tombstoneHeldRows(["b1", "b2", "b3"], any()) }
             }
         }
 
@@ -176,11 +176,11 @@ class InboxRepositoryImplTest :
             runTest {
                 val service = mock<CollectionService>()
                 everySuspend { service.releaseBooks(any(), any()) } returns
-                    AppResult.Failure(CollectionError.ReleaseIncomplete(failedBookIds = listOf("b1", "b2")))
+                    AppResult.Failure(CollectionError.ReleaseIncomplete(failedBookIds = ["b1", "b2"]))
                 val dao = mock<CollectionBookDao>(MockMode.autoUnit)
 
                 buildRepo(service, dao)
-                    .releaseBooks("lib1", mapOf("b1" to emptyList(), "b2" to emptyList()))
+                    .releaseBooks("lib1", mapOf("b1" to [], "b2" to []))
                     .shouldBeInstanceOf<AppResult.Failure>()
 
                 verifySuspend(VerifyMode.not) { dao.tombstoneHeldRows(any(), any()) }

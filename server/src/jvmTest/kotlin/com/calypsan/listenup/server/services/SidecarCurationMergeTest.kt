@@ -155,17 +155,17 @@ class SidecarCurationMergeTest :
                                     curation =
                                         SidecarCuration(
                                             userChapters =
-                                                listOf(
+                                                [
                                                     SidecarCurationChapter(title = "Prelude", startMs = 0L),
                                                     SidecarCurationChapter(title = "Chapter One", startMs = 4_000L),
-                                                ),
+                                                ],
                                         ),
                                 ),
                             ).resolved()
 
                     val readback = repo.findById(id)!!
                     readback.chapterSource shouldBe ChapterSource.USER
-                    readback.chapters.map { it.title } shouldBe listOf("Prelude", "Chapter One")
+                    readback.chapters.map { it.title } shouldBe ["Prelude", "Chapter One"]
                 }
             }
         }
@@ -241,10 +241,10 @@ private fun scanFor(
             fileType = FileType.AUDIO,
         )
     return AnalyzedBook(
-        candidate = CandidateBook(rootRelPath = rootRelPath, isFile = false, files = listOf(file)),
+        candidate = CandidateBook(rootRelPath = rootRelPath, isFile = false, files = [file]),
         title = title,
         publisher = publisher,
-        tracks = listOf(TrackEntry(file = file)),
+        tracks = [TrackEntry(file = file)],
         sidecarCuration = curation,
     )
 }

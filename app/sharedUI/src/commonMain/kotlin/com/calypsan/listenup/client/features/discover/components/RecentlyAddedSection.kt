@@ -56,7 +56,7 @@ internal fun RecentlyAddedSection(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     isInSelectionMode: Boolean = false,
-    selectedBookIds: Set<String> = emptySet(),
+    selectedBookIds: Set<String> = [],
     onBookLongPress: ((String) -> Unit)? = null,
     wide: Boolean = false,
     nowMs: Long = remember { Clock.System.now().toEpochMilliseconds() },
@@ -116,7 +116,7 @@ internal fun RecentlyAddedSection(
             BookCard(
                 cover = book.toCoverModel(),
                 onClick = { onBookClick(book.id) },
-                captions = listOf(addedLine(book.createdAt, nowMs)),
+                captions = [addedLine(book.createdAt, nowMs)],
                 cardWidth = width,
                 isInSelectionMode = isInSelectionMode,
                 isSelected = book.id in selectedBookIds,

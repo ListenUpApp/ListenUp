@@ -48,7 +48,7 @@ class ListenUpIconsTest {
 
     private val everyIcon =
         with(ListenUpIcons) {
-            listOf(
+            [
                 Add,
                 AddFilled,
                 ArrowBack,
@@ -67,7 +67,7 @@ class ListenUpIconsTest {
                 PersonFilled,
                 Search,
                 SearchFilled,
-            )
+            ]
         }
 
     @Test

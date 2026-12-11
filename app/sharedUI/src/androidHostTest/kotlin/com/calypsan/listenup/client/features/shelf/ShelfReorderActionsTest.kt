@@ -10,13 +10,13 @@ import org.junit.Test
  * land the book one place over through the same [reorderedBy] the drag uses.
  */
 class ShelfReorderActionsTest {
-    private val books = listOf("a", "b", "c")
+    private val books = ["a", "b", "c"]
 
     @Test
     fun `a middle book can move either way`() {
         val actions = shelfReorderActions(books, index = 1, EARLIER, LATER) {}
 
-        actions.map { it.label } shouldBe listOf(EARLIER, LATER)
+        actions.map { it.label } shouldBe [EARLIER, LATER]
     }
 
     @Test
@@ -26,7 +26,7 @@ class ShelfReorderActionsTest {
 
         actions.single { it.label == EARLIER }.action() shouldBe true
 
-        reordered shouldBe listOf("b", "a", "c")
+        reordered shouldBe ["b", "a", "c"]
     }
 
     @Test
@@ -36,18 +36,18 @@ class ShelfReorderActionsTest {
 
         actions.single { it.label == LATER }.action() shouldBe true
 
-        reordered shouldBe listOf("a", "c", "b")
+        reordered shouldBe ["a", "c", "b"]
     }
 
     @Test
     fun `the first book cannot move earlier and the last cannot move later`() {
-        shelfReorderActions(books, index = 0, EARLIER, LATER) {}.map { it.label } shouldBe listOf(LATER)
-        shelfReorderActions(books, index = 2, EARLIER, LATER) {}.map { it.label } shouldBe listOf(EARLIER)
+        shelfReorderActions(books, index = 0, EARLIER, LATER) {}.map { it.label } shouldBe [LATER]
+        shelfReorderActions(books, index = 2, EARLIER, LATER) {}.map { it.label } shouldBe [EARLIER]
     }
 
     @Test
     fun `a lone book has nowhere to go`() {
-        shelfReorderActions(listOf("a"), index = 0, EARLIER, LATER) {}.shouldBeEmpty()
+        shelfReorderActions(["a"], index = 0, EARLIER, LATER) {}.shouldBeEmpty()
     }
 
     private companion object {

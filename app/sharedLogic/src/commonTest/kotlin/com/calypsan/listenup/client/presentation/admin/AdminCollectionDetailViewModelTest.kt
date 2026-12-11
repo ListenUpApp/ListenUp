@@ -92,7 +92,7 @@ class AdminCollectionDetailViewModelTest :
                         updatedAt = Timestamp(0L),
                     ),
                 contributors =
-                    listOf(
+                    [
                         ContributorEntity(
                             id = ContributorId(authorId),
                             name = author,
@@ -101,17 +101,17 @@ class AdminCollectionDetailViewModelTest :
                             createdAt = Timestamp(0L),
                             updatedAt = Timestamp(0L),
                         ),
-                    ),
+                    ],
                 contributorRoles =
-                    listOf(
+                    [
                         BookContributorCrossRef(
                             bookId = BookId(id),
                             contributorId = ContributorId(authorId),
                             role = "author",
                         ),
-                    ),
-                series = emptyList(),
-                seriesSequences = emptyList(),
+                    ],
+                series = [],
+                seriesSequences = [],
             )
         }
 
@@ -123,13 +123,13 @@ class AdminCollectionDetailViewModelTest :
             val bookDao: BookDao = mock()
             val searchRepo: SearchRepository = mock()
             val imageStorage: ImageStorage = mock()
-            val collectionsFlow = MutableStateFlow(listOf(collection()))
-            val booksFlow = MutableStateFlow<List<String>>(emptyList())
-            val sharesFlow = MutableStateFlow<List<CollectionShare>>(emptyList())
+            val collectionsFlow = MutableStateFlow([collection()])
+            val booksFlow = MutableStateFlow<List<String>>([])
+            val sharesFlow = MutableStateFlow<List<CollectionShare>>([])
 
             init {
                 // Default: no hydrated books (overridden per-test for hydration cases).
-                every { bookDao.observeByIdsWithContributors(any()) } returns flowOf(emptyList())
+                every { bookDao.observeByIdsWithContributors(any()) } returns flowOf([])
                 every { imageStorage.exists(any()) } returns false
                 every { imageStorage.getCoverPath(any()) } returns ""
                 // Default: no cached profile → share-name resolution falls back to the user id.
@@ -157,22 +157,22 @@ class AdminCollectionDetailViewModelTest :
         test("Ready emitted with collection, books, and shares") {
             runTest(dispatcher) {
                 val f = Fixture()
-                f.booksFlow.value = listOf("b1", "b2")
+                f.booksFlow.value = ["b1", "b2"]
                 every { f.bookDao.observeByIdsWithContributors(any()) } returns
                     flowOf(
-                        listOf(
+                        [
                             bookWith(id = "b1", title = "The Way of Kings", author = "Brandon Sanderson"),
                             bookWith(id = "b2", title = "Mistborn", author = "Brandon Sanderson"),
-                        ),
+                        ],
                     )
-                f.sharesFlow.value = listOf(CollectionShare("s1", "c1", "u1", SharePermission.Read))
+                f.sharesFlow.value = [CollectionShare("s1", "c1", "u1", SharePermission.Read)]
                 val vm = f.build()
                 advanceUntilIdle()
 
                 val ready = vm.state.value.shouldBeInstanceOf<AdminCollectionDetailUiState.Ready>()
                 ready.collection.id shouldBe "c1"
-                ready.books.map { it.id } shouldBe listOf("b1", "b2")
-                ready.shares.map { it.userId } shouldBe listOf("u1")
+                ready.books.map { it.id } shouldBe ["b1", "b2"]
+                ready.shares.map { it.userId } shouldBe ["u1"]
             }
         }
 
@@ -183,7 +183,7 @@ class AdminCollectionDetailViewModelTest :
                 val f = Fixture()
                 every { f.userProfileRepo.observeProfile("u1") } returns
                     flowOf(CachedUserProfile(id = "u1", displayName = "Alice Reader", avatarType = "initials", updatedAt = 0L))
-                f.sharesFlow.value = listOf(CollectionShare("s1", "c1", "u1", SharePermission.Read))
+                f.sharesFlow.value = [CollectionShare("s1", "c1", "u1", SharePermission.Read)]
 
                 val vm = f.build()
                 advanceUntilIdle()
@@ -199,7 +199,7 @@ class AdminCollectionDetailViewModelTest :
         test("share row falls back to the user id when no cached profile exists yet") {
             runTest(dispatcher) {
                 val f = Fixture() // default stub: observeProfile → null
-                f.sharesFlow.value = listOf(CollectionShare("s1", "c1", "u-unsynced", SharePermission.Read))
+                f.sharesFlow.value = [CollectionShare("s1", "c1", "u-unsynced", SharePermission.Read)]
 
                 val vm = f.build()
                 advanceUntilIdle()
@@ -212,19 +212,19 @@ class AdminCollectionDetailViewModelTest :
         test("Ready hydrates collection book ids into CollectionBookItems via BookDao") {
             runTest(dispatcher) {
                 val f = Fixture()
-                f.booksFlow.value = listOf("b1", "b2")
+                f.booksFlow.value = ["b1", "b2"]
                 every { f.bookDao.observeByIdsWithContributors(any()) } returns
                     flowOf(
-                        listOf(
+                        [
                             bookWith(id = "b1", title = "The Way of Kings", author = "Brandon Sanderson"),
                             bookWith(id = "b2", title = "Mistborn", author = "Brandon Sanderson"),
-                        ),
+                        ],
                     )
                 val vm = f.build()
                 advanceUntilIdle()
 
                 val ready = vm.state.value.shouldBeInstanceOf<AdminCollectionDetailUiState.Ready>()
-                ready.books.map { it.id } shouldBe listOf("b1", "b2")
+                ready.books.map { it.id } shouldBe ["b1", "b2"]
                 val first = ready.books.first { it.id == "b1" }
                 first.title shouldBe "The Way of Kings"
                 first.author shouldBe "Brandon Sanderson"
@@ -235,10 +235,10 @@ class AdminCollectionDetailViewModelTest :
         test("collection ids with no Room row are omitted from the hydrated books") {
             runTest(dispatcher) {
                 val f = Fixture()
-                f.booksFlow.value = listOf("b1", "b2")
+                f.booksFlow.value = ["b1", "b2"]
                 // Only b1 has synced into Room; b2 is a collection id with no Room row yet.
                 every { f.bookDao.observeByIdsWithContributors(any()) } returns
-                    flowOf(listOf(bookWith(id = "b1", title = "The Way of Kings", author = "Brandon Sanderson")))
+                    flowOf([bookWith(id = "b1", title = "The Way of Kings", author = "Brandon Sanderson")])
                 val vm = f.build()
                 advanceUntilIdle()
 
@@ -246,14 +246,14 @@ class AdminCollectionDetailViewModelTest :
                 // The collection still knows about both ids…
                 ready.collection.id shouldBe "c1"
                 // …but only the hydrated row appears in the books list.
-                ready.books.map { it.id } shouldBe listOf("b1")
+                ready.books.map { it.id } shouldBe ["b1"]
             }
         }
 
         test("missing collection yields Error") {
             runTest(dispatcher) {
                 val f = Fixture()
-                f.collectionsFlow.value = emptyList()
+                f.collectionsFlow.value = []
                 val vm = f.build()
                 advanceUntilIdle()
                 vm.state.value.shouldBeInstanceOf<AdminCollectionDetailUiState.Error>()
@@ -296,7 +296,7 @@ class AdminCollectionDetailViewModelTest :
         test("removeBook dispatches and clears the overlay") {
             runTest(dispatcher) {
                 val f = Fixture()
-                f.booksFlow.value = listOf("b1")
+                f.booksFlow.value = ["b1"]
                 everySuspend { f.repo.removeBook("c1", "b1") } returns AppResult.Success(Unit)
                 val vm = f.build()
                 advanceUntilIdle()
@@ -311,7 +311,7 @@ class AdminCollectionDetailViewModelTest :
         test("revokeShare dispatches and clears the overlay") {
             runTest(dispatcher) {
                 val f = Fixture()
-                f.sharesFlow.value = listOf(CollectionShare("s1", "c1", "u1", SharePermission.Read))
+                f.sharesFlow.value = [CollectionShare("s1", "c1", "u1", SharePermission.Read)]
                 everySuspend { f.repo.revokeShare("c1", "u1") } returns AppResult.Success(Unit)
                 val vm = f.build()
                 advanceUntilIdle()

@@ -115,7 +115,7 @@ internal object NoOpPlaybackService : PlaybackService {
         AppResult.Success(
             PreparedPlayback(
                 bookId = bookId.value,
-                audioFiles = emptyList(),
+                audioFiles = [],
                 resumePosition = null,
             ),
         )

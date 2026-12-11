@@ -20,13 +20,13 @@ class MutatingRoutesAreGatedRuleSelfTest :
                     ).files
             files.sumOf { MutatingRoutesAreGatedRule.handlersIn(it.text).size } shouldBe 11
             MutatingRoutesAreGatedRule.findOffenders(files).map { it.substringBefore(" @") } shouldContainExactlyInAnyOrder
-                listOf(
+                [
                     """post("/rogue/ungated")""",
                     """delete("/rogue/comment-gate")""",
                     """put("/rogue/blank-reason")""",
                     """post("/rogue/bare-is-admin")""",
                     """put("/rogue/scoped-upload")""",
                     """post("/rogue/wrapped")""",
-                )
+                ]
         }
     })

@@ -20,11 +20,11 @@ private const val DEMO_BOOK_COUNT = 3L
  * Index matches the seeded book order.
  */
 private val POSITION_OFFSETS_MS =
-    listOf(
+    [
         5 * 60 * 1000L, //  5 min — just started
         22 * 60 * 1000L, // 22 min — well into it
         11 * 60 * 1000L, // 11 min — somewhere in the middle
-    )
+    ]
 
 /**
  * Seeds demo playback positions for the [UserDomainSeeder.DEMO_EMAIL] account.

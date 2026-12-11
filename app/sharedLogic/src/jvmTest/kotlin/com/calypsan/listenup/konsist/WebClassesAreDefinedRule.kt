@@ -22,7 +22,7 @@ private val cssClassSelector = Regex("""\.([A-Za-z_-][A-Za-z0-9_-]*)""")
  * The set only shrinks: the rule also fails when an entry becomes defined or is no longer used.
  */
 private val KNOWN_UNDEFINED: Set<String> =
-    setOf(
+    [
         "author-n",
         "bd-vis",
         "boost-reset",
@@ -38,7 +38,7 @@ private val KNOWN_UNDEFINED: Set<String> =
         "sleep-start",
         "speed-reset",
         "sync-ind-t",
-    )
+    ]
 
 /** Index just past the `)` closing the call whose `(` sits at [open], stepping over string literals. */
 private fun endOfCall(
@@ -139,8 +139,8 @@ class WebClassesAreDefinedRule :
             val nowUnused = KNOWN_UNDEFINED.filter { it !in usedIn }
 
             unexpected.map { [name, files] -> "$name (used in ${files.distinct().sorted()})" }.sorted() shouldBe
-                emptyList()
-            nowDefined shouldBe emptyList()
-            nowUnused shouldBe emptyList()
+                []
+            nowDefined shouldBe []
+            nowUnused shouldBe []
         }
     })

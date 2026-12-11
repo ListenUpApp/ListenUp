@@ -29,7 +29,7 @@ class BookDetailOnePageTest :
                 state =
                     readyBook(
                         readingStage = stage,
-                        series = listOf(BookSeries(seriesId = "s1", seriesName = "The Stormlight Archive", sequence = 1.0)),
+                        series = [BookSeries(seriesId = "s1", seriesName = "The Stormlight Archive", sequence = 1.0)],
                     ),
                 readers = readersData(reader(userId = "u1", displayName = "Maya", progressPct = 40)),
             )

@@ -21,7 +21,7 @@ class LibraryWritesGoThroughBrokerRule :
 
         /** Package prefixes whose code handles library-folder content and must never write directly. */
         val libraryContentPackages =
-            listOf(
+            [
                 "com.calypsan.listenup.server.scanner",
                 "com.calypsan.listenup.server.organize",
                 "com.calypsan.listenup.server.upload",
@@ -29,12 +29,12 @@ class LibraryWritesGoThroughBrokerRule :
                 // written next to the audio — both are library content.
                 "com.calypsan.listenup.server.cover",
                 "com.calypsan.listenup.server.sidecar",
-            )
+            ]
 
         // Add a path suffix here ONLY with a review note proving the write never lands inside a
         // library folder. This list is a debt ledger, not an escape hatch.
         val allowlist =
-            listOf(
+            [
                 // CoverSpool stages embedded-cover bytes under $LISTENUP_HOME/scan-spool — the
                 // server data home, never a library folder (see its class KDoc).
                 "server/scanner/CoverSpool.kt",
@@ -48,7 +48,7 @@ class LibraryWritesGoThroughBrokerRule :
                 // server data home, never a library folder (see its `baseDir` KDoc). The one cover
                 // write that does land in a library folder, CoverStorage's delete, is a broker op.
                 "server/cover/CoverDerivatives.kt",
-            )
+            ]
 
         test("library-content packages have no direct FS-write tokens — the broker is the sole library writer") {
             val serverCommonMainFiles =
@@ -119,17 +119,17 @@ class LibraryWritesGoThroughBrokerRule :
 
         /** The kotlinx-io calls that put bytes on disk, move or delete them — what makes an io helper a writer. */
         private val PRIMITIVE_WRITE_TOKENS =
-            listOf(
+            [
                 "SystemFileSystem.sink(",
                 ".atomicMove(",
                 ".delete(",
                 ".createDirectories(",
                 "deleteEntry(",
-            )
+            ]
 
         /** The kotlinx-io write surfaces (and the repo's helpers over them) a checked package must not touch. */
         val FORBIDDEN_WRITE_TOKENS =
-            listOf(
+            [
                 "SystemFileSystem.sink(",
                 "SystemFileSystem.atomicMove(",
                 "SystemFileSystem.delete(",
@@ -147,7 +147,7 @@ class LibraryWritesGoThroughBrokerRule :
                 // The io layer's link-safe single-entry delete: a write primitive like the rest.
                 "deleteEntry(",
                 "createTempFileIn(",
-            )
+            ]
 
         /**
          * io-layer `expect` functions (classified by name, since their bodies are per platform) that only

@@ -43,7 +43,7 @@ internal class BookMatchApplier(
                     locale,
                 )
             } else {
-                emptyList()
+                []
             }
         val draft =
             when (val planned = MatchPlanner.plan(model, request, ladders)) {

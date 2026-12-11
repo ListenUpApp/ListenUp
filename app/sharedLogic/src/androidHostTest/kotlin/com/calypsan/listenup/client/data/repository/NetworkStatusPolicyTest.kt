@@ -46,17 +46,17 @@ class NetworkStatusPolicyTest :
         test("a Wi-Fi beside an active cellular network is a local network") {
             val cellular = NetworkFacts(hasInternetRoute = true, isValidated = true, isUnmetered = false, isLocalTransport = false)
             val wanlessWifi = NetworkFacts(hasInternetRoute = true, isValidated = false, isUnmetered = true, isLocalTransport = true)
-            NetworkStatusPolicy.isOnLocalNetwork(listOf(cellular, wanlessWifi)) shouldBe true
+            NetworkStatusPolicy.isOnLocalNetwork([cellular, wanlessWifi]) shouldBe true
         }
 
         test("a metered Wi-Fi is still a local network") {
             val meteredWifi = NetworkFacts(hasInternetRoute = true, isValidated = true, isUnmetered = false, isLocalTransport = true)
-            NetworkStatusPolicy.isOnLocalNetwork(listOf(meteredWifi)) shouldBe true
+            NetworkStatusPolicy.isOnLocalNetwork([meteredWifi]) shouldBe true
         }
 
         test("cellular alone, or nothing, is no local network") {
             val cellular = NetworkFacts(hasInternetRoute = true, isValidated = true, isUnmetered = false, isLocalTransport = false)
-            NetworkStatusPolicy.isOnLocalNetwork(listOf(cellular)) shouldBe false
-            NetworkStatusPolicy.isOnLocalNetwork(emptyList()) shouldBe false
+            NetworkStatusPolicy.isOnLocalNetwork([cellular]) shouldBe false
+            NetworkStatusPolicy.isOnLocalNetwork([]) shouldBe false
         }
     })

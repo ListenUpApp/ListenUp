@@ -42,7 +42,7 @@ internal class HardcoverFind(
 
     suspend fun find(lookup: FindLookup): AppResult<FindAnswer> {
         val steps = mutableSetOf(FindStep.TEXT)
-        val linked = if (lookup.identify) linkedBooks(lookup) else emptyList()
+        val linked = if (lookup.identify) linkedBooks(lookup) else []
         if (linked.isNotEmpty()) steps += FindStep.LINK
         val asin = lookup.asin.takeIf { linked.isEmpty() }?.also { steps += FindStep.ASIN }
         val isbn = lookup.isbn.takeIf { linked.isEmpty() }?.also { steps += FindStep.ISBN }
@@ -59,7 +59,7 @@ internal class HardcoverFind(
                 -> return failure(answer)
             }
         val ids = (linked + searched).distinct()
-        if (ids.isEmpty() && asin == null && isbn == null) return AppResult.Success(FindAnswer(emptyList(), steps))
+        if (ids.isEmpty() && asin == null && isbn == null) return AppResult.Success(FindAnswer([], steps))
         val found =
             when (
                 val answer =

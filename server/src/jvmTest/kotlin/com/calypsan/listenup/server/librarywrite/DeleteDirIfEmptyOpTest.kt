@@ -27,7 +27,7 @@ class DeleteDirIfEmptyOpTest :
                 val broker = testBroker()
                 val result =
                     broker.executeManifest(
-                        WriteManifest(opId = "delete-empty-1", ops = listOf(WriteOp.DeleteDirIfEmpty(bookDir))),
+                        WriteManifest(opId = "delete-empty-1", ops = [WriteOp.DeleteDirIfEmpty(bookDir)]),
                     )
 
                 result shouldBe AppResult.Success(Unit)
@@ -43,7 +43,7 @@ class DeleteDirIfEmptyOpTest :
                 val broker = testBroker()
                 val result =
                     broker.executeManifest(
-                        WriteManifest(opId = "delete-empty-2", ops = listOf(WriteOp.DeleteDirIfEmpty(bookDir))),
+                        WriteManifest(opId = "delete-empty-2", ops = [WriteOp.DeleteDirIfEmpty(bookDir)]),
                     )
 
                 result shouldBe AppResult.Success(Unit)
@@ -61,7 +61,7 @@ class DeleteDirIfEmptyOpTest :
                 val broker = testBroker()
                 val result =
                     broker.executeManifest(
-                        WriteManifest(opId = "delete-empty-3", ops = listOf(WriteOp.DeleteDirIfEmpty(bookDir))),
+                        WriteManifest(opId = "delete-empty-3", ops = [WriteOp.DeleteDirIfEmpty(bookDir)]),
                     )
 
                 result shouldBe AppResult.Success(Unit)
@@ -85,11 +85,11 @@ class DeleteDirIfEmptyOpTest :
                     WriteManifest(
                         opId = "delete-empty-4",
                         ops =
-                            listOf(
+                            [
                                 WriteOp.EnsureDir(newDir),
                                 WriteOp.MoveFile(file, newFile),
                                 WriteOp.DeleteDirIfEmpty(bookDir),
-                            ),
+                            ],
                     )
 
                 // Simulate a crash after op 0 (EnsureDir) completed but before the move ran: persist
@@ -117,10 +117,10 @@ class DeleteDirIfEmptyOpTest :
                 val libraryDir = tempLibraryDir()
 
                 val result =
-                    testBroker(roots = listOf(libraryDir)).executeManifest(
+                    testBroker(roots = [libraryDir]).executeManifest(
                         WriteManifest(
                             opId = "delete-empty-root",
-                            ops = listOf(WriteOp.DeleteDirIfEmpty(libraryDir)),
+                            ops = [WriteOp.DeleteDirIfEmpty(libraryDir)],
                         ),
                     )
 
@@ -141,15 +141,15 @@ class DeleteDirIfEmptyOpTest :
                 SystemFileSystem.createDirectories(bookDir)
 
                 val result =
-                    testBroker(roots = listOf(libraryDir)).executeManifest(
+                    testBroker(roots = [libraryDir]).executeManifest(
                         WriteManifest(
                             opId = "prune-chain",
                             ops =
-                                listOf(
+                                [
                                     WriteOp.DeleteDirIfEmpty(bookDir),
                                     WriteOp.DeleteDirIfEmpty(series),
                                     WriteOp.DeleteDirIfEmpty(author),
-                                ),
+                                ],
                         ),
                     )
 
@@ -172,15 +172,15 @@ class DeleteDirIfEmptyOpTest :
                 SystemFileSystem.createDirectories(sibling)
 
                 val result =
-                    testBroker(roots = listOf(libraryDir)).executeManifest(
+                    testBroker(roots = [libraryDir]).executeManifest(
                         WriteManifest(
                             opId = "prune-stops",
                             ops =
-                                listOf(
+                                [
                                     WriteOp.DeleteDirIfEmpty(bookDir),
                                     WriteOp.DeleteDirIfEmpty(series),
                                     WriteOp.DeleteDirIfEmpty(author),
-                                ),
+                                ],
                         ),
                     )
 

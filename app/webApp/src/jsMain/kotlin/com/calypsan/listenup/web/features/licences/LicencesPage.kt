@@ -36,7 +36,7 @@ fun LicencesPage(
     onOpenSettings: () -> Unit,
 ) {
     Div(attrs = { classes("lic") }) {
-        Breadcrumb(trail = listOf("Settings", "Open Source"), onNavigate = { onOpenSettings() })
+        Breadcrumb(trail = ["Settings", "Open Source"], onNavigate = { onOpenSettings() })
 
         when (state) {
             LicencesUiState.Loading -> {

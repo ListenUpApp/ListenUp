@@ -89,12 +89,12 @@ class NoThrowsInDataLayerRule :
  * from day one.
  */
 private val RESIDUAL_THROWS_ALLOWLIST: Set<String> =
-    setOf(
+    [
         // Auth / refresh infrastructure: after a failed retry it rethrows the ORIGINAL throwable
         // (`throw retryError` / `throw original`) rather than folding to AppResult — a genuine
         // residual propagation, not a sanctioned cancellation rethrow.
         "/data/remote/ApiClientFactory.kt",
-    )
+    ]
 
 /**
  * Whole-token match for the two sanctioned cancellation rethrows: `throw e` and `throw cause`.
@@ -118,7 +118,7 @@ private val SANCTIONED_RETHROW = Regex("""\bthrow\s+(e|cause)\b""")
  * `data/repository`, so this rule's scope never sees them.
  */
 private val THROW_EQUIVALENTS =
-    listOf("error(", "check(", "checkNotNull(", "require(", "requireNotNull(", "getOrThrow()")
+    ["error(", "check(", "checkNotNull(", "require(", "requireNotNull(", "getOrThrow()"]
 
 private fun String.containsThrowToken(): Boolean = contains("throw ") || THROW_EQUIVALENTS.any { contains(it) }
 

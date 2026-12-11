@@ -70,22 +70,22 @@ class AvatarStackCoverTest {
 
     @Test
     fun `the first circle sits on top, uncovered`() {
-        coverAt(listOf(face(), face()), 0) shouldBe AvatarCover.None
+        coverAt([face(), face()], 0) shouldBe AvatarCover.None
     }
 
     @Test
     fun `a face after another loses the overlap and the cut round the one on top`() {
-        coverAt(listOf(face(), face()), 1) shouldBe AvatarCover(start = 8.dp)
+        coverAt([face(), face()], 1) shouldBe AvatarCover(start = 8.dp)
     }
 
     @Test
     fun `a face after someone listening now tucks in less, but loses their live ring too`() {
-        coverAt(listOf(face(isLive = true), face()), 1) shouldBe AvatarCover(start = 6.dp)
+        coverAt([face(isLive = true), face()], 1) shouldBe AvatarCover(start = 6.dp)
     }
 
     @Test
     fun `the +N disc after the last face is covered like a face`() {
-        coverAt(listOf(face(), face()), 2) shouldBe AvatarCover(start = 8.dp)
+        coverAt([face(), face()], 2) shouldBe AvatarCover(start = 8.dp)
     }
 
     @Test

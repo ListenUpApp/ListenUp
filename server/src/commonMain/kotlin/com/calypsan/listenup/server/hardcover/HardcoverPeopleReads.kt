@@ -60,7 +60,7 @@ data class HardcoverPeopleDetails(
  * is refused to API tokens, so the variants are listed.
  */
 internal val NARRATOR_ROLES =
-    listOf("Narrator", "narrator", "Read by", "Read By", "Reader", "reader", "Narrated by", "Narrated By")
+    ["Narrator", "narrator", "Read by", "Read By", "Reader", "reader", "Narrated by", "Narrated By"]
 
 /** Hardcover's `reading_formats` id for audiobooks ("Listened"). */
 private const val AUDIO_FORMAT = 2
@@ -159,7 +159,7 @@ suspend fun HardcoverGraphQlClient.peopleDetails(
                         book.editions.map { edition ->
                             HardcoverCreditedEdition(
                                 asin = null,
-                                isbns = emptyList(),
+                                isbns = [],
                                 bookId = book.id,
                                 credits = (edition.contributions + book.contributions).toCredits(),
                             )
@@ -186,7 +186,7 @@ internal data class PeopleSearchWire(
 
 @Serializable
 internal data class PeopleSearchResultsWire(
-    @SerialName("hits") val hits: List<PeopleSearchHitWire> = emptyList(),
+    @SerialName("hits") val hits: List<PeopleSearchHitWire> = [],
 )
 
 @Serializable
@@ -198,7 +198,7 @@ internal data class PeopleSearchHitWire(
 internal data class PeopleSearchDocumentWire(
     @SerialName("id") val id: JsonPrimitive,
     @SerialName("name") val name: String = "",
-    @SerialName("books") val books: List<String> = emptyList(),
+    @SerialName("books") val books: List<String> = [],
     @SerialName("books_count") val booksCount: Int = 0,
     @SerialName("image") val image: ImageWire? = null,
 )
@@ -210,9 +210,9 @@ internal data class PeopleDetailsResponse(
 
 @Serializable
 internal data class PeopleDetailsData(
-    @SerialName("people") val people: List<PersonWire> = emptyList(),
-    @SerialName("byIdentifier") val byIdentifier: List<CreditedEditionWire> = emptyList(),
-    @SerialName("byBook") val byBook: List<CreditedBookWire> = emptyList(),
+    @SerialName("people") val people: List<PersonWire> = [],
+    @SerialName("byIdentifier") val byIdentifier: List<CreditedEditionWire> = [],
+    @SerialName("byBook") val byBook: List<CreditedBookWire> = [],
 )
 
 @Serializable
@@ -247,15 +247,15 @@ internal data class CreditedEditionWire(
     @SerialName("asin") val asin: String? = null,
     @SerialName("isbn_13") val isbn13: String? = null,
     @SerialName("isbn_10") val isbn10: String? = null,
-    @SerialName("contributions") val contributions: List<PersonCreditWire> = emptyList(),
+    @SerialName("contributions") val contributions: List<PersonCreditWire> = [],
     @SerialName("book") val book: CreditedBookWire? = null,
 )
 
 @Serializable
 internal data class CreditedBookWire(
     @SerialName("id") val id: Long,
-    @SerialName("contributions") val contributions: List<PersonCreditWire> = emptyList(),
-    @SerialName("editions") val editions: List<CreditedEditionWire> = emptyList(),
+    @SerialName("contributions") val contributions: List<PersonCreditWire> = [],
+    @SerialName("editions") val editions: List<CreditedEditionWire> = [],
 )
 
 private fun PeopleSearchDocumentWire.toHit(): HardcoverPersonHit? =

@@ -114,7 +114,7 @@ class GenreServiceImplBrowseTest :
                     val service = makeService(this@withSqlDatabase)
                     val result = service.browseBooks(GenreId("g-fant"), includeDescendants = false)
                     require(result is AppResult.Success)
-                    result.data.map { it.value } shouldContainExactlyInAnyOrder listOf("book-fant")
+                    result.data.map { it.value } shouldContainExactlyInAnyOrder ["book-fant"]
                 }
             }
         }
@@ -139,7 +139,7 @@ class GenreServiceImplBrowseTest :
                     val service = makeService(this@withSqlDatabase)
                     val result = service.browseBooks(GenreId("g-fant"), includeDescendants = true)
                     require(result is AppResult.Success)
-                    result.data.map { it.value } shouldContainExactlyInAnyOrder listOf("book-fant", "book-epic")
+                    result.data.map { it.value } shouldContainExactlyInAnyOrder ["book-fant", "book-epic"]
                 }
             }
         }
@@ -157,7 +157,7 @@ class GenreServiceImplBrowseTest :
                     val service = makeService(this@withSqlDatabase)
                     val result = service.browseBooks(GenreId("g-fic"), includeDescendants = true)
                     require(result is AppResult.Success)
-                    result.data.map { it.value } shouldContainExactlyInAnyOrder listOf("book-fic")
+                    result.data.map { it.value } shouldContainExactlyInAnyOrder ["book-fic"]
                 }
             }
         }

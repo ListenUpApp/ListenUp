@@ -55,7 +55,7 @@ class NotificationSettingsWideLayoutTest {
 
     private companion object {
         val PREFS =
-            listOf("campfire_invite", "registration_decision", "registration_approval").map { type ->
+            ["campfire_invite", "registration_decision", "registration_approval"].map { type ->
                 NotificationPreferenceDto(
                     type = type,
                     preference = NotificationPreference(inApp = true, push = false),

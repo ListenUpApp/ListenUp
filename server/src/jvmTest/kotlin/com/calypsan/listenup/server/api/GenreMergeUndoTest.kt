@@ -77,8 +77,8 @@ class GenreMergeUndoTest :
                     sql.genreMergeReceiptsQueries
                         .selectRestorableBooks(receipt.id, "g-t")
                         .executeAsList()
-                        .map { it.book_id to it.was_in_target } shouldBe listOf("book1" to 0L, "book2" to 1L)
-                    sql.genreMergeReceiptsQueries.selectReceiptAliases(receipt.id).executeAsList() shouldBe listOf("space opera")
+                        .map { it.book_id to it.was_in_target } shouldBe ["book1" to 0L, "book2" to 1L]
+                    sql.genreMergeReceiptsQueries.selectReceiptAliases(receipt.id).executeAsList() shouldBe ["space opera"]
                 }
             }
         }
@@ -115,7 +115,7 @@ class GenreMergeUndoTest :
                         .listMergeReceipts(GenreId("g-t"))
                         .shouldBeInstanceOf<AppResult.Success<List<MergeReceipt>>>()
                         .data
-                        .map { it.sourceName } shouldBe listOf("Cyberpunk", "Space Opera")
+                        .map { it.sourceName } shouldBe ["Cyberpunk", "Space Opera"]
                 }
             }
         }
@@ -142,8 +142,8 @@ class GenreMergeUndoTest :
                         genre.deletedAt.shouldBeNull()
                         genre.path shouldBe "/space-opera"
                     }
-                    sql.genreIdsOf("book1") shouldBe listOf("g-s")
-                    sql.genreIdsOf("book2") shouldContainExactlyInAnyOrder listOf("g-s", "g-t")
+                    sql.genreIdsOf("book1") shouldBe ["g-s"]
+                    sql.genreIdsOf("book2") shouldContainExactlyInAnyOrder ["g-s", "g-t"]
                     sql.genreAliasesQueries.resolve("space opera").executeAsOne() shouldBe "g-s"
                 }
             }
@@ -348,8 +348,8 @@ class GenreMergeUndoTest :
                     val result = f.service.undoGenreMerge(f.onlyReceiptInto("g-t"))
 
                     result.shouldBeInstanceOf<AppResult.Success<MergeUndoResult>>().data.booksSkipped shouldBe 1
-                    sql.genreIdsOf("book1") shouldBe listOf("g-s")
-                    sql.genreIdsOf("book2") shouldBe listOf("g-t")
+                    sql.genreIdsOf("book1") shouldBe ["g-s"]
+                    sql.genreIdsOf("book2") shouldBe ["g-t"]
                 }
             }
         }

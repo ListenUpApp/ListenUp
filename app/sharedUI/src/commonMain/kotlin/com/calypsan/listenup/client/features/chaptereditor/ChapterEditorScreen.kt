@@ -338,19 +338,19 @@ private val RowActionSaver: Saver<RowAction?, List<String>> =
                 }
 
                 is RowAction.Renaming -> {
-                    listOf(RENAMING, action.chapterId)
+                    [RENAMING, action.chapterId]
                 }
 
                 is RowAction.Deleting -> {
-                    listOf(DELETING, action.chapterId)
+                    [DELETING, action.chapterId]
                 }
 
                 is RowAction.EditingTime -> {
-                    listOf(EDITING_TIME, action.chapterId)
+                    [EDITING_TIME, action.chapterId]
                 }
 
                 is RowAction.EditingMarker -> {
-                    listOf(EDITING_MARKER, action.chapterId, action.edit.tier.name, action.edit.isNew.toString())
+                    [EDITING_MARKER, action.chapterId, action.edit.tier.name, action.edit.isNew.toString()]
                 }
             }
         },
@@ -566,7 +566,7 @@ private fun ChapterEditorBody(
  * have — which is the whole question when a correction re-sorts boundaries.
  */
 private fun driftGhosts(state: ChapterEditorUiState.Editing): List<TimelineChapter> {
-    val ready = state.drift?.preview as? DriftPreview.Ready ?: return emptyList()
+    val ready = state.drift?.preview as? DriftPreview.Ready ?: return []
     return ready.corrected.mapIndexed { index, chapter ->
         TimelineChapter(id = chapter.id, number = index + 1, startMs = chapter.startTime)
     }

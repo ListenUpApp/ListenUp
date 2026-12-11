@@ -11,7 +11,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 
 private fun payload(
-    externalRefs: List<ExternalRef> = emptyList(),
+    externalRefs: List<ExternalRef> = [],
     releaseDate: String? = null,
 ) = BookSyncPayload(
     id = "book-1",
@@ -33,10 +33,10 @@ private fun payload(
     rootRelPath = "Weir/Project Hail Mary",
     inode = null,
     scannedAt = 0L,
-    contributors = emptyList(),
-    series = emptyList(),
-    audioFiles = emptyList(),
-    chapters = emptyList(),
+    contributors = [],
+    series = [],
+    audioFiles = [],
+    chapters = [],
     revision = 1L,
     updatedAt = 0L,
     createdAt = 0L,
@@ -58,7 +58,7 @@ class BookIdentityWireTest :
         test("catalogue refs and the full release date round-trip") {
             val v =
                 payload(
-                    externalRefs = listOf(ExternalRef("audible", "B08G9PRS1K", region = "us"), ExternalRef("hardcover", "428")),
+                    externalRefs = [ExternalRef("audible", "B08G9PRS1K", region = "us"), ExternalRef("hardcover", "428")],
                     releaseDate = "2021-05-04",
                 )
             contractJson.decodeFromString<BookSyncPayload>(contractJson.encodeToString(v)) shouldBe v
@@ -67,10 +67,10 @@ class BookIdentityWireTest :
         test("a payload from a server that predates refs and release dates still decodes") {
             val legacy =
                 contractJson
-                    .encodeToString(payload(externalRefs = listOf(ExternalRef("audible", "B08G9PRS1K")), releaseDate = "2021-05-04"))
+                    .encodeToString(payload(externalRefs = [ExternalRef("audible", "B08G9PRS1K")], releaseDate = "2021-05-04"))
                     .withoutKeys("externalRefs", "releaseDate")
             val v = contractJson.decodeFromString<BookSyncPayload>(legacy)
-            v.externalRefs shouldBe emptyList()
+            v.externalRefs shouldBe []
             v.releaseDate shouldBe null
         }
 

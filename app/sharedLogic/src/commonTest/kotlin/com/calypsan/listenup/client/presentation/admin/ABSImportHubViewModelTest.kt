@@ -50,13 +50,13 @@ class ABSImportHubViewModelTest :
         test("init loads the staged imports into Ready") {
             runTest {
                 val repo: ImportRepository = mock()
-                everySuspend { repo.listImports() } returns AppResult.Success(listOf(summary("import-1")))
+                everySuspend { repo.listImports() } returns AppResult.Success([summary("import-1")])
 
                 val vm = ABSImportHubViewModel(repo, ErrorBus())
                 advanceUntilIdle()
 
                 val ready = vm.listState.value.shouldBeInstanceOf<ABSImportListUiState.Ready>()
-                ready.imports.map { it.id } shouldBe listOf(ImportId("import-1"))
+                ready.imports.map { it.id } shouldBe [ImportId("import-1")]
             }
         }
 
@@ -77,13 +77,13 @@ class ABSImportHubViewModelTest :
         test("refreshNow does not return while the list is loading, and returns once it lands") {
             runTest {
                 val repo: ImportRepository = mock()
-                everySuspend { repo.listImports() } returns AppResult.Success(emptyList())
+                everySuspend { repo.listImports() } returns AppResult.Success([])
                 val vm = ABSImportHubViewModel(repo, ErrorBus())
                 advanceUntilIdle()
                 val gate = CompletableDeferred<Unit>()
                 everySuspend { repo.listImports() } calls {
                     gate.await()
-                    AppResult.Success(listOf(summary("late")))
+                    AppResult.Success([summary("late")])
                 }
 
                 val pull = launch { vm.refreshNow() }
@@ -97,14 +97,14 @@ class ABSImportHubViewModelTest :
                     .shouldBeInstanceOf<ABSImportListUiState.Ready>()
                     .imports
                     .map { it.id } shouldBe
-                    listOf(ImportId("late"))
+                    [ImportId("late")]
             }
         }
 
         test("deleteImport calls the repository and reloads the list") {
             runTest {
                 val repo: ImportRepository = mock()
-                everySuspend { repo.listImports() } returns AppResult.Success(listOf(summary("a")))
+                everySuspend { repo.listImports() } returns AppResult.Success([summary("a")])
                 everySuspend { repo.deleteImport(ImportId("a")) } returns AppResult.Success(Unit)
 
                 val vm = ABSImportHubViewModel(repo, ErrorBus())

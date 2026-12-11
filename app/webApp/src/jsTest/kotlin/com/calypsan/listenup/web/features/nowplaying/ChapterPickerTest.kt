@@ -124,10 +124,10 @@ class ChapterPickerTest :
 
         test("rows show the chapter's duration, not where it starts") {
             val rows =
-                listOf(
+                [
                     PlayerChapterRow(5, 6, "Bridge Four", 0, 1_235_000, isCurrent = true),
                     PlayerChapterRow(6, 7, "Anything Reasonable", 1_235_000, 1_998_000, isCurrent = false),
-                )
+                ]
             val host = picker(chapters = rows)
 
             val seventh = host.querySelectorAll(".chap-row").item(1) as HTMLElement
@@ -138,10 +138,10 @@ class ChapterPickerTest :
 
         test("the current row shows 'Playing · 8m left' and is named '8 minutes left', and every row for what pressing it does") {
             val rows =
-                listOf(
+                [
                     PlayerChapterRow(5, 6, "Bridge Four", 0, 1_235_000, isCurrent = true),
                     PlayerChapterRow(6, 7, "Anything Reasonable", 1_235_000, 1_998_000, isCurrent = false),
-                )
+                ]
             val host = picker(chapters = rows)
             val current = host.querySelectorAll(".chap-row").item(0) as HTMLElement
             val next = host.querySelectorAll(".chap-row").item(1) as HTMLElement
@@ -191,14 +191,14 @@ class ChapterPickerTest :
             val rowCentre = rowBox.top + rowBox.height / 2
             val listCentre = listBox.top + listBox.height / 2
             abs(rowCentre - listCentre) shouldBeLessThan rowBox.height
-            rows.filter { it.getAttribute("aria-current") == "true" } shouldBe listOf(row39)
-            rows.filter { it.classList.contains("on") } shouldBe listOf(row39)
+            rows.filter { it.getAttribute("aria-current") == "true" } shouldBe [row39]
+            rows.filter { it.classList.contains("on") } shouldBe [row39]
 
             // Hypothesis 1: a row tinted under a resting pointer is :hover, never `.on`.
             rows[9].dispatchEvent(PointerEvent("pointermove", PointerEventInit(bubbles = true)))
             awaitFrame()
             rows[9].classList.contains("on") shouldBe false
-            rows.filter { it.classList.contains("on") } shouldBe listOf(row39)
+            rows.filter { it.classList.contains("on") } shouldBe [row39]
 
             host.closeDialogs()
         }

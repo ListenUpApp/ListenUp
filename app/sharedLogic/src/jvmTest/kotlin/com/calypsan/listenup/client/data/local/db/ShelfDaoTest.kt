@@ -44,7 +44,7 @@ class ShelfDaoTest :
                 shelfDao.upsert(shelf("s1", "Alpha"))
                 shelfDao.upsert(shelf("s2", "Beta", deletedAt = 999L))
                 shelfDao.observeMyShelvesWithBookCount().test {
-                    awaitItem().map { it.shelf.id } shouldContainExactly listOf("s1")
+                    awaitItem().map { it.shelf.id } shouldContainExactly ["s1"]
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -54,7 +54,7 @@ class ShelfDaoTest :
             runTest {
                 shelfDao.upsert(shelf("s1", "Alpha"))
                 shelfDao.observeMyShelvesWithBookCount().test {
-                    awaitItem().map { it.shelf.id } shouldContainExactly listOf("s1")
+                    awaitItem().map { it.shelf.id } shouldContainExactly ["s1"]
                     shelfDao.softDelete("s1", deletedAt = 500L, revision = 2L)
                     awaitItem().shouldBeEmpty()
                     cancelAndIgnoreRemainingEvents()
@@ -82,7 +82,7 @@ class ShelfDaoTest :
                 shelfDao.upsert(shelf("s1", "Older", updatedAt = 100L))
                 shelfDao.upsert(shelf("s2", "Newer", updatedAt = 200L))
                 shelfDao.observeMyShelvesWithBookCount().test {
-                    awaitItem().map { it.shelf.id } shouldContainExactly listOf("s2", "s1")
+                    awaitItem().map { it.shelf.id } shouldContainExactly ["s2", "s1"]
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -114,7 +114,7 @@ class ShelfDaoTest :
                 shelfBookDao.upsert(member("s1", "b2", sortOrder = 1))
                 shelfBookDao.upsert(member("s1", "b1", sortOrder = 0))
                 shelfBookDao.observeShelfBooks("s1").test {
-                    awaitItem() shouldContainExactly listOf("b1", "b2")
+                    awaitItem() shouldContainExactly ["b1", "b2"]
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -124,7 +124,7 @@ class ShelfDaoTest :
             runTest {
                 shelfBookDao.upsert(member("s1", "b1", sortOrder = 0))
                 shelfBookDao.observeShelfBooks("s1").test {
-                    awaitItem() shouldContainExactly listOf("b1")
+                    awaitItem() shouldContainExactly ["b1"]
                     shelfBookDao.softDelete("s1:b1", deletedAt = 50L, revision = 2L)
                     awaitItem().shouldBeEmpty()
                     cancelAndIgnoreRemainingEvents()
@@ -150,7 +150,7 @@ class ShelfDaoTest :
                 shelfBookDao.upsert(member("s2", "b1", sortOrder = 0))
                 shelfBookDao.upsert(member("s3", "b2", sortOrder = 0)) // different book
                 shelfDao.observeShelvesContainingBookWithBookCount("b1").test {
-                    awaitItem().map { it.shelf.id } shouldContainExactly listOf("s2", "s1") // alpha < Beta, case-insensitive
+                    awaitItem().map { it.shelf.id } shouldContainExactly ["s2", "s1"] // alpha < Beta, case-insensitive
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -201,7 +201,7 @@ class ShelfDaoTest :
                 shelfDao.observeShelvesContainingBookWithBookCount("b1").test {
                     awaitItem().shouldBeEmpty()
                     shelfBookDao.upsert(member("s1", "b1", sortOrder = 0))
-                    awaitItem().map { it.shelf.id } shouldContainExactly listOf("s1")
+                    awaitItem().map { it.shelf.id } shouldContainExactly ["s1"]
                     cancelAndIgnoreRemainingEvents()
                 }
             }

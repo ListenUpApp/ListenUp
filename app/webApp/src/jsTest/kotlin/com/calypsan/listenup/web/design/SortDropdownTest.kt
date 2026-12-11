@@ -36,7 +36,7 @@ class SortDropdownTest :
                     SortDropdown(
                         noun = "books",
                         categories =
-                            listOf(
+                            [
                                 SortCategory.TITLE,
                                 SortCategory.AUTHOR,
                                 SortCategory.SERIES,
@@ -45,7 +45,7 @@ class SortDropdownTest :
                                 SortCategory.YEAR,
                                 SortCategory.RATING,
                                 SortCategory.LISTENER_RATING,
-                            ),
+                            ],
                         state = state,
                         onCategory = onCategory,
                         onToggleDirection = onToggleDirection,
@@ -65,7 +65,7 @@ class SortDropdownTest :
                 .querySelectorAll("[role=group][aria-label=\"Sort by\"] [role=menuitemradio]")
                 .asList()
                 .map { it.textContent } shouldBe
-                listOf("Title", "Author", "Series", "Recently added", "Length", "Year published", "Rating", "Your listeners' rating")
+                ["Title", "Author", "Series", "Recently added", "Length", "Year published", "Rating", "Your listeners' rating"]
             root.querySelector("[role=menuitemradio][aria-checked=true]")!!.textContent shouldBe "Title"
         }
 
@@ -94,7 +94,7 @@ class SortDropdownTest :
                     .querySelectorAll("[role=group][aria-label=\"Direction\"] [role=menuitemradio]")
                     .asList()
                     .map { it as HTMLElement }
-            directions.map { it.textContent } shouldBe listOf("A → Z", "Z → A")
+            directions.map { it.textContent } shouldBe ["A → Z", "Z → A"]
             directions[0].click()
             awaitFrame()
             toggles shouldBe 0
@@ -110,7 +110,7 @@ class SortDropdownTest :
                     var state by remember { mutableStateOf(SortState(SortCategory.TITLE, SortDirection.ASCENDING)) }
                     SortDropdown(
                         noun = "books",
-                        categories = listOf(SortCategory.TITLE, SortCategory.AUTHOR),
+                        categories = [SortCategory.TITLE, SortCategory.AUTHOR],
                         state = state,
                         onCategory = {},
                         onToggleDirection = { state = state.toggleDirection() },

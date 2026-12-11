@@ -64,7 +64,7 @@ internal fun Route.webAppRoutes(
         // Anything that is not a real file on disk falls back to the shell: client-side routing
         // means a deep link is a URL the user can reload or share, but only index.html exists.
         val requested = segments.takeIf { it.isNotEmpty() }?.let { bundle.lookup(it) }
-        val file = requested ?: bundle.lookup(listOf(INDEX))
+        val file = requested ?: bundle.lookup([INDEX])
         if (file == null) {
             call.respond(HttpStatusCode.NotFound)
             return@get
@@ -145,7 +145,7 @@ private fun isPlainSegment(segment: String): Boolean =
  * `app/webApp/web/test/csp.test.mjs` fails if any pair drifts.
  */
 private val ContentSecurityPolicy =
-    listOf(
+    [
         "default-src 'self'",
         "script-src 'self' 'wasm-unsafe-eval' 'sha256-t35doVXbm2Sd99v4KIDSEw65Hyhn2ufZacjI2HErZWk='",
         "style-src 'self' 'unsafe-inline'",
@@ -158,7 +158,7 @@ private val ContentSecurityPolicy =
         "base-uri 'self'",
         "form-action 'self'",
         "frame-ancestors 'none'",
-    ).joinToString("; ")
+    ].joinToString("; ")
 
 /**
  * Stamps the isolation and defensive headers onto every response in this route subtree.

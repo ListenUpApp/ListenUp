@@ -130,10 +130,10 @@ private fun notificationPrefShapes(): Map<String, @Composable () -> Unit> =
             NotificationPrefsPage(
                 state =
                     NotificationPrefsUiState.Data(
-                        listOf(
+                        [
                             pref(type = "campfire_invite"),
                             pref(type = "registration_decision", pushEligible = false),
-                        ),
+                        ],
                     ),
                 onSetPreference = { _, _ -> },
                 onRetry = {},
@@ -142,7 +142,7 @@ private fun notificationPrefShapes(): Map<String, @Composable () -> Unit> =
         },
         shape("notificationPref #2: { NotificationPrefsPage( state = Notific") {
             NotificationPrefsPage(
-                state = NotificationPrefsUiState.Data(listOf(pref(type = "some_future_type"))),
+                state = NotificationPrefsUiState.Data([pref(type = "some_future_type")]),
                 onSetPreference = { _, _ -> },
                 onRetry = {},
                 onOpenSettings = {},
@@ -177,7 +177,7 @@ private fun profileShapes(): Map<String, @Composable () -> Unit> =
         },
         shape("profile #3: { ProfilePage( state = readyProfile(rece") {
             ProfilePage(
-                state = readyProfile(recentBooks = emptyList(), publicShelves = emptyList()),
+                state = readyProfile(recentBooks = [], publicShelves = []),
                 onOpenBook = {},
                 onOpenShelf = {},
                 onRetry = {},
@@ -236,10 +236,10 @@ private fun notificationShapes(): Map<String, @Composable () -> Unit> =
             NotificationsPage(
                 state =
                     NotificationsUiState.Data(
-                        listOf(
+                        [
                             notification(id = "n1"),
                             notification(id = "n2", readAt = 1L),
-                        ),
+                        ],
                     ),
                 nowMs = 1_800_000_000_000L,
                 onOpen = {},
@@ -249,9 +249,9 @@ private fun notificationShapes(): Map<String, @Composable () -> Unit> =
             // The sidebar with a badge on it. `Shell` above renders without one, so
             // `.nav-badge` joins the contract from here.
             Shell(
-                sections = listOf(NavSection(listOf(NavEntry("home", "Home", WebIcon.Home)))),
+                sections = [NavSection([NavEntry("home", "Home", WebIcon.Home)])],
                 active = "home",
-                footer = listOf(NavEntry("notifications", "Notifications", WebIcon.Bell, badge = 3)),
+                footer = [NavEntry("notifications", "Notifications", WebIcon.Bell, badge = 3)],
                 onToggleCollapse = {},
             ) {}
         },
@@ -284,11 +284,11 @@ private fun devicesShapes(): Map<String, @Composable () -> Unit> {
         "devices #2: page(DevicesUiState.Error(InternalError(" to page(DevicesUiState.Error(InternalError(debugInfo = "nope"))),
         // No other devices: the empty line has its own class.
         "devices #3: page(DevicesUiState.Ready(listOf(device(" to
-            page(DevicesUiState.Ready(listOf(device("s1", "This Mac", isCurrent = true)))),
+            page(DevicesUiState.Ready([device("s1", "This Mac", isCurrent = true)])),
         "devices #4: page( DevicesUiState.Ready( devices = li" to
             page(
                 DevicesUiState.Ready(
-                    devices = listOf(device("s1", "This Mac", isCurrent = true), device("s2", "Simon's iPhone")),
+                    devices = [device("s1", "This Mac", isCurrent = true), device("s2", "Simon's iPhone")],
                     signingOut = setOf("s2"),
                 ),
             ),
@@ -313,9 +313,9 @@ private fun hardcoverShapes(): Map<String, @Composable () -> Unit> = hardcoverSe
 
 /** Find on Hardcover in each search shape, and Book Detail's panel in each of its own. */
 private fun hardcoverMatchShapes(): Map<String, @Composable () -> Unit> {
-    val strong = HardcoverCandidateRow(1L, 9L, "Project Hail Mary", listOf("Andy Weir"), 2021, 812, true, true)
-    val quiet = HardcoverCandidateRow(2L, null, "A Summary", emptyList(), null, 0, false, false)
-    val match = HardcoverMatchedBook(1L, "Project Hail Mary", listOf("Andy Weir"), 2021, true, 9L)
+    val strong = HardcoverCandidateRow(1L, 9L, "Project Hail Mary", ["Andy Weir"], 2021, 812, true, true)
+    val quiet = HardcoverCandidateRow(2L, null, "A Summary", [], null, 0, false, false)
+    val match = HardcoverMatchedBook(1L, "Project Hail Mary", ["Andy Weir"], 2021, true, 9L)
 
     fun find(search: HardcoverSearchState): @Composable () -> Unit =
         {
@@ -331,7 +331,7 @@ private fun hardcoverMatchShapes(): Map<String, @Composable () -> Unit> {
                     match,
                     null,
                     false,
-                    listOf("x"),
+                    ["x"],
                 ),
                 {},
                 {},
@@ -343,8 +343,8 @@ private fun hardcoverMatchShapes(): Map<String, @Composable () -> Unit> {
             )
         }
     return shapes(
-        "hardcoverMatch #1: find(HardcoverSearchState.Results(listOf" to find(HardcoverSearchState.Results(listOf(strong, quiet))),
-        "hardcoverMatch #2: find(HardcoverSearchState.Results(listOf" to find(HardcoverSearchState.Results(listOf(quiet))),
+        "hardcoverMatch #1: find(HardcoverSearchState.Results(listOf" to find(HardcoverSearchState.Results([strong, quiet])),
+        "hardcoverMatch #2: find(HardcoverSearchState.Results(listOf" to find(HardcoverSearchState.Results([quiet])),
         "hardcoverMatch #3: find(HardcoverSearchState.NoResults)" to find(HardcoverSearchState.NoResults),
         "hardcoverMatch #4: find(HardcoverSearchState.Failed(Hardcov" to find(HardcoverSearchState.Failed(HardcoverError.Unavailable())),
         shape("hardcoverMatch #5: { BookHardcoverPanel(BookHardcoverUiStat") {
@@ -368,7 +368,7 @@ private fun hardcoverMatchShapes(): Map<String, @Composable () -> Unit> {
             )
         },
         shape("hardcoverMatch #10: { KeptOffBooksPage(KeptOffBooksUiState.L") {
-            KeptOffBooksPage(KeptOffBooksUiState.Loaded(listOf(KeptOffBook("b1", "Educated", "Tara Westover", null, null))), {}, {}, {})
+            KeptOffBooksPage(KeptOffBooksUiState.Loaded([KeptOffBook("b1", "Educated", "Tara Westover", null, null)]), {}, {}, {})
         },
     )
 }
@@ -421,7 +421,7 @@ private fun hardcoverSettingsShapes(): Map<String, @Composable () -> Unit> {
                     since = 0L,
                     isDisconnecting = false,
                     history = HardcoverHistory.Done(70, 4),
-                    booksToMatch = listOf(HardcoverBookToMatch("b1", "Book", "Author", null, null)),
+                    booksToMatch = [HardcoverBookToMatch("b1", "Book", "Author", null, null)],
                     isMatchListKnown = true,
                 ),
             ),
@@ -444,7 +444,7 @@ private fun hardcoverSettingsShapes(): Map<String, @Composable () -> Unit> {
                     since = 0L,
                     isDisconnecting = false,
                     sync = HardcoverSyncStatus.Syncing,
-                    booksToMatch = listOf(HardcoverBookToMatch("b1", "Piranesi", "Susanna Clarke", null, null)),
+                    booksToMatch = [HardcoverBookToMatch("b1", "Piranesi", "Susanna Clarke", null, null)],
                     isMatchListKnown = true,
                 ),
             ),

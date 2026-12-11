@@ -152,7 +152,7 @@ class PersonMatchPageTest :
             awaitFrame()
 
             host.texts(".bmx-group-t").map { it.filter { c -> !c.isDigit() } } shouldContainExactly
-                listOf("Strong match", "Maybe")
+                ["Strong match", "Maybe"]
             val best = host.rows().first()
             best.text(".bmx-row-t") shouldBe "Andy Weir"
             best.text(".bmx-row-meta") shouldBe "Author · The Martian, Artemis"
@@ -161,7 +161,7 @@ class PersonMatchPageTest :
             best.getAttribute("aria-label") shouldBe
                 "Best match. Andy Weir. Author · The Martian, Artemis. Wrote 3 of your books. " +
                 "Found in Audible and Hardcover."
-            host.rows().map { it.getAttribute("aria-pressed") } shouldContainExactly listOf("false", "false", "false")
+            host.rows().map { it.getAttribute("aria-pressed") } shouldContainExactly ["false", "false", "false"]
             host.rows()[2].text(".bmx-row-meta") shouldBe "Author · 1 book"
             host.rows()[2].text(".pmx-lib-line") shouldBe "No books in your library"
         }
@@ -171,7 +171,7 @@ class PersonMatchPageTest :
             val host = PersonMatchRig(find = andyResults(pickedKey = chosen.key)).mount()
             awaitFrame()
 
-            host.rows().map { it.getAttribute("aria-pressed") } shouldContainExactly listOf("true", "false", "false")
+            host.rows().map { it.getAttribute("aria-pressed") } shouldContainExactly ["true", "false", "false"]
         }
 
         test("every role they hold here is evidence, on the strip and on the row") {
@@ -248,7 +248,7 @@ class PersonMatchPageTest :
         test("when one source fails, the banner names it") {
             val partial =
                 com.calypsan.listenup.client.presentation.match
-                    .PartialFailure(listOf(HARDCOVER), listOf(AUDIBLE))
+                    .PartialFailure([HARDCOVER], [AUDIBLE])
             val host = PersonMatchRig(find = andyResults(partialFailure = partial)).mount()
             awaitFrame()
 
@@ -317,7 +317,7 @@ class PersonMatchPageTest :
             host.text(".bmx-head .pmx-from") shouldBe "Author · from Audible and Hardcover"
             host.text(".bmx-head .pmx-lib-line") shouldBe "Wrote 3 of your books"
             host.text(".pmx-apart") shouldBe "Photo and biography, chosen separately."
-            host.texts(".bmx-sec-t") shouldContainExactly listOf("Photo", "Biography")
+            host.texts(".bmx-sec-t") shouldContainExactly ["Photo", "Biography"]
         }
 
         test("the photo: a Change photo checkbox, and one radio group with Keep current first") {
@@ -329,8 +329,8 @@ class PersonMatchPageTest :
             fieldset.querySelector("legend")?.textContent?.trim() shouldBe "Photo"
             val radios = fieldset.querySelectorAll("input[type=radio]").asList().filterIsInstance<HTMLInputElement>()
             radios.map { it.getAttribute("aria-label") } shouldContainExactly
-                listOf("Keep current photo", "Photo from Audible", "Photo from Hardcover")
-            radios.map { it.checked } shouldContainExactly listOf(false, true, false)
+                ["Keep current photo", "Photo from Audible", "Photo from Hardcover"]
+            radios.map { it.checked } shouldContainExactly [false, true, false]
             host.texts(".pmx-photos .bmx-dim").first() shouldBe "No photo yet"
         }
 
@@ -341,8 +341,8 @@ class PersonMatchPageTest :
             host.inputNamed("Apply biography").shouldNotBeNull().checked shouldBe true
             val switch = host.querySelector(".pmx-bio-src").shouldNotBeNull()
             switch.querySelector("legend")?.textContent?.trim() shouldBe "Biography source"
-            switch.texts(".bmx-seg") shouldContainExactly listOf("Audible", "Hardcover", "Keep yours")
-            host.texts(".pmx-bio .bmx-val dt") shouldContainExactly listOf("Yours", "Proposed · from Audible")
+            switch.texts(".bmx-seg") shouldContainExactly ["Audible", "Hardcover", "Keep yours"]
+            host.texts(".pmx-bio .bmx-val dt") shouldContainExactly ["Yours", "Proposed · from Audible"]
             host.texts(".pmx-bio .bmx-val dd").first() shouldBe "A writer."
             host.buttonNamed("Read all").shouldNotBeNull()
         }
@@ -353,7 +353,7 @@ class PersonMatchPageTest :
                     .mount()
             awaitFrame()
 
-            host.querySelector(".pmx-bio-src")!!.texts(".bmx-seg") shouldContainExactly listOf("Audible", "Hardcover")
+            host.querySelector(".pmx-bio-src")!!.texts(".bmx-seg") shouldContainExactly ["Audible", "Hardcover"]
             host.texts(".pmx-bio .bmx-val dd").first() shouldBe "—"
         }
 
@@ -371,7 +371,7 @@ class PersonMatchPageTest :
             awaitFrame()
 
             rig.calls.said.drop(1) shouldContainExactly
-                listOf("photoTicked:false", "photo:ph-h", "photo:keep", "bioTicked:false", "bio:bio-h", "bio:keep")
+                ["photoTicked:false", "photo:ph-h", "photo:keep", "bioTicked:false", "bio:bio-h", "bio:keep"]
         }
 
         test("a biography you edited starts unticked and says who edited it") {
@@ -466,7 +466,7 @@ class PersonMatchPageTest :
             rig.mount()
             awaitFrame()
 
-            rig.events.send(PersonMatchEvent.Applied(MatchReceipt("r-p", 0, emptyList(), undoable = true)))
+            rig.events.send(PersonMatchEvent.Applied(MatchReceipt("r-p", 0, [], undoable = true)))
             awaitFrame()
             awaitFrame()
 

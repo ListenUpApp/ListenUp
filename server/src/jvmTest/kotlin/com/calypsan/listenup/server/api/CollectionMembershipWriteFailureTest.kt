@@ -95,12 +95,12 @@ class CollectionMembershipWriteFailureTest :
                     val result =
                         admin.releaseBooks(
                             LibraryId("test-library"),
-                            mapOf(BookId("book1") to listOf(CollectionId(privateId))),
+                            mapOf(BookId("book1") to [CollectionId(privateId)]),
                         )
                     result.shouldBeInstanceOf<AppResult.Failure>()
                     result.error
                         .shouldBeInstanceOf<CollectionError.ReleaseIncomplete>()
-                        .failedBookIds shouldBe listOf("book1")
+                        .failedBookIds shouldBe ["book1"]
 
                     // The dangerous outcome this test guards: the book must NOT have been re-homed
                     // into ALL_BOOKS (which would make it visible to every member) despite its
@@ -108,7 +108,7 @@ class CollectionMembershipWriteFailureTest :
                     h.bookAccessPolicy.canAccess("member", UserRole.MEMBER, "book1").shouldBeFalse()
                     // And it is still held: back in the inbox, retryable, not stranded in no collection.
                     h.junctionDiagnostic("book1") shouldBe setOf(inboxIdOf(admin))
-                    inboxBookIds("test-library") shouldBe listOf(BookId("book1"))
+                    inboxBookIds("test-library") shouldBe [BookId("book1")]
                     // Nothing about the held book changed, so nothing is announced for it.
                     h.revisionTouch.touched shouldNotContain "book1"
                 }
@@ -148,12 +148,12 @@ class CollectionMembershipWriteFailureTest :
                     val result =
                         admin.releaseBooks(
                             LibraryId("test-library"),
-                            mapOf(BookId("book1") to emptyList(), BookId("book2") to emptyList()),
+                            mapOf(BookId("book1") to [], BookId("book2") to []),
                         )
                     result.shouldBeInstanceOf<AppResult.Failure>()
                     result.error
                         .shouldBeInstanceOf<CollectionError.ReleaseIncomplete>()
-                        .failedBookIds shouldBe listOf("book1")
+                        .failedBookIds shouldBe ["book1"]
 
                     // book2 released normally: public, out of the inbox, and announced.
                     h.junctionDiagnostic("book2") shouldBe setOf(allBooksId)
@@ -164,7 +164,7 @@ class CollectionMembershipWriteFailureTest :
                     h.junctionDiagnostic("book1") shouldBe setOf(inboxIdOf(admin))
                     h.bookAccessPolicy.canAccess("member", UserRole.MEMBER, "book1").shouldBeFalse()
                     h.revisionTouch.touched shouldNotContain "book1"
-                    inboxBookIds("test-library") shouldBe listOf(BookId("book1"))
+                    inboxBookIds("test-library") shouldBe [BookId("book1")]
                 }
             }
         }
@@ -203,16 +203,16 @@ class CollectionMembershipWriteFailureTest :
                     val result =
                         admin.releaseBooks(
                             LibraryId("test-library"),
-                            mapOf(BookId("book1") to listOf(CollectionId(okId), CollectionId(failId))),
+                            mapOf(BookId("book1") to [CollectionId(okId), CollectionId(failId)]),
                         )
                     runCurrent()
                     subscriber.cancel()
                     // A rolled-back release publishes nothing — not even the OK row's Created frame.
-                    published shouldBe emptyList()
+                    published shouldBe []
                     result.shouldBeInstanceOf<AppResult.Failure>()
                     result.error
                         .shouldBeInstanceOf<CollectionError.ReleaseIncomplete>()
-                        .failedBookIds shouldBe listOf("book1")
+                        .failedBookIds shouldBe ["book1"]
 
                     // The book's targets and its INBOX exit are one transaction, so the failed second
                     // write rolls the first back with it: a held book in a members' collection would be
@@ -246,7 +246,7 @@ class CollectionMembershipWriteFailureTest :
                     // Another admin released it first.
                     admin.releaseBooks(
                         LibraryId("test-library"),
-                        mapOf(BookId("book1") to listOf(CollectionId(firstId))),
+                        mapOf(BookId("book1") to [CollectionId(firstId)]),
                     ) shouldBe AppResult.Success(Unit)
                     h.revisionTouch.touched.clear()
 
@@ -261,7 +261,7 @@ class CollectionMembershipWriteFailureTest :
                     val result =
                         admin.releaseBooks(
                             LibraryId("test-library"),
-                            mapOf(BookId("book1") to listOf(CollectionId(secondId))),
+                            mapOf(BookId("book1") to [CollectionId(secondId)]),
                         )
                     runCurrent()
                     collector.cancel()
@@ -298,7 +298,7 @@ class CollectionMembershipWriteFailureTest :
                     require(allBooks is AppResult.Success)
                     val allBooksId = allBooks.data.id.value
                     setup.grantAllBooks(allBooksId, "member")
-                    for (id in listOf("book1", "book2", "book3")) {
+                    for (id in ["book1", "book2", "book3"]) {
                         setupAdmin.addToInbox(id, "test-library") shouldBe AppResult.Success(Unit)
                     }
                     // A stale ALL_BOOKS membership on book1: only the post-release reconcile removes it,
@@ -321,13 +321,13 @@ class CollectionMembershipWriteFailureTest :
                         admin.releaseBooks(
                             LibraryId("test-library"),
                             linkedMapOf(
-                                BookId("book1") to listOf(CollectionId(aId)),
-                                BookId("book2") to listOf(CollectionId(failId)),
-                                BookId("book3") to emptyList(),
+                                BookId("book1") to [CollectionId(aId)],
+                                BookId("book2") to [CollectionId(failId)],
+                                BookId("book3") to [],
                             ),
                         )
 
-                    result.shouldBeReleaseIncomplete(listOf("book2"))
+                    result.shouldBeReleaseIncomplete(["book2"])
                     // The failing book stayed held: INBOX only, no target row, hidden from members.
                     h.junctionDiagnostic("book2") shouldBe setOf(inboxIdOf(admin))
                     h.bookAccessPolicy.canAccess("member", UserRole.MEMBER, "book2").shouldBeFalse()
@@ -337,7 +337,7 @@ class CollectionMembershipWriteFailureTest :
                     h.revisionTouch.touched shouldContain "book1"
                     h.revisionTouch.touched shouldContain "book3"
                     h.revisionTouch.touched shouldNotContain "book2"
-                    inboxBookIds("test-library") shouldBe listOf(BookId("book2"))
+                    inboxBookIds("test-library") shouldBe [BookId("book2")]
                 }
             }
         }
@@ -376,10 +376,10 @@ class CollectionMembershipWriteFailureTest :
                     val result =
                         admin.releaseBooks(
                             LibraryId("test-library"),
-                            mapOf(BookId("book1") to listOf(CollectionId(aId), CollectionId(failId))),
+                            mapOf(BookId("book1") to [CollectionId(aId), CollectionId(failId)]),
                         )
 
-                    result.shouldBeReleaseIncomplete(listOf("book1"))
+                    result.shouldBeReleaseIncomplete(["book1"])
                     h.junctionDiagnostic("book1") shouldBe before
                 }
             }
@@ -429,8 +429,8 @@ class CollectionMembershipWriteFailureTest :
                     admin.releaseBooks(
                         LibraryId("test-library"),
                         linkedMapOf(
-                            BookId("book1") to listOf(CollectionId(aId)),
-                            BookId("book2") to listOf(CollectionId(failId)),
+                            BookId("book1") to [CollectionId(aId)],
+                            BookId("book2") to [CollectionId(failId)],
                         ),
                     )
                     runCurrent()
@@ -472,7 +472,7 @@ class CollectionMembershipWriteFailureTest :
 
                     admin.setBookCollections(
                         BookId("book1"),
-                        listOf(CollectionId(okId), CollectionId(failId)),
+                        [CollectionId(okId), CollectionId(failId)],
                     ) shouldBe AppResult.Success(Unit)
 
                     // The batch continues past the failed write: the other collection's add commits.

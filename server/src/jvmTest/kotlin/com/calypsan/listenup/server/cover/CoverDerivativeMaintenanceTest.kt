@@ -41,7 +41,7 @@ class CoverDerivativeMaintenanceTest :
         test("writes the rungs the source can reach and skips the ones it cannot") {
             val dir = tempDir()
             runTest {
-                maintenance(dir, listOf(LiveCover(BookId("b1"), HASH))) { wideJpeg }.runOnce()
+                maintenance(dir, [LiveCover(BookId("b1"), HASH)]) { wideJpeg }.runOnce()
 
                 SystemFileSystem.exists(Path(dir, "$HASH@300.jpg")) shouldBe true
                 SystemFileSystem.exists(Path(dir, "$HASH@600.jpg")) shouldBe false
@@ -56,7 +56,7 @@ class CoverDerivativeMaintenanceTest :
             runTest {
                 var reads = 0
                 val pass =
-                    maintenance(dir, listOf(LiveCover(BookId("b1"), HASH))) {
+                    maintenance(dir, [LiveCover(BookId("b1"), HASH)]) {
                         reads++
                         wideJpeg
                     }
@@ -77,10 +77,10 @@ class CoverDerivativeMaintenanceTest :
             val dir = tempDir()
             runTest {
                 val covers =
-                    listOf(
+                    [
                         LiveCover(BookId("gone"), "deadhash"),
                         LiveCover(BookId("b1"), HASH),
-                    )
+                    ]
 
                 maintenance(dir, covers) { if (it.value == "gone") null else wideJpeg }.runOnce()
 
@@ -98,7 +98,7 @@ class CoverDerivativeMaintenanceTest :
                 val stale = Path(dir, "oldhash@300.jpg")
                 stale.writeBytes(wideJpeg)
 
-                maintenance(dir, listOf(LiveCover(BookId("b1"), HASH))) { wideJpeg }.runOnce()
+                maintenance(dir, [LiveCover(BookId("b1"), HASH)]) { wideJpeg }.runOnce()
 
                 SystemFileSystem.exists(stale) shouldBe false
                 SystemFileSystem.exists(Path(dir, "$HASH@300.jpg")) shouldBe true
@@ -114,7 +114,7 @@ class CoverDerivativeMaintenanceTest :
                 val stranger = Path(dir, "notes.txt")
                 stranger.writeBytes("do not delete me".encodeToByteArray())
 
-                maintenance(dir, emptyList()) { null }.runOnce()
+                maintenance(dir, []) { null }.runOnce()
 
                 SystemFileSystem.exists(stranger) shouldBe true
             }

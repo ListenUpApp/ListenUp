@@ -142,7 +142,7 @@ class DevicesViewModel(
                     info.platformVersion,
                 ).filter { it.isNotBlank() }.joinToString(" ")
             val client = listOfNotNull(info.clientName, info.clientVersion).filter { it.isNotBlank() }.joinToString(" ")
-            return listOf(platform, client).filter { it.isNotBlank() }.joinToString(" · ")
+            return [platform, client].filter { it.isNotBlank() }.joinToString(" · ")
         }
     }
 }

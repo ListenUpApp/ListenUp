@@ -25,7 +25,7 @@ class FinishedCardDismissalMigrationTest :
                 v26.execSQL("INSERT INTO sync_cursor (domainName, revision) VALUES ('playback_positions', 300)")
                 v26.close()
 
-                val v27 = helper.runMigrationsAndValidate(version = 27, migrations = listOf(MIGRATION_26_27))
+                val v27 = helper.runMigrationsAndValidate(version = 27, migrations = [MIGRATION_26_27])
 
                 v27.withStatement("SELECT positionMs, finishedAt, finishedCardDismissedAt FROM playback_positions") { statement ->
                     statement.step() shouldBe true

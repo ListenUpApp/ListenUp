@@ -31,30 +31,30 @@ class DigestRepairPrunesUnreturnedRowsTest :
     FunSpec({
 
         test("a drifted domain drops the live rows its from-zero pull did not return") {
-            withTags(local = listOf("kept" to 3L, "gone" to 4L)) { db, reconcile ->
+            withTags(local = ["kept" to 3L, "gone" to 4L]) { db, reconcile ->
                 reconcile(FromZeroPull.Complete(liveIds = setOf("kept"), throughRevision = THROUGH))
-                db.liveTagIds() shouldContainExactlyInAnyOrder listOf("kept")
+                db.liveTagIds() shouldContainExactlyInAnyOrder ["kept"]
             }
         }
 
         test("a row with a local write still queued survives the repair") {
-            withTags(local = listOf("kept" to 3L, "queued" to 4L), queued = setOf("queued")) { db, reconcile ->
+            withTags(local = ["kept" to 3L, "queued" to 4L], queued = setOf("queued")) { db, reconcile ->
                 reconcile(FromZeroPull.Complete(liveIds = setOf("kept"), throughRevision = THROUGH))
-                db.liveTagIds() shouldContainExactlyInAnyOrder listOf("kept", "queued")
+                db.liveTagIds() shouldContainExactlyInAnyOrder ["kept", "queued"]
             }
         }
 
         test("an unacknowledged row and a row newer than the pull survive the repair") {
-            withTags(local = listOf("kept" to 3L, "unacked" to 0L, "newer" to THROUGH + 1)) { db, reconcile ->
+            withTags(local = ["kept" to 3L, "unacked" to 0L, "newer" to THROUGH + 1]) { db, reconcile ->
                 reconcile(FromZeroPull.Complete(liveIds = setOf("kept"), throughRevision = THROUGH))
-                db.liveTagIds() shouldContainExactlyInAnyOrder listOf("kept", "unacked", "newer")
+                db.liveTagIds() shouldContainExactlyInAnyOrder ["kept", "unacked", "newer"]
             }
         }
 
         test("an incomplete pull removes nothing") {
-            withTags(local = listOf("kept" to 3L, "gone" to 4L)) { db, reconcile ->
+            withTags(local = ["kept" to 3L, "gone" to 4L]) { db, reconcile ->
                 reconcile(FromZeroPull.Incomplete)
-                db.liveTagIds() shouldContainExactlyInAnyOrder listOf("kept", "gone")
+                db.liveTagIds() shouldContainExactlyInAnyOrder ["kept", "gone"]
             }
         }
 
@@ -69,7 +69,7 @@ class DigestRepairPrunesUnreturnedRowsTest :
                             .toHandler(RoomTransactionRunner(db), ClientSyncDomainRegistry())
                     reconcileDrifted(db, handler, FromZeroPull.Complete(setOf("kept"), THROUGH))
                     db.listeningEventDao().digestRows(Long.MAX_VALUE).map { it.id } shouldContainExactlyInAnyOrder
-                        listOf("kept")
+                        ["kept"]
                 } finally {
                     db.close()
                 }
@@ -81,7 +81,7 @@ private suspend fun ListenUpDatabase.liveTagIds(): List<String> = tagDao().diges
 
 private fun withTags(
     local: List<Pair<String, Long>>,
-    queued: Set<String> = emptySet(),
+    queued: Set<String> = [],
     block: suspend (ListenUpDatabase, suspend (FromZeroPull) -> Unit) -> Unit,
 ) = runTest {
     val db = createInMemoryTestDatabase()
@@ -135,7 +135,7 @@ private class ReportingCatchUp(
 
     override suspend fun <T : Any> catchUpTransient(handler: SyncDomainHandler<T>): AppResult<Set<String>> = AppResult.Success(emptySet())
 
-    override suspend fun domains(): AppResult<List<String>> = AppResult.Success(emptyList())
+    override suspend fun domains(): AppResult<List<String>> = AppResult.Success([])
 }
 
 private fun listeningEvent(

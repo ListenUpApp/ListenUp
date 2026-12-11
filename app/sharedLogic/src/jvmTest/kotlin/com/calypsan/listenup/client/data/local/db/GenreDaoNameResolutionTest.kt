@@ -22,7 +22,7 @@ class GenreDaoNameResolutionTest :
             slug: String = id,
         ) {
             genreDao.upsertAll(
-                listOf(
+                [
                     GenreEntity(
                         id = id,
                         name = name,
@@ -32,7 +32,7 @@ class GenreDaoNameResolutionTest :
                         depth = 0,
                         sortOrder = 0,
                     ),
-                ),
+                ],
             )
         }
 
@@ -45,7 +45,7 @@ class GenreDaoNameResolutionTest :
                     seedGenre(genreDao, id = "g2", name = "Science Fiction")
                     seedGenre(genreDao, id = "g3", name = "Horror")
 
-                    val result = genreDao.getIdsByNames(listOf("Fantasy", "Horror"))
+                    val result = genreDao.getIdsByNames(["Fantasy", "Horror"])
 
                     result.size shouldBe 2
                     result.map { it.id }.toSet() shouldBe setOf("g1", "g3")
@@ -62,7 +62,7 @@ class GenreDaoNameResolutionTest :
                 runTest {
                     seedGenre(genreDao, id = "g1", name = "Epic Fantasy")
 
-                    val result = genreDao.getIdsByNames(listOf("epic fantasy", "EPIC FANTASY"))
+                    val result = genreDao.getIdsByNames(["epic fantasy", "EPIC FANTASY"])
 
                     withClue("COLLATE NOCASE dedups both spellings to the same row") { result.size shouldBe 1 }
                     result.first().id shouldBe "g1"
@@ -80,7 +80,7 @@ class GenreDaoNameResolutionTest :
                 runTest {
                     seedGenre(genreDao, id = "g1", name = "Fantasy")
 
-                    val result = genreDao.getIdsByNames(listOf("Fantasy", "NoSuchGenre"))
+                    val result = genreDao.getIdsByNames(["Fantasy", "NoSuchGenre"])
 
                     result.size shouldBe 1
                     result.first().id shouldBe "g1"
@@ -97,7 +97,7 @@ class GenreDaoNameResolutionTest :
                 runTest {
                     seedGenre(genreDao, id = "g1", name = "Fantasy")
 
-                    genreDao.getIdsByNames(emptyList()).isEmpty() shouldBe true
+                    genreDao.getIdsByNames([]).isEmpty() shouldBe true
                 }
             } finally {
                 db.close()

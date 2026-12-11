@@ -69,7 +69,7 @@ object ContributorParser {
         defaultRole: ContributorRole,
     ): List<ParsedContributor> {
         val trimmed = raw.trim()
-        if (trimmed.isEmpty()) return emptyList()
+        if (trimmed.isEmpty()) return []
 
         val [segments, explicitSplit] = splitPersons(trimmed)
         val result = mutableListOf<ParsedContributor>()
@@ -93,7 +93,7 @@ object ContributorParser {
         if (personSeparator.containsMatchIn(raw)) {
             raw.split(personSeparator).map { it.trim() }.filter { it.isNotEmpty() } to true
         } else {
-            listOf(raw) to false
+            [raw] to false
         }
 
     /** Peels a trailing ` - Role` suffix; an unmapped suffix falls back to [defaultRole]. */
@@ -121,10 +121,10 @@ object ContributorParser {
 
     /** Disambiguates a comma list (no explicit separator) into one or more full names. */
     private fun splitCommaList(entry: String): List<String> {
-        if (!entry.contains(',')) return listOf(entry.trim())
-        if (cjkRegex.containsMatchIn(entry)) return listOf(entry.trim())
+        if (!entry.contains(',')) return [entry.trim()]
+        if (cjkRegex.containsMatchIn(entry)) return [entry.trim()]
         val chunks = entry.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-        if (chunks.isEmpty()) return emptyList()
+        if (chunks.isEmpty()) return []
         return if (!chunks[0].contains(' ')) {
             val usable = if (chunks.size % 2 != 0) chunks.dropLast(1) else chunks
             usable.chunked(2).map { [last, first] -> "$first $last" }

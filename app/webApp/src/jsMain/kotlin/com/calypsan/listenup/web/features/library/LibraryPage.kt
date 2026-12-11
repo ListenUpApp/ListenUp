@@ -62,7 +62,7 @@ fun LibraryPage(
     onSelectFacet: (LibraryFacet) -> Unit,
     heroBookId: String? = null,
     selecting: Boolean = false,
-    selectedIds: Set<String> = emptySet(),
+    selectedIds: Set<String> = [],
     onToggleSelect: (String) -> Unit,
     onStartSelecting: (() -> Unit)? = null,
     /** The held-for-review count and cover fan for the inbox strip; nothing held draws nothing. */

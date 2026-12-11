@@ -14,7 +14,7 @@ import kotlinx.serialization.Serializable
 data class BrowseFilesystemResponse(
     @SerialName("path") val path: String,
     @SerialName("parent") val parent: String? = null,
-    @SerialName("entries") val entries: List<DirectoryEntryResponse> = emptyList(),
+    @SerialName("entries") val entries: List<DirectoryEntryResponse> = [],
     @SerialName("is_root") val isRoot: Boolean = false,
 )
 

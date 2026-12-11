@@ -38,15 +38,15 @@ class DownloadDaoCancelledTest :
 
         test("getIncomplete excludes CANCELLED rows") {
             dao.insertAll(
-                listOf(
+                [
                     entity("file-paused", DownloadState.PAUSED),
                     entity("file-cancelled", DownloadState.CANCELLED),
-                ),
+                ],
             )
 
             val incomplete = dao.getIncomplete()
 
-            incomplete.map { it.audioFileId } shouldContainExactlyInAnyOrder listOf("file-paused")
+            incomplete.map { it.audioFileId } shouldContainExactlyInAnyOrder ["file-paused"]
             incomplete.size shouldBe 1
         }
     })

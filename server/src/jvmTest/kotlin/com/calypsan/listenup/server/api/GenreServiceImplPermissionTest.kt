@@ -91,13 +91,13 @@ class GenreServiceImplPermissionTest :
                     val b = GenreId("g-b")
                     val receipt = MergeReceiptId("r-1")
 
-                    for (refused in listOf(editor, nobody)) {
+                    for (refused in [editor, nobody]) {
                         refused.mergeGenres(a, b).shouldBeDeniedPermission()
                         refused.listMergeReceipts(b).shouldBeDeniedPermission()
                         refused.undoGenreMerge(receipt).shouldBeDeniedPermission()
                         refused.deleteGenre(a).shouldBeDeniedPermission()
                     }
-                    for (allowed in listOf(curator, admin)) {
+                    for (allowed in [curator, admin]) {
                         allowed.mergeGenres(a, b).shouldPassThePermissionGate()
                         allowed.listMergeReceipts(b).shouldPassThePermissionGate()
                         allowed.undoGenreMerge(receipt).shouldPassThePermissionGate()

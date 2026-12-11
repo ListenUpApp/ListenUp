@@ -92,4 +92,4 @@ internal fun deltaE(
 internal fun channelDistance(
     a: Int,
     b: Int,
-): Int = listOf(16, 8, 0).maxOf { shift -> abs(((a shr shift) and 0xFF) - ((b shr shift) and 0xFF)) }
+): Int = [16, 8, 0].maxOf { shift -> abs(((a shr shift) and 0xFF) - ((b shr shift) and 0xFF)) }

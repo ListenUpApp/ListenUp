@@ -48,12 +48,12 @@ class ShelfPickerSheetTest {
     fun `a shelf that already holds the book is marked selected and the others are not`() {
         composeRule.setContent {
             ShelfPickerSheet(
-                shelves = listOf(bedtime, commute),
+                shelves = [bedtime, commute],
                 selectedBookCount = 1,
                 onShelfSelected = {},
                 onCreateAndAddToShelf = {},
                 onDismiss = {},
-                shelvesContainingBook = listOf(bedtime),
+                shelvesContainingBook = [bedtime],
             )
         }
 
@@ -68,17 +68,17 @@ class ShelfPickerSheetTest {
         val picked = mutableListOf<String>()
         composeRule.setContent {
             ShelfPickerSheet(
-                shelves = listOf(bedtime),
+                shelves = [bedtime],
                 selectedBookCount = 1,
                 onShelfSelected = { picked += it },
                 onCreateAndAddToShelf = {},
                 onDismiss = {},
-                shelvesContainingBook = listOf(bedtime),
+                shelvesContainingBook = [bedtime],
             )
         }
 
         composeRule.onNode(hasClickAction() and hasText("Bedtime")).performClick()
 
-        picked shouldContainExactly listOf("s1")
+        picked shouldContainExactly ["s1"]
     }
 }

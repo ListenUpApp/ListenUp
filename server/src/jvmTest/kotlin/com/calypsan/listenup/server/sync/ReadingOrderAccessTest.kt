@@ -40,17 +40,17 @@ class ReadingOrderAccessTest :
 
                     members.pullSince(userId = "jess", cursor = 0L, limit = 10, extraWhere = filter).items.map {
                         it.bookId
-                    } shouldBe listOf("open")
+                    } shouldBe ["open"]
                     members.digest(userId = "jess", cursor = 100L, extraWhere = filter).count shouldBe 1
                     members.digest(userId = null, cursor = 100L, extraWhere = null).count shouldBe 2
                     members
                         .pullByIds(
                             userId = "jess",
                             matchColumn = "book_id",
-                            matchValues = listOf("open", "secret"),
+                            matchValues = ["open", "secret"],
                             extraWhere = filter,
                         ).items
-                        .map { it.bookId } shouldBe listOf("open")
+                        .map { it.bookId } shouldBe ["open"]
                 }
             }
         }

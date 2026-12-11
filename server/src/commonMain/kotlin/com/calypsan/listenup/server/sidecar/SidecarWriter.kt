@@ -198,7 +198,7 @@ class SidecarWriter(
         settings.getValue(SIDECAR_WRITES_ENABLED_KEY)?.toBooleanStrictOrNull() != false
 
     private suspend fun readBook(bookId: String): BookSyncPayload? =
-        suspendTransaction(db) { db.readBookPayloads(listOf(bookId)).firstOrNull() }
+        suspendTransaction(db) { db.readBookPayloads([bookId]).firstOrNull() }
 
     /** The book's live tag names — the junction rows resolved to their tags' display names. */
     private suspend fun tagNamesFor(bookId: String): List<String> =
@@ -209,7 +209,7 @@ class SidecarWriter(
                     .executeAsList()
                     .map { it.tag_id }
             if (tagIds.isEmpty()) {
-                emptyList()
+                []
             } else {
                 db.tagsQueries
                     .selectByIds(tagIds)

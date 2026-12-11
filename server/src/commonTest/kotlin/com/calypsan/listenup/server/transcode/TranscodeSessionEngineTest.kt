@@ -225,13 +225,13 @@ class TranscodeSessionEngineTest :
 
         // The log line a failed segment writes is the only explanation an operator gets (#1742).
         test("the outcome carries what the abandoned encoder last wrote to stderr") {
-            val fake = FakeSpawner().apply { stderr = listOf("[aac @ 0x1] Too many bits", "exit 1") }
+            val fake = FakeSpawner().apply { stderr = ["[aac @ 0x1] Too many bits", "exit 1"] }
             val fixture = engineWith(fake)
             fixture.engine.ensureRunning(SESSION, fromSegment = 0)
 
             fixture.engine.abandonBadSegment("b1", "f1", 0).encoderStderr shouldBe fake.stderr
             // A segment read back from cache has no run left to ask.
-            fixture.engine.abandonBadSegment("b1", "f1", 0).encoderStderr shouldBe emptyList()
+            fixture.engine.abandonBadSegment("b1", "f1", 0).encoderStderr shouldBe []
             fixture.cleanUp()
         }
 
@@ -305,7 +305,7 @@ private class FakeSpawner {
     val exited = mutableListOf<Boolean>()
 
     /** What every run reports as its stderr tail. */
-    var stderr: List<String> = emptyList()
+    var stderr: List<String> = []
 
     fun spawner(): TranscodeSpawner {
         val run = exited.size

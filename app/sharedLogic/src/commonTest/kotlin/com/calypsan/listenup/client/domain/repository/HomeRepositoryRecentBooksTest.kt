@@ -48,13 +48,13 @@ class HomeRepositoryRecentBooksTest :
         }
 
         test("getRecentBooksOrEmpty returns the books getContinueListening finds, most recent first") {
-            val repository = FakeHomeRepository(AppResult.Success(listOf(book("a"), book("b"))))
+            val repository = FakeHomeRepository(AppResult.Success([book("a"), book("b")]))
 
-            repository.getRecentBooksOrEmpty(limit = 4).map { it.bookId } shouldBe listOf("a", "b")
+            repository.getRecentBooksOrEmpty(limit = 4).map { it.bookId } shouldBe ["a", "b"]
         }
 
         test("getRecentBooksOrEmpty asks for exactly the limit it was given") {
-            val repository = FakeHomeRepository(AppResult.Success(emptyList()))
+            val repository = FakeHomeRepository(AppResult.Success([]))
 
             repository.getRecentBooksOrEmpty(limit = 4)
 

@@ -169,7 +169,7 @@ fun metadataModule(imageHome: Path): Module =
         single {
             MetadataProviderRegistry(
                 providers =
-                    listOf(get<AudibleProvider>(), get<AudnexusProvider>(), get<ITunesProvider>()) +
+                    [get<AudibleProvider>(), get<AudnexusProvider>(), get<ITunesProvider>()] +
                         get<HardcoverRatingSource>() + get<HardcoverMetadataSource>() + customProviders(),
             )
         }

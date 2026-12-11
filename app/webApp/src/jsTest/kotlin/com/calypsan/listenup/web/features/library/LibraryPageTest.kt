@@ -53,7 +53,7 @@ class LibraryPageTest :
             // reader at "Loading…" with no way to reach the people in their library, and an error
             // state would strand them permanently. ContributorsPage already renders its row
             // unconditionally; these two must agree.
-            listOf(LibraryUiState.Loading, LibraryUiState.Error("nope")).forEach { state ->
+            [LibraryUiState.Loading, LibraryUiState.Error("nope")].forEach { state ->
                 val root = render(state)
 
                 root.querySelectorAll(".lib-seg-i").length shouldBe LibraryFacet.entries.size
@@ -71,7 +71,7 @@ class LibraryPageTest :
             val root =
                 mounts.mount {
                     testLibraryPage(
-                        state = loadedWith(listOf(bookItem("b1", "Dune"))),
+                        state = loadedWith([bookItem("b1", "Dune")]),
                         onEvent = { events += it },
                     )
                 }
@@ -83,7 +83,7 @@ class LibraryPageTest :
             awaitFrame()
             (root.querySelector("[role=menuitemcheckbox]") as HTMLElement).click()
 
-            events shouldBe listOf(LibraryUiEvent.ToggleIgnoreTitleArticles)
+            events shouldBe [LibraryUiEvent.ToggleIgnoreTitleArticles]
         }
 
         // Board `Lib-Web-After`: status moved into the Sort menu; Count and Select stay beside it.
@@ -91,7 +91,7 @@ class LibraryPageTest :
             val root =
                 mounts.mount {
                     testLibraryPage(
-                        state = loadedWith(listOf(bookItem("b1", "Dune"), bookItem("b2", "Ubik"))),
+                        state = loadedWith([bookItem("b1", "Dune"), bookItem("b2", "Ubik")]),
                         onStartSelecting = {},
                     )
                 }
@@ -107,7 +107,7 @@ class LibraryPageTest :
             val events = mutableListOf<LibraryUiEvent>()
             var state by mutableStateOf(
                 loadedWith(
-                    listOf(bookItem("b1", "Dune")),
+                    [bookItem("b1", "Dune")],
                     statusCounts = BookStatusCounts(all = 248, inProgress = 4, notStarted = 183, finished = 61),
                 ),
             )
@@ -125,7 +125,7 @@ class LibraryPageTest :
             awaitFrame()
 
             val groups = root.querySelectorAll("[role=menu] [role=group]").asList().map { it as HTMLElement }
-            groups.map { it.getAttribute("aria-label") }.take(2) shouldBe listOf("Show", "Sort by")
+            groups.map { it.getAttribute("aria-label") }.take(2) shouldBe ["Show", "Sort by"]
             val show =
                 groups
                     .first()
@@ -133,12 +133,12 @@ class LibraryPageTest :
                     .asList()
                     .map { it as HTMLElement }
             show.map { it.getAttribute("aria-label") ?: it.textContent } shouldBe
-                listOf("All, 248", "In progress, 4", "Not started, 183", "Finished, 61")
-            show.map { it.getAttribute("aria-checked") } shouldBe listOf("true", "false", "false", "false")
+                ["All, 248", "In progress, 4", "Not started, 183", "Finished, 61"]
+            show.map { it.getAttribute("aria-checked") } shouldBe ["true", "false", "false", "false"]
 
             show[1].click()
             awaitFrame()
-            events shouldBe listOf(LibraryUiEvent.StatusFilterChanged(BookStatusFilter.IN_PROGRESS))
+            events shouldBe [LibraryUiEvent.StatusFilterChanged(BookStatusFilter.IN_PROGRESS)]
             (root.querySelector(".lib-sort-trigger") as HTMLElement).textContent shouldBe "In progress · Title, A–Z"
         }
 
@@ -146,7 +146,7 @@ class LibraryPageTest :
             val root =
                 mounts.mount {
                     testLibraryPage(
-                        state = loadedWith(listOf(bookItem("b1", "Dune"))),
+                        state = loadedWith([bookItem("b1", "Dune")]),
                         selecting = true,
                     )
                 }
@@ -154,7 +154,7 @@ class LibraryPageTest :
         }
 
         test("a length sort offers no Ignore articles") {
-            val root = render(loadedWith(listOf(bookItem("b1", "Dune")), sort = SortCategory.DURATION))
+            val root = render(loadedWith([bookItem("b1", "Dune")], sort = SortCategory.DURATION))
 
             (root.querySelector(".lib-sort-trigger") as HTMLElement).click()
             awaitFrame()
@@ -163,7 +163,7 @@ class LibraryPageTest :
         }
 
         test("a loaded library renders one card per book") {
-            val root = render(loadedWith(listOf(bookItem("b1", "Dune"), bookItem("b2", "Ubik"))))
+            val root = render(loadedWith([bookItem("b1", "Dune"), bookItem("b2", "Ubik")]))
 
             root.querySelectorAll(".lib-card").length shouldBe 2
             root.textContent!! shouldContain "Dune"
@@ -177,7 +177,7 @@ class LibraryPageTest :
         ): HTMLElement =
             mounts.mount {
                 testLibraryPage(
-                    state = loadedWith(listOf(bookItem("b1", "Dune"))),
+                    state = loadedWith([bookItem("b1", "Dune")]),
                     selecting = selecting,
                     inbox = InboxBadgeState(heldCount = heldCount),
                     onOpenInbox = onOpenInbox,
@@ -225,7 +225,7 @@ class LibraryPageTest :
         }
 
         test("each card points its cover at the server blob endpoint") {
-            val root = render(loadedWith(listOf(bookItem("b1", "Dune"))))
+            val root = render(loadedWith([bookItem("b1", "Dune")]))
 
             val img = root.querySelector(".lib-cover img") as HTMLImageElement
             img.getAttribute("src")!! shouldContain "/api/v1/books/b1/cover"
@@ -235,7 +235,7 @@ class LibraryPageTest :
         // costs a browser, not file size, so asking for the rung that fits is the whole point of the
         // arc: 36x fewer pixels to decode per tile.
         test("a cover is requested at the ladder rung the tile needs, not full size") {
-            val root = render(loadedWith(listOf(bookItem("b1", "Dune"))))
+            val root = render(loadedWith([bookItem("b1", "Dune")]))
 
             val img = root.querySelector(".lib-cover img") as HTMLImageElement
             img.getAttribute("src")!! shouldContain "w=300"
@@ -244,7 +244,7 @@ class LibraryPageTest :
         // Density is the browser's decision, not ours: srcset lets a 2x display take the 600px rung
         // and a 1x display take the 300px one, from markup that states both.
         test("a cover offers the larger rung to denser displays") {
-            val root = render(loadedWith(listOf(bookItem("b1", "Dune"))))
+            val root = render(loadedWith([bookItem("b1", "Dune")]))
 
             val srcset = (root.querySelector(".lib-cover img") as HTMLImageElement).getAttribute("srcset")!!
             srcset shouldContain "w=300 1x"
@@ -255,7 +255,7 @@ class LibraryPageTest :
         // tell a browser the artwork changed. Without this a re-covered book stays stale on web
         // until the cache expires — a live bug on main that Android and desktop never had.
         test("a cover URL carries the artwork hash, so re-covering a book is visible") {
-            val root = render(loadedWith(listOf(bookItem("b1", "Dune", coverHash = "abc123"))))
+            val root = render(loadedWith([bookItem("b1", "Dune", coverHash = "abc123")]))
 
             val img = root.querySelector(".lib-cover img") as HTMLImageElement
             img.getAttribute("src")!! shouldContain "v=abc123"
@@ -263,7 +263,7 @@ class LibraryPageTest :
         }
 
         test("a cover with no known hash simply omits the version") {
-            val root = render(loadedWith(listOf(bookItem("b1", "Dune"))))
+            val root = render(loadedWith([bookItem("b1", "Dune")]))
 
             val img = root.querySelector(".lib-cover img") as HTMLImageElement
             img.getAttribute("src")!! shouldNotContain "v="
@@ -274,7 +274,7 @@ class LibraryPageTest :
         // screen, and scrolling suffered for it. `lazy` is what keeps the grid's cost proportional
         // to what the reader is actually looking at.
         test("covers load lazily, so a large library does not fetch every image at once") {
-            val root = render(loadedWith(listOf(bookItem("b1", "Dune"))))
+            val root = render(loadedWith([bookItem("b1", "Dune")]))
 
             val img = root.querySelector(".lib-cover img") as HTMLImageElement
             img.getAttribute("loading") shouldBe "lazy"
@@ -283,7 +283,7 @@ class LibraryPageTest :
         test("a card's cover is decorative, because the card already says the title") {
             // alt = title on the image and the title again underneath made a screen reader say every
             // book's name twice as it walked the grid.
-            val host = render(loadedWith(listOf(bookItem("b1", "Dune"))))
+            val host = render(loadedWith([bookItem("b1", "Dune")]))
 
             (host.querySelector(".lib-cover img") as HTMLElement).getAttribute("alt") shouldBe ""
         }
@@ -291,7 +291,7 @@ class LibraryPageTest :
         test("a title-sorted library is split by first letter, as Android is") {
             val root =
                 render(
-                    loadedWith(listOf(bookItem("b1", "Abaddon's Gate"), bookItem("b2", "Dune"), bookItem("b3", "Ubik"))),
+                    loadedWith([bookItem("b1", "Abaddon's Gate"), bookItem("b2", "Dune"), bookItem("b3", "Ubik")]),
                 )
 
             root.querySelectorAll(".lib-section").length shouldBe 3
@@ -300,7 +300,7 @@ class LibraryPageTest :
 
         test("consecutive books under one letter share a single header") {
             val root =
-                render(loadedWith(listOf(bookItem("b1", "Dune"), bookItem("b2", "Dust"), bookItem("b3", "Ubik"))))
+                render(loadedWith([bookItem("b1", "Dune"), bookItem("b2", "Dust"), bookItem("b3", "Ubik")]))
 
             root.querySelectorAll(".lib-section").length shouldBe 2
         }
@@ -311,7 +311,7 @@ class LibraryPageTest :
             val root =
                 render(
                     loadedWith(
-                        listOf(bookItem("b1", "Dune"), bookItem("b2", "Ubik")),
+                        [bookItem("b1", "Dune"), bookItem("b2", "Ubik")],
                         sort = SortCategory.ADDED,
                     ),
                 )
@@ -320,7 +320,7 @@ class LibraryPageTest :
         }
 
         test("a card shows its author under the title, as the other platforms do") {
-            val root = render(loadedWith(listOf(bookItem("b1", "Dune", authors = listOf("Frank Herbert")))))
+            val root = render(loadedWith([bookItem("b1", "Dune", authors = ["Frank Herbert"])]))
 
             root.querySelector(".lib-author")!!.textContent!! shouldBe "Frank Herbert"
         }
@@ -331,14 +331,14 @@ class LibraryPageTest :
         // row offsets would drift. It renders no text, so nothing is visible either way; what is
         // pinned here is that the element is present and blank rather than absent.
         test("a card with no author still reserves the author line, and leaves it empty") {
-            val root = render(loadedWith(listOf(bookItem("b1", "Dune"))))
+            val root = render(loadedWith([bookItem("b1", "Dune")]))
 
             root.querySelectorAll(".lib-author").length shouldBe 1
             root.querySelector(".lib-author")!!.textContent!! shouldBe ""
         }
 
         test("an empty library that is still being built says so, not 'empty'") {
-            val root = render(loadedWith(emptyList(), building = true))
+            val root = render(loadedWith([], building = true))
 
             root.textContent!! shouldContain "Building your library"
             root.textContent!! shouldNotContain "No books yet"
@@ -349,7 +349,7 @@ class LibraryPageTest :
         // confidently read "No books yet" while books were streaming in. Connection state is not
         // population state, and only `isBuildingInitialLibrary` knows the difference.
         test("a connected client mid-seed does not claim the library is empty") {
-            val root = render(loadedWith(emptyList(), syncing = false, building = true))
+            val root = render(loadedWith([], syncing = false, building = true))
 
             root.textContent!! shouldContain "Building your library"
             root.textContent!! shouldNotContain "No books yet"
@@ -360,7 +360,7 @@ class LibraryPageTest :
         test("a first catch-up with no books says it is arriving, never 'No books yet'") {
             val root =
                 render(
-                    loadedWith(emptyList()).copy(
+                    loadedWith([]).copy(
                         isLibraryArriving = true,
                         statusStrip = LibraryStatusStrip.Arriving(booksSoFar = 0),
                     ),
@@ -372,7 +372,7 @@ class LibraryPageTest :
         }
 
         test("while arriving, four placeholder cards follow the books, one named for a screen reader") {
-            val root = render(loadedWith(listOf(bookItem("b1", "Dune"), bookItem("b2", "Emma")), building = true))
+            val root = render(loadedWith([bookItem("b1", "Dune"), bookItem("b2", "Emma")], building = true))
 
             root.querySelectorAll(".lib-card").length shouldBe 6
             val placeholders = root.querySelectorAll(".lib-card.is-placeholder")
@@ -386,7 +386,7 @@ class LibraryPageTest :
         test("an empty library still arriving offers no Sort in the header") {
             val root =
                 render(
-                    loadedWith(emptyList()).copy(
+                    loadedWith([]).copy(
                         isLibraryArriving = true,
                         statusStrip = LibraryStatusStrip.Arriving(booksSoFar = 0),
                     ),
@@ -396,13 +396,13 @@ class LibraryPageTest :
         }
 
         test("a settled library has no placeholders") {
-            val root = render(loadedWith(listOf(bookItem("b1", "Dune"))))
+            val root = render(loadedWith([bookItem("b1", "Dune")]))
 
             root.querySelectorAll(".lib-card.is-placeholder").length shouldBe 0
         }
 
         test("an empty library that has finished building says it is empty") {
-            val root = render(loadedWith(emptyList(), syncing = false, building = false))
+            val root = render(loadedWith([], syncing = false, building = false))
 
             root.textContent!! shouldContain "No books"
         }
@@ -421,13 +421,13 @@ class LibraryPageTest :
 
             (root.querySelector(".lib-retry") as HTMLElement).click()
 
-            events shouldBe listOf(LibraryUiEvent.RefreshRequested)
+            events shouldBe [LibraryUiEvent.RefreshRequested]
         }
 
         test("a running server scan says what it is doing above the books") {
             val root =
                 render(
-                    loadedWith(listOf(bookItem("b1", "Dune")))
+                    loadedWith([bookItem("b1", "Dune")])
                         .copy(
                             isServerScanning = true,
                             scanProgress = scanning(books = 40, booksTotal = 100),
@@ -445,13 +445,13 @@ class LibraryPageTest :
             // `scanProgress` can outlive the scan by a frame; `isServerScanning` is what says it is
             // still running, which is the gate Android's banner uses.
             val root =
-                render(loadedWith(listOf(bookItem("b1", "Dune"))).copy(isServerScanning = false, scanProgress = scanning()))
+                render(loadedWith([bookItem("b1", "Dune")]).copy(isServerScanning = false, scanProgress = scanning()))
 
             root.querySelectorAll(".lib-status").length shouldBe 0
         }
 
         test("books still arriving are explained above a partial grid") {
-            val root = render(loadedWith(listOf(bookItem("b1", "Dune")), building = true))
+            val root = render(loadedWith([bookItem("b1", "Dune")], building = true))
 
             root.textContent!! shouldContain "Building your library"
         }
@@ -462,7 +462,7 @@ class LibraryPageTest :
             val sent = mutableListOf<LibraryUiEvent>()
             val state =
                 loadedWith(
-                    emptyList(),
+                    [],
                     statusFilter = BookStatusFilter.FINISHED,
                     statusCounts = BookStatusCounts(all = 3, inProgress = 1, notStarted = 2, finished = 0),
                 )
@@ -474,17 +474,17 @@ class LibraryPageTest :
             root.querySelector(".lib-filters") shouldBe null
             (root.querySelector(".lib-show-all") as HTMLElement).click()
 
-            sent shouldBe listOf(LibraryUiEvent.StatusFilterChanged(BookStatusFilter.ALL))
+            sent shouldBe [LibraryUiEvent.StatusFilterChanged(BookStatusFilter.ALL)]
         }
 
         test("the header counts the whole library and its listening time") {
-            val root = render(loadedWith(listOf(bookItem("b1", "Dune"), bookItem("b2", "Ubik"))))
+            val root = render(loadedWith([bookItem("b1", "Dune"), bookItem("b2", "Ubik")]))
 
             root.querySelector(".page-sub")!!.textContent shouldBe "2 books · 2 hours of listening"
         }
 
         test("an empty library offers no controls and no count") {
-            val root = render(loadedWith(emptyList()))
+            val root = render(loadedWith([]))
 
             (root.querySelector(".lib-controls") == null) shouldBe true
             (root.querySelector(".page-sub") == null) shouldBe true
@@ -524,9 +524,9 @@ private fun loadedWith(
         hideSingleBookSeries = false,
         contentRevision = 1L,
         books = books,
-        series = emptyList(),
-        authors = emptyList(),
-        narrators = emptyList(),
+        series = [],
+        authors = [],
+        narrators = [],
         seriesProgress = emptyMap(),
         syncState = if (syncing) SyncState.Syncing else SyncState.Idle,
         isServerScanning = false,
@@ -540,14 +540,14 @@ private fun loadedWith(
         bookStatus = books.associate { it.id to BookCardStatus.NotStarted(durationMs = it.duration) },
         totalDurationMs = books.sumOf { it.duration },
         // What the shared ViewModel files a title sort under; any other sort has no letters.
-        bookLetters = if (sort == SortCategory.TITLE) lettersOf(books.map { it.title }) else emptyList(),
+        bookLetters = if (sort == SortCategory.TITLE) lettersOf(books.map { it.title }) else [],
     )
 
 /** A minimal book — only `id`, `title` and `authors` reach this page. */
 private fun bookItem(
     id: String,
     title: String,
-    authors: List<String> = emptyList(),
+    authors: List<String> = [],
     coverHash: String? = null,
 ): BookListItem =
     BookListItem(
@@ -556,7 +556,7 @@ private fun bookItem(
         folderId = FolderId("folder-1"),
         title = title,
         authors = authors.mapIndexed { i, name -> BookContributor(id = "c$i", name = name) },
-        narrators = emptyList(),
+        narrators = [],
         duration = 3_600_000L,
         coverPath = null,
         coverHash = coverHash,

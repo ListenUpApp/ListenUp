@@ -53,7 +53,7 @@ class DownloadRepositoryRelinkTest :
 
                     repository.relinkOrphanedDownloads(BookId("b1")) shouldBe AppResult.Success(1)
 
-                    repository.getLocalPaths(listOf("new-1")) shouldBe mapOf("new-1" to "/books/b1/old-1")
+                    repository.getLocalPaths(["new-1"]) shouldBe mapOf("new-1" to "/books/b1/old-1")
                     db.downloadDao().getByAudioFileId("old-1").shouldBeNull()
                 }
             }
@@ -65,7 +65,7 @@ class DownloadRepositoryRelinkTest :
                     db.seedBook("b1", audioFile("b1", index = 0, id = "new-1", filename = "ch1.m4b", size = 100L))
                     db.downloadDao().insert(completed("old-1", "b1", filename = "ch1.m4b", bytes = 100L))
 
-                    repository.getLocalPaths(listOf("new-1")) shouldBe mapOf("new-1" to "/books/b1/old-1")
+                    repository.getLocalPaths(["new-1"]) shouldBe mapOf("new-1" to "/books/b1/old-1")
                 }
             }
         }
@@ -78,7 +78,7 @@ class DownloadRepositoryRelinkTest :
 
                     repository.relinkOrphanedDownloads(BookId("b1")) shouldBe AppResult.Success(0)
 
-                    repository.getLocalPaths(listOf("new-1")) shouldBe emptyMap()
+                    repository.getLocalPaths(["new-1"]) shouldBe emptyMap()
                     db.downloadDao().getByAudioFileId("old-1")?.state shouldBe DownloadState.COMPLETED
                 }
             }
@@ -112,7 +112,7 @@ class DownloadRepositoryRelinkTest :
                     repository.relinkOrphanedDownloads(BookId("b1")) shouldBe AppResult.Success(0)
 
                     db.downloadDao().getByAudioFileId("b2-old")?.bookId shouldBe "b2"
-                    db.downloadDao().getForBook("b1") shouldBe emptyList()
+                    db.downloadDao().getForBook("b1") shouldBe []
                 }
             }
         }
@@ -127,23 +127,23 @@ class DownloadRepositoryRelinkTest :
                         audioFile("b1", index = 2, id = "new-3", filename = "ch3.m4b", size = 300L),
                     )
                     db.downloadDao().insertAll(
-                        listOf(
+                        [
                             completed("old-1", "b1", filename = "ch1.m4b", bytes = 100L, index = 0),
                             completed("kept-2", "b1", filename = "ch2.m4b", bytes = 200L, index = 1),
                             completed("old-3", "b1", filename = "ch3.m4b", bytes = 300L, index = 2),
-                        ),
+                        ],
                     )
 
                     repository.relinkOrphanedDownloads(BookId("b1")) shouldBe AppResult.Success(2)
 
-                    repository.getLocalPaths(listOf("new-1", "kept-2", "new-3")) shouldBe
+                    repository.getLocalPaths(["new-1", "kept-2", "new-3"]) shouldBe
                         mapOf(
                             "new-1" to "/books/b1/old-1",
                             "kept-2" to "/books/b1/kept-2",
                             "new-3" to "/books/b1/old-3",
                         )
                     db.downloadDao().getForBook("b1").map { it.audioFileId to it.fileIndex } shouldBe
-                        listOf("new-1" to 0, "kept-2" to 1, "new-3" to 2)
+                        ["new-1" to 0, "kept-2" to 1, "new-3" to 2]
                 }
             }
         }
@@ -152,9 +152,9 @@ class DownloadRepositoryRelinkTest :
             val orphan = completed("old-1", "b1", filename = "ch1.m4b", bytes = 100L)
             val current = completed("new-1", "b1", filename = "ch1.m4b", bytes = 100L)
 
-            isBookAlreadyDownloaded(listOf(orphan), currentAudioFileIds = listOf("new-1")) shouldBe false
-            isBookAlreadyDownloaded(listOf(orphan, current), currentAudioFileIds = listOf("new-1")) shouldBe true
-            isBookAlreadyDownloaded(emptyList(), currentAudioFileIds = listOf("new-1")) shouldBe false
+            isBookAlreadyDownloaded([orphan], currentAudioFileIds = ["new-1"]) shouldBe false
+            isBookAlreadyDownloaded([orphan, current], currentAudioFileIds = ["new-1"]) shouldBe true
+            isBookAlreadyDownloaded([], currentAudioFileIds = ["new-1"]) shouldBe false
         }
     })
 

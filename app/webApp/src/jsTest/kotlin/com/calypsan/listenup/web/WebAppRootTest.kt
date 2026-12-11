@@ -332,8 +332,8 @@ class WebAppRootTest :
                     openLibrary =
                         fakeLibrary(
                             contractLibrary(
-                                authors = listOf(contributor("c1", "Andy Weir", 3)),
-                                narrators = listOf(contributor("c2", "Rosamund Pike", 9)),
+                                authors = [contributor("c1", "Andy Weir", 3)],
+                                narrators = [contributor("c2", "Rosamund Pike", 9)],
                             ),
                         ),
                 )
@@ -362,8 +362,8 @@ class WebAppRootTest :
                     openLibrary =
                         fakeLibrary(
                             contractLibrary(
-                                books = listOf(contractBook("b1", "The Institute")),
-                                series = listOf(routedSeries()),
+                                books = [contractBook("b1", "The Institute")],
+                                series = [routedSeries()],
                             ),
                         ),
                 )
@@ -385,7 +385,7 @@ class WebAppRootTest :
                 facetChip(host, "Series").click()
                 awaitFrame()
 
-                router.current.segments shouldBe listOf("library", "series")
+                router.current.segments shouldBe ["library", "series"]
             } finally {
                 composition.dispose()
                 router.dispose()
@@ -396,7 +396,7 @@ class WebAppRootTest :
             val [host, router, composition] =
                 mountAt(
                     "/library",
-                    openLibrary = fakeLibrary(contractLibrary(books = listOf(contractBook("b1", "The Institute")))),
+                    openLibrary = fakeLibrary(contractLibrary(books = [contractBook("b1", "The Institute")])),
                 )
 
             try {
@@ -416,7 +416,7 @@ class WebAppRootTest :
             try {
                 val chips = host.querySelectorAll(".lib-seg-i")
                 val labels = (0 until chips.length).map { (chips.item(it) as HTMLElement).textContent }
-                labels shouldBe listOf("Books", "Series", "Authors", "Narrators")
+                labels shouldBe ["Books", "Series", "Authors", "Narrators"]
             } finally {
                 composition.dispose()
                 router.dispose()
@@ -439,7 +439,7 @@ class WebAppRootTest :
                 )
 
             try {
-                asked shouldBe listOf("b-stormlight")
+                asked shouldBe ["b-stormlight"]
                 host.querySelector(".edit-body").shouldNotBeNull()
                 // ⛔ The book's own page must not also be up. `/book/{id}` is a prefix of this
                 // route, and a branch order that tests it first makes the form unreachable.
@@ -463,7 +463,7 @@ class WebAppRootTest :
                 )
 
             try {
-                asked shouldBe listOf("dune" to SearchHitType.BOOK)
+                asked shouldBe ["dune" to SearchHitType.BOOK]
                 host.querySelectorAll(".search-name").length shouldBe 9
                 // ⛔ The main search page must not also be up. `/search` is a prefix of this route,
                 // and a branch order that tests it first makes every see-all link resolve to the
@@ -487,7 +487,7 @@ class WebAppRootTest :
                 )
 
             try {
-                asked shouldBe listOf("herbert" to SearchHitType.CONTRIBUTOR)
+                asked shouldBe ["herbert" to SearchHitType.CONTRIBUTOR]
             } finally {
                 router.dispose()
             }
@@ -577,7 +577,7 @@ class WebAppRootTest :
                 )
 
             try {
-                asked shouldBe listOf("b-stormlight")
+                asked shouldBe ["b-stormlight"]
                 host.querySelectorAll(".rdr-row").length shouldBe 1
                 (host.querySelector(".crumb a") as HTMLElement).textContent?.trim() shouldBe "The Institute"
                 // ⛔ The book's own page must not also be up — `/book/{id}` is a prefix of this route.
@@ -671,7 +671,7 @@ class WebAppRootTest :
                 withTimeout(RECOMPOSE_TIMEOUT_MS) {
                     while (toasts.isEmpty()) delay(NAV_POLL)
                 }
-                toasts shouldBe listOf("Organization settings saved.")
+                toasts shouldBe ["Organization settings saved."]
 
                 events.send(OrganizeSettingsEvent.AlreadyOrganized)
                 withTimeout(RECOMPOSE_TIMEOUT_MS) {
@@ -719,7 +719,7 @@ class WebAppRootTest :
                 )
 
             try {
-                asked shouldBe listOf("u-ada")
+                asked shouldBe ["u-ada"]
                 (host.querySelector(".page-t") as HTMLElement).textContent shouldBe "Ada Lovelace"
             } finally {
                 router.dispose()
@@ -739,7 +739,7 @@ class WebAppRootTest :
                 )
 
             try {
-                asked shouldBe emptyList()
+                asked shouldBe []
                 host.querySelector(".usr") shouldBe null
             } finally {
                 router.dispose()
@@ -771,7 +771,7 @@ class WebAppRootTest :
                 mountAt(
                     "/admin",
                     isAdmin = flowOf(true),
-                    openAdmin = fixedAdmin(readyAdmin(users = listOf(adminUser(id = "u-ada")))),
+                    openAdmin = fixedAdmin(readyAdmin(users = [adminUser(id = "u-ada")])),
                 )
 
             try {
@@ -789,7 +789,7 @@ class WebAppRootTest :
                 mountAt(
                     "/admin",
                     isAdmin = flowOf(true),
-                    openAdmin = fixedAdmin(readyAdmin(pendingUsers = listOf(adminUser(id = "u-pending")))),
+                    openAdmin = fixedAdmin(readyAdmin(pendingUsers = [adminUser(id = "u-pending")])),
                 )
 
             try {
@@ -806,7 +806,7 @@ class WebAppRootTest :
             val [host, router] = mountAt("/book/b-stormlight/chapters", openChapterEditor = recorder.open)
 
             try {
-                recorder.requestedIds shouldBe listOf("b-stormlight")
+                recorder.requestedIds shouldBe ["b-stormlight"]
                 (host.querySelector(".page-t") as HTMLElement).textContent shouldBe "Edit chapters"
                 // ⛔ The book's own page must not also be up. `/book/{id}` is a prefix of this
                 // route, and a branch order that tests it first makes the editor unreachable.
@@ -846,7 +846,7 @@ class WebAppRootTest :
         // ⛔ The editor holds the only copy of the reader's unsaved work, so Back is a question
         // rather than a navigation while the draft is dirty.
         test("leaving a dirty chapter draft asks before it is thrown away") {
-            val recorder = RecordingChapterEditor(chapters = listOf(chapter("c1", "One", 0L, 1_000L)))
+            val recorder = RecordingChapterEditor(chapters = [chapter("c1", "One", 0L, 1_000L)])
             val [host, router] = mountAt("/book/b-stormlight/chapters", openChapterEditor = recorder.open)
 
             try {
@@ -866,7 +866,7 @@ class WebAppRootTest :
                     .shouldNotBeNull() shouldContain
                     "The changes you made here will be lost."
                 window.location.pathname shouldBe "/book/b-stormlight/chapters"
-                recorder.resets shouldBe emptyList()
+                recorder.resets shouldBe []
 
                 host
                     .querySelectorAll("dialog button")
@@ -889,8 +889,8 @@ class WebAppRootTest :
         test("a chapter set refused before it is sent names the row responsible") {
             val recorder =
                 RecordingChapterEditor(
-                    events = flowOf(ChapterEditorEvent.Invalid(listOf(ChapterSetProblem.BlankTitle("c2")))),
-                    chapters = listOf(chapter("c1", "One", 0L, 1_000L), chapter("c2", "", 1_000L, 1_000L)),
+                    events = flowOf(ChapterEditorEvent.Invalid([ChapterSetProblem.BlankTitle("c2")])),
+                    chapters = [chapter("c1", "One", 0L, 1_000L), chapter("c2", "", 1_000L, 1_000L)],
                 )
             val [host, router] = mountAt("/book/b-stormlight/chapters", openChapterEditor = recorder.open)
 
@@ -916,7 +916,7 @@ class WebAppRootTest :
             try {
                 awaitFrame()
 
-                opened shouldBe listOf("b-kings")
+                opened shouldBe ["b-kings"]
                 (host.querySelector(".page-t") as HTMLElement).textContent shouldBe "Match details"
                 host.querySelector(".bd-head") shouldBe null
             } finally {
@@ -936,7 +936,7 @@ class WebAppRootTest :
                 awaitFrame()
 
                 (host.querySelector(".page-t") as HTMLElement).textContent shouldBe "Compare editions"
-                opened shouldBe listOf("b-kings")
+                opened shouldBe ["b-kings"]
             } finally {
                 router.dispose()
             }
@@ -1006,7 +1006,7 @@ class WebAppRootTest :
                 }
 
                 window.location.pathname shouldBe "/library"
-                toasts shouldBe listOf("“The Institute” was deleted.")
+                toasts shouldBe ["“The Institute” was deleted."]
             } finally {
                 router.dispose()
             }
@@ -1014,7 +1014,7 @@ class WebAppRootTest :
 
         test("an applied match lands back on the book it changed") {
             val applied = Channel<BookMatchEvent>(Channel.BUFFERED)
-            applied.trySend(BookMatchEvent.Applied(MatchReceipt("r-1", 0, emptyList(), undoable = true)))
+            applied.trySend(BookMatchEvent.Applied(MatchReceipt("r-1", 0, [], undoable = true)))
             val [_, router] =
                 mountAt(
                     "/book/b-kings/match",
@@ -1042,7 +1042,7 @@ class WebAppRootTest :
             val [host, router] =
                 mountAt(
                     "/library",
-                    openLibrary = fakeLibrary(contractLibrary(books = listOf(contractBook("b1", "Kings")))),
+                    openLibrary = fakeLibrary(contractLibrary(books = [contractBook("b1", "Kings")])),
                     openMultiSelect = fixedMultiSelect(selectionMode = SelectionMode.Active(setOf("b1", "b2"))),
                 )
 
@@ -1057,7 +1057,7 @@ class WebAppRootTest :
             val [host, router] =
                 mountAt(
                     "/library",
-                    openLibrary = fakeLibrary(contractLibrary(books = listOf(contractBook("b1", "Kings")))),
+                    openLibrary = fakeLibrary(contractLibrary(books = [contractBook("b1", "Kings")])),
                     openMultiSelect = fixedMultiSelect(selectionMode = SelectionMode.None),
                 )
 
@@ -1074,7 +1074,7 @@ class WebAppRootTest :
             val [host, router] =
                 mountAt(
                     "/library",
-                    openLibrary = fakeLibrary(contractLibrary(books = listOf(contractBook("b1", "Kings")))),
+                    openLibrary = fakeLibrary(contractLibrary(books = [contractBook("b1", "Kings")])),
                     openMultiSelect = fixedMultiSelect(selectionMode = SelectionMode.Active(emptySet())),
                 )
 
@@ -1090,7 +1090,7 @@ class WebAppRootTest :
 
         // Collections are admin-managed, the same rule Book Detail's own collection picker follows.
         test("only an admin is offered bulk edit and collections") {
-            val books = listOf(contractBook("b1", "Kings"))
+            val books = [contractBook("b1", "Kings")]
             val member =
                 mountAt(
                     "/library",
@@ -1103,7 +1103,7 @@ class WebAppRootTest :
                     .querySelectorAll(".bulk-b:not(.bulk-all)")
                     .asList()
                     .map { it.textContent } shouldBe
-                    listOf("Add to shelf")
+                    ["Add to shelf"]
             } finally {
                 member.second.dispose()
             }
@@ -1120,7 +1120,7 @@ class WebAppRootTest :
                     .querySelectorAll(".bulk-b:not(.bulk-all)")
                     .asList()
                     .map { it.textContent } shouldBe
-                    listOf("Edit", "Add to shelf", "Add to collection")
+                    ["Edit", "Add to shelf", "Add to collection"]
             } finally {
                 admin.second.dispose()
             }
@@ -1131,11 +1131,11 @@ class WebAppRootTest :
             val [host, router] =
                 mountAt(
                     "/library",
-                    openLibrary = fakeLibrary(contractLibrary(books = listOf(contractBook("b1", "Kings")))),
+                    openLibrary = fakeLibrary(contractLibrary(books = [contractBook("b1", "Kings")])),
                     openMultiSelect =
                         fixedMultiSelect(
                             selectionMode = SelectionMode.Active(setOf("b1", "b2")),
-                            myShelves = listOf(testShelf("s1", "Winter reading")),
+                            myShelves = [testShelf("s1", "Winter reading")],
                             onAddToShelf = { picked += it },
                         ),
                 )
@@ -1155,7 +1155,7 @@ class WebAppRootTest :
                 target.click()
                 awaitFrame()
 
-                picked shouldBe listOf("s1")
+                picked shouldBe ["s1"]
             } finally {
                 router.dispose()
             }
@@ -1168,7 +1168,7 @@ class WebAppRootTest :
             val [host, router] =
                 mountAt(
                     "/library",
-                    openLibrary = fakeLibrary(contractLibrary(books = listOf(contractBook("b1", "Kings")))),
+                    openLibrary = fakeLibrary(contractLibrary(books = [contractBook("b1", "Kings")])),
                     openMultiSelect =
                         fixedMultiSelect(
                             selectionMode = SelectionMode.Active(setOf("b1")),
@@ -1200,7 +1200,7 @@ class WebAppRootTest :
                     .click()
                 awaitFrame()
 
-                created shouldBe listOf("Winter reading")
+                created shouldBe ["Winter reading"]
             } finally {
                 router.dispose()
             }
@@ -1212,7 +1212,7 @@ class WebAppRootTest :
             val [host, router] =
                 mountAt(
                     "/library",
-                    openLibrary = fakeLibrary(contractLibrary(books = listOf(contractBook("b1", "Kings")))),
+                    openLibrary = fakeLibrary(contractLibrary(books = [contractBook("b1", "Kings")])),
                     openMultiSelect = fixedMultiSelect(selectionMode = SelectionMode.Active(setOf("b1"))),
                 )
 
@@ -1254,7 +1254,7 @@ class WebAppRootTest :
             val [_, router] =
                 mountAt(
                     "/library",
-                    openLibrary = fakeLibrary(contractLibrary(books = listOf(contractBook("b1", "Kings")))),
+                    openLibrary = fakeLibrary(contractLibrary(books = [contractBook("b1", "Kings")])),
                     openMultiSelect =
                         fixedMultiSelect(
                             selectionMode = SelectionMode.Active(setOf("b1")),
@@ -1266,7 +1266,7 @@ class WebAppRootTest :
             try {
                 awaitFrame()
 
-                said shouldBe listOf("12 books added to shelf")
+                said shouldBe ["12 books added to shelf"]
             } finally {
                 router.dispose()
             }
@@ -1278,7 +1278,7 @@ class WebAppRootTest :
             val [host, router] =
                 mountAt(
                     "/library",
-                    openLibrary = fakeLibrary(contractLibrary(books = listOf(contractBook("b1", "Kings")))),
+                    openLibrary = fakeLibrary(contractLibrary(books = [contractBook("b1", "Kings")])),
                     // Bulk edit is an admin's.
                     openMultiSelect =
                         fixedMultiSelect(selectionMode = SelectionMode.Active(setOf("b1", "b2")), isAdmin = true),
@@ -1348,7 +1348,7 @@ class WebAppRootTest :
             try {
                 awaitFrame()
 
-                said shouldBe listOf("2 books updated")
+                said shouldBe ["2 books updated"]
                 window.location.pathname shouldBe "/library"
             } finally {
                 router.dispose()
@@ -1391,7 +1391,7 @@ class WebAppRootTest :
             val [host, router] = mountAt("/contributor/c-king", openContributorDetail = recorder.open)
 
             try {
-                recorder.requestedIds shouldBe listOf("c-king")
+                recorder.requestedIds shouldBe ["c-king"]
                 (host.querySelector(".page-t") as HTMLElement).textContent shouldBe "Contributor c-king"
             } finally {
                 router.dispose()
@@ -1457,7 +1457,7 @@ class WebAppRootTest :
                 mountAt("/contributor/c-king/books?role=narrator", openContributorBooks = recorder.open)
 
             try {
-                recorder.requested shouldBe listOf("c-king" to "narrator")
+                recorder.requested shouldBe ["c-king" to "narrator"]
                 (host.querySelector(".page-t") as HTMLElement).textContent shouldBe "Role narrator"
             } finally {
                 router.dispose()
@@ -1469,7 +1469,7 @@ class WebAppRootTest :
             val [host, router] = mountAt("/contributor/c-king/books", openContributorBooks = recorder.open)
 
             try {
-                recorder.requested shouldBe listOf("c-king" to "author")
+                recorder.requested shouldBe ["c-king" to "author"]
                 host.querySelector(".cb") shouldNotBe null
             } finally {
                 router.dispose()
@@ -1484,7 +1484,7 @@ class WebAppRootTest :
             val [_, router] = mountAt("/contributor/c-king/books?role=editor", openContributorBooks = recorder.open)
 
             try {
-                recorder.requested shouldBe listOf("c-king" to "editor")
+                recorder.requested shouldBe ["c-king" to "editor"]
             } finally {
                 router.dispose()
             }
@@ -1495,7 +1495,7 @@ class WebAppRootTest :
             val [_, router] = mountAt("/contributor/c-king/books?role=banana", openContributorBooks = recorder.open)
 
             try {
-                recorder.requested shouldBe listOf("c-king" to "author")
+                recorder.requested shouldBe ["c-king" to "author"]
             } finally {
                 router.dispose()
             }
@@ -1510,8 +1510,8 @@ class WebAppRootTest :
                 mountAt("/contributor/c-king", openContributorDetail = detail.open, openContributorBooks = books.open)
 
             try {
-                detail.requestedIds shouldBe listOf("c-king")
-                books.requested shouldBe emptyList()
+                detail.requestedIds shouldBe ["c-king"]
+                books.requested shouldBe []
                 host.querySelector(".cb") shouldBe null
             } finally {
                 router.dispose()
@@ -1525,7 +1525,7 @@ class WebAppRootTest :
                     "/contributor/c-king",
                     openContributorDetail =
                         fixedContributorDetail(
-                            readyContributor(roleSections = listOf(roleSection(bookCount = 40))),
+                            readyContributor(roleSections = [roleSection(bookCount = 40)]),
                         ),
                     openContributorBooks = books.open,
                 )
@@ -1534,8 +1534,8 @@ class WebAppRootTest :
                 (host.querySelector(".cd-view-all") as HTMLElement).click()
                 awaitFrame()
 
-                router.current.segments shouldBe listOf("contributor", "c-king", "books")
-                books.requested shouldBe listOf("c-king" to "author")
+                router.current.segments shouldBe ["contributor", "c-king", "books"]
+                books.requested shouldBe ["c-king" to "author"]
             } finally {
                 router.dispose()
             }
@@ -1549,10 +1549,10 @@ class WebAppRootTest :
                 mountAt("/contributor/c-king/books?role=author", openContributorBooks = recorder.open)
 
             try {
-                router.navigate(Route(listOf("contributor", "c-king", "books"), mapOf("role" to "narrator")))
+                router.navigate(Route(["contributor", "c-king", "books"], mapOf("role" to "narrator")))
                 awaitFrame()
 
-                recorder.requested shouldBe listOf("c-king" to "author", "c-king" to "narrator")
+                recorder.requested shouldBe ["c-king" to "author", "c-king" to "narrator"]
             } finally {
                 router.dispose()
             }
@@ -1562,7 +1562,7 @@ class WebAppRootTest :
             val [host, router] =
                 mountAt(
                     "/library/contributors",
-                    openLibrary = fakeLibrary(contractLibrary(authors = listOf(contributor("c1", "Andy Weir", 3)))),
+                    openLibrary = fakeLibrary(contractLibrary(authors = [contributor("c1", "Andy Weir", 3)])),
                 )
 
             try {
@@ -1582,7 +1582,7 @@ class WebAppRootTest :
             try {
                 awaitFrame()
 
-                opened shouldBe listOf("c-king")
+                opened shouldBe ["c-king"]
                 (host.querySelector(".page-t") as HTMLElement).textContent shouldBe "Match details"
                 // ⛔ `/contributor/{id}` is a prefix of this route; a branch order that tests it
                 // first makes Match details unreachable by link.
@@ -1608,7 +1608,7 @@ class WebAppRootTest :
 
         test("an applied person match lands back on the person it changed") {
             val applied = Channel<PersonMatchEvent>(Channel.BUFFERED)
-            applied.trySend(PersonMatchEvent.Applied(MatchReceipt("r-p", 0, emptyList(), undoable = true)))
+            applied.trySend(PersonMatchEvent.Applied(MatchReceipt("r-p", 0, [], undoable = true)))
             val [_, router] =
                 mountAt(
                     "/contributor/c-king/match",
@@ -1670,7 +1670,7 @@ class WebAppRootTest :
                 awaitFrame()
                 awaitFrame()
 
-                opened shouldBe listOf("c-king")
+                opened shouldBe ["c-king"]
                 val region = host.querySelector(".bmx-receipt") as HTMLElement
                 region.querySelector(".bmx-receipt-t")?.textContent shouldBe "Changed photo and biography for Ray Porter"
                 document.activeElement shouldBe region
@@ -1681,7 +1681,7 @@ class WebAppRootTest :
                     .contains("See what changed") shouldBe
                     false
                 (region.querySelectorAll("button").asList().first { it.textContent?.trim() == "Undo" } as HTMLElement).click()
-                calls shouldBe listOf("undo")
+                calls shouldBe ["undo"]
 
                 receipt.value = MatchReceiptUiState.Undone
                 awaitFrame()
@@ -1699,7 +1699,7 @@ class WebAppRootTest :
             val [host, router] = mountAt("/contributor/c-king/edit", openContributorEdit = recorder.open)
 
             try {
-                recorder.requestedIds shouldBe listOf("c-king")
+                recorder.requestedIds shouldBe ["c-king"]
                 (host.querySelector(".page-t") as HTMLElement).textContent shouldBe "Person c-king"
                 // ⛔ The detail page must not also be up. `/contributor/{id}` is a prefix of this
                 // route, and a branch order that tests it first makes the form unreachable by link.
@@ -1777,12 +1777,12 @@ class WebAppRootTest :
             val [host, router] = mountAt("/contributor/c1", openContributorDetail = recorder.open)
 
             try {
-                recorder.requestedIds shouldBe listOf("c1")
+                recorder.requestedIds shouldBe ["c1"]
 
-                router.navigate(Route(listOf("contributor", "c2")))
+                router.navigate(Route(["contributor", "c2"]))
                 awaitFrame()
 
-                recorder.requestedIds shouldBe listOf("c1", "c2")
+                recorder.requestedIds shouldBe ["c1", "c2"]
             } finally {
                 router.dispose()
             }
@@ -1793,7 +1793,7 @@ class WebAppRootTest :
             val [host, router] = mountAt("/series/s-cosmere", openSeriesDetail = recorder.open)
 
             try {
-                recorder.requestedIds shouldBe listOf("s-cosmere")
+                recorder.requestedIds shouldBe ["s-cosmere"]
                 (host.querySelector(".page-t") as HTMLElement).textContent shouldBe "Series s-cosmere"
             } finally {
                 router.dispose()
@@ -1805,7 +1805,7 @@ class WebAppRootTest :
             val [host, router] = mountAt("/series/s-cosmere/edit", openSeriesEdit = recorder.open)
 
             try {
-                recorder.requestedIds shouldBe listOf("s-cosmere")
+                recorder.requestedIds shouldBe ["s-cosmere"]
                 (host.querySelector(".page-t") as HTMLElement).textContent shouldBe "Series s-cosmere"
                 // ⛔ The detail page must not also be up. `/series/{id}` is a prefix of this route,
                 // and a branch order that tests it first makes the form unreachable by link.
@@ -1903,10 +1903,10 @@ class WebAppRootTest :
                         fixedSeriesDetail(
                             readySeries(seriesId = "era1", seriesName = "Mistborn Era 1").copy(
                                 ancestors =
-                                    listOf(
+                                    [
                                         com.calypsan.listenup.client.presentation.seriesdetail
                                             .SeriesCrumb("cosmere", "Cosmere"),
-                                    ),
+                                    ],
                             ),
                         ),
                 )
@@ -1937,7 +1937,7 @@ class WebAppRootTest :
             try {
                 (host.querySelector(".sd-show-all") as HTMLElement).click()
 
-                toggled shouldBe listOf("elantris")
+                toggled shouldBe ["elantris"]
             } finally {
                 router.dispose()
             }
@@ -1948,12 +1948,12 @@ class WebAppRootTest :
             val [host, router] = mountAt("/series/s1", openSeriesDetail = recorder.open)
 
             try {
-                recorder.requestedIds shouldBe listOf("s1")
+                recorder.requestedIds shouldBe ["s1"]
 
-                router.navigate(Route(listOf("series", "s2")))
+                router.navigate(Route(["series", "s2"]))
                 awaitFrame()
 
-                recorder.requestedIds shouldBe listOf("s1", "s2")
+                recorder.requestedIds shouldBe ["s1", "s2"]
             } finally {
                 router.dispose()
             }
@@ -1966,7 +1966,7 @@ class WebAppRootTest :
                     openBookDetail =
                         fixedBookDetail(
                             readyBook(
-                                series = listOf(BookSeries(seriesId = "s-cosmere", seriesName = "The Cosmere", sequence = 7.0)),
+                                series = [BookSeries(seriesId = "s-cosmere", seriesName = "The Cosmere", sequence = 7.0)],
                             ),
                         ),
                 )
@@ -1985,7 +1985,7 @@ class WebAppRootTest :
                 mountAt(
                     "/contributor/c-king",
                     openContributorDetail =
-                        fixedContributorDetail(readyContributor(series = listOf(seriesWithBooks(id = "s-dt")))),
+                        fixedContributorDetail(readyContributor(series = [seriesWithBooks(id = "s-dt")])),
                 )
 
             try {
@@ -2001,7 +2001,7 @@ class WebAppRootTest :
             val [host, router] =
                 mountAt(
                     "/notifications",
-                    openNotifications = fixedNotifications(NotificationsUiState.Data(listOf(notification()))),
+                    openNotifications = fixedNotifications(NotificationsUiState.Data([notification()])),
                 )
 
             try {
@@ -2073,7 +2073,7 @@ class WebAppRootTest :
                     "/notifications",
                     openNotifications =
                         fixedNotifications(
-                            NotificationsUiState.Data(listOf(notification(id = "n9"))),
+                            NotificationsUiState.Data([notification(id = "n9")]),
                             onMarkRead = { marked += it },
                         ),
                 )
@@ -2081,7 +2081,7 @@ class WebAppRootTest :
             try {
                 (host.querySelector(".ntf-row") as HTMLElement).click()
 
-                marked shouldBe listOf("n9")
+                marked shouldBe ["n9"]
             } finally {
                 router.dispose()
             }
@@ -2098,7 +2098,7 @@ class WebAppRootTest :
                     openNotifications =
                         fixedNotifications(
                             NotificationsUiState.Data(
-                                listOf(notification(event = NotificationEvent.RegistrationApproval(userId = "u1"))),
+                                [notification(event = NotificationEvent.RegistrationApproval(userId = "u1"))],
                             ),
                         ),
                 )
@@ -2122,12 +2122,12 @@ class WebAppRootTest :
                     openNotifications =
                         fixedNotifications(
                             NotificationsUiState.Data(
-                                listOf(
+                                [
                                     notification(
                                         id = "n3",
                                         event = NotificationEvent.RegistrationDecision(userId = "u1", approved = true),
                                     ),
-                                ),
+                                ],
                             ),
                             onMarkRead = { marked += it },
                         ),
@@ -2136,7 +2136,7 @@ class WebAppRootTest :
             try {
                 (host.querySelector(".ntf-row") as HTMLElement).click()
 
-                marked shouldBe listOf("n3")
+                marked shouldBe ["n3"]
                 window.location.pathname shouldBe "/notifications"
             } finally {
                 router.dispose()
@@ -2176,7 +2176,7 @@ class WebAppRootTest :
 
                 // One keystroke at a time, the way a reader actually types — if any of these
                 // pushed rather than replaced, history.length would grow by one per call.
-                listOf("d", "du", "dun", "dune").forEach { partial ->
+                ["d", "du", "dun", "dune"].forEach { partial ->
                     input.value = partial
                     input.dispatchEvent(Event("input", EventInit(bubbles = true)))
                 }
@@ -2195,7 +2195,7 @@ class WebAppRootTest :
             val result =
                 searchResult(
                     query = "dune",
-                    hits = listOf(bookHit("b1", "Dune"), contributorHit("c1", "Frank Herbert")),
+                    hits = [bookHit("b1", "Dune"), contributorHit("c1", "Frank Herbert")],
                 )
             val [host, router, composition] = mountAt("/search", openSearch = hitNavigatingSearch(result))
 
@@ -2226,7 +2226,7 @@ class WebAppRootTest :
             val result =
                 searchResult(
                     query = "herbert",
-                    hits = listOf(bookHit("b1", "Dune"), contributorHit("c9", "Frank Herbert")),
+                    hits = [bookHit("b1", "Dune"), contributorHit("c9", "Frank Herbert")],
                 )
             val [host, router] = mountAt("/search", openSearch = hitNavigatingSearch(result))
 
@@ -2249,7 +2249,7 @@ class WebAppRootTest :
         test("clicking a series hit opens that series") {
             // This row was the last inert one on the page: `/series/{id}` had existed for a while,
             // and search was still rendering series as data shaped like a control.
-            val result = searchResult(query = "dune", hits = listOf(seriesHit("s1", "Dune")))
+            val result = searchResult(query = "dune", hits = [seriesHit("s1", "Dune")])
             val [host, router] = mountAt("/search", openSearch = hitNavigatingSearch(result))
 
             try {
@@ -2266,7 +2266,7 @@ class WebAppRootTest :
         }
 
         test("clicking a tag hit opens that tag's shelf") {
-            val result = searchResult(query = "grim", hits = listOf(tagHit("t1", "Grimdark")))
+            val result = searchResult(query = "grim", hits = [tagHit("t1", "Grimdark")])
             val [host, router] = mountAt("/search", openSearch = hitNavigatingSearch(result))
 
             try {
@@ -2294,7 +2294,7 @@ class WebAppRootTest :
                 )
 
             try {
-                asked shouldBe listOf(FacetKind.Tag to "t-grimdark")
+                asked shouldBe [FacetKind.Tag to "t-grimdark"]
                 (host.querySelector(".page-t") as HTMLElement).textContent shouldBe "Grimdark"
             } finally {
                 router.dispose()
@@ -2311,7 +2311,7 @@ class WebAppRootTest :
                 )
 
             try {
-                moodAsked shouldBe listOf(FacetKind.Mood to "m-cosy")
+                moodAsked shouldBe [FacetKind.Mood to "m-cosy"]
             } finally {
                 moodRouter.dispose()
             }
@@ -2324,13 +2324,13 @@ class WebAppRootTest :
                     "/genre/g-fantasy",
                     openGenreDestination =
                         fixedGenreDestination(
-                            genreReady(name = "Fantasy", subGenres = listOf(SubGenre(GenreId("g-grimdark"), "Grimdark", 8))),
+                            genreReady(name = "Fantasy", subGenres = [SubGenre(GenreId("g-grimdark"), "Grimdark", 8)]),
                             onOpen = { asked += it },
                         ),
                 )
 
             try {
-                asked shouldBe listOf("g-fantasy")
+                asked shouldBe ["g-fantasy"]
                 (host.querySelector(".page-t") as HTMLElement).textContent shouldBe "Fantasy"
 
                 (host.querySelector(".brw-sub") as HTMLElement).click()
@@ -2352,8 +2352,8 @@ class WebAppRootTest :
                     openBookDetail =
                         fixedBookDetail(
                             readyBook(
-                                tags = listOf(Tag(id = "t1", name = "Grimdark", slug = "grimdark")),
-                                moods = listOf(Mood(id = "m1", name = "Cosy", slug = "cosy")),
+                                tags = [Tag(id = "t1", name = "Grimdark", slug = "grimdark")],
+                                moods = [Mood(id = "m1", name = "Cosy", slug = "cosy")],
                             ),
                         ),
                 )
@@ -2364,7 +2364,7 @@ class WebAppRootTest :
                         .querySelectorAll(".pill")
                         .asList()
                         .filterIsInstance<HTMLElement>()
-                chips.map { it.textContent?.trim() } shouldBe listOf("Horror", "Grimdark", "Cosy")
+                chips.map { it.textContent?.trim() } shouldBe ["Horror", "Grimdark", "Cosy"]
                 // A chip that navigates owes a reader without a mouse the same affordance.
                 chips.forEach { it.getAttribute("role") shouldBe "button" }
 
@@ -2423,13 +2423,13 @@ private fun testShelf(
 
 /** An Admin page with people on it — the shape the two People-page specs above need. */
 private fun readyAdmin(
-    users: List<com.calypsan.listenup.client.domain.model.AdminUserInfo> = emptyList(),
-    pendingUsers: List<com.calypsan.listenup.client.domain.model.AdminUserInfo> = emptyList(),
+    users: List<com.calypsan.listenup.client.domain.model.AdminUserInfo> = [],
+    pendingUsers: List<com.calypsan.listenup.client.domain.model.AdminUserInfo> = [],
 ) = AdminUiState.Ready(users = users, pendingUsers = pendingUsers)
 
 /** One series, so the routed page has something to draw rather than its empty state. */
 private fun routedSeries(): SeriesWithBooks {
-    val books = listOf(contractBook("dt1", "The Gunslinger"))
+    val books = [contractBook("dt1", "The Gunslinger")]
     return SeriesWithBooks(
         series = Series(id = SeriesId("s-dt"), name = "The Dark Tower"),
         books = books,

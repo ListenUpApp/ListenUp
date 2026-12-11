@@ -30,10 +30,10 @@ class ChapterTimelinePaneTest {
     val composeRule = createComposeRule()
 
     private val chapters =
-        listOf(
+        [
             Chapter(id = "c1", title = "One", duration = 50_000L, startTime = 0L),
             Chapter(id = "c2", title = "Two", duration = 50_000L, startTime = 50_000L),
-        )
+        ]
 
     private fun render(
         onRetime: (String, Long) -> Unit = { _, _ -> },
@@ -54,8 +54,8 @@ class ChapterTimelinePaneTest {
                     },
                     selectedChapterId = null,
                     playheadMs = { null },
-                    fileBoundaries = emptyList(),
-                    ghosts = emptyList(),
+                    fileBoundaries = [],
+                    ghosts = [],
                     lockedChapterIds = emptySet(),
                     onRetime = onRetime,
                 )

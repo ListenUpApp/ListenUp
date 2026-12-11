@@ -50,7 +50,7 @@ private val logger = loggerFor<ProjectConfig>()
  */
 class ProjectConfig : AbstractProjectConfig() {
     override val timeout: Duration = 120.seconds
-    override val extensions: List<Extension> = listOf(FlakyServerSpecRetryExtension)
+    override val extensions: List<Extension> = [FlakyServerSpecRetryExtension]
     override val failOnEmptyTestSuite: Boolean = true
     override val duplicateTestNameMode: DuplicateTestNameMode = DuplicateTestNameMode.Error
 }
@@ -95,7 +95,7 @@ private object FlakyServerSpecRetryExtension :
     private const val MAX_ATTEMPTS = 3
     private const val RETRY_DELAY_MS = 750L
     private val FLAKY_SPEC_NAMES = setOf("RestoreOrchestratorTest", "LibraryFolderSyncAccessTest")
-    private val FLAKY_SPEC_SUFFIXES = listOf("E2ETest", "EndToEndTest")
+    private val FLAKY_SPEC_SUFFIXES = ["E2ETest", "EndToEndTest"]
 
     /**
      * Trend-to-failure guard, not instant strictness: a spec may burn retries on up to this many
@@ -202,13 +202,13 @@ private object FlakyServerSpecRetryExtension :
                 .take(MAX_ERROR_CHARS)
         retriedTestsBySpec.getOrPut(specName) { ConcurrentHashMap.newKeySet() }.add(testName)
         val line =
-            listOf(
+            [
                 Instant.now().toString(),
                 specName,
                 testName,
                 "attempt=$attempt/$MAX_ATTEMPTS",
                 error,
-            ).joinToString(separator = "\t", postfix = "\n")
+            ].joinToString(separator = "\t", postfix = "\n")
         synchronized(ledgerFile) {
             ledgerFile.appendText(line)
         }

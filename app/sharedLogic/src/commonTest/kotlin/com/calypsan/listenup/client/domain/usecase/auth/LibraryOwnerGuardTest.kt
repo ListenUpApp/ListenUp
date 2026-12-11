@@ -65,7 +65,7 @@ class LibraryOwnerGuardTest :
 
                 rig.guard.beforeSignIn("bob")
 
-                rig.calls shouldBe listOf("signOut", "deleteFiles")
+                rig.calls shouldBe ["signOut", "deleteFiles"]
             }
         }
 
@@ -96,7 +96,7 @@ class LibraryOwnerGuardTest :
 
                 rig.guard.beforeSignIn("bob")
 
-                rig.calls shouldBe listOf("signOut", "deleteFiles")
+                rig.calls shouldBe ["signOut", "deleteFiles"]
             }
         }
 
@@ -106,7 +106,7 @@ class LibraryOwnerGuardTest :
 
                 rig.guard.beforeSignIn("bob")
 
-                rig.calls shouldBe listOf("signOut", "deleteFiles")
+                rig.calls shouldBe ["signOut", "deleteFiles"]
             }
         }
 

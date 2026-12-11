@@ -58,7 +58,7 @@ class DiscoverLandingTest {
                                         ),
                                     picks = DiscoverBooksUiState.Ready(many),
                                     selection = LeaderboardSelection(LeaderboardPeriod.Year, LeaderboardCategory.Time),
-                                    recentlyAdded = RecentlyAddedUiState.Ready(emptyList()),
+                                    recentlyAdded = RecentlyAddedUiState.Ready([]),
                                 ),
                                 noActions(),
                                 { it() },
@@ -75,7 +75,7 @@ class DiscoverLandingTest {
         composeRule.runOnIdle { landings.request(ShellLanding.DiscoverLeaderboard) }
         composeRule.waitForIdle()
 
-        assertEquals(listOf(LeaderboardPeriod.Week), periods)
+        assertEquals([LeaderboardPeriod.Week], periods)
         composeRule.onNode(hasText("Leaderboard") and isHeading()).assertIsDisplayed()
     }
 }

@@ -158,7 +158,7 @@ class PushNotificationRendererTest {
             renderer().render(PushPayload.RegistrationApproval(userId = "pending-1"))
 
             val actions = onlyPosted().actions.orEmpty().toList()
-            actions.map { it.title.toString() } shouldBe listOf("Approve", "Deny")
+            actions.map { it.title.toString() } shouldBe ["Approve", "Deny"]
             actions.all { it.isAuthenticationRequired } shouldBe true
         }
 

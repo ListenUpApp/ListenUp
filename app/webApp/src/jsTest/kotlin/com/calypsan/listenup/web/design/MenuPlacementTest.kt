@@ -11,10 +11,10 @@ import io.kotest.matchers.shouldBe
 import org.jetbrains.compose.web.dom.Div
 
 private val ITEMS =
-    listOf(
+    [
         MenuAction("Add to a shelf you keep", WebIcon.Book, onSelect = {}),
         MenuAction("Remove this book from the library", WebIcon.Trash, onSelect = {}),
-    )
+    ]
 
 /**
  * Where a menu opens. It hangs from its trigger's left edge — right for the account menu, which
@@ -40,7 +40,7 @@ class MenuPlacementTest :
             }) { ActionsMenu(ITEMS) }
         }
 
-        listOf(SMALL_PHONE, TABLET).forEach { width ->
+        [SMALL_PHONE, TABLET].forEach { width ->
             test("at ${width}px a menu opened at the right edge stays on screen") {
                 val frame = menuAt(width, "flex-end")
 

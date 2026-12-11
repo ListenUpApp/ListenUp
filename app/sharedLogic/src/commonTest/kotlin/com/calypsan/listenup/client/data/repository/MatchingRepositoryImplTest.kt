@@ -43,20 +43,20 @@ import kotlinx.coroutines.CancellationException
 
 private val RESULT =
     BookFindResult(
-        yourCopy = YourCopy(durationMs = 1_000L, narrators = emptyList(), chapterCount = null, year = null, format = null),
-        steps = listOf(SearchStep.TitleAuthorLength),
-        candidates = emptyList(),
-        sources = emptyList(),
+        yourCopy = YourCopy(durationMs = 1_000L, narrators = [], chapterCount = null, year = null, format = null),
+        steps = [SearchStep.TitleAuthorLength],
+        candidates = [],
+        sources = [],
         region = null,
     )
 
 private val PEOPLE =
     PersonFindResult(
-        steps = listOf(PersonSearchStep.ByName("Ray Porter")),
-        inLibrary = InLibrary(0, emptyList()),
-        coverage = emptyList(),
-        candidates = emptyList(),
-        sources = emptyList(),
+        steps = [PersonSearchStep.ByName("Ray Porter")],
+        inLibrary = InLibrary(0, []),
+        coverage = [],
+        candidates = [],
+        sources = [],
     )
 
 /** A [MatchingService] with in-memory state: it remembers every request and answers from [reply]. */
@@ -132,29 +132,29 @@ private class FakeMatchingService(
     }
 }
 
-private val KEY = BookCandidateKey(listOf(ExternalRef("audible", "B0X", "us")))
+private val KEY = BookCandidateKey([ExternalRef("audible", "B0X", "us")])
 
-private val RECEIPT = MatchReceipt("r1", 5L, emptyList(), undoable = true)
+private val RECEIPT = MatchReceipt("r1", 5L, [], undoable = true)
 
 private val REVIEW =
     BookMatchReview(
         candidate = KEY,
         region = null,
         basedOnRevision = 3L,
-        fields = emptyList(),
-        cover = CoverReview(current = null, options = emptyList(), defaultChoice = ImageChoice.KeepCurrent),
-        genres = LabelSetReview(emptyList(), emptyList()),
-        moods = LabelSetReview(emptyList(), emptyList()),
+        fields = [],
+        cover = CoverReview(current = null, options = [], defaultChoice = ImageChoice.KeepCurrent),
+        genres = LabelSetReview([], []),
+        moods = LabelSetReview([], []),
         chapterNames = ChapterNamesReview.Unavailable,
     )
 
-private val PERSON_KEY = PersonCandidateKey(listOf(ExternalRef("hardcover", "250716")))
+private val PERSON_KEY = PersonCandidateKey([ExternalRef("hardcover", "250716")])
 
 private val PERSON_REVIEW =
     PersonMatchReview(
         candidate = PERSON_KEY,
         basedOnRevision = 4L,
-        photo = PhotoReview(current = null, setByHand = false, options = emptyList(), defaultChoice = ImageChoice.KeepCurrent),
+        photo = PhotoReview(current = null, setByHand = false, options = [], defaultChoice = ImageChoice.KeepCurrent),
         biography = null,
     )
 
@@ -162,7 +162,7 @@ private val PERSON_APPLY =
     PersonMatchApply(PERSON_KEY, 4L, ImageChoice.KeepCurrent, FieldChoice.KeepCurrent)
 
 private val APPLY =
-    BookMatchApply(KEY, null, 3L, emptyList(), ImageChoice.KeepCurrent, LabelSetChange(), LabelSetChange(), emptyList())
+    BookMatchApply(KEY, null, 3L, [], ImageChoice.KeepCurrent, LabelSetChange(), LabelSetChange(), [])
 
 class MatchingRepositoryImplTest :
     FunSpec({
@@ -171,7 +171,7 @@ class MatchingRepositoryImplTest :
             val repository = MatchingRepositoryImpl(RpcChannel.forTest(service))
 
             repository.findBookMatches(BookId("b1"), BookFindRequest(query = "hail mary")) shouldBe AppResult.Success(RESULT)
-            service.requests shouldBe listOf(BookId("b1") to BookFindRequest(query = "hail mary"))
+            service.requests shouldBe [BookId("b1") to BookFindRequest(query = "hail mary")]
         }
 
         test("an empty request means the automatic Find in the library's store") {
@@ -186,7 +186,7 @@ class MatchingRepositoryImplTest :
             val request = PersonFindRequest(query = "Ray Porter")
 
             repository.findPeople(ContributorId("c1"), request) shouldBe AppResult.Success(PEOPLE)
-            service.peopleRequests shouldBe listOf(ContributorId("c1") to request)
+            service.peopleRequests shouldBe [ContributorId("c1") to request]
 
             service.peopleReply = { AppResult.Failure(MetadataError.NotFound()) }
             repository.findPeople(ContributorId("c1"), request) shouldBe AppResult.Failure(MetadataError.NotFound())
@@ -196,16 +196,16 @@ class MatchingRepositoryImplTest :
             val service = FakeMatchingService()
             val repository = MatchingRepositoryImpl(RpcChannel.forTest(service))
             repository.reviewBookMatch(BookId("b1"), KEY, MetadataLocale("uk")) shouldBe AppResult.Success(REVIEW)
-            service.reviews shouldBe listOf(Triple(BookId("b1"), KEY, MetadataLocale("uk")))
+            service.reviews shouldBe [Triple(BookId("b1"), KEY, MetadataLocale("uk"))]
         }
 
         test("Apply and Undo unwrap the receipt and the undo result, and pass typed failures through") {
             val service = FakeMatchingService()
             val repository = MatchingRepositoryImpl(RpcChannel.forTest(service))
             repository.applyBookMatch(BookId("b1"), APPLY) shouldBe AppResult.Success(RECEIPT)
-            service.applies shouldBe listOf(BookId("b1") to APPLY)
-            repository.undoMatch("r1") shouldBe AppResult.Success(UndoResult("r1", emptyList()))
-            service.undos shouldBe listOf("r1")
+            service.applies shouldBe [BookId("b1") to APPLY]
+            repository.undoMatch("r1") shouldBe AppResult.Success(UndoResult("r1", []))
+            service.undos shouldBe ["r1"]
 
             service.applyReply = AppResult.Failure(MetadataError.ReviewOutdated())
             repository.applyBookMatch(BookId("b1"), APPLY) shouldBe AppResult.Failure(MetadataError.ReviewOutdated())
@@ -215,10 +215,10 @@ class MatchingRepositoryImplTest :
             val service = FakeMatchingService()
             val repository = MatchingRepositoryImpl(RpcChannel.forTest(service))
             repository.reviewPersonMatch(ContributorId("c1"), PERSON_KEY) shouldBe AppResult.Success(PERSON_REVIEW)
-            service.personReviews shouldBe listOf(Triple(ContributorId("c1"), PERSON_KEY, null))
+            service.personReviews shouldBe [Triple(ContributorId("c1"), PERSON_KEY, null)]
 
             repository.applyPersonMatch(ContributorId("c1"), PERSON_APPLY) shouldBe AppResult.Success(RECEIPT)
-            service.personApplies shouldBe listOf(ContributorId("c1") to PERSON_APPLY)
+            service.personApplies shouldBe [ContributorId("c1") to PERSON_APPLY]
 
             service.personApplyReply = AppResult.Failure(MetadataError.CoverDownloadFailed())
             repository.applyPersonMatch(ContributorId("c1"), PERSON_APPLY) shouldBe

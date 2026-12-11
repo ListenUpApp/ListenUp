@@ -35,9 +35,9 @@ data class BookCoreMeta(
     /** Whether the edition is abridged; `null` when unknown. */
     val abridged: Boolean? = null,
     /** Credited authors on this book, in catalog order. */
-    val authors: List<BookContributorMeta> = emptyList(),
+    val authors: List<BookContributorMeta> = [],
     /** Credited narrators on this book, in catalog order. */
-    val narrators: List<BookContributorMeta> = emptyList(),
+    val narrators: List<BookContributorMeta> = [],
 )
 
 /**

@@ -20,7 +20,7 @@ data class DeviceInfo(
 ) {
     init {
         require(
-            listOf(deviceType, platform, platformVersion, clientName, clientVersion, deviceName, deviceModel)
+            [deviceType, platform, platformVersion, clientName, clientVersion, deviceName, deviceModel]
                 .all { it == null || it.length <= DEVICE_FIELD_MAX },
         ) { "device info field too long" }
     }

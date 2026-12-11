@@ -125,7 +125,7 @@ class GenreDestinationViewModel(
             val bookIds =
                 genreRepository.browseBooks(req.genreId, includeSubGenres).getOrElse { error ->
                     logger.warn { "Failed to load books for genre ${req.genreId}: ${error.message}" }
-                    emptyList()
+                    []
                 }
 
             emitAll(

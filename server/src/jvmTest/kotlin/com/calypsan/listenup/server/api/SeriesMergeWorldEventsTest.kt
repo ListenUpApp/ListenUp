@@ -51,7 +51,7 @@ private class EventMergeRig(
         val target = seriesRepo.resolveOrCreate(targetName)
         bookRepo
             .upsert(
-                bookPayloadFixture(id = "b1", title = "b1", series = listOf(BookSeriesPayload(source.value, sourceName, 1.0))),
+                bookPayloadFixture(id = "b1", title = "b1", series = [BookSeriesPayload(source.value, sourceName, 1.0)]),
             ).shouldSucceed()
         return source to target
     }
@@ -122,7 +122,7 @@ class SeriesMergeWorldEventsTest :
                     rig.service.mergeSeries(source, target) shouldBe AppResult.Success(Unit)
 
                     rig.event("w1").homeSeriesId shouldBe target.value
-                    rig.event("w1").mentionIds shouldBe listOf("lysander")
+                    rig.event("w1").mentionIds shouldBe ["lysander"]
                     val rehome = rig.events.listHistory(WorldEventId("w1")).first()
                     rehome.op shouldBe StoryWorldOp.UPDATE
                     rehome.actorId.shouldBeNull()
@@ -130,7 +130,7 @@ class SeriesMergeWorldEventsTest :
                     rig.undoOnlyMergeInto(target)
 
                     rig.event("w1").homeSeriesId shouldBe source.value
-                    rig.event("w1").mentionIds shouldBe listOf("lysander")
+                    rig.event("w1").mentionIds shouldBe ["lysander"]
                 }
             }
         }
@@ -163,7 +163,7 @@ class SeriesMergeWorldEventsTest :
                         bookPayloadFixture(
                             id = "t1",
                             title = "t1",
-                            series = listOf(BookSeriesPayload(target.value, "Red Rising Saga", 1.0)),
+                            series = [BookSeriesPayload(target.value, "Red Rising Saga", 1.0)],
                         ),
                     )
                     rig.entities.upsertEntity(entityPayload("lysander", homeSeriesId = source.value), UserId("u1"))

@@ -38,7 +38,7 @@ class RetryOnTransientTest :
                 }
             result shouldBe "recovered"
             calls shouldBe 3
-            retried shouldBe listOf(0, 1)
+            retried shouldBe [0, 1]
         }
 
         test("propagates a non-transient failure immediately without retrying") {

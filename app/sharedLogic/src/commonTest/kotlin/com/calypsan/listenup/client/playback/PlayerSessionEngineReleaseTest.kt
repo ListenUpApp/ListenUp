@@ -36,7 +36,7 @@ class PlayerSessionEngineReleaseTest :
                     rig.engine.loads.clear()
                     rig.session.playPause()
                     runCurrent()
-                    rig.engine.loads shouldBe listOf(BookId("b1") to PlaybackStart.Resume)
+                    rig.engine.loads shouldBe [BookId("b1") to PlaybackStart.Resume]
                 } finally {
                     rig.close()
                 }

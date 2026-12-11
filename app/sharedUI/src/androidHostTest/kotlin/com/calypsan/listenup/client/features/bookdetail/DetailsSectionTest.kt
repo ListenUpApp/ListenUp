@@ -67,8 +67,8 @@ class DetailsSectionTest {
                     libraryId = LibraryId("l"),
                     folderId = FolderId("f"),
                     title = "The Way of Kings",
-                    authors = emptyList(),
-                    narrators = emptyList(),
+                    authors = [],
+                    narrators = [],
                     duration = 163_800_000L,
                     coverPath = null,
                     addedAt = Timestamp(0L),
@@ -78,12 +78,12 @@ class DetailsSectionTest {
                     isbn = "9781427209979",
                     asin = "B003ZWFO7E",
                     genres =
-                        listOf(
+                        [
                             Genre(id = "g1", name = "Fantasy", slug = "fantasy", path = "/fiction/fantasy"),
                             Genre(id = "g2", name = "Epic fantasy", slug = "epic", path = "/fiction/fantasy/epic"),
-                        ),
+                        ],
                     allContributors = List(6) { BookContributor(id = "c$it", name = "P$it") },
-                    audioFiles = listOf(file),
+                    audioFiles = [file],
                 ),
             year = 2010,
             addedAt = 1_770_854_400_000L,
@@ -113,9 +113,9 @@ class DetailsSectionTest {
 
     @Test
     fun `every fact the book carries, in the spec's order`() {
-        show(bookDetailRows(full, listOf(doc("map"))))
+        show(bookDetailRows(full, [doc("map")]))
         val labels =
-            listOf(
+            [
                 "Publisher",
                 "Released",
                 "Genre",
@@ -127,7 +127,7 @@ class DetailsSectionTest {
                 "All credits (6)",
                 "Files & audio (AAC · 64 kbps)",
                 "Maps & illustrations (PDF · 18 MB)",
-            )
+            ]
         val tops = labels.map { composeRule.onNodeWithText(it, useUnmergedTree = true).getUnclippedBoundsInRoot().top }
         tops shouldBe tops.sorted()
         composeRule.onNodeWithText("Macmillan Audio").assertExists()
@@ -143,9 +143,9 @@ class DetailsSectionTest {
     // ahead of what it is ("6 … All credits").
     @Test
     fun `the link rows read label first, as the spec writes them`() {
-        show(bookDetailRows(full, listOf(doc("map"))))
+        show(bookDetailRows(full, [doc("map")]))
         val button = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
-        listOf("All credits (6)", "Files & audio (AAC · 64 kbps)", "Maps & illustrations (PDF · 18 MB)").forEach {
+        ["All credits (6)", "Files & audio (AAC · 64 kbps)", "Maps & illustrations (PDF · 18 MB)"].forEach {
             composeRule.onNode(button and hasText(it)).assertExists()
         }
         composeRule.onNodeWithText("6").assertDoesNotExist()
@@ -153,8 +153,8 @@ class DetailsSectionTest {
 
     @Test
     fun `the format rows left Details for the Files and audio sheet, and credits are one row`() {
-        show(bookDetailRows(full, emptyList()))
-        listOf("Format", "Bitrate", "Sample rate", "Channels", "Narrators", "Authors").forEach {
+        show(bookDetailRows(full, []))
+        ["Format", "Bitrate", "Sample rate", "Channels", "Narrators", "Authors"].forEach {
             composeRule.onNodeWithText(it).assertDoesNotExist()
         }
         composeRule.onNodeWithText("Maps & illustrations", substring = true).assertDoesNotExist()
@@ -162,7 +162,7 @@ class DetailsSectionTest {
 
     @Test
     fun `the three links are buttons and report their taps`() {
-        show(bookDetailRows(full, listOf(doc("map"), doc("notes", "epub"))))
+        show(bookDetailRows(full, [doc("map"), doc("notes", "epub")]))
         val button = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
         composeRule.onNode(button and hasText("All credits", substring = true)).performScrollTo().performClick()
         composeRule.onNode(button and hasText("Files & audio", substring = true)).performScrollTo().performClick()
@@ -181,11 +181,11 @@ class DetailsSectionTest {
     fun `a bare book draws only the rows it has`() {
         val bare =
             full.copy(
-                book = full.book.copy(publisher = null, isbn = null, asin = null, genres = emptyList(), language = null),
+                book = full.book.copy(publisher = null, isbn = null, asin = null, genres = [], language = null),
                 year = null,
             )
-        show(bookDetailRows(bare, emptyList()))
-        listOf("Publisher", "Released", "Genre", "Language", "ISBN", "ASIN").forEach {
+        show(bookDetailRows(bare, []))
+        ["Publisher", "Released", "Genre", "Language", "ISBN", "ASIN"].forEach {
             composeRule.onNodeWithText(it).assertDoesNotExist()
         }
         composeRule.onNodeWithText("Length").assertExists()

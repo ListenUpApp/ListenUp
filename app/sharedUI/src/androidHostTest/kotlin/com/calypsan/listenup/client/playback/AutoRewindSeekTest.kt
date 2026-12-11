@@ -41,19 +41,19 @@ class AutoRewindSeekTest :
             PlaybackTimeline.build(
                 bookId = BookId("zen-mind"),
                 files =
-                    listOf(
+                    [
                         TimelineFileInput("af-1", "book.m4b", "m4b", 5_000_000L, 1L, null, "https://s/1"),
-                    ),
+                    ],
             )
 
         val twoFileTimeline =
             PlaybackTimeline.build(
                 bookId = BookId("two-parter"),
                 files =
-                    listOf(
+                    [
                         TimelineFileInput("af-1", "part1.mp3", "mp3", 600_000L, 1L, null, "https://s/1"),
                         TimelineFileInput("af-2", "part2.mp3", "mp3", 600_000L, 1L, null, "https://s/2"),
-                    ),
+                    ],
             )
 
         test("seeks the transport player, never the session player") {
@@ -78,7 +78,7 @@ class AutoRewindSeekTest :
 
             // 2_980_000 - 5_000. NOT 3_155_000, which is where the chapter-window wrapper
             // would have clamped this same request (see ChapterWindowPlayerSeekTest).
-            player.seekCalls shouldBe listOf(0 to 2_975_000L)
+            player.seekCalls shouldBe [0 to 2_975_000L]
             applied shouldBe 2_975_000L
         }
 
@@ -90,7 +90,7 @@ class AutoRewindSeekTest :
             val applied = seeker.seekBack(5_000L)
 
             // 900_000 book-relative is 300_000 into the second file.
-            player.seekCalls shouldBe listOf(1 to 300_000L)
+            player.seekCalls shouldBe [1 to 300_000L]
             applied shouldBe 900_000L
         }
 
@@ -101,7 +101,7 @@ class AutoRewindSeekTest :
 
             val applied = seeker.seekBack(30_000L)
 
-            player.seekCalls shouldBe listOf(0 to 0L)
+            player.seekCalls shouldBe [0 to 0L]
             applied shouldBe 0L
         }
 
@@ -114,8 +114,8 @@ class AutoRewindSeekTest :
 
             // The single-argument overload — file-relative — recorded separately from the
             // (index, position) calls precisely so this test can tell the two apart.
-            player.fileRelativeSeekCalls shouldBe listOf(35_000L)
-            player.seekCalls shouldBe emptyList()
+            player.fileRelativeSeekCalls shouldBe [35_000L]
+            player.seekCalls shouldBe []
         }
 
         test("does nothing when no transport player is available") {

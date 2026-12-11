@@ -10,7 +10,7 @@ internal data class ParsedTitle(
     val title: String,
     val subtitle: String? = null,
     val asin: String? = null,
-    val narrators: List<String> = emptyList(),
+    val narrators: List<String> = [],
     val publishedYear: Int? = null,
     val sequence: String? = null,
 )
@@ -94,7 +94,7 @@ internal object AbsTitleParser {
     }
 
     private fun extractNarrators(folder: String): Pair<String, List<String>> {
-        val match = narratorPattern.matchEntire(folder) ?: return folder to emptyList()
+        val match = narratorPattern.matchEntire(folder) ?: return folder to []
         // Both groups are mandatory in narratorPattern, so a whole match always captures them.
         val [title, raw] = match.destructured
         val names = raw.split(nameSeparators).map { it.trim() }.filter { it.isNotEmpty() }

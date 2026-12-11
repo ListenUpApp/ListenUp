@@ -85,7 +85,7 @@ class BookDeleterTest :
                         .deleted_at
                         .shouldNotBeNull()
                     withClue("a completed manifest leaves no journal entry behind") {
-                        rig.journal.listPending() shouldBe emptyList()
+                        rig.journal.listPending() shouldBe []
                     }
                 }
             }
@@ -465,7 +465,7 @@ private class DeleterRig(
                     title = title,
                     rootRelPath = rootRelPath,
                     audioFiles =
-                        listOf(
+                        [
                             BookAudioFilePayload(
                                 id = "af-$id",
                                 index = 0,
@@ -475,7 +475,7 @@ private class DeleterRig(
                                 duration = 1_000L,
                                 size = 1_000L,
                             ),
-                        ),
+                        ],
                 ).copy(libraryId = LibraryId(libraryId), folderId = FolderId(folderId)),
             )
         written.shouldBeInstanceOf<AppResult.Success<*>>()

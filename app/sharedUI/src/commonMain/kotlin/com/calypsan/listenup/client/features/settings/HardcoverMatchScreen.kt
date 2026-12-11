@@ -760,7 +760,7 @@ private fun SearchingSkeleton() {
                             .padding(horizontal = 20.dp, vertical = Spacing.lg),
                     verticalArrangement = Arrangement.spacedBy(Spacing.sm),
                 ) {
-                    listOf(200.dp, 110.dp, 170.dp).forEach { width ->
+                    [200.dp, 110.dp, 170.dp].forEach { width ->
                         Box(
                             modifier =
                                 Modifier

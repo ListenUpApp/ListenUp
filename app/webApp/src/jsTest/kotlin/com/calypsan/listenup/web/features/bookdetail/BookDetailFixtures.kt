@@ -37,14 +37,14 @@ import kotlin.time.Duration.Companion.seconds
 internal fun readyBook(
     chapters: List<ChapterUiModel> = sampleChapters(),
     audioFiles: List<AudioFile> = sampleAudioFiles(),
-    authors: List<BookContributor> = listOf(BookContributor(id = "c1", name = "Stephen King")),
-    narrators: List<BookContributor> = listOf(BookContributor(id = "c2", name = "Santino Fontana")),
-    allContributors: List<BookContributor> = emptyList(),
-    series: List<BookSeries> = emptyList(),
+    authors: List<BookContributor> = [BookContributor(id = "c1", name = "Stephen King")],
+    narrators: List<BookContributor> = [BookContributor(id = "c2", name = "Santino Fontana")],
+    allContributors: List<BookContributor> = [],
+    series: List<BookSeries> = [],
     seriesPaths: List<BookSeriesPath> =
-        series.map { BookSeriesPath(it.seriesId, it.seriesName, it.sequenceLabel, ancestors = emptyList()) },
-    tags: List<Tag> = emptyList(),
-    moods: List<Mood> = emptyList(),
+        series.map { BookSeriesPath(it.seriesId, it.seriesName, it.sequenceLabel, ancestors = []) },
+    tags: List<Tag> = [],
+    moods: List<Mood> = [],
     showServerWarning: Boolean = false,
     canEditMetadata: Boolean = true,
     readingStage: ReadingStage = ReadingStage.NotStarted,
@@ -68,7 +68,7 @@ internal fun readyBook(
                 description = "He wakes up at The Institute, in a room that looks just like his own.",
                 publishYear = 2019,
                 publisher = "Scribner",
-                genres = listOf(Genre(id = "g1", name = "Horror", slug = "horror", path = "/horror")),
+                genres = [Genre(id = "g1", name = "Horror", slug = "horror", path = "/horror")],
                 audioFiles = audioFiles,
                 series = series,
             ),
@@ -76,7 +76,7 @@ internal fun readyBook(
         narrators = narrators.joinToString(", ") { it.name },
         year = 2019,
         chapters = chapters,
-        genres = listOf(Genre(id = "g1", name = "Horror", slug = "horror", path = "/horror")),
+        genres = [Genre(id = "g1", name = "Horror", slug = "horror", path = "/horror")],
         tags = tags,
         moods = moods,
         showServerWarning = showServerWarning,
@@ -91,36 +91,36 @@ internal fun readyBook(
 internal fun defaultOrder(stage: ReadingStage): List<BookDetailSection> =
     when (stage) {
         ReadingStage.NotStarted -> {
-            listOf(
+            [
                 BookDetailSection.About,
                 BookDetailSection.Ratings,
                 BookDetailSection.Hardcover,
                 BookDetailSection.Readers,
                 BookDetailSection.Chapters,
                 BookDetailSection.Details,
-            )
+            ]
         }
 
         ReadingStage.InProgress -> {
-            listOf(
+            [
                 BookDetailSection.Chapters,
                 BookDetailSection.About,
                 BookDetailSection.Readers,
                 BookDetailSection.Ratings,
                 BookDetailSection.Hardcover,
                 BookDetailSection.Details,
-            )
+            ]
         }
 
         ReadingStage.Finished -> {
-            listOf(
+            [
                 BookDetailSection.Ratings,
                 BookDetailSection.Hardcover,
                 BookDetailSection.Readers,
                 BookDetailSection.Chapters,
                 BookDetailSection.About,
                 BookDetailSection.Details,
-            )
+            ]
         }
     }
 
@@ -134,7 +134,7 @@ private const val PREVIEW_ROWS = 5
  * the path.
  */
 internal fun sampleDocuments(): List<BookDocument> =
-    listOf(
+    [
         BookDocument(
             id = "doc-1",
             index = 0,
@@ -151,7 +151,7 @@ internal fun sampleDocuments(): List<BookDocument> =
             size = 512L * 1024,
             hash = "b".repeat(HASH_LENGTH),
         ),
-    )
+    ]
 
 private const val HASH_LENGTH = 64
 
@@ -216,7 +216,7 @@ private const val BYTES_PER_MEGABYTE = 1024L * 1024
 private const val BITS_PER_KILOBIT = 1000
 
 /** Three parts summing to 512 MB — the size the Files panel reports as the book's total. */
-private val PART_MEGABYTES = listOf(178L, 182L, 152L)
+private val PART_MEGABYTES = [178L, 182L, 152L]
 
 private const val SAMPLE_BITRATE_KBPS = 64
 
@@ -233,9 +233,9 @@ internal fun disposeAll(compositions: MutableList<Composition>) {
 /** Builds [BookPickers] with no-op callback defaults for specs. */
 @Suppress("LongParameterList")
 internal fun bookPickers(
-    myShelves: List<Shelf> = emptyList(),
-    shelvesContainingBook: List<Shelf> = emptyList(),
-    collections: List<Collection> = emptyList(),
+    myShelves: List<Shelf> = [],
+    shelvesContainingBook: List<Shelf> = [],
+    collections: List<Collection> = [],
     onShowShelfPicker: () -> Unit = {},
     onHideShelfPicker: () -> Unit = {},
     onAddToShelf: (String) -> Unit = {},
@@ -286,7 +286,7 @@ internal fun testBookDetailPage(
     onRefreshExternalRating: () -> Unit = {},
     onSetStars: (halfStars: Int) -> Unit = {},
     ratingStarsFocusRequest: Int = 0,
-    documents: List<BookDocument> = emptyList(),
+    documents: List<BookDocument> = [],
     onRetryConnection: () -> Unit = {},
     isPreparing: Boolean = false,
     onMarkComplete: (startedAt: Long?, finishedAt: Long) -> Unit = { _, _ -> },

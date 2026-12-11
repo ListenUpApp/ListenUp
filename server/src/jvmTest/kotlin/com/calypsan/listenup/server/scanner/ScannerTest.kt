@@ -63,7 +63,7 @@ class ScannerTest :
                     eventBus.resetReplayCache()
 
                     val result = scanner.runFullScan()
-                    result.changes shouldBe emptyList()
+                    result.changes shouldBe []
                     eventBus.replayCache.count { it is ScanEvent.Change } shouldBe 0
                 }
             }
@@ -195,12 +195,12 @@ class ScannerTest :
                             .map { it.phase }
                             .distinct()
                     phases shouldContainExactlyInAnyOrder
-                        listOf(
+                        [
                             com.calypsan.listenup.api.dto.scanner.ScanPhase.WALKING,
                             com.calypsan.listenup.api.dto.scanner.ScanPhase.GROUPING,
                             com.calypsan.listenup.api.dto.scanner.ScanPhase.ANALYZING,
                             com.calypsan.listenup.api.dto.scanner.ScanPhase.DIFFING,
-                        )
+                        ]
                 }
             }
         }
@@ -254,7 +254,7 @@ class ScannerTest :
 
                     val result = scanner.runFullScan()
 
-                    result.books.map { it.candidate.rootRelPath } shouldBe listOf("Author/Real Book")
+                    result.books.map { it.candidate.rootRelPath } shouldBe ["Author/Real Book"]
                     result.errors.size shouldBe 1
                     // A folder holding no audio is NOT an unreadable file, and saying so sent people
                     // to check permissions on a folder that just needed audio in it. The two ask the
@@ -298,7 +298,7 @@ class ScannerTest :
                     val result = scanner.runFullScan()
 
                     result.books.map { it.candidate.rootRelPath } shouldContainExactlyInAnyOrder
-                        listOf("Author/Good A", "Author/Good B")
+                        ["Author/Good A", "Author/Good B"]
                     result.errors.size shouldBe 1
                 }
             }
@@ -356,12 +356,12 @@ class ScannerTest :
                 }.use { fixture ->
                     // A library with one real folder and one null-rootPath (redacted) folder.
                     val library =
-                        testLibrary(folders = listOf(fixture.root.toString())).copy(
+                        testLibrary(folders = [fixture.root.toString()]).copy(
                             folders =
-                                listOf(
+                                [
                                     LibraryFolderRef(FolderId("test-lib-1-folder-0"), fixture.root.toString()),
                                     LibraryFolderRef(FolderId("redacted-folder"), null),
-                                ),
+                                ],
                         )
                     val eventBus = MutableSharedFlow<ScanEvent>(replay = 64, extraBufferCapacity = 64)
                     val scanner =
@@ -397,7 +397,7 @@ private fun newScanner(
     val eventBus = MutableSharedFlow<ScanEvent>(replay = 64, extraBufferCapacity = 64)
     val scanner =
         Scanner(
-            library = testLibrary(folders = listOf(fixture.root.toString())),
+            library = testLibrary(folders = [fixture.root.toString()]),
             metadataReader = AbsMetadataReader(contractJson),
             embeddedMetadataParser = noOpEmbeddedParser(),
             eventBus = eventBus,
@@ -418,5 +418,5 @@ private fun noOpEmbeddedParser(): com.calypsan.listenup.server.embeddedmeta.Embe
         detector =
             com.calypsan.listenup.server.embeddedmeta
                 .AudioFormatDetector(),
-        parsers = emptyList(),
+        parsers = [],
     )

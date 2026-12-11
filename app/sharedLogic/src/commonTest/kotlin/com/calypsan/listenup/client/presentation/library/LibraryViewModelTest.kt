@@ -87,7 +87,7 @@ class LibraryViewModelTest :
         fun createTestBook(
             id: String = "book-1",
             title: String = "Test Book",
-            authors: List<BookContributor> = listOf(BookContributor("author-1", "Test Author")),
+            authors: List<BookContributor> = [BookContributor("author-1", "Test Author")],
             duration: Long = 3_600_000L, // 1 hour
             publishYear: Int? = 2023,
             seriesName: String? = null,
@@ -97,9 +97,9 @@ class LibraryViewModelTest :
         ): BookListItem {
             val seriesList =
                 if (seriesId != null && seriesName != null) {
-                    listOf(BookSeries(seriesId = seriesId, seriesName = seriesName, sequence = seriesSequence))
+                    [BookSeries(seriesId = seriesId, seriesName = seriesName, sequence = seriesSequence)]
                 } else {
-                    emptyList()
+                    []
                 }
             return BookListItem(
                 id = BookId(id),
@@ -107,7 +107,7 @@ class LibraryViewModelTest :
                 folderId = FolderId("test-folder"),
                 title = title,
                 authors = authors,
-                narrators = emptyList(),
+                narrators = [],
                 duration = duration,
                 coverPath = null,
                 addedAt = addedAt,
@@ -163,8 +163,8 @@ class LibraryViewModelTest :
                 title = "Book $id",
                 coverPath = null,
                 duration = 3_600_000L,
-                authors = emptyList(),
-                narrators = emptyList(),
+                authors = [],
+                narrators = [],
                 addedAt = now,
                 updatedAt = now,
             )
@@ -208,11 +208,11 @@ class LibraryViewModelTest :
 
             // Default stubs for all dependencies
             every { fixture.bookRepository.observeBookListItems() } returns flowOf(emptyList<BookListItem>())
-            every { fixture.seriesRepository.observeRootSeriesWithBooks() } returns flowOf(emptyList())
+            every { fixture.seriesRepository.observeRootSeriesWithBooks() } returns flowOf([])
             every { fixture.contributorRepository.observeContributorsByRole(ContributorRole.AUTHOR.apiValue) } returns
-                flowOf(emptyList())
+                flowOf([])
             every { fixture.contributorRepository.observeContributorsByRole(ContributorRole.NARRATOR.apiValue) } returns
-                flowOf(emptyList())
+                flowOf([])
             every { fixture.syncRepository.syncState } returns fixture.syncStateFlow
             every { fixture.syncRepository.serverScanning } returns MutableStateFlow(false)
             every { fixture.syncRepository.scanProgress } returns MutableStateFlow(null)
@@ -546,11 +546,11 @@ class LibraryViewModelTest :
             runTest {
                 // Given
                 val books =
-                    listOf(
+                    [
                         createTestBook(id = "1", title = "Zebra"),
                         createTestBook(id = "2", title = "Apple"),
                         createTestBook(id = "3", title = "Mango"),
-                    )
+                    ]
                 val fixture = createFixture()
                 every { fixture.bookRepository.observeBookListItems() } returns flowOf(books)
                 val viewModel = fixture.build()
@@ -559,7 +559,7 @@ class LibraryViewModelTest :
 
                 // Then
                 val loaded = viewModel.uiState.value as LibraryUiState.Loaded
-                loaded.books.map { it.title } shouldBe listOf("Apple", "Mango", "Zebra")
+                loaded.books.map { it.title } shouldBe ["Apple", "Mango", "Zebra"]
             }
         }
 
@@ -567,11 +567,11 @@ class LibraryViewModelTest :
             runTest {
                 // Given
                 val books =
-                    listOf(
+                    [
                         createTestBook(id = "1", title = "Apple"),
                         createTestBook(id = "2", title = "Zebra"),
                         createTestBook(id = "3", title = "Mango"),
-                    )
+                    ]
                 val fixture = createFixture()
                 every { fixture.bookRepository.observeBookListItems() } returns flowOf(books)
                 everySuspend { fixture.libraryPreferences.setBooksSortState(any()) } returns Unit
@@ -585,7 +585,7 @@ class LibraryViewModelTest :
 
                 // Then
                 val loaded = viewModel.uiState.value as LibraryUiState.Loaded
-                loaded.books.map { it.title } shouldBe listOf("Zebra", "Mango", "Apple")
+                loaded.books.map { it.title } shouldBe ["Zebra", "Mango", "Apple"]
             }
         }
 
@@ -593,11 +593,11 @@ class LibraryViewModelTest :
             runTest {
                 // Given - "The" should be ignored, so "The Zebra" sorts as "Zebra"
                 val books =
-                    listOf(
+                    [
                         createTestBook(id = "1", title = "The Zebra"),
                         createTestBook(id = "2", title = "Apple"),
                         createTestBook(id = "3", title = "A Mango"),
-                    )
+                    ]
                 val fixture = createFixture()
                 everySuspend { fixture.libraryPreferences.getIgnoreTitleArticles() } returns true
                 every { fixture.bookRepository.observeBookListItems() } returns flowOf(books)
@@ -607,7 +607,7 @@ class LibraryViewModelTest :
 
                 // Then - Should sort as: Apple, A Mango (as "Mango"), The Zebra (as "Zebra")
                 val loaded = viewModel.uiState.value as LibraryUiState.Loaded
-                loaded.books.map { it.title } shouldBe listOf("Apple", "A Mango", "The Zebra")
+                loaded.books.map { it.title } shouldBe ["Apple", "A Mango", "The Zebra"]
             }
         }
 
@@ -615,23 +615,23 @@ class LibraryViewModelTest :
             runTest {
                 // Given
                 val books =
-                    listOf(
+                    [
                         createTestBook(
                             id = "1",
                             title = "Zebra Book",
-                            authors = listOf(BookContributor("a1", "Alice")),
+                            authors = [BookContributor("a1", "Alice")],
                         ),
                         createTestBook(
                             id = "2",
                             title = "Apple Book",
-                            authors = listOf(BookContributor("b1", "Bob")),
+                            authors = [BookContributor("b1", "Bob")],
                         ),
                         createTestBook(
                             id = "3",
                             title = "Cherry Book",
-                            authors = listOf(BookContributor("a1", "Alice")),
+                            authors = [BookContributor("a1", "Alice")],
                         ),
-                    )
+                    ]
                 val fixture = createFixture()
                 every { fixture.bookRepository.observeBookListItems() } returns flowOf(books)
                 everySuspend { fixture.libraryPreferences.setBooksSortState(any()) } returns Unit
@@ -645,7 +645,7 @@ class LibraryViewModelTest :
 
                 // Then - Alice's books first (then by title), then Bob's
                 val loaded = viewModel.uiState.value as LibraryUiState.Loaded
-                loaded.books.map { it.title } shouldBe listOf("Cherry Book", "Zebra Book", "Apple Book")
+                loaded.books.map { it.title } shouldBe ["Cherry Book", "Zebra Book", "Apple Book"]
             }
         }
 
@@ -653,11 +653,11 @@ class LibraryViewModelTest :
             runTest {
                 // Given
                 val books =
-                    listOf(
+                    [
                         createTestBook(id = "1", title = "Long", duration = 10_000_000L),
                         createTestBook(id = "2", title = "Short", duration = 1_000_000L),
                         createTestBook(id = "3", title = "Medium", duration = 5_000_000L),
-                    )
+                    ]
                 val fixture = createFixture()
                 every { fixture.bookRepository.observeBookListItems() } returns flowOf(books)
                 everySuspend { fixture.libraryPreferences.setBooksSortState(any()) } returns Unit
@@ -673,7 +673,7 @@ class LibraryViewModelTest :
 
                 // Then
                 val loaded = viewModel.uiState.value as LibraryUiState.Loaded
-                loaded.books.map { it.title } shouldBe listOf("Short", "Medium", "Long")
+                loaded.books.map { it.title } shouldBe ["Short", "Medium", "Long"]
             }
         }
 
@@ -681,11 +681,11 @@ class LibraryViewModelTest :
             runTest {
                 // Given
                 val books =
-                    listOf(
+                    [
                         createTestBook(id = "1", title = "Old", publishYear = 2020),
                         createTestBook(id = "2", title = "No Year", publishYear = null),
                         createTestBook(id = "3", title = "New", publishYear = 2024),
-                    )
+                    ]
                 val fixture = createFixture()
                 every { fixture.bookRepository.observeBookListItems() } returns flowOf(books)
                 everySuspend { fixture.libraryPreferences.setBooksSortState(any()) } returns Unit
@@ -699,7 +699,7 @@ class LibraryViewModelTest :
 
                 // Then - Year DESC: newest first, null years go to end (treated as 0)
                 val loaded = viewModel.uiState.value as LibraryUiState.Loaded
-                loaded.books.map { it.title } shouldBe listOf("New", "Old", "No Year")
+                loaded.books.map { it.title } shouldBe ["New", "Old", "No Year"]
             }
         }
 
@@ -707,11 +707,11 @@ class LibraryViewModelTest :
             runTest {
                 // Given
                 val books =
-                    listOf(
+                    [
                         createTestBook(id = "1", title = "First", addedAt = Timestamp(1000L)),
                         createTestBook(id = "2", title = "Last", addedAt = Timestamp(3000L)),
                         createTestBook(id = "3", title = "Middle", addedAt = Timestamp(2000L)),
-                    )
+                    ]
                 val fixture = createFixture()
                 every { fixture.bookRepository.observeBookListItems() } returns flowOf(books)
                 everySuspend { fixture.libraryPreferences.setBooksSortState(any()) } returns Unit
@@ -725,7 +725,7 @@ class LibraryViewModelTest :
 
                 // Then - Added DESC: most recent first
                 val loaded = viewModel.uiState.value as LibraryUiState.Loaded
-                loaded.books.map { it.title } shouldBe listOf("Last", "Middle", "First")
+                loaded.books.map { it.title } shouldBe ["Last", "Middle", "First"]
             }
         }
 
@@ -733,12 +733,12 @@ class LibraryViewModelTest :
             runTest {
                 // Given
                 val books =
-                    listOf(
+                    [
                         createTestBook(id = "1", title = "Book A", seriesId = "alpha", seriesName = "Alpha Series", seriesSequence = 2.0),
                         createTestBook(id = "2", title = "Book B", seriesId = "alpha", seriesName = "Alpha Series", seriesSequence = 1.0),
                         createTestBook(id = "3", title = "Standalone", seriesName = null, seriesSequence = null),
                         createTestBook(id = "4", title = "Book C", seriesId = "beta", seriesName = "Beta Series", seriesSequence = 1.0),
-                    )
+                    ]
                 val fixture = createFixture()
                 every { fixture.bookRepository.observeBookListItems() } returns flowOf(books)
                 everySuspend { fixture.libraryPreferences.setBooksSortState(any()) } returns Unit
@@ -752,7 +752,7 @@ class LibraryViewModelTest :
 
                 // Then - Series ASC: Alpha (seq 1, 2), Beta (seq 1), then null series at end
                 val loaded = viewModel.uiState.value as LibraryUiState.Loaded
-                loaded.books.map { it.title } shouldBe listOf("Book B", "Book A", "Book C", "Standalone")
+                loaded.books.map { it.title } shouldBe ["Book B", "Book A", "Book C", "Standalone"]
             }
         }
 
@@ -760,11 +760,11 @@ class LibraryViewModelTest :
             runTest {
                 // Given
                 val books =
-                    listOf(
+                    [
                         createTestBook(id = "1", title = "Book 2", seriesName = "Series", seriesSequence = 2.0),
                         createTestBook(id = "2", title = "Book 1.5", seriesName = "Series", seriesSequence = 1.5),
                         createTestBook(id = "3", title = "Book 1", seriesName = "Series", seriesSequence = 1.0),
-                    )
+                    ]
                 val fixture = createFixture()
                 every { fixture.bookRepository.observeBookListItems() } returns flowOf(books)
                 everySuspend { fixture.libraryPreferences.setBooksSortState(any()) } returns Unit
@@ -778,7 +778,7 @@ class LibraryViewModelTest :
 
                 // Then - Should handle 1 < 1.5 < 2
                 val loaded = viewModel.uiState.value as LibraryUiState.Loaded
-                loaded.books.map { it.title } shouldBe listOf("Book 1", "Book 1.5", "Book 2")
+                loaded.books.map { it.title } shouldBe ["Book 1", "Book 1.5", "Book 2"]
             }
         }
 
@@ -788,12 +788,12 @@ class LibraryViewModelTest :
                 // "apple" before "Zebra" only case-insensitively, and d comes after a in the input,
                 // so the order below needs the title tie-breaker — a stable sort alone keeps a first.
                 val books =
-                    listOf(
+                    [
                         createTestBook(id = "a", title = "Zebra"),
                         createTestBook(id = "b", title = "B"),
                         createTestBook(id = "c", title = "C"),
                         createTestBook(id = "d", title = "apple"),
-                    )
+                    ]
                 val averages =
                     mapOf(
                         "a" to ListenerAverage(averageHalfStars = 9.0, count = 1),
@@ -814,7 +814,7 @@ class LibraryViewModelTest :
 
                 // Then - DESC: d, a (tied, by title), c, b (unrated last)
                 val descLoaded = viewModel.uiState.value as LibraryUiState.Loaded
-                descLoaded.books.map { it.id.value } shouldBe listOf("d", "a", "c", "b")
+                descLoaded.books.map { it.id.value } shouldBe ["d", "a", "c", "b"]
 
                 // When - toggle to ASCENDING
                 viewModel.onEvent(LibraryUiEvent.BooksDirectionToggled)
@@ -822,7 +822,7 @@ class LibraryViewModelTest :
 
                 // Then - ASC: c, d, a (ties still by title), b (unrated STILL last, not first)
                 val ascLoaded = viewModel.uiState.value as LibraryUiState.Loaded
-                ascLoaded.books.map { it.id.value } shouldBe listOf("c", "d", "a", "b")
+                ascLoaded.books.map { it.id.value } shouldBe ["c", "d", "a", "b"]
             }
         }
 
@@ -830,12 +830,12 @@ class LibraryViewModelTest :
             runTest {
                 // Same shape as the LISTENER_RATING test above, over observeCombinedScores instead.
                 val books =
-                    listOf(
+                    [
                         createTestBook(id = "a", title = "Zebra"),
                         createTestBook(id = "b", title = "B"),
                         createTestBook(id = "c", title = "C"),
                         createTestBook(id = "d", title = "apple"),
-                    )
+                    ]
                 val scores =
                     mapOf(
                         "a" to CombinedScore(average = 4.5, count = 1),
@@ -856,7 +856,7 @@ class LibraryViewModelTest :
 
                 // Then - DESC: d, a (tied, by title), c, b (unrated last)
                 val descLoaded = viewModel.uiState.value as LibraryUiState.Loaded
-                descLoaded.books.map { it.id.value } shouldBe listOf("d", "a", "c", "b")
+                descLoaded.books.map { it.id.value } shouldBe ["d", "a", "c", "b"]
 
                 // When - toggle to ASCENDING
                 viewModel.onEvent(LibraryUiEvent.BooksDirectionToggled)
@@ -864,7 +864,7 @@ class LibraryViewModelTest :
 
                 // Then - ASC: c, d, a (ties still by title), b (unrated STILL last, not first)
                 val ascLoaded = viewModel.uiState.value as LibraryUiState.Loaded
-                ascLoaded.books.map { it.id.value } shouldBe listOf("c", "d", "a", "b")
+                ascLoaded.books.map { it.id.value } shouldBe ["c", "d", "a", "b"]
             }
         }
 
@@ -874,18 +874,18 @@ class LibraryViewModelTest :
             runTest {
                 // Given - each series needs 2+ books to avoid filtering by hideSingleBookSeries
                 val seriesList =
-                    listOf(
+                    [
                         SeriesWithBooks(
                             series = createTestSeries(id = "1", name = "Zebra Series"),
-                            books = listOf(createDummyBook("z1"), createDummyBook("z2")),
+                            books = [createDummyBook("z1"), createDummyBook("z2")],
                             bookSequences = emptyMap(),
                         ),
                         SeriesWithBooks(
                             series = createTestSeries(id = "2", name = "Apple Series"),
-                            books = listOf(createDummyBook("a1"), createDummyBook("a2")),
+                            books = [createDummyBook("a1"), createDummyBook("a2")],
                             bookSequences = emptyMap(),
                         ),
-                    )
+                    ]
                 val fixture = createFixture()
                 every { fixture.seriesRepository.observeRootSeriesWithBooks() } returns flowOf(seriesList)
                 val viewModel = fixture.build()
@@ -894,7 +894,7 @@ class LibraryViewModelTest :
 
                 // Then
                 val loaded = viewModel.uiState.value as LibraryUiState.Loaded
-                loaded.series.map { it.series.name } shouldBe listOf("Apple Series", "Zebra Series")
+                loaded.series.map { it.series.name } shouldBe ["Apple Series", "Zebra Series"]
             }
         }
 
@@ -902,23 +902,23 @@ class LibraryViewModelTest :
             runTest {
                 // "The Wandering Inn" must sort as "Wandering Inn" (under W, after Villains) — not under T.
                 val seriesList =
-                    listOf(
+                    [
                         SeriesWithBooks(
                             series = createTestSeries(id = "1", name = "The Wandering Inn"),
-                            books = listOf(createDummyBook("w1"), createDummyBook("w2")),
+                            books = [createDummyBook("w1"), createDummyBook("w2")],
                             bookSequences = emptyMap(),
                         ),
                         SeriesWithBooks(
                             series = createTestSeries(id = "2", name = "Villains Code"),
-                            books = listOf(createDummyBook("v1"), createDummyBook("v2")),
+                            books = [createDummyBook("v1"), createDummyBook("v2")],
                             bookSequences = emptyMap(),
                         ),
                         SeriesWithBooks(
                             series = createTestSeries(id = "3", name = "Apple Saga"),
-                            books = listOf(createDummyBook("a1"), createDummyBook("a2")),
+                            books = [createDummyBook("a1"), createDummyBook("a2")],
                             bookSequences = emptyMap(),
                         ),
-                    )
+                    ]
                 val fixture = createFixture()
                 everySuspend { fixture.libraryPreferences.getIgnoreTitleArticles() } returns true
                 every { fixture.seriesRepository.observeRootSeriesWithBooks() } returns flowOf(seriesList)
@@ -929,7 +929,7 @@ class LibraryViewModelTest :
                 // Then - article stripped: Apple (A), Villains (V), The Wandering Inn (as Wandering, W)
                 val loaded = viewModel.uiState.value as LibraryUiState.Loaded
                 loaded.series.map { it.series.name } shouldBe
-                    listOf("Apple Saga", "Villains Code", "The Wandering Inn")
+                    ["Apple Saga", "Villains Code", "The Wandering Inn"]
             }
         }
 
@@ -937,23 +937,23 @@ class LibraryViewModelTest :
             runTest {
                 // Given - each series needs 2+ books to avoid filtering by hideSingleBookSeries
                 val seriesList =
-                    listOf(
+                    [
                         SeriesWithBooks(
                             series = createTestSeries(id = "1", name = "Small"),
-                            books = listOf(createDummyBook("s1"), createDummyBook("s2")),
+                            books = [createDummyBook("s1"), createDummyBook("s2")],
                             bookSequences = emptyMap(),
                         ),
                         SeriesWithBooks(
                             series = createTestSeries(id = "2", name = "Big"),
                             books =
-                                listOf(
+                                [
                                     createDummyBook("b1"),
                                     createDummyBook("b2"),
                                     createDummyBook("b3"),
-                                ),
+                                ],
                             bookSequences = emptyMap(),
                         ),
-                    )
+                    ]
                 val fixture = createFixture()
                 every { fixture.seriesRepository.observeRootSeriesWithBooks() } returns flowOf(seriesList)
                 everySuspend { fixture.libraryPreferences.setSeriesSortState(any()) } returns Unit
@@ -967,7 +967,7 @@ class LibraryViewModelTest :
 
                 // Then - Book count DESC: most books first
                 val loaded = viewModel.uiState.value as LibraryUiState.Loaded
-                loaded.series.map { it.series.name } shouldBe listOf("Big", "Small")
+                loaded.series.map { it.series.name } shouldBe ["Big", "Small"]
             }
         }
 
@@ -977,10 +977,10 @@ class LibraryViewModelTest :
             runTest {
                 // Given
                 val authors =
-                    listOf(
+                    [
                         createTestContributor(id = "1", name = "Zelda"),
                         createTestContributor(id = "2", name = "Adam"),
-                    )
+                    ]
                 val fixture = createFixture()
                 every { fixture.contributorRepository.observeContributorsByRole(ContributorRole.AUTHOR.apiValue) } returns
                     flowOf(authors)
@@ -990,7 +990,7 @@ class LibraryViewModelTest :
 
                 // Then
                 val loaded = viewModel.uiState.value as LibraryUiState.Loaded
-                loaded.authors.map { it.contributor.name } shouldBe listOf("Adam", "Zelda")
+                loaded.authors.map { it.contributor.name } shouldBe ["Adam", "Zelda"]
             }
         }
 
@@ -998,10 +998,10 @@ class LibraryViewModelTest :
             runTest {
                 // Given
                 val authors =
-                    listOf(
+                    [
                         createTestContributor(id = "1", name = "Few Books", bookCount = 2),
                         createTestContributor(id = "2", name = "Many Books", bookCount = 10),
-                    )
+                    ]
                 val fixture = createFixture()
                 every { fixture.contributorRepository.observeContributorsByRole(ContributorRole.AUTHOR.apiValue) } returns
                     flowOf(authors)
@@ -1016,7 +1016,7 @@ class LibraryViewModelTest :
 
                 // Then
                 val loaded = viewModel.uiState.value as LibraryUiState.Loaded
-                loaded.authors.map { it.contributor.name } shouldBe listOf("Many Books", "Few Books")
+                loaded.authors.map { it.contributor.name } shouldBe ["Many Books", "Few Books"]
             }
         }
 
@@ -1066,10 +1066,10 @@ class LibraryViewModelTest :
             runTest {
                 // Given
                 val books =
-                    listOf(
+                    [
                         createTestBook(id = "book-1", duration = 10_000L),
                         createTestBook(id = "book-2", duration = 20_000L),
-                    )
+                    ]
                 val positions =
                     mapOf(
                         BookId("book-1") to
@@ -1118,9 +1118,9 @@ class LibraryViewModelTest :
                 // Given - a book marked finished (authoritative from the server); the card shows the
                 // finished badge and "Finished · length" instead of a progress mark
                 val books =
-                    listOf(
+                    [
                         createTestBook(id = "book-1", duration = 10_000L),
-                    )
+                    ]
                 val positions =
                     mapOf(
                         BookId("book-1") to
@@ -1157,11 +1157,11 @@ class LibraryViewModelTest :
             runTest {
                 // Given — three books: not started, in progress, finished
                 val books =
-                    listOf(
+                    [
                         createTestBook(id = "not-started", duration = 10_000L),
                         createTestBook(id = "in-progress", duration = 10_000L),
                         createTestBook(id = "finished", duration = 10_000L),
-                    )
+                    ]
                 val positions =
                     mapOf(
                         // "in-progress" has 50% progress and is not finished
@@ -1205,14 +1205,14 @@ class LibraryViewModelTest :
 
                 // Then — only the in-progress book appears
                 val loaded = viewModel.uiState.value as LibraryUiState.Loaded
-                loaded.books.map { it.id.value } shouldBe listOf("in-progress")
+                loaded.books.map { it.id.value } shouldBe ["in-progress"]
             }
         }
 
         test("the In progress filter is empty, not the library, when no book has partial progress") {
             runTest {
                 // Given — one book, no positions
-                val books = listOf(createTestBook(id = "book-1", duration = 10_000L))
+                val books = [createTestBook(id = "book-1", duration = 10_000L)]
                 val fixture = createFixture()
                 every { fixture.bookRepository.observeBookListItems() } returns flowOf(books)
                 val viewModel = fixture.build()
@@ -1222,7 +1222,7 @@ class LibraryViewModelTest :
 
                 // Then
                 val loaded = viewModel.uiState.value as LibraryUiState.Loaded
-                loaded.books shouldBe emptyList()
+                loaded.books shouldBe []
                 loaded.isFilteredEmpty shouldBe true
             }
         }
@@ -1309,19 +1309,19 @@ class LibraryViewModelTest :
             runTest {
                 // Given - 3-book series with 1 finished book
                 val books =
-                    listOf(
+                    [
                         createTestBook(id = "b1", seriesId = "s1", seriesName = "Test Series", seriesSequence = 1.0),
                         createTestBook(id = "b2", seriesId = "s1", seriesName = "Test Series", seriesSequence = 2.0),
                         createTestBook(id = "b3", seriesId = "s1", seriesName = "Test Series", seriesSequence = 3.0),
-                    )
+                    ]
                 val seriesList =
-                    listOf(
+                    [
                         SeriesWithBooks(
                             series = createTestSeries(id = "s1"),
                             books = books,
                             bookSequences = mapOf("b1" to 1.0, "b2" to 2.0, "b3" to 3.0),
                         ),
-                    )
+                    ]
                 val positions =
                     mapOf(
                         BookId("b1") to
@@ -1366,18 +1366,18 @@ class LibraryViewModelTest :
         test("seriesProgress counts a book left inside its end credits as finished, as its own card does") {
             runTest {
                 val books =
-                    listOf(
+                    [
                         createTestBook(id = "b1", seriesId = "s1", seriesName = "Test Series", seriesSequence = 1.0),
                         createTestBook(id = "b2", seriesId = "s1", seriesName = "Test Series", seriesSequence = 2.0),
-                    )
+                    ]
                 val seriesList =
-                    listOf(
+                    [
                         SeriesWithBooks(
                             series = createTestSeries(id = "s1"),
                             books = books,
                             bookSequences = mapOf("b1" to 1.0, "b2" to 2.0),
                         ),
-                    )
+                    ]
                 // Ten seconds from the end of the one-hour book, and no finished flag (yet).
                 val positions =
                     mapOf(
@@ -1449,10 +1449,10 @@ class LibraryViewModelTest :
             runTest {
                 // Given — two books, positions arrive via a hot flow so we can tick them later
                 val books =
-                    listOf(
+                    [
                         createTestBook(id = "1", title = "Zebra", duration = 10_000L),
                         createTestBook(id = "2", title = "Apple", duration = 10_000L),
-                    )
+                    ]
 
                 // Book 1 is already in progress, so the tick below moves its progress without moving it
                 // across a reading-state boundary (a boundary crossing legitimately re-sorts: it can move
@@ -1478,7 +1478,7 @@ class LibraryViewModelTest :
                 backgroundScope.launch { viewModel.uiState.collect { } }
                 advanceUntilIdle()
                 val before = viewModel.uiState.value as LibraryUiState.Loaded
-                before.books.map { it.title } shouldBe listOf("Apple", "Zebra")
+                before.books.map { it.title } shouldBe ["Apple", "Zebra"]
 
                 // When — a playback-position tick arrives (progress-only change)
                 positionsFlow.value =
@@ -1516,10 +1516,10 @@ class LibraryViewModelTest :
                 // Given — books arrive via a hot shared flow so we can push a second list
                 val booksFlow = MutableSharedFlow<List<BookListItem>>(replay = 1)
                 booksFlow.tryEmit(
-                    listOf(
+                    [
                         createTestBook(id = "1", title = "Zebra"),
                         createTestBook(id = "2", title = "Apple"),
-                    ),
+                    ],
                 )
                 val fixture = createFixture()
                 every { fixture.bookRepository.observeBookListItems() } returns booksFlow
@@ -1527,21 +1527,21 @@ class LibraryViewModelTest :
                 backgroundScope.launch { viewModel.uiState.collect { } }
                 advanceUntilIdle()
                 (viewModel.uiState.value as LibraryUiState.Loaded).books.map { it.title } shouldBe
-                    listOf("Apple", "Zebra")
+                    ["Apple", "Zebra"]
 
                 // When — a new book appears
                 booksFlow.tryEmit(
-                    listOf(
+                    [
                         createTestBook(id = "1", title = "Zebra"),
                         createTestBook(id = "2", title = "Apple"),
                         createTestBook(id = "3", title = "Mango"),
-                    ),
+                    ],
                 )
                 advanceUntilIdle()
 
                 // Then — the new list is sorted with the new content
                 val loaded = viewModel.uiState.value as LibraryUiState.Loaded
-                loaded.books.map { it.title } shouldBe listOf("Apple", "Mango", "Zebra")
+                loaded.books.map { it.title } shouldBe ["Apple", "Mango", "Zebra"]
             }
         }
 
@@ -1551,10 +1551,10 @@ class LibraryViewModelTest :
                 // MutableSharedFlow (unlike MutableStateFlow) does not dedupe equal values.
                 val booksFlow = MutableSharedFlow<List<BookListItem>>(replay = 1)
                 val makeBooks = {
-                    listOf(
+                    [
                         createTestBook(id = "1", title = "Zebra"),
                         createTestBook(id = "2", title = "Apple"),
-                    )
+                    ]
                 }
                 booksFlow.tryEmit(makeBooks())
                 val fixture = createFixture()
@@ -1600,7 +1600,7 @@ class LibraryViewModelTest :
                     val positionsFlow = MutableStateFlow(mapOf(BookId("1") to positionAt("1", 1_000L)))
                     val fixture = createFixture()
                     every { fixture.bookRepository.observeBookListItems() } returns
-                        flowOf(listOf(createTestBook(id = "1", duration = 10_000L)))
+                        flowOf([createTestBook(id = "1", duration = 10_000L)])
                     every { fixture.playbackPositionRepository.observeAll() } returns positionsFlow
                     val viewModel = fixture.build()
 
@@ -1624,7 +1624,7 @@ class LibraryViewModelTest :
                 runTest {
                     val fixture = createFixture()
                     every { fixture.bookRepository.observeBookListItems() } returns
-                        flowOf(listOf(createTestBook(id = "1")))
+                        flowOf([createTestBook(id = "1")])
                     val viewModel = fixture.build()
 
                     turbineScope {
@@ -1646,7 +1646,7 @@ class LibraryViewModelTest :
             test("a structurally equal content re-emission keeps the content revision") {
                 runTest {
                     val booksFlow = MutableSharedFlow<List<BookListItem>>(replay = 1)
-                    booksFlow.tryEmit(listOf(createTestBook(id = "1", title = "Zebra")))
+                    booksFlow.tryEmit([createTestBook(id = "1", title = "Zebra")])
                     val fixture = createFixture()
                     every { fixture.bookRepository.observeBookListItems() } returns booksFlow
                     val viewModel = fixture.build()
@@ -1656,7 +1656,7 @@ class LibraryViewModelTest :
                         advanceUntilIdle()
                         val before = states.expectMostRecentItem().shouldBeInstanceOf<LibraryUiState.Loaded>()
 
-                        booksFlow.tryEmit(listOf(createTestBook(id = "1", title = "Zebra")))
+                        booksFlow.tryEmit([createTestBook(id = "1", title = "Zebra")])
                         advanceUntilIdle()
 
                         val after = viewModel.uiState.value.shouldBeInstanceOf<LibraryUiState.Loaded>()
@@ -1669,7 +1669,7 @@ class LibraryViewModelTest :
             test("a content change advances the content revision") {
                 runTest {
                     val booksFlow = MutableSharedFlow<List<BookListItem>>(replay = 1)
-                    booksFlow.tryEmit(listOf(createTestBook(id = "1", title = "Zebra")))
+                    booksFlow.tryEmit([createTestBook(id = "1", title = "Zebra")])
                     val fixture = createFixture()
                     every { fixture.bookRepository.observeBookListItems() } returns booksFlow
                     val viewModel = fixture.build()
@@ -1680,12 +1680,12 @@ class LibraryViewModelTest :
                         val before = states.expectMostRecentItem().shouldBeInstanceOf<LibraryUiState.Loaded>()
 
                         booksFlow.tryEmit(
-                            listOf(createTestBook(id = "1", title = "Zebra"), createTestBook(id = "2", title = "Apple")),
+                            [createTestBook(id = "1", title = "Zebra"), createTestBook(id = "2", title = "Apple")],
                         )
                         advanceUntilIdle()
 
                         val after = states.expectMostRecentItem().shouldBeInstanceOf<LibraryUiState.Loaded>()
-                        after.books.map { it.title } shouldBe listOf("Apple", "Zebra")
+                        after.books.map { it.title } shouldBe ["Apple", "Zebra"]
                         (after.contentRevision > before.contentRevision) shouldBe true
                         states.cancel()
                     }
@@ -1696,7 +1696,7 @@ class LibraryViewModelTest :
                 runTest {
                     val fixture = createFixture()
                     every { fixture.bookRepository.observeBookListItems() } returns
-                        flowOf(listOf(createTestBook(id = "1", title = "Zebra"), createTestBook(id = "2", title = "Apple")))
+                        flowOf([createTestBook(id = "1", title = "Zebra"), createTestBook(id = "2", title = "Apple")])
                     everySuspend { fixture.libraryPreferences.setBooksSortState(any()) } returns Unit
                     val viewModel = fixture.build()
 
@@ -1709,7 +1709,7 @@ class LibraryViewModelTest :
                         advanceUntilIdle()
 
                         val after = states.expectMostRecentItem().shouldBeInstanceOf<LibraryUiState.Loaded>()
-                        after.books.map { it.title } shouldBe listOf("Zebra", "Apple")
+                        after.books.map { it.title } shouldBe ["Zebra", "Apple"]
                         (after.contentRevision > before.contentRevision) shouldBe true
                         states.cancel()
                     }
@@ -1739,12 +1739,12 @@ class LibraryViewModelTest :
 
             // b1 in progress · b2 finished · b3 a zero position (not started) · b4 no position (not started)
             val mixedBooks =
-                listOf(
+                [
                     createTestBook(id = "b1", title = "Alpha", duration = 10_000L),
                     createTestBook(id = "b2", title = "Bravo", duration = 20_000L),
                     createTestBook(id = "b3", title = "Charlie", duration = 30_000L),
                     createTestBook(id = "b4", title = "Delta", duration = 40_000L),
-                )
+                ]
             val mixedPositions = mapOf(at("b1", 4_000L), at("b2", 20_000L, isFinished = true), at("b3", 0L))
 
             fun TestFixture.withMixedLibrary(positions: MutableStateFlow<Map<BookId, PlaybackPosition>>) {
@@ -1762,7 +1762,7 @@ class LibraryViewModelTest :
                     val loaded = viewModel.uiState.value.shouldBeInstanceOf<LibraryUiState.Loaded>()
                     loaded.statusFilter shouldBe BookStatusFilter.ALL
                     loaded.statusCounts shouldBe BookStatusCounts(all = 4, inProgress = 1, notStarted = 2, finished = 1)
-                    loaded.books.map { it.id.value } shouldBe listOf("b1", "b2", "b3", "b4")
+                    loaded.books.map { it.id.value } shouldBe ["b1", "b2", "b3", "b4"]
                 }
             }
 
@@ -1782,7 +1782,7 @@ class LibraryViewModelTest :
                         val after = states.awaitItem().shouldBeInstanceOf<LibraryUiState.Loaded>()
                         states.expectNoEvents()
                         after.statusFilter shouldBe BookStatusFilter.NOT_STARTED
-                        after.books.map { it.id.value } shouldBe listOf("b3", "b4")
+                        after.books.map { it.id.value } shouldBe ["b3", "b4"]
                         after.statusCounts shouldBe before.statusCounts
                         (after.contentRevision > before.contentRevision) shouldBe true
                         states.cancel()
@@ -1862,13 +1862,13 @@ class LibraryViewModelTest :
                         viewModel.onEvent(LibraryUiEvent.StatusFilterChanged(BookStatusFilter.IN_PROGRESS))
                         advanceUntilIdle()
                         val before = states.expectMostRecentItem().shouldBeInstanceOf<LibraryUiState.Loaded>()
-                        before.books.map { it.id.value } shouldBe listOf("b1")
+                        before.books.map { it.id.value } shouldBe ["b1"]
 
                         positions.value = mixedPositions + at("b1", 10_000L, isFinished = true)
                         advanceUntilIdle()
 
                         val after = states.expectMostRecentItem().shouldBeInstanceOf<LibraryUiState.Loaded>()
-                        after.books shouldBe emptyList()
+                        after.books shouldBe []
                         after.statusCounts shouldBe BookStatusCounts(all = 4, inProgress = 0, notStarted = 2, finished = 2)
                         after.bookStatus[BookId("b1")] shouldBe BookCardStatus.Finished(durationMs = 10_000L)
                         (after.contentRevision > before.contentRevision) shouldBe true
@@ -1948,19 +1948,19 @@ class LibraryViewModelTest :
                     val fixture = createFixture()
                     every { fixture.bookRepository.observeBookListItems() } returns
                         flowOf(
-                            listOf(
+                            [
                                 createTestBook(id = "1", title = "The Way of Kings"),
                                 createTestBook(id = "2", title = "Dune"),
                                 createTestBook(id = "3", title = "Warbreaker"),
-                            ),
+                            ],
                         )
                     val viewModel = fixture.build()
                     backgroundScope.launch { viewModel.uiState.collect { } }
                     advanceUntilIdle()
 
                     val loaded = viewModel.uiState.value.shouldBeInstanceOf<LibraryUiState.Loaded>()
-                    loaded.books.map { it.title } shouldBe listOf("Dune", "Warbreaker", "The Way of Kings")
-                    loaded.bookLetters shouldBe listOf(LetterSection("D", 0, 1), LetterSection("W", 1, 2))
+                    loaded.books.map { it.title } shouldBe ["Dune", "Warbreaker", "The Way of Kings"]
+                    loaded.bookLetters shouldBe [LetterSection("D", 0, 1), LetterSection("W", 1, 2)]
                 }
             }
 
@@ -1968,7 +1968,7 @@ class LibraryViewModelTest :
                 runTest {
                     val fixture = createFixture()
                     every { fixture.bookRepository.observeBookListItems() } returns
-                        flowOf(listOf(createTestBook(id = "1", title = "Dune")))
+                        flowOf([createTestBook(id = "1", title = "Dune")])
                     everySuspend { fixture.libraryPreferences.getBooksSortState() } returns "duration:descending"
                     val viewModel = fixture.build()
                     backgroundScope.launch { viewModel.uiState.collect { } }
@@ -1976,7 +1976,7 @@ class LibraryViewModelTest :
 
                     viewModel.uiState.value
                         .shouldBeInstanceOf<LibraryUiState.Loaded>()
-                        .bookLetters shouldBe emptyList()
+                        .bookLetters shouldBe []
                 }
             }
 
@@ -1984,7 +1984,7 @@ class LibraryViewModelTest :
                 runTest {
                     val fixture = createFixture()
                     every { fixture.bookRepository.observeBookListItems() } returns
-                        flowOf(listOf(createTestBook(id = "1", title = "The Way of Kings")))
+                        flowOf([createTestBook(id = "1", title = "The Way of Kings")])
                     everySuspend { fixture.libraryPreferences.setIgnoreTitleArticles(any()) } returns Unit
                     val viewModel = fixture.build()
 
@@ -1992,13 +1992,13 @@ class LibraryViewModelTest :
                         val states = viewModel.uiState.testIn(backgroundScope)
                         advanceUntilIdle()
                         val before = states.expectMostRecentItem().shouldBeInstanceOf<LibraryUiState.Loaded>()
-                        before.bookLetters shouldBe listOf(LetterSection("W", 0, 1))
+                        before.bookLetters shouldBe [LetterSection("W", 0, 1)]
 
                         viewModel.onEvent(LibraryUiEvent.ToggleIgnoreTitleArticles)
                         advanceUntilIdle()
 
                         val after = states.expectMostRecentItem().shouldBeInstanceOf<LibraryUiState.Loaded>()
-                        after.bookLetters shouldBe listOf(LetterSection("T", 0, 1))
+                        after.bookLetters shouldBe [LetterSection("T", 0, 1)]
                         (after.contentRevision > before.contentRevision) shouldBe true
                         states.cancel()
                     }
@@ -2010,36 +2010,36 @@ class LibraryViewModelTest :
                     val fixture = createFixture()
                     every { fixture.contributorRepository.observeContributorsByRole(ContributorRole.AUTHOR.apiValue) } returns
                         flowOf(
-                            listOf(
+                            [
                                 createTestContributor(id = "a1", name = "Brandon Sanderson"),
                                 createTestContributor(id = "a2", name = "Becky Chambers"),
-                            ),
+                            ],
                         )
                     every { fixture.contributorRepository.observeContributorsByRole(ContributorRole.NARRATOR.apiValue) } returns
-                        flowOf(listOf(createTestContributor(id = "n1", name = "Kate Reading")))
+                        flowOf([createTestContributor(id = "n1", name = "Kate Reading")])
                     every { fixture.seriesRepository.observeRootSeriesWithBooks() } returns
                         flowOf(
-                            listOf(
+                            [
                                 SeriesWithBooks(
                                     series = createTestSeries(id = "s1", name = "The Wandering Inn"),
-                                    books = listOf(createTestBook(id = "x1"), createTestBook(id = "x2")),
+                                    books = [createTestBook(id = "x1"), createTestBook(id = "x2")],
                                     bookSequences = emptyMap(),
                                 ),
                                 SeriesWithBooks(
                                     series = createTestSeries(id = "s2", name = "Dune"),
-                                    books = listOf(createTestBook(id = "x3"), createTestBook(id = "x4")),
+                                    books = [createTestBook(id = "x3"), createTestBook(id = "x4")],
                                     bookSequences = emptyMap(),
                                 ),
-                            ),
+                            ],
                         )
                     val viewModel = fixture.build()
                     backgroundScope.launch { viewModel.uiState.collect { } }
                     advanceUntilIdle()
 
                     val loaded = viewModel.uiState.value.shouldBeInstanceOf<LibraryUiState.Loaded>()
-                    loaded.authorLetters shouldBe listOf(LetterSection("B", 0, 2))
-                    loaded.narratorLetters shouldBe listOf(LetterSection("K", 0, 1))
-                    loaded.seriesLetters shouldBe listOf(LetterSection("D", 0, 1), LetterSection("W", 1, 1))
+                    loaded.authorLetters shouldBe [LetterSection("B", 0, 2)]
+                    loaded.narratorLetters shouldBe [LetterSection("K", 0, 1)]
+                    loaded.seriesLetters shouldBe [LetterSection("D", 0, 1), LetterSection("W", 1, 1)]
                 }
             }
 
@@ -2065,7 +2065,7 @@ class LibraryViewModelTest :
                     val positions = MutableStateFlow(at(1_000L))
                     val fixture = createFixture()
                     every { fixture.bookRepository.observeBookListItems() } returns
-                        flowOf(listOf(createTestBook(id = "1", title = "Dune", duration = 10_000L)))
+                        flowOf([createTestBook(id = "1", title = "Dune", duration = 10_000L)])
                     every { fixture.playbackPositionRepository.observeAll() } returns positions
                     val viewModel = fixture.build()
                     turbineScope {
@@ -2089,7 +2089,7 @@ class LibraryViewModelTest :
                     val catchUp = MutableStateFlow(true)
                     val fixture = createFixture()
                     every { fixture.bookRepository.observeBookListItems() } returns
-                        flowOf(listOf(createTestBook(id = "b1", title = "Babel")))
+                        flowOf([createTestBook(id = "b1", title = "Babel")])
                     every { fixture.syncRepository.firstCatchUpRunning } returns catchUp
                     val viewModel = fixture.build()
                     backgroundScope.launch { viewModel.uiState.collect { } }
@@ -2140,7 +2140,7 @@ class LibraryViewModelTest :
                     val catchUp = MutableStateFlow(true)
                     val fixture = createFixture()
                     every { fixture.bookRepository.observeBookListItems() } returns
-                        flowOf(listOf(createTestBook(id = "b1", title = "Babel")))
+                        flowOf([createTestBook(id = "b1", title = "Babel")])
                     every { fixture.syncRepository.firstCatchUpRunning } returns catchUp
                     val viewModel = fixture.build()
                     turbineScope {

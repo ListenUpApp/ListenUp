@@ -32,11 +32,11 @@ class PushRoutingContractTest :
 
         test("every notification-bearing payload routes over the wire exactly as its event maps directly") {
             val payloads =
-                listOf(
+                [
                     PushPayload.RegistrationApproval(userId = "u1"),
                     PushPayload.RegistrationDecision(userId = "u2", approved = true),
                     PushPayload.CampfireInvite(campfireId = "c1", bookId = "b1", inviterUserId = "u3"),
-                )
+                ]
             payloads.forEach { payload ->
                 route(encode(payload)) shouldBe payload.toNotificationEvent()?.toShortcutAction()
             }

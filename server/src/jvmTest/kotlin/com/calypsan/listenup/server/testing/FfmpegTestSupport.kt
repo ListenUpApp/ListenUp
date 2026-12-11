@@ -31,7 +31,7 @@ object FfmpegTestSupport {
      */
     val fdkDecoder: String? by lazy {
         val inspect = findOnPath("gst-inspect-1.0") ?: return@lazy null
-        findOnPath("gst-launch-1.0")?.takeIf { execute(listOf(inspect, "fdkaacdec")) == 0 }
+        findOnPath("gst-launch-1.0")?.takeIf { execute([inspect, "fdkaacdec"]) == 0 }
     }
 
     /** Whether the xHE-AAC path (FFmpeg demux, FDK decode, FFmpeg encode) can be driven here. */
@@ -51,7 +51,7 @@ object FfmpegTestSupport {
         val binary = requireNotNull(ffmpeg) { "generateSine called with no ffmpeg on PATH" }
         val exit =
             execute(
-                listOf(
+                [
                     binary,
                     "-nostdin",
                     "-hide_banner",
@@ -67,7 +67,7 @@ object FfmpegTestSupport {
                     "-ar",
                     SAMPLE_RATE.toString(),
                     dest.absolutePathString(),
-                ),
+                ],
             )
         check(exit == 0) { "generating the test source failed with exit $exit" }
         return dest
@@ -84,7 +84,7 @@ object FfmpegTestSupport {
         val binary = requireNotNull(ffprobe) { "frameCount called with no ffprobe on PATH" }
         val counted =
             capture(
-                listOf(
+                [
                     binary,
                     "-v",
                     "error",
@@ -96,7 +96,7 @@ object FfmpegTestSupport {
                     "-of",
                     "csv=p=0",
                     segment,
-                ),
+                ],
             ).trim()
         // An empty answer means ffprobe found no readable stream at all — the usual cause is a
         // segment served while it was still being written, so say that rather than raising a

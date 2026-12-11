@@ -115,7 +115,7 @@ class AccessGatedDigestConvergenceE2ETest :
                     // accessible set (the book itself stays live server-side). The AccessGate prune
                     // tombstones the now-inaccessible local row (exactly bookDao().tombstoneByIds).
                     server.revokeMembership(bookId = "b1", collectionId = "c1")
-                    clientDb.bookDao().tombstoneByIds(listOf("b1"), now = 999L)
+                    clientDb.bookDao().tombstoneByIds(["b1"], now = 999L)
                     // getById returns rows regardless of tombstone state (point lookups ignore
                     // soft-deletes by design), so assert the tombstone via deletedAt.
                     clientDb

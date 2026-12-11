@@ -75,7 +75,7 @@ class ImportAnalyzerTest :
                     events
                         .filterIsInstance<ImportEvent.Matching>()
                         .map { it.total }
-                        .shouldContainExactlyInAnyOrder(listOf(2, 2))
+                        .shouldContainExactlyInAnyOrder([2, 2])
                 }
             }
         }
@@ -106,7 +106,7 @@ class ImportAnalyzerTest :
                     // The item titles from the fixture are "The Way of Kings" and "Mistborn".
                     matchingEvents
                         .map { it.currentItem }
-                        .shouldContainAll(listOf("The Way of Kings", "Mistborn"))
+                        .shouldContainAll(["The Way of Kings", "Mistborn"])
 
                     // booksMatched grows: after the second event it reflects both resolved books.
                     val finalMatching = matchingEvents.last()

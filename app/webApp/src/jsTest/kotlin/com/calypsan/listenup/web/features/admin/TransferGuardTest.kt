@@ -57,10 +57,10 @@ class TransferGuardTest :
             }
 
         val running =
-            listOf(
+            [
                 UploadBooksUiState.Uploading(fileIndex = 1, fileCount = 4, filename = "02.m4b", fraction = 0.4f),
                 UploadBooksUiState.Finalizing,
-            )
+            ]
         running.forEach { state ->
             test("upload: leaving while ${state::class.simpleName} asks, and Stop upload cancels, then leaves") {
                 val router = Router()
@@ -69,7 +69,7 @@ class TransferGuardTest :
                     val host = mountUpload(router, state) { cancelled++ }
                     awaitFrame()
 
-                    router.navigate(Route(listOf("library")))
+                    router.navigate(Route(["library"]))
                     awaitFrame()
 
                     dialogText(host).contains("Stop upload?") shouldBe true
@@ -79,7 +79,7 @@ class TransferGuardTest :
                     awaitFrame()
 
                     cancelled shouldBe 1
-                    router.current.segments shouldBe listOf("library")
+                    router.current.segments shouldBe ["library"]
                 } finally {
                     router.dispose()
                 }
@@ -93,7 +93,7 @@ class TransferGuardTest :
                 val host = mountUpload(router, running.first()) { cancelled++ }
                 awaitFrame()
 
-                router.navigate(Route(listOf("library")))
+                router.navigate(Route(["library"]))
                 awaitFrame()
                 discardDialogButton(host, "Cancel").shouldNotBeNull().click()
                 awaitFrame()
@@ -106,34 +106,34 @@ class TransferGuardTest :
             }
         }
 
-        listOf(
+        [
             UploadBooksUiState.Idle,
             finished(),
             UploadBooksUiState.Error(InternalError(debugInfo = "boom")),
-        ).forEach { state ->
+        ].forEach { state ->
             test("upload: a ${state::class.simpleName} page leaves at once") {
                 val router = Router()
                 try {
                     val host = mountUpload(router, state)
                     awaitFrame()
 
-                    router.navigate(Route(listOf("library")))
+                    router.navigate(Route(["library"]))
                     awaitFrame()
 
                     dialogText(host).contains("Stop upload?") shouldBe false
-                    router.current.segments shouldBe listOf("library")
+                    router.current.segments shouldBe ["library"]
                 } finally {
                     router.dispose()
                 }
             }
         }
 
-        listOf(
+        [
             ImportFlowUiState.Uploading("backup.zip"),
             ImportFlowUiState.Analyzing(1, 10, null, 0, 0),
             review(),
             ImportFlowUiState.Applying(1, 10, null, 0),
-        ).forEach { state ->
+        ].forEach { state ->
             test("import: leaving while ${state::class.simpleName} asks, and Leave import resets, then leaves") {
                 val router = Router()
                 try {
@@ -141,7 +141,7 @@ class TransferGuardTest :
                     val host = mountImport(router, state) { reset++ }
                     awaitFrame()
 
-                    router.navigate(Route(listOf("library")))
+                    router.navigate(Route(["library"]))
                     awaitFrame()
 
                     dialogText(host).contains("Leave the import?") shouldBe true
@@ -151,29 +151,29 @@ class TransferGuardTest :
                     awaitFrame()
 
                     reset shouldBe 1
-                    router.current.segments shouldBe listOf("library")
+                    router.current.segments shouldBe ["library"]
                 } finally {
                     router.dispose()
                 }
             }
         }
 
-        listOf(
+        [
             ImportFlowUiState.Idle,
             ImportFlowUiState.Done(importResult()),
             ImportFlowUiState.Error(InternalError(debugInfo = "boom")),
-        ).forEach { state ->
+        ].forEach { state ->
             test("import: a ${state::class.simpleName} page leaves at once") {
                 val router = Router()
                 try {
                     val host = mountImport(router, state)
                     awaitFrame()
 
-                    router.navigate(Route(listOf("library")))
+                    router.navigate(Route(["library"]))
                     awaitFrame()
 
                     dialogText(host).contains("Leave the import?") shouldBe false
-                    router.current.segments shouldBe listOf("library")
+                    router.current.segments shouldBe ["library"]
                 } finally {
                     router.dispose()
                 }

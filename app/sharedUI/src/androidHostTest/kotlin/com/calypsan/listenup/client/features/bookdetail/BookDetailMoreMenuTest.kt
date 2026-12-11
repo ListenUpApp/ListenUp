@@ -48,8 +48,8 @@ class BookDetailMoreMenuTest {
                         libraryId = LibraryId("l"),
                         folderId = FolderId("f"),
                         title = "Circe",
-                        authors = emptyList(),
-                        narrators = emptyList(),
+                        authors = [],
+                        narrators = [],
                         duration = 1L,
                         coverPath = null,
                         addedAt = Timestamp(0L),
@@ -128,6 +128,6 @@ class BookDetailMoreMenuTest {
         composeRule.onNodeWithText("Mark as finished…").assertIsNotEnabled()
         composeRule.onNodeWithText("Restart from the beginning…").assertIsNotEnabled()
         composeRule.onNodeWithText("Share…").performClick()
-        composeRule.runOnIdle { chosen shouldBe listOf(BookDetailMenuItem.Share) }
+        composeRule.runOnIdle { chosen shouldBe [BookDetailMenuItem.Share] }
     }
 }

@@ -143,7 +143,7 @@ internal class MorphAnchors {
     }
 
     private companion object {
-        val REQUIRED = listOf(MorphPart.Cover, MorphPart.Title, MorphPart.Line)
+        val REQUIRED = [MorphPart.Cover, MorphPart.Title, MorphPart.Line]
     }
 }
 

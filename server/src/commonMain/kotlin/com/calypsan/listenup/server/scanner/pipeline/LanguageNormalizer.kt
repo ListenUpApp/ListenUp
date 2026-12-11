@@ -202,7 +202,7 @@ object LanguageNormalizer {
         )
 
     private val valid6391: Set<String> =
-        setOf(
+        [
             "aa",
             "ab",
             "ae",
@@ -387,7 +387,7 @@ object LanguageNormalizer {
             "za",
             "zh",
             "zu",
-        )
+        ]
 
     fun normalize(raw: String): String? {
         var s = raw.trim().lowercase()

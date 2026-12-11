@@ -180,7 +180,7 @@ private class ReleaseGatedCatchUp(
 
     override suspend fun <T : Any> catchUpTransient(handler: SyncDomainHandler<T>): AppResult<Set<String>> = AppResult.Success(emptySet())
 
-    override suspend fun domains(): AppResult<List<String>> = AppResult.Success(emptyList())
+    override suspend fun domains(): AppResult<List<String>> = AppResult.Success([])
 }
 
 /** Minimal no-op tag handler so the registry is non-empty during catch-up. */
@@ -197,7 +197,7 @@ private class ReleaseTagHandler : SyncDomainHandler<Tag> {
         isTombstone: Boolean,
     ): AppResult<Unit> = AppResult.Success(Unit)
 
-    override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = emptyList()
+    override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = []
 }
 
 /** Fake stream client whose `connect()` throws on the Nth call, so a recovery pass fails mid-flight. */

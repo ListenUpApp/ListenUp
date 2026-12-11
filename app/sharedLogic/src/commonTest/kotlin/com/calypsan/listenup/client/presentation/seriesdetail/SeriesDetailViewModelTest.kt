@@ -138,13 +138,13 @@ class SeriesDetailViewModelTest :
                 folderId = FolderId("test-folder"),
                 title = title,
                 subtitle = null,
-                authors = listOf(BookContributor(id = "author-1", name = "Author", roles = listOf("Author"))),
-                narrators = emptyList(),
+                authors = [BookContributor(id = "author-1", name = "Author", roles = ["Author"])],
+                narrators = [],
                 duration = 3_600_000L,
                 coverPath = null,
                 addedAt = Timestamp(1_704_067_200_000L),
                 updatedAt = Timestamp(1_704_067_200_000L),
-                series = listOf(BookSeries(seriesId = seriesId, seriesName = seriesName, sequence = seriesSequence)),
+                series = [BookSeries(seriesId = seriesId, seriesName = seriesName, sequence = seriesSequence)],
             )
 
         fun createSeriesWithBooks(
@@ -189,7 +189,7 @@ class SeriesDetailViewModelTest :
             val viewModel = fixture.build()
             backgroundScope.launch { viewModel.state.collect { } }
             viewModel.loadSeries("series-1")
-            fixture.seriesFlow.value = createSeriesWithBooks(series, listOf(createBook()), mapOf("book-1" to 1.0))
+            fixture.seriesFlow.value = createSeriesWithBooks(series, [createBook()], mapOf("book-1" to 1.0))
             testScheduler.advanceUntilIdle()
             repeat(3) { tick ->
                 fixture.positionsFlow.value =
@@ -241,7 +241,7 @@ class SeriesDetailViewModelTest :
                 fixture.seriesFlow.value =
                     createSeriesWithBooks(
                         series = series,
-                        books = listOf(book),
+                        books = [book],
                         bookSequences = mapOf("book-1" to 1.0),
                     )
                 advanceUntilIdle()
@@ -283,7 +283,7 @@ class SeriesDetailViewModelTest :
                 fixture.seriesFlow.value =
                     createSeriesWithBooks(
                         series = series,
-                        books = listOf(book2, book3, book1),
+                        books = [book2, book3, book1],
                         bookSequences = mapOf("book-1" to 1.0, "book-2" to 2.0, "book-3" to 1.5),
                     )
                 advanceUntilIdle()
@@ -309,7 +309,7 @@ class SeriesDetailViewModelTest :
                 fixture.seriesFlow.value =
                     createSeriesWithBooks(
                         series = series,
-                        books = listOf(book2, book1),
+                        books = [book2, book1],
                         bookSequences = mapOf("book-1" to 1.0, "book-2" to null),
                     )
                 advanceUntilIdle()
@@ -329,7 +329,7 @@ class SeriesDetailViewModelTest :
                 backgroundScope.launch { viewModel.state.collect { } }
 
                 viewModel.loadSeries("series-1")
-                fixture.seriesFlow.value = createSeriesWithBooks(series = series, books = emptyList())
+                fixture.seriesFlow.value = createSeriesWithBooks(series = series, books = [])
                 advanceUntilIdle()
 
                 val state = viewModel.state.value.shouldBeInstanceOf<SeriesDetailUiState.Ready>()
@@ -345,7 +345,7 @@ class SeriesDetailViewModelTest :
                 backgroundScope.launch { viewModel.state.collect { } }
 
                 viewModel.loadSeries("series-1")
-                fixture.seriesFlow.value = createSeriesWithBooks(series = series, books = emptyList())
+                fixture.seriesFlow.value = createSeriesWithBooks(series = series, books = [])
                 advanceUntilIdle()
 
                 val state = viewModel.state.value.shouldBeInstanceOf<SeriesDetailUiState.Ready>()
@@ -363,12 +363,12 @@ class SeriesDetailViewModelTest :
                 backgroundScope.launch { viewModel.state.collect { } }
 
                 viewModel.loadSeries("series-1")
-                fixture.seriesFlow.value = createSeriesWithBooks(series = series1, books = emptyList())
+                fixture.seriesFlow.value = createSeriesWithBooks(series = series1, books = [])
                 advanceUntilIdle()
                 val first = viewModel.state.value.shouldBeInstanceOf<SeriesDetailUiState.Ready>()
                 first.seriesName shouldBe "Original Name"
 
-                fixture.seriesFlow.value = createSeriesWithBooks(series = series2, books = emptyList())
+                fixture.seriesFlow.value = createSeriesWithBooks(series = series2, books = [])
                 advanceUntilIdle()
 
                 val second = viewModel.state.value.shouldBeInstanceOf<SeriesDetailUiState.Ready>()
@@ -398,7 +398,7 @@ class SeriesDetailViewModelTest :
                 backgroundScope.launch { viewModel.state.collect { } }
 
                 viewModel.loadSeries("series-1")
-                fixture.seriesFlow.value = createSeriesWithBooks(series = series, books = emptyList())
+                fixture.seriesFlow.value = createSeriesWithBooks(series = series, books = [])
                 advanceUntilIdle()
 
                 val state = viewModel.state.value.shouldBeInstanceOf<SeriesDetailUiState.Ready>()
@@ -427,7 +427,7 @@ class SeriesDetailViewModelTest :
                 backgroundScope.launch { viewModel.state.collect { } }
 
                 viewModel.loadSeries("series-1")
-                fixture.seriesFlow.value = createSeriesWithBooks(series = series, books = emptyList())
+                fixture.seriesFlow.value = createSeriesWithBooks(series = series, books = [])
                 advanceUntilIdle()
 
                 val state = viewModel.state.value.shouldBeInstanceOf<SeriesDetailUiState.Ready>()
@@ -459,7 +459,7 @@ class SeriesDetailViewModelTest :
                 fixture.seriesFlow.value =
                     createSeriesWithBooks(
                         series = series,
-                        books = listOf(book),
+                        books = [book],
                         bookSequences = mapOf("book-1" to 1.0),
                     )
                 advanceUntilIdle()
@@ -478,12 +478,12 @@ class SeriesDetailViewModelTest :
                 // Wheel of Time shape: Jordan writes the early books, Sanderson joins later; the
                 // co-authored book lists both. The aggregate must keep first-appearance order and
                 // drop the duplicate Jordan entry — not collapse to just the first book's author.
-                val jordan = BookContributor(id = "a-jordan", name = "Robert Jordan", roles = listOf("Author"))
-                val sanderson = BookContributor(id = "a-sanderson", name = "Brandon Sanderson", roles = listOf("Author"))
-                val book1 = createBook(id = "book-1", seriesSequence = 1.0).copy(authors = listOf(jordan))
-                val book2 = createBook(id = "book-2", seriesSequence = 2.0).copy(authors = listOf(jordan))
+                val jordan = BookContributor(id = "a-jordan", name = "Robert Jordan", roles = ["Author"])
+                val sanderson = BookContributor(id = "a-sanderson", name = "Brandon Sanderson", roles = ["Author"])
+                val book1 = createBook(id = "book-1", seriesSequence = 1.0).copy(authors = [jordan])
+                val book2 = createBook(id = "book-2", seriesSequence = 2.0).copy(authors = [jordan])
                 val book3 =
-                    createBook(id = "book-3", seriesSequence = 3.0).copy(authors = listOf(jordan, sanderson))
+                    createBook(id = "book-3", seriesSequence = 3.0).copy(authors = [jordan, sanderson])
                 val viewModel = fixture.build()
                 backgroundScope.launch { viewModel.state.collect { } }
 
@@ -491,13 +491,13 @@ class SeriesDetailViewModelTest :
                 fixture.seriesFlow.value =
                     createSeriesWithBooks(
                         series = series,
-                        books = listOf(book1, book2, book3),
+                        books = [book1, book2, book3],
                         bookSequences = mapOf("book-1" to 1.0, "book-2" to 2.0, "book-3" to 3.0),
                     )
                 advanceUntilIdle()
 
                 val state = viewModel.state.value.shouldBeInstanceOf<SeriesDetailUiState.Ready>()
-                state.seriesAuthors shouldBe listOf(jordan, sanderson)
+                state.seriesAuthors shouldBe [jordan, sanderson]
             }
         }
 
@@ -521,7 +521,7 @@ class SeriesDetailViewModelTest :
                 fixture.seriesFlow.value =
                     createSeriesWithBooks(
                         series = series,
-                        books = listOf(book1, book2, book3),
+                        books = [book1, book2, book3],
                         bookSequences = mapOf("book-1" to 1.0, "book-2" to 2.0, "book-3" to 3.0),
                     )
                 advanceUntilIdle()
@@ -555,7 +555,7 @@ class SeriesDetailViewModelTest :
                 fixture.seriesFlow.value =
                     createSeriesWithBooks(
                         series = series,
-                        books = listOf(book1, book2, book3),
+                        books = [book1, book2, book3],
                         bookSequences = mapOf("book-1" to 1.0, "book-2" to 2.0, "book-3" to 3.0),
                     )
                 advanceUntilIdle()
@@ -580,7 +580,7 @@ class SeriesDetailViewModelTest :
                 fixture.seriesFlow.value =
                     createSeriesWithBooks(
                         series = series,
-                        books = listOf(book1, book2),
+                        books = [book1, book2],
                         bookSequences = mapOf("book-1" to 1.0, "book-2" to 2.0),
                     )
                 advanceUntilIdle()
@@ -606,7 +606,7 @@ class SeriesDetailViewModelTest :
                 fixture.seriesFlow.value =
                     createSeriesWithBooks(
                         series = series,
-                        books = listOf(book1, book2),
+                        books = [book1, book2],
                         bookSequences = mapOf("book-1" to 1.0, "book-2" to 2.0),
                     )
                 advanceUntilIdle()
@@ -634,7 +634,7 @@ class SeriesDetailViewModelTest :
                 fixture.seriesFlow.value =
                     createSeriesWithBooks(
                         series = series,
-                        books = listOf(book1, book2),
+                        books = [book1, book2],
                         bookSequences = mapOf("book-1" to 1.0, "book-2" to 2.0),
                     )
                 advanceUntilIdle()
@@ -666,7 +666,7 @@ class SeriesDetailViewModelTest :
                 fixture.seriesFlow.value =
                     createSeriesWithBooks(
                         series = series,
-                        books = listOf(book1, book2),
+                        books = [book1, book2],
                         bookSequences = mapOf("book-1" to 1.0, "book-2" to 2.0),
                     )
                 advanceUntilIdle()
@@ -686,16 +686,16 @@ class SeriesDetailViewModelTest :
                 val book =
                     createBook(id = "b1").copy(
                         narrators =
-                            listOf(
-                                BookContributor(id = "n1", name = "Robert Glenister", roles = listOf("Narrator")),
-                            ),
+                            [
+                                BookContributor(id = "n1", name = "Robert Glenister", roles = ["Narrator"]),
+                            ],
                     )
                 val viewModel = fixture.build()
                 backgroundScope.launch { viewModel.state.collect { } }
 
                 viewModel.loadSeries("s1")
                 fixture.seriesFlow.value =
-                    createSeriesWithBooks(series, listOf(book), mapOf("b1" to 1.0))
+                    createSeriesWithBooks(series, [book], mapOf("b1" to 1.0))
                 advanceUntilIdle()
 
                 val state = viewModel.state.value.shouldBeInstanceOf<SeriesDetailUiState.Ready>()
@@ -716,15 +716,15 @@ class SeriesDetailViewModelTest :
                 fixture.seriesFlow.value =
                     createSeriesWithBooks(
                         series,
-                        books = listOf(createBook("b2", seriesSequence = 2.0), createBook("b1", seriesSequence = 1.0)),
+                        books = [createBook("b2", seriesSequence = 2.0), createBook("b1", seriesSequence = 1.0)],
                         bookSequences = mapOf("b1" to 1.0, "b2" to 2.0),
                     )
                 advanceUntilIdle()
 
                 val ready = viewModel.state.value.shouldBeInstanceOf<SeriesDetailUiState.Ready>()
-                ready.ancestors shouldBe emptyList()
-                ready.childSeries shouldBe emptyList()
-                ready.books.map { it.id.value } shouldBe listOf("b1", "b2")
+                ready.ancestors shouldBe []
+                ready.childSeries shouldBe []
+                ready.books.map { it.id.value } shouldBe ["b1", "b2"]
             }
         }
 
@@ -741,22 +741,22 @@ class SeriesDetailViewModelTest :
                 backgroundScope.launch { viewModel.state.collect { } }
 
                 viewModel.loadSeries("cosmere")
-                fixture.seriesFlow.value = createSeriesWithBooks(cosmere, books = listOf(warbreaker))
+                fixture.seriesFlow.value = createSeriesWithBooks(cosmere, books = [warbreaker])
                 fixture.lineageFlow.value =
                     SeriesLineage(
-                        ancestors = listOf(universe),
-                        children = listOf(SeriesChild(mistborn, bookIds = listOf("final-empire", "well"))),
-                        subtreeBooks = listOf(finalEmpire, well, warbreaker),
+                        ancestors = [universe],
+                        children = [SeriesChild(mistborn, bookIds = ["final-empire", "well"])],
+                        subtreeBooks = [finalEmpire, well, warbreaker],
                     )
                 fixture.positionsFlow.value =
                     mapOf(BookId("final-empire") to createPosition("final-empire", isFinished = true))
                 advanceUntilIdle()
 
                 val ready = viewModel.state.value.shouldBeInstanceOf<SeriesDetailUiState.Ready>()
-                ready.ancestors shouldBe listOf(SeriesCrumb(id = "sanderson", name = "Sanderson"))
-                ready.books.map { it.id.value } shouldBe listOf("final-empire", "well", "warbreaker")
+                ready.ancestors shouldBe [SeriesCrumb(id = "sanderson", name = "Sanderson")]
+                ready.books.map { it.id.value } shouldBe ["final-empire", "well", "warbreaker"]
                 ready.childSeries shouldBe
-                    listOf(ChildSeriesUi(id = "mistborn", name = "Mistborn", coverPath = null, bookCount = 2, finishedCount = 1))
+                    [ChildSeriesUi(id = "mistborn", name = "Mistborn", coverPath = null, bookCount = 2, finishedCount = 1)]
                 ready.resumeTarget shouldBe BookId("well")
             }
         }
@@ -768,20 +768,20 @@ class SeriesDetailViewModelTest :
             era2Books: List<String>,
             own: List<String>,
         ) = SeriesLineage(
-            ancestors = emptyList(),
+            ancestors = [],
             children =
-                listOf(
+                [
                     SeriesChild(
                         series = createSeries(id = "mistborn", name = "Mistborn"),
                         bookIds = era1Books + era2Books,
                         children =
-                            listOf(
+                            [
                                 SeriesChild(createSeries(id = "era1", name = "Mistborn Era 1"), era1Books, era1Books),
                                 SeriesChild(createSeries(id = "era2", name = "Mistborn Era 2"), era2Books, era2Books),
-                            ),
+                            ],
                     ),
-                ),
-            subtreeBooks = emptyList(),
+                ],
+            subtreeBooks = [],
             ownBookIds = own,
         )
 
@@ -796,10 +796,10 @@ class SeriesDetailViewModelTest :
                 backgroundScope.launch { viewModel.state.collect { } }
 
                 viewModel.loadSeries("cosmere")
-                fixture.seriesFlow.value = createSeriesWithBooks(createSeries(id = "cosmere", name = "Cosmere"), books = listOf(warbreaker))
+                fixture.seriesFlow.value = createSeriesWithBooks(createSeries(id = "cosmere", name = "Cosmere"), books = [warbreaker])
                 fixture.lineageFlow.value =
-                    cosmereLineage(listOf("fe", "hero"), listOf("alloy"), listOf("warbreaker"))
-                        .copy(subtreeBooks = listOf(fe, hero, alloy, warbreaker))
+                    cosmereLineage(["fe", "hero"], ["alloy"], ["warbreaker"])
+                        .copy(subtreeBooks = [fe, hero, alloy, warbreaker])
                 fixture.positionsFlow.value =
                     mapOf(
                         BookId("fe") to createPosition("fe", isFinished = true),
@@ -810,12 +810,12 @@ class SeriesDetailViewModelTest :
                 val ready = viewModel.state.value.shouldBeInstanceOf<SeriesDetailUiState.Ready>()
                 ready.isGrouped shouldBe true
                 ready.bookSections.map { it.kind to it.title } shouldBe
-                    listOf(
+                    [
                         SeriesSectionKind.SUB_SERIES to "Mistborn",
                         SeriesSectionKind.SUB_SERIES to "Mistborn Era 1",
                         SeriesSectionKind.SUB_SERIES to "Mistborn Era 2",
                         SeriesSectionKind.OWN_BOOKS to "Cosmere",
-                    )
+                    ]
                 ready.resumeBook shouldBe
                     SeriesResumeUi(
                         bookId = "hero",
@@ -837,9 +837,9 @@ class SeriesDetailViewModelTest :
                 backgroundScope.launch { viewModel.state.collect { } }
 
                 viewModel.loadSeries("cosmere")
-                fixture.seriesFlow.value = createSeriesWithBooks(createSeries(id = "cosmere", name = "Cosmere"), books = emptyList())
+                fixture.seriesFlow.value = createSeriesWithBooks(createSeries(id = "cosmere", name = "Cosmere"), books = [])
                 fixture.lineageFlow.value =
-                    cosmereLineage(listOf("fe"), listOf("alloy"), emptyList()).copy(subtreeBooks = listOf(fe, alloy))
+                    cosmereLineage(["fe"], ["alloy"], []).copy(subtreeBooks = [fe, alloy])
                 advanceUntilIdle()
 
                 val ready = viewModel.state.value.shouldBeInstanceOf<SeriesDetailUiState.Ready>()
@@ -863,9 +863,9 @@ class SeriesDetailViewModelTest :
                 backgroundScope.launch { viewModel.state.collect { } }
 
                 viewModel.loadSeries("cosmere")
-                fixture.seriesFlow.value = createSeriesWithBooks(createSeries(id = "cosmere", name = "Cosmere"), books = emptyList())
+                fixture.seriesFlow.value = createSeriesWithBooks(createSeries(id = "cosmere", name = "Cosmere"), books = [])
                 fixture.lineageFlow.value =
-                    cosmereLineage(listOf("fe"), listOf("alloy"), emptyList()).copy(subtreeBooks = listOf(fe, alloy))
+                    cosmereLineage(["fe"], ["alloy"], []).copy(subtreeBooks = [fe, alloy])
                 fixture.positionsFlow.value = mapOf(BookId("fe") to createPosition("fe", isFinished = true))
                 advanceUntilIdle()
 
@@ -887,9 +887,9 @@ class SeriesDetailViewModelTest :
                 backgroundScope.launch { viewModel.state.collect { } }
 
                 viewModel.loadSeries("cosmere")
-                fixture.seriesFlow.value = createSeriesWithBooks(createSeries(id = "cosmere", name = "Cosmere"), books = emptyList())
+                fixture.seriesFlow.value = createSeriesWithBooks(createSeries(id = "cosmere", name = "Cosmere"), books = [])
                 fixture.lineageFlow.value =
-                    cosmereLineage(listOf("fe"), listOf("alloy"), emptyList()).copy(subtreeBooks = listOf(fe, alloy))
+                    cosmereLineage(["fe"], ["alloy"], []).copy(subtreeBooks = [fe, alloy])
                 fixture.positionsFlow.value = mapOf(BookId("fe") to createPosition("fe", isFinished = true))
                 advanceUntilIdle()
 
@@ -904,7 +904,7 @@ class SeriesDetailViewModelTest :
                     .bookSections
                     .first { it.seriesId == "era1" }
                     .books
-                    .map { it.id.value } shouldBe listOf("fe")
+                    .map { it.id.value } shouldBe ["fe"]
             }
         }
 
@@ -914,7 +914,7 @@ class SeriesDetailViewModelTest :
                 val viewModel = fixture.build()
                 backgroundScope.launch { viewModel.state.collect { } }
                 viewModel.loadSeries("series-1")
-                fixture.seriesFlow.value = createSeriesWithBooks(createSeries(), books = listOf(createBook()))
+                fixture.seriesFlow.value = createSeriesWithBooks(createSeries(), books = [createBook()])
 
                 fun ready() = viewModel.state.value.shouldBeInstanceOf<SeriesDetailUiState.Ready>()
 
@@ -942,13 +942,13 @@ class SeriesDetailViewModelTest :
                 ) = createSeries(id = id, name = name).copy(parentId = parent?.let(::SeriesId))
                 fixture.hierarchyFlow.value =
                     SeriesHierarchy(
-                        listOf(
+                        [
                             series("cosmere", "Cosmere"),
                             series("discworld", "Discworld"),
                             series("watch", "City Watch", "discworld"),
                             series("dune", "Dune"),
-                        ),
-                        emptyList(),
+                        ],
+                        [],
                     )
                 everySuspend { fixture.seriesEditRepository.setParent(any(), any()) } returns AppResult.Success(Unit)
                 val viewModel = fixture.build()
@@ -959,7 +959,7 @@ class SeriesDetailViewModelTest :
                 advanceUntilIdle()
                 (viewModel.addSubSeries.value as AddSubSeriesUiState.Open)
                     .candidates
-                    .map { it.name } shouldBe listOf("City Watch", "Discworld", "Dune")
+                    .map { it.name } shouldBe ["City Watch", "Discworld", "Dune"]
 
                 viewModel.onAddSubSeriesEvent(AddSubSeriesEvent.Chosen("watch"))
                 advanceUntilIdle()

@@ -21,27 +21,27 @@ class LibraryLettersTest :
             libraryId = LibraryId("lib"),
             folderId = FolderId("folder"),
             title = title,
-            authors = if (author.isEmpty()) emptyList() else listOf(BookContributor("a-$author", author)),
-            narrators = emptyList(),
+            authors = if (author.isEmpty()) [] else [BookContributor("a-$author", author)],
+            narrators = [],
             duration = 1L,
             coverPath = null,
             addedAt = Timestamp(0L),
             updatedAt = Timestamp(0L),
-            series = series?.let { listOf(BookSeries(seriesId = "s-$it", seriesName = it, sequence = 1.0)) }.orEmpty(),
+            series = series?.let { [BookSeries(seriesId = "s-$it", seriesName = it, sequence = 1.0)] }.orEmpty(),
         )
 
         test("runs of one letter become sections with their first index and size") {
-            letterSections(listOf("Alpha", "Amber", "Mist", "Zed")) { it.first() } shouldBe
-                listOf(LetterSection("A", 0, 2), LetterSection("M", 2, 1), LetterSection("Z", 3, 1))
+            letterSections(["Alpha", "Amber", "Mist", "Zed"]) { it.first() } shouldBe
+                [LetterSection("A", 0, 2), LetterSection("M", 2, 1), LetterSection("Z", 3, 1)]
         }
 
         test("an empty list has no sections") {
-            letterSections(emptyList<String>()) { it.first() } shouldBe emptyList()
+            letterSections(emptyList<String>()) { it.first() } shouldBe []
         }
 
         test("a letter that recurs (numeric series first, unseriesed books last) keeps both runs, in list order") {
-            letterSections(listOf("#1", "Bravo", "#2")) { it.first() } shouldBe
-                listOf(LetterSection("#", 0, 1), LetterSection("B", 1, 1), LetterSection("#", 2, 1))
+            letterSections(["#1", "Bravo", "#2"]) { it.first() } shouldBe
+                [LetterSection("#", 0, 1), LetterSection("B", 1, 1), LetterSection("#", 2, 1)]
         }
 
         test("Ignore articles files The Way of Kings under W on a title sort, and under T without it") {
@@ -57,7 +57,7 @@ class LibraryLettersTest :
         }
 
         test("a non-text sort has no letters") {
-            listOf(SortCategory.DURATION, SortCategory.YEAR, SortCategory.ADDED, SortCategory.RATING, SortCategory.LISTENER_RATING)
+            [SortCategory.DURATION, SortCategory.YEAR, SortCategory.ADDED, SortCategory.RATING, SortCategory.LISTENER_RATING]
                 .forEach { bookLetterOf(it, ignoreArticles = true) shouldBe null }
         }
 

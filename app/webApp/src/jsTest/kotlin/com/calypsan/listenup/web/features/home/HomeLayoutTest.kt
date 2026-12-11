@@ -13,11 +13,11 @@ class HomeLayoutTest :
             HomeWords.OFFLINE_NOTICE shouldBe "Can't reach your server."
             HomeWords.BUILDING_TITLE shouldBe "Building your library"
             HomeWords.arrivingTitle(done = 412, total = 1_280) shouldBe "Building your library · 412 of 1,280 books"
-            HomeWords.alsoFinished(listOf("Maya"), more = 0) shouldBe "Maya finished it too"
-            HomeWords.alsoFinished(listOf("Maya", "Tom"), more = 0) shouldBe "Maya and Tom finished it too"
-            HomeWords.alsoFinished(listOf("Maya"), more = 2) shouldBe "Maya and 2 more finished it too"
-            HomeWords.alsoFinished(listOf("Maya", "Tom"), more = 3) shouldBe "Maya, Tom and 3 more finished it too"
-            HomeWords.alsoFinished(emptyList(), more = 3) shouldBe null
+            HomeWords.alsoFinished(["Maya"], more = 0) shouldBe "Maya finished it too"
+            HomeWords.alsoFinished(["Maya", "Tom"], more = 0) shouldBe "Maya and Tom finished it too"
+            HomeWords.alsoFinished(["Maya"], more = 2) shouldBe "Maya and 2 more finished it too"
+            HomeWords.alsoFinished(["Maya", "Tom"], more = 3) shouldBe "Maya, Tom and 3 more finished it too"
+            HomeWords.alsoFinished([], more = 3) shouldBe null
         }
 
         test("a new listener is welcomed by name") {

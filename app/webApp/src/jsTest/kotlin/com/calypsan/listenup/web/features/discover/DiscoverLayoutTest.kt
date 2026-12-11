@@ -21,7 +21,7 @@ private fun fullPage() {
         leaderboard = board(leaders()),
         activity = feed(*(1..9).map { act("a$it", "finished_book") }.toTypedArray()),
         shelves = shelvesOf(owner("u1", "Maya Chen", shelf("s1", "Cosy mysteries", 8))),
-        recentlyAdded = RecentlyAddedUiState.Ready(listOf(recentBook("r1"), recentBook("r2"))),
+        recentlyAdded = RecentlyAddedUiState.Ready([recentBook("r1"), recentBook("r2")]),
     )
 }
 
@@ -45,7 +45,7 @@ class DiscoverLayoutTest :
         test("at 1024 everything is one column, the leaderboard straight after Something new") {
             val frame = frames.mount(width = 1024, height = 2400) { fullPage() }
             val tops =
-                listOf(".disc-a-listen", ".disc-a-new", ".disc-aside", ".disc-a-shelves", ".disc-a-recent")
+                [".disc-a-listen", ".disc-a-new", ".disc-aside", ".disc-a-shelves", ".disc-a-recent"]
                     .map { frame.rect(frame.find(it)).top }
             tops shouldBe tops.sorted()
             frame.rect(frame.find(".disc-aside")).left shouldBe (frame.rect(frame.find(".disc-a-new")).left plusOrMinus 1.0)
@@ -56,14 +56,14 @@ class DiscoverLayoutTest :
             // The width is read once the body is in the frame, so the reorder lands a composition later.
             runCatching { awaitPresent(frame.host, ".disc-body > .disc-aside:last-child") }
             frame.sectionOrder() shouldBe
-                listOf("disc-a-listen", "disc-a-new", "disc-a-shelves", "disc-a-recent", "disc-aside")
+                ["disc-a-listen", "disc-a-new", "disc-a-shelves", "disc-a-recent", "disc-aside"]
         }
 
         test("at 1024 the DOM keeps spec order: the aside straight after Something new") {
             val frame = frames.mount(width = 1024, height = 2400) { fullPage() }
             awaitFrame()
             frame.sectionOrder() shouldBe
-                listOf("disc-a-listen", "disc-a-new", "disc-aside", "disc-a-shelves", "disc-a-recent")
+                ["disc-a-listen", "disc-a-new", "disc-aside", "disc-a-shelves", "disc-a-recent"]
         }
 
         test("the aside is a complementary landmark named Community") {
@@ -91,7 +91,7 @@ class DiscoverLayoutTest :
 
 /** The page body's sections in DOM order, each named by its placement class. */
 private fun ViewportFrame.sectionOrder(): List<String> {
-    val placements = listOf("disc-a-listen", "disc-a-new", "disc-aside", "disc-a-shelves", "disc-a-recent")
+    val placements = ["disc-a-listen", "disc-a-new", "disc-aside", "disc-a-shelves", "disc-a-recent"]
     val body = find(".disc-body")
     return (0 until body.children.length).mapNotNull { index ->
         val child = body.children.item(index)!!

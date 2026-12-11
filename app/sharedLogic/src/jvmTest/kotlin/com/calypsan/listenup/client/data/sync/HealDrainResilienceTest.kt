@@ -127,7 +127,7 @@ private class ThrowOnFirstFetchCatchUp(
 
     override suspend fun <T : Any> catchUpTransient(handler: SyncDomainHandler<T>): AppResult<Set<String>> = AppResult.Success(emptySet())
 
-    override suspend fun domains(): AppResult<List<String>> = AppResult.Success(emptyList())
+    override suspend fun domains(): AppResult<List<String>> = AppResult.Success([])
 }
 
 /** Minimal no-op tag handler so `healEntity`'s registry lookup for "tags" resolves. */
@@ -144,7 +144,7 @@ private class HealTagHandler : SyncDomainHandler<Tag> {
         isTombstone: Boolean,
     ): AppResult<Unit> = AppResult.Success(Unit)
 
-    override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = emptyList()
+    override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = []
 }
 
 /** Fake stream client mirroring production's `connect()`-flips-state semantics. */

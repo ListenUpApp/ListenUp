@@ -37,7 +37,7 @@ class AnalyzerMultiFileBookTest :
         val embeddedParser =
             EmbeddedMetadataParser(
                 detector = AudioFormatDetector(),
-                parsers = listOf(Mp3Parser()),
+                parsers = [Mp3Parser()],
             )
 
         test("the per-track parses a multi-file book keeps hold no cover pictures") {
@@ -107,10 +107,10 @@ class AnalyzerMultiFileBookTest :
                             rootRelPath = rel,
                             isFile = false,
                             files =
-                                listOf(
+                                [
                                     trackEntry("$rel/01.mp3", Files.size(p1)),
                                     trackEntry("$rel/02.mp3", Files.size(p2)),
-                                ),
+                                ],
                         )
 
                     val book =
@@ -152,10 +152,10 @@ class AnalyzerMultiFileBookTest :
                             rootRelPath = rel,
                             isFile = false,
                             files =
-                                listOf(
+                                [
                                     trackEntry("$rel/01.mp3", Files.size(p1)),
                                     trackEntry("$rel/02.mp3", Files.size(p2)),
-                                ),
+                                ],
                         )
 
                     val book =
@@ -191,10 +191,10 @@ class AnalyzerMultiFileBookTest :
                             rootRelPath = rel,
                             isFile = false,
                             files =
-                                listOf(
+                                [
                                     trackEntry("$rel/01.mp3", Files.size(p1)),
                                     trackEntry("$rel/02.mp3", Files.size(p2)),
-                                ),
+                                ],
                         )
 
                     val book =
@@ -227,7 +227,7 @@ class AnalyzerMultiFileBookTest :
                         CandidateBook(
                             rootRelPath = rel,
                             isFile = false,
-                            files = listOf(trackEntry("$rel/book.mp3", Files.size(p))),
+                            files = [trackEntry("$rel/book.mp3", Files.size(p))],
                         )
 
                     val book =
@@ -263,7 +263,7 @@ class AnalyzerMultiFileBookTest :
                         CandidateBook(
                             rootRelPath = rel,
                             isFile = false,
-                            files = listOf(trackEntry("$rel/book.mp3", Files.size(p))),
+                            files = [trackEntry("$rel/book.mp3", Files.size(p))],
                         )
 
                     val book =

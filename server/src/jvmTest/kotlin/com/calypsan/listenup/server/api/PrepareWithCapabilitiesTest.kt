@@ -146,8 +146,8 @@ private fun bookWithCodec(
     bookWithThreeFiles(bookId).let { base ->
         base.copy(
             audioFiles =
-                listOf(
+                [
                     base.audioFiles.first().copy(codec = codec, codecProfile = profile, sampleRate = 44_100),
-                ),
+                ],
         )
     }

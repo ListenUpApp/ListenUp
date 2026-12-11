@@ -59,7 +59,7 @@ sealed interface HardcoverBookMatch {
         @SerialName("hcBookId") val hcBookId: Long,
         @SerialName("hcEditionId") val hcEditionId: Long? = null,
         @SerialName("title") val title: String? = null,
-        @SerialName("authors") val authors: List<String> = emptyList(),
+        @SerialName("authors") val authors: List<String> = [],
         @SerialName("releaseYear") val releaseYear: Int? = null,
         @SerialName("chosenByYou") val chosenByYou: Boolean = false,
         /** Always encoded, so an app built before this default existed still finds the key. */

@@ -46,7 +46,7 @@ class EntityAccessTest :
                         .toSet() shouldBe setOf("on-open", "on-mixed")
                     repo.digest(userId = "viewer", cursor = Long.MAX_VALUE, extraWhere = filter).count shouldBe 2
                     repo
-                        .pullByIds(userId = "viewer", matchColumn = "book_id", matchValues = listOf("open", "hidden"), extraWhere = filter)
+                        .pullByIds(userId = "viewer", matchColumn = "book_id", matchValues = ["open", "hidden"], extraWhere = filter)
                         .items
                         .map { it.id }
                         .toSet() shouldBe setOf("on-open", "on-mixed")
@@ -67,7 +67,7 @@ class EntityAccessTest :
                     val filter = accessFilterFor("entities", "viewer", UserRole.MEMBER) { BookAccessPolicy(sql, driver) }
 
                     repo
-                        .pullByIds(userId = "viewer", matchColumn = "book_id", matchValues = listOf("open"), extraWhere = filter)
+                        .pullByIds(userId = "viewer", matchColumn = "book_id", matchValues = ["open"], extraWhere = filter)
                         .items
                         .map { it.id }
                         .toSet() shouldBe ids.toSet()

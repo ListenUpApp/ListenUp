@@ -9,11 +9,11 @@ import io.kotest.matchers.shouldBe
 class ReadingOrderChoiceTest :
     FunSpec({
         test("every choice round-trips over the RPC wire") {
-            listOf(
+            [
                 ReadingOrderChoice.SeriesOrder,
                 ReadingOrderChoice.PublicationOrder,
                 ReadingOrderChoice.UserMade(ReadingOrderId("ro-1")),
-            ).forEach { choice ->
+            ].forEach { choice ->
                 contractJson.decodeFromString<ReadingOrderChoice>(contractJson.encodeToString(choice)) shouldBe choice
             }
         }

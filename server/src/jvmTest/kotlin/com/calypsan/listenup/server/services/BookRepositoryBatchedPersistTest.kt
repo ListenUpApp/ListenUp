@@ -71,9 +71,9 @@ class BookRepositoryBatchedPersistTest :
                     }
 
                     repo.persistAllBooks(
-                        listOf(
-                            book("books/b1", genres = listOf("Fantasy", "Mystery", "Cyberpunk")),
-                        ),
+                        [
+                            book("books/b1", genres = ["Fantasy", "Mystery", "Cyberpunk"]),
+                        ],
                     )
 
                     val names =
@@ -81,7 +81,7 @@ class BookRepositoryBatchedPersistTest :
                             .genresForBook(sql.idOf("books/b1"))
                             .executeAsList()
                             .map { it.name }
-                    names shouldContainExactlyInAnyOrder listOf("Fantasy", "Mystery", "Cyberpunk")
+                    names shouldContainExactlyInAnyOrder ["Fantasy", "Mystery", "Cyberpunk"]
                 }
             }
         }
@@ -91,18 +91,18 @@ class BookRepositoryBatchedPersistTest :
                 sql.seedTestLibraryAndFolder()
                 val repo = newRepo()
                 runTest {
-                    repo.persistAllBooks(listOf(book("books/b1", genres = listOf("Fantasy", "Horror"))))
+                    repo.persistAllBooks([book("books/b1", genres = ["Fantasy", "Horror"])])
                     sql.bookGenresQueries
                         .genresForBook(sql.idOf("books/b1"))
                         .executeAsList()
-                        .map { it.name } shouldContainExactlyInAnyOrder listOf("Fantasy", "Horror")
+                        .map { it.name } shouldContainExactlyInAnyOrder ["Fantasy", "Horror"]
 
                     // Rescan with only "Fantasy" — "Horror" must disappear (idempotent wipe-and-rewrite).
-                    repo.persistAllBooks(listOf(book("books/b1", genres = listOf("Fantasy"))))
+                    repo.persistAllBooks([book("books/b1", genres = ["Fantasy"])])
                     sql.bookGenresQueries
                         .genresForBook(sql.idOf("books/b1"))
                         .executeAsList()
-                        .map { it.name } shouldContainExactly listOf("Fantasy")
+                        .map { it.name } shouldContainExactly ["Fantasy"]
                 }
             }
         }
@@ -112,12 +112,12 @@ class BookRepositoryBatchedPersistTest :
                 sql.seedTestLibraryAndFolder()
                 val repo = newRepo()
                 runTest {
-                    repo.persistAllBooks(listOf(book("books/b1", genres = listOf("Fantasy"))))
+                    repo.persistAllBooks([book("books/b1", genres = ["Fantasy"])])
                     val firstRevision = repo.findById(BookId(sql.idOf("books/b1")))!!.revision
 
                     // Identical rescan: same content, same (absent) cover — the batched path must skip
                     // the revision bump, matching upsertFromAnalyzed's matchesStoredContent short-circuit.
-                    val result = repo.persistAllBooks(listOf(book("books/b1", genres = listOf("Fantasy"))))
+                    val result = repo.persistAllBooks([book("books/b1", genres = ["Fantasy"])])
                     result.persisted shouldBe 1
                     result.failed shouldBe 0
 
@@ -131,16 +131,16 @@ class BookRepositoryBatchedPersistTest :
                 sql.seedTestLibraryAndFolder()
                 val repo = newRepo()
                 runTest {
-                    repo.persistAllBooks(listOf(book("books/b1", genres = listOf("Fantasy"))))
+                    repo.persistAllBooks([book("books/b1", genres = ["Fantasy"])])
                     val firstRevision = repo.findById(BookId(sql.idOf("books/b1")))!!.revision
 
                     // Same files, same title — only metadata.json's genres changed.
-                    repo.persistAllBooks(listOf(book("books/b1", genres = listOf("Fantasy", "Horror"))))
+                    repo.persistAllBooks([book("books/b1", genres = ["Fantasy", "Horror"])])
                     val stored = repo.findById(BookId(sql.idOf("books/b1")))!!
 
                     // The revision is the pull cursor: unchanged means no client can ever receive it.
                     (stored.revision > firstRevision) shouldBe true
-                    stored.genres.map { it.name } shouldContainExactlyInAnyOrder listOf("Fantasy", "Horror")
+                    stored.genres.map { it.name } shouldContainExactlyInAnyOrder ["Fantasy", "Horror"]
                 }
             }
         }
@@ -150,7 +150,7 @@ class BookRepositoryBatchedPersistTest :
                 sql.seedTestLibraryAndFolder()
                 val repo = newRepo()
                 runTest {
-                    repo.persistAllBooks(listOf(book("books/b1", genres = listOf("Fantasy"))))
+                    repo.persistAllBooks([book("books/b1", genres = ["Fantasy"])])
                     val id = BookId(sql.idOf("books/b1"))
                     // The listener curated the genres by hand: GENRES is now USER-tier.
                     repo.upsert(
@@ -160,9 +160,9 @@ class BookRepositoryBatchedPersistTest :
                         ),
                     )
 
-                    repo.persistAllBooks(listOf(book("books/b1", genres = listOf("Horror"))))
+                    repo.persistAllBooks([book("books/b1", genres = ["Horror"])])
 
-                    repo.findById(id)!!.genres.map { it.name } shouldContainExactly listOf("Fantasy")
+                    repo.findById(id)!!.genres.map { it.name } shouldContainExactly ["Fantasy"]
                 }
             }
         }
@@ -172,10 +172,10 @@ class BookRepositoryBatchedPersistTest :
                 sql.seedTestLibraryAndFolder()
                 val repo = newRepo()
                 runTest {
-                    repo.persistAllBooks(listOf(book("books/b1", title = "Original")))
+                    repo.persistAllBooks([book("books/b1", title = "Original")])
                     val firstRevision = repo.findById(BookId(sql.idOf("books/b1")))!!.revision
 
-                    repo.persistAllBooks(listOf(book("books/b1", title = "Renamed")))
+                    repo.persistAllBooks([book("books/b1", title = "Renamed")])
                     val secondRevision = repo.findById(BookId(sql.idOf("books/b1")))!!.revision
 
                     (secondRevision > firstRevision) shouldBe true
@@ -193,11 +193,11 @@ class BookRepositoryBatchedPersistTest :
                     // inside its savepoint — but a savepoint rollback must not abort the chunk.
                     val result =
                         repo.persistAllBooks(
-                            listOf(
+                            [
                                 book("books/b1"),
                                 book("/abs/b2"),
                                 book("books/b3"),
-                            ),
+                            ],
                         )
 
                     result.persisted shouldBe 2
@@ -309,23 +309,23 @@ private fun persistThenSnapshot(batched: Boolean): Map<String, BookSnapshot> {
             }
 
             val books =
-                listOf(
+                [
                     book(
                         "books/b1",
                         title = "The Way of Kings",
-                        authors = listOf("Brandon Sanderson"),
-                        narrators = listOf("Michael Kramer"),
-                        series = listOf(SeriesEntry(name = "Stormlight", sequence = "1")),
-                        genres = listOf("Fantasy", "Mystery", "Cyberpunk"),
+                        authors = ["Brandon Sanderson"],
+                        narrators = ["Michael Kramer"],
+                        series = [SeriesEntry(name = "Stormlight", sequence = "1")],
+                        genres = ["Fantasy", "Mystery", "Cyberpunk"],
                     ),
                     book(
                         "books/b2",
                         title = "Mistborn",
-                        authors = listOf("Brandon Sanderson"),
-                        genres = listOf("Fantasy"),
+                        authors = ["Brandon Sanderson"],
+                        genres = ["Fantasy"],
                     ),
                     book("books/b3", title = "Plain Book"),
-                )
+                ]
 
             val identityMaps = repo.resolveScanIdentities(books)
             if (batched) {
@@ -425,10 +425,10 @@ private fun ListenUpDatabase.seedAlias(
 private fun book(
     rootRelPath: String,
     title: String = rootRelPath.substringAfterLast('/'),
-    authors: List<String> = emptyList(),
-    narrators: List<String> = emptyList(),
-    series: List<SeriesEntry> = emptyList(),
-    genres: List<String> = emptyList(),
+    authors: List<String> = [],
+    narrators: List<String> = [],
+    series: List<SeriesEntry> = [],
+    genres: List<String> = [],
 ): AnalyzedBook {
     val file =
         FileEntry(
@@ -445,13 +445,13 @@ private fun book(
             CandidateBook(
                 rootRelPath = rootRelPath,
                 isFile = false,
-                files = listOf(file),
+                files = [file],
             ),
         title = title,
         authors = authors,
         narrators = narrators,
         series = series,
         genres = genres,
-        tracks = listOf(TrackEntry(file = file)),
+        tracks = [TrackEntry(file = file)],
     )
 }

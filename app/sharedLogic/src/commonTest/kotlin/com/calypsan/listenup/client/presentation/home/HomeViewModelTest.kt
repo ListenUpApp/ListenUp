@@ -80,7 +80,7 @@ class HomeViewModelTest :
             val shelfRepository: ShelfRepository = mock()
             val syncRepository: SyncRepository = mock()
             val userFlow = MutableStateFlow<User?>(null)
-            val continueListeningFlow = MutableStateFlow<List<ContinueListeningItem>>(emptyList())
+            val continueListeningFlow = MutableStateFlow<List<ContinueListeningItem>>([])
             val scanProgressFlow =
                 MutableStateFlow<com.calypsan.listenup.client.domain.model.ScanProgressState?>(null)
             val syncStateFlow = MutableStateFlow<SyncState>(SyncState.Idle)
@@ -122,7 +122,7 @@ class HomeViewModelTest :
             every { fixture.userRepository.observeCurrentUser() } returns fixture.userFlow
             every { fixture.homeRepository.observeContinueListening(any()) } returns
                 fixture.continueListeningFlow
-            every { fixture.shelfRepository.observeMyShelves(any()) } returns flowOf(emptyList())
+            every { fixture.shelfRepository.observeMyShelves(any()) } returns flowOf([])
 
             return fixture
         }
@@ -225,10 +225,10 @@ class HomeViewModelTest :
 
                 // When - flow emits new data
                 val items =
-                    listOf(
+                    [
                         createReadyItem(bookId = "book-1", title = "Book 1"),
                         createReadyItem(bookId = "book-2", title = "Book 2"),
-                    )
+                    ]
                 fixture.continueListeningFlow.value = items
                 advanceUntilIdle()
 
@@ -246,9 +246,9 @@ class HomeViewModelTest :
                 val fixture = createFixture()
                 fixture.rig.loaded.value = LoadedBook.Loaded("elsewhere", isPlaying = false, isFinished = false)
                 fixture.continueListeningFlow.value =
-                    listOf(
+                    [
                         createReadyItem(bookId = "book-1", title = "Original Book"),
-                    )
+                    ]
                 val viewModel = fixture.build().also { keepStateHot(it) }
                 advanceUntilIdle()
                 viewModel.state.value
@@ -257,10 +257,10 @@ class HomeViewModelTest :
 
                 // When - new book is played (Flow emits updated list)
                 fixture.continueListeningFlow.value =
-                    listOf(
+                    [
                         createReadyItem(bookId = "book-new", title = "New Book"),
                         createReadyItem(bookId = "book-1", title = "Original Book"),
-                    )
+                    ]
                 advanceUntilIdle()
 
                 // Then - UI updates immediately without manual refresh
@@ -484,7 +484,7 @@ class HomeViewModelTest :
                     flow {
                         collections++
                         if (collections == 1) throw SimulatedFailure("transient")
-                        emit(listOf(createReadyItem(bookId = "book-1")))
+                        emit([createReadyItem(bookId = "book-1")])
                     }
                 val viewModel = fixture.build().also { keepStateHot(it) }
                 advanceUntilIdle()
@@ -497,7 +497,7 @@ class HomeViewModelTest :
                 advanceUntilIdle()
 
                 val ready = viewModel.state.value.shouldBeInstanceOf<HomeUiState.Ready>()
-                ready.everythingInProgress.map { it.bookId } shouldBe listOf("book-1")
+                ready.everythingInProgress.map { it.bookId } shouldBe ["book-1"]
             }
         }
 
@@ -698,7 +698,7 @@ class HomeViewModelTest :
             runTest {
                 val fixture = createFixture()
                 fixture.userFlow.value = createUser(displayName = "John Smith")
-                fixture.continueListeningFlow.value = listOf(createReadyItem(bookId = "a"), createReadyItem(bookId = "b"))
+                fixture.continueListeningFlow.value = [createReadyItem(bookId = "a"), createReadyItem(bookId = "b")]
                 fixture.rig.play("a", hoursAgo = 1)
                 fixture.rig.play("b", hoursAgo = 2)
                 val viewModel = fixture.build().also { keepStateHot(it) }
@@ -706,7 +706,7 @@ class HomeViewModelTest :
 
                 val ready = viewModel.state.value.shouldBeInstanceOf<HomeUiState.Ready>()
                 ready.slot shouldBe HomeSlot.Absent
-                ready.everythingInProgress.map { it.bookId } shouldBe listOf("a", "b")
+                ready.everythingInProgress.map { it.bookId } shouldBe ["a", "b"]
                 ready.timeOfDay shouldBe TimeOfDay.Morning
                 ready.firstName shouldBe "John"
                 ready.connectivity shouldBe HomeConnectivity.Online
@@ -717,27 +717,27 @@ class HomeViewModelTest :
         test("a loaded book leaves no slot and leads the rail") {
             runTest {
                 val fixture = createFixture()
-                fixture.continueListeningFlow.value = listOf(createReadyItem(bookId = "a"), createReadyItem(bookId = "b"))
+                fixture.continueListeningFlow.value = [createReadyItem(bookId = "a"), createReadyItem(bookId = "b")]
                 fixture.rig.loaded.value = LoadedBook.Loaded("b", isPlaying = false, isFinished = false)
                 val viewModel = fixture.build().also { keepStateHot(it) }
                 advanceUntilIdle()
 
                 val ready = viewModel.state.value.shouldBeInstanceOf<HomeUiState.Ready>()
                 ready.slot shouldBe HomeSlot.Absent
-                ready.everythingInProgress.map { it.bookId } shouldBe listOf("b", "a")
+                ready.everythingInProgress.map { it.bookId } shouldBe ["b", "a"]
             }
         }
 
         test("nothing loaded and one book in progress: no hero, Everything in progress holds it") {
             runTest {
                 val fixture = createFixture()
-                fixture.continueListeningFlow.value = listOf(createReadyItem(bookId = "a"))
+                fixture.continueListeningFlow.value = [createReadyItem(bookId = "a")]
                 fixture.rig.play("a", hoursAgo = 1)
                 val viewModel = fixture.build().also { keepStateHot(it) }
                 advanceUntilIdle()
                 val ready = viewModel.state.value.shouldBeInstanceOf<HomeUiState.Ready>()
                 ready.slot shouldBe HomeSlot.Absent
-                ready.everythingInProgress.map { it.bookId } shouldBe listOf("a")
+                ready.everythingInProgress.map { it.bookId } shouldBe ["a"]
             }
         }
 
@@ -745,9 +745,9 @@ class HomeViewModelTest :
             runTest {
                 val fixture = createFixture()
                 everySuspend { fixture.syncRepository.sync() } returns AppResult.Success(Unit)
-                fixture.continueListeningFlow.value = listOf(createReadyItem(bookId = "a"))
+                fixture.continueListeningFlow.value = [createReadyItem(bookId = "a")]
                 fixture.rig.play("a", hoursAgo = 5)
-                fixture.rig.books.setBooks(listOf(TestData.bookListItem(id = "done")))
+                fixture.rig.books.setBooks([TestData.bookListItem(id = "done")])
                 val viewModel = fixture.build().also { keepStateHot(it) }
                 advanceUntilIdle()
                 fixture.rig.finish("done", hoursAgo = 1)
@@ -771,7 +771,7 @@ class HomeViewModelTest :
             runTest {
                 val fixture = createFixture()
                 fixture.rig.finish("done", hoursAgo = 3)
-                fixture.rig.books.setBooks(listOf(TestData.bookListItem(id = "done")))
+                fixture.rig.books.setBooks([TestData.bookListItem(id = "done")])
                 val viewModel = fixture.build().also { keepStateHot(it) }
                 advanceUntilIdle()
                 viewModel.state.value
@@ -798,7 +798,7 @@ class HomeViewModelTest :
             runTest {
                 val fixture = createFixture(failWrites = true)
                 fixture.rig.finish("done", hoursAgo = 3)
-                fixture.rig.books.setBooks(listOf(TestData.bookListItem(id = "done")))
+                fixture.rig.books.setBooks([TestData.bookListItem(id = "done")])
                 val viewModel = fixture.build().also { keepStateHot(it) }
                 val errors = mutableListOf<AppError>()
                 // Unconfined, so the bus has its subscriber before anything emits (the bus does not replay).
@@ -828,8 +828,8 @@ class HomeViewModelTest :
 
                 viewModel.rateFinished("done", halfStars = 8)
                 advanceUntilIdle()
-                fixture.rig.ratings.rated shouldBe listOf(FakeBookRatingRepository.RatingWrite("done", 8, null))
-                errors shouldBe emptyList()
+                fixture.rig.ratings.rated shouldBe [FakeBookRatingRepository.RatingWrite("done", 8, null)]
+                errors shouldBe []
 
                 fixture.rig.rateResult = AppResult.Failure(UnexpectedClientError())
                 viewModel.rateFinished("done", halfStars = 4)
@@ -876,7 +876,7 @@ class HomeViewModelTest :
                     fixture.reachability.state.value = Reachability.Unreachable
 
                     connectivityOf(viewModel) shouldBe HomeConnectivity.LocalNetworkBlocked
-                    fixture.localNetworkAccess.queries shouldBe listOf("192.168.1.5" to 8080)
+                    fixture.localNetworkAccess.queries shouldBe ["192.168.1.5" to 8080]
                 }
             }
 
@@ -890,7 +890,7 @@ class HomeViewModelTest :
                     fixture.activeServerUrl.value = ServerUrl("http://192.168.1.6:8080")
 
                     connectivityOf(viewModel) shouldBe HomeConnectivity.Online
-                    fixture.localNetworkAccess.queries shouldBe emptyList()
+                    fixture.localNetworkAccess.queries shouldBe []
                 }
             }
 
@@ -967,7 +967,7 @@ class HomeViewModelTest :
 
                 val ready = viewModel.state.value.shouldBeInstanceOf<HomeUiState.Ready>()
                 ready.slot shouldBe HomeSlot.Absent
-                ready.everythingInProgress shouldBe emptyList()
+                ready.everythingInProgress shouldBe []
             }
         }
 
@@ -1023,7 +1023,7 @@ class HomeViewModelTest :
             runTest {
                 val fixture = createFixture()
                 fixture.firstCatchUpFlow.value = true
-                fixture.continueListeningFlow.value = listOf(ContinueListeningItem.Loading(bookId = "wok"))
+                fixture.continueListeningFlow.value = [ContinueListeningItem.Loading(bookId = "wok")]
                 val viewModel = fixture.build().also { keepStateHot(it) }
                 advanceUntilIdle()
 
@@ -1057,7 +1057,7 @@ class HomeViewModelTest :
             runTest {
                 val fixture = createFixture()
                 fixture.firstCatchUpFlow.value = true
-                fixture.continueListeningFlow.value = listOf(ContinueListeningItem.Loading(bookId = "wok"))
+                fixture.continueListeningFlow.value = [ContinueListeningItem.Loading(bookId = "wok")]
                 val viewModel = fixture.build().also { keepStateHot(it) }
                 advanceUntilIdle()
                 viewModel.state.value
@@ -1065,13 +1065,13 @@ class HomeViewModelTest :
                     .slot shouldBe HomeSlot.FirstSync
 
                 fixture.rig.play("wok", hoursAgo = 1)
-                fixture.continueListeningFlow.value = listOf(readyItem("wok"))
+                fixture.continueListeningFlow.value = [readyItem("wok")]
                 fixture.firstCatchUpFlow.value = false
                 advanceUntilIdle()
 
                 val ready = viewModel.state.value.shouldBeInstanceOf<HomeUiState.Ready>()
                 ready.slot shouldBe HomeSlot.Absent
-                ready.everythingInProgress.map { it.bookId } shouldBe listOf("wok")
+                ready.everythingInProgress.map { it.bookId } shouldBe ["wok"]
                 ready.isLibraryArriving shouldBe false
             }
         }
@@ -1116,8 +1116,8 @@ class HomeViewModelTest :
                 viewModel.rateFinished("wok", halfStars = 7)
                 advanceUntilIdle()
 
-                fixture.rig.ratings.rated shouldBe listOf(FakeBookRatingRepository.RatingWrite("wok", 7, null))
-                errors shouldBe emptyList()
+                fixture.rig.ratings.rated shouldBe [FakeBookRatingRepository.RatingWrite("wok", 7, null)]
+                errors shouldBe []
             }
         }
 
@@ -1126,7 +1126,7 @@ class HomeViewModelTest :
                 val fixture = createFixture()
                 everySuspend { fixture.syncRepository.sync() } returns AppResult.Success(Unit)
                 fixture.rig.finish("wok", hoursAgo = 1)
-                fixture.rig.books.setBooks(listOf(TestData.bookListItem(id = "wok")))
+                fixture.rig.books.setBooks([TestData.bookListItem(id = "wok")])
                 val viewModel = fixture.build().also { keepStateHot(it) }
                 advanceUntilIdle()
                 viewModel.state.value

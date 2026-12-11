@@ -92,7 +92,7 @@ class SidecarDurabilityE2ETest :
                     books
                         .setBookChapters(
                             BookId(bookId),
-                            listOf(
+                            [
                                 ChapterInput(id = "c1", title = "Prelude", startTime = 0L, duration = 4_000L),
                                 ChapterInput(
                                     id = "c2",
@@ -102,7 +102,7 @@ class SidecarDurabilityE2ETest :
                                     partTitle = "The Way of Kings",
                                     bookTitle = "Book One",
                                 ),
-                            ),
+                            ],
                         ).shouldBeInstanceOf<AppResult.Success<Unit>>()
                     books
                         .setBookTierLabels(BookId(bookId), bookTierLabel = "Volume", partTierLabel = "Sequence")
@@ -162,7 +162,7 @@ class SidecarDurabilityE2ETest :
                     // the next scan re-deriving it from the embedded tag.
                     restored.fieldProvenance[BookField.TITLE]?.kind shouldBe FieldSourceKind.USER
                     restored.chapterSource shouldBe ChapterSource.USER
-                    restored.chapters.map { it.title } shouldBe listOf("Prelude", "Chapter One")
+                    restored.chapters.map { it.title } shouldBe ["Prelude", "Chapter One"]
                     // A book's own vocabulary for its structure is curation like any other, and
                     // comes back with it. Without this, naming your tiers would be the one edit the
                     // sidecar silently failed to protect.

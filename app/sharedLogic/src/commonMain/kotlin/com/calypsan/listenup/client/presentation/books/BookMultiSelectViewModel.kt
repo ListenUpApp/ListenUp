@@ -92,7 +92,7 @@ class BookMultiSelectViewModel(
             .stateIn(
                 scope = viewModelScope,
                 started = WhileSubscribedForUi,
-                initialValue = emptyList(),
+                initialValue = [],
             )
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -110,12 +110,12 @@ class BookMultiSelectViewModel(
                 if (user != null) {
                     shelfRepository.observeMyShelves(user.id.value)
                 } else {
-                    flowOf(emptyList())
+                    flowOf([])
                 }
             }.stateIn(
                 scope = viewModelScope,
                 started = WhileSubscribedForUi,
-                initialValue = emptyList(),
+                initialValue = [],
             )
 
     // ═══════════════════════════════════════════════════════════════════════

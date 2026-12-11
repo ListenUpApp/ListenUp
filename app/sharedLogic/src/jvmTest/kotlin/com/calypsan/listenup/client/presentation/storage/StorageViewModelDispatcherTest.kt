@@ -74,7 +74,7 @@ class StorageViewModelDispatcherTest :
         }
 
         class DownloadsFakeRepository : FakeDownloadRepository() {
-            override fun observeDownloadedBooks(): Flow<List<DownloadedBookSummary>> = MutableStateFlow(emptyList())
+            override fun observeDownloadedBooks(): Flow<List<DownloadedBookSummary>> = MutableStateFlow([])
         }
 
         test("calculateStorageUsed and getAvailableSpace run off the collecting (Main) thread") {

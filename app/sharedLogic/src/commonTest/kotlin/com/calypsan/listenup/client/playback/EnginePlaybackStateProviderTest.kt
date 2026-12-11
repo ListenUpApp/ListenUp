@@ -26,7 +26,7 @@ class EnginePlaybackStateProviderTest :
 
             provider.clearPlayback()
 
-            engine.calls shouldContainExactly listOf("stop")
+            engine.calls shouldContainExactly ["stop"]
             provider.currentBookId.value.shouldBeNull()
         }
     })

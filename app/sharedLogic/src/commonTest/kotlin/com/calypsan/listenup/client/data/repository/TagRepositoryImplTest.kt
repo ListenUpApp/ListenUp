@@ -61,19 +61,19 @@ class TagRepositoryImplTest :
                 val dao = mock<TagDao>()
                 every { dao.observeAll() } returns
                     flowOf(
-                        listOf(tagEntity("t1", "Sci-Fi", "sci-fi"), tagEntity("t2", "Fantasy", "fantasy")),
+                        [tagEntity("t1", "Sci-Fi", "sci-fi"), tagEntity("t2", "Fantasy", "fantasy")],
                     )
                 val result = repo(tagDao = dao).observeAllTags().first()
-                result.map { it.id } shouldContainExactly listOf("t1", "t2")
-                result.map { it.name } shouldContainExactly listOf("Sci-Fi", "Fantasy")
-                result.map { it.slug } shouldContainExactly listOf("sci-fi", "fantasy")
+                result.map { it.id } shouldContainExactly ["t1", "t2"]
+                result.map { it.name } shouldContainExactly ["Sci-Fi", "Fantasy"]
+                result.map { it.slug } shouldContainExactly ["sci-fi", "fantasy"]
             }
         }
 
         test("observeAllTags emits empty list when dao emits none") {
             runTest {
                 val dao = mock<TagDao>()
-                every { dao.observeAll() } returns flowOf(emptyList())
+                every { dao.observeAll() } returns flowOf([])
                 repo(tagDao = dao).observeAllTags().first().shouldBeEmpty()
             }
         }
@@ -85,10 +85,10 @@ class TagRepositoryImplTest :
                 val dao = mock<TagDao>()
                 every { dao.observeAll() } returns
                     flowOf(
-                        listOf(tagEntity("t1", "Sci-Fi", "sci-fi")),
+                        [tagEntity("t1", "Sci-Fi", "sci-fi")],
                     )
                 val result = repo(tagDao = dao).observeAll().first()
-                result.map { it.id } shouldContainExactly listOf("t1")
+                result.map { it.id } shouldContainExactly ["t1"]
             }
         }
 
@@ -99,17 +99,17 @@ class TagRepositoryImplTest :
                 val dao = mock<TagDao>()
                 every { dao.observeForBook("b1") } returns
                     flowOf(
-                        listOf(tagEntity("t1", "Sci-Fi", "sci-fi")),
+                        [tagEntity("t1", "Sci-Fi", "sci-fi")],
                     )
                 val result = repo(tagDao = dao).observeTagsForBook("b1").first()
-                result.map { it.id } shouldContainExactly listOf("t1")
+                result.map { it.id } shouldContainExactly ["t1"]
             }
         }
 
         test("observeTagsForBook emits empty list when book has no tags") {
             runTest {
                 val dao = mock<TagDao>()
-                every { dao.observeForBook("b1") } returns flowOf(emptyList())
+                every { dao.observeForBook("b1") } returns flowOf([])
                 repo(tagDao = dao).observeTagsForBook("b1").first().shouldBeEmpty()
             }
         }
@@ -142,17 +142,17 @@ class TagRepositoryImplTest :
                 val bookTagDao = mock<BookTagDao>()
                 every { bookTagDao.observeForTag("t1") } returns
                     flowOf(
-                        listOf(bookTagEntity("b1", "t1"), bookTagEntity("b2", "t1")),
+                        [bookTagEntity("b1", "t1"), bookTagEntity("b2", "t1")],
                     )
                 val result = repo(bookTagDao = bookTagDao).observeBookIdsForTag("t1").first()
-                result shouldContainExactly listOf("b1", "b2")
+                result shouldContainExactly ["b1", "b2"]
             }
         }
 
         test("observeBookIdsForTag emits empty list when no books have the tag") {
             runTest {
                 val bookTagDao = mock<BookTagDao>()
-                every { bookTagDao.observeForTag("t1") } returns flowOf(emptyList())
+                every { bookTagDao.observeForTag("t1") } returns flowOf([])
                 repo(bookTagDao = bookTagDao).observeBookIdsForTag("t1").first().shouldBeEmpty()
             }
         }
@@ -164,7 +164,7 @@ class TagRepositoryImplTest :
                 val dao = mock<TagDao>()
                 every { dao.observeAll() } returns
                     flowOf(
-                        listOf(TagEntity(id = "x", name = "Found Family", slug = "found-family", revision = 7L, updatedAt = 999L)),
+                        [TagEntity(id = "x", name = "Found Family", slug = "found-family", revision = 7L, updatedAt = 999L)],
                     )
                 val tag = repo(tagDao = dao).observeAllTags().first().first()
                 tag shouldBe Tag(id = "x", name = "Found Family", slug = "found-family")
@@ -176,7 +176,7 @@ class TagRepositoryImplTest :
                 val dao = mock<TagDao>()
                 every { dao.observeAll() } returns
                     flowOf(
-                        listOf(tagEntity("t1", "Found Family", "found-family")),
+                        [tagEntity("t1", "Found Family", "found-family")],
                     )
                 val tag = repo(tagDao = dao).observeAllTags().first().first()
                 tag.displayName() shouldBe "Found Family"

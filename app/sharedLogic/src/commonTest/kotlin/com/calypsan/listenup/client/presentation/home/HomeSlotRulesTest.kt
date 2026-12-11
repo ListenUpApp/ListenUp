@@ -17,7 +17,7 @@ class HomeSlotRulesTest :
     FunSpec({
         context("precedence (spec §2.2)") {
             test("nothing loaded and a book in progress: no slot, Everything in progress lists them (no Resume hero)") {
-                slotKindFor(inputs(cl = listOf(ready("a"), ready("b")), hasHistory = true)) shouldBe SlotKind.Absent
+                slotKindFor(inputs(cl = [ready("a"), ready("b")], hasHistory = true)) shouldBe SlotKind.Absent
             }
 
             test("nothing loaded, nothing in progress, but history: NothingInProgress") {
@@ -29,7 +29,7 @@ class HomeSlotRulesTest :
             }
 
             test("a loaded book: Absent, though others are in progress") {
-                slotKindFor(inputs(loaded = loaded("a"), cl = listOf(ready("a"), ready("b")), hasHistory = true)) shouldBe
+                slotKindFor(inputs(loaded = loaded("a"), cl = [ready("a"), ready("b")], hasHistory = true)) shouldBe
                     SlotKind.Absent
             }
 
@@ -39,7 +39,7 @@ class HomeSlotRulesTest :
             }
 
             test("a just-finished book wins over books in progress") {
-                slotKindFor(inputs(cl = listOf(ready("a")), justFinished = "done", hasHistory = true)) shouldBe
+                slotKindFor(inputs(cl = [ready("a")], justFinished = "done", hasHistory = true)) shouldBe
                     SlotKind.JustFinished("done")
             }
 
@@ -52,12 +52,12 @@ class HomeSlotRulesTest :
             }
 
             test("first sync whose most recent book is still arriving: FirstSync") {
-                slotKindFor(inputs(cl = listOf(loading("a"), ready("b")), building = true, hasHistory = true)) shouldBe
+                slotKindFor(inputs(cl = [loading("a"), ready("b")], building = true, hasHistory = true)) shouldBe
                     SlotKind.FirstSync
             }
 
             test("first sync once a ready book leads: no slot, the list shows it") {
-                slotKindFor(inputs(cl = listOf(ready("a")), building = true, hasHistory = true)) shouldBe SlotKind.Absent
+                slotKindFor(inputs(cl = [ready("a")], building = true, hasHistory = true)) shouldBe SlotKind.Absent
             }
 
             test("first sync with a book loaded: Absent, not FirstSync") {
@@ -65,60 +65,60 @@ class HomeSlotRulesTest :
             }
 
             test("after first sync a leading book still arriving is no reason for a slot: a ready one is in progress") {
-                slotKindFor(inputs(cl = listOf(loading("a"), ready("b")), hasHistory = true)) shouldBe SlotKind.Absent
+                slotKindFor(inputs(cl = [loading("a"), ready("b")], hasHistory = true)) shouldBe SlotKind.Absent
             }
         }
 
         context("the just-finished pick (spec §2.2 row 2)") {
             test("71 hours after the finish it shows; 73 hours after, it does not") {
-                justFinishedBookId(listOf(finished("a", hoursAgo = 71)), emptySet(), emptyMap(), null, NOW) shouldBe "a"
-                justFinishedBookId(listOf(finished("a", hoursAgo = 73)), emptySet(), emptyMap(), null, NOW).shouldBeNull()
+                justFinishedBookId([finished("a", hoursAgo = 71)], emptySet(), emptyMap(), null, NOW) shouldBe "a"
+                justFinishedBookId([finished("a", hoursAgo = 73)], emptySet(), emptyMap(), null, NOW).shouldBeNull()
             }
 
             test("a dismissal at or after the finish hides it; one from an earlier read does not") {
                 val finishedAt = NOW - 2 * HOUR
-                justFinishedBookId(listOf(finished("a", 2, dismissedAtMs = finishedAt)), emptySet(), emptyMap(), null, NOW)
+                justFinishedBookId([finished("a", 2, dismissedAtMs = finishedAt)], emptySet(), emptyMap(), null, NOW)
                     .shouldBeNull()
-                justFinishedBookId(listOf(finished("a", 2, dismissedAtMs = finishedAt - 1)), emptySet(), emptyMap(), null, NOW) shouldBe
+                justFinishedBookId([finished("a", 2, dismissedAtMs = finishedAt - 1)], emptySet(), emptyMap(), null, NOW) shouldBe
                     "a"
             }
 
             test("a dismissal made here this visit hides it before Room says so") {
-                justFinishedBookId(listOf(finished("a", 2)), emptySet(), mapOf("a" to NOW - 2 * HOUR), null, NOW).shouldBeNull()
+                justFinishedBookId([finished("a", 2)], emptySet(), mapOf("a" to NOW - 2 * HOUR), null, NOW).shouldBeNull()
             }
 
             test("a dismissal made here for an earlier finish does not hide a re-read") {
-                justFinishedBookId(listOf(finished("a", 2)), emptySet(), mapOf("a" to NOW - 100 * HOUR), null, NOW) shouldBe "a"
+                justFinishedBookId([finished("a", 2)], emptySet(), mapOf("a" to NOW - 100 * HOUR), null, NOW) shouldBe "a"
             }
 
             test("another book played after the finish means the reader moved on; one played before does not") {
                 val after = position("b", lastPlayedAtMs = NOW - 1 * HOUR)
                 val before = position("b", lastPlayedAtMs = NOW - 3 * HOUR)
-                justFinishedBookId(listOf(finished("a", 2), after), emptySet(), emptyMap(), null, NOW).shouldBeNull()
-                justFinishedBookId(listOf(finished("a", 2), before), emptySet(), emptyMap(), null, NOW) shouldBe "a"
+                justFinishedBookId([finished("a", 2), after], emptySet(), emptyMap(), null, NOW).shouldBeNull()
+                justFinishedBookId([finished("a", 2), before], emptySet(), emptyMap(), null, NOW) shouldBe "a"
             }
 
             test("a book this visit watched being loaded after the finish means the reader moved on (C10)") {
-                justFinishedBookId(listOf(finished("a", 2)), emptySet(), emptyMap(), FreshLoad("b", NOW), NOW).shouldBeNull()
+                justFinishedBookId([finished("a", 2)], emptySet(), emptyMap(), FreshLoad("b", NOW), NOW).shouldBeNull()
             }
 
             test("loading the finished book itself, or a load from before the finish, is not moving on") {
-                justFinishedBookId(listOf(finished("a", 2)), emptySet(), emptyMap(), FreshLoad("a", NOW), NOW) shouldBe "a"
-                justFinishedBookId(listOf(finished("a", 2)), emptySet(), emptyMap(), FreshLoad("b", NOW - 3 * HOUR), NOW) shouldBe
+                justFinishedBookId([finished("a", 2)], emptySet(), emptyMap(), FreshLoad("a", NOW), NOW) shouldBe "a"
+                justFinishedBookId([finished("a", 2)], emptySet(), emptyMap(), FreshLoad("b", NOW - 3 * HOUR), NOW) shouldBe
                     "a"
             }
 
             test("a legacy row with no lastPlayedAt never counts as moving on") {
                 val legacy = position("b", lastPlayedAtMs = null).copy(updatedAtMs = NOW)
-                justFinishedBookId(listOf(finished("a", 2), legacy), emptySet(), emptyMap(), null, NOW) shouldBe "a"
+                justFinishedBookId([finished("a", 2), legacy], emptySet(), emptyMap(), null, NOW) shouldBe "a"
             }
 
             test("a held book never gets a card") {
-                justFinishedBookId(listOf(finished("a", 2)), setOf("a"), emptyMap(), null, NOW).shouldBeNull()
+                justFinishedBookId([finished("a", 2)], setOf("a"), emptyMap(), null, NOW).shouldBeNull()
             }
 
             test("the newest finish wins") {
-                justFinishedBookId(listOf(finished("old", 30), finished("new", 5)), emptySet(), emptyMap(), null, NOW) shouldBe "new"
+                justFinishedBookId([finished("old", 30), finished("new", 5)], emptySet(), emptyMap(), null, NOW) shouldBe "new"
             }
         }
 
@@ -177,9 +177,9 @@ class HomeSlotRulesTest :
 
             test("a decision is provisional only while the leading book is still arriving") {
                 latch(previous = null, point = point, fresh = SlotKind.NothingInProgress, isProvisional = true).isProvisional shouldBe true
-                isStillArriving(listOf(loading("a"), ready("b"))) shouldBe true
-                isStillArriving(listOf(ready("a"), loading("b"))) shouldBe false
-                isStillArriving(emptyList()) shouldBe false
+                isStillArriving([loading("a"), ready("b")]) shouldBe true
+                isStillArriving([ready("a"), loading("b")]) shouldBe false
+                isStillArriving([]) shouldBe false
             }
         }
 
@@ -211,34 +211,34 @@ class HomeSlotRulesTest :
         }
 
         context("Everything in progress") {
-            val cl = listOf(ready("a"), ready("b"), ready("c"))
+            val cl = [ready("a"), ready("b"), ready("c")]
 
             test("puts the loaded book first and keeps the rest in their order") {
-                everythingInProgressOf(cl, loaded("b")).map { it.bookId } shouldBe listOf("b", "a", "c")
+                everythingInProgressOf(cl, loaded("b")).map { it.bookId } shouldBe ["b", "a", "c"]
             }
 
             test("a loaded book that is already first stays first") {
-                everythingInProgressOf(cl, loaded("a")).map { it.bookId } shouldBe listOf("a", "b", "c")
+                everythingInProgressOf(cl, loaded("a")).map { it.bookId } shouldBe ["a", "b", "c"]
             }
 
             test("a loaded book that is not in progress is not added") {
-                everythingInProgressOf(cl, loaded("done")).map { it.bookId } shouldBe listOf("a", "b", "c")
+                everythingInProgressOf(cl, loaded("done")).map { it.bookId } shouldBe ["a", "b", "c"]
             }
 
             test("with nothing loaded it is every book in progress, most recent first") {
-                everythingInProgressOf(cl, LoadedKey.NothingLoaded).map { it.bookId } shouldBe listOf("a", "b", "c")
+                everythingInProgressOf(cl, LoadedKey.NothingLoaded).map { it.bookId } shouldBe ["a", "b", "c"]
             }
 
             test("one book in progress is the whole list, loaded or not") {
-                everythingInProgressOf(listOf(ready("a")), loaded("a")).map { it.bookId } shouldBe listOf("a")
-                everythingInProgressOf(listOf(ready("a")), LoadedKey.NothingLoaded).map { it.bookId } shouldBe listOf("a")
+                everythingInProgressOf([ready("a")], loaded("a")).map { it.bookId } shouldBe ["a"]
+                everythingInProgressOf([ready("a")], LoadedKey.NothingLoaded).map { it.bookId } shouldBe ["a"]
             }
         }
 
         context("the series candidate (spec §2.3)") {
             test("walks finished books newest finish first, capped") {
-                val walk = finishedNewestFirst(listOf(finished("old", 300), finished("new", 30), position("p")))
-                walk shouldBe listOf("new", "old")
+                val walk = finishedNewestFirst([finished("old", 300), finished("new", 30), position("p")])
+                walk shouldBe ["new", "old"]
                 finishedNewestFirst((1..30).map { finished("f$it", it.toLong()) }).size shouldBe SERIES_CANDIDATE_WALK
             }
 
@@ -252,23 +252,23 @@ class HomeSlotRulesTest :
                         "done" to finished("done", 900),
                         "fresh" to position("fresh", positionMs = 0L),
                     )
-                seriesCandidateOf(listOf(null, started, done, fresh), positions) shouldBe fresh
+                seriesCandidateOf([null, started, done, fresh], positions) shouldBe fresh
             }
 
             test("is null when every series is caught up") {
-                seriesCandidateOf(listOf(null, null), emptyMap()).shouldBeNull()
+                seriesCandidateOf([null, null], emptyMap()).shouldBeNull()
             }
         }
 
         context("small pure helpers") {
             test("also finished: two names, the rest counted; a nameless finisher is counted, never shown") {
-                alsoFinishedOf(listOf("Maya", "", "Tom", "Ana")) shouldBe AlsoFinished(names = listOf("Maya", "Tom"), othersCount = 2)
-                alsoFinishedOf(emptyList()) shouldBe AlsoFinished(names = emptyList(), othersCount = 0)
+                alsoFinishedOf(["Maya", "", "Tom", "Ana"]) shouldBe AlsoFinished(names = ["Maya", "Tom"], othersCount = 2)
+                alsoFinishedOf([]) shouldBe AlsoFinished(names = [], othersCount = 0)
             }
 
             test("time-of-day bands are 5–11, 12–16, 17–20, and night") {
-                listOf(4, 5, 11, 12, 16, 17, 20, 21).map(::timeOfDayAt) shouldBe
-                    listOf(
+                [4, 5, 11, 12, 16, 17, 20, 21].map(::timeOfDayAt) shouldBe
+                    [
                         TimeOfDay.Night,
                         TimeOfDay.Morning,
                         TimeOfDay.Morning,
@@ -277,7 +277,7 @@ class HomeSlotRulesTest :
                         TimeOfDay.Evening,
                         TimeOfDay.Evening,
                         TimeOfDay.Night,
-                    )
+                    ]
             }
 
             context("connectivity") {
@@ -327,7 +327,7 @@ class HomeSlotRulesTest :
 
 private fun inputs(
     loaded: LoadedKey = LoadedKey.NothingLoaded,
-    cl: List<ContinueListeningItem> = emptyList(),
+    cl: List<ContinueListeningItem> = [],
     justFinished: String? = null,
     hasHistory: Boolean = false,
     building: Boolean = false,

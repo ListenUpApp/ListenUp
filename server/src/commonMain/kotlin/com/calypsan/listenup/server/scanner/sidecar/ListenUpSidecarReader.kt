@@ -54,8 +54,8 @@ internal sealed interface SidecarReadResult {
 internal class ListenUpSidecarReader(
     private val writeState: SidecarWriteStateRepository,
 ) : SidecarParser {
-    override val supportedFilenames: Set<String> = setOf(LISTENUP_SIDECAR_FILENAME)
-    override val supportedExtensions: Set<String> = emptySet()
+    override val supportedFilenames: Set<String> = [LISTENUP_SIDECAR_FILENAME]
+    override val supportedExtensions: Set<String> = []
 
     override suspend fun parse(file: Path): SidecarMetadata? {
         val bytes = readBytesOrNull(file) ?: return null

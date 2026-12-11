@@ -77,7 +77,7 @@ object SeedLibraryGenerator {
 
     /** Runs ffmpeg with the given args, capturing stderr. Throws [IllegalStateException] on non-zero exit. */
     private fun runFfmpeg(args: List<String>) {
-        val command = listOf("ffmpeg") + args
+        val command = ["ffmpeg"] + args
         val process =
             ProcessBuilder(command)
                 .redirectErrorStream(true)
@@ -110,17 +110,17 @@ object SeedLibraryGenerator {
         // E-AC-3 in an .m4b needs the muxer named explicitly: the extension alone selects `ipod`,
         // which refuses the codec outright ("Could not find tag for codec eac3 in stream #0").
         // `-f mp4` produces the same container with a real `ec-3` sample entry.
-        val muxerArgs = if (codec == "eac3") listOf("-f", "mp4") else emptyList()
+        val muxerArgs = if (codec == "eac3") ["-f", "mp4"] else []
         val firstAuthor = book.authors.firstOrNull().orEmpty()
         val metadataArgs =
-            listOf(
+            [
                 FFMPEG_FLAG_METADATA,
                 "title=${book.title}",
                 FFMPEG_FLAG_METADATA,
                 "artist=$firstAuthor",
                 FFMPEG_FLAG_METADATA,
                 "track=${track.trackNumber}",
-            )
+            ]
 
         val isSingleFileWithChapters = book.tracks.size == 1 && book.chapters.isNotEmpty()
         if (isSingleFileWithChapters) {
@@ -128,7 +128,7 @@ object SeedLibraryGenerator {
             try {
                 ffmetaFile.writeText(buildFfmetadata(book, track))
                 runFfmpeg(
-                    listOf(
+                    [
                         "-y",
                         "-f",
                         FFMPEG_FILTER_COMPLEX,
@@ -144,14 +144,14 @@ object SeedLibraryGenerator {
                         codec,
                         "-b:a",
                         "32k",
-                    ) + metadataArgs + muxerArgs + listOf(target.toAbsolutePath().toString()),
+                    ] + metadataArgs + muxerArgs + listOf(target.toAbsolutePath().toString()),
                 )
             } finally {
                 Files.deleteIfExists(ffmetaFile)
             }
         } else {
             runFfmpeg(
-                listOf(
+                [
                     "-y",
                     "-f",
                     FFMPEG_FILTER_COMPLEX,
@@ -161,7 +161,7 @@ object SeedLibraryGenerator {
                     codec,
                     "-b:a",
                     "32k",
-                ) + metadataArgs + muxerArgs + listOf(target.toAbsolutePath().toString()),
+                ] + metadataArgs + muxerArgs + listOf(target.toAbsolutePath().toString()),
             )
         }
     }
@@ -205,7 +205,7 @@ object SeedLibraryGenerator {
         // Convert HSL(hue, 70%, 50%) → approximate RGB for ffmpeg color string.
         val color = hslToHex(hue, 0.70, 0.50)
         runFfmpeg(
-            listOf(
+            [
                 "-y",
                 "-f",
                 "lavfi",
@@ -214,7 +214,7 @@ object SeedLibraryGenerator {
                 "-frames:v",
                 "1",
                 target.toAbsolutePath().toString(),
-            ),
+            ],
         )
     }
 

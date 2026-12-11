@@ -93,7 +93,7 @@ class PlayerSessionFailedSwitchTest :
                 ),
             )
             db.audioFileDao().upsertAll(
-                listOf(
+                [
                     AudioFileEntity(
                         bookId = bookId,
                         index = 0,
@@ -104,7 +104,7 @@ class PlayerSessionFailedSwitchTest :
                         duration = 7_200_000L,
                         size = 1_000L,
                     ),
-                ),
+                ],
             )
         }
 

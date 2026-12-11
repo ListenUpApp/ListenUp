@@ -109,7 +109,7 @@ fun ScanLoader(
                 .size(size * 0.92f)
                 .background(
                     Brush.radialGradient(
-                        listOf(MaterialTheme.colorScheme.primary.copy(alpha = 0.45f), Color.Transparent),
+                        [MaterialTheme.colorScheme.primary.copy(alpha = 0.45f), Color.Transparent],
                     ),
                 ),
         )

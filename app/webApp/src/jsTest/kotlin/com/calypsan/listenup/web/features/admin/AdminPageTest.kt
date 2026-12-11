@@ -120,7 +120,7 @@ class AdminPageTest :
             // Removing the root account would leave nobody able to administer the server. Offering
             // it and refusing later would be a worse way to say so.
             val host =
-                mounts.mount { page(AdminUiState.Ready(users = listOf(user("u1", "Simon", isRoot = true, access = AccessLabel.OWNER)))) }
+                mounts.mount { page(AdminUiState.Ready(users = [user("u1", "Simon", isRoot = true, access = AccessLabel.OWNER)])) }
 
             host.textContent.orEmpty() shouldContain "Owner"
             host.querySelectorAll(".adm-row-actions button").length shouldBe 0
@@ -132,18 +132,18 @@ class AdminPageTest :
                     page(
                         AdminUiState.Ready(
                             users =
-                                listOf(
+                                [
                                     user("u1", "Darrow", isRoot = true, access = AccessLabel.OWNER),
                                     user("u2", "Mustang", access = AccessLabel.ADMIN),
                                     user("u3", "Sevro", access = AccessLabel.CONTRIBUTOR),
                                     user("u4", "Roque", access = AccessLabel.CUSTOM),
-                                ),
+                                ],
                         ),
                     )
                 }
 
             host.querySelectorAll(".adm-row .adm-badge").asList().map { it.textContent } shouldBe
-                listOf("Owner", "Admin", "Contributor", "Custom")
+                ["Owner", "Admin", "Contributor", "Custom"]
         }
 
         test("removing a member asks first, and says what happens to their history") {
@@ -151,7 +151,7 @@ class AdminPageTest :
             val host =
                 mounts.mount {
                     page(
-                        state = AdminUiState.Ready(users = listOf(user("u2", "Ada"))),
+                        state = AdminUiState.Ready(users = [user("u2", "Ada")]),
                         onDeleteUser = { deleted = it },
                     )
                 }
@@ -170,7 +170,7 @@ class AdminPageTest :
             val host =
                 mounts.mount {
                     page(
-                        state = AdminUiState.Ready(users = listOf(user("u2", "Ada"))),
+                        state = AdminUiState.Ready(users = [user("u2", "Ada")]),
                         onDeleteUser = { deleted = it },
                     )
                 }
@@ -184,7 +184,7 @@ class AdminPageTest :
 
         test("revoking an invite is worded more lightly than removing a person") {
             // Different weights should not share a prompt: nobody has used the invite yet.
-            val host = mounts.mount { page(AdminUiState.Ready(pendingInvites = listOf(invite("i1")))) }
+            val host = mounts.mount { page(AdminUiState.Ready(pendingInvites = [invite("i1")])) }
 
             (host.querySelector("[aria-label='Revoke the invite for alan@example.com']") as HTMLElement).click()
             awaitFrame()
@@ -197,7 +197,7 @@ class AdminPageTest :
         test("landing on pending brings the waiting people into view and onto the keyboard") {
             val host =
                 mounts.mount {
-                    page(AdminUiState.Ready(pendingUsers = listOf(user("u3", "Grace"))), landOnPending = true)
+                    page(AdminUiState.Ready(pendingUsers = [user("u3", "Grace")]), landOnPending = true)
                 }
             awaitFrame()
 
@@ -211,24 +211,24 @@ class AdminPageTest :
             // Approving one of two people recomposes the section; dragging the admin back to it
             // after they have moved on would make the page fight them.
             var state by mutableStateOf(
-                AdminUiState.Ready(pendingUsers = listOf(user("u3", "Grace"), user("u4", "Alan"))),
+                AdminUiState.Ready(pendingUsers = [user("u3", "Grace"), user("u4", "Alan")]),
             )
             mounts.mount { page(state, landOnPending = true) }
             awaitFrame()
             (document.activeElement as HTMLElement).blur()
 
-            state = AdminUiState.Ready(pendingUsers = listOf(user("u4", "Alan")))
+            state = AdminUiState.Ready(pendingUsers = [user("u4", "Alan")])
             awaitFrame()
             state = AdminUiState.Ready()
             awaitFrame()
-            state = AdminUiState.Ready(pendingUsers = listOf(user("u5", "Ada")))
+            state = AdminUiState.Ready(pendingUsers = [user("u5", "Ada")])
             awaitFrame()
 
             document.activeElement?.matches("#$PENDING_SECTION_ID h2") shouldBe false
         }
 
         test("without the landing, the page leaves focus and scroll alone") {
-            mounts.mount { page(AdminUiState.Ready(pendingUsers = listOf(user("u3", "Grace")))) }
+            mounts.mount { page(AdminUiState.Ready(pendingUsers = [user("u3", "Grace")])) }
             awaitFrame()
 
             document.activeElement?.matches("#$PENDING_SECTION_ID h2") shouldBe false
@@ -241,7 +241,7 @@ class AdminPageTest :
             val host =
                 mounts.mount {
                     page(
-                        state = AdminUiState.Ready(pendingUsers = listOf(user("u3", "Grace"))),
+                        state = AdminUiState.Ready(pendingUsers = [user("u3", "Grace")]),
                         onApproveUser = { approved = it },
                     )
                 }
@@ -256,7 +256,7 @@ class AdminPageTest :
                 mounts.mount {
                     page(
                         AdminUiState.Ready(
-                            pendingUsers = listOf(user("u3", "Grace")),
+                            pendingUsers = [user("u3", "Grace")],
                             approvingUserId = "u3",
                         ),
                     )
@@ -272,7 +272,7 @@ class AdminPageTest :
             val host =
                 mounts.mount {
                     page(
-                        state = AdminUiState.Ready(pendingPasswordResets = listOf(resetRequest("r1"))),
+                        state = AdminUiState.Ready(pendingPasswordResets = [resetRequest("r1")]),
                         onDecidePasswordReset = { id, approved -> decision = id to approved },
                     )
                 }
@@ -287,7 +287,7 @@ class AdminPageTest :
             val host =
                 mounts.mount {
                     page(
-                        state = AdminUiState.Ready(pendingPasswordResets = listOf(resetRequest("r1"))),
+                        state = AdminUiState.Ready(pendingPasswordResets = [resetRequest("r1")]),
                         onDecidePasswordReset = { id, approved -> decisions += id to approved },
                     )
                 }
@@ -295,14 +295,14 @@ class AdminPageTest :
             (host.querySelectorAll(".adm-row-actions button").item(1) as HTMLElement).click()
             awaitFrame()
 
-            decisions shouldBe emptyList()
+            decisions shouldBe []
             val dialog = host.querySelector("dialog.dlg").shouldNotBeNull()
             dialog.textContent.orEmpty() shouldContain "Are you sure you want to deny the password reset for Ada?"
 
             (dialog.querySelectorAll(".dlg-actions button").item(1) as HTMLElement).click()
             awaitFrame()
 
-            decisions shouldBe listOf("r1" to false)
+            decisions shouldBe ["r1" to false]
             host.querySelector("dialog.dlg") shouldBe null
         }
 
@@ -311,7 +311,7 @@ class AdminPageTest :
             val host =
                 mounts.mount {
                     page(
-                        state = AdminUiState.Ready(pendingUsers = listOf(user("u3", "Grace"))),
+                        state = AdminUiState.Ready(pendingUsers = [user("u3", "Grace")]),
                         onDenyUser = { denied += it },
                     )
                 }
@@ -319,7 +319,7 @@ class AdminPageTest :
             (host.querySelectorAll(".adm-row-actions button").item(1) as HTMLElement).click()
             awaitFrame()
 
-            denied shouldBe emptyList()
+            denied shouldBe []
             val dialog = host.querySelector("dialog.dlg").shouldNotBeNull()
             dialog.textContent.orEmpty() shouldContain
                 "Are you sure you want to deny the registration request from Grace? They will need to register again."
@@ -327,7 +327,7 @@ class AdminPageTest :
             (dialog.querySelectorAll(".dlg-actions button").item(1) as HTMLElement).click()
             awaitFrame()
 
-            denied shouldBe listOf("u3")
+            denied shouldBe ["u3"]
         }
 
         test("an open invite's link can be copied again, from a button that names the invitee") {
@@ -335,7 +335,7 @@ class AdminPageTest :
             val host =
                 mounts.mount {
                     page(
-                        state = AdminUiState.Ready(pendingInvites = listOf(invite("i1"))),
+                        state = AdminUiState.Ready(pendingInvites = [invite("i1")]),
                         onCopyInviteLink = { copied += it },
                     )
                 }
@@ -350,7 +350,7 @@ class AdminPageTest :
             copy.textContent shouldBe "Copy link"
             copy.click()
 
-            copied shouldBe listOf("https://listenup.example/i/ABC")
+            copied shouldBe ["https://listenup.example/i/ABC"]
         }
 
         test("a minted reset code is shown once, and says so") {
@@ -409,7 +409,7 @@ class AdminPageTest :
             // the page with a blank error would throw away the half that did load.
             val host =
                 mounts.mount {
-                    page(AdminUiState.Ready(users = listOf(user("u2", "Ada")), error = "Invites unavailable"))
+                    page(AdminUiState.Ready(users = [user("u2", "Ada")], error = "Invites unavailable"))
                 }
 
             host.textContent.orEmpty() shouldContain "Invites unavailable"
@@ -424,7 +424,7 @@ class AdminPageTest :
 
         test("sections with nothing in them are not announced") {
             // An admin with no pending anything should not read four empty headings.
-            val host = mounts.mount { page(AdminUiState.Ready(users = listOf(user("u2", "Ada")))) }
+            val host = mounts.mount { page(AdminUiState.Ready(users = [user("u2", "Ada")])) }
 
             val text = host.textContent.orEmpty()
             text shouldNotContain "Waiting for you"

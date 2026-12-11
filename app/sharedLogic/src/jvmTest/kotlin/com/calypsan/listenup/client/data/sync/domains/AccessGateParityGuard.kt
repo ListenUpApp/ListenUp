@@ -20,7 +20,7 @@ internal object AccessGateParityGuard {
      * The whole-domain, role-gated domains that are **intentionally exempt** from the
      * client-[com.calypsan.listenup.client.data.sync.domains.AccessGate] obligation.
      */
-    val ROLE_GATED_EXEMPT: Set<String> = setOf("library_folders", "admin_user_roster")
+    val ROLE_GATED_EXEMPT: Set<String> = ["library_folders", "admin_user_roster"]
 
     /**
      * Domains the server already serves that this client does not mirror yet. Shipped clients drop a domain
@@ -28,5 +28,5 @@ internal object AccessGateParityGuard {
      * client mirror; the completeness and access-gate parity specs subtract this set and nothing else.
      * `sittings` leaves it when the client mirrors it, with its `AccessGate`. Keep it empty otherwise.
      */
-    val SERVED_BEFORE_MIRRORED: Set<String> = setOf("sittings")
+    val SERVED_BEFORE_MIRRORED: Set<String> = ["sittings"]
 }

@@ -79,13 +79,13 @@ class OrganizeServiceImplTest :
             withSqlDatabase {
                 runTest {
                     val svc = makeOrganizeService(this@withSqlDatabase, principalFor("m1", UserRole.MEMBER))
-                    listOf(
+                    [
                         svc.getSettings() as AppResult<*>,
                         svc.saveSettings(OrganizeSettingsDto()) as AppResult<*>,
                         svc.preview(OrganizeSettingsDto()) as AppResult<*>,
                         svc.saveAndExecute(OrganizeSettingsDto()) as AppResult<*>,
                         svc.resumeRun() as AppResult<*>,
-                    ).forEach { result ->
+                    ].forEach { result ->
                         val failure = result.shouldBeInstanceOf<AppResult.Failure>()
                         failure.error.shouldBeInstanceOf<AuthError.PermissionDenied>()
                     }
@@ -121,7 +121,7 @@ class OrganizeServiceImplTest :
                         withTimeout(RUN_TIMEOUT_MS) { adminSvc.observeRun(runId).toList() }
 
                         val memberSvc = adminSvc.copyWith(principalFor("m1", UserRole.MEMBER))
-                        memberSvc.observeRun(runId).toList() shouldBe emptyList()
+                        memberSvc.observeRun(runId).toList() shouldBe []
                     }
                 } finally {
                     scope.cancel()
@@ -430,7 +430,7 @@ private suspend fun seedBook(
                 title = title,
                 rootRelPath = rootRelPath,
                 contributors =
-                    listOf(
+                    [
                         BookContributorPayload(
                             id = "c1",
                             name = "Brandon Sanderson",
@@ -438,9 +438,9 @@ private suspend fun seedBook(
                             role = "author",
                             creditedAs = null,
                         ),
-                    ),
+                    ],
                 audioFiles =
-                    listOf(
+                    [
                         BookAudioFilePayload(
                             id = audioFileId,
                             index = 0,
@@ -450,7 +450,7 @@ private suspend fun seedBook(
                             duration = 1_000L,
                             size = 1_000L,
                         ),
-                    ),
+                    ],
             ),
         ).shouldSucceed()
 }

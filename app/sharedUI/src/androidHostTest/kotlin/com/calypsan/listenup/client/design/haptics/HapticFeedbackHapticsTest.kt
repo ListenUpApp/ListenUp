@@ -28,7 +28,7 @@ class HapticFeedbackHapticsTest :
             haptics.commit()
 
             recorder.performed shouldBe
-                listOf(
+                [
                     HapticFeedbackType.SegmentTick,
                     HapticFeedbackType.VirtualKey,
                     HapticFeedbackType.ToggleOn,
@@ -38,6 +38,6 @@ class HapticFeedbackHapticsTest :
                     HapticFeedbackType.LongPress,
                     HapticFeedbackType.GestureThresholdActivate,
                     HapticFeedbackType.Confirm,
-                )
+                ]
         }
     })

@@ -21,7 +21,7 @@ class ContributorOrdinalMigrationTest :
                 v30.execSQL("INSERT INTO book_contributors (bookId, contributorId, role) VALUES ('b1', 'bon', 'author')")
                 v30.close()
 
-                val v31 = helper.runMigrationsAndValidate(version = 31, migrations = listOf(MIGRATION_30_31))
+                val v31 = helper.runMigrationsAndValidate(version = 31, migrations = [MIGRATION_30_31])
 
                 v31.withStatement("SELECT contributorId, ordinal FROM book_contributors ORDER BY ordinal, rowid") { s ->
                     s.step() shouldBe true

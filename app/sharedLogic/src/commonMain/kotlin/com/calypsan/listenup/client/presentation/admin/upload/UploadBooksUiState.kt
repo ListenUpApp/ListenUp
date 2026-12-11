@@ -35,7 +35,7 @@ sealed interface UploadBooksUiState {
         val imported: List<UploadedBook>,
         val duplicates: List<UploadedBook>,
         val failed: List<UploadedBook>,
-        val unreadable: List<UploadedBook> = emptyList(),
+        val unreadable: List<UploadedBook> = [],
     ) : UploadBooksUiState
 
     /** The session failed as a whole; [error] is the typed reason. */

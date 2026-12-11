@@ -47,7 +47,7 @@ class BookRepositoryImplTest :
                 seedRoom(db, id = "b2", title = "Bravo")
                 seedRoom(db, id = "b3", title = "Charlie")
 
-                repo.observeBookListItems(listOf("b1", "b2", "b3")).test {
+                repo.observeBookListItems(["b1", "b2", "b3"]).test {
                     val first = awaitItem()
                     first.map { it.title }.shouldContainExactlyInAnyOrder("Alpha", "Bravo", "Charlie")
 
@@ -64,7 +64,7 @@ class BookRepositoryImplTest :
 
         test("observeBookListItems(ids) returns empty list when none of the ids match") {
             withTestRepo { repo, _ ->
-                repo.observeBookListItems(listOf("missing-1", "missing-2")).test {
+                repo.observeBookListItems(["missing-1", "missing-2"]).test {
                     awaitItem().shouldBeEmpty()
                     cancelAndIgnoreRemainingEvents()
                 }
@@ -76,9 +76,9 @@ class BookRepositoryImplTest :
                 seedRoom(db, id = "b1", title = "Alpha")
                 seedRoom(db, id = "b2", title = "Bravo")
 
-                val snapshot = repo.getBookListItems(listOf("b1", "b2"))
+                val snapshot = repo.getBookListItems(["b1", "b2"])
 
-                repo.observeBookListItems(listOf("b1", "b2")).test {
+                repo.observeBookListItems(["b1", "b2"]).test {
                     val reactive = awaitItem()
                     // Same ids and titles — reactive and suspend overloads use the same mapping.
                     reactive.sortedBy { it.id.value }.map { it.id.value } shouldBe
@@ -92,7 +92,7 @@ class BookRepositoryImplTest :
 
         test("observeBookListItems(ids) with empty ids list emits empty list immediately") {
             withTestRepo { repo, _ ->
-                repo.observeBookListItems(emptyList()).test {
+                repo.observeBookListItems([]).test {
                     awaitItem().shouldBeEmpty()
                     cancelAndIgnoreRemainingEvents()
                 }
@@ -114,13 +114,13 @@ private fun withTestRepo(block: suspend (BookRepositoryImpl, ListenUpDatabase) -
             every { imageStorage.exists(any()) } returns false
 
             val genreRepository: GenreRepository = mock()
-            every { genreRepository.observeGenresForBook(any()) } returns MutableStateFlow(emptyList())
+            every { genreRepository.observeGenresForBook(any()) } returns MutableStateFlow([])
 
             val tagRepository: TagRepository = mock()
-            every { tagRepository.observeTagsForBook(any()) } returns MutableStateFlow(emptyList())
+            every { tagRepository.observeTagsForBook(any()) } returns MutableStateFlow([])
 
             val moodRepository: MoodRepository = mock()
-            every { moodRepository.observeMoodsForBook(any()) } returns MutableStateFlow(emptyList())
+            every { moodRepository.observeMoodsForBook(any()) } returns MutableStateFlow([])
 
             val networkMonitor: NetworkMonitor = mock()
             every { networkMonitor.isOnline() } returns false
@@ -190,10 +190,10 @@ private suspend fun seedRoom(
                 rootRelPath = "books/$id",
                 inode = null,
                 scannedAt = 1L,
-                contributors = emptyList(),
-                series = emptyList(),
-                audioFiles = emptyList(),
-                chapters = emptyList(),
+                contributors = [],
+                series = [],
+                audioFiles = [],
+                chapters = [],
                 revision = 1L,
                 updatedAt = 100L,
                 createdAt = 1L,

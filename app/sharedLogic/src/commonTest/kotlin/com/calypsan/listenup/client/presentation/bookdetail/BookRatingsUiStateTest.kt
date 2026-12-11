@@ -29,7 +29,7 @@ private val LISTENERS_ONLY = CombinedScore(average = 4.4, count = 3, shares = ma
 private fun ready(
     listeners: ListenerAverage? = null,
     external: CombinedScore? = null,
-    breakdown: List<ExternalRating> = emptyList(),
+    breakdown: List<ExternalRating> = [],
     canRefresh: Boolean = false,
     isCheckingExternal: Boolean = false,
 ) = BookRatingsUiState.Ready(
@@ -45,12 +45,12 @@ private fun ready(
 class BookRatingsUiStateTest :
     FunSpec({
         test("a score an outside source joined is shown") {
-            ready(listeners = LISTENERS, external = SCORE, breakdown = listOf(AUDIBLE, HARDCOVER)).scoreRow shouldBe
+            ready(listeners = LISTENERS, external = SCORE, breakdown = [AUDIBLE, HARDCOVER]).scoreRow shouldBe
                 ScoreRow.Shown(SCORE)
         }
 
         test("a score held up by the on-open check stays shown, and updates in place") {
-            ready(external = SCORE, breakdown = listOf(AUDIBLE), isCheckingExternal = true).scoreRow shouldBe
+            ready(external = SCORE, breakdown = [AUDIBLE], isCheckingExternal = true).scoreRow shouldBe
                 ScoreRow.Shown(SCORE)
         }
 
@@ -71,24 +71,24 @@ class BookRatingsUiStateTest :
         test("an admin refreshes inline only when there is no score to open the sources from") {
             ready(canRefresh = true).showsInlineRefresh shouldBe true
             ready(listeners = LISTENERS, external = LISTENERS_ONLY, canRefresh = true).showsInlineRefresh shouldBe true
-            ready(external = SCORE, breakdown = listOf(AUDIBLE), canRefresh = true).showsInlineRefresh shouldBe false
+            ready(external = SCORE, breakdown = [AUDIBLE], canRefresh = true).showsInlineRefresh shouldBe false
             ready(canRefresh = true, isCheckingExternal = true).showsInlineRefresh shouldBe false
             ready(canRefresh = false).showsInlineRefresh shouldBe false
         }
 
         test("the score names its sources in the breakdown's order, then your listeners") {
-            val state = ready(listeners = LISTENERS, external = SCORE, breakdown = listOf(AUDIBLE, HARDCOVER))
+            val state = ready(listeners = LISTENERS, external = SCORE, breakdown = [AUDIBLE, HARDCOVER])
 
             state.outsideRatingsInScore.map { it.source } shouldBe
-                listOf(ExternalRatingSource.AUDIBLE, ExternalRatingSource.HARDCOVER)
+                [ExternalRatingSource.AUDIBLE, ExternalRatingSource.HARDCOVER]
             state.listenersInScore shouldBe true
         }
 
         test("a source with a row but no share in the score is not named") {
             val audibleOnly = SCORE.copy(shares = mapOf(ScoreSource.Outside(ExternalRatingSource.AUDIBLE) to 1.0))
-            val state = ready(external = audibleOnly, breakdown = listOf(AUDIBLE, HARDCOVER))
+            val state = ready(external = audibleOnly, breakdown = [AUDIBLE, HARDCOVER])
 
-            state.outsideRatingsInScore shouldBe listOf(AUDIBLE)
+            state.outsideRatingsInScore shouldBe [AUDIBLE]
             state.listenersInScore shouldBe false
         }
     })

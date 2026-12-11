@@ -95,7 +95,7 @@ class ViewModelUsesStateInWhileSubscribedRule :
                 viewModels
                     .filterNot { it.name in legacyExclusions }
                     .flatMap { vm -> uiStatePropertiesNotFromStateIn(vm.text).map { "${vm.name}.$it" } }
-            offenders shouldBe emptyList()
+            offenders shouldBe []
         }
 
         test("every excluded ViewModel exists and still needs its exclusion") {
@@ -103,7 +103,7 @@ class ViewModelUsesStateInWhileSubscribedRule :
                 presentationViewModels().associate { it.name to uiStatePropertiesNotFromStateIn(it.text) }
             val stale = legacyExclusions.filter { failingByName[it].isNullOrEmpty() }
             withClue("these pass the rule or no longer exist — remove them from the exclusion list") {
-                stale shouldBe emptyList()
+                stale shouldBe []
             }
         }
     })

@@ -24,7 +24,7 @@ class ViewModelUsesStateInWhileSubscribedRuleSelfTest :
                 |    private val draft: StateFlow<DraftUiState> = MutableStateFlow(DraftUiState.Empty)
                 |}
                 """.trimMargin()
-            uiStatePropertiesNotFromStateIn(source) shouldBe emptyList()
+            uiStatePropertiesNotFromStateIn(source) shouldBe []
         }
 
         test("a MutableStateFlow state fails even when another flow in the class uses WhileSubscribed") {
@@ -44,6 +44,6 @@ class ViewModelUsesStateInWhileSubscribedRuleSelfTest :
                 |    // val commented: StateFlow<OldUiState> = flow.stateIn(viewModelScope, WhileSubscribedForUi, x)
                 |}
                 """.trimMargin()
-            uiStatePropertiesNotFromStateIn(source) shouldBe listOf("shelves", "viewer", "eager")
+            uiStatePropertiesNotFromStateIn(source) shouldBe ["shelves", "viewer", "eager"]
         }
     })

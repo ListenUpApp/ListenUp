@@ -28,7 +28,7 @@ class TablesOnAPhoneTest :
         val frames = ViewportFrames()
         afterTest { frames.disposeAll() }
 
-        listOf(SMALL_PHONE, PHONE).forEach { width ->
+        [SMALL_PHONE, PHONE].forEach { width ->
             test("at ${width}px the files table scrolls inside its card, and the page does not") {
                 val frame = frames.mount(width) { InShell { FilesPane(readyBook(), sampleDocuments()) } }
                 val wrap = frame.findAll(".tblwrap").first()
@@ -61,8 +61,8 @@ class TablesOnAPhoneTest :
             val frame =
                 frames.mount(PHONE, pointer = Pointer.Touch) {
                     DataTable(
-                        columns = listOf(TableColumn<String>("t", "Title") { Text(it) }),
-                        rows = listOf("One", "Two"),
+                        columns = [TableColumn<String>("t", "Title") { Text(it) }],
+                        rows = ["One", "Two"],
                         selectable = true,
                         isSelected = { it == "Two" },
                     )

@@ -34,8 +34,8 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 private const val BOOK = "b1"
-private val REAL = HardcoverBookCandidate(427_578L, 9_001L, "Project Hail Mary", listOf("Andy Weir"), 2021, 8_107)
-private val SUMMARY = HardcoverBookCandidate(1L, null, "Project Hail Mary (Summary)", listOf("Quick Reads"), 2022, 0)
+private val REAL = HardcoverBookCandidate(427_578L, 9_001L, "Project Hail Mary", ["Andy Weir"], 2021, 8_107)
+private val SUMMARY = HardcoverBookCandidate(1L, null, "Project Hail Mary (Summary)", ["Quick Reads"], 2022, 0)
 
 private fun library(present: Boolean = true): BookRepository =
     mock<BookRepository>().also { repo ->
@@ -43,8 +43,8 @@ private fun library(present: Boolean = true): BookRepository =
             if (present) TestData.bookListItem(id = BOOK, title = "Project Hail Mary", authorName = "Andy Weir") else null
     }
 
-private val REAL_ROW = HardcoverCandidateRow(427_578L, 9_001L, "Project Hail Mary", listOf("Andy Weir"), 2021, 8_107, true, true)
-private val PREVIOUS = HardcoverBookMatch.Linked(7L, 70L, "Project Hail Mary (Summary)", listOf("Quick Reads"), 2022)
+private val REAL_ROW = HardcoverCandidateRow(427_578L, 9_001L, "Project Hail Mary", ["Andy Weir"], 2021, 8_107, true, true)
+private val PREVIOUS = HardcoverBookMatch.Linked(7L, 70L, "Project Hail Mary (Summary)", ["Quick Reads"], 2022)
 
 /** A [Clock] the test moves by hand. */
 private class MutableClock(
@@ -70,7 +70,7 @@ class HardcoverMatchViewModelTest :
 
         test("opening searches for the title alone and ranks the author's book first") {
             runTest {
-                val repo = FakeHardcoverRepository().apply { searchResult = AppResult.Success(listOf(SUMMARY, REAL)) }
+                val repo = FakeHardcoverRepository().apply { searchResult = AppResult.Success([SUMMARY, REAL]) }
                 val vm = matchViewModel(repo)
                 vm.uiState.test {
                     advanceUntilIdle()
@@ -81,15 +81,15 @@ class HardcoverMatchViewModelTest :
                         .shouldBeInstanceOf<HardcoverSearchState.Results>()
                         .rows
                         .map { it.hcBookId } shouldBe
-                        listOf(427_578L, 1L)
+                        [427_578L, 1L]
                 }
-                repo.searches shouldBe listOf("Project Hail Mary")
+                repo.searches shouldBe ["Project Hail Mary"]
             }
         }
 
         test("no Ready state ever shows an empty query, so the search field can be seeded from the first one") {
             runTest {
-                val repo = FakeHardcoverRepository().apply { searchResult = AppResult.Success(listOf(REAL)) }
+                val repo = FakeHardcoverRepository().apply { searchResult = AppResult.Success([REAL]) }
                 val vm = matchViewModel(repo)
                 vm.uiState.test {
                     advanceUntilIdle()
@@ -112,22 +112,22 @@ class HardcoverMatchViewModelTest :
                     advanceUntilIdle()
                     expectMostRecentItem() shouldBe HardcoverMatchUiState.BookMissing
                 }
-                repo.searches shouldBe emptyList()
+                repo.searches shouldBe []
             }
         }
 
         test("an edited query searches only when submitted, and a blank one not at all") {
             runTest {
-                val repo = FakeHardcoverRepository().apply { searchResult = AppResult.Success(emptyList()) }
+                val repo = FakeHardcoverRepository().apply { searchResult = AppResult.Success([]) }
                 val vm = matchViewModel(repo)
                 vm.uiState.test {
                     advanceUntilIdle()
                     vm.onQueryChange("Weir")
                     advanceUntilIdle()
-                    repo.searches shouldBe listOf("Project Hail Mary")
+                    repo.searches shouldBe ["Project Hail Mary"]
                     vm.search()
                     advanceUntilIdle()
-                    repo.searches shouldBe listOf("Project Hail Mary", "Weir")
+                    repo.searches shouldBe ["Project Hail Mary", "Weir"]
                     (expectMostRecentItem() as HardcoverMatchUiState.Ready).search shouldBe HardcoverSearchState.NoResults
                     vm.onQueryChange("   ")
                     vm.search()
@@ -154,7 +154,7 @@ class HardcoverMatchViewModelTest :
             runTest {
                 val repo =
                     FakeHardcoverRepository().apply {
-                        searchResult = AppResult.Success(listOf(REAL))
+                        searchResult = AppResult.Success([REAL])
                         linkGate = CompletableDeferred()
                     }
                 val vm = matchViewModel(repo)
@@ -169,7 +169,7 @@ class HardcoverMatchViewModelTest :
                     }
                     cancelAndIgnoreRemainingEvents()
                 }
-                repo.links shouldBe listOf(Triple(BookId(BOOK), 427_578L, 9_001L))
+                repo.links shouldBe [Triple(BookId(BOOK), 427_578L, 9_001L)]
             }
         }
 
@@ -177,7 +177,7 @@ class HardcoverMatchViewModelTest :
             runTest {
                 val repo =
                     FakeHardcoverRepository().apply {
-                        searchResult = AppResult.Success(listOf(REAL))
+                        searchResult = AppResult.Success([REAL])
                         linkResult = AppResult.Failure(HardcoverError.NotConnected())
                     }
                 val vm = matchViewModel(repo)
@@ -197,7 +197,7 @@ class HardcoverMatchViewModelTest :
                 val repo =
                     FakeHardcoverRepository().apply {
                         bookMatchResult =
-                            AppResult.Success(HardcoverBookMatch.Linked(427_578L, 9_001L, "Project Hail Mary", listOf("Andy Weir"), 2021))
+                            AppResult.Success(HardcoverBookMatch.Linked(427_578L, 9_001L, "Project Hail Mary", ["Andy Weir"], 2021))
                     }
                 val vm = matchViewModel(repo)
                 vm.uiState.test {
@@ -206,7 +206,7 @@ class HardcoverMatchViewModelTest :
                         HardcoverMatchedBook(
                             427_578L,
                             "Project Hail Mary",
-                            listOf("Andy Weir"),
+                            ["Andy Weir"],
                             2021,
                             chosenByYou = false,
                             hcEditionId = 9_001L,
@@ -217,13 +217,13 @@ class HardcoverMatchViewModelTest :
                     }
                     cancelAndIgnoreRemainingEvents()
                 }
-                repo.unlinks shouldBe listOf(BookId(BOOK))
+                repo.unlinks shouldBe [BookId(BOOK)]
             }
         }
 
         test("undoing a first link removes the match again") {
             runTest {
-                val repo = FakeHardcoverRepository().apply { searchResult = AppResult.Success(listOf(REAL)) }
+                val repo = FakeHardcoverRepository().apply { searchResult = AppResult.Success([REAL]) }
                 val vm = matchViewModel(repo)
                 vm.uiState.test {
                     advanceUntilIdle()
@@ -235,7 +235,7 @@ class HardcoverMatchViewModelTest :
                     advanceUntilIdle()
                     cancelAndIgnoreRemainingEvents()
                 }
-                repo.unlinks shouldBe listOf(BookId(BOOK))
+                repo.unlinks shouldBe [BookId(BOOK)]
                 repo.links.size shouldBe 1
             }
         }
@@ -244,7 +244,7 @@ class HardcoverMatchViewModelTest :
             runTest {
                 val repo =
                     FakeHardcoverRepository().apply {
-                        searchResult = AppResult.Success(listOf(REAL))
+                        searchResult = AppResult.Success([REAL])
                         bookMatchResult = AppResult.Success(PREVIOUS)
                     }
                 val vm = matchViewModel(repo)
@@ -255,15 +255,15 @@ class HardcoverMatchViewModelTest :
                         awaitItem() shouldBe
                             HardcoverMatchEvent.Linked(
                                 REAL_ROW,
-                                replaced = HardcoverMatchedBook(7L, "Project Hail Mary (Summary)", listOf("Quick Reads"), 2022, false, 70L),
+                                replaced = HardcoverMatchedBook(7L, "Project Hail Mary (Summary)", ["Quick Reads"], 2022, false, 70L),
                             )
                     }
                     vm.undoLink()
                     advanceUntilIdle()
                     cancelAndIgnoreRemainingEvents()
                 }
-                repo.links shouldBe listOf(Triple(BookId(BOOK), 427_578L, 9_001L), Triple(BookId(BOOK), 7L, 70L))
-                repo.unlinks shouldBe emptyList()
+                repo.links shouldBe [Triple(BookId(BOOK), 427_578L, 9_001L), Triple(BookId(BOOK), 7L, 70L)]
+                repo.unlinks shouldBe []
             }
         }
 
@@ -271,7 +271,7 @@ class HardcoverMatchViewModelTest :
             runTest {
                 val repo =
                     FakeHardcoverRepository().apply {
-                        searchResult = AppResult.Success(listOf(REAL))
+                        searchResult = AppResult.Success([REAL])
                         bookMatchResult = AppResult.Failure(HardcoverError.Unavailable())
                     }
                 val vm = matchViewModel(repo)
@@ -286,8 +286,8 @@ class HardcoverMatchViewModelTest :
                     advanceUntilIdle()
                     cancelAndIgnoreRemainingEvents()
                 }
-                repo.links shouldBe listOf(Triple(BookId(BOOK), 427_578L, 9_001L), Triple(BookId(BOOK), 7L, 70L))
-                repo.unlinks shouldBe emptyList()
+                repo.links shouldBe [Triple(BookId(BOOK), 427_578L, 9_001L), Triple(BookId(BOOK), 7L, 70L)]
+                repo.unlinks shouldBe []
             }
         }
 
@@ -295,7 +295,7 @@ class HardcoverMatchViewModelTest :
             runTest {
                 val repo =
                     FakeHardcoverRepository().apply {
-                        searchResult = AppResult.Success(listOf(REAL))
+                        searchResult = AppResult.Success([REAL])
                         bookMatchResult = AppResult.Failure(HardcoverError.Unavailable())
                     }
                 val vm = matchViewModel(repo)
@@ -307,8 +307,8 @@ class HardcoverMatchViewModelTest :
                     }
                     cancelAndIgnoreRemainingEvents()
                 }
-                repo.links shouldBe emptyList()
-                repo.unlinks shouldBe emptyList()
+                repo.links shouldBe []
+                repo.unlinks shouldBe []
             }
         }
 
@@ -317,7 +317,7 @@ class HardcoverMatchViewModelTest :
                 val asinMatch = PREVIOUS.copy(method = HardcoverMatchMethod.ASIN)
                 val repo =
                     FakeHardcoverRepository().apply {
-                        searchResult = AppResult.Success(listOf(REAL))
+                        searchResult = AppResult.Success([REAL])
                         bookMatchResult = AppResult.Success(asinMatch)
                     }
                 val vm = matchViewModel(repo)
@@ -332,14 +332,14 @@ class HardcoverMatchViewModelTest :
                     current.chosenByYou shouldBe false
                     cancelAndIgnoreRemainingEvents()
                 }
-                repo.restores shouldBe listOf(RestoredMatch(BookId(BOOK), 7L, 70L, HardcoverMatchMethod.ASIN))
-                repo.links shouldBe listOf(Triple(BookId(BOOK), 427_578L, 9_001L))
+                repo.restores shouldBe [RestoredMatch(BookId(BOOK), 7L, 70L, HardcoverMatchMethod.ASIN)]
+                repo.links shouldBe [Triple(BookId(BOOK), 427_578L, 9_001L)]
             }
         }
 
         test("undo works once, never after its window, and never after another action") {
             runTest {
-                val repo = FakeHardcoverRepository().apply { searchResult = AppResult.Success(listOf(REAL)) }
+                val repo = FakeHardcoverRepository().apply { searchResult = AppResult.Success([REAL]) }
                 val clock = MutableClock()
                 val vm = matchViewModel(repo, clock = clock)
                 vm.uiState.test {
@@ -374,7 +374,7 @@ class HardcoverMatchViewModelTest :
 
         test("an undo the server refuses goes to the error bus, since the screen may be gone") {
             runTest {
-                val repo = FakeHardcoverRepository().apply { searchResult = AppResult.Success(listOf(REAL)) }
+                val repo = FakeHardcoverRepository().apply { searchResult = AppResult.Success([REAL]) }
                 val errorBus = ErrorBus()
                 val vm = matchViewModel(repo, errorBus = errorBus)
                 errorBus.errors.test {
@@ -393,14 +393,14 @@ class HardcoverMatchViewModelTest :
         }
 
         test("results split into the book's author first and the rest") {
-            val results = HardcoverSearchState.Results(listOf(REAL_ROW, REAL_ROW.copy(hcBookId = 1L, sharesAuthor = false)))
-            results.byAuthor.map { it.hcBookId } shouldBe listOf(427_578L)
-            results.others.map { it.hcBookId } shouldBe listOf(1L)
+            val results = HardcoverSearchState.Results([REAL_ROW, REAL_ROW.copy(hcBookId = 1L, sharesAuthor = false)])
+            results.byAuthor.map { it.hcBookId } shouldBe [427_578L]
+            results.others.map { it.hcBookId } shouldBe [1L]
         }
 
         test("nothing found suggests the title and the author; weak results suggest both together") {
             runTest {
-                val repo = FakeHardcoverRepository().apply { searchResult = AppResult.Success(emptyList()) }
+                val repo = FakeHardcoverRepository().apply { searchResult = AppResult.Success([]) }
                 val vm = matchViewModel(repo)
                 vm.uiState.test {
                     advanceUntilIdle()
@@ -408,21 +408,21 @@ class HardcoverMatchViewModelTest :
                     vm.search()
                     advanceUntilIdle()
                     (expectMostRecentItem() as HardcoverMatchUiState.Ready).suggestions shouldBe
-                        listOf("Project Hail Mary", "Andy Weir")
-                    repo.searchResult = AppResult.Success(listOf(SUMMARY))
+                        ["Project Hail Mary", "Andy Weir"]
+                    repo.searchResult = AppResult.Success([SUMMARY])
                     vm.searchFor("Hail Mary")
                     advanceUntilIdle()
                     val weak = expectMostRecentItem() as HardcoverMatchUiState.Ready
                     weak.query shouldBe "Hail Mary"
-                    weak.suggestions shouldBe listOf("Project Hail Mary Andy Weir")
-                    repo.searchResult = AppResult.Success(listOf(REAL))
+                    weak.suggestions shouldBe ["Project Hail Mary Andy Weir"]
+                    repo.searchResult = AppResult.Success([REAL])
                     vm.searchFor("Project Hail Mary Andy Weir")
                     advanceUntilIdle()
-                    (expectMostRecentItem() as HardcoverMatchUiState.Ready).suggestions shouldBe emptyList()
+                    (expectMostRecentItem() as HardcoverMatchUiState.Ready).suggestions shouldBe []
                     cancelAndIgnoreRemainingEvents()
                 }
                 repo.searches shouldBe
-                    listOf("Project Hail Mary", "Project Hail Mary (Unabridged)", "Hail Mary", "Project Hail Mary Andy Weir")
+                    ["Project Hail Mary", "Project Hail Mary (Unabridged)", "Hail Mary", "Project Hail Mary Andy Weir"]
             }
         }
     })

@@ -49,7 +49,7 @@ class RpcCallsRouteThroughCallResultRule :
                     .filter { file -> file.imports.any { it.alias?.name == "WireAppResult" } }
                     .map { it.path }
 
-            offenders shouldBe emptyList()
+            offenders shouldBe []
         }
     })
 
@@ -62,4 +62,4 @@ class RpcCallsRouteThroughCallResultRule :
  * should never be necessary.
  */
 private val RESIDUAL_HANDROLLED_RPC_ALLOWLIST: Set<String> =
-    emptySet()
+    []

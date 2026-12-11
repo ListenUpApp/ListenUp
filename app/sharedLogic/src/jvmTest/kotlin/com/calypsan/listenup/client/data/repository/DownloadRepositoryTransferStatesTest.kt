@@ -110,7 +110,7 @@ class DownloadRepositoryTransferStatesTest :
                     dao.insert(row("yours", DownloadState.PAUSED, DownloadPauseReason.PAUSED_BY_YOU))
                     dao.insert(row("systems", DownloadState.PAUSED, DownloadPauseReason.INTERRUPTED))
 
-                    dao.getIncomplete().map { it.audioFileId } shouldBe listOf("systems")
+                    dao.getIncomplete().map { it.audioFileId } shouldBe ["systems"]
                 }
             }
         }

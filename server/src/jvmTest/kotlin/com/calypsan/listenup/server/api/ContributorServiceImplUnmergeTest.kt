@@ -79,7 +79,7 @@ class ContributorServiceImplUnmergeTest :
                     val targetId = contributorRepo.resolveOrCreate("Stephen King", sortName = null)
                     val targetPayload = contributorRepo.findById(targetId.value)!!
                     contributorRepo
-                        .upsert(targetPayload.copy(aliases = listOf("Richard Bachman")))
+                        .upsert(targetPayload.copy(aliases = ["Richard Bachman"]))
                         .shouldBeInstanceOf<AppResult.Success<Unit>>()
 
                     val result = service.unmergeContributor(targetId, "Some Other Alias")
@@ -104,7 +104,7 @@ class ContributorServiceImplUnmergeTest :
                     val targetId = contributorRepo.resolveOrCreate("Stephen King", sortName = null)
                     val targetPayload = contributorRepo.findById(targetId.value)!!
                     contributorRepo
-                        .upsert(targetPayload.copy(aliases = listOf("Richard Bachman")))
+                        .upsert(targetPayload.copy(aliases = ["Richard Bachman"]))
                         .shouldBeInstanceOf<AppResult.Success<Unit>>()
 
                     // Two books credited as the alias — these should be relinked to the new contributor.
@@ -156,8 +156,8 @@ class ContributorServiceImplUnmergeTest :
                     newContributor.website.shouldBeNull()
 
                     // Matching books relinked to newId; credited_as cleared on the new junction rows.
-                    readBookIdsForContributorUnmerge(db, targetId.value) shouldContainExactlyInAnyOrder listOf("b3")
-                    readBookIdsForContributorUnmerge(db, newId.value) shouldContainExactlyInAnyOrder listOf("b1", "b2")
+                    readBookIdsForContributorUnmerge(db, targetId.value) shouldContainExactlyInAnyOrder ["b3"]
+                    readBookIdsForContributorUnmerge(db, newId.value) shouldContainExactlyInAnyOrder ["b1", "b2"]
                     creditedAsForUnmerge(db, "b1", newId.value).shouldBeNull()
                     creditedAsForUnmerge(db, "b2", newId.value).shouldBeNull()
 
@@ -185,7 +185,7 @@ class ContributorServiceImplUnmergeTest :
                     val targetId = contributorRepo.resolveOrCreate("Stephen King", sortName = null)
                     val targetPayload = contributorRepo.findById(targetId.value)!!
                     contributorRepo
-                        .upsert(targetPayload.copy(aliases = listOf("Pseudo Bachman", "Other Alias")))
+                        .upsert(targetPayload.copy(aliases = ["Pseudo Bachman", "Other Alias"]))
                         .shouldBeInstanceOf<AppResult.Success<Unit>>()
                     // No book_contributors rows credited as "Pseudo Bachman"
 
@@ -224,7 +224,7 @@ class ContributorServiceImplUnmergeTest :
                     val penName = contributorRepo.resolveOrCreate("Richard Bachman", sortName = "Richard Bachman")
                     contributorRepo
                         .upsert(
-                            contributorRepo.findById(target.value)!!.copy(aliases = listOf("Richard Bachman")),
+                            contributorRepo.findById(target.value)!!.copy(aliases = ["Richard Bachman"]),
                         ).shouldBeInstanceOf<AppResult.Success<Unit>>()
                     service.mergeContributors(penName, target).shouldBeInstanceOf<AppResult.Success<Unit>>()
                     sql.contributorsQueries
@@ -332,7 +332,7 @@ private fun bookFixtureForUnmerge(
         inode = null,
         scannedAt = 1_730_000_000_000L,
         contributors =
-            listOf(
+            [
                 BookContributorPayload(
                     id = contributorId.value,
                     name = contributorName,
@@ -340,10 +340,10 @@ private fun bookFixtureForUnmerge(
                     role = "author",
                     creditedAs = creditedAs,
                 ),
-            ),
-        series = emptyList(),
+            ],
+        series = [],
         audioFiles =
-            listOf(
+            [
                 BookAudioFilePayload(
                     id = "af-$id",
                     index = 0,
@@ -353,11 +353,11 @@ private fun bookFixtureForUnmerge(
                     duration = 3_600_000L,
                     size = 500_000_000L,
                 ),
-            ),
+            ],
         chapters =
-            listOf(
+            [
                 BookChapterPayload(id = "ch-$id", title = "Prologue", duration = 1_000_000L, startTime = 0L),
-            ),
+            ],
         revision = 0L,
         updatedAt = 0L,
         createdAt = 0L,

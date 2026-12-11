@@ -42,7 +42,7 @@ class HeroSocialLineTest {
             WithAvatarDependencies {
                 HeroSocialLine(
                     summary =
-                        ReadersSummary(listening = refs("Maya"), finished = emptyList(), avatars = refs("Maya"), othersCount = 0),
+                        ReadersSummary(listening = refs("Maya"), finished = [], avatars = refs("Maya"), othersCount = 0),
                     ringColor = Color.White,
                     onOpenReaders = { opened = true },
                 )
@@ -58,7 +58,7 @@ class HeroSocialLineTest {
     fun `nobody but you hides the line`() {
         composeRule.setContent {
             WithAvatarDependencies {
-                HeroSocialLine(ReadersSummary(emptyList(), emptyList(), emptyList(), 0), Color.White, onOpenReaders = {})
+                HeroSocialLine(ReadersSummary([], [], [], 0), Color.White, onOpenReaders = {})
             }
         }
         composeRule.onAllNodes(hasClickAction()).assertCountEquals(0)

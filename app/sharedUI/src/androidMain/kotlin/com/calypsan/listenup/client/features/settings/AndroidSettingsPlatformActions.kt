@@ -17,7 +17,7 @@ class AndroidSettingsPlatformActions(
         val logsDir = File(context.filesDir, FileLogSink.DIRECTORY_NAME)
         // Oldest first so a receiver concatenating attachments reads chronologically.
         val logFiles =
-            listOf(FileLogSink.ROTATED_FILE_NAME, FileLogSink.FILE_NAME)
+            [FileLogSink.ROTATED_FILE_NAME, FileLogSink.FILE_NAME]
                 .map { File(logsDir, it) }
                 .filter { it.exists() && it.length() > 0 }
         if (logFiles.isEmpty()) return

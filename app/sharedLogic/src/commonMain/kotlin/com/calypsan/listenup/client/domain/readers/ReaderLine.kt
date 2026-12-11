@@ -58,7 +58,7 @@ sealed interface ReaderLineKind {
 fun flattenToLines(
     readers: List<Reader>,
     youAreLive: Boolean = false,
-    liveUserIds: Set<String> = emptySet(),
+    liveUserIds: Set<String> = [],
 ): List<ReaderLine> {
     val reading =
         readers

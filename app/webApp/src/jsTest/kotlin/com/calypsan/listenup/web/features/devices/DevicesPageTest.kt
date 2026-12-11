@@ -36,7 +36,7 @@ private fun device(
 
 private fun ready(
     vararg devices: DeviceRow,
-    signingOut: Set<String> = emptySet(),
+    signingOut: Set<String> = [],
     signingOutOthers: Boolean = false,
 ) = DevicesUiState.Ready(devices = devices.toList(), signingOut = signingOut, signingOutOthers = signingOutOthers)
 

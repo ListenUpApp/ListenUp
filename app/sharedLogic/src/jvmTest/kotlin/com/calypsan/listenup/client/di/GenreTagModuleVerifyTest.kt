@@ -29,14 +29,14 @@ class GenreTagModuleVerifyTest :
         test("genreTagModule wires up against its declared external dependencies") {
             genreTagModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         GenreDao::class,
                         TagDao::class,
                         BookTagDao::class,
                         MoodDao::class,
                         ApiClientFactory::class,
                         ServerConfig::class,
-                    ) + RPC_CHANNEL_INLINE_ARGUMENTS,
+                    ] + RPC_CHANNEL_INLINE_ARGUMENTS,
             )
         }
     })

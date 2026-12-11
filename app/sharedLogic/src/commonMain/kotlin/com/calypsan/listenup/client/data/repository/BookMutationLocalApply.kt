@@ -268,7 +268,7 @@ internal class BookMutationLocalApply(
                 ),
             )
         }
-        systemMembership.reconcileLocally(listOf(bookId.value), now)
+        systemMembership.reconcileLocally([bookId.value], now)
     }
 
     /**

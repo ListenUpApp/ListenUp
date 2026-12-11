@@ -68,12 +68,12 @@ class AndroidLocalNetworkAccessTest :
                     isGranted = { false },
                     resolveHost = { host ->
                         lookups += host
-                        listOf("192.168.86.250")
+                        ["192.168.86.250"]
                     },
                 )
 
             access.isDeniedFor("nas.lan", 8080) shouldBe true
-            lookups shouldBe listOf("nas.lan")
+            lookups shouldBe ["nas.lan"]
         }
 
         test("a plain hostname that resolves only to public addresses is not denied") {
@@ -81,7 +81,7 @@ class AndroidLocalNetworkAccessTest :
                 localNetworkAccess(
                     sdkInt = android17,
                     isGranted = { false },
-                    resolveHost = { listOf("203.0.113.7") },
+                    resolveHost = { ["203.0.113.7"] },
                 )
 
             access.isDeniedFor("listenup.example.com", 443) shouldBe false
@@ -92,7 +92,7 @@ class AndroidLocalNetworkAccessTest :
                 localNetworkAccess(
                     sdkInt = android17,
                     isGranted = { false },
-                    resolveHost = { emptyList() },
+                    resolveHost = { [] },
                 )
 
             access.isDeniedFor("nowhere.invalid", 443) shouldBe false
@@ -106,7 +106,7 @@ class AndroidLocalNetworkAccessTest :
                     isGranted = { true },
                     resolveHost = { host ->
                         lookups += host
-                        listOf("192.168.1.5")
+                        ["192.168.1.5"]
                     },
                 )
 

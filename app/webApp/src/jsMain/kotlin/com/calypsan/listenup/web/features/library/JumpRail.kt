@@ -23,7 +23,7 @@ internal data class RailLetter(
  */
 internal fun railLetters(sections: List<LetterSection>): List<RailLetter> {
     val present = sections.map { it.letter }.distinct()
-    if (present.size < 2) return emptyList()
+    if (present.size < 2) return []
     val alphabet = ('A'..'Z').map { it.toString() }
     val alphabetic = present.filter { it in alphabet }
     val descending = alphabetic.size > 1 && alphabetic.first() > alphabetic.last()

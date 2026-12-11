@@ -141,7 +141,7 @@ class InviteRepositoryImplTest :
 
                 // Save-first, then authenticate — mirrors LoginUseCase so the post-auth startup
                 // check never races an empty user store and reads a null current user.
-                events shouldContainInOrder listOf("saveUser", "saveAuthTokens")
+                events shouldContainInOrder ["saveUser", "saveAuthTokens"]
                 verifySuspend { userRepo.saveUser(fakeSession().user.toDomain()) }
             }
         }

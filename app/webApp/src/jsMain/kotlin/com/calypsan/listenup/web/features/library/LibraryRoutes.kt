@@ -90,10 +90,10 @@ internal fun LibraryRouteContent(
 ) {
     // Once applied, each landing leaves the URL, so Back to here does not force it again over the reader's own choice.
     LibrarySortLanding(query[SORT_QUERY_KEY], librarySession.onEvent) {
-        router.replace(Route(listOf(LIBRARY_KEY), query - SORT_QUERY_KEY))
+        router.replace(Route([LIBRARY_KEY], query - SORT_QUERY_KEY))
     }
     LibraryStatusLanding(query[STATUS_QUERY_KEY], librarySession.onEvent) {
-        router.replace(Route(listOf(LIBRARY_KEY), query - STATUS_QUERY_KEY))
+        router.replace(Route([LIBRARY_KEY], query - STATUS_QUERY_KEY))
     }
     val onToast = feeds.onToast
     // Navigate away mid-share and the share is cancelled rather than toasting over a page the reader has left.
@@ -393,7 +393,7 @@ private fun bulkActions(
     isAdmin: Boolean,
     onPick: (SelectionDestination) -> Unit,
 ): List<BulkAction> {
-    if (!hasSelection) return emptyList()
+    if (!hasSelection) return []
     return buildList {
         // Editing a book's metadata is an admin's job, as on Android, whose toolbar offers Edit only
         // when the (admin) host passes it.
@@ -456,7 +456,7 @@ internal fun routeFor(facet: LibraryFacet): Route =
 
         LibraryFacet.Narrators -> {
             Route(
-                listOf(LIBRARY_KEY, CONTRIBUTORS_KEY),
+                [LIBRARY_KEY, CONTRIBUTORS_KEY],
                 mapOf(ROLE_QUERY_KEY to NARRATOR_ROLE_VALUE),
             )
         }

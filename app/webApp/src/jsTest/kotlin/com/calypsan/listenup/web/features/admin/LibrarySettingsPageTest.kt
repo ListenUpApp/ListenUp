@@ -15,7 +15,7 @@ import io.kotest.matchers.string.shouldContain
 import org.w3c.dom.HTMLButtonElement
 import org.w3c.dom.HTMLElement
 
-internal fun library(folders: List<LibraryFolderRef> = listOf(LibraryFolderRef("f1", "/srv/Audiobooks"))) =
+internal fun library(folders: List<LibraryFolderRef> = [LibraryFolderRef("f1", "/srv/Audiobooks")]) =
     Library(
         id = "lib-1",
         name = "Library",
@@ -28,7 +28,7 @@ internal fun library(folders: List<LibraryFolderRef> = listOf(LibraryFolderRef("
     )
 
 internal fun readyLibrary(
-    folders: List<LibraryFolderRef> = listOf(LibraryFolderRef("f1", "/srv/Audiobooks")),
+    folders: List<LibraryFolderRef> = [LibraryFolderRef("f1", "/srv/Audiobooks")],
     isSaving: Boolean = false,
     isScanning: Boolean = false,
     error: com.calypsan.listenup.api.error.AppError? = null,
@@ -36,7 +36,7 @@ internal fun readyLibrary(
     isBrowserLoading: Boolean = false,
     browserPath: String = "/srv",
     browserParent: String? = "/",
-    browserEntries: List<DirectoryEntryResponse> = listOf(DirectoryEntryResponse("media", "/srv/media")),
+    browserEntries: List<DirectoryEntryResponse> = [DirectoryEntryResponse("media", "/srv/media")],
     browserIsRoot: Boolean = false,
 ) = LibrarySettingsUiState.Ready(
     library = library(folders),
@@ -105,14 +105,14 @@ class LibrarySettingsPageTest :
             }
 
         test("each watched folder shows its path on the server") {
-            val host = page(readyLibrary(folders = listOf(LibraryFolderRef("f1", "/srv/Audiobooks"))))
+            val host = page(readyLibrary(folders = [LibraryFolderRef("f1", "/srv/Audiobooks")]))
 
             (host.querySelector(".lset-path") as HTMLElement).textContent shouldBe "/srv/Audiobooks"
         }
 
         // Admin-only page, so this should not happen — but "null" in a path row would be worse.
         test("a redacted path says so rather than rendering nothing") {
-            val host = page(readyLibrary(folders = listOf(LibraryFolderRef("f1", null))))
+            val host = page(readyLibrary(folders = [LibraryFolderRef("f1", null)]))
 
             (host.querySelector(".lset-path") as HTMLElement).textContent shouldBe "Path hidden"
         }
@@ -121,7 +121,7 @@ class LibrarySettingsPageTest :
             val removed = mutableListOf<String>()
             val host =
                 page(
-                    readyLibrary(folders = listOf(LibraryFolderRef("f9", "/srv/Audiobooks"))),
+                    readyLibrary(folders = [LibraryFolderRef("f9", "/srv/Audiobooks")]),
                     onRemoveFolder = { removed += it },
                 )
 
@@ -129,7 +129,7 @@ class LibrarySettingsPageTest :
             awaitFrame()
             confirmButton(host).click()
 
-            removed shouldBe listOf("f9")
+            removed shouldBe ["f9"]
         }
 
         // One click should not be able to empty a library. iOS asks; so does this.
@@ -141,7 +141,7 @@ class LibrarySettingsPageTest :
             awaitFrame()
 
             host.querySelector("dialog.dlg").shouldNotBeNull()
-            removed shouldBe emptyList()
+            removed shouldBe []
         }
 
         test("cancelling the confirmation leaves the folder watched") {
@@ -153,14 +153,14 @@ class LibrarySettingsPageTest :
             cancelButton(host).click()
             awaitFrame()
 
-            removed shouldBe emptyList()
+            removed shouldBe []
             host.querySelector("dialog.dlg") shouldBe null
         }
 
         // "Remove" beside a folder full of audiobooks reads like a delete to anyone not told
         // otherwise. The files are never touched, and the confirmation is where that is said.
         test("the confirmation names the folder and says the files on disk are safe") {
-            val host = page(readyLibrary(folders = listOf(LibraryFolderRef("f9", "/srv/Audiobooks"))))
+            val host = page(readyLibrary(folders = [LibraryFolderRef("f9", "/srv/Audiobooks")]))
 
             (host.querySelector(".lset-x") as HTMLElement).click()
             awaitFrame()
@@ -172,13 +172,13 @@ class LibrarySettingsPageTest :
 
         // Reachable: every folder can be removed.
         test("a library watching nothing explains why the app looks empty") {
-            val host = page(readyLibrary(folders = emptyList()))
+            val host = page(readyLibrary(folders = []))
 
             host.textContent.orEmpty() shouldContain "watches no folders"
         }
 
         test("a scan cannot be started with nothing to walk") {
-            val host = page(readyLibrary(folders = emptyList()))
+            val host = page(readyLibrary(folders = []))
 
             scanButton(host).disabled shouldBe true
         }
@@ -205,7 +205,7 @@ class LibrarySettingsPageTest :
 
             (host.querySelector(".lset-actions .btn-primary") as HTMLElement).click()
 
-            shown shouldBe listOf(true)
+            shown shouldBe [true]
         }
 
         test("Cancel closes the browser again") {
@@ -214,7 +214,7 @@ class LibrarySettingsPageTest :
 
             (host.querySelector(".lset-actions .btn-secondary") as HTMLElement).click()
 
-            shown shouldBe listOf(false)
+            shown shouldBe [false]
         }
 
         test("the browser replaces the folder list rather than sitting over it") {
@@ -230,14 +230,14 @@ class LibrarySettingsPageTest :
                 page(
                     readyLibrary(
                         showFolderBrowser = true,
-                        browserEntries = listOf(DirectoryEntryResponse("media", "/srv/media")),
+                        browserEntries = [DirectoryEntryResponse("media", "/srv/media")],
                     ),
                     onAddPath = { added += it },
                 )
 
             (host.querySelector(".lset-brow-add") as HTMLElement).click()
 
-            added shouldBe listOf("/srv/media")
+            added shouldBe ["/srv/media"]
         }
 
         // Browsing into a folder and watching it are different intentions, as in the setup wizard.
@@ -253,8 +253,8 @@ class LibrarySettingsPageTest :
 
             (host.querySelector(".lset-brow-open") as HTMLElement).click()
 
-            opened shouldBe listOf("/srv/media")
-            added shouldBe emptyList()
+            opened shouldBe ["/srv/media"]
+            added shouldBe []
         }
 
         test("the browser's root offers no way up") {
@@ -281,7 +281,7 @@ class LibrarySettingsPageTest :
 
         test("a folder still loading draws a skeleton rather than an empty folder") {
             val host =
-                page(readyLibrary(showFolderBrowser = true, isBrowserLoading = true, browserEntries = emptyList()))
+                page(readyLibrary(showFolderBrowser = true, isBrowserLoading = true, browserEntries = []))
 
             host.querySelector(".lset-browse-skel").shouldNotBeNull()
             host.textContent.orEmpty().contains("Nothing in this folder") shouldBe false

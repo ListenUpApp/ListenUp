@@ -113,9 +113,9 @@ class HardcoverHistorySenderTest :
 
                 sender.send(USER) shouldBe AppResult.Success(Unit)
 
-                outbox.pendingFor(USER).map { (it.payload as HardcoverPushPayload.History).readId } shouldBe listOf("r1", "r2", "r3")
+                outbox.pendingFor(USER).map { (it.payload as HardcoverPushPayload.History).readId } shouldBe ["r1", "r2", "r3"]
                 history() shouldBe HardcoverHistory.Sending(sentBooks = 0, totalBooks = 2)
-                nudges shouldBe listOf(USER)
+                nudges shouldBe [USER]
             }
         }
 
@@ -176,14 +176,14 @@ class HardcoverHistorySenderTest :
                 deliver("book-1")
 
                 connections.delete(USER)
-                outbox.pendingFor(USER) shouldBe emptyList()
+                outbox.pendingFor(USER) shouldBe []
                 state() shouldBe "SENDING"
 
                 connect().history shouldBe HardcoverHistory.Available(bookCount = 1)
                 state() shouldBe "DECLINED"
 
                 sender.send(USER)
-                outbox.pendingFor(USER).map { (it.payload as HardcoverPushPayload.History).readId } shouldBe listOf("r3")
+                outbox.pendingFor(USER).map { (it.payload as HardcoverPushPayload.History).readId } shouldBe ["r3"]
             }
         }
 
@@ -217,7 +217,7 @@ class HardcoverHistorySenderTest :
                     .shouldBeInstanceOf<AppResult.Failure>()
                     .error
                     .shouldBeInstanceOf<HardcoverError.ConnectionBroken>()
-                outbox.pendingFor(USER) shouldBe emptyList()
+                outbox.pendingFor(USER) shouldBe []
             }
         }
     })

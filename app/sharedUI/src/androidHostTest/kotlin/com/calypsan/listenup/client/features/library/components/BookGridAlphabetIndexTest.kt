@@ -19,27 +19,27 @@ import io.kotest.matchers.shouldBe
  */
 class BookGridAlphabetIndexTest :
     FunSpec({
-        val books = listOf(book("Alpha"), book("Amber"), book("Mist"), book("Zed"))
-        val letters = listOf(LetterSection("A", 0, 2), LetterSection("M", 2, 1), LetterSection("Z", 3, 1))
+        val books = [book("Alpha"), book("Amber"), book("Mist"), book("Zed")]
+        val letters = [LetterSection("A", 0, 2), LetterSection("M", 2, 1), LetterSection("Z", 3, 1)]
 
         test("a header goes before each section") {
             bookGridItems(books, letters).map {
                 (it as? BookGridItem.Header)?.letter ?: (it as BookGridItem.BookItem).book.title
-            } shouldBe listOf('A', "Alpha", "Amber", 'M', "Mist", 'Z', "Zed")
+            } shouldBe ['A', "Alpha", "Amber", 'M', "Mist", 'Z', "Zed"]
         }
 
         test("any list gets a header before each section, keyed apart from its rows") {
-            val rows = letteredRows(listOf("Andy", "Ann", "Zoe"), listOf(LetterSection("A", 0, 2), LetterSection("Z", 2, 1))) { it }
+            val rows = letteredRows(["Andy", "Ann", "Zoe"], [LetterSection("A", 0, 2), LetterSection("Z", 2, 1)]) { it }
             rows.map { (it as? LetteredRow.Header)?.letter ?: (it as LetteredRow.Entry).value } shouldBe
-                listOf('A', "Andy", "Ann", 'Z', "Zoe")
+                ['A', "Andy", "Ann", 'Z', "Zoe"]
             rows.map { it.key }.distinct().size shouldBe rows.size
-            letteredRows(listOf("Andy"), emptyList()) { it }.map { it.key } shouldBe listOf("Andy")
+            letteredRows(["Andy"], []) { it }.map { it.key } shouldBe ["Andy"]
         }
 
         test("a recurring letter gets a header per run, each keyed apart") {
-            val recurring = listOf(LetterSection("#", 0, 1), LetterSection("B", 1, 1), LetterSection("#", 2, 1))
+            val recurring = [LetterSection("#", 0, 1), LetterSection("B", 1, 1), LetterSection("#", 2, 1)]
             val headers = bookGridItems(books.take(3), recurring).filterIsInstance<BookGridItem.Header>()
-            headers.map { it.letter } shouldBe listOf('#', 'B', '#')
+            headers.map { it.letter } shouldBe ['#', 'B', '#']
             headers.map { it.key }.distinct().size shouldBe 3
         }
 
@@ -56,21 +56,21 @@ class BookGridAlphabetIndexTest :
         }
 
         test("a recurring letter jumps to its first run, and the rail keeps list order") {
-            val recurring = listOf(LetterSection("#", 0, 1), LetterSection("B", 1, 1), LetterSection("#", 2, 1))
+            val recurring = [LetterSection("#", 0, 1), LetterSection("B", 1, 1), LetterSection("#", 2, 1)]
             val index = libraryAlphabetIndex(recurring, withHeaders = false, leadingItems = 0).shouldNotBeNull()
-            index.letters shouldBe listOf('#', 'B')
+            index.letters shouldBe ['#', 'B']
             index.letterToIndex shouldBe mapOf('#' to 0, 'B' to 1)
         }
 
         test("a descending sort runs the rail Z to A") {
-            val descending = listOf(LetterSection("Z", 0, 1), LetterSection("M", 1, 1), LetterSection("A", 2, 2))
+            val descending = [LetterSection("Z", 0, 1), LetterSection("M", 1, 1), LetterSection("A", 2, 2)]
             libraryAlphabetIndex(descending, withHeaders = true, leadingItems = 0).shouldNotBeNull().letters shouldBe
-                listOf('Z', 'M', 'A')
+                ['Z', 'M', 'A']
         }
 
         test("no letters: no headers and no index") {
-            bookGridItems(books, emptyList()).all { it is BookGridItem.BookItem } shouldBe true
-            libraryAlphabetIndex(emptyList(), withHeaders = true, leadingItems = 0).shouldBeNull()
+            bookGridItems(books, []).all { it is BookGridItem.BookItem } shouldBe true
+            libraryAlphabetIndex([], withHeaders = true, leadingItems = 0).shouldBeNull()
         }
     })
 
@@ -80,8 +80,8 @@ private fun book(title: String) =
         libraryId = LibraryId("lib"),
         folderId = FolderId("folder"),
         title = title,
-        authors = emptyList(),
-        narrators = emptyList(),
+        authors = [],
+        narrators = [],
         duration = 3_600_000L,
         coverPath = null,
         addedAt = Timestamp(0L),

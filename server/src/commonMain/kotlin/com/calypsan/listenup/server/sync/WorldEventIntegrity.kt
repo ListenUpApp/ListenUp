@@ -88,7 +88,7 @@ internal class WorldEventIntegrity(
                     event.text,
                 ) + setOfNotNull(event.subjectEntityId, event.objectEntityId)
             ).toList()
-        if (candidates.isEmpty()) return emptyList()
+        if (candidates.isEmpty()) return []
         return candidates
             .chunked(SQLITE_IN_CHUNK)
             .flatMap { chunk ->
@@ -110,7 +110,7 @@ internal class WorldEventIntegrity(
                     }
 
                     else -> {
-                        emptyList()
+                        []
                     }
                 }
             }.sorted()

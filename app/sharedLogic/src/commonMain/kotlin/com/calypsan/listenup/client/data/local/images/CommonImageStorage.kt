@@ -452,7 +452,7 @@ internal class CommonImageStorage(
      */
     private fun prepareServerRecoverableDirectories() {
         val mark = markServerRecoverable ?: return
-        listOf(coversDir, seriesCoversDir, contributorsDir, avatarsDir).forEach { directory ->
+        [coversDir, seriesCoversDir, contributorsDir, avatarsDir].forEach { directory ->
             if (!SystemFileSystem.exists(directory)) SystemFileSystem.createDirectories(directory)
             mark(directory)
         }

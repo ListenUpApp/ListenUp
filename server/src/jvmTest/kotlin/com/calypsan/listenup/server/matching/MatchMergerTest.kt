@@ -16,7 +16,7 @@ private fun phm(
     asin: String? = null,
     isbn: String? = null,
     durationMs: Long? = 970 * MINUTE_MS,
-    narrators: List<String> = listOf("Ray Porter"),
+    narrators: List<String> = ["Ray Porter"],
     title: String = "Project Hail Mary",
     format: EditionFormat? = EditionFormat.UNABRIDGED,
     viaLink: Boolean = false,
@@ -24,7 +24,7 @@ private fun phm(
 ) = FoundBook(
     key = key,
     title = title,
-    authors = listOf("Andy Weir"),
+    authors = ["Andy Weir"],
     narrators = narrators,
     durationMs = durationMs,
     asin = asin,
@@ -41,8 +41,8 @@ class MatchMergerTest :
     FunSpec({
         test("the same edition whose narrator differs only by an accent is one candidate") {
             merged(
-                SourcedHit(AUDIBLE, phm("B1", narrators = listOf("Stanisław Lem"))),
-                SourcedHit(HARDCOVER, phm("427578", narrators = listOf("Stanislaw Lem"))),
+                SourcedHit(AUDIBLE, phm("B1", narrators = ["Stanisław Lem"])),
+                SourcedHit(HARDCOVER, phm("427578", narrators = ["Stanislaw Lem"])),
             ) shouldHaveSize 1
         }
 
@@ -70,7 +70,7 @@ class MatchMergerTest :
         test("never merged: different narrators, even at the same length") {
             merged(
                 SourcedHit(AUDIBLE, phm("B1")),
-                SourcedHit(HARDCOVER, phm("427578", narrators = listOf("Full Cast"))),
+                SourcedHit(HARDCOVER, phm("427578", narrators = ["Full Cast"])),
             ) shouldHaveSize 2
         }
 
@@ -108,13 +108,13 @@ class MatchMergerTest :
                     SourcedHit(AUDIBLE, phm("B1")),
                     SourcedHit(
                         AUDIBLE,
-                        phm("B2", title = "Project Hail Mary [Dramatized Adaptation]", narrators = listOf("Full Cast")),
+                        phm("B2", title = "Project Hail Mary [Dramatized Adaptation]", narrators = ["Full Cast"]),
                     ),
                 )
-            val cover = SourcedHit(ITUNES, FoundBook(key = "111", title = "Project Hail Mary", authors = listOf("Andy Weir")))
-            val withCovers = MatchMerger.attach(groups, listOf(cover))
+            val cover = SourcedHit(ITUNES, FoundBook(key = "111", title = "Project Hail Mary", authors = ["Andy Weir"]))
+            val withCovers = MatchMerger.attach(groups, [cover])
 
-            withCovers[0].attached.map { it.book.key } shouldBe listOf("111")
-            withCovers[1].attached shouldBe emptyList()
+            withCovers[0].attached.map { it.book.key } shouldBe ["111"]
+            withCovers[1].attached shouldBe []
         }
     })

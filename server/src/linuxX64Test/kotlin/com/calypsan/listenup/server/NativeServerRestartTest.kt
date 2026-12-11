@@ -108,7 +108,7 @@ private suspend fun holdOpenConnection(
 ): Socket {
     val socket = aSocket(selector).tcp().connect("127.0.0.1", port)
     val output = socket.openWriteChannel(autoFlush = true)
-    val request = listOf("GET /ping HTTP/1.1", "Host: 127.0.0.1", "Connection: keep-alive", "", "")
+    val request = ["GET /ping HTTP/1.1", "Host: 127.0.0.1", "Connection: keep-alive", "", ""]
     output.writeStringUtf8(request.joinToString(CRLF))
     val input = socket.openReadChannel()
     while (input.readLine()?.isNotEmpty() == true) {

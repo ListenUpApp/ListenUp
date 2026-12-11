@@ -30,7 +30,7 @@ class SeriesLetterHeadersTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private val series = listOf(series("s1", "Dune"), series("s2", "Dungeon Crawler Carl"), series("s3", "Wool"))
+    private val series = [series("s1", "Dune"), series("s2", "Dungeon Crawler Carl"), series("s3", "Wool")]
 
     private fun render(
         sortState: SortState,
@@ -55,7 +55,7 @@ class SeriesLetterHeadersTest {
 
     @Test
     fun `series by name get a header per letter`() {
-        render(SortState(SortCategory.NAME, SortDirection.ASCENDING), listOf(LetterSection("D", 0, 2), LetterSection("W", 2, 1)))
+        render(SortState(SortCategory.NAME, SortDirection.ASCENDING), [LetterSection("D", 0, 2), LetterSection("W", 2, 1)])
 
         composeRule.onAllNodes(isHeading())[0].assertTextEquals("D")
         // The grid is lazy: W's header exists once the grid scrolls to it.
@@ -65,7 +65,7 @@ class SeriesLetterHeadersTest {
 
     @Test
     fun `a book-count sort has no headers`() {
-        render(SortState(SortCategory.BOOK_COUNT, SortDirection.DESCENDING), emptyList())
+        render(SortState(SortCategory.BOOK_COUNT, SortDirection.DESCENDING), [])
 
         composeRule.onAllNodes(isHeading()).assertCountEquals(0)
     }
@@ -73,5 +73,5 @@ class SeriesLetterHeadersTest {
     private fun series(
         id: String,
         name: String,
-    ) = SeriesWithBooks(series = Series(id = SeriesId(id), name = name), books = emptyList(), bookSequences = emptyMap())
+    ) = SeriesWithBooks(series = Series(id = SeriesId(id), name = name), books = [], bookSequences = emptyMap())
 }

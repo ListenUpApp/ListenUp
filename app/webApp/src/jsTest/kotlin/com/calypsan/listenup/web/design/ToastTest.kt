@@ -127,7 +127,7 @@ class ToastTest :
             queue.show("B", ToastTone.Failure)
             queue.show("A", ToastTone.Failure)
 
-            queue.messages.map { it.text } shouldBe listOf("A", "B", "A")
+            queue.messages.map { it.text } shouldBe ["A", "B", "A"]
         }
 
         test("the stack is capped, and it is the oldest that goes") {
@@ -135,9 +135,9 @@ class ToastTest :
             // still happening, so it is the one that must survive.
             val queue = ToastQueue()
 
-            listOf("one", "two", "three", "four").forEach { queue.show(it, ToastTone.Failure) }
+            ["one", "two", "three", "four"].forEach { queue.show(it, ToastTone.Failure) }
 
-            queue.messages.map { it.text } shouldBe listOf("two", "three", "four")
+            queue.messages.map { it.text } shouldBe ["two", "three", "four"]
         }
 
         test("dismissing takes exactly the toast that was clicked") {
@@ -150,7 +150,7 @@ class ToastTest :
             (host.querySelectorAll(".t-x").item(0) as HTMLElement).click()
             awaitFrame()
 
-            queue.messages.map { it.text } shouldBe listOf("second")
+            queue.messages.map { it.text } shouldBe ["second"]
             host.querySelectorAll(".toast").length shouldBe 1
         }
 
@@ -173,7 +173,7 @@ class ToastTest :
             awaitFrame()
 
             queue.messages.map { it.text } shouldBe
-                listOf("Could not reach the server.", "Something else failed.")
+                ["Could not reach the server.", "Something else failed."]
             host.querySelectorAll(".toast").length shouldBe 2
         }
 
@@ -186,7 +186,7 @@ class ToastTest :
             queue.dismiss(id)
             queue.dismiss(id)
 
-            queue.messages shouldBe emptyList()
+            queue.messages shouldBe []
         }
 
         test("an error's own words are what the toast says") {

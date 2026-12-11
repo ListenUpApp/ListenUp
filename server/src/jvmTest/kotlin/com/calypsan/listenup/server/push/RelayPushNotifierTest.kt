@@ -348,7 +348,7 @@ class RelayPushNotifierTest :
                         ),
                     )
 
-                runTest { notifierFor(sql, recorder).notifyWatchers(listOf(android, ios), decision) }
+                runTest { notifierFor(sql, recorder).notifyWatchers([android, ios], decision) }
 
                 recorder.requests shouldHaveSize 1
                 val body = recorder.bodyJson(recorder.requests.single())
@@ -371,7 +371,7 @@ class RelayPushNotifierTest :
 
                 runTest {
                     settings.setPushNotificationsEnabled(false)
-                    notifierFor(sql, recorder, settings).notifyWatchers(listOf(android), decision)
+                    notifierFor(sql, recorder, settings).notifyWatchers([android], decision)
                 }
 
                 recorder.requests.shouldHaveSize(0)
@@ -382,7 +382,7 @@ class RelayPushNotifierTest :
             withSqlDatabase {
                 val recorder = RecordingEngine(mutableListOf(jsonResponse("""{"results":[]}""")))
 
-                runTest { notifierFor(sql, recorder).notifyWatchers(emptyList(), decision) }
+                runTest { notifierFor(sql, recorder).notifyWatchers([], decision) }
 
                 recorder.requests.shouldHaveSize(0)
             }
@@ -400,7 +400,7 @@ class RelayPushNotifierTest :
                         mutableListOf(jsonResponse("""{"results":[{"token":"watch-android","status":"invalid"}]}""")),
                     )
 
-                runTest { notifierFor(sql, recorder).notifyWatchers(listOf(android), decision) }
+                runTest { notifierFor(sql, recorder).notifyWatchers([android], decision) }
 
                 sql.pushTokensQueries.countAll().executeAsOne() shouldBe 1L
             }
@@ -416,7 +416,7 @@ class RelayPushNotifierTest :
                         ),
                     )
 
-                runTest { notifierFor(sql, recorder).notifyWatchers(listOf(android), decision) }
+                runTest { notifierFor(sql, recorder).notifyWatchers([android], decision) }
 
                 recorder.requests shouldHaveSize 2
             }
@@ -427,7 +427,7 @@ class RelayPushNotifierTest :
                 val recorder = RecordingEngine(mutableListOf(failure(), failure()))
 
                 // Must not throw — best-effort by design.
-                runTest { notifierFor(sql, recorder).notifyWatchers(listOf(android), decision) }
+                runTest { notifierFor(sql, recorder).notifyWatchers([android], decision) }
 
                 recorder.requests shouldHaveSize 2
             }

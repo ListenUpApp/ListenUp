@@ -28,7 +28,7 @@ class DetailHeroTest {
                 DetailHero(
                     collapseFraction = { 0f },
                     collapsing = true,
-                    gradientColors = listOf(Color.DarkGray, Color.Black),
+                    gradientColors = [Color.DarkGray, Color.Black],
                     navigation = { pinnedTitle ->
                         Text("BACK")
                         pinnedTitle()
@@ -71,7 +71,7 @@ class DetailHeroTest {
                 DetailHero(
                     collapseFraction = { fraction },
                     collapsing = true,
-                    gradientColors = listOf(Color.DarkGray, Color.Black),
+                    gradientColors = [Color.DarkGray, Color.Black],
                     navigation = { pinnedTitle -> pinnedTitle() },
                     title = title,
                     backdropMedia = { Text("COVER") },
@@ -87,7 +87,7 @@ class DetailHeroTest {
                 DetailHero(
                     collapseFraction = { 0f },
                     collapsing = false,
-                    gradientColors = listOf(Color.DarkGray, Color.Black),
+                    gradientColors = [Color.DarkGray, Color.Black],
                     navigation = { },
                     title = "Static Title",
                     backdropMedia = { Text("COVER") },

@@ -60,7 +60,7 @@ class FileLogSinkTest :
             dir.currentLog().exists().shouldBeTrue()
             // Cap respected: exactly the two log files, nothing older kept around.
             dir.listFiles()!!.map { it.name }.sorted() shouldBe
-                listOf(FileLogSink.FILE_NAME, FileLogSink.ROTATED_FILE_NAME)
+                [FileLogSink.FILE_NAME, FileLogSink.ROTATED_FILE_NAME]
 
             // Rotation preserves order: rotated file holds strictly older lines than current.
             val rotated = dir.rotatedLog().submittedLines()
@@ -147,27 +147,27 @@ class FileLogSinkTest :
             sink.submit("after close")
             sink.close()
 
-            dir.currentLog().submittedLines() shouldBe listOf("before close")
+            dir.currentLog().submittedLines() shouldBe ["before close"]
         }
 
         test("existing log files lists only non-empty files, oldest first") {
             val dir = tempDir()
             val logDir = Path(dir.absolutePath)
 
-            FileLogSink.existingLogFiles(logDir) shouldBe emptyList()
+            FileLogSink.existingLogFiles(logDir) shouldBe []
 
             dir.currentLog().writeText("")
-            FileLogSink.existingLogFiles(logDir) shouldBe emptyList()
+            FileLogSink.existingLogFiles(logDir) shouldBe []
 
             dir.currentLog().writeText("newer\n")
             dir.rotatedLog().writeText("older\n")
             FileLogSink.existingLogFiles(logDir) shouldBe
-                listOf(Path(dir.rotatedLog().absolutePath), Path(dir.currentLog().absolutePath))
+                [Path(dir.rotatedLog().absolutePath), Path(dir.currentLog().absolutePath)]
         }
 
         test("a missing log directory has no log files") {
             val missing = Path(File(tempDir(), "never-created").absolutePath)
 
-            FileLogSink.existingLogFiles(missing) shouldBe emptyList()
+            FileLogSink.existingLogFiles(missing) shouldBe []
         }
     })

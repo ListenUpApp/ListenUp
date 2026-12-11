@@ -30,9 +30,9 @@ class ContributorLetterHeadersTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private val people = listOf(person("c1", "Andy Weir"), person("c2", "Ann Leckie"), person("c3", "Zoe Quinn"))
+    private val people = [person("c1", "Andy Weir"), person("c2", "Ann Leckie"), person("c3", "Zoe Quinn")]
     private val byName = SortState(SortCategory.NAME, SortDirection.ASCENDING)
-    private val letters = listOf(LetterSection("A", 0, 2), LetterSection("Z", 2, 1))
+    private val letters = [LetterSection("A", 0, 2), LetterSection("Z", 2, 1)]
 
     /** The rows' avatars resolve their photos through the GLOBAL Koin context. */
     @Before
@@ -94,7 +94,7 @@ class ContributorLetterHeadersTest {
                 AuthorsContent(
                     authors = people,
                     sortState = SortState(SortCategory.BOOK_COUNT, SortDirection.DESCENDING),
-                    letters = emptyList(),
+                    letters = [],
                     onCategorySelected = {},
                     onDirectionToggle = {},
                     onAuthorClick = {},

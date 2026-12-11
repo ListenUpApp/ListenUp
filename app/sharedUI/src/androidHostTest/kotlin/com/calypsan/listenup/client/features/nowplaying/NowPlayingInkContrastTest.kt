@@ -24,12 +24,12 @@ import io.kotest.matchers.doubles.shouldBeGreaterThanOrEqual
  */
 class NowPlayingInkContrastTest :
     FunSpec({
-        listOf("light" to LightColorScheme, "dark" to DarkColorScheme).forEach { [name, scheme] ->
+        ["light" to LightColorScheme, "dark" to DarkColorScheme].forEach { [name, scheme] ->
             test("$name: the screen's secondary ink reads at 4.5:1 on the ground and on the finished card") {
-                listOf(
+                [
                     "surface" to scheme.surface,
                     "surfaceContainer" to scheme.surfaceContainer,
-                ).forEach { [ground, color] ->
+                ].forEach { [ground, color] ->
                     withClue("onSurfaceVariant on $ground") {
                         contrastRatio(scheme.onSurfaceVariant, color) shouldBeGreaterThanOrEqual AA_TEXT
                     }
@@ -46,7 +46,7 @@ class NowPlayingInkContrastTest :
             }
 
             test("$name: the sheets' inks read at 4.5:1 on their containers") {
-                listOf(
+                [
                     "onTertiaryContainer on tertiaryContainer (armed sleep, the fade card)" to
                         (scheme.onTertiaryContainer to scheme.tertiaryContainer),
                     "onTertiary on tertiary (Keep listening)" to (scheme.onTertiary to scheme.tertiary),
@@ -55,20 +55,20 @@ class NowPlayingInkContrastTest :
                         (scheme.onPrimaryContainer to scheme.primaryContainer),
                     "onSurfaceVariant on surfaceContainerLow (the sheets' footnotes)" to
                         (scheme.onSurfaceVariant to scheme.surfaceContainerLow),
-                ).forEach { [pair, colors] ->
+                ].forEach { [pair, colors] ->
                     withClue(pair) { contrastRatio(colors.first, colors.second) shouldBeGreaterThanOrEqual AA_TEXT }
                 }
             }
 
             test("$name: the tablet's chapter panel reads at 4.5:1 on surfaceContainer, and its button on its tone") {
-                listOf(
+                [
                     "onSurface on surfaceContainer (the panel's titles and heading)" to
                         (scheme.onSurface to scheme.surfaceContainer),
                     "onSurfaceVariant on surfaceContainer (the panel's summary, numbers and durations)" to
                         (scheme.onSurfaceVariant to scheme.surfaceContainer),
                     "onSecondaryContainer on secondaryContainer (Back to current chapter)" to
                         (scheme.onSecondaryContainer to scheme.secondaryContainer),
-                ).forEach { [pair, colors] ->
+                ].forEach { [pair, colors] ->
                     withClue(pair) { contrastRatio(colors.first, colors.second) shouldBeGreaterThanOrEqual AA_TEXT }
                 }
             }

@@ -31,7 +31,7 @@ fun UserDetailPage(
     val guard = rememberUnsavedWorkGuard(dirty = (permissions as? UserPermissionsUiState.Ready)?.hasChanges == true)
     guard.Dialog()
     Div(attrs = { classes("usr") }) {
-        Breadcrumb(trail = listOf("People", userCrumb(state)), onNavigate = { guard.leave(onOpenAdmin) })
+        Breadcrumb(trail = ["People", userCrumb(state)], onNavigate = { guard.leave(onOpenAdmin) })
 
         when (state) {
             UserDetailUiState.Loading -> {
@@ -57,10 +57,10 @@ fun UserDetailPage(
                     Div(attrs = { classes("usr-details") }) {
                         Panel(title = "Details") {
                             MetaList(
-                                listOf(
+                                [
                                     MetaEntry("Status", user.status.lowercase().replaceFirstChar { it.uppercase() }),
                                     MetaEntry("Email", user.email),
-                                ),
+                                ],
                             )
                         }
                     }

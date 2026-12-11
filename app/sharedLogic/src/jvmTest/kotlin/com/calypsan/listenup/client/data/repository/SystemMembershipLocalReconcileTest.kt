@@ -71,7 +71,7 @@ class SystemMembershipLocalReconcileTest :
                 visibility.observeBookVisibility(BookId("b1")).test {
                     awaitItemMatching { it == BookVisibility.Held }
 
-                    inbox(db).releaseBooks("lib1", mapOf("b1" to emptyList())).shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    inbox(db).releaseBooks("lib1", mapOf("b1" to [])).shouldBeInstanceOf<AppResult.Success<Unit>>()
 
                     awaitItemMatching { it != BookVisibility.Held } shouldBe BookVisibility.Public
                     cancelAndIgnoreRemainingEvents()
@@ -102,7 +102,7 @@ class SystemMembershipLocalReconcileTest :
                 db.collectionDao().upsert(normalCollection("c1", "Kids"))
                 db.collectionBookDao().upsert(membership("c1", "b1"))
 
-                bookEdit(db).setBookCollections(BookId("b1"), emptyList()).shouldBeInstanceOf<AppResult.Success<Unit>>()
+                bookEdit(db).setBookCollections(BookId("b1"), []).shouldBeInstanceOf<AppResult.Success<Unit>>()
 
                 visibilityOf(db).observeBookVisibility(BookId("b1")).first() shouldBe BookVisibility.Public
             }
@@ -119,7 +119,7 @@ class SystemMembershipLocalReconcileTest :
                 val handler = handlerFor(db)
                 val visibility = visibilityOf(db)
 
-                bookEdit(db).setBookCollections(BookId("b1"), emptyList())
+                bookEdit(db).setBookCollections(BookId("b1"), [])
                 visibility.observeBookVisibility(BookId("b1")).first() shouldBe BookVisibility.Public
 
                 // A replayed frame of that old tombstone must not hide the book again.
@@ -155,7 +155,7 @@ class SystemMembershipLocalReconcileTest :
                 db.collectionDao().upsert(normalCollection("c1", "Kids"))
                 db.collectionBookDao().upsert(membership("c1", "b1"))
 
-                bookEdit(db).setBookCollections(BookId("b1"), emptyList())
+                bookEdit(db).setBookCollections(BookId("b1"), [])
 
                 visibilityOf(db).observeBookVisibility(BookId("b1")).first() shouldBe BookVisibility.Stranded
                 db.collectionBookDao().findByKey("lib2-all-books", "b1").shouldBeNull()
@@ -167,7 +167,7 @@ class SystemMembershipLocalReconcileTest :
                 seedBook(db, "b1")
                 hold(db, "b1")
 
-                bookEdit(db).setBookCollections(BookId("b1"), emptyList())
+                bookEdit(db).setBookCollections(BookId("b1"), [])
 
                 visibilityOf(db).observeBookVisibility(BookId("b1")).first() shouldBe BookVisibility.Held
                 db.collectionBookDao().findByKey(ALL_BOOKS, "b1").shouldBeNull()
@@ -182,7 +182,7 @@ class SystemMembershipLocalReconcileTest :
                 db.collectionBookDao().upsert(membership("c1", "b1"))
                 db.collectionBookDao().upsert(membership("c2", "b1"))
 
-                bookEdit(db).setBookCollections(BookId("b1"), listOf("c2"))
+                bookEdit(db).setBookCollections(BookId("b1"), ["c2"])
 
                 db.collectionBookDao().findByKey(ALL_BOOKS, "b1").shouldBeNull()
                 visibilityOf(db).observeBookVisibility(BookId("b1")).first().shouldBeInstanceOf<BookVisibility.Restricted>()
@@ -197,8 +197,8 @@ class SystemMembershipLocalReconcileTest :
                 db.collectionBookDao().upsert(membership(ALL_BOOKS, "public"))
                 hold(db, "held")
 
-                bookEdit(db).setBookCollections(BookId("public"), listOf("c1"))
-                bookEdit(db).setBookCollections(BookId("held"), listOf("c1"))
+                bookEdit(db).setBookCollections(BookId("public"), ["c1"])
+                bookEdit(db).setBookCollections(BookId("held"), ["c1"])
 
                 db
                     .collectionBookDao()
@@ -211,7 +211,7 @@ class SystemMembershipLocalReconcileTest :
                     .shouldNotBeNull()
                     .deletedAt shouldNotBe null
                 db.collectionBookDao().findByKey(ALL_BOOKS, "held").shouldBeNull()
-                db.collectionBookDao().observeCollectionIdsForBook("held").first() shouldBe listOf("c1")
+                db.collectionBookDao().observeCollectionIdsForBook("held").first() shouldBe ["c1"]
             }
         }
 
@@ -221,7 +221,7 @@ class SystemMembershipLocalReconcileTest :
                 db.collectionDao().upsert(normalCollection("c1", "Kids"))
                 hold(db, "b1")
 
-                inbox(db).releaseBooks("lib1", mapOf("b1" to listOf("c1")))
+                inbox(db).releaseBooks("lib1", mapOf("b1" to ["c1"]))
 
                 db.collectionBookDao().findByKey(ALL_BOOKS, "b1").shouldBeNull()
             }
@@ -232,7 +232,7 @@ class SystemMembershipLocalReconcileTest :
                 db.collectionDao().upsert(normalCollection("c1", "Kids"))
                 db.collectionBookDao().upsert(membership(ALL_BOOKS, "b1").copy(revision = 4L))
 
-                bookEdit(db).setBookCollections(BookId("b1"), listOf("c1"))
+                bookEdit(db).setBookCollections(BookId("b1"), ["c1"])
                 db
                     .collectionBookDao()
                     .findByKey(ALL_BOOKS, "b1")
@@ -322,7 +322,7 @@ class SystemMembershipLocalReconcileTest :
                 hold(db, "b1")
                 db.collectionBookDao().upsert(membership(ALL_BOOKS, "b1").copy(revision = 4L))
 
-                bookEdit(db).setBookCollections(BookId("b1"), emptyList())
+                bookEdit(db).setBookCollections(BookId("b1"), [])
 
                 val allBooks = db.collectionBookDao().findByKey(ALL_BOOKS, "b1").shouldNotBeNull()
                 allBooks.deletedAt shouldNotBe null
@@ -346,7 +346,7 @@ class SystemMembershipLocalReconcileTest :
                 visibilityOf(db).observeBookVisibility(BookId("b1")).test {
                     awaitItemMatching { it == BookVisibility.Held }
 
-                    inbox(db).releaseBooks("lib1", mapOf("b1" to listOf("c1"))).shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    inbox(db).releaseBooks("lib1", mapOf("b1" to ["c1"])).shouldBeInstanceOf<AppResult.Success<Unit>>()
 
                     awaitHeldThenRestricted() shouldBe KIDS_HIDDEN_FROM_BEN
                     cancelAndIgnoreRemainingEvents()
@@ -365,10 +365,10 @@ class SystemMembershipLocalReconcileTest :
                 seedKidsSharedWithAlice(db)
                 hold(db, "b1")
                 hold(db, "b2")
-                val incomplete = CollectionError.ReleaseIncomplete(failedBookIds = listOf("b2"))
+                val incomplete = CollectionError.ReleaseIncomplete(failedBookIds = ["b2"])
 
                 inbox(db, result = AppResult.Failure(incomplete))
-                    .releaseBooks("lib1", mapOf("b1" to emptyList(), "b2" to listOf("c1"))) shouldBe
+                    .releaseBooks("lib1", mapOf("b1" to [], "b2" to ["c1"])) shouldBe
                     AppResult.Failure(incomplete)
 
                 // b1 left the inbox on the server: Public at once, through its All Books stub.
@@ -398,7 +398,7 @@ class SystemMembershipLocalReconcileTest :
                 seedBook(db, "b1")
                 db.collectionBookDao().upsert(membership("c-unsynced", "b1"))
 
-                bookEdit(db).setBookCollections(BookId("b1"), listOf("c-unsynced"))
+                bookEdit(db).setBookCollections(BookId("b1"), ["c-unsynced"])
 
                 db.collectionBookDao().findByKey(ALL_BOOKS, "b1").shouldBeNull()
             }
@@ -414,7 +414,7 @@ class SystemMembershipLocalReconcileTest :
                     }
 
                 inbox(db, failingUpsert)
-                    .releaseBooks("lib1", mapOf("b1" to emptyList()))
+                    .releaseBooks("lib1", mapOf("b1" to []))
                     .shouldBeInstanceOf<AppResult.Success<Unit>>()
 
                 // The INBOX tombstone ran first; the failed All Books write must roll it back.
@@ -433,8 +433,8 @@ private const val SERVER_ALL_BOOKS_ID = "server-all-books-b1"
 /** Kids is shared with Alice, so of the two members it hides the book from Ben alone. */
 private val KIDS_HIDDEN_FROM_BEN =
     BookVisibility.Restricted(
-        collections = listOf(CollectionRef(id = "c1", name = "Kids")),
-        hiddenFrom = HiddenFrom.Members(listOf("Ben")),
+        collections = [CollectionRef(id = "c1", name = "Kids")],
+        hiddenFrom = HiddenFrom.Members(["Ben"]),
     )
 
 private suspend fun seedKidsSharedWithAlice(db: ListenUpDatabase) {

@@ -47,7 +47,7 @@ class ActivityRepositoryTest :
                     recorderAt(30L).record(userId = "u1", type = ActivityType.STARTED_BOOK, bookId = "c")
 
                     val rows = ActivityRepository(db = sql).page(before = null, limit = 10)
-                    rows.map { it.bookId } shouldBe listOf("c", "b", "a")
+                    rows.map { it.bookId } shouldBe ["c", "b", "a"]
                 }
             }
         }
@@ -60,7 +60,7 @@ class ActivityRepositoryTest :
                     recorderAt(30L).record(userId = "u1", type = ActivityType.STARTED_BOOK, bookId = "c")
 
                     val rows = ActivityRepository(db = sql).page(before = 30L, limit = 10)
-                    rows.map { it.bookId } shouldBe listOf("b", "a")
+                    rows.map { it.bookId } shouldBe ["b", "a"]
                 }
             }
         }

@@ -17,7 +17,7 @@ class RestrictedBooksWiringTest :
             val [host, router, composition] =
                 mountAt(
                     "/library",
-                    openLibrary = fakeLibrary(contractLibrary(books = listOf(contractBook("b1", "Dune"), contractBook("b2", "Ubik")))),
+                    openLibrary = fakeLibrary(contractLibrary(books = [contractBook("b1", "Dune"), contractBook("b2", "Ubik")])),
                     openRestrictedBooks = fixedRestrictedBooks(setOf("b1")),
                 )
             try {

@@ -35,14 +35,14 @@ class HomeRepositoryShowcaseTest :
                     mock<BookRepository> {
                         every { observeRecentlyAddedBooks(any()) } returns
                             flowOf(
-                                listOf(
+                                [
                                     recent("n1", "h1"),
                                     recent("n2", null),
                                     recent("n3", "h3"),
                                     recent("n4", "h4"),
                                     recent("n5", "h5"),
                                     recent("n6", "h6"),
-                                ),
+                                ],
                             )
                     }
                 val repo = homeRepositoryOf(books, mock<PlaybackPositionDao>())
@@ -50,12 +50,12 @@ class HomeRepositoryShowcaseTest :
                 val showcase = repo.observeLibraryShowcase(coverLimit = 4).first()
 
                 showcase.covers shouldBe
-                    listOf(
+                    [
                         ShelfCover("n1", "/covers/n1.jpg", "h1"),
                         ShelfCover("n3", "/covers/n3.jpg", "h3"),
                         ShelfCover("n4", "/covers/n4.jpg", "h4"),
                         ShelfCover("n5", "/covers/n5.jpg", "h5"),
-                    )
+                    ]
             }
         }
 
@@ -63,11 +63,11 @@ class HomeRepositoryShowcaseTest :
             runTest {
                 val books =
                     mock<BookRepository> {
-                        every { observeRecentlyAddedBooks(any()) } returns flowOf(listOf(recent("n1", null)))
+                        every { observeRecentlyAddedBooks(any()) } returns flowOf([recent("n1", null)])
                     }
                 val repo = homeRepositoryOf(books, mock<PlaybackPositionDao>())
 
-                repo.observeLibraryShowcase(coverLimit = 4).first().covers shouldBe emptyList()
+                repo.observeLibraryShowcase(coverLimit = 4).first().covers shouldBe []
             }
         }
     })

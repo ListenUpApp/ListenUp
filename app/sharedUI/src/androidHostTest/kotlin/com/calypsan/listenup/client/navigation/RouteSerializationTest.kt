@@ -43,7 +43,7 @@ class RouteSerializationTest :
     })
 
 /** One sample value per AuthRoute subtype. */
-private fun sampleAuthRoutes(): List<AuthRoute> = listOf(ServerSelect, ServerSetup, Setup, Login, Register, ForgotPassword, ClaimInvite)
+private fun sampleAuthRoutes(): List<AuthRoute> = [ServerSelect, ServerSetup, Setup, Login, Register, ForgotPassword, ClaimInvite]
 
 /**
  * One sample value per Route subtype, with deterministic arguments where the subtype takes any.
@@ -60,7 +60,7 @@ internal fun sampleRoutes(): List<Route> =
         add(MatchDetails(subject = MatchSubject.Book(bookId = "test-book-id")))
         add(MatchDetails(subject = MatchSubject.Person(contributorId = "test-contributor-id")))
         add(ChapterEditor(bookId = "test-book-id"))
-        add(BulkEdit(bookIds = listOf("test-book-a", "test-book-b")))
+        add(BulkEdit(bookIds = ["test-book-a", "test-book-b"]))
         add(SeriesDetail(seriesId = "test-series-id"))
         add(
             BrowseFacet(

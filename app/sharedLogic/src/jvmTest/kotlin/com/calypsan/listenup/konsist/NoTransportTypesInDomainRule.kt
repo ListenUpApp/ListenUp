@@ -17,9 +17,9 @@ import io.kotest.matchers.collections.shouldNotBeEmpty
  * narrow the promise, the scope now matches the wording; the single legitimate case is listed in
  * [TRANSPORT_IMPORT_ALLOWLIST] and justified there.
  */
-private val DOMAIN_PATHS = listOf("/domain/", "/presentation/")
+private val DOMAIN_PATHS = ["/domain/", "/presentation/"]
 
-private val TRANSPORT_PACKAGE_PREFIXES = listOf("kotlinx.rpc.", "io.ktor.")
+private val TRANSPORT_PACKAGE_PREFIXES = ["kotlinx.rpc.", "io.ktor."]
 
 /**
  * Files allowed to import a transport package, with the reason.

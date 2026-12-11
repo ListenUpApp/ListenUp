@@ -115,7 +115,7 @@ class InboxBadgeViewModelTest :
                 f.held.subscriptionCount.value shouldBe 1
                 f.adminFlow.subscriptionCount.value shouldBe 1
                 f.viewModel.heldCount.value shouldBe 2
-                f.viewModel.previewBookIds.value shouldBe listOf("b2", "b1")
+                f.viewModel.previewBookIds.value shouldBe ["b2", "b1"]
             }
         }
 
@@ -125,7 +125,7 @@ class InboxBadgeViewModelTest :
                 backgroundScope.launch { f.viewModel.previewBookIds.collect { } }
                 advanceUntilIdle()
 
-                f.viewModel.previewBookIds.value shouldBe listOf("b4", "b3", "b2")
+                f.viewModel.previewBookIds.value shouldBe ["b4", "b3", "b2"]
             }
         }
 
@@ -138,7 +138,7 @@ class InboxBadgeViewModelTest :
                 f.held.value = setOf(BookId("b1"))
                 advanceUntilIdle()
 
-                f.viewModel.previewBookIds.value shouldBe listOf("b1")
+                f.viewModel.previewBookIds.value shouldBe ["b1"]
             }
         }
 
@@ -163,7 +163,7 @@ class InboxBadgeViewModelTest :
                 backgroundScope.launch { f.viewModel.previewBookIds.collect { } }
                 advanceUntilIdle()
 
-                f.viewModel.previewBookIds.value shouldBe emptyList()
+                f.viewModel.previewBookIds.value shouldBe []
             }
         }
     })

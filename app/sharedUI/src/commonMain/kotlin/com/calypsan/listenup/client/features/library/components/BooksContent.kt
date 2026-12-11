@@ -85,7 +85,7 @@ private const val SCAN_PROGRESS_WIDTH_FRACTION = 0.6f
 private const val INBOX_ENTRY_KEY = "library-inbox-entry"
 private const val ARRIVING_PLACEHOLDERS = 4
 private const val ARRIVING_PLACEHOLDER_TAG = "library-arriving-placeholder"
-private val PlaceholderLines = listOf(0.9f, 0.6f)
+private val PlaceholderLines = [0.9f, 0.6f]
 
 /**
  * Section header: an Expressive coral "cookie" badge carrying the section [letter], trailed by a
@@ -177,12 +177,12 @@ internal fun BooksContent(
     scanProgress: ScanProgressState? = null,
     sortState: SortState,
     ignoreTitleArticles: Boolean,
-    bookLetters: List<LetterSection> = emptyList(),
+    bookLetters: List<LetterSection> = [],
     bookStatus: Map<BookId, BookCardStatus> = emptyMap(),
     downloadPhases: Map<String, DownloadPhase> = emptyMap(),
     progressUnderTitle: Boolean = false,
     isInSelectionMode: Boolean = false,
-    selectedBookIds: Set<String> = emptySet(),
+    selectedBookIds: Set<String> = [],
     onCategorySelected: (SortCategory) -> Unit,
     onDirectionToggle: () -> Unit,
     onToggleIgnoreArticles: () -> Unit,
@@ -235,7 +235,7 @@ internal fun BooksContent(
                     PinnedStatusStrip(statusStrip)
                     BookGrid(
                         books = books,
-                        bookLetters = emptyList(),
+                        bookLetters = [],
                         bookStatus = bookStatus,
                         downloadPhases = downloadPhases,
                         progressUnderTitle = progressUnderTitle,

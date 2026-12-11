@@ -22,9 +22,9 @@ class PersistenceModuleVerifyTest :
         test("persistenceModule wires up against its declared external dependencies") {
             persistenceModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         ListenUpDatabase::class,
-                    ),
+                    ],
             )
         }
     })

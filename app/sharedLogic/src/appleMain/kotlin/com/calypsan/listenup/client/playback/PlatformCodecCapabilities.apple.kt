@@ -8,7 +8,7 @@ import com.calypsan.listenup.api.dto.CodecCapability
  * a wrongly declared one costs a listener silence.
  */
 actual fun platformCodecCapabilities(): Set<CodecCapability> =
-    setOf(
+    [
         CodecCapability.MP3,
         CodecCapability.AAC_LC,
         CodecCapability.AAC_HE,
@@ -16,4 +16,4 @@ actual fun platformCodecCapabilities(): Set<CodecCapability> =
         CodecCapability.AAC_XHE,
         CodecCapability.FLAC,
         CodecCapability.ALAC,
-    )
+    ]

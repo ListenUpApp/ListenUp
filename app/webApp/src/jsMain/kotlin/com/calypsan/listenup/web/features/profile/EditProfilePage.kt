@@ -273,7 +273,7 @@ private fun PhotoField(
                     src = previewUrl,
                     alt = "New photo preview",
                     frame = staged?.frame,
-                    classes = listOf("pedit-preview"),
+                    classes = ["pedit-preview"],
                 )
             }
 

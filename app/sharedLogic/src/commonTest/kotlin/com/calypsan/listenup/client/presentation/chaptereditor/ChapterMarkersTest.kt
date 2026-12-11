@@ -31,7 +31,7 @@ private fun fullChapter(title: String) = Chapter(id = "c", title = title, durati
 class ChapterMarkersTest :
     FunSpec({
 
-        listOf(
+        [
             "Part 1",
             "Part 12",
             "Part I",
@@ -46,11 +46,11 @@ class ChapterMarkersTest :
             "PART TWO",
             "part iii",
             "  Part 3  ",
-        ).forEach { title ->
+        ].forEach { title ->
             test("'$title' looks like a part") { title.looksLikePartTitle() shouldBe true }
         }
 
-        listOf(
+        [
             "Part",
             "Part ",
             "Part Two: The Reckoning",
@@ -70,7 +70,7 @@ class ChapterMarkersTest :
             "Part Twentyone",
             "Chapter 1",
             "Book 1",
-        ).forEach { title ->
+        ].forEach { title ->
             test("'$title' does not look like a part") { title.looksLikePartTitle() shouldBe false }
         }
 
@@ -79,7 +79,7 @@ class ChapterMarkersTest :
         // A chapter that long is a card whatever follows the number; a full-length "Part Two: The
         // Reckoning" is still a chapter.
 
-        listOf(
+        [
             "Part I: Wind",
             "Part 2 - The Fall",
             "Part 2 – The Fall",
@@ -87,12 +87,12 @@ class ChapterMarkersTest :
             "Part Three. Ash",
             "PART ONE: RISE",
             "Part Twenty-One: The Long Night",
-        ).forEach { title ->
+        ].forEach { title ->
             test("a short chapter called '$title' is a part card") { card(title).looksLikePartCard() shouldBe true }
             test("a full-length chapter called '$title' is not") { fullChapter(title).looksLikePartCard() shouldBe false }
         }
 
-        listOf("Part I:", "Part I: ", "Part I Wind", "Part of the Plan: A Story", "Chapter 1: Part I").forEach { title ->
+        ["Part I:", "Part I: ", "Part I Wind", "Part of the Plan: A Story", "Chapter 1: Part I"].forEach { title ->
             test("even a short chapter called '$title' is not a part card") {
                 card(title).looksLikePartCard() shouldBe false
             }
@@ -112,9 +112,9 @@ class ChapterMarkersTest :
                     "Chapter 20: Lyria, Gamma" to FULL_CHAPTER_MS,
                 )
 
-            ironGold.partSuggestion().shouldNotBeNull().titles shouldBe listOf("Part I: Wind", "Part II: Shadow")
+            ironGold.partSuggestion().shouldNotBeNull().titles shouldBe ["Part I: Wind", "Part II: Shadow"]
             ironGold.withSuggestedParts().map { it.partTitle } shouldBe
-                listOf(null, "Part I: Wind", null, "Part II: Shadow", null)
+                [null, "Part I: Wind", null, "Part II: Shadow", null]
         }
 
         test("a book whose full-length chapters are named 'Part One: …' earns no suggestion") {
@@ -132,7 +132,7 @@ class ChapterMarkersTest :
 
         test("two or more Part chapters earn the suggestion, in book order") {
             titled("Credits", "Part I", "1", "Part II", "2").partSuggestion().shouldNotBeNull().titles shouldBe
-                listOf("Part I", "Part II")
+                ["Part I", "Part II"]
         }
 
         test("one Part chapter does not: a single match is a coincidence, not a structure") {
@@ -152,7 +152,7 @@ class ChapterMarkersTest :
         test("accepting names each part after its own chapter, trimmed, and touches nothing else") {
             val accepted = titled("Credits", "  Part I ", "1", "Part II").withSuggestedParts()
 
-            accepted.map { it.partTitle } shouldBe listOf(null, "Part I", null, "Part II")
+            accepted.map { it.partTitle } shouldBe [null, "Part I", null, "Part II"]
         }
 
         test("accepting with nothing to suggest is no edit") {
@@ -207,7 +207,7 @@ class ChapterMarkersTest :
                     .withPartMarker("c0", "Part 1")
                     .withBookMarker("c1", "Book 1")
 
-            chapters.moveTargets(ChapterMarkerTier.Part).map { it.id } shouldBe listOf("c1", "c2")
-            chapters.moveTargets(ChapterMarkerTier.Book).map { it.id } shouldBe listOf("c0", "c2")
+            chapters.moveTargets(ChapterMarkerTier.Part).map { it.id } shouldBe ["c1", "c2"]
+            chapters.moveTargets(ChapterMarkerTier.Book).map { it.id } shouldBe ["c0", "c2"]
         }
     })

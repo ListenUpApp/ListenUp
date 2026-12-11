@@ -85,13 +85,13 @@ class BookTransferRegistryTest :
                 val second = async { registry.withTurn { order += "B" } }
                 val third = async { registry.withTurn { order += "C" } }
                 advanceUntilIdle()
-                order shouldBe listOf("A start")
+                order shouldBe ["A start"]
 
                 releaseFirst.complete(Unit)
                 first.await()
                 second.await()
                 third.await()
-                order shouldBe listOf("A start", "A end", "B", "C")
+                order shouldBe ["A start", "A end", "B", "C"]
             }
         }
 

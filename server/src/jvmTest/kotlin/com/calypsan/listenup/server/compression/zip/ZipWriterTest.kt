@@ -47,11 +47,11 @@ class ZipWriterTest :
     FunSpec({
         test("java.util.zip reads our DEFLATE + STORED entries") {
             val entries =
-                listOf(
+                [
                     Triple("manifest.json", ZipMethod.STORED, """{"v":1}""".encodeToByteArray()),
                     Triple("listenup.db", ZipMethod.DEFLATE, ByteArray(100_000) { (it % 7).toByte() }),
                     Triple("covers/book-1/cover.jpg", ZipMethod.DEFLATE, ByteArray(5000) { (it * 13).toByte() }),
-                )
+                ]
             val read = readWithJdk(writeArchive(entries))
             for ([name, _, content] in entries) read[name] shouldBe content
             read.size shouldBe entries.size
@@ -59,11 +59,11 @@ class ZipWriterTest :
 
         test("java.util.zip ZipFile reads our archive by name (central directory + seek)") {
             val entries =
-                listOf(
+                [
                     Triple("manifest.json", ZipMethod.STORED, """{"v":1}""".encodeToByteArray()),
                     Triple("listenup.db", ZipMethod.DEFLATE, ByteArray(120_000) { (it % 7).toByte() }),
                     Triple("covers/book-1/cover.jpg", ZipMethod.DEFLATE, ByteArray(6000) { (it * 13).toByte() }),
-                )
+                ]
             val path = writeTempArchive(entries)
             try {
                 ZipFile(File(path.toString())).use { zf ->
@@ -79,11 +79,11 @@ class ZipWriterTest :
         }
 
         test("empty archive (no entries) is a valid zip java.util.zip accepts") {
-            readWithJdk(writeArchive(emptyList())).isEmpty() shouldBe true
+            readWithJdk(writeArchive([])).isEmpty() shouldBe true
         }
 
         test("an empty-content entry round-trips") {
-            val read = readWithJdk(writeArchive(listOf(Triple("empty.txt", ZipMethod.DEFLATE, ByteArray(0)))))
+            val read = readWithJdk(writeArchive([Triple("empty.txt", ZipMethod.DEFLATE, ByteArray(0))]))
             read["empty.txt"] shouldBe ByteArray(0)
         }
     })

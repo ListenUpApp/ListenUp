@@ -33,7 +33,7 @@ class FrameCursorRewindMigrationTest :
                 v27.execSQL("INSERT INTO sync_cursor (domainName, revision) VALUES ('books', 500)")
                 v27.close()
 
-                val v28 = helper.runMigrationsAndValidate(version = 28, migrations = listOf(MIGRATION_27_28))
+                val v28 = helper.runMigrationsAndValidate(version = 28, migrations = [MIGRATION_27_28])
 
                 v28.withStatement("SELECT id, revision FROM contributors") { statement ->
                     statement.step() shouldBe true

@@ -13,7 +13,7 @@ class PlayerProjectionsTest :
     FunSpec({
         // §3.5 "Back N by state" and §4.6's actions, every phase once.
         val table: List<Triple<PlayerPhase, PrimaryControl, Boolean>> =
-            listOf(
+            [
                 Triple(PlayerPhase.Playing, PrimaryControl.Pause, true),
                 Triple(PlayerPhase.Paused, PrimaryControl.Play, true),
                 Triple(PlayerPhase.Restored, PrimaryControl.Play, true),
@@ -34,7 +34,7 @@ class PlayerProjectionsTest :
                 Triple(PlayerPhase.Unavailable(PlaybackError.OfflineNotDownloaded()), PrimaryControl.Retry, false),
                 Triple(PlayerPhase.Unavailable(AuthError.SessionExpired()), PrimaryControl.SignIn, false),
                 Triple(PlayerPhase.Unavailable(PlaybackError.NoLongerAvailable()), PrimaryControl.Close, false),
-            )
+            ]
 
         table.forEach { [phase, primary, skipBack] ->
             test("$phase → $primary, back N ${if (skipBack) "shown" else "hidden"}") {

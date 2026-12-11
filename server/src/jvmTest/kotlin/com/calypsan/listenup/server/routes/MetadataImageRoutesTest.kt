@@ -456,11 +456,11 @@ class MetadataImageRoutesTest :
         )
 
         val refusedContributorPaths =
-            listOf(
+            [
                 RefusedPath("outside the contributors image folder", "decoy.txt"),
                 RefusedPath("in the wrong image folder", "series/$HEX.jpg"),
                 RefusedPath("with a non-image extension", "contributors/$HEX.txt"),
-            )
+            ]
 
         for (case in refusedContributorPaths) {
             test("a stored contributor photo path ${case.label} is refused") {
@@ -504,11 +504,11 @@ class MetadataImageRoutesTest :
         }
 
         val refusedSeriesPaths =
-            listOf(
+            [
                 RefusedPath("outside the series image folder", "decoy.txt"),
                 RefusedPath("in the wrong image folder", "contributors/$HEX.jpg"),
                 RefusedPath("with a non-image extension", "series/$HEX.txt"),
-            )
+            ]
 
         for (case in refusedSeriesPaths) {
             test("a stored series cover path ${case.label} is refused") {

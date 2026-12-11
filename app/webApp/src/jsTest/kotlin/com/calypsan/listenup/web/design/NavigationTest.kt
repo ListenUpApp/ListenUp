@@ -16,11 +16,11 @@ import org.w3c.dom.events.KeyboardEvent
 import org.w3c.dom.events.KeyboardEventInit
 
 private val TABS =
-    listOf(
+    [
         TabItem("overview", "Overview"),
         TabItem("chapters", "Chapters", count = "44"),
         TabItem("files", "Files", count = "3"),
-    )
+    ]
 
 class NavigationTest :
     FunSpec({
@@ -55,7 +55,7 @@ class NavigationTest :
             val host =
                 mounts.mount {
                     SegmentedControl(
-                        listOf(SegmentItem("all", "All 44"), SegmentItem("unheard", "Unheard 35")),
+                        [SegmentItem("all", "All 44"), SegmentItem("unheard", "Unheard 35")],
                         active = "unheard",
                         label = "Show",
                     )
@@ -114,13 +114,13 @@ class NavigationTest :
             val tabs = host.querySelectorAll(".tab").asList().filterIsInstance<HTMLElement>()
             tabs.map { it.tagName } shouldBe List(3) { "BUTTON" }
             tabs.map { it.getAttribute("role") } shouldBe List(3) { "tab" }
-            tabs.map { it.getAttribute("aria-selected") } shouldBe listOf("false", "true", "false")
+            tabs.map { it.getAttribute("aria-selected") } shouldBe ["false", "true", "false"]
         }
 
         test("only the active tab is a tab stop; arrows move between the rest") {
             val host = mounts.mount { Tabs(TABS, active = "chapters", idBase = "t") }
 
-            host.tabs().map { it.getAttribute("tabindex") } shouldBe listOf("-1", "0", "-1")
+            host.tabs().map { it.getAttribute("tabindex") } shouldBe ["-1", "0", "-1"]
         }
 
         test("the active tab names the panel it controls, and the panel names it back") {
@@ -168,7 +168,7 @@ class NavigationTest :
             val host =
                 mounts.mount {
                     SegmentedControl(
-                        listOf(SegmentItem("all", "All 44"), SegmentItem("unheard", "Unheard 35")),
+                        [SegmentItem("all", "All 44"), SegmentItem("unheard", "Unheard 35")],
                         active = active,
                         label = "Show",
                     ) { active = it }
@@ -177,7 +177,7 @@ class NavigationTest :
             val segments = host.querySelectorAll(".seg button").asList().filterIsInstance<HTMLElement>()
             (host.querySelector(".seg") as HTMLElement).getAttribute("role") shouldBe "group"
             (host.querySelector(".seg") as HTMLElement).getAttribute("aria-label") shouldBe "Show"
-            segments.map { it.getAttribute("aria-pressed") } shouldBe listOf("true", "false")
+            segments.map { it.getAttribute("aria-pressed") } shouldBe ["true", "false"]
 
             segments[1].click()
             awaitFrame()
@@ -188,7 +188,7 @@ class NavigationTest :
             val host =
                 mounts.mount {
                     SegmentedControl(
-                        listOf(SegmentItem("all", "All 44"), SegmentItem("unheard", "Unheard 35")),
+                        [SegmentItem("all", "All 44"), SegmentItem("unheard", "Unheard 35")],
                         active = "all",
                         label = "Show",
                         enabled = false,
@@ -196,8 +196,8 @@ class NavigationTest :
                 }
 
             val segments = host.querySelectorAll(".seg button").asList().filterIsInstance<HTMLButtonElement>()
-            segments.map { it.getAttribute("aria-disabled") } shouldBe listOf("true", "true")
-            segments.map { it.disabled } shouldBe listOf(false, false)
+            segments.map { it.getAttribute("aria-disabled") } shouldBe ["true", "true"]
+            segments.map { it.disabled } shouldBe [false, false]
 
             segments[1].click()
             awaitFrame()

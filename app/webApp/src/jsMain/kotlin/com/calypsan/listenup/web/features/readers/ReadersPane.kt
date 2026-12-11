@@ -95,7 +95,7 @@ fun ReadersPage(
     onOpenBook: () -> Unit,
 ) {
     Div(attrs = { classes("rdr") }) {
-        Breadcrumb(trail = listOf(bookTitle, READERS), onNavigate = { onOpenBook() })
+        Breadcrumb(trail = [bookTitle, READERS], onNavigate = { onOpenBook() })
         PageHeader(title = READERS)
 
         when (state) {

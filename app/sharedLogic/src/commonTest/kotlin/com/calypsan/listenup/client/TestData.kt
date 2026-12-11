@@ -46,8 +46,8 @@ object TestData {
         duration: Long = 5_400_000L,
         coverPath: String? = "/covers/gatsby.jpg",
         description: String? = "A story of decadence and excess in the Jazz Age.",
-        genres: List<Genre> = emptyList(),
-        tags: List<Tag> = emptyList(),
+        genres: List<Genre> = [],
+        tags: List<Tag> = [],
         seriesId: String? = null,
         seriesName: String? = null,
         seriesSequence: Double? = null,
@@ -60,21 +60,21 @@ object TestData {
     ): BookDetail {
         val seriesList =
             if (seriesId != null && seriesName != null) {
-                listOf(BookSeries(seriesId = seriesId, seriesName = seriesName, sequence = seriesSequence))
+                [BookSeries(seriesId = seriesId, seriesName = seriesName, sequence = seriesSequence)]
             } else {
-                emptyList()
+                []
             }
-        val author = contributor(id = "author-$id", name = authorName, roles = listOf("Author"))
-        val narrator = contributor(id = "narrator-$id", name = narratorName, roles = listOf("Narrator"))
+        val author = contributor(id = "author-$id", name = authorName, roles = ["Author"])
+        val narrator = contributor(id = "narrator-$id", name = narratorName, roles = ["Narrator"])
         return BookDetail(
             id = BookId(id),
             libraryId = LibraryId("test-library"),
             folderId = FolderId("test-folder"),
             title = title,
             subtitle = subtitle,
-            authors = listOf(author),
-            narrators = listOf(narrator),
-            allContributors = allContributors ?: listOf(author, narrator),
+            authors = [author],
+            narrators = [narrator],
+            allContributors = allContributors ?: [author, narrator],
             duration = duration,
             coverPath = coverPath,
             addedAt = Timestamp(1_704_067_200_000L),
@@ -121,20 +121,20 @@ object TestData {
     ): BookListItem {
         val seriesList =
             if (seriesId != null && seriesName != null) {
-                listOf(BookSeries(seriesId = seriesId, seriesName = seriesName, sequence = seriesSequence))
+                [BookSeries(seriesId = seriesId, seriesName = seriesName, sequence = seriesSequence)]
             } else {
-                emptyList()
+                []
             }
-        val author = contributor(id = "author-$id", name = authorName, roles = listOf("Author"))
-        val narrator = contributor(id = "narrator-$id", name = narratorName, roles = listOf("Narrator"))
+        val author = contributor(id = "author-$id", name = authorName, roles = ["Author"])
+        val narrator = contributor(id = "narrator-$id", name = narratorName, roles = ["Narrator"])
         return BookListItem(
             id = BookId(id),
             libraryId = LibraryId("test-library"),
             folderId = FolderId("test-folder"),
             title = title,
             subtitle = subtitle,
-            authors = listOf(author),
-            narrators = listOf(narrator),
+            authors = [author],
+            narrators = [narrator],
             duration = duration,
             coverPath = coverPath,
             coverHash = coverHash,
@@ -157,7 +157,7 @@ object TestData {
     fun contributor(
         id: String = "contributor-1",
         name: String = "John Author",
-        roles: List<String> = listOf("Author"),
+        roles: List<String> = ["Author"],
     ): BookContributor =
         BookContributor(
             id = id,

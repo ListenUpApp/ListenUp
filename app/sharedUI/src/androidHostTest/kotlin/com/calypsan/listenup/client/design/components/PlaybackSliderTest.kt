@@ -166,7 +166,7 @@ class PlaybackSliderTest {
         node.performTouchInput { down(center) }
         settle()
         waveAmplitude() shouldBe 0f
-        seeks shouldBe emptyList()
+        seeks shouldBe []
 
         node.performTouchInput { up() }
         settle()

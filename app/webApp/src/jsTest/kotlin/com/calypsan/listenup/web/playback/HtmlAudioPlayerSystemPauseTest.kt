@@ -42,7 +42,7 @@ class HtmlAudioPlayerSystemPauseTest :
             val second = silentSegment(LONG_SEGMENT_MS, offsetMs = LONG_SEGMENT_MS)
             val element = document.createElement("audio") as HTMLAudioElement
             val player = HtmlAudioPlayer(element = element)
-            player.load(listOf(first, second))
+            player.load([first, second])
             player.play()
             player.awaitState(PlaybackState.Playing)
 
@@ -69,7 +69,7 @@ class HtmlAudioPlayerSystemPauseTest :
             val first = silentSegment(SHORT_SEGMENT_MS, offsetMs = 0)
             val second = silentSegment(SHORT_SEGMENT_MS, offsetMs = SHORT_SEGMENT_MS)
             val player = HtmlAudioPlayer()
-            player.load(listOf(first, second))
+            player.load([first, second])
             player.play()
             player.awaitState(PlaybackState.Playing)
 

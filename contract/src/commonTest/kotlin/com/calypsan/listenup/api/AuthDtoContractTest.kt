@@ -255,7 +255,7 @@ class AuthDtoContractTest :
 
         test("every AuthError variant survives polymorphic round-trip") {
             val variants: List<AuthError> =
-                listOf(
+                [
                     AuthError.InvalidCredentials("c1"),
                     AuthError.EmailAlreadyExists("c2"),
                     AuthError.RegistrationDisabled("c3"),
@@ -270,7 +270,7 @@ class AuthDtoContractTest :
                     AuthError.RateLimited(retryAfterSeconds = 30, correlationId = "c12"),
                     AuthError.WeakPassword(reason = WeakPasswordReason.TOO_SHORT, correlationId = "c13"),
                     AuthError.PermissionDenied("c14"),
-                )
+                ]
             variants.forEach { original ->
                 val asAppError: AppError = original
                 val json = contractJson.encodeToString<AppError>(asAppError)

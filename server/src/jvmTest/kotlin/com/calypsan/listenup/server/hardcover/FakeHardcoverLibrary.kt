@@ -120,7 +120,7 @@ class FakeHardcoverLibrary(
         val bookId: Long,
         var statusId: Int,
         val editionId: Long?,
-        val reads: MutableList<Read> = mutableListOf(),
+        val reads: MutableList<Read> = [],
         var updatedAt: String = "",
         var rating: Double? = null,
         var privacySettingId: Int = 1,

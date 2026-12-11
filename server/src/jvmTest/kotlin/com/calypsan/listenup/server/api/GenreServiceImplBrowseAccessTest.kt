@@ -92,7 +92,7 @@ class GenreServiceImplBrowseAccessTest :
                     val result = scoped.browseBooks(GenreId("g-fantasy"))
 
                     val success = result.shouldBeInstanceOf<AppResult.Success<List<BookId>>>()
-                    success.data.map { it.value } shouldBe listOf("public-book")
+                    success.data.map { it.value } shouldBe ["public-book"]
                 }
             }
         }
@@ -116,7 +116,7 @@ class GenreServiceImplBrowseAccessTest :
                     val result = scoped.browseBooks(GenreId("g-fantasy"))
 
                     val success = result.shouldBeInstanceOf<AppResult.Success<List<BookId>>>()
-                    success.data.map { it.value }.sorted() shouldBe listOf("private-book", "public-book")
+                    success.data.map { it.value }.sorted() shouldBe ["private-book", "public-book"]
                 }
             }
         }

@@ -45,7 +45,7 @@ object FacetIdentity {
     private const val HASH_PRIME = 31u
 
     private val PALETTE =
-        listOf(
+        [
             "#2E5AA0",
             "#B04A66",
             "#8A5A20",
@@ -58,12 +58,12 @@ object FacetIdentity {
             "#1F6A74",
             "#A6602E",
             "#5B3A8A",
-        )
+        ]
 
     // Order matters: the first matching pattern wins (e.g. SCIENCE before SELF_HELP, SCIFI/HISTORY
     // before LITERARY's broad "fiction" match).
     private val ICON_PATTERNS: List<Pair<FacetIcon, Regex>> =
-        listOf(
+        [
             FacetIcon.FANTASY to Regex("fantasy|myth|magic|dragon"),
             FacetIcon.SCIFI to Regex("sci-?fi|science fiction|space|dystop"),
             FacetIcon.MYSTERY to Regex("mystery|thriller|crime|detective|noir"),
@@ -90,7 +90,7 @@ object FacetIdentity {
             FacetIcon.POLITICS to Regex("politic|social|society"),
             FacetIcon.TECH to Regex("tech|comput|program|engineer"),
             FacetIcon.SPORT to Regex("sport|game"),
-        )
+        ]
 
     /** A stable accent hue (hex string) for [name], hashed deterministically into the palette. */
     fun hue(name: String): String {

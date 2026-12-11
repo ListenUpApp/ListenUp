@@ -223,7 +223,7 @@ internal fun LibraryLoadedContent(
     onPlayBook: (String) -> Unit = {},
     onShareBook: ((bookId: String, title: String) -> Unit)? = null,
     onEditBook: ((String) -> Unit)? = null,
-    previewBookIds: List<String> = emptyList(),
+    previewBookIds: List<String> = [],
     downloadPhases: Map<String, DownloadPhase> = emptyMap(),
 ) {
     val haptics = LocalHaptics.current

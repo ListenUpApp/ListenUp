@@ -570,7 +570,7 @@ private class SlotElement {
 private fun fadeThrough(page: HTMLElement) {
     animateComposited(
         page,
-        listOf(Keyframe.of(opacity = 0.0, transform = "scale($FADE_THROUGH_SCALE)"), Keyframe.of(1.0, "none")),
+        [Keyframe.of(opacity = 0.0, transform = "scale($FADE_THROUGH_SCALE)"), Keyframe.of(1.0, "none")],
         MotionToken.MOVE,
     )
 }
@@ -619,7 +619,7 @@ private fun px(value: Number): String = "${value}px"
 
 private fun ratio(value: Number): String = if (value.toDouble().isFinite()) value.toString() else "1"
 
-private val FLIGHT_VARS = listOf("dx", "dy", "ox", "oy", "s", "sx", "sy")
+private val FLIGHT_VARS = ["dx", "dy", "ox", "oy", "s", "sx", "sy"]
 
 /** The mini player's transport bar. */
 private const val BAR_SELECTOR = ".tport"

@@ -64,14 +64,14 @@ class CookieCarrierScopeTest :
         // distinction these assertions turn on. If one of these ever moves back behind JWT_PROVIDER
         // the browser breaks silently: the image simply never appears.
         val blobReadPaths =
-            listOf(
+            [
                 "/api/v1/books/no-such-book/cover",
                 "/api/v1/covers/no-such-book",
                 "/api/v1/books/no-such-book/documents/no-such-doc",
                 "/api/v1/contributors/no-such-contributor/photo",
                 "/api/v1/series/no-such-series/cover",
                 "/api/v1/avatars/no-such-user",
-            )
+            ]
 
         test("a cookie authenticates every byte-serving GET") {
             bootedServer { token ->

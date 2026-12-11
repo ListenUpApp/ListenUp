@@ -149,7 +149,7 @@ internal fun ListenerCard(
             label = DiscoverWords.listenerLabel(session.bookTitle, session.displayName, session.isLive, whenText),
             href = Routes.Book.detail(session.bookId).toUrl(),
             onOpen = { selection.press(session.bookId) { onOpenBook(session.bookId) } },
-            classes = listOf("disc-listener-book"),
+            classes = ["disc-listener-book"],
         ) {
             Cover(
                 title = session.bookTitle,
@@ -279,7 +279,7 @@ private fun SomethingNewBody(
             if (state.isEmpty) {
                 QuietLine(DiscoverWords.NO_NEW_BOOKS_YET)
             } else {
-                ScrollRow(row, classes = listOf("disc-picks")) {
+                ScrollRow(row, classes = ["disc-picks"]) {
                     state.books.forEach { book ->
                         key(book.id) { PickCard(book, onOpenBook, selection) }
                     }
@@ -302,7 +302,7 @@ internal fun PickCard(
         label = null,
         href = Routes.Book.detail(book.id).toUrl(),
         onOpen = { selection.press(book.id) { onOpenBook(book.id) } },
-        classes = listOf("disc-card"),
+        classes = ["disc-card"],
     ) {
         Cover(
             title = book.title,
@@ -398,7 +398,7 @@ private fun RecentCard(
         label = null,
         href = Routes.Book.detail(book.id).toUrl(),
         onOpen = { selection.press(book.id) { onOpenBook(book.id) } },
-        classes = listOf("disc-card"),
+        classes = ["disc-card"],
     ) {
         Cover(
             title = book.title,

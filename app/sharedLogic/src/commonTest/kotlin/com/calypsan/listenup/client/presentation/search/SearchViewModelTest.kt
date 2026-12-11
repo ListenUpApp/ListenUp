@@ -55,7 +55,7 @@ class SearchViewModelTest :
 
         fun createSearchResult(
             query: String = "test",
-            hits: List<SearchHit> = emptyList(),
+            hits: List<SearchHit> = [],
             total: Int = hits.size,
         ): SearchResult =
             SearchResult(
@@ -146,7 +146,7 @@ class SearchViewModelTest :
                 everySuspend { fixture.searchRepository.search(any(), any(), any(), any(), any()) } returns
                     createSearchResult(
                         query = "test",
-                        hits = listOf(createBookHit()),
+                        hits = [createBookHit()],
                     )
                 val viewModel = fixture.build()
                 keepStateHot(viewModel)
@@ -222,7 +222,7 @@ class SearchViewModelTest :
             runTest {
                 val fixture = createFixture()
                 everySuspend { fixture.searchRepository.search(any(), any(), any(), any(), any()) } returns
-                    createSearchResult(query = "test", hits = listOf(createBookHit()))
+                    createSearchResult(query = "test", hits = [createBookHit()])
                 val viewModel = fixture.build()
                 keepStateHot(viewModel)
                 advanceUntilIdle()
@@ -244,7 +244,7 @@ class SearchViewModelTest :
             runTest {
                 val fixture = createFixture()
                 everySuspend { fixture.searchRepository.search(any(), any(), any(), any(), any()) } returns
-                    createSearchResult(hits = listOf(createBookHit()))
+                    createSearchResult(hits = [createBookHit()])
                 val viewModel = fixture.build()
                 keepStateHot(viewModel)
 
@@ -264,7 +264,7 @@ class SearchViewModelTest :
         test("search success emits Results carrying query and types") {
             runTest {
                 val fixture = createFixture()
-                val expectedHits = listOf(createBookHit(), createContributorHit())
+                val expectedHits = [createBookHit(), createContributorHit()]
                 everySuspend { fixture.searchRepository.search(any(), any(), any(), any(), any()) } returns
                     createSearchResult(hits = expectedHits)
                 val viewModel = fixture.build()
@@ -288,7 +288,7 @@ class SearchViewModelTest :
                 everySuspend {
                     fixture.searchRepository.search(any(), any(), any(), any(), any())
                 } calls {
-                    if (reachable) createSearchResult(hits = listOf(createBookHit("b1"))) else error("offline")
+                    if (reachable) createSearchResult(hits = [createBookHit("b1")]) else error("offline")
                 }
                 val viewModel = fixture.build()
                 keepStateHot(viewModel)
@@ -390,7 +390,7 @@ class SearchViewModelTest :
                 viewModel.toggleTypeFilter(SearchHitType.SERIES)
                 advanceUntilIdle()
 
-                viewModel.state.value.selectedTypeNames shouldBe listOf("SERIES")
+                viewModel.state.value.selectedTypeNames shouldBe ["SERIES"]
             }
         }
 
@@ -406,7 +406,7 @@ class SearchViewModelTest :
                 viewModel.toggleTypeFilter(SearchHitType.BOOK)
                 advanceUntilIdle()
 
-                viewModel.state.value.selectedTypeNames shouldBe listOf("BOOK", "TAG")
+                viewModel.state.value.selectedTypeNames shouldBe ["BOOK", "TAG"]
             }
         }
 
@@ -421,7 +421,7 @@ class SearchViewModelTest :
                 // Pins the exact strings iOS parses back through Swift Export's generated
                 // `SearchHitType(_ description:)` init — a rename on either side must fail here.
                 viewModel.state.value.selectedTypeNames shouldBe
-                    listOf("BOOK", "CONTRIBUTOR", "SERIES", "TAG")
+                    ["BOOK", "CONTRIBUTOR", "SERIES", "TAG"]
             }
         }
 
@@ -442,7 +442,7 @@ class SearchViewModelTest :
                 verifySuspend {
                     fixture.searchRepository.search(
                         query = "test",
-                        types = listOf(SearchHitType.BOOK),
+                        types = [SearchHitType.BOOK],
                         genres = null,
                         genrePath = null,
                         limit = 30,
@@ -486,7 +486,7 @@ class SearchViewModelTest :
                 verifySuspend {
                     fixture.searchRepository.search(
                         query = "test",
-                        types = listOf(SearchHitType.SERIES),
+                        types = [SearchHitType.SERIES],
                         genres = null,
                         genrePath = null,
                         limit = 30,
@@ -498,7 +498,7 @@ class SearchViewModelTest :
                 verifySuspend(not) {
                     fixture.searchRepository.search(
                         query = "test",
-                        types = listOf(SearchHitType.BOOK, SearchHitType.SERIES),
+                        types = [SearchHitType.BOOK, SearchHitType.SERIES],
                         genres = null,
                         genrePath = null,
                         limit = 30,
@@ -576,7 +576,7 @@ class SearchViewModelTest :
             runTest {
                 val fixture = createFixture()
                 everySuspend { fixture.searchRepository.search(any(), any(), any(), any(), any()) } returns
-                    createSearchResult(hits = listOf(createBookHit()))
+                    createSearchResult(hits = [createBookHit()])
                 val viewModel = fixture.build()
                 keepStateHot(viewModel)
 

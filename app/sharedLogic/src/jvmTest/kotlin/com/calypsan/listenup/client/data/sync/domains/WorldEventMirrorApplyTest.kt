@@ -24,7 +24,7 @@ import kotlinx.coroutines.test.runTest
 private fun payload(
     id: String,
     type: WorldEventType = WorldEventType.JOINS,
-    mentionIds: List<String> = listOf("c1", "g1"),
+    mentionIds: List<String> = ["c1", "g1"],
     revision: Long = 5,
     deletedAt: Long? = null,
 ) = WorldEventSyncPayload(
@@ -85,8 +85,8 @@ class WorldEventMirrorApplyTest :
             runTest {
                 val db = createInMemoryTestDatabase()
                 val apply = WorldEventMirrorApply(db)
-                apply.upsert(payload("w1", mentionIds = listOf("c1", "g1", "stale")))
-                apply.upsert(payload("w1", mentionIds = listOf("c1", "g1"), revision = 6))
+                apply.upsert(payload("w1", mentionIds = ["c1", "g1", "stale"]))
+                apply.upsert(payload("w1", mentionIds = ["c1", "g1"], revision = 6))
 
                 val row =
                     db
@@ -97,7 +97,7 @@ class WorldEventMirrorApplyTest :
                 row.event.type shouldBe WorldEventType.JOINS
                 row.event.detail shouldBe "Primus"
                 row.event.positionMs shouldBe 60_000L
-                row.mentionIds shouldContainExactlyInAnyOrder listOf("c1", "g1")
+                row.mentionIds shouldContainExactlyInAnyOrder ["c1", "g1"]
                 db.close()
             }
         }
@@ -121,7 +121,7 @@ class WorldEventMirrorApplyTest :
                 val apply = WorldEventMirrorApply(db)
                 apply.upsert(payload("w1"))
                 apply.tombstoneFromItem(
-                    payload("w1", type = WorldEventType.UNKNOWN, revision = 9, deletedAt = 50, mentionIds = emptyList()),
+                    payload("w1", type = WorldEventType.UNKNOWN, revision = 9, deletedAt = 50, mentionIds = []),
                 )
 
                 db.worldEventDao().getById("w1").shouldBeNull()
@@ -149,8 +149,8 @@ class WorldEventMirrorApplyTest :
                 dao.upsert(event("elsewhere", homeBookId = "b2"))
                 dao.upsert(event("gone", homeBookId = "b1", deletedAt = 3))
 
-                dao.liveIdsTouchingBooks(listOf("b1"), listOf("b1"), listOf("b1")) shouldContainExactlyInAnyOrder
-                    listOf("homed", "anchored", "in-series")
+                dao.liveIdsTouchingBooks(["b1"], ["b1"], ["b1"]) shouldContainExactlyInAnyOrder
+                    ["homed", "anchored", "in-series"]
                 db.close()
             }
         }

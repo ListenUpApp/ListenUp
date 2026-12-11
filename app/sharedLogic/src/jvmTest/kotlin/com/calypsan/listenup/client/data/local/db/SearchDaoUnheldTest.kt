@@ -29,9 +29,9 @@ class SearchDaoUnheldTest :
                 )
 
                 // The premise: the held book is the top hit of the never-stranded search.
-                db.searchDao().searchBooks("mist*", limit = 1).map { it.book.id.value } shouldBe listOf("held")
+                db.searchDao().searchBooks("mist*", limit = 1).map { it.book.id.value } shouldBe ["held"]
 
-                db.searchDao().searchUnheldBooks("mist*", limit = 1).map { it.book.id.value } shouldBe listOf("visible")
+                db.searchDao().searchUnheldBooks("mist*", limit = 1).map { it.book.id.value } shouldBe ["visible"]
             }
         }
 
@@ -41,11 +41,11 @@ class SearchDaoUnheldTest :
                 HeldBookFixture.hold(db, "held")
                 db.searchDao().insertBookFts("held", "Mist", null, null, null, null, null, null)
 
-                db.searchDao().searchUnheldBooks("mist*", limit = 5) shouldBe emptyList()
+                db.searchDao().searchUnheldBooks("mist*", limit = 5) shouldBe []
 
                 HeldBookFixture.applyReleaseEcho(db, "held")
 
-                db.searchDao().searchUnheldBooks("mist*", limit = 5).map { it.book.id.value } shouldBe listOf("held")
+                db.searchDao().searchUnheldBooks("mist*", limit = 5).map { it.book.id.value } shouldBe ["held"]
             }
         }
     })

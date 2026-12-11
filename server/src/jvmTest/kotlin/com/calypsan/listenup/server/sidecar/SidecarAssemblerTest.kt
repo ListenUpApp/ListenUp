@@ -30,7 +30,7 @@ class SidecarAssemblerTest :
                     id = "book1",
                     title = "The Way of Kings",
                     contributors =
-                        listOf(
+                        [
                             BookContributorPayload(
                                 id = "c1",
                                 name = "Brandon Sanderson",
@@ -38,7 +38,7 @@ class SidecarAssemblerTest :
                                 role = "author",
                                 creditedAs = null,
                             ),
-                        ),
+                        ],
                 ).copy(
                     asin = "B0ABCDEFG",
                     fieldProvenance = mapOf(BookField.TITLE to FieldProvenance(FieldSourceKind.USER, at = 7L)),
@@ -50,7 +50,7 @@ class SidecarAssemblerTest :
             sidecar.identity.asin shouldBe "B0ABCDEFG"
             sidecar.identity.titleAuthor shouldBe "The Way of Kings / Brandon Sanderson"
             sidecar.metadata.title shouldBe "The Way of Kings"
-            sidecar.metadata.contributors shouldBe listOf(SidecarContributor(name = "Brandon Sanderson", role = "author"))
+            sidecar.metadata.contributors shouldBe [SidecarContributor(name = "Brandon Sanderson", role = "author")]
             sidecar.fieldProvenance shouldBe mapOf("TITLE" to FieldProvenance(FieldSourceKind.USER, at = 7L))
         }
 
@@ -60,10 +60,10 @@ class SidecarAssemblerTest :
                     .copy(
                         chapterSource = ChapterSource.USER,
                         chapters =
-                            listOf(
+                            [
                                 BookChapterPayload(id = "ch1", title = "Prelude", duration = 60_000L, startTime = 0L),
                                 BookChapterPayload(id = "ch2", title = "Prologue", duration = 120_000L, startTime = 60_000L),
-                            ),
+                            ],
                     )
 
             val sidecar = assembler.assemble(book)
@@ -72,10 +72,10 @@ class SidecarAssemblerTest :
             chapters.shouldNotBeNull()
             chapters.source shouldBe "USER"
             chapters.entries shouldBe
-                listOf(
+                [
                     SidecarChapter(title = "Prelude", startMs = 0L),
                     SidecarChapter(title = "Prologue", startMs = 60_000L),
-                )
+                ]
         }
 
         test("scanner-sourced (EMBEDDED) chapters are excluded — chapters is null") {
@@ -84,9 +84,9 @@ class SidecarAssemblerTest :
                     .copy(
                         chapterSource = ChapterSource.EMBEDDED,
                         chapters =
-                            listOf(
+                            [
                                 BookChapterPayload(id = "ch1", title = "Ch 1", duration = 60_000L, startTime = 0L),
-                            ),
+                            ],
                     )
 
             val sidecar = assembler.assemble(book)
@@ -100,9 +100,9 @@ class SidecarAssemblerTest :
                     .copy(
                         chapterSource = ChapterSource.EMBEDDED,
                         chapters =
-                            listOf(
+                            [
                                 BookChapterPayload(id = "ch1", title = "Ch 1", duration = 60_000L, startTime = 0L),
-                            ),
+                            ],
                     )
 
             val sidecar = assembler.assemble(book)
@@ -128,7 +128,7 @@ class SidecarAssemblerTest :
 
             // Declaration order, not insertion order: identical curation must produce byte-identical
             // JSON or the round-trip hash discriminator would see a self-write as external.
-            sidecar.fieldProvenance.keys.toList() shouldBe listOf("TITLE", "SERIES")
+            sidecar.fieldProvenance.keys.toList() shouldBe ["TITLE", "SERIES"]
         }
 
         test("scan-tier provenance is NOT written — a rescan re-derives it, so persisting it restores nothing") {
@@ -169,20 +169,20 @@ class SidecarAssemblerTest :
                 bookPayloadFixture(
                     id = "book1",
                     title = "Book",
-                    series = listOf(BookSeriesPayload(id = "s1", name = "The Stormlight Archive", sequence = 1.0)),
+                    series = [BookSeriesPayload(id = "s1", name = "The Stormlight Archive", sequence = 1.0)],
                 )
 
             val sidecar = assembler.assemble(book)
 
-            sidecar.metadata.series shouldBe listOf(SidecarSeriesEntry(name = "The Stormlight Archive", sequence = "1"))
+            sidecar.metadata.series shouldBe [SidecarSeriesEntry(name = "The Stormlight Archive", sequence = "1")]
         }
 
         test("tag names are emitted in stable sorted order") {
             val book = bookPayloadFixture(id = "book1", title = "Book")
 
-            val sidecar = assembler.assemble(book, tagNames = listOf("zeta", "alpha", "Favorites"))
+            val sidecar = assembler.assemble(book, tagNames = ["zeta", "alpha", "Favorites"])
 
-            sidecar.metadata.tags shouldBe listOf("Favorites", "alpha", "zeta")
+            sidecar.metadata.tags shouldBe ["Favorites", "alpha", "zeta"]
         }
 
         test("no tags — metadata.tags is empty") {

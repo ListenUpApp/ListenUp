@@ -117,7 +117,7 @@ class StatsRecorderMilestoneEmissionTest :
                             .sortedBy { it.milestoneValue }
 
                     milestones shouldHaveSize 2
-                    milestones.map { it.milestoneValue } shouldBe listOf(10, 50)
+                    milestones.map { it.milestoneValue } shouldBe [10, 50]
                 }
             }
         }

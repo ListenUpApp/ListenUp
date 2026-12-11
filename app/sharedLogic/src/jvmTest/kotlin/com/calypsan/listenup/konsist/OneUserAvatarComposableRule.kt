@@ -12,7 +12,7 @@ import io.kotest.matchers.shouldBe
 class OneUserAvatarComposableRule :
     FunSpec({
         test("no feature code imports ProfileAvatar or ClickableUserAvatar") {
-            val banned = listOf("ProfileAvatar", "ClickableUserAvatar")
+            val banned = ["ProfileAvatar", "ClickableUserAvatar"]
             val clientFiles =
                 productionScope()
                     .files
@@ -31,6 +31,6 @@ class OneUserAvatarComposableRule :
                             .filter { ban -> file.imports.any { imp -> imp.name.endsWith(".$ban") } }
                             .map { ban -> "${file.path}: $ban" }
                     }
-            offenders shouldBe emptyList()
+            offenders shouldBe []
         }
     })

@@ -47,7 +47,7 @@ class PlayerBookBlockTest {
         composeRule.onNodeWithText("Chapter 6 of 75").assertDoesNotExist()
         composeRule.onNodeWithText("Brandon Sanderson").assertDoesNotExist()
         composeRule.onNodeWithText("Kate Reading").performClick()
-        opened shouldBe listOf("n2")
+        opened shouldBe ["n2"]
     }
 
     @Test

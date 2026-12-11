@@ -28,7 +28,7 @@ private const val HTTP_NOT_FOUND = 404
  * lock open indefinitely against a network that is genuinely gone. When the budget is spent the
  * listener is told, and the manual path in front of them works — see [needsPrepareBeforePlay].
  */
-private val RECOVERY_BACKOFF_MS = listOf(1_000L, 2_000L, 4_000L, 8_000L, 16_000L)
+private val RECOVERY_BACKOFF_MS = [1_000L, 2_000L, 4_000L, 8_000L, 16_000L]
 
 /** How many automatic recovery attempts a single stall gets before the listener is told. */
 internal val RECOVERY_ATTEMPT_BUDGET = RECOVERY_BACKOFF_MS.size

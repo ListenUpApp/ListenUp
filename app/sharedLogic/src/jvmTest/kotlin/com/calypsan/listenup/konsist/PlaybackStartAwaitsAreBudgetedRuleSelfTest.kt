@@ -22,7 +22,7 @@ class PlaybackStartAwaitsAreBudgetedRuleSelfTest :
         )
 
         val cases =
-            listOf(
+            [
                 Case(
                     "explicit timeout, not idempotent",
                     "channel.call(timeout = BOUND, idempotent = false) { it.getPosition(id) }",
@@ -77,7 +77,7 @@ class PlaybackStartAwaitsAreBudgetedRuleSelfTest :
                     unbudgeted = false,
                     idempotent = false,
                 ),
-            )
+            ]
 
         cases.forEach { case ->
             test("hasUnbudgetedRpcAwait: ${case.label}") {

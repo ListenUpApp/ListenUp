@@ -77,7 +77,7 @@ class BookMatchReviewTest {
         setReview(MatchFixtures.ready)
 
         val headings =
-            listOf("Cover", "Changes", "Fills a gap", "You edited this", "Genres & moods", "Chapter names", "Already the same")
+            ["Cover", "Changes", "Fills a gap", "You edited this", "Genres & moods", "Chapter names", "Already the same"]
         headings.forEach { heading ->
             scrollTo(heading)
             composeRule.onNode(isHeading() and hasText(heading)).assertIsDisplayed()
@@ -86,7 +86,7 @@ class BookMatchReviewTest {
 
     @Test
     fun `an empty section is not rendered`() {
-        setReview(MatchFixtures.ready.copy(fillsGap = emptyList()))
+        setReview(MatchFixtures.ready.copy(fillsGap = []))
 
         composeRule.onAllNodes(isHeading() and hasText("Fills a gap")).fetchSemanticsNodes().size shouldBe 0
     }
@@ -116,7 +116,7 @@ class BookMatchReviewTest {
             .assert(
                 SemanticsMatcher.expectValue(
                     SemanticsProperties.ContentDescription,
-                    listOf("Description, proposed from Atlas, changes yours"),
+                    ["Description, proposed from Atlas, changes yours"],
                 ),
             )
     }
@@ -201,7 +201,7 @@ class BookMatchReviewTest {
 
         composeRule
             .onNode(
-                SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Remove Science Fiction")),
+                SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, ["Remove Science Fiction"]),
             ).performClick()
 
         actions.calls shouldContain "remove:GENRES:Science Fiction"

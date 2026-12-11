@@ -83,7 +83,7 @@ class CollectionRowVisibilityTest :
 
                     val page = collections.pullSince(userId = null, cursor = 0, limit = PULL_LIMIT, extraWhere = frag)
 
-                    page.items.map { it.id } shouldContainExactlyInAnyOrder listOf("owned", "shared")
+                    page.items.map { it.id } shouldContainExactlyInAnyOrder ["owned", "shared"]
                 }
             }
         }
@@ -109,7 +109,7 @@ class CollectionRowVisibilityTest :
 
                     val page = shares.pullSince(userId = null, cursor = 0, limit = PULL_LIMIT, extraWhere = frag)
 
-                    page.items.map { it.id } shouldContainExactlyInAnyOrder listOf("s-naming-member", "s-on-owned")
+                    page.items.map { it.id } shouldContainExactlyInAnyOrder ["s-naming-member", "s-on-owned"]
                 }
             }
         }
@@ -135,7 +135,7 @@ class CollectionRowVisibilityTest :
                     val page = memberships.pullSince(userId = null, cursor = 0, limit = PULL_LIMIT, extraWhere = frag)
 
                     page.items.map { CollectionBookId(it.collectionId, it.bookId).asString() } shouldContainExactlyInAnyOrder
-                        listOf("owned:b1")
+                        ["owned:b1"]
                 }
             }
         }
@@ -158,7 +158,7 @@ class CollectionRowVisibilityTest :
                     frag shouldBe null
                     val page = collections.pullSince(userId = null, cursor = 0, limit = PULL_LIMIT, extraWhere = frag)
 
-                    page.items.map { it.id } shouldContainExactlyInAnyOrder listOf("private", "inbox")
+                    page.items.map { it.id } shouldContainExactlyInAnyOrder ["private", "inbox"]
                 }
             }
         }

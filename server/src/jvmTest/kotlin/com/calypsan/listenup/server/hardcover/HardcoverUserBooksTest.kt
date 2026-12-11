@@ -33,7 +33,7 @@ class HardcoverUserBooksTest :
                         .shouldBeInstanceOf<HardcoverCall.Ok<HardcoverUserBook?>>()
                         .value!!
                 shelf.statusId shouldBe HardcoverStatus.READING
-                shelf.reads.map { it.finishedAt } shouldBe listOf("2017-02-03", null)
+                shelf.reads.map { it.finishedAt } shouldBe ["2017-02-03", null]
                 shelf.openRead!!.startedAt shouldBe "2026-05-22"
             }
         }
@@ -134,7 +134,7 @@ class HardcoverUserBooksTest :
                 val userBooks = HardcoverUserBooks(hardcover.client())
 
                 userBooks.deleteRead("hc_at_1", stray) shouldBe HardcoverCall.Ok(Unit)
-                hardcover.shelfFor(HC_BOOK)!!.reads.map { it.id } shouldBe listOf(kept)
+                hardcover.shelfFor(HC_BOOK)!!.reads.map { it.id } shouldBe [kept]
                 val sent = hardcover.requests.single { it.operation == "delete_user_book_read" }.variables
                 sent.getValue("id").jsonPrimitive.content shouldBe stray.toString()
 
@@ -149,7 +149,7 @@ class HardcoverUserBooksTest :
                     hardcover.seedShelf(HC_BOOK, HardcoverStatus.READING, "2026-01-01" to "2026-02-01", "2026-05-10" to null)
                 HardcoverUserBooks(hardcover.client()).setStatus("hc_at_1", shelf.id, HardcoverStatus.READ)
                 hardcover.shelfFor(HC_BOOK)!!.reads.map { it.startedAt to it.finishedAt } shouldBe
-                    listOf("2026-01-01" to "2026-02-01", "2026-05-10" to FAKE_TODAY)
+                    ["2026-01-01" to "2026-02-01", "2026-05-10" to FAKE_TODAY]
             }
         }
 

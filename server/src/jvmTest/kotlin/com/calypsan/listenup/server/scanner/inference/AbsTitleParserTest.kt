@@ -46,27 +46,27 @@ class AbsTitleParserTest :
 
         test("single narrator") {
             AbsTitleParser.parse("Title {Michael Kramer}") shouldBe
-                ParsedTitle(title = "Title", narrators = listOf("Michael Kramer"))
+                ParsedTitle(title = "Title", narrators = ["Michael Kramer"])
         }
 
         test("two narrators comma-separated") {
             AbsTitleParser.parse("Title {Michael Kramer, Kate Reading}") shouldBe
-                ParsedTitle(title = "Title", narrators = listOf("Michael Kramer", "Kate Reading"))
+                ParsedTitle(title = "Title", narrators = ["Michael Kramer", "Kate Reading"])
         }
 
         test("two narrators semicolon-separated") {
             AbsTitleParser.parse("Title {Michael Kramer; Kate Reading}") shouldBe
-                ParsedTitle(title = "Title", narrators = listOf("Michael Kramer", "Kate Reading"))
+                ParsedTitle(title = "Title", narrators = ["Michael Kramer", "Kate Reading"])
         }
 
         test("two narrators with ampersand") {
             AbsTitleParser.parse("Title {Michael Kramer & Kate Reading}") shouldBe
-                ParsedTitle(title = "Title", narrators = listOf("Michael Kramer", "Kate Reading"))
+                ParsedTitle(title = "Title", narrators = ["Michael Kramer", "Kate Reading"])
         }
 
         test("narrators with 'and'") {
             AbsTitleParser.parse("Title {Michael Kramer and Kate Reading}") shouldBe
-                ParsedTitle(title = "Title", narrators = listOf("Michael Kramer", "Kate Reading"))
+                ParsedTitle(title = "Title", narrators = ["Michael Kramer", "Kate Reading"])
         }
 
         // ========== Year ==========
@@ -176,7 +176,7 @@ class AbsTitleParserTest :
                     publishedYear = 2010,
                     sequence = "2",
                     asin = "B0015T963C",
-                    narrators = listOf("Michael Kramer"),
+                    narrators = ["Michael Kramer"],
                 )
         }
 

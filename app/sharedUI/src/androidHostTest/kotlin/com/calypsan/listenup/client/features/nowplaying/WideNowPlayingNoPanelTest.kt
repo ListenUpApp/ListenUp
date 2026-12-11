@@ -58,6 +58,6 @@ class WideNowPlayingNoPanelTest {
     fun `the series is still reachable, as a link`() {
         wide()
         composeRule.onNodeWithText("The Stormlight Archive · Book 1").assertHasClickAction().performClick()
-        picked shouldBe listOf(PlayerMenuItem.GoToSeries("s1"))
+        picked shouldBe [PlayerMenuItem.GoToSeries("s1")]
     }
 }

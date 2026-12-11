@@ -131,7 +131,7 @@ class StatsRecorderStreakMilestoneRunTest :
                         rig.clock.instant = at(day, 21)
                         rig.arrive(span("live-$n", endedAt = at(day, 20)))
                     }
-                    rig.streakMilestones().map { it.milestoneValue } shouldBe listOf(7, 14, 30)
+                    rig.streakMilestones().map { it.milestoneValue } shouldBe [7, 14, 30]
 
                     // Oct 3, 07:00 local: the decay sweep sees no listening since Oct 1 and calls the
                     // streak broken — Oct 2's listening is still sitting on the phone.
@@ -154,7 +154,7 @@ class StatsRecorderStreakMilestoneRunTest :
                         .getForUser(userId)
                         .shouldNotBeNull()
                         .currentStreakDays shouldBe 43
-                    rig.streakMilestones().map { it.milestoneValue } shouldBe listOf(7, 14, 30)
+                    rig.streakMilestones().map { it.milestoneValue } shouldBe [7, 14, 30]
                 }
             }
         }
@@ -172,7 +172,7 @@ class StatsRecorderStreakMilestoneRunTest :
                         )
                     }
                     // The rows as production holds them: dated at announcement time, mid-run.
-                    listOf(7 to LocalDate(2026, 8, 28), 14 to LocalDate(2026, 9, 4), 30 to LocalDate(2026, 9, 20))
+                    [7 to LocalDate(2026, 8, 28), 14 to LocalDate(2026, 9, 4), 30 to LocalDate(2026, 9, 20)]
                         .forEach { [value, day] ->
                             rig.activityRecorder.record(
                                 userId,
@@ -217,12 +217,12 @@ class StatsRecorderStreakMilestoneRunTest :
                     }
 
                     val milestones = rig.streakMilestones()
-                    milestones.map { it.milestoneValue } shouldBe listOf(7, 7)
+                    milestones.map { it.milestoneValue } shouldBe [7, 7]
                     milestones.map { it.occurredAt } shouldBe
-                        listOf(
+                        [
                             at(LocalDate(2026, 8, 7), 20).toEpochMilliseconds(),
                             at(LocalDate(2026, 8, 15), 20).toEpochMilliseconds(),
-                        )
+                        ]
                 }
             }
         }

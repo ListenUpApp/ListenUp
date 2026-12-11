@@ -33,7 +33,7 @@ class BrowseSignInEdgesTest :
 
         test("fires once when a signed-out session becomes authenticated") {
             runTest {
-                edgesOf(signedOut, authenticated("s1")) shouldBe listOf(Unit)
+                edgesOf(signedOut, authenticated("s1")) shouldBe [Unit]
             }
         }
 
@@ -72,7 +72,7 @@ class BrowseSignInEdgesTest :
         test("fires again on a second sign-out and sign-in") {
             runTest {
                 edgesOf(signedOut, authenticated("s1"), signedOut, authenticated("s2")) shouldBe
-                    listOf(Unit, Unit)
+                    [Unit, Unit]
             }
         }
     })

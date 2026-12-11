@@ -36,7 +36,7 @@ class BookChaptersGroupedTest :
         afterTest { mounts.disposeAll() }
 
         val book =
-            listOf("Credits", "Part I", "1", "2", "3", "4", "5", "6", "Part II", "7", "8", "9").mapIndexed { i, title ->
+            ["Credits", "Part I", "1", "2", "3", "4", "5", "6", "Part II", "7", "8", "9"].mapIndexed { i, title ->
                 Chapter(
                     id = "c$i",
                     title = title,
@@ -137,7 +137,7 @@ class BookChaptersGroupedTest :
             showAll(root)
 
             chapterRows(root) shouldContainExactly
-                listOf(
+                [
                     "1: Credits",
                     "2: Part I",
                     "3: 1",
@@ -150,7 +150,7 @@ class BookChaptersGroupedTest :
                     "10: 7",
                     "11: 8",
                     "12: 9",
-                )
+                ]
         }
 
         test("a part is a heading above its chapters, not a button, and nothing opens or closes") {
@@ -190,13 +190,13 @@ class BookChaptersGroupedTest :
         test("the collapsed window shows five rows, with a divider wherever it crosses into a part") {
             val root = mount(currentIndex = 7)
 
-            chapterRows(root) shouldContainExactly listOf("6: 4", "7: 5", "8: 6", "9: Part II", "10: 7")
+            chapterRows(root) shouldContainExactly ["6: 4", "7: 5", "8: 6", "9: Part II", "10: 7"]
             dividers(root).map { it.querySelector(".bd-part-t")?.textContent } shouldContainExactly
-                listOf("Part I", "Part II")
+                ["Part I", "Part II"]
         }
 
         test("a divider reads as a clear break: space above and a rule, except at the top of the card") {
-            for (wide in listOf(false, true)) {
+            for (wide in [false, true]) {
                 val root = mount(currentIndex = 7, wide = wide)
                 val [first, second] = dividers(root)
 

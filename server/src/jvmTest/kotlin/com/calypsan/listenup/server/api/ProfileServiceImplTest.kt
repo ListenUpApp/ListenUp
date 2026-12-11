@@ -304,7 +304,7 @@ class ProfileServiceImplTest :
 
                     // The projection every client syncs must carry the advanced avatar version, or the
                     // revert silently never busts the cached bitmap on any device.
-                    val row = sql.publicProfilesQueries.selectByIds(listOf("u1")).executeAsOneOrNull()
+                    val row = sql.publicProfilesQueries.selectByIds(["u1"]).executeAsOneOrNull()
                     row?.avatar_updated_at shouldBe t2
                     // And the orphaned bytes are gone so GET /avatars/{id} 404s.
                     imageStore.pathFor("u1").shouldBeNull()

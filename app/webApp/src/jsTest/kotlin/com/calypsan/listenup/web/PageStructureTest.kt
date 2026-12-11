@@ -51,7 +51,7 @@ class PageStructureTest :
             (document.activeElement as? HTMLElement)?.blur()
         }
 
-        listOf(
+        [
             "/",
             "/library",
             "/library/contributors",
@@ -61,7 +61,7 @@ class PageStructureTest :
             "/notifications",
             "/settings",
             "/admin",
-        ).forEach { path ->
+        ].forEach { path ->
             test("$path has exactly one H1, and no heading skips a level") {
                 val [host, router, composition] =
                     mountAt(
@@ -114,7 +114,7 @@ class PageStructureTest :
             // The regression this guards is the one the audit counted: 31 private title rules
             // drifting between 1.5rem and 2.1rem, and Library's title rendered at 1.17em.
             val looks =
-                listOf("/library", "/search", "/discover", "/settings", "/admin").map { path ->
+                ["/library", "/search", "/discover", "/settings", "/admin"].map { path ->
                     val [host, router, composition] = mountAt(path, isAdmin = flowOf(true))
                     try {
                         awaitFrame()
@@ -136,7 +136,7 @@ class PageStructureTest :
 
             try {
                 host.querySelectorAll("nav").asList().map { (it as HTMLElement).getAttribute("aria-label") } shouldBe
-                    listOf("Main", "Account")
+                    ["Main", "Account"]
             } finally {
                 composition.dispose()
                 router.dispose()
@@ -180,7 +180,7 @@ private class PageState(
 )
 
 private val PAGE_STATES =
-    listOf(
+    [
         PageState("Home, loading") { mountAt("/") },
         PageState("Home, failed") { mountAt("/", openHome = fixedHome(HomeUiState.Error(UnexpectedClientError(), TimeOfDay.Afternoon))) },
         PageState("Library, loading") { mountAt("/library") },
@@ -217,4 +217,4 @@ private val PAGE_STATES =
         PageState("a member, loading") { mountAt("/admin/user/u1", isAdmin = flowOf(true)) },
         PageState("file organization, loading") { mountAt("/admin/organize", isAdmin = flowOf(true)) },
         PageState("an unknown settings page") { mountAt("/settings/nonsense") },
-    )
+    ]

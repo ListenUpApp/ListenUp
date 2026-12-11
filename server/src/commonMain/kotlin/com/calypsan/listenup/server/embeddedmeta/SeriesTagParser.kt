@@ -28,7 +28,7 @@ object SeriesTagParser {
         part: String?,
     ): List<SeriesEntry> {
         val trimmedName = name?.trim().orEmpty()
-        if (trimmedName.isEmpty()) return emptyList()
+        if (trimmedName.isEmpty()) return []
 
         if (trimmedName.contains(';') && part?.contains(';') == true) {
             val names = trimmedName.split(';').map { it.trim() }.filter { it.isNotEmpty() }
@@ -38,7 +38,7 @@ object SeriesTagParser {
             }
         }
         val sequence = part?.run { trim().ifEmpty { null } }
-        return listOf(SeriesEntry(name = trimmedName, sequence = sequence))
+        return [SeriesEntry(name = trimmedName, sequence = sequence)]
     }
 
     /**

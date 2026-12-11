@@ -70,7 +70,7 @@ class StorageWideLayoutTest {
                 totalStorageUsed = 2L * 1024 * 1024 * 1024,
                 availableStorage = 8L * 1024 * 1024 * 1024,
                 downloadedBooks =
-                    listOf(
+                    [
                         DownloadedBookSummary(
                             "b1",
                             "The Way of Kings",
@@ -95,7 +95,7 @@ class StorageWideLayoutTest {
                             55,
                             coverPath = "/tmp/cover-b3.webp",
                         ),
-                    ),
+                    ],
             )
     }
 }

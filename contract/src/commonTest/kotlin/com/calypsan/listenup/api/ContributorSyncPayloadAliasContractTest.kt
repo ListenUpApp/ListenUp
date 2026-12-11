@@ -24,11 +24,11 @@ class ContributorSyncPayloadAliasContractTest :
                     updatedAt = 1_700_000_000L,
                     createdAt = 1_700_000_000L,
                     deletedAt = null,
-                    aliases = listOf("Richard Bachman", "John Swithen"),
+                    aliases = ["Richard Bachman", "John Swithen"],
                 )
             roundTrip<ContributorSyncPayload>(original) shouldBe original
             roundTrip<ContributorSyncPayload>(original).aliases shouldContainExactly
-                listOf("Richard Bachman", "John Swithen")
+                ["Richard Bachman", "John Swithen"]
         }
 
         test("should round-trip aliases when list is empty") {
@@ -41,7 +41,7 @@ class ContributorSyncPayloadAliasContractTest :
                     updatedAt = 1_700_000_001L,
                     createdAt = 1_700_000_001L,
                     deletedAt = null,
-                    aliases = emptyList(),
+                    aliases = [],
                 )
             roundTrip<ContributorSyncPayload>(original) shouldBe original
             roundTrip<ContributorSyncPayload>(original).aliases.shouldBeEmpty()

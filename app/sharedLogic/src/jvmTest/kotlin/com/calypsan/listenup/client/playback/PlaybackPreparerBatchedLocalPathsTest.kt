@@ -84,7 +84,7 @@ class PlaybackPreparerBatchedLocalPathsTest :
                 ),
             )
             db.audioFileDao().upsertAll(
-                listOf(
+                [
                     AudioFileEntity(
                         bookId = bookId,
                         index = 0,
@@ -105,7 +105,7 @@ class PlaybackPreparerBatchedLocalPathsTest :
                         duration = 2_000L,
                         size = 2_000L,
                     ),
-                ),
+                ],
             )
         }
 
@@ -156,10 +156,10 @@ class PlaybackPreparerBatchedLocalPathsTest :
                         ContractPreparedPlayback(
                             bookId = bookId.value,
                             audioFiles =
-                                listOf(
+                                [
                                     PreparedAudioFile(audioFile1, 0, "/api/v1/audio/x/$audioFile1?sig=a", "mp3", 1_000L, 1_000L),
                                     PreparedAudioFile(audioFile2, 1, "/api/v1/audio/x/$audioFile2?sig=b", "mp3", 2_000L, 2_000L),
-                                ),
+                                ],
                             resumePosition = null,
                         ),
                     )
@@ -186,7 +186,7 @@ class PlaybackPreparerBatchedLocalPathsTest :
                 result.timeline.files[1].streamingUrl shouldBe ""
 
                 // The N+1 is actually gone: one batched call carrying every id, zero per-file calls.
-                verifySuspend(VerifyMode.exactly(1)) { downloadService.getLocalPaths(listOf(audioFile1, audioFile2)) }
+                verifySuspend(VerifyMode.exactly(1)) { downloadService.getLocalPaths([audioFile1, audioFile2]) }
                 verifySuspend(VerifyMode.exactly(0)) { downloadService.getLocalPath(any()) }
             }
         }

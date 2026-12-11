@@ -36,7 +36,7 @@ class SuspendTransactionRetryLocalTest :
                 }
 
             result shouldBe "ok"
-            observedPerAttempt shouldBe listOf("desired-value", "desired-value")
+            observedPerAttempt shouldBe ["desired-value", "desired-value"]
         }
 
         test("single successful attempt sees the context value, and it does not leak into an unrelated call") {
@@ -80,6 +80,6 @@ class SuspendTransactionRetryLocalTest :
                 }
             }
 
-            observed shouldBe listOf("A", "B", "A")
+            observed shouldBe ["A", "B", "A"]
         }
     })

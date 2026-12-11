@@ -185,12 +185,12 @@ private fun newCountingScanner(
     val realParser =
         EmbeddedMetadataParser(
             detector = AudioFormatDetector(),
-            parsers = listOf(Mp3Parser()),
+            parsers = [Mp3Parser()],
         )
     val countingParser = CountingEmbeddedMetadataParser(realParser, counter)
     val scanner =
         Scanner(
-            library = testLibrary(folders = listOf(fixture.root.toString())),
+            library = testLibrary(folders = [fixture.root.toString()]),
             metadataReader = AbsMetadataReader(contractJson),
             embeddedMetadataParser = countingParser,
             eventBus = eventBus,
@@ -211,7 +211,7 @@ internal class CountingEmbeddedMetadataParser(
     private val counter: AtomicInteger,
 ) : EmbeddedMetadataParser(
         detector = AudioFormatDetector(),
-        parsers = emptyList(),
+        parsers = [],
     ) {
     override suspend fun parse(path: Path): AppResult<EmbeddedAudioMetadata> {
         counter.incrementAndGet()

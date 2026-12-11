@@ -85,7 +85,7 @@ internal object CandidateRanker {
                 score = score,
                 isBest = false,
                 isCurrentLink = books.any { it.viaLink },
-                reasons = emptyList(),
+                reasons = [],
             )
         return candidate.copy(
             reasons = reasons(subject, candidate, otherStore(books.mapNotNull { it.region }, searchRegion)),

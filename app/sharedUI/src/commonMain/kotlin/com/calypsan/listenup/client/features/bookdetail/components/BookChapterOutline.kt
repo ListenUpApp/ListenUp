@@ -132,7 +132,7 @@ private fun PartDivider(
     val count = chapterCount(part.chapterCount)
     val length = part.durationMs.milliseconds
     val summary = stringResource(Res.string.book_detail_part_summary, count, DurationFormatter.hoursMinutes(length))
-    val sentence = listOf(part.title, count, spokenDuration(length)).joinToString(", ")
+    val sentence = [part.title, count, spokenDuration(length)].joinToString(", ")
     val spaceAbove: Dp =
         when {
             isFirst -> 0.dp

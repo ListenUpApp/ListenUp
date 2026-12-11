@@ -23,7 +23,7 @@ class SeriesCardParentTest {
                 seriesWithBooks =
                     SeriesWithBooks(
                         series = Series(id = SeriesId("cosmere"), name = "Cosmere"),
-                        books = emptyList(),
+                        books = [],
                         bookSequences = emptyMap(),
                         subSeriesCount = subSeriesCount,
                     ),

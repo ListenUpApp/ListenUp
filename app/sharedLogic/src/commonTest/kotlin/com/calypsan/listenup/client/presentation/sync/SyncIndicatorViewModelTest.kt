@@ -38,8 +38,8 @@ import kotlinx.coroutines.test.setMain
  * plus retry/dismiss recording.
  */
 private class FakePendingOperationRepository : PendingOperationRepository {
-    val visible = MutableStateFlow<List<PendingOperation>>(emptyList())
-    val failed = MutableStateFlow<List<PendingOperation>>(emptyList())
+    val visible = MutableStateFlow<List<PendingOperation>>([])
+    val failed = MutableStateFlow<List<PendingOperation>>([])
     val retried = mutableListOf<String>()
     val dismissed = mutableListOf<String>()
 
@@ -110,7 +110,7 @@ class SyncIndicatorViewModelTest :
         test("state derives pendingCount from visible PENDING operations") {
             runTest(testDispatcher) {
                 val repo = FakePendingOperationRepository()
-                repo.visible.value = listOf(pendingOp("op1"), pendingOp("op2"))
+                repo.visible.value = [pendingOp("op1"), pendingOp("op2")]
                 val vm = buildViewModel(repo)
 
                 vm.state.test {
@@ -126,7 +126,7 @@ class SyncIndicatorViewModelTest :
         test("state maps failed operations to descriptions with hasErrors") {
             runTest(testDispatcher) {
                 val repo = FakePendingOperationRepository()
-                repo.failed.value = listOf(failedOp("op1", entityId = "book1234xyz", lastError = "SYNC_NOT_FOUND"))
+                repo.failed.value = [failedOp("op1", entityId = "book1234xyz", lastError = "SYNC_NOT_FOUND")]
                 val vm = buildViewModel(repo)
 
                 vm.state.test {
@@ -152,8 +152,8 @@ class SyncIndicatorViewModelTest :
                 vm.onEvent(SyncIndicatorUiEvent.DismissOperation("op2"))
                 testDispatcher.scheduler.advanceUntilIdle()
 
-                repo.retried shouldBe listOf("op1")
-                repo.dismissed shouldBe listOf("op2")
+                repo.retried shouldBe ["op1"]
+                repo.dismissed shouldBe ["op2"]
             }
         }
 
@@ -161,10 +161,10 @@ class SyncIndicatorViewModelTest :
             runTest(testDispatcher) {
                 val repo = FakePendingOperationRepository()
                 repo.failed.value =
-                    listOf(
+                    [
                         failedOp("op1", entityId = "e1", lastError = "SYNC_NOT_FOUND"),
                         failedOp("op2", entityId = "e2", lastError = "SYNC_NOT_FOUND"),
-                    )
+                    ]
                 val vm = buildViewModel(repo)
 
                 vm.state.test {
@@ -175,7 +175,7 @@ class SyncIndicatorViewModelTest :
                     cancelAndIgnoreRemainingEvents()
                 }
 
-                repo.retried shouldBe listOf("op1", "op2")
+                repo.retried shouldBe ["op1", "op2"]
             }
         }
 

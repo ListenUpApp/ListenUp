@@ -20,14 +20,14 @@ import kotlinx.coroutines.test.runTest
 import kotlin.time.Duration.Companion.seconds
 
 private val US = MetadataLocale("us")
-private val KEY = BookCandidateKey(listOf(ExternalRef("audible", "B0X", "uk"), ExternalRef("hardcover", "77")))
+private val KEY = BookCandidateKey([ExternalRef("audible", "B0X", "uk"), ExternalRef("hardcover", "77")])
 
 private fun reviewer(vararg providers: FakeCatalogProvider) =
     BookReviewer(
         coordinator = EnrichmentCoordinator(MetadataProviderRegistry(providers.toList()), EnrichmentRoutes.DEFAULT),
         probe = { null },
         genreIdentity = { _ -> LabelIdentity { s, yours -> yours.any { it.equals(s, ignoreCase = true) } } },
-        currentMoods = { listOf(BookMood("m1", "Hopeful")) },
+        currentMoods = { [BookMood("m1", "Hopeful")] },
         displayName = { if (it == "u1") "Sam" else null },
     )
 
@@ -36,7 +36,7 @@ class BookReviewerTest :
         test("each provider is asked by the candidate's own refs, and the review carries the book's revision") {
             runTest {
                 val audible = FakeCatalogProvider(AUDIBLE, core = AppResult.Success(core(description = "New.")))
-                val hardcover = FakeCatalogProvider(HARDCOVER, moods = listOf("Hopeful", "Tense"))
+                val hardcover = FakeCatalogProvider(HARDCOVER, moods = ["Hopeful", "Tense"])
                 val model = reviewer(audible, hardcover).review(yourBook(), KEY, US).shouldSucceed()
                 audible.asked.first().asin shouldBe "B0X"
                 hardcover.asked
@@ -44,9 +44,9 @@ class BookReviewerTest :
                     .refFor(HARDCOVER)
                     ?.id shouldBe "77"
                 model.review.basedOnRevision shouldBe 7L
-                model.review.moods.yours shouldBe listOf("Hopeful")
+                model.review.moods.yours shouldBe ["Hopeful"]
                 model.review.moods.suggested
-                    .map { it.label } shouldBe listOf("Tense")
+                    .map { it.label } shouldBe ["Tense"]
                 model.review.fields
                     .single { it.field == BookField.DESCRIPTION }
                     .state shouldBe FieldState.FILLS_GAP
@@ -108,7 +108,7 @@ class BookReviewerTest :
         test("a Hardcover-only candidate is reviewable") {
             runTest {
                 val hardcover = FakeCatalogProvider(HARDCOVER, core = AppResult.Success(core(description = "From Hardcover.")))
-                val key = BookCandidateKey(listOf(ExternalRef("hardcover", "77")))
+                val key = BookCandidateKey([ExternalRef("hardcover", "77")])
                 reviewer(FakeCatalogProvider(AUDIBLE), hardcover)
                     .review(yourBook(), key, US)
                     .shouldSucceed()

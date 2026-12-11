@@ -99,7 +99,7 @@ class HomeNoticesTest {
                     state =
                         homeReady(
                             slot = HomeSlot.Absent,
-                            everythingInProgress = listOf(babel(downloaded = false)),
+                            everythingInProgress = [babel(downloaded = false)],
                             connectivity = HomeConnectivity.ServerUnreachable,
                         ),
                     stats = HomeStatsUiState.Loading,
@@ -125,7 +125,7 @@ class HomeNoticesTest {
                     state =
                         homeReady(
                             slot = HomeSlot.Absent,
-                            everythingInProgress = listOf(babel(downloaded = false)),
+                            everythingInProgress = [babel(downloaded = false)],
                             connectivity = HomeConnectivity.LocalNetworkBlocked,
                         ),
                     stats = HomeStatsUiState.Loading,
@@ -165,7 +165,7 @@ class HomeNoticesTest {
                     state =
                         homeReady(
                             slot = HomeSlot.Absent,
-                            everythingInProgress = emptyList(),
+                            everythingInProgress = [],
                             continueListeningError = UnexpectedClientError(),
                         ),
                     stats = HomeStatsUiState.Loading,
@@ -209,7 +209,7 @@ class HomeNoticesTest {
                     state =
                         homeReady(
                             slot = HomeSlot.Absent,
-                            everythingInProgress = emptyList(),
+                            everythingInProgress = [],
                             connectivity = HomeConnectivity.Offline,
                             continueListeningError = UnexpectedClientError(),
                         ),

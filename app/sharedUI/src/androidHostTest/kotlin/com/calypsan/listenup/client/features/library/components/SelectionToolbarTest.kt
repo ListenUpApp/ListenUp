@@ -115,7 +115,7 @@ class SelectionToolbarTest {
         val actions = composeRule.onNodeWithTag("selection-actions").fetchSemanticsNode().boundsInRoot
         val header = composeRule.onNodeWithTag("selection-header").fetchSemanticsNode().boundsInRoot
         (actions.top > header.bottom + 200f) shouldBe true
-        listOf("Add to shelf", "Add to collection", "Edit").forEach {
+        ["Add to shelf", "Add to collection", "Edit"].forEach {
             composeRule.onNodeWithText(it).assertHasClickAction()
         }
     }
@@ -143,7 +143,7 @@ class SelectionToolbarTest {
     fun `every action is at least the 48dp touch target`() {
         render(onEdit = {})
 
-        listOf("Add to shelf", "Add to collection", "Edit").forEach {
+        ["Add to shelf", "Add to collection", "Edit"].forEach {
             composeRule.onNode(hasText(it) and hasClickAction()).assertHeightIsAtLeast(48.dp)
         }
     }

@@ -55,7 +55,7 @@ private fun databaseBeforeV81(): Pair<String, DataSource> {
     val ds = fileBackedTestDataSource("jdbc:sqlite:$path")
     MigrationRunner(path).migrate(upTo = 80)
     ds.execute("INSERT INTO libraries (id, name, created_at, updated_at) VALUES ('lib', 'Library', 0, 0)")
-    listOf("book1", "book2").forEach { book ->
+    ["book1", "book2"].forEach { book ->
         ds.execute(
             "INSERT INTO books (id, library_id, title, total_duration, root_rel_path, scanned_at, revision, created_at, updated_at) " +
                 "VALUES ('$book', 'lib', 'Book', 0, '$book', 0, 1, 0, 0)",
@@ -73,7 +73,7 @@ class V81MigrationTest :
     FunSpec({
         test("V81 offers history once to each existing connection that has own reads from before it connected") {
             val [path, ds] = databaseBeforeV81()
-            listOf("u1", "u2", "u3", "u4").forEach { ds.user(it) }
+            ["u1", "u2", "u3", "u4"].forEach { ds.user(it) }
             // u1: connected at 1000 with a read finished at 500 — history.
             ds.connection("u1", connectedAt = 1_000)
             ds.read("r1", "u1", "book1", finishedAt = 500)

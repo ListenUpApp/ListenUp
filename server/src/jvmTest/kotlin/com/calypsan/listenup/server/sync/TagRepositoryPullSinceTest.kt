@@ -20,7 +20,7 @@ class TagRepositoryPullSinceTest :
                     repo.upsert(Tag("c", "gamma", "gamma", 0, 0))
                     val page = repo.pullSince(userId = null, cursor = 0L, limit = 100)
                     page.items shouldHaveSize 3
-                    page.items.map { it.id } shouldBe listOf("a", "b", "c")
+                    page.items.map { it.id } shouldBe ["a", "b", "c"]
                     page.hasMore shouldBe false
                     page.nextCursor shouldBe page.items.last().revision
                 }
@@ -35,7 +35,7 @@ class TagRepositoryPullSinceTest :
                     repo.upsert(Tag("b", "beta", "beta", 0, 0)) // revision 2
                     repo.upsert(Tag("c", "gamma", "gamma", 0, 0)) // revision 3
                     val page = repo.pullSince(userId = null, cursor = 1L, limit = 100)
-                    page.items.map { it.id } shouldBe listOf("b", "c")
+                    page.items.map { it.id } shouldBe ["b", "c"]
                 }
             }
         }

@@ -31,7 +31,7 @@ private val logger = KotlinLogging.logger {}
 internal const val MAX_FILE_ATTEMPTS: Int = 3
 
 /** Grows between attempts so a brief outage isn't met with three requests inside a second. */
-private val RETRY_BACKOFF = listOf(1.seconds, 4.seconds)
+private val RETRY_BACKOFF = [1.seconds, 4.seconds]
 
 /**
  * Production [UploadRepository] — the session state machine over [UploadApiContract].
@@ -59,7 +59,7 @@ internal class UploadRepositoryImpl(
             // Nothing selected is not a failure — it is zero books uploaded, which is exactly what
             // the server would have answered. No session is minted for it.
             if (candidates.isEmpty()) {
-                send(UploadStep.Done(UploadFinalizeResult(books = emptyList())))
+                send(UploadStep.Done(UploadFinalizeResult(books = [])))
                 return@channelFlow
             }
 

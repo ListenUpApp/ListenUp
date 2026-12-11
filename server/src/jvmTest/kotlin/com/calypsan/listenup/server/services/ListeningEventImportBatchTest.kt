@@ -51,12 +51,12 @@ class ListeningEventImportBatchTest :
                             )
 
                         // Identical pre-existing event in both DBs — a re-applied import re-upserts it.
-                        listOf(single to "uA", batch to "uA").forEach { [repo, user] ->
+                        [single to "uA", batch to "uA"].forEach { [repo, user] ->
                             repo.upsert(eventPayload("evt-seed", "book-seed"), clientOpId = null, userId = user)
                         }
 
                         val fixture =
-                            listOf(
+                            [
                                 ImportListeningEventWrite("uA", eventPayload("evt-1", "book-1")),
                                 ImportListeningEventWrite("uA", eventPayload("evt-2", "book-2")),
                                 // Re-upsert of the seeded id — append-only, domain fields must not change.
@@ -66,14 +66,14 @@ class ListeningEventImportBatchTest :
                                 ImportListeningEventWrite("uA", eventPayload("evt-3", "book-3", startPositionMs = 7_777L)),
                                 ImportListeningEventWrite("uB", eventPayload("evt-4", "book-4")),
                                 ImportListeningEventWrite("uB", eventPayload("evt-5", "book-5")),
-                            )
+                            ]
 
                         fixture.forEach { write ->
                             single.upsert(write.event, clientOpId = null, userId = write.userId)
                         }
                         batch.upsertAllForImport(fixture)
 
-                        listOf("uA", "uB").forEach { user ->
+                        ["uA", "uB"].forEach { user ->
                             eventSnapshot(singleDbs.sql, user) shouldBe eventSnapshot(batchDbs.sql, user)
                         }
                     }
@@ -91,7 +91,7 @@ private fun eventSnapshot(
         .selectForUserOrderedByEndedAt(userId)
         .executeAsList()
         .map { row ->
-            listOf(
+            [
                 row.id,
                 row.book_id,
                 row.start_position_ms,
@@ -105,7 +105,7 @@ private fun eventSnapshot(
                 row.created_at,
                 row.updated_at,
                 row.deleted_at,
-            ).joinToString("|")
+            ].joinToString("|")
         }.sorted()
 
 private fun eventPayload(

@@ -52,7 +52,7 @@ class AuthPresentationModuleVerifyTest :
         test("authPresentationModule wires up against its declared external dependencies") {
             authPresentationModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         ServerRepository::class,
                         ServerConfig::class,
                         InstanceRepository::class,
@@ -70,7 +70,7 @@ class AuthPresentationModuleVerifyTest :
                         AdoptServerUseCase::class,
                         RpcChannel::class,
                         String::class,
-                    ),
+                    ],
             )
         }
     })

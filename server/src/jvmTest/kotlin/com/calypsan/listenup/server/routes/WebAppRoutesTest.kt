@@ -88,7 +88,7 @@ class WebAppRoutesTest :
                 val root = webRoot()
                 application { routing { webAppRoutes(root) } }
 
-                listOf("/", "/assets/app.js").forEach { path ->
+                ["/", "/assets/app.js"].forEach { path ->
                     val response = client.get(path)
 
                     response.headers["X-Content-Type-Options"] shouldBe "nosniff"
@@ -105,7 +105,7 @@ class WebAppRoutesTest :
                 val root = webRoot()
                 application { routing { webAppRoutes(root) } }
 
-                listOf("/", "/assets/app.js").forEach { path ->
+                ["/", "/assets/app.js"].forEach { path ->
                     val policy = client.get(path).headers["Content-Security-Policy"].shouldNotBeNull()
                     val directives = policy.split("; ")
 

@@ -38,7 +38,7 @@ class PermissionFlagsMigrationTest :
                 )
                 v3.close()
 
-                val v4 = helper.runMigrationsAndValidate(version = 4, migrations = listOf(MIGRATION_3_4))
+                val v4 = helper.runMigrationsAndValidate(version = 4, migrations = [MIGRATION_3_4])
 
                 v4.withStatement(
                     """
@@ -72,7 +72,7 @@ class PermissionFlagsMigrationTest :
                 )
                 v3.close()
 
-                val v4 = helper.runMigrationsAndValidate(version = 4, migrations = listOf(MIGRATION_3_4))
+                val v4 = helper.runMigrationsAndValidate(version = 4, migrations = [MIGRATION_3_4])
 
                 v4.withStatement(
                     "SELECT displayName, isRoot, canEdit, canShare FROM users WHERE id = 'user1'",

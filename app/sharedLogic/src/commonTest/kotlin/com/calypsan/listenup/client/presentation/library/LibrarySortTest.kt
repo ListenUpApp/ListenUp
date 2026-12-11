@@ -36,14 +36,14 @@ class LibrarySortTest :
             libraryId = LibraryId("lib"),
             folderId = FolderId("folder"),
             title = title,
-            authors = listOf(BookContributor("a-$author", author)),
-            narrators = emptyList(),
+            authors = [BookContributor("a-$author", author)],
+            narrators = [],
             duration = durationMs,
             coverPath = null,
             addedAt = Timestamp(addedAt),
             updatedAt = Timestamp(addedAt),
             publishYear = year,
-            series = series?.let { listOf(BookSeries(seriesId = "s-$it", seriesName = it, sequence = sequence)) }.orEmpty(),
+            series = series?.let { [BookSeries(seriesId = "s-$it", seriesName = it, sequence = sequence)] }.orEmpty(),
         )
 
         fun sortBooksBy(
@@ -59,54 +59,54 @@ class LibrarySortTest :
 
         context("books") {
             test("title sorts case-insensitively in both directions") {
-                val books = listOf(book("banana"), book("Cherry"), book("apple"))
-                sortBooksBy(books, SortCategory.TITLE, asc) shouldBe listOf("apple", "banana", "Cherry")
-                sortBooksBy(books, SortCategory.TITLE, desc) shouldBe listOf("Cherry", "banana", "apple")
+                val books = [book("banana"), book("Cherry"), book("apple")]
+                sortBooksBy(books, SortCategory.TITLE, asc) shouldBe ["apple", "banana", "Cherry"]
+                sortBooksBy(books, SortCategory.TITLE, desc) shouldBe ["Cherry", "banana", "apple"]
             }
 
             test("ignoring articles files The Aardvark under A; not ignoring files it under T") {
-                val books = listOf(book("Mist"), book("The Aardvark"), book("Zoo"))
+                val books = [book("Mist"), book("The Aardvark"), book("Zoo")]
                 sortBooksBy(books, SortCategory.TITLE, ignoreArticles = true) shouldBe
-                    listOf("The Aardvark", "Mist", "Zoo")
+                    ["The Aardvark", "Mist", "Zoo"]
                 sortBooksBy(books, SortCategory.TITLE, ignoreArticles = false) shouldBe
-                    listOf("Mist", "The Aardvark", "Zoo")
+                    ["Mist", "The Aardvark", "Zoo"]
             }
 
             test("author breaks ties by title") {
-                val books = listOf(book("B", author = "Zed"), book("Z", author = "Amy"), book("A", author = "Zed"))
-                sortBooksBy(books, SortCategory.AUTHOR, asc) shouldBe listOf("Z", "A", "B")
-                sortBooksBy(books, SortCategory.AUTHOR, desc) shouldBe listOf("A", "B", "Z")
+                val books = [book("B", author = "Zed"), book("Z", author = "Amy"), book("A", author = "Zed")]
+                sortBooksBy(books, SortCategory.AUTHOR, asc) shouldBe ["Z", "A", "B"]
+                sortBooksBy(books, SortCategory.AUTHOR, desc) shouldBe ["A", "B", "Z"]
             }
 
             test("duration sorts by length") {
-                val books = listOf(book("mid", durationMs = 5), book("long", durationMs = 9), book("short", durationMs = 1))
-                sortBooksBy(books, SortCategory.DURATION, asc) shouldBe listOf("short", "mid", "long")
-                sortBooksBy(books, SortCategory.DURATION, desc) shouldBe listOf("long", "mid", "short")
+                val books = [book("mid", durationMs = 5), book("long", durationMs = 9), book("short", durationMs = 1)]
+                sortBooksBy(books, SortCategory.DURATION, asc) shouldBe ["short", "mid", "long"]
+                sortBooksBy(books, SortCategory.DURATION, desc) shouldBe ["long", "mid", "short"]
             }
 
             test("year puts books with no year last in either direction") {
-                val books = listOf(book("none", year = null), book("old", year = 1990), book("new", year = 2020))
-                sortBooksBy(books, SortCategory.YEAR, asc) shouldBe listOf("old", "new", "none")
-                sortBooksBy(books, SortCategory.YEAR, desc) shouldBe listOf("new", "old", "none")
+                val books = [book("none", year = null), book("old", year = 1990), book("new", year = 2020)]
+                sortBooksBy(books, SortCategory.YEAR, asc) shouldBe ["old", "new", "none"]
+                sortBooksBy(books, SortCategory.YEAR, desc) shouldBe ["new", "old", "none"]
             }
 
             test("added sorts by when the book arrived") {
-                val books = listOf(book("b", addedAt = 20), book("a", addedAt = 10), book("c", addedAt = 30))
-                sortBooksBy(books, SortCategory.ADDED, asc) shouldBe listOf("a", "b", "c")
-                sortBooksBy(books, SortCategory.ADDED, desc) shouldBe listOf("c", "b", "a")
+                val books = [book("b", addedAt = 20), book("a", addedAt = 10), book("c", addedAt = 30)]
+                sortBooksBy(books, SortCategory.ADDED, asc) shouldBe ["a", "b", "c"]
+                sortBooksBy(books, SortCategory.ADDED, desc) shouldBe ["c", "b", "a"]
             }
 
             test("rating puts unrated books last in both directions") {
-                val books = listOf(book("unrated"), book("low"), book("high"))
+                val books = [book("unrated"), book("low"), book("high")]
                 val scores = mapOf("low" to CombinedScore(2.0, 1), "high" to CombinedScore(4.5, 1))
                 sortBooksBy(books, SortCategory.RATING, asc, combinedScores = scores) shouldBe
-                    listOf("low", "high", "unrated")
+                    ["low", "high", "unrated"]
                 sortBooksBy(books, SortCategory.RATING, desc, combinedScores = scores) shouldBe
-                    listOf("high", "low", "unrated")
+                    ["high", "low", "unrated"]
             }
 
             test("listener rating reads the listener averages, not the combined score") {
-                val books = listOf(book("a"), book("b"), book("c"))
+                val books = [book("a"), book("b"), book("c")]
                 val averages = mapOf("a" to ListenerAverage(8.0, 2), "b" to ListenerAverage(4.0, 1))
                 val scores = mapOf("c" to CombinedScore(5.0, 9))
                 sortBooksBy(
@@ -115,26 +115,26 @@ class LibrarySortTest :
                     desc,
                     listenerAverages = averages,
                     combinedScores = scores,
-                ) shouldBe listOf("a", "b", "c")
+                ) shouldBe ["a", "b", "c"]
             }
 
             test("series orders by series name, then sequence, then title, with unseried books last ascending") {
                 val books =
-                    listOf(
+                    [
                         book("loose"),
                         book("Beta 2", series = "Beta", sequence = 2.0),
                         book("Alpha 2", series = "Alpha", sequence = 2.0),
                         book("Alpha 1b", series = "Alpha", sequence = 1.0),
                         book("Alpha 1a", series = "Alpha", sequence = 1.0),
-                    )
+                    ]
                 sortBooksBy(books, SortCategory.SERIES, asc) shouldBe
-                    listOf("Alpha 1a", "Alpha 1b", "Alpha 2", "Beta 2", "loose")
+                    ["Alpha 1a", "Alpha 1b", "Alpha 2", "Beta 2", "loose"]
             }
 
             test("categories that do not apply to books leave the order alone") {
-                val books = listOf(book("b"), book("a"))
-                sortBooksBy(books, SortCategory.NAME) shouldBe listOf("b", "a")
-                sortBooksBy(books, SortCategory.BOOK_COUNT) shouldBe listOf("b", "a")
+                val books = [book("b"), book("a")]
+                sortBooksBy(books, SortCategory.NAME) shouldBe ["b", "a"]
+                sortBooksBy(books, SortCategory.BOOK_COUNT) shouldBe ["b", "a"]
             }
         }
 
@@ -157,27 +157,27 @@ class LibrarySortTest :
             ) = sortSeries(series, SortState(category, direction), ignoreArticles).map { it.series.name }
 
             test("name honours ignore-articles") {
-                val series = listOf(seriesOf("Mist"), seriesOf("The Aardvark"), seriesOf("Zoo"))
+                val series = [seriesOf("Mist"), seriesOf("The Aardvark"), seriesOf("Zoo")]
                 sortSeriesBy(series, SortCategory.NAME, ignoreArticles = true) shouldBe
-                    listOf("The Aardvark", "Mist", "Zoo")
+                    ["The Aardvark", "Mist", "Zoo"]
                 sortSeriesBy(series, SortCategory.NAME, ignoreArticles = false) shouldBe
-                    listOf("Mist", "The Aardvark", "Zoo")
+                    ["Mist", "The Aardvark", "Zoo"]
             }
 
             test("name descending reverses") {
-                val series = listOf(seriesOf("A"), seriesOf("C"), seriesOf("B"))
-                sortSeriesBy(series, SortCategory.NAME, desc) shouldBe listOf("C", "B", "A")
+                val series = [seriesOf("A"), seriesOf("C"), seriesOf("B")]
+                sortSeriesBy(series, SortCategory.NAME, desc) shouldBe ["C", "B", "A"]
             }
 
             test("book count and added sort numerically") {
-                val series = listOf(seriesOf("a", 3, 20), seriesOf("b", 1, 30), seriesOf("c", 2, 10))
-                sortSeriesBy(series, SortCategory.BOOK_COUNT, desc) shouldBe listOf("a", "c", "b")
-                sortSeriesBy(series, SortCategory.ADDED, asc) shouldBe listOf("c", "a", "b")
+                val series = [seriesOf("a", 3, 20), seriesOf("b", 1, 30), seriesOf("c", 2, 10)]
+                sortSeriesBy(series, SortCategory.BOOK_COUNT, desc) shouldBe ["a", "c", "b"]
+                sortSeriesBy(series, SortCategory.ADDED, asc) shouldBe ["c", "a", "b"]
             }
 
             test("a category that does not apply falls back to name ascending") {
-                val series = listOf(seriesOf("b"), seriesOf("a"))
-                sortSeriesBy(series, SortCategory.DURATION, desc) shouldBe listOf("a", "b")
+                val series = [seriesOf("b"), seriesOf("a")]
+                sortSeriesBy(series, SortCategory.DURATION, desc) shouldBe ["a", "b"]
             }
         }
 
@@ -197,20 +197,20 @@ class LibrarySortTest :
             ) = sortContributors(people, SortState(category, direction)).map { it.contributor.name }
 
             test("name sorts case-insensitively") {
-                val people = listOf(person("bob"), person("Carol"), person("alice"))
-                sortPeopleBy(people, SortCategory.NAME, asc) shouldBe listOf("alice", "bob", "Carol")
-                sortPeopleBy(people, SortCategory.NAME, desc) shouldBe listOf("Carol", "bob", "alice")
+                val people = [person("bob"), person("Carol"), person("alice")]
+                sortPeopleBy(people, SortCategory.NAME, asc) shouldBe ["alice", "bob", "Carol"]
+                sortPeopleBy(people, SortCategory.NAME, desc) shouldBe ["Carol", "bob", "alice"]
             }
 
             test("book count sorts numerically") {
-                val people = listOf(person("a", 2), person("b", 9), person("c", 5))
-                sortPeopleBy(people, SortCategory.BOOK_COUNT, desc) shouldBe listOf("b", "c", "a")
-                sortPeopleBy(people, SortCategory.BOOK_COUNT, asc) shouldBe listOf("a", "c", "b")
+                val people = [person("a", 2), person("b", 9), person("c", 5)]
+                sortPeopleBy(people, SortCategory.BOOK_COUNT, desc) shouldBe ["b", "c", "a"]
+                sortPeopleBy(people, SortCategory.BOOK_COUNT, asc) shouldBe ["a", "c", "b"]
             }
 
             test("a category that does not apply falls back to name ascending") {
-                val people = listOf(person("b"), person("a"))
-                sortPeopleBy(people, SortCategory.YEAR, desc) shouldBe listOf("a", "b")
+                val people = [person("b"), person("a")]
+                sortPeopleBy(people, SortCategory.YEAR, desc) shouldBe ["a", "b"]
             }
         }
     })

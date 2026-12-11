@@ -41,7 +41,7 @@ class DiscoverTabletLayoutTest {
 
     @Test
     fun leaderboardAndActivitySitSideBySide() {
-        render(discoverState(activity = ActivityFeedUiState.Ready(listOf(activityRow("a", "finished_book")))))
+        render(discoverState(activity = ActivityFeedUiState.Ready([activityRow("a", "finished_book")])))
         val board = composeRule.onNode(hasText("Leaderboard") and isHeading()).getUnclippedBoundsInRoot()
         val feed = composeRule.onNode(hasText("Activity") and isHeading()).getUnclippedBoundsInRoot()
         assertTrue("the feed (${feed.left}) starts right of the board (${board.right})", feed.left > board.right)
@@ -61,10 +61,10 @@ class DiscoverTabletLayoutTest {
     @Test
     fun shelfOwnersSitSideBySide() {
         val owners =
-            listOf(
+            [
                 shelfOwner("maya", "Maya Chen", shelf("sh1", "Space")),
                 shelfOwner("ellie", "Ellie Ward", shelf("sh2", "Cosy")),
-            )
+            ]
         render(discoverState(shelves = DiscoverShelvesUiState.Ready(owners)))
         val first = composeRule.onNodeWithText("Maya Chen", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val second = composeRule.onNodeWithText("Ellie Ward", useUnmergedTree = true).getUnclippedBoundsInRoot()

@@ -166,8 +166,8 @@ internal class AdminSettingsServiceImpl(
 
     /** Every registered [RatingSource], with its enabled flag and health, as the admin sees it. */
     private suspend fun ratingSourceStatuses(): List<RatingSourceStatus> {
-        val sources = sourceSettings ?: return emptyList()
-        val registry = providerRegistry ?: return emptyList()
+        val sources = sourceSettings ?: return []
+        val registry = providerRegistry ?: return []
         val now = Clock.System.now().toEpochMilliseconds()
         return registry.capable<RatingSource>().map { source ->
             val [lastFetchedAt, lastError] = sources.health(source.ratingSource)

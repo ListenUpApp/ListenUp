@@ -38,7 +38,7 @@ class SyncEventDispatcherTest :
                 isTombstone: Boolean,
             ) = AppResult.Success(Unit)
 
-            override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = emptyList()
+            override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = []
         }
 
         class ScriptedHandler(
@@ -58,7 +58,7 @@ class SyncEventDispatcherTest :
                 isTombstone: Boolean,
             ) = AppResult.Success(Unit)
 
-            override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = emptyList()
+            override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = []
         }
 
         fun tagFrameAt(rev: Long): SyncFrame {
@@ -157,7 +157,7 @@ class SyncEventDispatcherTest :
                 var refetched = false
                 val router =
                     RefreshedDomainRouter(
-                        listOf(serverInfoDomain(refetch = { refetched = true })),
+                        [serverInfoDomain(refetch = { refetched = true })],
                     )
                 val dispatcher =
                     SyncEventDispatcher(
@@ -182,7 +182,7 @@ class SyncEventDispatcherTest :
                 var refetched = false
                 val router =
                     RefreshedDomainRouter(
-                        listOf(preferencesDomain(refetch = { refetched = true })),
+                        [preferencesDomain(refetch = { refetched = true })],
                     )
                 val dispatcher =
                     SyncEventDispatcher(
@@ -207,7 +207,7 @@ class SyncEventDispatcherTest :
                 var pinged = false
                 val router =
                     RefreshedDomainRouter(
-                        listOf(presenceDomain(ping = { pinged = true })),
+                        [presenceDomain(ping = { pinged = true })],
                     )
                 val dispatcher =
                     SyncEventDispatcher(
@@ -238,7 +238,7 @@ class SyncEventDispatcherTest :
                 var otherPinged = false
                 val router =
                     RefreshedDomainRouter(
-                        listOf(presenceDomain(ping = { otherPinged = true })),
+                        [presenceDomain(ping = { otherPinged = true })],
                     )
                 val dispatcher =
                     SyncEventDispatcher(
@@ -328,7 +328,7 @@ class SyncEventDispatcherTest :
         test("data event whose apply fails does not advance the cursor") {
             runTest {
                 val registry = ClientSyncDomainRegistry()
-                val handler = ScriptedHandler(ArrayDeque(listOf(AppResult.Failure(SyncError.SyncFailed()))))
+                val handler = ScriptedHandler(ArrayDeque([AppResult.Failure(SyncError.SyncFailed())]))
                 registry.register(handler)
                 var cursorAdvanced: Pair<String, Long>? = null
                 val dispatcher =
@@ -363,7 +363,7 @@ class SyncEventDispatcherTest :
         test("data event whose apply fails records the error in SyncEngineState") {
             runTest {
                 val registry = ClientSyncDomainRegistry()
-                val handler = ScriptedHandler(ArrayDeque(listOf(AppResult.Failure(SyncError.SyncFailed()))))
+                val handler = ScriptedHandler(ArrayDeque([AppResult.Failure(SyncError.SyncFailed())]))
                 registry.register(handler)
                 val state = SyncEngineState()
                 val dispatcher =
@@ -449,10 +449,10 @@ class SyncEventDispatcherTest :
                 val handler =
                     ScriptedHandler(
                         ArrayDeque(
-                            listOf(
+                            [
                                 AppResult.Failure(SyncError.SyncFailed()),
                                 AppResult.Success(Unit),
-                            ),
+                            ],
                         ),
                     )
                 registry.register(handler)
@@ -510,11 +510,11 @@ class SyncEventDispatcherTest :
                 val handler =
                     ScriptedHandler(
                         ArrayDeque(
-                            listOf(
+                            [
                                 AppResult.Success(Unit),
                                 AppResult.Failure(SyncError.SyncFailed()),
                                 AppResult.Success(Unit),
-                            ),
+                            ],
                         ),
                         hasBackstop = false,
                     )
@@ -560,7 +560,7 @@ class SyncEventDispatcherTest :
                 // cursor past the hole, or rev5's revision can never be redelivered.
                 val handler =
                     ScriptedHandler(
-                        ArrayDeque(listOf(AppResult.Success(Unit))),
+                        ArrayDeque([AppResult.Success(Unit)]),
                         hasBackstop = false,
                     )
                 registry.register(handler)
@@ -601,7 +601,7 @@ class SyncEventDispatcherTest :
                 val registry = ClientSyncDomainRegistry()
                 val handler =
                     ScriptedHandler(
-                        ArrayDeque(listOf(AppResult.Success(Unit))),
+                        ArrayDeque([AppResult.Success(Unit)]),
                         hasBackstop = true,
                     )
                 registry.register(handler)
@@ -647,14 +647,14 @@ class SyncEventDispatcherTest :
                 val handler =
                     ScriptedHandler(
                         ArrayDeque(
-                            listOf(
+                            [
                                 AppResult.Success(Unit),
                                 AppResult.Failure(SyncError.SyncFailed()),
                                 AppResult.Success(Unit),
                                 AppResult.Success(Unit),
                                 AppResult.Failure(SyncError.SyncFailed()),
                                 AppResult.Success(Unit),
-                            ),
+                            ],
                         ),
                         hasBackstop = false,
                     )
@@ -709,10 +709,10 @@ class SyncEventDispatcherTest :
                 val handler =
                     ScriptedHandler(
                         ArrayDeque(
-                            listOf(
+                            [
                                 AppResult.Failure(SyncError.SyncFailed()),
                                 AppResult.Success(Unit),
-                            ),
+                            ],
                         ),
                         hasBackstop = true,
                     )
@@ -751,7 +751,7 @@ class SyncEventDispatcherTest :
         test("a live frame does not advance an opt-out domain's cursor past a failed catch-up") {
             runTest {
                 val registry = ClientSyncDomainRegistry()
-                registry.register(ScriptedHandler(ArrayDeque(listOf(AppResult.Success(Unit))), hasBackstop = false))
+                registry.register(ScriptedHandler(ArrayDeque([AppResult.Success(Unit)]), hasBackstop = false))
                 val cursors = mutableMapOf("tags" to 100L)
                 val dispatcher =
                     SyncEventDispatcher(
@@ -773,7 +773,7 @@ class SyncEventDispatcherTest :
                 val registry = ClientSyncDomainRegistry()
                 registry.register(
                     ScriptedHandler(
-                        ArrayDeque(listOf(AppResult.Success(Unit), AppResult.Success(Unit))),
+                        ArrayDeque([AppResult.Success(Unit), AppResult.Success(Unit)]),
                         hasBackstop = false,
                     ),
                 )

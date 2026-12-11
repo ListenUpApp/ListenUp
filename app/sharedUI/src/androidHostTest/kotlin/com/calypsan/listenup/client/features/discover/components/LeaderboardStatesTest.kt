@@ -67,9 +67,9 @@ class LeaderboardStatesTest {
     private fun onlyYou() =
         LeaderboardUiState.Data(
             LeaderboardSnapshot(
-                time = listOf(entry(1, "me", "Simon", 29_520, isYou = true)),
-                books = emptyList(),
-                streak = emptyList(),
+                time = [entry(1, "me", "Simon", 29_520, isYou = true)],
+                books = [],
+                streak = [],
             ),
         )
 

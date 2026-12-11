@@ -6,7 +6,7 @@ import io.kotest.matchers.shouldBe
 class SeriesSuffixMatcherTest :
     FunSpec({
         context("stripTrailingSeriesSuffix removes a strict trailing Book/Vol+number suffix") {
-            listOf(
+            [
                 "Harry Potter and the Half-Blood Prince, Book 6" to "Harry Potter and the Half-Blood Prince",
                 "Harry Potter and the Sorcerer's Stone, Book 1" to "Harry Potter and the Sorcerer's Stone",
                 // Multi-colon: an earlier colon already carries the subtitle, so the trailing colon
@@ -22,7 +22,7 @@ class SeriesSuffixMatcherTest :
                 "The Hunger Games (The Hunger Games, Book One)" to "The Hunger Games",
                 "Some Title (Some Series #4)" to "Some Title",
                 "Wheel of Time, Volume 14" to "Wheel of Time",
-            ).forEach { [input, expected] ->
+            ].forEach { [input, expected] ->
                 test("'$input' -> '$expected'") {
                     SeriesSuffixMatcher.stripTrailingSeriesSuffix(input) shouldBe expected
                 }
@@ -30,7 +30,7 @@ class SeriesSuffixMatcherTest :
         }
 
         context("stripTrailingSeriesSuffix leaves false positives untouched") {
-            listOf(
+            [
                 "Myst - The Book of Atrus",
                 "The Black Book of Power",
                 "The New Big Book of Christian Mysticism",
@@ -41,7 +41,7 @@ class SeriesSuffixMatcherTest :
                 // `Part N` is internal book structure, not a series position — never stripped.
                 "It's a Wonderful Life, Part 2",
                 "Notes from Underground, Part 4",
-            ).forEach { input ->
+            ].forEach { input ->
                 test("'$input' unchanged") {
                     SeriesSuffixMatcher.stripTrailingSeriesSuffix(input) shouldBe input
                 }
@@ -49,7 +49,7 @@ class SeriesSuffixMatcherTest :
         }
 
         context("isSeriesReference detects a string that is really the series") {
-            listOf(
+            [
                 "Chaos Seeds, Book 3" to true,
                 "The Millennium Series, Book 3" to true,
                 "Book 3" to true,
@@ -60,7 +60,7 @@ class SeriesSuffixMatcherTest :
                 "An Essential Guide to Contemplative Spirituality" to false,
                 // `Part` is excluded, so a "…, Part N" subtitle is not mistaken for a series reference.
                 "A Memoir, Part Two" to false,
-            ).forEach { [input, expected] ->
+            ].forEach { [input, expected] ->
                 test("isSeriesReference('$input') == $expected") {
                     SeriesSuffixMatcher.isSeriesReference(input) shouldBe expected
                 }

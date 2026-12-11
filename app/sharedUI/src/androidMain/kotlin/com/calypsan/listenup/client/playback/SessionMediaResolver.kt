@@ -69,7 +69,7 @@ internal class SessionMediaResolver(
                 if (lastBook != null) {
                     listOfNotNull(browseTreeProvider.getBookItem(lastBook.bookId))
                 } else {
-                    emptyList()
+                    []
                 }
             }
 
@@ -87,7 +87,7 @@ internal class SessionMediaResolver(
 
             is PlaybackIntent.NotFound -> {
                 logger.warn { "No search results for: $query" }
-                emptyList()
+                []
             }
         }
     }

@@ -57,9 +57,9 @@ class ActivityFeedViewModelTest :
 
         class TestFixture {
             val activityRepository: ActivityRepository = mock()
-            val activitiesFlow = MutableStateFlow<List<Activity>>(emptyList())
+            val activitiesFlow = MutableStateFlow<List<Activity>>([])
             val activeSessionRepository: ActiveSessionRepository = mock()
-            val listeningNowFlow = MutableStateFlow<List<ActiveSession>>(emptyList())
+            val listeningNowFlow = MutableStateFlow<List<ActiveSession>>([])
             val syncRepository = RecordingSyncRepository()
             val auth = FakeAuthSession(userId = "me")
             val reachability = FakeServerReachability()
@@ -165,7 +165,7 @@ class ActivityFeedViewModelTest :
             runTest {
                 val fixture = createFixture()
                 fixture.activitiesFlow.value =
-                    listOf(createActivity(id = "a1", userId = "me"), createActivity(id = "a2", userId = "maya"))
+                    [createActivity(id = "a1", userId = "me"), createActivity(id = "a2", userId = "maya")]
 
                 val viewModel = fixture.build().also { keepStateHot(it) }
                 advanceUntilIdle()
@@ -174,7 +174,7 @@ class ActivityFeedViewModelTest :
                     viewModel.state.value
                         .shouldBeInstanceOf<ActivityFeedUiState.Ready>()
                         .activities
-                rows.map { it.id to it.isYou } shouldBe listOf("a1" to true, "a2" to false)
+                rows.map { it.id to it.isYou } shouldBe ["a1" to true, "a2" to false]
             }
         }
 
@@ -182,7 +182,7 @@ class ActivityFeedViewModelTest :
             runTest {
                 val fixture = createFixture()
                 fixture.auth.authState.value = AuthState.Initializing
-                fixture.activitiesFlow.value = listOf(createActivity(userId = "me"))
+                fixture.activitiesFlow.value = [createActivity(userId = "me")]
 
                 val viewModel = fixture.build().also { keepStateHot(it) }
                 advanceUntilIdle()
@@ -200,7 +200,7 @@ class ActivityFeedViewModelTest :
                 // Given
                 val fixture = createFixture()
                 val activity = createActivity(id = "activity-1")
-                fixture.activitiesFlow.value = listOf(activity)
+                fixture.activitiesFlow.value = [activity]
 
                 // When
                 val viewModel = fixture.build().also { keepStateHot(it) }
@@ -222,12 +222,12 @@ class ActivityFeedViewModelTest :
                 val book = Activity.ActivityBook("book-1", "Dungeon Crawler Carl", "Matt Dinniman", null, null)
                 val tenMinutes = 600_000L
                 fixture.activitiesFlow.value =
-                    listOf(
+                    [
                         createActivity(id = "newer", type = "listening_session")
                             .copy(occurredAtMs = 3_000_000L, durationMs = tenMinutes, book = book),
                         createActivity(id = "older", type = "listening_session")
                             .copy(occurredAtMs = 3_000_000L - tenMinutes, durationMs = 30_000L, book = book),
-                    )
+                    ]
 
                 val viewModel = fixture.build().also { keepStateHot(it) }
                 advanceUntilIdle()
@@ -286,7 +286,7 @@ class ActivityFeedViewModelTest :
                     flow {
                         collections++
                         if (collections == 1) throw SimulatedFailure("transient")
-                        emit(listOf(createActivity(id = "a-1")))
+                        emit([createActivity(id = "a-1")])
                     }
                 val viewModel = fixture.build().also { keepStateHot(it) }
                 advanceUntilIdle()
@@ -358,7 +358,7 @@ class ActivityFeedViewModelTest :
             runTest {
                 val fixture = createFixture()
                 fixture.activitiesFlow.value =
-                    listOf(
+                    [
                         createActivity(id = "a1", type = "finished_book").copy(
                             book =
                                 Activity.ActivityBook(
@@ -369,7 +369,7 @@ class ActivityFeedViewModelTest :
                                     coverHash = "h1",
                                 ),
                         ),
-                    )
+                    ]
 
                 val viewModel = fixture.build().also { keepStateHot(it) }
                 advanceUntilIdle()
@@ -388,7 +388,7 @@ class ActivityFeedViewModelTest :
         test("someone listening now is one live row, carrying the person and the book") {
             runTest {
                 val fixture = createFixture()
-                fixture.listeningNowFlow.value = listOf(liveSession("kyle", "Kyle Harnett", startedAt = 5_000L))
+                fixture.listeningNowFlow.value = [liveSession("kyle", "Kyle Harnett", startedAt = 5_000L)]
 
                 val viewModel = fixture.build().also { keepStateHot(it) }
                 advanceUntilIdle()
@@ -417,12 +417,12 @@ class ActivityFeedViewModelTest :
                 val fixture = createFixture()
                 // An event dated far in the future still sits beneath a live row: live means now.
                 fixture.activitiesFlow.value =
-                    listOf(createActivity(id = "event", type = "finished_book").copy(occurredAtMs = 9_000_000L))
+                    [createActivity(id = "event", type = "finished_book").copy(occurredAtMs = 9_000_000L)]
                 fixture.listeningNowFlow.value =
-                    listOf(
+                    [
                         liveSession("priya", "Priya", startedAt = 2_000L),
                         liveSession("kyle", "Kyle Harnett", startedAt = 1_000L),
-                    )
+                    ]
 
                 val viewModel = fixture.build().also { keepStateHot(it) }
                 advanceUntilIdle()
@@ -430,35 +430,35 @@ class ActivityFeedViewModelTest :
                 viewModel.state.value
                     .shouldBeInstanceOf<ActivityFeedUiState.Ready>()
                     .entries
-                    .map { it.id } shouldBe listOf("listening-now:priya", "listening-now:kyle", "event")
+                    .map { it.id } shouldBe ["listening-now:priya", "listening-now:kyle", "event"]
             }
         }
 
         test("the live row goes when the roster says they stopped, and their listen takes its place") {
             runTest {
                 val fixture = createFixture()
-                fixture.listeningNowFlow.value = listOf(liveSession("kyle", "Kyle Harnett", startedAt = 1_000L))
+                fixture.listeningNowFlow.value = [liveSession("kyle", "Kyle Harnett", startedAt = 1_000L)]
                 val viewModel = fixture.build().also { keepStateHot(it) }
                 advanceUntilIdle()
 
-                fixture.listeningNowFlow.value = emptyList()
+                fixture.listeningNowFlow.value = []
                 fixture.activitiesFlow.value =
-                    listOf(
+                    [
                         createActivity(id = "kyle-listened", type = "listening_session", userId = "kyle")
                             .copy(occurredAtMs = 2_000_000L, durationMs = 1_800_000L),
-                    )
+                    ]
                 advanceUntilIdle()
 
                 val ready = viewModel.state.value.shouldBeInstanceOf<ActivityFeedUiState.Ready>()
-                ready.listeningNow shouldBe emptyList()
-                ready.entries.map { it.id } shouldBe listOf("kyle-listened")
+                ready.listeningNow shouldBe []
+                ready.entries.map { it.id } shouldBe ["kyle-listened"]
             }
         }
 
         test("a feed holding only someone listening now is not empty") {
             runTest {
                 val fixture = createFixture()
-                fixture.listeningNowFlow.value = listOf(liveSession("kyle", "Kyle Harnett", startedAt = 1_000L))
+                fixture.listeningNowFlow.value = [liveSession("kyle", "Kyle Harnett", startedAt = 1_000L)]
 
                 val viewModel = fixture.build().also { keepStateHot(it) }
                 advanceUntilIdle()
@@ -481,14 +481,14 @@ class ActivityFeedViewModelTest :
                 fixture.build().also { keepStateHot(it) }
                 advanceUntilIdle()
 
-                asked shouldBe listOf("me")
+                asked shouldBe ["me"]
             }
         }
 
         test("with the server known to be down, the cached roster is last night's: nobody is listening now") {
             runTest {
                 val fixture = createFixture()
-                fixture.listeningNowFlow.value = listOf(liveSession("kyle", "Kyle Harnett", startedAt = 1_000L))
+                fixture.listeningNowFlow.value = [liveSession("kyle", "Kyle Harnett", startedAt = 1_000L)]
                 fixture.reachability.state.value = Reachability.Unreachable
 
                 val viewModel = fixture.build().also { keepStateHot(it) }
@@ -496,14 +496,14 @@ class ActivityFeedViewModelTest :
 
                 viewModel.state.value
                     .shouldBeInstanceOf<ActivityFeedUiState.Ready>()
-                    .listeningNow shouldBe emptyList()
+                    .listeningNow shouldBe []
             }
         }
 
         test("still connecting is not stale, and a reachable server shows the roster: live rows appear") {
             runTest {
                 val fixture = createFixture()
-                fixture.listeningNowFlow.value = listOf(liveSession("kyle", "Kyle Harnett", startedAt = 1_000L))
+                fixture.listeningNowFlow.value = [liveSession("kyle", "Kyle Harnett", startedAt = 1_000L)]
                 fixture.reachability.state.value = Reachability.Unknown
 
                 val viewModel = fixture.build().also { keepStateHot(it) }
@@ -511,14 +511,14 @@ class ActivityFeedViewModelTest :
                 viewModel.state.value
                     .shouldBeInstanceOf<ActivityFeedUiState.Ready>()
                     .listeningNow
-                    .map { it.userId } shouldBe listOf("kyle")
+                    .map { it.userId } shouldBe ["kyle"]
 
                 fixture.reachability.state.value = Reachability.Reachable
                 advanceUntilIdle()
                 viewModel.state.value
                     .shouldBeInstanceOf<ActivityFeedUiState.Ready>()
                     .listeningNow
-                    .map { it.userId } shouldBe listOf("kyle")
+                    .map { it.userId } shouldBe ["kyle"]
             }
         }
 
@@ -526,14 +526,14 @@ class ActivityFeedViewModelTest :
             runTest {
                 val fixture = createFixture()
                 fixture.auth.authState.value = AuthState.Initializing
-                fixture.listeningNowFlow.value = listOf(liveSession("kyle", "Kyle Harnett", startedAt = 1_000L))
+                fixture.listeningNowFlow.value = [liveSession("kyle", "Kyle Harnett", startedAt = 1_000L)]
 
                 val viewModel = fixture.build().also { keepStateHot(it) }
                 advanceUntilIdle()
 
                 viewModel.state.value
                     .shouldBeInstanceOf<ActivityFeedUiState.Ready>()
-                    .listeningNow shouldBe emptyList()
+                    .listeningNow shouldBe []
             }
         }
 
@@ -541,11 +541,11 @@ class ActivityFeedViewModelTest :
             runTest {
                 val fixture = createFixture()
                 fixture.activitiesFlow.value =
-                    listOf(
+                    [
                         createActivity(id = "tap", type = "listening_session").copy(occurredAtMs = 2_000L, durationMs = 59_000L),
                         createActivity(id = "real", type = "listening_session", userId = "maya")
                             .copy(occurredAtMs = 1_000L, durationMs = 60_000L),
-                    )
+                    ]
 
                 val viewModel = fixture.build().also { keepStateHot(it) }
                 advanceUntilIdle()
@@ -553,7 +553,7 @@ class ActivityFeedViewModelTest :
                 viewModel.state.value
                     .shouldBeInstanceOf<ActivityFeedUiState.Ready>()
                     .entries
-                    .map { it.id } shouldBe listOf("real")
+                    .map { it.id } shouldBe ["real"]
             }
         }
     })

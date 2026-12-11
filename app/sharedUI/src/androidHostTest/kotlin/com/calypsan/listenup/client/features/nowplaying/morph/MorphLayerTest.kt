@@ -51,7 +51,7 @@ class MorphLayerTest {
 
     private fun layer(apply: GraphicsLayerScope.() -> Unit): GraphicsLayerScope = GraphicsLayerScope().apply(apply)
 
-    private fun DpRect.px() = listOf(left.value, top.value, right.value, bottom.value).map { it * rig.density }
+    private fun DpRect.px() = [left.value, top.value, right.value, bottom.value].map { it * rig.density }
 
     @Test
     fun `at the bar the cover flies from the bar's cover, and the header has not begun to show`() {

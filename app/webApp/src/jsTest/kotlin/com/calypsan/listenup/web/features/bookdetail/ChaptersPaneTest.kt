@@ -152,7 +152,7 @@ class ChaptersPaneTest :
                                 openDiscover = fixedDiscover(),
                                 openActivityFeed = fixedActivityFeed(),
                                 openSettings = fixedSettings(),
-                                openLicences = fixedLicences(LicencesUiState.Ready(emptyList())),
+                                openLicences = fixedLicences(LicencesUiState.Ready([])),
                                 openDevices = fixedDevices(),
                                 openHardcover = fixedHardcover(),
                                 openAdmin = fixedAdmin(),

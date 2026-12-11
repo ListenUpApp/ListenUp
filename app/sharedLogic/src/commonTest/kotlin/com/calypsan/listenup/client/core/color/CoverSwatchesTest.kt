@@ -52,7 +52,7 @@ class CoverSwatchesTest :
 
         test("a grey cover has no vibrant role") {
             val s = swatchesOf(*GREYSCALE)
-            listOfNotNull(s.lightVibrant, s.vibrant, s.darkVibrant) shouldBe emptyList()
+            listOfNotNull(s.lightVibrant, s.vibrant, s.darkVibrant) shouldBe []
         }
 
         test("a cover with more colours than the budget is quantized down to it") {

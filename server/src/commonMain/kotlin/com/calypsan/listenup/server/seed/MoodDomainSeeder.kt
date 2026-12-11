@@ -27,7 +27,7 @@ private data class SeedMood(
  * common Audible vocabulary lands on stable, curated slugs.
  */
 private val DEFAULT_MOODS: List<SeedMood> =
-    listOf(
+    [
         SeedMood("Feel-Good", "feel-good"),
         SeedMood("Funny", "funny"),
         SeedMood("Witty", "witty"),
@@ -52,7 +52,7 @@ private val DEFAULT_MOODS: List<SeedMood> =
         SeedMood("Thought-Provoking", "thought-provoking"),
         SeedMood("Adventurous", "adventurous"),
         SeedMood("Epic", "epic"),
-    )
+    ]
 
 /**
  * Seeds the canonical Audible mood vocabulary on a fresh installation. Writes through

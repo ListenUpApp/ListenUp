@@ -123,7 +123,7 @@ class ServerSelectViewModel(
             .stateIn(
                 scope = viewModelScope,
                 started = WhileSubscribedForUi,
-                initialValue = ServerSelectUiState.Discovering(emptyList()),
+                initialValue = ServerSelectUiState.Discovering([]),
             )
 
     private val navigationEventsChannel = Channel<NavigationEvent>(Channel.BUFFERED)

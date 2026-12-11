@@ -85,14 +85,14 @@ class ListeningNowSectionTest {
 
     @Test
     fun `an empty roster with others on the server says nobody is listening`() {
-        show(emptyList())
+        show([])
         composeRule.onNodeWithText("Listening now").assertIsDisplayed()
         composeRule.onNodeWithText("Nobody's listening right now", substring = true).assertIsDisplayed()
     }
 
     @Test
     fun `a live listener is marked listening now`() {
-        show(listOf(listener("live", "Wind and Truth", isLive = true, lastActiveAt = NOW_MS - 60_000L)))
+        show([listener("live", "Wind and Truth", isLive = true, lastActiveAt = NOW_MS - 60_000L)])
         composeRule.onNode(hasText("Listening now") and isHeading()).assertIsDisplayed()
         composeRule.onAllNodesWithText("Wind and Truth", useUnmergedTree = true)[0].assertIsDisplayed()
         // The heading, and the marker under the person.
@@ -101,7 +101,7 @@ class ListeningNowSectionTest {
 
     @Test
     fun `a non-live row is marked with how long ago they listened`() {
-        show(listOf(listener("recent", "The Way of Kings", isLive = false, lastActiveAt = NOW_MS - 3 * DAY_MS)))
+        show([listener("recent", "The Way of Kings", isLive = false, lastActiveAt = NOW_MS - 3 * DAY_MS)])
         composeRule.onAllNodesWithText("The Way of Kings", useUnmergedTree = true)[0].assertIsDisplayed()
         // Reuses the shared relativeLastActive helper — no second relative-time vocabulary.
         composeRule.onNodeWithText("3 days ago", useUnmergedTree = true).assertIsDisplayed()
@@ -112,11 +112,11 @@ class ListeningNowSectionTest {
     @Test
     fun theCountLineSaysHowManyAreLiveAndHowManyMore() {
         show(
-            listOf(
+            [
                 listener("a", "Mistborn", isLive = true),
                 listener("b", "Dune", isLive = true),
                 listener("c", "Piranesi", isLive = false, lastActiveAt = NOW_MS - 2 * DAY_MS),
-            ),
+            ],
         )
         composeRule.onNodeWithText("2 listening now · 1 more in the last two weeks").assertIsDisplayed()
     }
@@ -124,10 +124,10 @@ class ListeningNowSectionTest {
     @Test
     fun aLiveRowWearsTheLiveChipOnItsArtAndARecentOneDoesNot() {
         show(
-            listOf(
+            [
                 listener("a", "Mistborn", isLive = true),
                 listener("c", "Piranesi", isLive = false, lastActiveAt = NOW_MS - 2 * DAY_MS),
-            ),
+            ],
         )
         composeRule.onAllNodesWithText("Live", useUnmergedTree = true).assertCountEquals(1)
     }
@@ -137,7 +137,7 @@ class ListeningNowSectionTest {
         var openedBook: String? = null
         var openedUser: String? = null
         show(
-            listOf(listener("a", "Mistborn", isLive = true)),
+            [listener("a", "Mistborn", isLive = true)],
             onBookClick = { openedBook = it },
             onUserClick = { openedUser = it },
         )
@@ -154,7 +154,7 @@ class ListeningNowSectionTest {
 
     @Test
     fun aLiveBookStopIsOneButtonNamingTheBookAndWhoIsListening() {
-        show(listOf(listener("a", "Mistborn", isLive = true)))
+        show([listener("a", "Mistborn", isLive = true)])
         val book =
             composeRule
                 .onNode(hasContentDescription("Mistborn, Name a is listening now") and hasClickAction())
@@ -166,7 +166,7 @@ class ListeningNowSectionTest {
 
     @Test
     fun aRecentBookStopSaysWhenTheyListened() {
-        show(listOf(listener("c", "Piranesi", isLive = false, lastActiveAt = NOW_MS - 3 * DAY_MS)))
+        show([listener("c", "Piranesi", isLive = false, lastActiveAt = NOW_MS - 3 * DAY_MS)])
         composeRule
             .onNode(hasContentDescription("Piranesi, Name c listened 3 days ago") and hasClickAction())
             .assertExists()

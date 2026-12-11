@@ -25,7 +25,7 @@ class SyncCatchUpPullTest :
                 val page = syncService().pullDomain("tags", since = 0, limit = 100).shouldSucceed()
                 val decoded = page.rows(Tag.serializer())
                 decoded shouldHaveSize 2
-                decoded.map { it.id } shouldBe listOf("a", "b")
+                decoded.map { it.id } shouldBe ["a", "b"]
             }
         }
 
@@ -64,7 +64,7 @@ class SyncCatchUpPullTest :
                 // `tags` has no `book_id` column, so honoring the fetch would be a SQL error — the
                 // per-domain allowlist rejects it before the repo read.
                 syncService()
-                    .pullByIds("tags", TargetedMatch.BOOK_ID, listOf("b1", "b2"))
+                    .pullByIds("tags", TargetedMatch.BOOK_ID, ["b1", "b2"])
                     .shouldFailWith<SyncError.UnsupportedMatch>()
             }
         }
@@ -90,8 +90,8 @@ class SyncCatchUpPullTest :
                 // caller, so a by-id fetch serves the rows directly — this is the read the client's
                 // DRIFT-1 dead-letter heal uses to re-fetch current server truth for a curation entity.
                 // Only the requested id comes back.
-                val page = syncService().pullByIds("tags", TargetedMatch.ID, listOf("a")).shouldSucceed()
-                page.rows(Tag.serializer()).map { it.id } shouldBe listOf("a")
+                val page = syncService().pullByIds("tags", TargetedMatch.ID, ["a"]).shouldSucceed()
+                page.rows(Tag.serializer()).map { it.id } shouldBe ["a"]
             }
         }
 
@@ -119,7 +119,7 @@ class SyncCatchUpPullTest :
 
                 val page =
                     syncService()
-                        .pullByIds("playback_positions", TargetedMatch.ID, listOf(positionId))
+                        .pullByIds("playback_positions", TargetedMatch.ID, [positionId])
                         .shouldSucceed()
                 page.rows(PlaybackPositionSyncPayload.serializer()).shouldBeEmpty()
             }

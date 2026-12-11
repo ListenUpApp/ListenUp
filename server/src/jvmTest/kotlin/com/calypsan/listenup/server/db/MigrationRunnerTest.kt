@@ -72,7 +72,7 @@ class MigrationRunnerTest :
 
         test("a fresh database applies all migrations and reports the latest version") {
             val [path, ds] = freshDb()
-            val version = MigrationRunner(path, listOf(m1, m2)).migrate()
+            val version = MigrationRunner(path, [m1, m2]).migrate()
             version shouldBe "2"
             ds.tableExists("a") shouldBe true
             ds.tableExists("b") shouldBe true
@@ -80,9 +80,9 @@ class MigrationRunnerTest :
 
         test("a second run is a no-op and applies only newly-added migrations") {
             val [path, ds] = freshDb()
-            MigrationRunner(path, listOf(m1)).migrate() shouldBe "1"
+            MigrationRunner(path, [m1]).migrate() shouldBe "1"
             ds.tableExists("b") shouldBe false
-            MigrationRunner(path, listOf(m1, m2)).migrate() shouldBe "2"
+            MigrationRunner(path, [m1, m2]).migrate() shouldBe "2"
             ds.tableExists("b") shouldBe true
         }
 
@@ -91,36 +91,36 @@ class MigrationRunnerTest :
             // migrated across the gap must accept V85 when it arrives, not skip it as already passed.
             val m3 = Migration(3, "third", "ck3", "CREATE TABLE c (z INTEGER);")
             val [path, ds] = freshDb()
-            MigrationRunner(path, listOf(m1, m3)).migrate() shouldBe "3"
+            MigrationRunner(path, [m1, m3]).migrate() shouldBe "3"
             ds.tableExists("b") shouldBe false
             ds.tableExists("c") shouldBe true
 
-            MigrationRunner(path, listOf(m1, m2, m3)).migrate() shouldBe "3"
+            MigrationRunner(path, [m1, m2, m3]).migrate() shouldBe "3"
             ds.tableExists("b") shouldBe true
         }
 
         test("migrate(upTo) applies only migrations at or below the target version") {
             val [path, ds] = freshDb()
-            MigrationRunner(path, listOf(m1, m2)).migrate(upTo = 1) shouldBe "1"
+            MigrationRunner(path, [m1, m2]).migrate(upTo = 1) shouldBe "1"
             ds.tableExists("b") shouldBe false
         }
 
         test("an edited (checksum-changed) applied migration fails loudly") {
             val [path, _] = freshDb()
-            MigrationRunner(path, listOf(m1)).migrate()
+            MigrationRunner(path, [m1]).migrate()
             val tampered = m1.copy(checksum = "DIFFERENT")
             shouldThrow<IllegalStateException> {
-                MigrationRunner(path, listOf(tampered)).migrate()
+                MigrationRunner(path, [tampered]).migrate()
             }
         }
 
         test("refuses to start when the database has a migration newer than the server catalog (downgrade)") {
             val [path, _] = freshDb()
-            MigrationRunner(path, listOf(m1, m2)).migrate() shouldBe "2"
+            MigrationRunner(path, [m1, m2]).migrate() shouldBe "2"
 
             val ex =
                 shouldThrow<IllegalStateException> {
-                    MigrationRunner(path, listOf(m1)).migrate()
+                    MigrationRunner(path, [m1]).migrate()
                 }
             val msg = checkNotNull(ex.message)
             msg shouldContain "V2"
@@ -131,11 +131,11 @@ class MigrationRunnerTest :
         test("refuses to start when an applied migration was removed from the catalog") {
             val m3 = Migration(3, "third", "ck3", "CREATE TABLE c (z INTEGER);")
             val [path, _] = freshDb()
-            MigrationRunner(path, listOf(m1, m2, m3)).migrate() shouldBe "3"
+            MigrationRunner(path, [m1, m2, m3]).migrate() shouldBe "3"
 
             val ex =
                 shouldThrow<IllegalStateException> {
-                    MigrationRunner(path, listOf(m1, m3)).migrate()
+                    MigrationRunner(path, [m1, m3]).migrate()
                 }
             val msg = checkNotNull(ex.message)
             msg shouldContain "V2"
@@ -144,7 +144,7 @@ class MigrationRunnerTest :
 
         test("currentSchemaVersion is null on an unmigrated database") {
             val [path, _] = freshDb()
-            MigrationRunner(path, emptyList()).currentSchemaVersion() shouldBe null
+            MigrationRunner(path, []).currentSchemaVersion() shouldBe null
         }
 
         test("V50 anchors the book natural-key index to (folder_id, root_rel_path)") {

@@ -112,7 +112,7 @@ class ServerSelectViewModelTest :
                 advanceUntilIdle()
 
                 val discovering = viewModel.state.value.shouldBeInstanceOf<ServerSelectUiState.Discovering>()
-                discovering.servers shouldBe emptyList()
+                discovering.servers shouldBe []
             }
         }
 
@@ -157,7 +157,7 @@ class ServerSelectViewModelTest :
                 // Initial emission (empty) flips to Ready
                 viewModel.state.value.shouldBeInstanceOf<ServerSelectUiState.Ready>()
 
-                fixture.serverRepository.servers.value = listOf(createServerWithStatus())
+                fixture.serverRepository.servers.value = [createServerWithStatus()]
                 advanceUntilIdle()
 
                 val ready = viewModel.state.value.shouldBeInstanceOf<ServerSelectUiState.Ready>()
@@ -290,7 +290,7 @@ class ServerSelectViewModelTest :
                 val fixture = Fixture()
                 val primary = "http://192.168.86.39:8080"
                 val fallback = "http://192.168.86.37:8080"
-                val server = createServer(localUrl = primary).copy(localUrls = listOf(primary, fallback))
+                val server = createServer(localUrl = primary).copy(localUrls = [primary, fallback])
                 everySuspend { fixture.instanceRepository.findReachableUrl(any()) } returns fallback
                 fixture.stubAdoption()
 
@@ -304,7 +304,7 @@ class ServerSelectViewModelTest :
 
                 // The whole candidate list (best-first) reaches reachability, and the reachable
                 // fallback — not the unreachable primary — becomes the active URL.
-                verifySuspend { fixture.instanceRepository.findReachableUrl(listOf(primary, fallback)) }
+                verifySuspend { fixture.instanceRepository.findReachableUrl([primary, fallback]) }
                 verifySuspend { fixture.serverConfig.setServerUrl(ServerUrl(fallback)) }
             }
         }
@@ -346,7 +346,7 @@ class ServerSelectViewModelTest :
 
                 val error = viewModel.state.value.shouldBeInstanceOf<ServerSelectUiState.Error>()
                 error.error.shouldBeInstanceOf<ServerConnectError.ServerNotReachable>()
-                fixture.localNetworkAccess.queries shouldBe listOf("192.168.1.100" to 8080)
+                fixture.localNetworkAccess.queries shouldBe ["192.168.1.100" to 8080]
             }
         }
 
@@ -401,14 +401,14 @@ class ServerSelectViewModelTest :
         // A blocked activation is re-run on a grant only while it is still the thing on screen.
         // Once the user has moved on — rescanned, dismissed it, or tapped another server — a later
         // grant must not activate a server they never tapped again.
-        listOf(
+        [
             "a rescan" to { vm: ServerSelectViewModel, _: Fixture -> vm.onEvent(ServerSelectUiEvent.RefreshClicked) },
             "dismissing the error" to { vm: ServerSelectViewModel, _: Fixture -> vm.onEvent(ServerSelectUiEvent.ErrorDismissed) },
             "tapping another server that fails" to { vm: ServerSelectViewModel, f: Fixture ->
                 f.localNetworkAccess.denied = false
                 vm.onEvent(ServerSelectUiEvent.ServerSelected(createServerWithStatus(createServer(id = "server-2"))))
             },
-        ).forEach { [movedOn, moveOn] ->
+        ].forEach { [movedOn, moveOn] ->
             test("after $movedOn, a grant does not activate the server the permission once blocked") {
                 runTest {
                     val fixture = Fixture()

@@ -14,7 +14,7 @@ internal object SeriesSuffixMatcher {
     // Cardinal number: a digit run, or an English word one..twenty. Kept as a word list so [NUM]
     // interpolates as a short raw string (a single inline literal would exceed the line-length limit).
     private val WORD_NUMBERS =
-        listOf(
+        [
             "one",
             "two",
             "three",
@@ -35,7 +35,7 @@ internal object SeriesSuffixMatcher {
             "eighteen",
             "nineteen",
             "twenty",
-        )
+        ]
     private val NUM = """(?:\d+|${WORD_NUMBERS.joinToString("|")})"""
 
     // Series-position keyword: Book, Vol, Vol., Volume. `Part` is intentionally absent (see class KDoc).

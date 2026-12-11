@@ -323,9 +323,9 @@ class AudibleClientTest :
                 val book = (client.getBook(AudibleRegion.US, "B0LADDER") as AppResult.Success<AudibleBook?>).data
 
                 // Hierarchy preserved root → leaf …
-                book?.genreLadders shouldBe listOf(listOf("Fiction", "Fantasy", "LitRPG"))
+                book?.genreLadders shouldBe [["Fiction", "Fantasy", "LitRPG"]]
                 // … while the flat list is the deduped rungs (back-compat).
-                book?.genres shouldBe listOf("Fiction", "Fantasy", "LitRPG")
+                book?.genres shouldBe ["Fiction", "Fantasy", "LitRPG"]
             }
         }
 
@@ -422,10 +422,10 @@ class AudibleClientTest :
                 result.shouldBeInstanceOf<AppResult.Success<*>>()
                 val tags = (result as AppResult.Success<List<ProductTag>>).data
                 tags shouldBe
-                    listOf(
+                    [
                         ProductTag("mood", "Witty"),
                         ProductTag("theme", "LitRPG"),
-                    )
+                    ]
             }
         }
 
@@ -439,7 +439,7 @@ class AudibleClientTest :
                 val result = client.getProductTags(AudibleRegion.US, "UNKNOWN")
 
                 result.shouldBeInstanceOf<AppResult.Success<*>>()
-                (result as AppResult.Success<List<ProductTag>>).data shouldBe emptyList()
+                (result as AppResult.Success<List<ProductTag>>).data shouldBe []
             }
         }
 

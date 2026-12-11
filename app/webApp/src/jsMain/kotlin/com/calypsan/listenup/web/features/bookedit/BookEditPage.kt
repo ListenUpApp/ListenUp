@@ -65,7 +65,7 @@ fun BookEditPage(
     guard.Dialog()
     val title = editing?.form?.title.orEmpty()
     Div(attrs = { classes("bd") }) {
-        Breadcrumb(listOf("Library", title.ifBlank { "Book" }, "Edit")) { index ->
+        Breadcrumb(["Library", title.ifBlank { "Book" }, "Edit"]) { index ->
             guard.leave { if (index == 0) onOpenLibrary() else onOpenBook() }
         }
         PageHeader(
@@ -363,7 +363,7 @@ private fun ContributorFields(
  * afterword, introduction — so a hardcoded "a" is wrong more often than it is right.
  */
 private fun indefiniteArticle(word: String): String =
-    if (word.firstOrNull()?.lowercaseChar() in listOf('a', 'e', 'i', 'o', 'u')) "an" else "a"
+    if (word.firstOrNull()?.lowercaseChar() in ['a', 'e', 'i', 'o', 'u']) "an" else "a"
 
 /**
  * Series, with this book's place in each.

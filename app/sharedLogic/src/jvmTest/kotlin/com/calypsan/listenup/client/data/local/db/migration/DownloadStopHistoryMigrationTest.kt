@@ -24,7 +24,7 @@ class DownloadStopHistoryMigrationTest :
                 )
                 v32.close()
 
-                val v33 = helper.runMigrationsAndValidate(version = 33, migrations = listOf(MIGRATION_32_33))
+                val v33 = helper.runMigrationsAndValidate(version = 33, migrations = [MIGRATION_32_33])
 
                 v33.withStatement(
                     "SELECT state, downloadedBytes, retryCount, pauseReason, stopReason, stopCount, lastErrorCode " +

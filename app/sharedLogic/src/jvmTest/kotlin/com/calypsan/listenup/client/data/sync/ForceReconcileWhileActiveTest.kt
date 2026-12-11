@@ -66,8 +66,8 @@ class ForceReconcileWhileActiveTest :
                     // and a server digest that disagrees with the local rows for "tags" — i.e.
                     // the domain has drifted, exactly as a restore would leave it.
                     val max = 100L
-                    val tagRows = listOf("t1" to 5L)
-                    val driftedServerDigest = DigestComputer.compute(max, listOf("t1" to 999L))
+                    val tagRows = ["t1" to 5L]
+                    val driftedServerDigest = DigestComputer.compute(max, ["t1" to 999L])
 
                     val handler = DriftingTagHandler(rows = tagRows)
                     val registry = ClientSyncDomainRegistry()
@@ -122,7 +122,7 @@ class ForceReconcileWhileActiveTest :
                     // Digests AGREE at the cursor (the import's rows are beyond `max`), so a digest
                     // reconcile sees no drift — it is structurally blind to the suppressed import.
                     val max = 100L
-                    val rows = listOf("p1" to 5L)
+                    val rows = ["p1" to 5L]
                     val agreeingDigest = DigestComputer.compute(max, rows)
                     val handler = DriftingTagHandler(rows = rows)
                     val registry = ClientSyncDomainRegistry()
@@ -283,7 +283,7 @@ private class CountingFromZeroCatchUp : CatchUp {
 
     override suspend fun <T : Any> catchUpTransient(handler: SyncDomainHandler<T>): AppResult<Set<String>> = AppResult.Success(emptySet())
 
-    override suspend fun domains(): AppResult<List<String>> = AppResult.Success(emptyList())
+    override suspend fun domains(): AppResult<List<String>> = AppResult.Success([])
 }
 
 /** Minimal handler whose [localDigestRows] returns fixed rows so the reconciler can compare digests. */

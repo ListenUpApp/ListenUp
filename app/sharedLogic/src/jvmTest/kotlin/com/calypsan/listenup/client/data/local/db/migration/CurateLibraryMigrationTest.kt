@@ -29,7 +29,7 @@ class CurateLibraryMigrationTest :
                 )
                 v18.close()
 
-                val v19 = helper.runMigrationsAndValidate(version = 19, migrations = listOf(MIGRATION_18_19))
+                val v19 = helper.runMigrationsAndValidate(version = 19, migrations = [MIGRATION_18_19])
 
                 v19.withStatement("SELECT canEdit, canCurateLibrary FROM users WHERE id = 'u1'") { statement ->
                     statement.step() shouldBe true

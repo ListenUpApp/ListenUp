@@ -9,13 +9,13 @@ import io.kotest.matchers.shouldBe
  */
 class ShortcutLabelTest :
     FunSpec({
-        listOf("MacIntel", "macOS", "iPhone", "iPad").forEach { platform ->
+        ["MacIntel", "macOS", "iPhone", "iPad"].forEach { platform ->
             test("$platform is shown ⌘K") {
                 paletteShortcutLabel(platform) shouldBe "⌘K"
             }
         }
 
-        listOf("Win32", "Windows", "Linux x86_64", "Linux", "Android", "").forEach { platform ->
+        ["Win32", "Windows", "Linux x86_64", "Linux", "Android", ""].forEach { platform ->
             test("'$platform' is shown Ctrl K") {
                 paletteShortcutLabel(platform) shouldBe "Ctrl K"
             }

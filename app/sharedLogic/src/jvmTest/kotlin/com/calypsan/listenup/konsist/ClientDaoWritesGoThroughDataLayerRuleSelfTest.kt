@@ -14,32 +14,32 @@ class ClientDaoWritesGoThroughDataLayerRuleSelfTest :
 
         test("catches writes whatever their verb, including the ones a verb list missed") {
             val writes =
-                listOf(
+                [
                     "bookDao.upsert(row)",
                     "bookDao.deleteById(id)",
                     "bookDao.softDelete(id, 1L, 2L)",
                     "tagDao.tombstoneByIds(ids, 1L)",
                     "pendingOperationV2Dao.claimForTransfer(id)",
                     "syncCursorDao.advanceExistingCursor(domain, 1L)",
-                )
-            writes.filter { detect(it).isEmpty() } shouldBe emptyList()
+                ]
+            writes.filter { detect(it).isEmpty() } shouldBe []
         }
 
         test("catches the call form and a multi-line call") {
-            detect("db.bookDao().upsert(row)") shouldBe listOf("bookDao.upsert")
-            detect("bookDao.softDelete (\n id)") shouldBe listOf("bookDao.softDelete")
+            detect("db.bookDao().upsert(row)") shouldBe ["bookDao.upsert"]
+            detect("bookDao.softDelete (\n id)") shouldBe ["bookDao.softDelete"]
         }
 
         test("does not fire on reads, on non-DAO receivers, or in a comment") {
             val reads =
-                listOf(
+                [
                     "bookDao.getById(id)",
                     "bookDao.observeAll()",
                     "bookRepository.upsert(row)",
                     "cache.clear()",
                     "// bookDao.softDelete(id)",
-                )
-            reads.filter { detect(it).isNotEmpty() } shouldBe emptyList()
+                ]
+            reads.filter { detect(it).isNotEmpty() } shouldBe []
         }
 
         test("a @Query is a write when its SQL starts with a write verb") {

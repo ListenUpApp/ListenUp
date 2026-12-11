@@ -24,7 +24,7 @@ class ChapterNumberingTest {
     fun `numbering runs from one in start-time order`() {
         val numbered = book(5).numbered()
 
-        assertEquals(listOf(1, 2, 3, 4, 5), numbered.map { it.number })
+        assertEquals([1, 2, 3, 4, 5], numbered.map { it.number })
     }
 
     @Test
@@ -47,7 +47,7 @@ class ChapterNumberingTest {
 
         val slice = numbered.filter { it.number in 208..217 }
 
-        assertEquals(listOf(208, 209, 210, 211, 212, 213, 214, 215, 216, 217), slice.map { it.number })
+        assertEquals([208, 209, 210, 211, 212, 213, 214, 215, 216, 217], slice.map { it.number })
     }
 
     @Test
@@ -60,8 +60,8 @@ class ChapterNumberingTest {
                 .sortedBy { it.startTime }
                 .numbered()
 
-        assertEquals(listOf("c1", "c2", "c0"), moved.map { it.chapter.id })
-        assertEquals(listOf(1, 2, 3), moved.map { it.number })
+        assertEquals(["c1", "c2", "c0"], moved.map { it.chapter.id })
+        assertEquals([1, 2, 3], moved.map { it.number })
     }
 
     @Test

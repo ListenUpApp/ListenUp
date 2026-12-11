@@ -29,7 +29,7 @@ class FakeInboxRepository : InboxRepository {
     /** Every [releaseBooks] call, in order: the library id and the assignments it carried. */
     val releases = mutableListOf<Pair<String, Map<String, List<String>>>>()
 
-    var scanIssues: AppResult<List<ScanIssue>> = AppResult.Success(emptyList())
+    var scanIssues: AppResult<List<ScanIssue>> = AppResult.Success([])
     var scanIssueLoads = 0
         private set
 

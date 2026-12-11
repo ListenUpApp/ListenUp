@@ -141,7 +141,7 @@ private fun randomHex(): String =
  * is a rolling digest over these files in this exact order, and old archives were written in it.
  */
 internal fun listRegularFilesRecursively(dir: Path): List<Path> {
-    if (!SystemFileSystem.exists(dir)) return emptyList()
+    if (!SystemFileSystem.exists(dir)) return []
     val out = mutableListOf<Path>()
 
     fun recurse(d: Path) {

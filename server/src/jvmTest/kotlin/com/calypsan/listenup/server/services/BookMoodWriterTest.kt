@@ -33,11 +33,11 @@ class BookMoodWriterTest :
                 runTest {
                     writer.writeMoods(
                         bookId = BookId("book-1"),
-                        rawMoods = listOf("Feel-Good", "feel-good", "Tense"),
+                        rawMoods = ["Feel-Good", "feel-good", "Tense"],
                     )
 
                     val names = liveMoodNamesForBook(moodRepository, bookMoodRepository, "book-1")
-                    names shouldContainExactlyInAnyOrder listOf("Feel-Good", "Tense")
+                    names shouldContainExactlyInAnyOrder ["Feel-Good", "Tense"]
                 }
             }
         }
@@ -54,11 +54,11 @@ class BookMoodWriterTest :
                 val writer = BookMoodWriter(Clock.System, moodRepository, bookMoodRepository)
 
                 runTest {
-                    writer.writeMoods(BookId("book-1"), listOf("Cozy", "Tense"))
-                    writer.setBookMoods(BookId("book-1"), listOf("Cozy", "Hopeful"))
+                    writer.writeMoods(BookId("book-1"), ["Cozy", "Tense"])
+                    writer.setBookMoods(BookId("book-1"), ["Cozy", "Hopeful"])
 
                     val names = liveMoodNamesForBook(moodRepository, bookMoodRepository, "book-1")
-                    names shouldContainExactlyInAnyOrder listOf("Cozy", "Hopeful")
+                    names shouldContainExactlyInAnyOrder ["Cozy", "Hopeful"]
                 }
             }
         }
@@ -75,10 +75,10 @@ class BookMoodWriterTest :
                 val writer = BookMoodWriter(Clock.System, moodRepository, bookMoodRepository)
 
                 runTest {
-                    writer.writeMoods(BookId("book-1"), listOf("Cozy", "Tense"))
-                    writer.setBookMoods(BookId("book-1"), emptyList())
+                    writer.writeMoods(BookId("book-1"), ["Cozy", "Tense"])
+                    writer.setBookMoods(BookId("book-1"), [])
 
-                    bookMoodRepository.findAllForBook("book-1") shouldBe emptyList()
+                    bookMoodRepository.findAllForBook("book-1") shouldBe []
                 }
             }
         }
@@ -118,10 +118,10 @@ class BookMoodWriterTest :
                     ) as AppResult.Success
 
                     // Re-apply persists only "Feel-Good".
-                    writer.writeMoods(BookId("book-1"), listOf("Feel-Good"))
+                    writer.writeMoods(BookId("book-1"), ["Feel-Good"])
 
                     val names = liveMoodNamesForBook(moodRepository, bookMoodRepository, "book-1")
-                    names shouldContainExactlyInAnyOrder listOf("Cozy", "Feel-Good")
+                    names shouldContainExactlyInAnyOrder ["Cozy", "Feel-Good"]
                 }
             }
         }

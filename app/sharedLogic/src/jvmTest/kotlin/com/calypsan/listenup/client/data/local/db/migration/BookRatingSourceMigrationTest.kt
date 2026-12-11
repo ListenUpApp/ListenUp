@@ -25,7 +25,7 @@ class BookRatingSourceMigrationTest :
                 v22.execSQL("INSERT INTO sync_cursor (domainName, revision) VALUES ('books', 700)")
                 v22.close()
 
-                val v23 = helper.runMigrationsAndValidate(version = 23, migrations = listOf(MIGRATION_22_23))
+                val v23 = helper.runMigrationsAndValidate(version = 23, migrations = [MIGRATION_22_23])
 
                 v23.withStatement("SELECT halfStars, source FROM book_ratings WHERE syncId = 'r1'") { row ->
                     row.step() shouldBe true

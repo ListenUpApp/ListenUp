@@ -13,7 +13,7 @@ internal data class ShelfTileFacts(
 ) {
     companion object {
         /** A shelf none of whose books are in the local mirror yet. */
-        val Empty = ShelfTileFacts(covers = emptyList(), totalDurationMs = 0L)
+        val Empty = ShelfTileFacts(covers = [], totalDurationMs = 0L)
     }
 }
 

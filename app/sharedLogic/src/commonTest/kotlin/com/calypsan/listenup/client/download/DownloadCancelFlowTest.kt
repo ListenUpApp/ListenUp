@@ -45,11 +45,11 @@ class DownloadCancelFlowTest :
                 val fake =
                     FakeDownloadRepository(
                         initial =
-                            listOf(
+                            [
                                 entity("file-1", state = DownloadState.DOWNLOADING),
                                 entity("file-2", state = DownloadState.PAUSED),
                                 entity("file-3", state = DownloadState.QUEUED),
-                            ),
+                            ],
                     )
                 fake.cancelForBook(BookId("book-1"))
                 val final = fake.entities.associateBy { it.audioFileId }
@@ -64,10 +64,10 @@ class DownloadCancelFlowTest :
                 val fake =
                     FakeDownloadRepository(
                         initial =
-                            listOf(
+                            [
                                 entity("file-1", state = DownloadState.DOWNLOADING),
                                 entity("file-2", state = DownloadState.COMPLETED),
-                            ),
+                            ],
                     )
                 fake.cancelForBook(BookId("book-1"))
                 val final = fake.entities.associateBy { it.audioFileId }
@@ -81,10 +81,10 @@ class DownloadCancelFlowTest :
                 val fake =
                     FakeDownloadRepository(
                         initial =
-                            listOf(
+                            [
                                 entity("file-1", bookId = "book-1", state = DownloadState.DOWNLOADING),
                                 entity("file-2", bookId = "book-2", state = DownloadState.DOWNLOADING),
-                            ),
+                            ],
                     )
                 fake.cancelForBook(BookId("book-1"))
                 val final = fake.entities.associateBy { it.audioFileId }

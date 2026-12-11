@@ -66,25 +66,25 @@ class AvatarStackSnapshotExportTest {
                     modifier = Modifier.background(ring).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    ChapterReaderStack(ChapterReaders(ReadersPlace.ThisChapter, listOf(face("Maya Wren"))), ring)
+                    ChapterReaderStack(ChapterReaders(ReadersPlace.ThisChapter, [face("Maya Wren")]), ring)
                     ChapterReaderStack(
                         ChapterReaders(
                             ReadersPlace.ThisChapter,
-                            listOf(face("Maya Wren"), face("Tom Okafor"), face("Walt Moss")),
+                            [face("Maya Wren"), face("Tom Okafor"), face("Walt Moss")],
                         ),
                         ring,
                     )
                     ChapterReaderStack(
                         ChapterReaders(
                             ReadersPlace.ThisChapter,
-                            listOf(face("Priya Shah", isLive = true), face("Walt Moss"), face("Tom Okafor")),
+                            [face("Priya Shah", isLive = true), face("Walt Moss"), face("Tom Okafor")],
                         ),
                         ring,
                     )
                     ChapterReaderStack(
                         ChapterReaders(
                             ReadersPlace.ThisChapter,
-                            listOf(face("Walt Moss"), face("Maya Wren"), face("Dan Reyes"), face("Hal Burke"), face("Ann Lee")),
+                            [face("Walt Moss"), face("Maya Wren"), face("Dan Reyes"), face("Hal Burke"), face("Ann Lee")],
                         ),
                         ring,
                     )

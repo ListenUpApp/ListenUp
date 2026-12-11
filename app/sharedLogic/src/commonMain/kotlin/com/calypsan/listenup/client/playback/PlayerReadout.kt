@@ -64,9 +64,9 @@ internal class PlayerReadout(
                     bookRepository
                         .observeChapters(bookId.value)
                         .resubscribeOnFailure("readout.roomChapters")
-                        .onStart { emit(emptyList()) }
-                } ?: flowOf(emptyList())
-            }.stateIn(scope, SharingStarted.Eagerly, emptyList())
+                        .onStart { emit([]) }
+                } ?: flowOf([])
+            }.stateIn(scope, SharingStarted.Eagerly, [])
 
     val roomDurationMs: StateFlow<Long> =
         stageBookId
@@ -152,7 +152,7 @@ internal class PlayerReadout(
     /** The loaded book's chapters: the engine's prepared list, or Room's before a prepare. */
     val chapters: StateFlow<List<Chapter>> =
         combine(engineBound, engine.chapters, roomChapters) { bound, prepared, room -> if (bound) prepared else room }
-            .stateIn(scope, SharingStarted.Eagerly, emptyList())
+            .stateIn(scope, SharingStarted.Eagerly, [])
 
     /** The loaded book's duration, in ms. */
     val durationMs: StateFlow<Long> =

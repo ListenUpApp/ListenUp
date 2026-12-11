@@ -42,10 +42,10 @@ class AvatarStackCoverTest :
         afterTest { mounts.disposeAll() }
 
         test("the first face is uncovered; the next loses the overlap and cut, or the tuck and live ring") {
-            val plain = listOf(face("Maya Wren"), face("Tom Okafor"))
+            val plain = [face("Maya Wren"), face("Tom Okafor")]
             coverAt(plain, 0) shouldBe AvatarCover.None
             coverAt(plain, 1) shouldBe AvatarCover(start = 8)
-            coverAt(listOf(face("Priya Shah", isLive = true), face("Tom Okafor")), 1) shouldBe AvatarCover(start = 6)
+            coverAt([face("Priya Shah", isLive = true), face("Tom Okafor")], 1) shouldBe AvatarCover(start = 6)
             // The +N disc after the last face.
             coverAt(plain, 2) shouldBe AvatarCover(start = 8)
         }
@@ -56,7 +56,7 @@ class AvatarStackCoverTest :
                     ChapterReadersStack(
                         ChapterReaders(
                             ReadersPlace.ThisChapter,
-                            listOf(face("Walt Moss"), face("Maya Wren"), face("Tom Okafor"), face("Ann Lee")),
+                            [face("Walt Moss"), face("Maya Wren"), face("Tom Okafor"), face("Ann Lee")],
                         ),
                     )
                 }
@@ -73,7 +73,7 @@ class AvatarStackCoverTest :
         }
 
         test("on the hero's social line, each label sits clear of the face over its end") {
-            val refs = listOf("Dan Reyes", "Hal Burke", "Walt Moss").map { ReaderRef(it.lowercase(), it) }
+            val refs = ["Dan Reyes", "Hal Burke", "Walt Moss"].map { ReaderRef(it.lowercase(), it) }
             val root = mounts.mount { HeroSocialLine(ReadersSummary(refs.take(2), refs.drop(2), refs, 0)) }
             awaitUntil("the covered faces' monograms") { root.all(".uav-covered").size == 2 }
             val faces = root.all(".bd-social-avatars > .uav")

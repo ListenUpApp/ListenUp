@@ -100,7 +100,7 @@ class SeeAllSearchViewModel(
             val result =
                 searchRepository.search(
                     query = query,
-                    types = listOf(type),
+                    types = [type],
                     limit = SEE_ALL_LIMIT,
                 )
             val hits = result.hits.filter { it.type == type }.distinctBy { it.id }

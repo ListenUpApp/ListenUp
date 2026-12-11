@@ -155,14 +155,14 @@ class PersonMatchReviewTest {
 
     @Test
     fun `with only the biography ticked the bar says Biography`() {
-        setReview(PersonMatchFixtures.ready.copy(applyBar = PersonApplySummary(photo = false, biography = true, sources = emptyList())))
+        setReview(PersonMatchFixtures.ready.copy(applyBar = PersonApplySummary(photo = false, biography = true, sources = [])))
 
         composeRule.onNodeWithTag(APPLY_SUMMARY_TAG).assertTextEquals("Biography")
     }
 
     @Test
     fun `with nothing ticked the bar says so and Apply is disabled`() {
-        setReview(PersonMatchFixtures.ready.copy(applyBar = PersonApplySummary(photo = false, biography = false, sources = emptyList())))
+        setReview(PersonMatchFixtures.ready.copy(applyBar = PersonApplySummary(photo = false, biography = false, sources = [])))
 
         composeRule.onNodeWithTag(APPLY_SUMMARY_TAG).assertTextEquals("Nothing selected")
         composeRule.onNodeWithTag(APPLY_BUTTON_TAG).assertIsNotEnabled()

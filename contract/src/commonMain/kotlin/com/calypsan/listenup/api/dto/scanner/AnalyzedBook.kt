@@ -38,22 +38,22 @@ data class AnalyzedBook(
     val candidate: CandidateBook,
     val title: String,
     val subtitle: String? = null,
-    val authors: List<String> = emptyList(),
-    val narrators: List<String> = emptyList(),
-    val series: List<SeriesEntry> = emptyList(),
+    val authors: List<String> = [],
+    val narrators: List<String> = [],
+    val series: List<SeriesEntry> = [],
     val publishedYear: Int? = null,
     val asin: String? = null,
     val isbn: String? = null,
     val description: String? = null,
     val publisher: String? = null,
     val language: String? = null,
-    val genres: List<String> = emptyList(),
-    val tags: List<String> = emptyList(),
+    val genres: List<String> = [],
+    val tags: List<String> = [],
     val abridged: Boolean? = null,
     val explicit: Boolean? = null,
     val cover: CoverSource? = null,
-    val tracks: List<TrackEntry> = emptyList(),
-    val chapters: List<Chapter> = emptyList(),
+    val tracks: List<TrackEntry> = [],
+    val chapters: List<Chapter> = [],
     val chaptersSource: BookChapterSource = BookChapterSource.None,
     val embedded: EmbeddedAudioMetadata? = null,
     val embeddedStatus: MetadataStatus? = null,
@@ -77,7 +77,7 @@ data class AnalyzedBook(
      * filename metadata); this flag surfaces a user-facing "double-check this book" advisory.
      */
     val hasScanWarning: Boolean = false,
-    val documents: List<AnalyzedDocument> = emptyList(),
+    val documents: List<AnalyzedDocument> = [],
     /**
      * Absolute filesystem root of the library folder this book was walked from — the anchor
      * [candidate].rootRelPath is relative to. The persister resolves the book's `folder_id` and

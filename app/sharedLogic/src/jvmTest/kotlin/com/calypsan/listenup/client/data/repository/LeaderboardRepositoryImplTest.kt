@@ -81,17 +81,17 @@ class LeaderboardRepositoryImplTest :
         test("AllTime Time ranking is dense-ranked by totalSecondsAllTime; Books/Streak populated") {
             val rows =
                 MutableStateFlow(
-                    listOf(
+                    [
                         entity("a", allTime = 300, last365 = 30, finished = 2, longest = 5),
                         entity("b", allTime = 300, last365 = 10, finished = 9, longest = 1),
                         entity("c", allTime = 100, last365 = 99, finished = 1, longest = 8),
-                    ),
+                    ],
                 )
             val repo = LeaderboardRepositoryImpl(FakePublicProfileDao(rows))
             repo.observeSnapshot(LeaderboardPeriod.AllTime, limit = 20, currentUserId = null).test {
                 val snap = awaitItem()
-                snap.time.map { it.userId } shouldBe listOf("a", "b", "c")
-                snap.time.map { it.rank } shouldBe listOf(1, 1, 3)
+                snap.time.map { it.userId } shouldBe ["a", "b", "c"]
+                snap.time.map { it.rank } shouldBe [1, 1, 3]
                 snap.books.first().userId shouldBe "b"
                 snap.streak.first().userId shouldBe "c"
                 cancelAndIgnoreRemainingEvents()
@@ -101,19 +101,19 @@ class LeaderboardRepositoryImplTest :
         test("Year ranking uses last365 for Time, and the 365-day windowed columns for Books/Streak") {
             val rows =
                 MutableStateFlow(
-                    listOf(
+                    [
                         entity("a", allTime = 300, last365 = 30, finished = 2, longest = 5, booksW365 = 1, streakW365 = 2),
                         entity("c", allTime = 100, last365 = 99, finished = 1, longest = 8, booksW365 = 4, streakW365 = 7),
-                    ),
+                    ],
                 )
             val repo = LeaderboardRepositoryImpl(FakePublicProfileDao(rows))
             repo.observeSnapshot(LeaderboardPeriod.Year, limit = 20, currentUserId = null).test {
                 val snap = awaitItem()
-                snap.time.map { it.userId } shouldBe listOf("c", "a")
+                snap.time.map { it.userId } shouldBe ["c", "a"]
                 // Books/Streak now rank by the 365-day windowed columns and carry the windowed value.
-                snap.books.map { it.userId } shouldBe listOf("c", "a")
+                snap.books.map { it.userId } shouldBe ["c", "a"]
                 snap.books.first().booksFinished shouldBe 4
-                snap.streak.map { it.userId } shouldBe listOf("c", "a")
+                snap.streak.map { it.userId } shouldBe ["c", "a"]
                 snap.streak.first().longestStreakDays shouldBe 7
                 cancelAndIgnoreRemainingEvents()
             }
@@ -122,22 +122,22 @@ class LeaderboardRepositoryImplTest :
         test("Week ranking uses totalSecondsLast7Days") {
             val rows =
                 MutableStateFlow(
-                    listOf(
+                    [
                         entity("a", allTime = 1000, last7 = 60, last365 = 30, finished = 2, longest = 5, booksW7 = 3, streakW7 = 2),
                         entity("b", allTime = 500, last7 = 120, last365 = 10, finished = 1, longest = 1, booksW7 = 1, streakW7 = 4),
-                    ),
+                    ],
                 )
             val repo = LeaderboardRepositoryImpl(FakePublicProfileDao(rows))
             repo.observeSnapshot(LeaderboardPeriod.Week, limit = 20, currentUserId = null).test {
                 val snap = awaitItem()
                 // b has more last7 seconds
-                snap.time.map { it.userId } shouldBe listOf("b", "a")
+                snap.time.map { it.userId } shouldBe ["b", "a"]
                 snap.time[0].totalSeconds shouldBe 120L
                 snap.time[1].totalSeconds shouldBe 60L
                 // Books rank by booksFinishedLast7Days (a=3 > b=1); Streak by longestStreakLast7Days (b=4 > a=2).
-                snap.books.map { it.userId } shouldBe listOf("a", "b")
+                snap.books.map { it.userId } shouldBe ["a", "b"]
                 snap.books.first().booksFinished shouldBe 3
-                snap.streak.map { it.userId } shouldBe listOf("b", "a")
+                snap.streak.map { it.userId } shouldBe ["b", "a"]
                 snap.streak.first().longestStreakDays shouldBe 4
                 cancelAndIgnoreRemainingEvents()
             }
@@ -146,20 +146,20 @@ class LeaderboardRepositoryImplTest :
         test("Month ranking uses totalSecondsLast30Days") {
             val rows =
                 MutableStateFlow(
-                    listOf(
+                    [
                         entity("x", allTime = 1000, last30 = 200, last365 = 30, finished = 2, longest = 5, booksW30 = 5, streakW30 = 2),
                         entity("y", allTime = 2000, last30 = 50, last365 = 10, finished = 1, longest = 1, booksW30 = 1, streakW30 = 9),
-                    ),
+                    ],
                 )
             val repo = LeaderboardRepositoryImpl(FakePublicProfileDao(rows))
             repo.observeSnapshot(LeaderboardPeriod.Month, limit = 20, currentUserId = null).test {
                 val snap = awaitItem()
-                snap.time.map { it.userId } shouldBe listOf("x", "y")
+                snap.time.map { it.userId } shouldBe ["x", "y"]
                 snap.time[0].totalSeconds shouldBe 200L
                 // Books rank by booksFinishedLast30Days (x=5 > y=1); Streak by longestStreakLast30Days (y=9 > x=2).
-                snap.books.map { it.userId } shouldBe listOf("x", "y")
+                snap.books.map { it.userId } shouldBe ["x", "y"]
                 snap.books.first().booksFinished shouldBe 5
-                snap.streak.map { it.userId } shouldBe listOf("y", "x")
+                snap.streak.map { it.userId } shouldBe ["y", "x"]
                 snap.streak.first().longestStreakDays shouldBe 9
                 cancelAndIgnoreRemainingEvents()
             }
@@ -168,17 +168,17 @@ class LeaderboardRepositoryImplTest :
         test("AllTime dense tie ranking: tied values share rank; next jumps to position") {
             val rows =
                 MutableStateFlow(
-                    listOf(
+                    [
                         entity("u1", allTime = 500, last365 = 0, finished = 0, longest = 0),
                         entity("u2", allTime = 500, last365 = 0, finished = 0, longest = 0),
                         entity("u3", allTime = 500, last365 = 0, finished = 0, longest = 0),
                         entity("u4", allTime = 100, last365 = 0, finished = 0, longest = 0),
-                    ),
+                    ],
                 )
             val repo = LeaderboardRepositoryImpl(FakePublicProfileDao(rows))
             repo.observeSnapshot(LeaderboardPeriod.AllTime, limit = 20, currentUserId = null).test {
                 val snap = awaitItem()
-                snap.time.map { it.rank } shouldBe listOf(1, 1, 1, 4)
+                snap.time.map { it.rank } shouldBe [1, 1, 1, 4]
                 cancelAndIgnoreRemainingEvents()
             }
         }
@@ -186,9 +186,9 @@ class LeaderboardRepositoryImplTest :
         test("AllTime Time entry totalSeconds reflects allTime value") {
             val rows =
                 MutableStateFlow(
-                    listOf(
+                    [
                         entity("a", allTime = 3600, last365 = 100, finished = 1, longest = 2),
-                    ),
+                    ],
                 )
             val repo = LeaderboardRepositoryImpl(FakePublicProfileDao(rows))
             repo.observeSnapshot(LeaderboardPeriod.AllTime, limit = 20, currentUserId = null).test {
@@ -220,9 +220,9 @@ class LeaderboardRepositoryImplTest :
             val repo = LeaderboardRepositoryImpl(FakePublicProfileDao(rows))
             repo.observeSnapshot(LeaderboardPeriod.AllTime, limit = 20, currentUserId = null).test {
                 val snap = awaitItem()
-                snap.time shouldBe emptyList()
-                snap.books shouldBe emptyList()
-                snap.streak shouldBe emptyList()
+                snap.time shouldBe []
+                snap.books shouldBe []
+                snap.streak shouldBe []
                 cancelAndIgnoreRemainingEvents()
             }
         }
@@ -230,7 +230,7 @@ class LeaderboardRepositoryImplTest :
         test("snapshot re-emits when roster changes") {
             val rows =
                 MutableStateFlow(
-                    listOf(entity("a", allTime = 100, last365 = 0, finished = 1, longest = 1)),
+                    [entity("a", allTime = 100, last365 = 0, finished = 1, longest = 1)],
                 )
             val repo = LeaderboardRepositoryImpl(FakePublicProfileDao(rows))
             repo.observeSnapshot(LeaderboardPeriod.AllTime, limit = 20, currentUserId = null).test {
@@ -246,19 +246,19 @@ class LeaderboardRepositoryImplTest :
         test("ties are ordered by display name, then by user id") {
             val rows =
                 MutableStateFlow(
-                    listOf(
+                    [
                         entity(id = "z", allTime = 100, last365 = 0, finished = 0, longest = 0).copy(displayName = "bea"),
                         entity(id = "b", allTime = 100, last365 = 0, finished = 0, longest = 0).copy(displayName = "Ada"),
                         entity(id = "a", allTime = 100, last365 = 0, finished = 0, longest = 0).copy(displayName = "Ada"),
                         entity(id = "c", allTime = 300, last365 = 0, finished = 0, longest = 0).copy(displayName = "Zed"),
-                    ),
+                    ],
                 )
             val repo = LeaderboardRepositoryImpl(FakePublicProfileDao(rows))
 
             repo.observeSnapshot(LeaderboardPeriod.AllTime, limit = 20, currentUserId = null).test {
                 val time = awaitItem().time
-                time.map { it.userId } shouldBe listOf("c", "a", "b", "z")
-                time.map { it.rank } shouldBe listOf(1, 2, 2, 2)
+                time.map { it.userId } shouldBe ["c", "a", "b", "z"]
+                time.map { it.rank } shouldBe [1, 2, 2, 2]
                 cancelAndIgnoreRemainingEvents()
             }
         }
@@ -266,10 +266,10 @@ class LeaderboardRepositoryImplTest :
         test("the tie order decides who survives the limit, not the database's row order") {
             val rows =
                 MutableStateFlow(
-                    listOf(
+                    [
                         entity(id = "y", allTime = 100, last365 = 0, finished = 0, longest = 0).copy(displayName = "Yan"),
                         entity(id = "x", allTime = 100, last365 = 0, finished = 0, longest = 0).copy(displayName = "Xia"),
-                    ),
+                    ],
                 )
             val repo = LeaderboardRepositoryImpl(FakePublicProfileDao(rows))
 
@@ -282,16 +282,16 @@ class LeaderboardRepositoryImplTest :
         test("only the current user's row is marked as theirs, in every list") {
             val rows =
                 MutableStateFlow(
-                    listOf(
+                    [
                         entity(id = "me", allTime = 100, last365 = 0, finished = 1, longest = 1),
                         entity(id = "ada", allTime = 200, last365 = 0, finished = 2, longest = 2),
-                    ),
+                    ],
                 )
             val repo = LeaderboardRepositoryImpl(FakePublicProfileDao(rows))
 
             repo.observeSnapshot(LeaderboardPeriod.AllTime, limit = 20, currentUserId = "me").test {
                 val snap = awaitItem()
-                listOf(snap.time, snap.books, snap.streak).forEach { list ->
+                [snap.time, snap.books, snap.streak].forEach { list ->
                     list.single { it.isYou }.userId shouldBe "me"
                 }
                 cancelAndIgnoreRemainingEvents()

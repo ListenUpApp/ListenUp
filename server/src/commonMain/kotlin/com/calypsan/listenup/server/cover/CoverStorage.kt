@@ -56,7 +56,7 @@ class CoverStorage(
             broker.executeManifest(
                 WriteManifest(
                     opId = "delete-cover-${Uuid.random()}",
-                    ops = listOf(WriteOp.DeleteFile(path)),
+                    ops = [WriteOp.DeleteFile(path)],
                     // The caller has already moved on; a refused cover delete must not run itself
                     // at the next boot. Nothing sweeps a library folder: the file stays until
                     // it is removed by hand.

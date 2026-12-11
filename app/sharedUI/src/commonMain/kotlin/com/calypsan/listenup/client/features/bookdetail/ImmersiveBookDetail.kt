@@ -149,7 +149,7 @@ internal fun ImmersiveBookDetail(
     bookId: String,
     state: BookDetailUiState.Ready,
     actions: BookDetailActions,
-    documents: List<BookDocument> = emptyList(),
+    documents: List<BookDocument> = [],
     isPreparing: Boolean = false,
     lastMatchRow: @Composable (Modifier) -> Unit = {},
     landOnReaders: Boolean = false,

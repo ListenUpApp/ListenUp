@@ -56,7 +56,7 @@ class RemFontSizesTest :
     })
 
 /** Selectors whose text lives inside a fixed-px shape (see the class KDoc). */
-private val PX_ALLOWED = listOf(".tport-skip-n", ".nav-badge")
+private val PX_ALLOWED = [".tport-skip-n", ".nav-badge"]
 
 /** Every `font-size` in every loaded sheet, as (selector, specified value). */
 private fun fontSizeDeclarations(): List<Pair<String, String>> {

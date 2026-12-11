@@ -97,7 +97,7 @@ class ShelvesAndActivityStatesTest {
 
     @Test
     fun `no public shelves says where they will appear, and keeps its heading`() {
-        showShelves(DiscoverShelvesUiState.Ready(emptyList()))
+        showShelves(DiscoverShelvesUiState.Ready([]))
         composeRule.onNode(hasText("Shelves by others") and isHeading()).assertIsDisplayed()
         composeRule.onNodeWithText("Shelves people make public show up here.").assertIsDisplayed()
     }

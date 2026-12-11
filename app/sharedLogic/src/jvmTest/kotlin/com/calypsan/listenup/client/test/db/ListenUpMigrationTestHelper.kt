@@ -25,7 +25,7 @@ class ListenUpMigrationTestHelper internal constructor(
 
     suspend fun runMigrationsAndValidate(
         version: Int,
-        migrations: List<Migration> = emptyList(),
+        migrations: List<Migration> = [],
     ): SQLiteConnection = delegate.runMigrationsAndValidate(version, migrations)
 
     fun close() {

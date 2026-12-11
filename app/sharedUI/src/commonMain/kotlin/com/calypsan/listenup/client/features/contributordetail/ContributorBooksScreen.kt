@@ -277,12 +277,12 @@ private fun CondensedHeader(
 ) {
     // Create a smooth gradient that echoes the Artist Portfolio
     val gradientColors =
-        listOf(
+        [
             colorScheme.primaryDark,
             colorScheme.primaryMuted.copy(alpha = 0.6f),
             surfaceColor.copy(alpha = 0.95f),
             surfaceColor,
-        )
+        ]
 
     Box(
         modifier =

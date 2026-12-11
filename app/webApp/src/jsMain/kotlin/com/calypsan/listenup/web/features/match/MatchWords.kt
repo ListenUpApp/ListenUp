@@ -209,4 +209,4 @@ internal fun dayMonthText(epochMs: Long): String {
     return "${date.getDate()} ${MONTHS[date.getMonth()]}"
 }
 
-private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+private val MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]

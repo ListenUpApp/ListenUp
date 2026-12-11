@@ -65,7 +65,7 @@ class SettingsPresentationModuleVerifyTest :
         test("settingsPresentationModule wires up against its declared external dependencies") {
             settingsPresentationModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         LibraryPreferences::class,
                         LocalPreferences::class,
                         UserPreferencesRepository::class,
@@ -90,7 +90,7 @@ class SettingsPresentationModuleVerifyTest :
                         InboxRepository::class,
                         LocalPreferences::class,
                         NetworkMonitor::class,
-                    ),
+                    ],
             )
         }
     })

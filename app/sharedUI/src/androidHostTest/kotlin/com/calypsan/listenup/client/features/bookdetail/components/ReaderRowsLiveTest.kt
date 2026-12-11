@@ -20,12 +20,12 @@ class ReaderRowsLiveTest :
         )
 
         test("another reader who is listening now is a live row") {
-            val row = listOf(reading("Maya", isYou = false, isLive = true)).toReaderRows(nowMs = 0L).single()
+            val row = [reading("Maya", isYou = false, isLive = true)].toReaderRows(nowMs = 0L).single()
             row.isLive shouldBe true
             row.progressPct shouldBe 20
         }
 
         test("another reader partway through but not listening now is not live") {
-            listOf(reading("Priya", isYou = false, isLive = false)).toReaderRows(nowMs = 0L).single().isLive shouldBe false
+            [reading("Priya", isYou = false, isLive = false)].toReaderRows(nowMs = 0L).single().isLive shouldBe false
         }
     })

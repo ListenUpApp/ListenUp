@@ -55,7 +55,7 @@ class SqlDelightMigrationSchemaDriftTest :
                     // otherwise a typo'd table name would silently pass.
                     val missingFromMigration = SQ_TABLES.filterNot { it in migrationTables }
                     withClue("`.sq` tables absent from the migration schema (typo or dropped table)") {
-                        missingFromMigration shouldBe emptyList()
+                        missingFromMigration shouldBe []
                     }
 
                     SQ_TABLES.forEach { table ->
@@ -83,7 +83,7 @@ class SqlDelightMigrationSchemaDriftTest :
  * table silently dropped from the `.sq` set surfaces as a coverage gap rather than a vanished assertion.
  */
 private val SQ_TABLES =
-    listOf(
+    [
         "tags",
         "book_tags",
         "contributors",
@@ -159,7 +159,7 @@ private val SQ_TABLES =
         "world_events",
         "world_event_mentions",
         "series_merge_receipt_world_events",
-    )
+    ]
 
 /** A table's comparable shape: column → storage-class category, and the set of its indexes. */
 private data class TableShape(

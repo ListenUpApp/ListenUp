@@ -75,7 +75,7 @@ internal data class ComposedBook(
     /** The provider whose covers supply the applied max-size cover URL, or `null` when none. */
     val coverMaxSizeWinner: MetadataProviderId? = null,
     /** The first non-empty mood list walking the moods chain — Hardcover's, by default (#1542). */
-    val moods: List<String> = emptyList(),
+    val moods: List<String> = [],
     /**
      * Genre name → the gap filler that added it beside the genres winner's own (#1542). Sparse; when a
      * gap filler is the genres winner itself, every genre is listed.
@@ -600,7 +600,7 @@ internal class EnrichmentCoordinator(
         val winner =
             chain.firstOrNull { it !in MetadataProviderId.gapFillers && byProvider[it]?.isNotEmpty() == true }
                 ?: chain.firstOrNull { byProvider[it]?.isNotEmpty() == true }
-                ?: return GenreUnion(emptyList(), null, emptyMap())
+                ?: return GenreUnion([], null, emptyMap())
         val genres = byProvider.getValue(winner).toMutableList()
         val seen = genres.mapTo(mutableSetOf()) { it.name.trim().lowercase() }
         val addedBy = mutableMapOf<String, MetadataProviderId>()

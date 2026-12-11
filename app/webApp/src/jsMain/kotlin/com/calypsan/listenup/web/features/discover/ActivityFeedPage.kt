@@ -36,7 +36,7 @@ fun ActivityFeedPage(
     onShelveOne: ((String) -> Unit)?,
 ) {
     Div(attrs = { classes("disc", "disc-feed-page") }) {
-        Breadcrumb(trail = listOf("Discover", DiscoverWords.ACTIVITY), onNavigate = { onBack() })
+        Breadcrumb(trail = ["Discover", DiscoverWords.ACTIVITY], onNavigate = { onBack() })
         PageHeader(
             title = DiscoverWords.ACTIVITY,
             actions = {

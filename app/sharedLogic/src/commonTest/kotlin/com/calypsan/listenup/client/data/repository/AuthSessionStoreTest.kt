@@ -768,7 +768,7 @@ class AuthSessionStoreTest :
                 store.initializeAuthState()
 
                 store.authState.value shouldBe AuthState.Authenticated(UserId("user001"), SessionId("session789"))
-                storage.deleted shouldBe emptyList()
+                storage.deleted shouldBe []
             }
         }
 
@@ -780,7 +780,7 @@ class AuthSessionStoreTest :
                 store.initializeAuthState()
 
                 store.authState.value shouldBe AuthState.Authenticated(UserId("user001"), SessionId("session789"))
-                storage.deleted shouldBe emptyList()
+                storage.deleted shouldBe []
             }
         }
 
@@ -792,7 +792,7 @@ class AuthSessionStoreTest :
                 store.initializeAuthState()
 
                 store.authState.value shouldBe AuthState.Authenticated(UserId("user001"), SessionId("session789"))
-                storage.deleted shouldBe emptyList()
+                storage.deleted shouldBe []
             }
         }
 
@@ -807,7 +807,7 @@ class AuthSessionStoreTest :
                 store.initializeAuthState()
 
                 store.authState.value.shouldBeInstanceOf<AuthState.NeedsLogin>()
-                storage.deleted shouldBe emptyList()
+                storage.deleted shouldBe []
             }
         }
 
@@ -822,7 +822,7 @@ class AuthSessionStoreTest :
                 store.initializeAuthState()
 
                 store.authState.value.shouldBeInstanceOf<AuthState.NeedsLogin>()
-                storage.deleted shouldBe emptyList()
+                storage.deleted shouldBe []
                 storage.data.keys shouldBe setOf("access_token", "refresh_token", "user_id", "session_id")
             }
         }
@@ -848,7 +848,7 @@ class AuthSessionStoreTest :
                 store.initializeAuthState()
 
                 store.authState.value.shouldBeInstanceOf<AuthState.NeedsLogin>()
-                storage.deleted shouldBe emptyList()
+                storage.deleted shouldBe []
             }
         }
 

@@ -13,14 +13,14 @@ class FakePlayerTest :
             runTest {
                 val player = FakePlayer()
                 val segments =
-                    listOf(
+                    [
                         AudioSegment(url = "s1", localPath = null, durationMs = 1_000L, offsetMs = 0L),
                         AudioSegment(url = "s2", localPath = null, durationMs = 2_000L, offsetMs = 1_000L),
-                    )
+                    ]
 
                 player.load(segments)
 
-                player.calls shouldBe listOf(FakePlayer.Call.Load(segments))
+                player.calls shouldBe [FakePlayer.Call.Load(segments)]
                 withClue("durationMs must sum segment durations") { player.durationMs.value shouldBe 3_000L }
             }
         }

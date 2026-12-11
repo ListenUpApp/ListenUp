@@ -26,7 +26,7 @@ class ReadershipHardcoverMigrationTest :
                 )
                 v11.close()
 
-                val v12 = helper.runMigrationsAndValidate(version = 12, migrations = listOf(MIGRATION_11_12))
+                val v12 = helper.runMigrationsAndValidate(version = 12, migrations = [MIGRATION_11_12])
 
                 v12.withStatement("SELECT finishesJson, hardcoverFinishesJson FROM book_readership") { statement ->
                     statement.step() shouldBe true

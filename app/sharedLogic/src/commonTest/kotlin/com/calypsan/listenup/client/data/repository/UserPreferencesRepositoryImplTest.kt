@@ -72,7 +72,7 @@ private class FakePendingOperationV2Dao : PendingOperationV2Dao {
 
     override suspend fun requestHeal(heal: PendingHealEntity) = Unit
 
-    override suspend fun pendingHeals(): List<PendingHealEntity> = emptyList()
+    override suspend fun pendingHeals(): List<PendingHealEntity> = []
 
     override suspend fun settleHeal(
         domainName: String,
@@ -139,7 +139,7 @@ private class FakePendingOperationV2Dao : PendingOperationV2Dao {
     override fun observeFailed(
         ownerUserId: String?,
         maxAttempts: Int,
-    ): Flow<List<PendingOperationV2Entity>> = flowOf(emptyList())
+    ): Flow<List<PendingOperationV2Entity>> = flowOf([])
 
     override suspend fun resetFailureCount(clientOpId: String) {
         for (i in inserted.indices) {

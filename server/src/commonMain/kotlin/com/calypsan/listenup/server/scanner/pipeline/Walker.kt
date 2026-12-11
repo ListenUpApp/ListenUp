@@ -59,7 +59,7 @@ internal class Walker(
      */
     fun walk(
         root: Path,
-        containmentRoots: List<Path> = listOf(root),
+        containmentRoots: List<Path> = [root],
         onUnreadable: (Path) -> Unit = {},
     ): Flow<FileEntry> =
         flow {

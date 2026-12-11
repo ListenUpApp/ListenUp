@@ -51,6 +51,6 @@ sealed interface ImageChoice {
 @Serializable
 @SerialName("LabelSetChange")
 data class LabelSetChange(
-    @SerialName("add") val add: List<String> = emptyList(),
-    @SerialName("remove") val remove: List<String> = emptyList(),
+    @SerialName("add") val add: List<String> = [],
+    @SerialName("remove") val remove: List<String> = [],
 )

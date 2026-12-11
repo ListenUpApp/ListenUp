@@ -50,7 +50,7 @@ class NameDialogEnterTest :
 
             typeAndPressEnter(host, "  Cosy mystery ")
 
-            named shouldBe listOf("Cosy mystery")
+            named shouldBe ["Cosy mystery"]
         }
 
         test("Enter on a blank name creates nothing") {
@@ -59,6 +59,6 @@ class NameDialogEnterTest :
 
             typeAndPressEnter(host, "   ")
 
-            named shouldBe emptyList()
+            named shouldBe []
         }
     })

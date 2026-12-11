@@ -89,7 +89,7 @@ class DiscoverMainTest :
             val host =
                 mounts.mount {
                     discoverPage(
-                        books = DiscoverBooksUiState.Ready(listOf(pickBook("p1", series = "Mistborn", seq = "1"))),
+                        books = DiscoverBooksUiState.Ready([pickBook("p1", series = "Mistborn", seq = "1")]),
                         onShuffle = { shuffles++ },
                     )
                 }
@@ -106,15 +106,15 @@ class DiscoverMainTest :
                     discoverPage(
                         books =
                             DiscoverBooksUiState.Ready(
-                                listOf(
+                                [
                                     pickBook("p1", series = "Mistborn", seq = "1", ms = 88_740_000),
                                     pickBook("p2", series = null, seq = null, ms = 36_960_000),
-                                ),
+                                ],
                             ),
                     )
                 }
             val lines = host.querySelectorAll(".disc-pick-meta").asList().map { it.textContent }
-            lines shouldBe listOf("Book 1 of Mistborn · 24h 39m", "10h 16m")
+            lines shouldBe ["Book 1 of Mistborn · 24h 39m", "10h 16m"]
         }
 
         test("a pick is a link to its book") {
@@ -122,7 +122,7 @@ class DiscoverMainTest :
             val host =
                 mounts.mount {
                     discoverPage(
-                        books = DiscoverBooksUiState.Ready(listOf(pickBook("p1", series = null, seq = null))),
+                        books = DiscoverBooksUiState.Ready([pickBook("p1", series = null, seq = null)]),
                         onOpenBook = { opened = it },
                     )
                 }
@@ -168,13 +168,13 @@ class DiscoverMainTest :
                     discoverPage(
                         recentlyAdded =
                             RecentlyAddedUiState.Ready(
-                                listOf(
+                                [
                                     recentBook(
                                         "r1",
                                         createdAt =
                                             DISCOVER_NOW_MS - DISCOVER_TWO_DAYS_MS,
                                     ),
-                                ),
+                                ],
                             ),
                         onOpenLibraryNewest = { opened++ },
                     )
@@ -193,7 +193,7 @@ class DiscoverMainTest :
             var opened: String? = null
             val host =
                 mounts.mount {
-                    discoverPage(recentlyAdded = RecentlyAddedUiState.Ready(listOf(recentBook("r1"))), onOpenBook = { opened = it })
+                    discoverPage(recentlyAdded = RecentlyAddedUiState.Ready([recentBook("r1")]), onOpenBook = { opened = it })
                 }
             val card = host.querySelector(".disc-recent .disc-card") as HTMLElement
             card.getAttribute("href") shouldBe "/book/r1"

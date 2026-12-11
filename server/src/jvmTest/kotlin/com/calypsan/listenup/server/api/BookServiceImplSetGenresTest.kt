@@ -83,7 +83,7 @@ class BookServiceImplSetGenresTest :
             withSqlDatabase {
                 runTest {
                     val service = makeService(this@withSqlDatabase)
-                    val result = service.setBookGenres(BookId("missing"), emptyList())
+                    val result = service.setBookGenres(BookId("missing"), [])
                     result.shouldBeInstanceOf<AppResult.Failure>()
                     result.error.shouldBeInstanceOf<BookError.NotFound>()
                 }
@@ -114,7 +114,7 @@ class BookServiceImplSetGenresTest :
                     val result =
                         service.setBookGenres(
                             BookId("book1"),
-                            listOf(BookGenreInput(GenreId("g-fant")), BookGenreInput(GenreId("missing"))),
+                            [BookGenreInput(GenreId("g-fant")), BookGenreInput(GenreId("missing"))],
                         )
                     result.shouldBeInstanceOf<AppResult.Failure>()
                     result.error.shouldBeInstanceOf<BookError.InvalidInput>()
@@ -138,7 +138,7 @@ class BookServiceImplSetGenresTest :
                     val result =
                         service.setBookGenres(
                             BookId("book1"),
-                            listOf(BookGenreInput(GenreId("g-dead"))),
+                            [BookGenreInput(GenreId("g-dead"))],
                         )
                     result.shouldBeInstanceOf<AppResult.Failure>()
                     result.error.shouldBeInstanceOf<BookError.InvalidInput>()
@@ -157,11 +157,11 @@ class BookServiceImplSetGenresTest :
                     val result =
                         service.setBookGenres(
                             BookId("book1"),
-                            listOf(
+                            [
                                 BookGenreInput(GenreId("g-fant")),
                                 BookGenreInput(GenreId("missing")),
                                 BookGenreInput(GenreId("g-hist")),
-                            ),
+                            ],
                         )
                     result.shouldBeInstanceOf<AppResult.Failure>()
                     val error = result.error.shouldBeInstanceOf<BookError.InvalidInput>()
@@ -185,14 +185,14 @@ class BookServiceImplSetGenresTest :
                     val result =
                         service.setBookGenres(
                             BookId("book1"),
-                            listOf(BookGenreInput(GenreId("g-hist"))),
+                            [BookGenreInput(GenreId("g-hist"))],
                         )
                     require(result is AppResult.Success)
 
                     sql.bookGenresQueries
                         .genresForBook(book_id = "book1")
                         .executeAsList()
-                        .map { it.id } shouldContainExactly listOf("g-hist")
+                        .map { it.id } shouldContainExactly ["g-hist"]
                 }
             }
         }
@@ -205,7 +205,7 @@ class BookServiceImplSetGenresTest :
                 sql.transaction { sql.bookGenresQueries.insertIfAbsent(book_id = "book1", genre_id = "g-fant") }
                 runTest {
                     val service = makeService(this@withSqlDatabase)
-                    val result = service.setBookGenres(BookId("book1"), emptyList())
+                    val result = service.setBookGenres(BookId("book1"), [])
                     require(result is AppResult.Success)
 
                     sql.bookGenresQueries
@@ -227,17 +227,17 @@ class BookServiceImplSetGenresTest :
                     val result =
                         service.setBookGenres(
                             BookId("book1"),
-                            listOf(
+                            [
                                 BookGenreInput(GenreId("g-fant")),
                                 BookGenreInput(GenreId("g-scifi")),
-                            ),
+                            ],
                         )
                     require(result is AppResult.Success)
 
                     sql.bookGenresQueries
                         .genresForBook(book_id = "book1")
                         .executeAsList()
-                        .map { it.id } shouldContainExactlyInAnyOrder listOf("g-fant", "g-scifi")
+                        .map { it.id } shouldContainExactlyInAnyOrder ["g-fant", "g-scifi"]
                 }
             }
         }

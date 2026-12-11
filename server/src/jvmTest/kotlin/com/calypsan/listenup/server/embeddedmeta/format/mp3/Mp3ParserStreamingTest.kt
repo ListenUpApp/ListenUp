@@ -46,7 +46,7 @@ class Mp3ParserStreamingTest :
             val success = result.shouldBeInstanceOf<AppResult.Success<EmbeddedAudioMetadata>>()
             success.data.format shouldBe AudioFormat.Mp3
             success.data.tags.title shouldBe "Streaming Test Title"
-            success.data.tags.authors shouldBe listOf("Streaming Test Author")
+            success.data.tags.authors shouldBe ["Streaming Test Author"]
 
             // Bound check: total bytes pulled must be <= ID3v2 region + duration-sniff
             // window + ID3v1 footer probe. The 64 KB sniff is a hard cap for finding

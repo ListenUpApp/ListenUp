@@ -40,7 +40,7 @@ class ResumePhraseDetectorTest :
 
         test("all supported phrases are detected") {
             val phrases =
-                listOf(
+                [
                     "resume",
                     "continue",
                     "continue listening",
@@ -51,7 +51,7 @@ class ResumePhraseDetectorTest :
                     "pick up where i left off",
                     "keep playing",
                     "keep listening",
-                )
+                ]
             phrases.forEach { phrase ->
                 withClue("Expected '$phrase' to be detected") {
                     ResumePhraseDetector.isResumeIntent(phrase) shouldBe true

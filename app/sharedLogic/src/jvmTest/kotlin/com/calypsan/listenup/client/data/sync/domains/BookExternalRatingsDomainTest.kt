@@ -36,7 +36,7 @@ class BookExternalRatingsDomainTest :
 
                     apply.tombstoneById("e1", deletedAt = 9L)
 
-                    db.bookExternalRatingDao().observeForBook("b1").first() shouldBe emptyList()
+                    db.bookExternalRatingDao().observeForBook("b1").first() shouldBe []
                 }
             } finally {
                 db.close()
@@ -105,7 +105,7 @@ class BookExternalRatingsDomainTest :
                         ),
                     )
 
-                    db.bookExternalRatingDao().observeForBook("b3").first() shouldBe emptyList()
+                    db.bookExternalRatingDao().observeForBook("b3").first() shouldBe []
                     db.bookExternalRatingDao().revisionOfSyncId("e3").shouldNotBeNull()
                 }
             } finally {

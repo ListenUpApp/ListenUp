@@ -120,7 +120,7 @@ class LibraryResetHelperTest :
             val db = createInMemoryTestDatabase()
             try {
                 db.cachedActiveSessionDao().replaceAll(
-                    listOf(
+                    [
                         CachedActiveSessionEntity(
                             userId = "someone-else",
                             displayName = "Someone Else",
@@ -130,7 +130,7 @@ class LibraryResetHelperTest :
                             isLive = true,
                             observedAt = 1L,
                         ),
-                    ),
+                    ],
                 )
                 val helper =
                     LibraryResetHelperImpl(
@@ -223,7 +223,7 @@ class LibraryResetHelperTest :
                 // library_folders -> libraries is honoured; libraries is probed before
                 // library_folders for that reason.
                 val probes =
-                    listOf(
+                    [
                         DomainProbe(
                             domainName = "tags",
                             seed = {
@@ -665,7 +665,7 @@ class LibraryResetHelperTest :
                             },
                             isGone = { db.adminUserRosterDao().findById("seed-roster-user") == null },
                         ),
-                    )
+                    ]
 
                 probes.map { it.domainName }.toSet() shouldBe catalog.mirrored.map { it.key.name }.toSet()
 

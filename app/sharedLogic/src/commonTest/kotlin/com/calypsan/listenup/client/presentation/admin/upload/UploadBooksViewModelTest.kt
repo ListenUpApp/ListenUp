@@ -41,7 +41,7 @@ class UploadBooksViewModelTest :
         beforeTest { Dispatchers.setMain(testDispatcher) }
         afterTest { Dispatchers.resetMain() }
 
-        fun candidates() = listOf(UploadCandidate("01.m4b", fileSourceOf(ByteArray(4), "01.m4b")))
+        fun candidates() = [UploadCandidate("01.m4b", fileSourceOf(ByteArray(4), "01.m4b"))]
 
         fun vmOver(steps: List<UploadStep>): UploadBooksViewModel =
             UploadBooksViewModel(
@@ -56,18 +56,18 @@ class UploadBooksViewModelTest :
             runTest {
                 val vm =
                     vmOver(
-                        listOf(
+                        [
                             UploadStep.Done(
                                 UploadFinalizeResult(
                                     books =
-                                        listOf(
+                                        [
                                             UploadedBook("Landed", UploadedBookStatus.IMPORTED, "A/Landed"),
                                             UploadedBook("Already Here", UploadedBookStatus.DUPLICATE),
                                             UploadedBook("Broke", UploadedBookStatus.FAILED),
-                                        ),
+                                        ],
                                 ),
                             ),
-                        ),
+                        ],
                     )
 
                 vm.onFilesPicked(candidates())
@@ -86,17 +86,17 @@ class UploadBooksViewModelTest :
             runTest {
                 val vm =
                     vmOver(
-                        listOf(
+                        [
                             UploadStep.Done(
                                 UploadFinalizeResult(
                                     books =
-                                        listOf(
+                                        [
                                             UploadedBook("Landed", UploadedBookStatus.IMPORTED, "A/Landed"),
                                             UploadedBook("From The Future", UploadedBookStatus.UNKNOWN),
-                                        ),
+                                        ],
                                 ),
                             ),
-                        ),
+                        ],
                     )
 
                 vm.onFilesPicked(candidates())
@@ -105,8 +105,8 @@ class UploadBooksViewModelTest :
                 val finished = vm.state.value.shouldBeInstanceOf<UploadBooksUiState.Finished>()
                 finished.unreadable.single().title shouldBe "From The Future"
                 finished.imported.single().title shouldBe "Landed"
-                finished.duplicates shouldBe emptyList()
-                finished.failed shouldBe emptyList()
+                finished.duplicates shouldBe []
+                finished.failed shouldBe []
             }
         }
 
@@ -114,7 +114,7 @@ class UploadBooksViewModelTest :
             runTest {
                 val vm =
                     vmOver(
-                        listOf(
+                        [
                             UploadStep.Staging(
                                 fileIndex = 0,
                                 fileCount = 1,
@@ -122,7 +122,7 @@ class UploadBooksViewModelTest :
                                 bytesSent = 0,
                                 totalBytes = 0,
                             ),
-                        ),
+                        ],
                     )
 
                 vm.onFilesPicked(candidates())
@@ -139,7 +139,7 @@ class UploadBooksViewModelTest :
             runTest {
                 val vm =
                     vmOver(
-                        listOf(
+                        [
                             UploadStep.Staging(
                                 fileIndex = 1,
                                 fileCount = 2,
@@ -147,7 +147,7 @@ class UploadBooksViewModelTest :
                                 bytesSent = 15,
                                 totalBytes = 20,
                             ),
-                        ),
+                        ],
                     )
 
                 vm.onFilesPicked(candidates())
@@ -184,7 +184,7 @@ class UploadBooksViewModelTest :
 
         test("reset returns a finished run to idle so another selection can start") {
             runTest {
-                val vm = vmOver(listOf(UploadStep.Done(UploadFinalizeResult(books = emptyList()))))
+                val vm = vmOver([UploadStep.Done(UploadFinalizeResult(books = []))])
                 vm.onFilesPicked(candidates())
                 runCurrent()
                 vm.state.value.shouldBeInstanceOf<UploadBooksUiState.Finished>()

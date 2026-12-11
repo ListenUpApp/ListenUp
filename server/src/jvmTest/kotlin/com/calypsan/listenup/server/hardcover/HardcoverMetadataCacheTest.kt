@@ -8,7 +8,7 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
-private fun details(id: Long) = HardcoverBookDetails(id, "About $id", emptyList(), emptyList(), emptyList(), emptyList())
+private fun details(id: Long) = HardcoverBookDetails(id, "About $id", [], [], [], [])
 
 /** What one match preview remembers, and for how long (#1542). */
 class HardcoverMetadataCacheTest :

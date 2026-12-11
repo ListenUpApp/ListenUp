@@ -29,8 +29,8 @@ data class PreparedPlayback(
     // Navigation targets for the player's overflow menu ("Go to Series / Author / Narrator"). New
     // fields default so existing constructors (playback-prep + test fixtures) stay source-compatible.
     val seriesId: String? = null,
-    val authors: List<PlaybackNavRef> = emptyList(),
-    val narrators: List<PlaybackNavRef> = emptyList(),
+    val authors: List<PlaybackNavRef> = [],
+    val narrators: List<PlaybackNavRef> = [],
     // Content hash of the current cover, so the player surfaces (mini player, now-playing, full
     // screen) content-address the cover and refresh it after a re-scrape instead of serving the
     // stale id-stable local file. Defaults for source-compat with existing constructors/fixtures.

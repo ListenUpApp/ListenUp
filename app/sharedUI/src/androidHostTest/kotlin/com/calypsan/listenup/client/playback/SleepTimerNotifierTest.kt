@@ -73,7 +73,7 @@ class SleepTimerNotifierTest {
                 ?.toString()
                 .orEmpty()
         text.startsWith("Pauses at ") shouldBe true
-        notification.actionTitles() shouldBe listOf("Add 10 min", "Cancel")
+        notification.actionTitles() shouldBe ["Add 10 min", "Cancel"]
         notification.visibility shouldBe Notification.VISIBILITY_PUBLIC
     }
 
@@ -122,7 +122,7 @@ class SleepTimerNotifierTest {
         val notification = posted()!!
         notification.extras.getCharSequence(NotificationCompat.EXTRA_TEXT)?.toString() shouldBe
             "Pauses at the end of Bridge Four"
-        notification.actionTitles() shouldBe listOf("Cancel")
+        notification.actionTitles() shouldBe ["Cancel"]
         notification.extras.getBoolean(NotificationCompat.EXTRA_SHOW_CHRONOMETER) shouldBe false
     }
 
@@ -132,7 +132,7 @@ class SleepTimerNotifierTest {
 
         val notification = posted()!!
         notification.extras.getCharSequence(NotificationCompat.EXTRA_TEXT)?.toString() shouldBe "Fading out…"
-        notification.actionTitles() shouldBe listOf("Keep listening")
+        notification.actionTitles() shouldBe ["Keep listening"]
     }
 
     @Test

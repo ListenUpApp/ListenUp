@@ -99,7 +99,7 @@ class AdminCollectionDetailViewModelSearchTest :
                         updatedAt = Timestamp(0L),
                     ),
                 contributors =
-                    listOf(
+                    [
                         ContributorEntity(
                             id = ContributorId(authorId),
                             name = author,
@@ -108,17 +108,17 @@ class AdminCollectionDetailViewModelSearchTest :
                             createdAt = Timestamp(0L),
                             updatedAt = Timestamp(0L),
                         ),
-                    ),
+                    ],
                 contributorRoles =
-                    listOf(
+                    [
                         BookContributorCrossRef(
                             bookId = BookId(id),
                             contributorId = ContributorId(authorId),
                             role = "author",
                         ),
-                    ),
-                series = emptyList(),
-                seriesSequences = emptyList(),
+                    ],
+                series = [],
+                seriesSequences = [],
             )
         }
 
@@ -151,12 +151,12 @@ class AdminCollectionDetailViewModelSearchTest :
             val searchRepo: SearchRepository = mock()
             val imageStorage: ImageStorage = mock()
             val errorBus = ErrorBus()
-            val collectionsFlow = MutableStateFlow(listOf(collection(isSystem = systemCollection)))
-            val booksFlow = MutableStateFlow<List<String>>(emptyList())
-            val sharesFlow = MutableStateFlow<List<CollectionShare>>(emptyList())
+            val collectionsFlow = MutableStateFlow([collection(isSystem = systemCollection)])
+            val booksFlow = MutableStateFlow<List<String>>([])
+            val sharesFlow = MutableStateFlow<List<CollectionShare>>([])
 
             init {
-                every { bookDao.observeByIdsWithContributors(any()) } returns flowOf(emptyList())
+                every { bookDao.observeByIdsWithContributors(any()) } returns flowOf([])
                 every { imageStorage.exists(any()) } returns false
                 every { imageStorage.getCoverPath(any()) } returns ""
                 every { userProfileRepo.observeProfile(any()) } returns flowOf(null)
@@ -212,9 +212,9 @@ class AdminCollectionDetailViewModelSearchTest :
             runTest(dispatcher) {
                 val f = Fixture()
                 // Seed the collection with book "b-member" already in it
-                f.booksFlow.value = listOf("b-member")
+                f.booksFlow.value = ["b-member"]
                 every { f.bookDao.observeByIdsWithContributors(any()) } returns
-                    flowOf(listOf(bookWith(id = "b-member", title = "Dune", author = "Frank Herbert")))
+                    flowOf([bookWith(id = "b-member", title = "Dune", author = "Frank Herbert")])
                 val vm = f.build()
                 advanceUntilIdle()
 
@@ -222,7 +222,7 @@ class AdminCollectionDetailViewModelSearchTest :
                 everySuspend {
                     f.searchRepo.search(
                         query = "dune",
-                        types = listOf(SearchHitType.BOOK),
+                        types = [SearchHitType.BOOK],
                         limit = 20,
                     )
                 } returns searchResult(searchHit("b-member", "Dune"), searchHit("b-new", "Dune Messiah"))
@@ -235,7 +235,7 @@ class AdminCollectionDetailViewModelSearchTest :
 
                 val ready = vm.state.value.shouldBeInstanceOf<AdminCollectionDetailUiState.Ready>()
                 // Only the non-member hit should appear
-                ready.bookResults.map { it.id } shouldBe listOf("b-new")
+                ready.bookResults.map { it.id } shouldBe ["b-new"]
                 ready.isSearchingBooks shouldBe false
             }
         }
@@ -249,7 +249,7 @@ class AdminCollectionDetailViewModelSearchTest :
                 everySuspend {
                     f.searchRepo.search(
                         query = "dun",
-                        types = listOf(SearchHitType.BOOK),
+                        types = [SearchHitType.BOOK],
                         limit = 20,
                     )
                 } returns searchResult(searchHit("b-new", "Dune Messiah"))
@@ -264,7 +264,7 @@ class AdminCollectionDetailViewModelSearchTest :
                 vm.state.value
                     .shouldBeInstanceOf<AdminCollectionDetailUiState.Ready>()
                     .bookResults
-                    .map { it.id } shouldBe listOf("b-new")
+                    .map { it.id } shouldBe ["b-new"]
 
                 // ...but backspacing below the floor must not strand them on screen.
                 vm.onBookQueryChange("du")
@@ -272,7 +272,7 @@ class AdminCollectionDetailViewModelSearchTest :
                 advanceUntilIdle()
 
                 val ready = vm.state.value.shouldBeInstanceOf<AdminCollectionDetailUiState.Ready>()
-                ready.bookResults shouldBe emptyList()
+                ready.bookResults shouldBe []
                 ready.isSearchingBooks shouldBe false
                 verifySuspend(VerifyMode.not) {
                     f.searchRepo.search(query = "du", types = any(), limit = any())
@@ -287,7 +287,7 @@ class AdminCollectionDetailViewModelSearchTest :
                 everySuspend {
                     f.searchRepo.search(
                         query = floorQuery,
-                        types = listOf(SearchHitType.BOOK),
+                        types = [SearchHitType.BOOK],
                         limit = 20,
                     )
                 } returns searchResult(searchHit("b-new", "Dune Messiah"))
@@ -300,9 +300,9 @@ class AdminCollectionDetailViewModelSearchTest :
                 advanceUntilIdle()
 
                 val ready = vm.state.value.shouldBeInstanceOf<AdminCollectionDetailUiState.Ready>()
-                ready.bookResults.map { it.id } shouldBe listOf("b-new")
+                ready.bookResults.map { it.id } shouldBe ["b-new"]
                 verifySuspend {
-                    f.searchRepo.search(query = floorQuery, types = listOf(SearchHitType.BOOK), limit = 20)
+                    f.searchRepo.search(query = floorQuery, types = [SearchHitType.BOOK], limit = 20)
                 }
             }
         }
@@ -313,7 +313,7 @@ class AdminCollectionDetailViewModelSearchTest :
                 everySuspend {
                     f.searchRepo.search(
                         query = "dune",
-                        types = listOf(SearchHitType.BOOK),
+                        types = [SearchHitType.BOOK],
                         limit = 20,
                     )
                 } throws Exception("Network error")
@@ -332,7 +332,7 @@ class AdminCollectionDetailViewModelSearchTest :
                 }
 
                 val ready = vm.state.value.shouldBeInstanceOf<AdminCollectionDetailUiState.Ready>()
-                ready.bookResults shouldBe emptyList()
+                ready.bookResults shouldBe []
                 ready.isSearchingBooks shouldBe false
             }
         }
@@ -340,11 +340,11 @@ class AdminCollectionDetailViewModelSearchTest :
         test("addBookFromSearch dispatches addBook and drops the hit on success") {
             runTest(dispatcher) {
                 val f = Fixture()
-                f.booksFlow.value = listOf("b-existing")
+                f.booksFlow.value = ["b-existing"]
                 everySuspend {
                     f.searchRepo.search(
                         query = "dune",
-                        types = listOf(SearchHitType.BOOK),
+                        types = [SearchHitType.BOOK],
                         limit = 20,
                     )
                 } returns searchResult(searchHit("b-new", "Dune Messiah"))
@@ -360,14 +360,14 @@ class AdminCollectionDetailViewModelSearchTest :
 
                 // Confirm the hit is present before adding
                 val before = vm.state.value.shouldBeInstanceOf<AdminCollectionDetailUiState.Ready>()
-                before.bookResults.map { it.id } shouldBe listOf("b-new")
+                before.bookResults.map { it.id } shouldBe ["b-new"]
 
                 vm.addBookFromSearch("b-new")
                 advanceUntilIdle()
 
                 // Hit should be removed from results
                 val after = vm.state.value.shouldBeInstanceOf<AdminCollectionDetailUiState.Ready>()
-                after.bookResults.map { it.id } shouldBe emptyList()
+                after.bookResults.map { it.id } shouldBe []
 
                 // And the repo method was called
                 verifySuspend { f.repo.addBook("c1", "b-new") }
@@ -397,7 +397,7 @@ class AdminCollectionDetailViewModelSearchTest :
                 everySuspend {
                     f.searchRepo.search(
                         query = "dune",
-                        types = listOf(SearchHitType.BOOK),
+                        types = [SearchHitType.BOOK],
                         limit = 20,
                     )
                 } returns searchResult(searchHit("b-new", "Dune Messiah"))
@@ -416,7 +416,7 @@ class AdminCollectionDetailViewModelSearchTest :
                 val ready = vm.state.value.shouldBeInstanceOf<AdminCollectionDetailUiState.Ready>()
                 ready.showAddBooks shouldBe false
                 ready.bookQuery shouldBe ""
-                ready.bookResults shouldBe emptyList()
+                ready.bookResults shouldBe []
                 ready.isSearchingBooks shouldBe false
             }
         }

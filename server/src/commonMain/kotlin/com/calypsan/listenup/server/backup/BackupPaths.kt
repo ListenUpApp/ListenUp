@@ -50,7 +50,7 @@ class BackupPaths(
      */
     suspend fun ensureDirs() {
         withContext(fileIoDispatcher) {
-            listOf(backupsDir, tmpDir).forEach { SystemFileSystem.createDirectories(it) }
+            [backupsDir, tmpDir].forEach { SystemFileSystem.createDirectories(it) }
         }
     }
 }

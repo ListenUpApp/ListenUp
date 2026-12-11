@@ -240,12 +240,12 @@ class BookSelectionScaffoldState internal constructor(
         val Saver: Saver<BookSelectionScaffoldState, Any> =
             listSaver(
                 save = { state ->
-                    listOf(
+                    [
                         state.showShelfPicker,
                         state.shelvingOneBook,
                         state.showCollectionPicker,
                         state.collectingOneBook,
-                    )
+                    ]
                 },
                 restore = { saved ->
                     BookSelectionScaffoldState(

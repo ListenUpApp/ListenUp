@@ -47,7 +47,7 @@ class StaggerTest :
         fun HTMLElement.rows(): List<HTMLElement> = (0 until children.length).map { children.item(it) as HTMLElement }
 
         test("a short screenful steps 20 ms apart") {
-            staggerDelays(5) shouldBe listOf(0.0, 20.0, 40.0, 60.0, 80.0)
+            staggerDelays(5) shouldBe [0.0, 20.0, 40.0, 60.0, 80.0]
         }
 
         test("a long screenful compresses so the last item starts by 200 ms") {

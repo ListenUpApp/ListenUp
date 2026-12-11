@@ -165,7 +165,7 @@ class ManagedCoverFiles(
                     ?.let { Path(bookDir, it) }
                     ?.takeIf { audioPath ->
                         withContext(fileIoDispatcher) {
-                            isRegularFileInsideAnyRoot(audioPath, listOf(Path(resolved.libraryRoot)))
+                            isRegularFileInsideAnyRoot(audioPath, [Path(resolved.libraryRoot)])
                         }
                     }?.let { CoverInfo.Embedded(it, resolved.hash) }
             }
@@ -213,7 +213,7 @@ class ManagedCoverFiles(
             val images =
                 SystemFileSystem
                     .list(bookDir)
-                    .filter { isRegularFileInsideAnyRoot(it, listOf(libraryRoot)) }
+                    .filter { isRegularFileInsideAnyRoot(it, [libraryRoot]) }
                     .filter { image ->
                         image.name
                             .substringAfterLast('.', "")

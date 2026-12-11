@@ -90,7 +90,7 @@ internal class PlaybackManagerImpl(
 
     // Chapter state for notification and UI
     override val chapters: StateFlow<List<Chapter>>
-        field = MutableStateFlow<List<Chapter>>(emptyList())
+        field = MutableStateFlow<List<Chapter>>([])
 
     override val currentChapter: StateFlow<ChapterInfo?>
         field = MutableStateFlow<ChapterInfo?>(null)
@@ -571,7 +571,7 @@ internal class PlaybackManagerImpl(
         playerObservationJob = null
         currentBookId.value = null
         currentTimeline.value = null
-        chapters.value = emptyList()
+        chapters.value = []
         currentChapter.value = null
         playing.value = false
         currentPositionMs.value = 0L

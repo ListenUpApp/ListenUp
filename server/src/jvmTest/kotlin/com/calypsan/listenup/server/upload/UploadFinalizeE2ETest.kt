@@ -92,13 +92,13 @@ class UploadFinalizeE2ETest :
 
                 // Every staged file landed, with its shape below the book root preserved.
                 rig.libraryFilesUnder(canonical) shouldContainExactlyInAnyOrder
-                    listOf("01.m4b", "02.m4b", "cover.jpg", "metadata.json", "extras/map.pdf")
+                    ["01.m4b", "02.m4b", "cover.jpg", "metadata.json", "extras/map.pdf"]
 
                 // The staging session is gone — nothing left half-uploaded to trip over later.
                 rig.sessionExists(session) shouldBe false
 
                 // Ingest was triggered for exactly the destination directory.
-                rig.ingested.map { it.toString() } shouldBe listOf(rig.libraryRoot.resolve(canonical).toString())
+                rig.ingested.map { it.toString() } shouldBe [rig.libraryRoot.resolve(canonical).toString()]
             }
         }
 
@@ -143,7 +143,7 @@ class UploadFinalizeE2ETest :
                 result.books.size shouldBe 2
                 result.books.all { it.status == UploadedBookStatus.IMPORTED } shouldBe true
                 result.books.map { it.rootRelPath } shouldContainExactlyInAnyOrder
-                    listOf("Brandon Sanderson/Elantris", "Brandon Sanderson/Warbreaker")
+                    ["Brandon Sanderson/Elantris", "Brandon Sanderson/Warbreaker"]
             }
         }
 
@@ -179,7 +179,7 @@ class UploadFinalizeE2ETest :
                 withClue("a refused upload writes nothing: the library must be byte-identical") {
                     rig.allLibraryFiles() shouldBe before
                 }
-                rig.ingested shouldBe emptyList()
+                rig.ingested shouldBe []
                 rig.sessionExists(session) shouldBe false
             }
         }
@@ -230,7 +230,7 @@ class UploadFinalizeE2ETest :
                     .books
                     .single()
                     .rootRelPath shouldBe "Poul Anderson/Genesis (2)"
-                rig.libraryFilesUnder("Poul Anderson/Genesis") shouldBe listOf("other.m4b")
+                rig.libraryFilesUnder("Poul Anderson/Genesis") shouldBe ["other.m4b"]
             }
         }
 
@@ -264,7 +264,7 @@ class UploadFinalizeE2ETest :
                 val failure = rig.finalizeResult(session).shouldBeInstanceOf<AppResult.Failure>()
                 failure.error.shouldBeInstanceOf<UploadError.NoBooksFound>()
                 rig.sessionExists(session) shouldBe false
-                rig.allLibraryFiles() shouldBe emptyList()
+                rig.allLibraryFiles() shouldBe []
             }
         }
 
@@ -306,7 +306,7 @@ class UploadFinalizeE2ETest :
                             .single()
                     book.status shouldBe UploadedBookStatus.IMPORTED
                     rig.libraryFilesUnder("Brandon Sanderson/The Way of Kings") shouldContainExactlyInAnyOrder
-                        listOf("01.m4b", "02.m4b", "03.m4b", "metadata.json")
+                        ["01.m4b", "02.m4b", "03.m4b", "metadata.json"]
                     rig.sessionExists(session) shouldBe false
                 }
             }
@@ -341,7 +341,7 @@ class UploadFinalizeE2ETest :
                         .single()
                         .status shouldBe UploadedBookStatus.IMPORTED
                     rig.libraryFilesUnder("Brandon Sanderson/Mistborn") shouldContainExactlyInAnyOrder
-                        listOf("Mistborn.m4b", "metadata.json")
+                        ["Mistborn.m4b", "metadata.json"]
                     rig.sessionExists(session) shouldBe false
                 }
             }
@@ -372,7 +372,7 @@ class UploadFinalizeE2ETest :
                         .single()
                         .status shouldBe UploadedBookStatus.IMPORTED
                     rig.allLibraryFiles() shouldContainExactlyInAnyOrder
-                        listOf("Brandon Sanderson/Elantris/Elantris.m4b", "Brandon Sanderson/Elantris/metadata.json")
+                        ["Brandon Sanderson/Elantris/Elantris.m4b", "Brandon Sanderson/Elantris/metadata.json"]
                 }
             }
         }
@@ -388,7 +388,7 @@ class UploadFinalizeE2ETest :
                 rig.stage(refused, "notes/readme.pdf", "pdf")
                 rig.finalizeResult(refused).shouldBeInstanceOf<AppResult.Failure>()
 
-                listOf(imported, refused).forEach { session ->
+                [imported, refused].forEach { session ->
                     rig
                         .abandon(session)
                         .shouldBeInstanceOf<AppResult.Failure>()
@@ -405,7 +405,7 @@ class UploadFinalizeE2ETest :
 
                 rig.abandon(session).shouldBeInstanceOf<AppResult.Success<Unit>>()
                 rig.sessionExists(session) shouldBe false
-                rig.allLibraryFiles() shouldBe emptyList()
+                rig.allLibraryFiles() shouldBe []
             }
         }
     })
@@ -504,7 +504,7 @@ private class UploadFinalizeRig(
     /** Paths (relative to [relPath]) of every file under that library subdirectory. */
     fun libraryFilesUnder(relPath: String): List<String> {
         val base = libraryRoot.resolve(relPath)
-        if (!Files.isDirectory(base)) return emptyList()
+        if (!Files.isDirectory(base)) return []
         return Files.walk(base).use { stream ->
             stream.filter { Files.isRegularFile(it) }.map { base.relativize(it).toString() }.toList()
         }
@@ -553,7 +553,7 @@ private class UploadFinalizeRig(
                     rootPath = root,
                     metadataReader = AbsMetadataReader(contractJson),
                     embeddedMetadataParser =
-                        EmbeddedMetadataParser(detector = AudioFormatDetector(), parsers = emptyList()),
+                        EmbeddedMetadataParser(detector = AudioFormatDetector(), parsers = []),
                 )
             val analyzed: List<AnalyzedBook> =
                 analyzer
@@ -609,7 +609,7 @@ private fun withUploadRig(
                     sql = sql,
                     metadataReader = AbsMetadataReader(contractJson),
                     embeddedMetadataParser =
-                        EmbeddedMetadataParser(detector = AudioFormatDetector(), parsers = emptyList()),
+                        EmbeddedMetadataParser(detector = AudioFormatDetector(), parsers = []),
                     listenUpSidecarReader = ListenUpSidecarReader(SidecarWriteStateRepository(sql)),
                     // Records the trigger instead of booting a scanner: what finalize owes the
                     // caller is that the files are in place and the request is told where.

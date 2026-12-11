@@ -272,10 +272,10 @@ class AppNavigationSuiteTest {
             }
         }
         val library = composeRule.onNode(hasText("Library")).fetchSemanticsNode()
-        library.config.getOrElse(SemanticsProperties.ContentDescription) { emptyList() } shouldBe
-            listOf("3 books waiting for review")
+        library.config.getOrElse(SemanticsProperties.ContentDescription) { [] } shouldBe
+            ["3 books waiting for review"]
         val home = composeRule.onNode(hasText("Home")).fetchSemanticsNode()
-        home.config.getOrElse(SemanticsProperties.ContentDescription) { emptyList() } shouldBe emptyList()
+        home.config.getOrElse(SemanticsProperties.ContentDescription) { [] } shouldBe []
     }
 
     @Test

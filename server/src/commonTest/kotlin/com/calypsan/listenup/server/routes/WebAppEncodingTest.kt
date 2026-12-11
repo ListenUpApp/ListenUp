@@ -94,7 +94,7 @@ class WebAppEncodingTest :
                 val root = webRoot()
                 application { routing { webAppRoutes(root, SystemWebBundleFiles) } }
 
-                for (accept in listOf(null, "identity")) {
+                for (accept in [null, "identity"]) {
                     val response =
                         client.get("/assets/app.js") { accept?.let { header(HttpHeaders.AcceptEncoding, it) } }
                     response.readRawBytes().decodeToString() shouldBe RAW.decodeToString()
@@ -253,7 +253,7 @@ class WebAppEncodingTest :
                 val root = webRoot()
                 application { routing { webAppRoutes(root, SystemWebBundleFiles) } }
 
-                for (path in listOf("/", "/assets/app.js")) {
+                for (path in ["/", "/assets/app.js"]) {
                     val response = client.get(path) { header(HttpHeaders.AcceptEncoding, "br") }
                     response.headers["Cross-Origin-Opener-Policy"] shouldBe "same-origin"
                     response.headers["Cross-Origin-Embedder-Policy"] shouldBe "require-corp"

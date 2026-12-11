@@ -18,21 +18,21 @@ import com.calypsan.listenup.web.nav.SETTINGS_KEY
 internal fun primaryNav(heldCount: Int): NavSection =
     NavSection(
         entries =
-            listOf(
+            [
                 NavEntry(HOME_KEY, "Home", WebIcon.Home, href = "/"),
                 NavEntry(LIBRARY_KEY, "Library", WebIcon.Book, badge = heldCount, badgeKind = NavBadgeKind.Held),
                 NavEntry(DISCOVER_KEY, "Discover", WebIcon.Compass),
                 // The phone's header carries Search, so its tab bar is Home · Library · Discover.
                 NavEntry("search", "Search", WebIcon.Search, onPhone = false),
-            ),
+            ],
     )
 
 private val FOOTER_NAV =
-    listOf(
+    [
         NavEntry(NOTIFICATIONS_KEY, "Notifications", WebIcon.Bell),
         NavEntry(ADMIN_KEY, "Admin", WebIcon.Shield),
         NavEntry(SETTINGS_KEY, "Settings", WebIcon.Cog),
-    )
+    ]
 
 /**
  * The footer entries this account actually has, with the live unread count on the bell.

@@ -298,7 +298,7 @@ class ShelfServiceUserShelvesTest :
                             .value()
 
                     result shouldHaveSize 2
-                    result.map { it.name } shouldContainExactlyInAnyOrder listOf("Shelf One", "Shelf Two")
+                    result.map { it.name } shouldContainExactlyInAnyOrder ["Shelf One", "Shelf Two"]
                 }
             }
         }

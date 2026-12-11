@@ -69,7 +69,7 @@ class SeriesDetailHierarchyTest {
         composeRule.onNodeWithContentDescription("Part of Cosmere, Mistborn").assertExists()
         composeRule.onNodeWithText("Cosmere").assertHasClickAction().performClick()
 
-        opened shouldBe listOf("cosmere")
+        opened shouldBe ["cosmere"]
     }
 
     @Test
@@ -89,7 +89,7 @@ class SeriesDetailHierarchyTest {
             .performClick()
         composeRule.onNodeWithContentDescription("Elantris, 1 book, Finished").assertExists()
 
-        opened shouldBe listOf("mistborn")
+        opened shouldBe ["mistborn"]
     }
 
     @Test
@@ -130,7 +130,7 @@ class SeriesDetailHierarchyTest {
         composeRule.onNodeWithText("Mistborn Era 1").assert(isHeading()).performClick()
         composeRule.onNodeWithText("Also in Cosmere").assert(isHeading())
 
-        opened shouldBe listOf("era1")
+        opened shouldBe ["era1"]
     }
 
     @Test
@@ -146,7 +146,7 @@ class SeriesDetailHierarchyTest {
 
         composeRule.onNodeWithText("Show all 4").performClick()
 
-        toggled shouldBe listOf("elantris")
+        toggled shouldBe ["elantris"]
     }
 
     @Test

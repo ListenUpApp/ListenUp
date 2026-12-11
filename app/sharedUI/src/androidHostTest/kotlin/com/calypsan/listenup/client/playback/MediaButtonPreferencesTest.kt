@@ -27,12 +27,12 @@ class MediaButtonPreferencesTest {
         val buttons = mediaButtonsFor(ControllerTrust.MEDIA_NOTIFICATION, backwardSec = 10, forwardSec = 30, words)
 
         buttons.map { it.sessionCommand?.customAction } shouldBe
-            listOf(
+            [
                 AudiobookNotificationProvider.COMMAND_SKIP_BACK,
                 AudiobookNotificationProvider.COMMAND_SKIP_FORWARD,
                 CustomActions.CYCLE_SPEED,
-            )
-        buttons.map { it.displayName.toString() } shouldBe listOf("Back 10s", "Forward 30s", "Speed")
+            ]
+        buttons.map { it.displayName.toString() } shouldBe ["Back 10s", "Forward 30s", "Speed"]
         buttons[0].icon shouldBe CommandButton.ICON_SKIP_BACK_10
         buttons[1].icon shouldBe CommandButton.ICON_SKIP_FORWARD_30
     }
@@ -42,10 +42,10 @@ class MediaButtonPreferencesTest {
         val buttons = mediaButtonsFor(ControllerTrust.MEDIA_NOTIFICATION, backwardSec = 10, forwardSec = 30, words)
 
         buttons[0].slots.toArray().toList() shouldBe
-            listOf(CommandButton.SLOT_BACK_SECONDARY, CommandButton.SLOT_OVERFLOW)
+            [CommandButton.SLOT_BACK_SECONDARY, CommandButton.SLOT_OVERFLOW]
         buttons[1].slots.toArray().toList() shouldBe
-            listOf(CommandButton.SLOT_FORWARD_SECONDARY, CommandButton.SLOT_OVERFLOW)
-        buttons[2].slots.toArray().toList() shouldBe listOf(CommandButton.SLOT_OVERFLOW)
+            [CommandButton.SLOT_FORWARD_SECONDARY, CommandButton.SLOT_OVERFLOW]
+        buttons[2].slots.toArray().toList() shouldBe [CommandButton.SLOT_OVERFLOW]
         buttons.none { it.slots.contains(CommandButton.SLOT_BACK) || it.slots.contains(CommandButton.SLOT_FORWARD) } shouldBe
             true
     }
@@ -90,10 +90,10 @@ class MediaButtonPreferencesTest {
         val updates =
             mediaButtonUpdates(
                 controllers =
-                    listOf(
+                    [
                         notification to ControllerTrust.MEDIA_NOTIFICATION,
                         stranger to ControllerTrust.UNKNOWN,
-                    ),
+                    ],
                 backwardSec = 15,
                 forwardSec = 45,
                 words = words,
@@ -101,6 +101,6 @@ class MediaButtonPreferencesTest {
 
         updates shouldHaveSize 1
         updates[0].first shouldBe notification
-        updates[0].second.map { it.displayName.toString() } shouldBe listOf("Back 15s", "Forward 45s", "Speed")
+        updates[0].second.map { it.displayName.toString() } shouldBe ["Back 15s", "Forward 45s", "Speed"]
     }
 }

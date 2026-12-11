@@ -29,9 +29,9 @@ class PeerVersionCaptureTest :
                 status = HttpStatusCode.OK,
                 headers =
                     headersOf(
-                        HttpHeaders.ContentType to listOf("text/plain"),
-                        VersionHeaders.SERVER_VERSION to listOf(version),
-                        VersionHeaders.SERVER_API to listOf(api),
+                        HttpHeaders.ContentType to ["text/plain"],
+                        VersionHeaders.SERVER_VERSION to [version],
+                        VersionHeaders.SERVER_API to [api],
                     ),
             )
         }
@@ -46,7 +46,7 @@ class PeerVersionCaptureTest :
 
                 client.get("/ping")
 
-                captured shouldBe listOf("1.2.3" to "v1")
+                captured shouldBe ["1.2.3" to "v1"]
             }
         }
 
@@ -62,7 +62,7 @@ class PeerVersionCaptureTest :
                 client.get("/ping")
                 client.get("/ping")
 
-                captured shouldBe listOf("1.2.3" to "v1")
+                captured shouldBe ["1.2.3" to "v1"]
             }
         }
 
@@ -77,9 +77,9 @@ class PeerVersionCaptureTest :
                             status = HttpStatusCode.OK,
                             headers =
                                 headersOf(
-                                    HttpHeaders.ContentType to listOf("text/plain"),
-                                    VersionHeaders.SERVER_VERSION to listOf(version),
-                                    VersionHeaders.SERVER_API to listOf("v1"),
+                                    HttpHeaders.ContentType to ["text/plain"],
+                                    VersionHeaders.SERVER_VERSION to [version],
+                                    VersionHeaders.SERVER_API to ["v1"],
                                 ),
                         )
                     }
@@ -92,7 +92,7 @@ class PeerVersionCaptureTest :
                 version = "1.3.0"
                 client.get("/ping")
 
-                captured shouldBe listOf("1.2.3" to "v1", "1.3.0" to "v1")
+                captured shouldBe ["1.2.3" to "v1", "1.3.0" to "v1"]
             }
         }
 
@@ -107,7 +107,7 @@ class PeerVersionCaptureTest :
 
                 client.get("/ping")
 
-                captured shouldBe emptyList()
+                captured shouldBe []
             }
         }
     })

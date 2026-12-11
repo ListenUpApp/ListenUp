@@ -611,7 +611,7 @@ class PlaybackServiceImplTest :
         }
 
         val rejections: List<Triple<String, String, (RecordListeningEventRequest) -> RecordListeningEventRequest>> =
-            listOf(
+            [
                 Triple("ends before it starts", "endedAt") { r -> r.copy(endedAt = r.startedAt - 1L) },
                 Triple("spans more than 24 hours", "endedAt") { r ->
                     r.copy(endedAt = r.startedAt + 24L * 3_600_000L + 1L)
@@ -628,7 +628,7 @@ class PlaybackServiceImplTest :
                 Triple("has a NaN playback speed", "playbackSpeed") { r -> r.copy(playbackSpeed = Float.NaN) },
                 Triple("has an over-long timezone", "tz") { r -> r.copy(tz = "x".repeat(65)) },
                 Triple("has an over-long device label", "deviceLabel") { r -> r.copy(deviceLabel = "x".repeat(201)) },
-            )
+            ]
         for ([name, field, mutate] in rejections) {
             test("recordListeningEvent refuses an event that $name") {
                 withSqlDatabase {
@@ -831,10 +831,10 @@ internal fun bookWithThreeFiles(bookId: String): BookSyncPayload =
         rootRelPath = "Author/Test Book",
         inode = null,
         scannedAt = 1_730_000_000_000L,
-        contributors = emptyList(),
-        series = emptyList(),
+        contributors = [],
+        series = [],
         audioFiles =
-            listOf(
+            [
                 BookAudioFilePayload(
                     id = "af-0",
                     index = 0,
@@ -862,11 +862,11 @@ internal fun bookWithThreeFiles(bookId: String): BookSyncPayload =
                     duration = 1_000_000L,
                     size = 100_000_000L,
                 ),
-            ),
+            ],
         chapters =
-            listOf(
+            [
                 BookChapterPayload(id = "chap-1", title = "Chapter 1", duration = 3_000_000L, startTime = 0L),
-            ),
+            ],
         revision = 0L,
         updatedAt = 0L,
         createdAt = 0L,

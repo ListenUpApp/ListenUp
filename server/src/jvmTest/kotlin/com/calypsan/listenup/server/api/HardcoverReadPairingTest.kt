@@ -15,8 +15,8 @@ class HardcoverReadPairingTest :
             val late = noon("2026-10-04")
             val read = noon("2026-10-03")
 
-            pairWithHardcover(own = listOf(early, late), hardcover = listOf(read), zone = TimeZone.UTC) shouldBe
-                PairedReads(alsoOnHardcover = listOf(late), hardcoverOnly = emptyList())
+            pairWithHardcover(own = [early, late], hardcover = [read], zone = TimeZone.UTC) shouldBe
+                PairedReads(alsoOnHardcover = [late], hardcoverOnly = [])
         }
 
         test("two reads equally near one finish: the earlier pairs, the later stays a Hardcover read") {
@@ -24,15 +24,15 @@ class HardcoverReadPairingTest :
             val before = noon("2026-10-01")
             val after = noon("2026-10-03")
 
-            pairWithHardcover(own = listOf(listened), hardcover = listOf(after, before), zone = TimeZone.UTC) shouldBe
-                PairedReads(alsoOnHardcover = listOf(listened), hardcoverOnly = listOf(after))
+            pairWithHardcover(own = [listened], hardcover = [after, before], zone = TimeZone.UTC) shouldBe
+                PairedReads(alsoOnHardcover = [listened], hardcoverOnly = [after])
         }
 
         test("each finish and each read pairs once at most") {
             val listened = noon("2026-10-02")
             val read = noon("2026-10-02")
 
-            pairWithHardcover(own = listOf(listened, listened), hardcover = listOf(read), zone = TimeZone.UTC) shouldBe
-                PairedReads(alsoOnHardcover = listOf(listened), hardcoverOnly = emptyList())
+            pairWithHardcover(own = [listened, listened], hardcover = [read], zone = TimeZone.UTC) shouldBe
+                PairedReads(alsoOnHardcover = [listened], hardcoverOnly = [])
         }
     })

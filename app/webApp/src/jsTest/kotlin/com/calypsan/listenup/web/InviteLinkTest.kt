@@ -36,7 +36,7 @@ class InviteLinkTest :
             // a filter the reader arrived with, quietly disappears from the address bar.
             val [_, left] = takeInviteCode(Route.parse("/book/42?tab=chapters&invite=ABC&sel=9,10"))
 
-            left.segments shouldBe listOf("book", "42")
+            left.segments shouldBe ["book", "42"]
             left.query["tab"] shouldBe "chapters"
             left.query["sel"] shouldBe "9,10"
             left.toUrl() shouldBe "/book/42?tab=chapters&sel=9,10"

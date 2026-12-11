@@ -223,7 +223,7 @@ class ProfileRoutesTest :
                     // avatar type, or the upload silently never propagates.
                     val db by application.inject<ListenUpDatabase>()
                     db.publicProfilesQueries
-                        .selectByIds(listOf(userId))
+                        .selectByIds([userId])
                         .executeAsOneOrNull()
                         ?.avatar_type shouldBe "image"
                 }
@@ -312,7 +312,7 @@ class ProfileRoutesTest :
 
                     // 64 KiB: past the 1 KiB frame cap. 6 MiB: past even the avatar file cap, so Ktor's own
                     // per-part limit fires mid-read and must surface as the same typed 400.
-                    for (frameBytes in listOf(64 * 1024, 6 * 1024 * 1024)) {
+                    for (frameBytes in [64 * 1024, 6 * 1024 * 1024]) {
                         val response =
                             client.post("/api/v1/profile/avatar") {
                                 bearerAuth(token)

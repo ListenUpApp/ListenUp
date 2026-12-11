@@ -74,7 +74,7 @@ class PlayerSessionResilienceTest :
                     rig.engine.loadSuspension = { CompletableDeferred<Unit>().await() }
                     rig.session.playBook(BookId("b"), null)
                     runCurrent()
-                    rig.session.chapters.value shouldBe emptyList()
+                    rig.session.chapters.value shouldBe []
 
                     rig.session.seekToChapter(2)
                     runCurrent()
@@ -83,7 +83,7 @@ class PlayerSessionResilienceTest :
                     rig.books.releaseChapters("b")
                     runCurrent()
                     rig.session.chapters.value
-                        .map { it.id } shouldBe listOf("b-c1", "b-c2")
+                        .map { it.id } shouldBe ["b-c1", "b-c2"]
                 } finally {
                     rig.close()
                 }

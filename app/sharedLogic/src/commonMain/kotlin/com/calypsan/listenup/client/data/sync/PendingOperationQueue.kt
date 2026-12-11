@@ -74,7 +74,7 @@ internal data class DrainOutcome(
     val parkedFailures: Int,
     val terminalFailures: Int,
     val remainingDispatchable: Int,
-    val sentEntities: List<SentEntityRef> = emptyList(),
+    val sentEntities: List<SentEntityRef> = [],
 ) {
     /** True when this wave produced a server-answered retryable failure the engine should reschedule on backoff. */
     val hasRetryableFailures: Boolean get() = retryableFailures > 0

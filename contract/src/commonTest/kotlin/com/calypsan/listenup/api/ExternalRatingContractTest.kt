@@ -120,7 +120,7 @@ class ExternalRatingContractTest :
 
         test("the on-open check's states cross the wire inside an RpcEvent") {
             val events: List<RpcEvent<ExternalRatingsCheck>> =
-                listOf(RpcEvent.Data(ExternalRatingsCheck.CHECKING), RpcEvent.Data(ExternalRatingsCheck.DONE))
+                [RpcEvent.Data(ExternalRatingsCheck.CHECKING), RpcEvent.Data(ExternalRatingsCheck.DONE)]
 
             events.forEach { event ->
                 contractJson.decodeFromString<RpcEvent<ExternalRatingsCheck>>(contractJson.encodeToString(event)) shouldBe event

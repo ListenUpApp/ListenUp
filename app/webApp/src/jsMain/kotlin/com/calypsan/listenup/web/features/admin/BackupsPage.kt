@@ -58,7 +58,7 @@ fun BackupsPage(
     onOpenAdmin: () -> Unit,
 ) {
     Div(attrs = { classes("bkp") }) {
-        Breadcrumb(trail = listOf("Admin", "Backups"), onNavigate = { onOpenAdmin() })
+        Breadcrumb(trail = ["Admin", "Backups"], onNavigate = { onOpenAdmin() })
 
         PageHeader(title = "Backups")
 

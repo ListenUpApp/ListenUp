@@ -291,7 +291,7 @@ private fun takeInviteCodeFromLaunchUrl(): Pair<String?, Route> =
         throw e
     } catch (e: Exception) {
         console.warn("Could not read the launch URL; opening at the root: ${e.message}")
-        null to Route(emptyList())
+        null to Route([])
     }
 
 /**

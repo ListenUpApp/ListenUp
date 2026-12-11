@@ -77,7 +77,7 @@ class SeriesEditRepositoryHierarchyTest :
         test("reordering sub-series goes to the server") {
             runTest {
                 val service = mock<SeriesService>()
-                val order = listOf(SeriesId("stormlight"), SeriesId("mistborn"))
+                val order = [SeriesId("stormlight"), SeriesId("mistborn")]
                 everySuspend { service.reorderChildSeries(SeriesId("cosmere"), order) } returns AppResult.Success(Unit)
 
                 repo(service).reorderChildren(SeriesId("cosmere"), order) shouldBe AppResult.Success(Unit)

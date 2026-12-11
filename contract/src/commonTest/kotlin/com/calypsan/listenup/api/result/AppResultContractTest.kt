@@ -69,7 +69,7 @@ class AppResultContractTest :
 
         test("every AuthError variant survives wrapping in AppResult.Failure") {
             val variants: List<AuthError> =
-                listOf(
+                [
                     AuthError.InvalidCredentials("c1"),
                     AuthError.EmailAlreadyExists("c2"),
                     AuthError.RegistrationDisabled("c3"),
@@ -82,7 +82,7 @@ class AppResultContractTest :
                     AuthError.InvalidRefreshToken(familyRevoked = true, correlationId = "c10"),
                     AuthError.RateLimited(retryAfterSeconds = 30, correlationId = "c11"),
                     AuthError.PermissionDenied("c12"),
-                )
+                ]
             variants.forEach { err ->
                 val original: AppResult<Unit> = AppResult.Failure(err)
                 val json = contractJson.encodeToString(serializer<AppResult<Unit>>(), original)

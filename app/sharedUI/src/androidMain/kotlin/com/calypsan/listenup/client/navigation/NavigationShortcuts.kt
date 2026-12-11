@@ -201,21 +201,21 @@ private suspend fun startSleepTimerFromShortcut(
  */
 internal fun ShortcutAction.screensAboveShell(): List<Route> =
     when (this) {
-        is ShortcutAction.NavigateToBook -> listOf(BookDetail(bookId))
+        is ShortcutAction.NavigateToBook -> [BookDetail(bookId)]
 
-        is ShortcutAction.NavigateToAbsImport -> listOf(AdminBackups, ImportFlow)
+        is ShortcutAction.NavigateToAbsImport -> [AdminBackups, ImportFlow]
 
         // Admin carries the pending list and its approve/deny controls — the point of the
         // notification is to make the decision reachable in one tap, so it opens on that list.
-        is ShortcutAction.NavigateToPendingApprovals -> listOf(Admin(focus = AdminFocus.PENDING_REGISTRATIONS))
+        is ShortcutAction.NavigateToPendingApprovals -> [Admin(focus = AdminFocus.PENDING_REGISTRATIONS)]
 
-        is ShortcutAction.NavigateToUserProfile -> listOf(UserProfile(userId))
+        is ShortcutAction.NavigateToUserProfile -> [UserProfile(userId)]
 
         ShortcutAction.Resume,
         is ShortcutAction.PlayBook,
         ShortcutAction.Search,
         is ShortcutAction.SleepTimer,
-        -> emptyList()
+        -> []
     }
 
 /**
@@ -241,7 +241,7 @@ internal fun ShareLinkEffect(
         when (val resolution = ShareTargetResolver.resolve(book, serverConfig.getConnectedServerId())) {
             is ShareResolution.OpenBook -> {
                 collapseNowPlaying()
-                backStack.openFromOutside(Shell, listOf(BookDetail(resolution.bookId.value)), holdsUnsavedWork())
+                backStack.openFromOutside(Shell, [BookDetail(resolution.bookId.value)], holdsUnsavedWork())
             }
 
             is ShareResolution.WrongServer -> {

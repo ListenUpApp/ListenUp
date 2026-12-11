@@ -31,8 +31,8 @@ class PlayerStateCardTest :
 
         fun card(
             state: PlayerUiState.Loaded,
-            actions: MutableList<PlayerCardAction> = mutableListOf(),
-            rated: MutableList<Int> = mutableListOf(),
+            actions: MutableList<PlayerCardAction> = [],
+            rated: MutableList<Int> = [],
         ): HTMLElement =
             mounts.mount {
                 PlayerStateCard(
@@ -60,16 +60,16 @@ class PlayerStateCardTest :
             alert.querySelector(".np-card-t")?.textContent shouldBe "Couldn't play this book."
             alert.textContent.orEmpty() shouldContain "The connection to your server dropped."
             alert.textContent.orEmpty() shouldContain "Your place is saved."
-            buttons(host) shouldBe listOf("Retry", "Dismiss")
+            buttons(host) shouldBe ["Retry", "Dismiss"]
             (host.querySelectorAll(".np-card-actions button").item(1) as HTMLElement).click()
-            actions shouldBe listOf(PlayerCardAction.Dismiss)
+            actions shouldBe [PlayerCardAction.Dismiss]
         }
 
         test("unreachable: the browser's cause, Retry · Close book") {
             val host =
                 card(wayOfKings(phase = PlayerPhase.Unavailable(PlaybackError.ServerUnreachable()), primary = PrimaryControl.Retry))
             host.textContent.orEmpty() shouldContain "Books stream from your server in the browser."
-            buttons(host) shouldBe listOf("Retry", "Close book")
+            buttons(host) shouldBe ["Retry", "Close book"]
         }
 
         test("held: Open Inbox · Close book for an admin; no Retry") {
@@ -77,14 +77,14 @@ class PlayerStateCardTest :
                 card(
                     wayOfKings(phase = PlayerPhase.Unavailable(BookError.HeldForReview()), primary = PrimaryControl.OpenInbox),
                 )
-            buttons(host) shouldBe listOf("Open Inbox", "Close book")
+            buttons(host) shouldBe ["Open Inbox", "Close book"]
             host.querySelector(".np-card.held").shouldNotBeNull()
         }
 
         test("revoked: Close book alone, and no claim that the place is saved") {
             val host =
                 card(wayOfKings(phase = PlayerPhase.Unavailable(PlaybackError.NoLongerAvailable()), primary = PrimaryControl.Close))
-            buttons(host) shouldBe listOf("Close book")
+            buttons(host) shouldBe ["Close book"]
             host.textContent.orEmpty() shouldNotContain "Your place is saved."
         }
 
@@ -109,7 +109,7 @@ class PlayerStateCardTest :
             val play = host.querySelector(".np-card .np-play.ring") as HTMLElement
             play.getAttribute("aria-label") shouldBe "Play"
             play.click()
-            actions shouldBe listOf(PlayerCardAction.TapToPlay)
+            actions shouldBe [PlayerCardAction.TapToPlay]
         }
 
         test("finished with a next book: the span, stars, the next book, Play next book · Listen again") {
@@ -123,15 +123,15 @@ class PlayerStateCardTest :
             host.textContent.orEmpty() shouldContain "How was it?"
             host.textContent.orEmpty() shouldContain "Words of Radiance"
             host.textContent.orEmpty() shouldContain "Book 2"
-            buttons(host) shouldBe listOf("Play next book", "Listen again")
+            buttons(host) shouldBe ["Play next book", "Listen again"]
             (host.querySelectorAll(".np-card-actions button").item(0) as HTMLElement).click()
-            actions shouldBe listOf(PlayerCardAction.PlayNextBook)
+            actions shouldBe [PlayerCardAction.PlayNextBook]
         }
 
         test("finished with no next book: Listen again alone") {
             val host =
                 card(wayOfKings(phase = PlayerPhase.Finished, primary = PrimaryControl.ListenAgain, finished = finishedInfo(null)))
-            buttons(host) shouldBe listOf("Listen again")
+            buttons(host) shouldBe ["Listen again"]
         }
 
         test("the fade card: gold, the moon, its words, one Keep listening") {
@@ -148,10 +148,10 @@ class PlayerStateCardTest :
             fade.querySelector(".np-card-t svg").shouldNotBeNull()
             fade.textContent.orEmpty() shouldContain "Fading out…"
             fade.textContent.orEmpty() shouldContain "Your sleep timer is ending. Playback pauses in a moment."
-            buttons(host) shouldBe listOf("Keep listening")
+            buttons(host) shouldBe ["Keep listening"]
 
             (host.querySelector(".np-card button") as HTMLElement).click()
-            actions shouldBe listOf(PlayerCardAction.KeepListening)
+            actions shouldBe [PlayerCardAction.KeepListening]
         }
 
         test("playing has no card") {

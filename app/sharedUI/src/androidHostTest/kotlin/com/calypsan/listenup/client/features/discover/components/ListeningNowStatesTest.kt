@@ -96,7 +96,7 @@ class ListeningNowStatesTest {
 
     @Test
     fun `empty with others on the server says nobody is listening`() {
-        show(readyListening(emptyList()))
+        show(readyListening([]))
         composeRule
             .onNodeWithText("Nobody's listening right now. When someone starts, they'll show up here.")
             .assertIsDisplayed()
@@ -104,7 +104,7 @@ class ListeningNowStatesTest {
 
     @Test
     fun `empty before the roster has synced is a skeleton, never a claim`() {
-        show(readyListening(emptyList()), community = CommunitySize.Unknown)
+        show(readyListening([]), community = CommunitySize.Unknown)
         composeRule.onNodeWithTag("listening-skeleton").assertIsDisplayed()
         composeRule.onNodeWithText("It's just you here so far").assertDoesNotExist()
         composeRule.onNodeWithText("Nobody's", substring = true).assertDoesNotExist()
@@ -113,7 +113,7 @@ class ListeningNowStatesTest {
     @Test
     fun `only you, as an admin, is an invitation with Invite someone`() {
         var invited = 0
-        show(readyListening(emptyList()), community = CommunitySize.JustYou, onInvite = { invited++ })
+        show(readyListening([]), community = CommunitySize.JustYou, onInvite = { invited++ })
         composeRule.onNode(hasText("It's just you here so far") and isHeading()).assertIsDisplayed()
         composeRule
             .onNodeWithText(
@@ -126,7 +126,7 @@ class ListeningNowStatesTest {
     @Test
     fun `only you, as a member, is the invitation without a button`() {
         show(
-            readyListening(emptyList()),
+            readyListening([]),
             community = CommunitySize.JustYou,
             viewer = DiscoverViewer("me", "Simon", canInvite = false),
         )
@@ -138,7 +138,7 @@ class ListeningNowStatesTest {
     fun `a stale roster says how old it is`() {
         show(
             CurrentlyListeningUiState.Ready(
-                listOf(listener("live", "Piranesi", isLive = true, lastActiveAt = NOW_MS)),
+                [listener("live", "Piranesi", isLive = true, lastActiveAt = NOW_MS)],
                 observedAtMs = NOW_MS - 2 * HOUR_MS,
                 isStale = true,
             ),
@@ -148,7 +148,7 @@ class ListeningNowStatesTest {
 
     @Test
     fun `a fresh roster carries no As of line`() {
-        show(readyListening(listOf(listener("live", "Piranesi", isLive = true))))
+        show(readyListening([listener("live", "Piranesi", isLive = true)]))
         composeRule.onNodeWithText("As of", substring = true).assertDoesNotExist()
     }
 }

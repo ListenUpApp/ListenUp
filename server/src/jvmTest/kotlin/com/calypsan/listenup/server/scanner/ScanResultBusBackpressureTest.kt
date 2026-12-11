@@ -79,9 +79,9 @@ private fun minimalResult(id: String): ScanResult =
     ScanResult(
         correlationId = id,
         rootPath = "/lib",
-        books = emptyList(),
-        changes = emptyList(),
-        errors = emptyList(),
+        books = [],
+        changes = [],
+        errors = [],
         durationMs = 0L,
         filesWalked = 0,
         filesSkipped = 0,

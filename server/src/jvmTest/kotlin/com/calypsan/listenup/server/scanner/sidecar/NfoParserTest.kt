@@ -52,7 +52,7 @@ class NfoParserTest :
                 val md = parser.parse(fixture("sample.nfo"))
 
                 md.shouldNotBeNull()
-                md.genres shouldBe listOf("Fantasy", "Epic")
+                md.genres shouldBe ["Fantasy", "Epic"]
             }
         }
 
@@ -71,7 +71,7 @@ class NfoParserTest :
                 md.description.shouldBeNull()
                 md.publishYear.shouldBeNull()
                 md.publisher.shouldBeNull()
-                md.contributors shouldBe emptyList()
+                md.contributors shouldBe []
             }
         }
 

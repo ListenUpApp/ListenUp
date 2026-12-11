@@ -36,7 +36,7 @@ class AddSubSeriesSheetTest {
     ) = AddSubSeriesUiState.Open(
         parentName = "Cosmere",
         query = "",
-        candidates = listOf(WHITE_SAND, CITY_WATCH, MISTBORN),
+        candidates = [WHITE_SAND, CITY_WATCH, MISTBORN],
         pendingMove = pendingMove,
         newSeries = newSeries,
         isBusy = false,

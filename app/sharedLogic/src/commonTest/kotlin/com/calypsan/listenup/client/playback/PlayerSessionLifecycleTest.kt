@@ -61,8 +61,8 @@ class PlayerSessionLifecycleTest :
                     rig.session.positionMs.value shouldBe 150_000
                     rig.session.currentChapter.value!!
                         .index shouldBe 1
-                    rig.engine.loads shouldBe emptyList()
-                    rig.engine.calls shouldBe emptyList()
+                    rig.engine.loads shouldBe []
+                    rig.engine.calls shouldBe []
                 } finally {
                     rig.close()
                 }
@@ -76,7 +76,7 @@ class PlayerSessionLifecycleTest :
                     rig.withBook("b1")
                     rig.withBook("b2")
                     rig.positions.setPosition(positionFor("b1", positionMs = 300_000, isFinished = true))
-                    rig.home.continueListeningBooks = listOf(testContinueListeningBook(bookId = "b2"))
+                    rig.home.continueListeningBooks = [testContinueListeningBook(bookId = "b2")]
                     runCurrent()
                     rig.loaded.bookId shouldBe BookId("b2")
                     rig.loaded.phase shouldBe PlayerPhase.Restored
@@ -118,7 +118,7 @@ class PlayerSessionLifecycleTest :
                 val rig = PlayerSessionRig(this, storedBookId = "b1")
                 try {
                     rig.withBook("b1")
-                    rig.books.setBooks(emptyList()) // tombstoned: the row stays, it is no longer live
+                    rig.books.setBooks([]) // tombstoned: the row stays, it is no longer live
                     runCurrent()
                     rig.loaded.phase shouldBe PlayerPhase.Unavailable(PlaybackError.NoLongerAvailable())
                     rig.store.stored shouldBe "b1"
@@ -141,7 +141,7 @@ class PlayerSessionLifecycleTest :
                     rig.session.playBook(BookId("b1"), startAtMs = null)
                     runCurrent()
                     rig.loaded.phase shouldBe PlayerPhase.Playing
-                    rig.books.setBooks(emptyList())
+                    rig.books.setBooks([])
                     runCurrent()
                     rig.engine.calls shouldContain "stop"
                     rig.loaded.phase shouldBe PlayerPhase.Unavailable(PlaybackError.NoLongerAvailable())
@@ -162,7 +162,7 @@ class PlayerSessionLifecycleTest :
                     runCurrent()
                     rig.session.playBook(BookId("b1"), startAtMs = null)
                     runCurrent()
-                    rig.books.setBooks(emptyList())
+                    rig.books.setBooks([])
                     runCurrent()
                     rig.engine.calls shouldNotContain "stop"
                     rig.loaded.phase shouldBe PlayerPhase.Playing
@@ -411,7 +411,7 @@ class PlayerSessionLifecycleTest :
                     runCurrent()
                     rig.session.playBook(BookId("b1"), startAtMs = null)
                     runCurrent()
-                    rig.books.setBooks(emptyList()) // both tombstoned
+                    rig.books.setBooks([]) // both tombstoned
                     runCurrent()
                     rig.loaded.phase shouldBe PlayerPhase.Unavailable(PlaybackError.NoLongerAvailable())
                     rig.session.playBook(BookId("b2"), startAtMs = null)

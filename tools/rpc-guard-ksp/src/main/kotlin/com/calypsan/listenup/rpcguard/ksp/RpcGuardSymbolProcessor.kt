@@ -42,7 +42,7 @@ internal class RpcGuardSymbolProcessor(
         com.calypsan.listenup.rpcguard.ksp.codegen.DispatcherWriter
             .write(models, env.codeGenerator)
 
-        return emptyList()
+        return []
     }
 
     private fun buildServiceModel(decl: KSClassDeclaration): RpcServiceModel? {

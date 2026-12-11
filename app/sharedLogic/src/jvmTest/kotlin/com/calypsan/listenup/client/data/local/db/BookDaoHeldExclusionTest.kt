@@ -27,9 +27,9 @@ class BookDaoHeldExclusionTest :
             withHeldBookDb { db ->
                 seedVisibleAndHeld(db)
                 db.bookDao().observeAllWithContributors().map { rows -> rows.map { it.book.id.value } }.test {
-                    awaitItem() shouldContainExactly listOf("visible")
+                    awaitItem() shouldContainExactly ["visible"]
                     HeldBookFixture.applyReleaseEcho(db, "held")
-                    awaitItemMatching { "held" in it } shouldContainExactlyInAnyOrder listOf("visible", "held")
+                    awaitItemMatching { "held" in it } shouldContainExactlyInAnyOrder ["visible", "held"]
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -48,15 +48,15 @@ class BookDaoHeldExclusionTest :
                     ),
                 )
                 db.bookSeriesDao().insertAll(
-                    listOf(
+                    [
                         BookSeriesCrossRef(bookId = BookId("visible"), seriesId = SeriesId("s1"), sequence = 1.0),
                         BookSeriesCrossRef(bookId = BookId("held"), seriesId = SeriesId("s1"), sequence = 2.0),
-                    ),
+                    ],
                 )
                 db.bookDao().observeBySeriesIdWithContributors("s1").map { rows -> rows.map { it.book.id.value } }.test {
-                    awaitItem() shouldContainExactly listOf("visible")
+                    awaitItem() shouldContainExactly ["visible"]
                     HeldBookFixture.applyReleaseEcho(db, "held")
-                    awaitItemMatching { "held" in it } shouldContainExactly listOf("visible", "held")
+                    awaitItemMatching { "held" in it } shouldContainExactly ["visible", "held"]
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -75,15 +75,15 @@ class BookDaoHeldExclusionTest :
                         updatedAt = Timestamp(0L),
                     ),
                 )
-                listOf("visible", "held").forEach { id ->
+                ["visible", "held"].forEach { id ->
                     db.bookContributorDao().insert(
                         BookContributorCrossRef(bookId = BookId(id), contributorId = ContributorId("c1"), role = "author"),
                     )
                 }
                 db.bookDao().observeByContributorAndRole("c1", "author").map { rows -> rows.map { it.book.id.value } }.test {
-                    awaitItem() shouldContainExactly listOf("visible")
+                    awaitItem() shouldContainExactly ["visible"]
                     HeldBookFixture.applyReleaseEcho(db, "held")
-                    awaitItemMatching { "held" in it } shouldContainExactlyInAnyOrder listOf("visible", "held")
+                    awaitItemMatching { "held" in it } shouldContainExactlyInAnyOrder ["visible", "held"]
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -95,9 +95,9 @@ class BookDaoHeldExclusionTest :
                 // return nothing at all; the SQL exclusion returns the next-newest visible book.
                 seedVisibleAndHeld(db)
                 db.bookDao().observeRecentlyAddedWithAuthor(limit = 1).map { rows -> rows.map { it.id.value } }.test {
-                    awaitItem() shouldContainExactly listOf("visible")
+                    awaitItem() shouldContainExactly ["visible"]
                     HeldBookFixture.applyReleaseEcho(db, "held")
-                    awaitItemMatching { it == listOf("held") } shouldContainExactly listOf("held")
+                    awaitItemMatching { it == ["held"] } shouldContainExactly ["held"]
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -107,9 +107,9 @@ class BookDaoHeldExclusionTest :
             withHeldBookDb { db ->
                 seedVisibleAndHeld(db)
                 db.bookDao().observeUnstartedCandidatesWithSeries().map { rows -> rows.map { it.id.value }.distinct() }.test {
-                    awaitItem() shouldContainExactly listOf("visible")
+                    awaitItem() shouldContainExactly ["visible"]
                     HeldBookFixture.applyReleaseEcho(db, "held")
-                    awaitItemMatching { "held" in it } shouldContainExactlyInAnyOrder listOf("visible", "held")
+                    awaitItemMatching { "held" in it } shouldContainExactlyInAnyOrder ["visible", "held"]
                     cancelAndIgnoreRemainingEvents()
                 }
             }

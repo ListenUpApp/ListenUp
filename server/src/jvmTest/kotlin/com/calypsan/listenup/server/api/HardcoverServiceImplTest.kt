@@ -194,7 +194,7 @@ class HardcoverServiceImplTest :
                     .shouldBeInstanceOf<AppResult.Failure>()
                     .error
                     .shouldBeInstanceOf<HardcoverError.NotConfigured>()
-                hardcover.paths shouldBe emptyList()
+                hardcover.paths shouldBe []
             }
         }
 
@@ -247,9 +247,9 @@ class HardcoverServiceImplTest :
                     .shouldBeInstanceOf<AppResult.Failure>()
                     .error
                     .shouldBeInstanceOf<AuthError.PermissionDenied>()
-                pulls.syncNowCalls shouldBe emptyList()
-                pulls.staleChecks shouldBe emptyList()
-                hardcover.paths shouldBe emptyList()
+                pulls.syncNowCalls shouldBe []
+                pulls.staleChecks shouldBe []
+                hardcover.paths shouldBe []
             }
         }
 
@@ -257,8 +257,8 @@ class HardcoverServiceImplTest :
             serviceTest {
                 serviceFor(USER).syncNow() shouldBe AppResult.Success(Unit)
                 serviceFor(OTHER_USER).syncIfStale() shouldBe AppResult.Success(Unit)
-                pulls.syncNowCalls shouldBe listOf(USER)
-                pulls.staleChecks shouldBe listOf(OTHER_USER)
+                pulls.syncNowCalls shouldBe [USER]
+                pulls.staleChecks shouldBe [OTHER_USER]
 
                 pulls.syncNowResult = AppResult.Failure(HardcoverError.NotConnected())
                 serviceFor(USER)
@@ -338,7 +338,7 @@ class HardcoverServiceImplTest :
                         .shouldBeInstanceOf<HardcoverConnection.Connected>()
                 }
                 store.connectionFor(USER).shouldNotBeNull()
-                hardcover.paths shouldBe emptyList()
+                hardcover.paths shouldBe []
             }
         }
 
@@ -362,7 +362,7 @@ class HardcoverServiceImplTest :
                         .shareMode shouldBe HardcoverShareMode.FINISHED_ONLY
                 }
                 sql.hardcoverShareMode(OTHER_USER) shouldBe HardcoverShareMode.AS_I_LISTEN
-                hardcover.paths shouldBe emptyList()
+                hardcover.paths shouldBe []
             }
         }
 
@@ -399,7 +399,7 @@ class HardcoverServiceImplTest :
                         .shouldBeInstanceOf<HardcoverConnection.Connected>()
                         .history shouldBe HardcoverHistory.Sending(sentBooks = 0, totalBooks = 1)
                 }
-                hardcover.paths.filter { it == "/v1/graphql" } shouldBe emptyList()
+                hardcover.paths.filter { it == "/v1/graphql" } shouldBe []
             }
         }
 
@@ -455,12 +455,12 @@ class HardcoverServiceImplTest :
                 val other = unscoped.copyWith(PrincipalProvider { UserPrincipal(UserId(OTHER_USER), SessionId("t"), UserRole.ROOT) })
 
                 root.setBookSynced(BookId("book-1"), synced = false) shouldBe AppResult.Success(Unit)
-                root.keptOffBooks() shouldBe AppResult.Success(listOf(BookId("book-1")))
-                other.keptOffBooks() shouldBe AppResult.Success(emptyList())
+                root.keptOffBooks() shouldBe AppResult.Success([BookId("book-1")])
+                other.keptOffBooks() shouldBe AppResult.Success([])
 
                 root.setBookSynced(BookId("book-1"), synced = true) shouldBe AppResult.Success(Unit)
-                root.keptOffBooks() shouldBe AppResult.Success(emptyList())
-                hardcover.paths shouldBe emptyList()
+                root.keptOffBooks() shouldBe AppResult.Success([])
+                hardcover.paths shouldBe []
             }
         }
 

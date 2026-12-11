@@ -12,11 +12,11 @@ import com.calypsan.listenup.core.BookId
 
 /** The Final Empire, The Well of Ascension, The Hero of Ages — books 1–3 of Mistborn Era 1. */
 internal val era1Books: List<BookListItem> =
-    listOf(
+    [
         seriesBook("fe", "The Final Empire", 1.0, seriesId = "era1"),
         seriesBook("wa", "The Well of Ascension", 2.0, seriesId = "era1"),
         seriesBook("ha", "The Hero of Ages", 3.0, seriesId = "era1"),
-    )
+    ]
 
 internal val elantrisBook: BookListItem = seriesBook("el", "Elantris", 1.0, seriesId = "elantris")
 
@@ -40,18 +40,18 @@ internal fun groupedCosmere(
         resumeTarget = BookId("ha"),
     ).copy(
         childSeries =
-            listOf(
+            [
                 ChildSeriesUi("mistborn", "Mistborn", null, bookCount = 3, finishedCount = 2, subSeriesCount = 1),
                 ChildSeriesUi("elantris", "Elantris", null, bookCount = 1, finishedCount = 1),
-            ),
+            ],
         bookSections =
-            listOf(
+            [
                 section(
                     "mistborn",
                     "Mistborn",
                     SeriesSectionKind.SUB_SERIES,
                     depth = 1,
-                    books = emptyList(),
+                    books = [],
                     bookCount = 3,
                     finished = 2,
                 ),
@@ -63,14 +63,14 @@ internal fun groupedCosmere(
                     books = era1Books,
                     bookCount = 3,
                     finished = 2,
-                    path = listOf("Mistborn", "Mistborn Era 1"),
+                    path = ["Mistborn", "Mistborn Era 1"],
                 ),
                 section(
                     "elantris",
                     "Elantris",
                     SeriesSectionKind.SUB_SERIES,
                     depth = 1,
-                    books = if (elantrisCollapsed) emptyList() else listOf(elantrisBook),
+                    books = if (elantrisCollapsed) [] else [elantrisBook],
                     bookCount = 1,
                     finished = 1,
                     collapsed = elantrisCollapsed,
@@ -80,11 +80,11 @@ internal fun groupedCosmere(
                     "Cosmere",
                     SeriesSectionKind.OWN_BOOKS,
                     depth = 1,
-                    books = listOf(warbreakerBook),
+                    books = [warbreakerBook],
                     bookCount = 1,
                     finished = 0,
                 ),
-            ),
+            ],
         resumeBook =
             SeriesResumeUi(
                 bookId = "ha",
@@ -106,9 +106,9 @@ internal fun childEra1(): SeriesDetailUiState.Ready =
         bookProgress = mapOf(BookId("ha") to inProgressAt(0.4f)),
         resumeTarget = BookId("ha"),
     ).copy(
-        ancestors = listOf(SeriesCrumb("cosmere", "Cosmere"), SeriesCrumb("mistborn", "Mistborn")),
+        ancestors = [SeriesCrumb("cosmere", "Cosmere"), SeriesCrumb("mistborn", "Mistborn")],
         bookSections =
-            listOf(
+            [
                 section(
                     "era1",
                     "Mistborn Era 1",
@@ -118,7 +118,7 @@ internal fun childEra1(): SeriesDetailUiState.Ready =
                     bookCount = 3,
                     finished = 0,
                 ),
-            ),
+            ],
         resumeBook =
             SeriesResumeUi(
                 bookId = "ha",
@@ -155,7 +155,7 @@ private fun section(
     bookCount: Int,
     finished: Int,
     collapsed: Boolean = false,
-    path: List<String> = listOf(title),
+    path: List<String> = [title],
 ) = SeriesBookSection(
     key = (if (kind == SeriesSectionKind.SUB_SERIES) "sub:" else "own:") + seriesId,
     seriesId = seriesId,

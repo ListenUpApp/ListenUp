@@ -64,7 +64,7 @@ fun ContributorsPage(
     onOpenContributor: (String) -> Unit,
     sortState: SortState = SortState(SortCategory.NAME, SortDirection.ASCENDING),
     onEvent: (LibraryUiEvent) -> Unit,
-    letters: List<LetterSection> = emptyList(),
+    letters: List<LetterSection> = [],
 ) {
     Div(attrs = { classes("lib-header") }) {
         // Named for the section, as Android and iOS name it.

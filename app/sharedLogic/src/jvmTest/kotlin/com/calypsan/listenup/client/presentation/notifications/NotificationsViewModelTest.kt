@@ -70,13 +70,13 @@ class NotificationsViewModelTest :
                 val newest = notification(id = "n-2", createdAt = 2_000L, readAt = null)
                 val older = notification(id = "n-1", createdAt = 1_000L, readAt = 1_500L)
                 val repo = FakeNotificationRepository()
-                repo.notifications.value = listOf(newest, older)
+                repo.notifications.value = [newest, older]
                 val viewModel = NotificationsViewModel(repo, ErrorBus(), appScope = backgroundScope)
 
                 viewModel.uiState.test {
                     awaitItem() shouldBe NotificationsUiState.Loading
                     val data = awaitItem() as NotificationsUiState.Data
-                    data.notifications shouldBe listOf(newest, older)
+                    data.notifications shouldBe [newest, older]
                     data.notifications[0].isUnread shouldBe true
                     data.notifications[1].isUnread shouldBe false
                     cancelAndIgnoreRemainingEvents()
@@ -92,7 +92,7 @@ class NotificationsViewModelTest :
                 viewModel.markRead("n-7")
                 advanceUntilIdle()
 
-                repo.markReadCalls shouldContainExactly listOf("n-7")
+                repo.markReadCalls shouldContainExactly ["n-7"]
             }
         }
 
@@ -112,7 +112,7 @@ class NotificationsViewModelTest :
                 writeMayFinish.complete(Unit)
                 advanceUntilIdle()
 
-                repo.markReadFinished shouldContainExactly listOf("n-7")
+                repo.markReadFinished shouldContainExactly ["n-7"]
             }
         }
 
@@ -120,7 +120,7 @@ class NotificationsViewModelTest :
             runTest {
                 val error: AppError = TransportError.Timeout()
                 val repo = FakeNotificationRepository()
-                repo.notifications.value = listOf(notification(id = "n-1"))
+                repo.notifications.value = [notification(id = "n-1")]
                 repo.markReadResult = AppResult.Failure(error)
                 val errorBus = ErrorBus()
                 val viewModel = NotificationsViewModel(repo, errorBus, appScope = backgroundScope)
@@ -139,7 +139,7 @@ class NotificationsViewModelTest :
                     cancelAndIgnoreRemainingEvents()
                 }
 
-                repo.markReadCalls shouldContainExactly listOf("n-1")
+                repo.markReadCalls shouldContainExactly ["n-1"]
             }
         }
 
@@ -163,11 +163,11 @@ class NotificationsViewModelTest :
  * scriptable results.
  */
 internal class FakeNotificationRepository : NotificationRepository {
-    val notifications = MutableStateFlow<List<AppNotification>>(emptyList())
+    val notifications = MutableStateFlow<List<AppNotification>>([])
     val unreadCount = MutableStateFlow(0)
     val markReadCalls = mutableListOf<String>()
     var markReadResult: AppResult<Unit> = AppResult.Success(Unit)
-    var preferencesResult: AppResult<List<NotificationPreferenceDto>> = AppResult.Success(emptyList())
+    var preferencesResult: AppResult<List<NotificationPreferenceDto>> = AppResult.Success([])
     val updatePreferenceCalls = mutableListOf<Pair<String, NotificationPreference>>()
     var updatePreferenceResult: AppResult<Unit> = AppResult.Success(Unit)
 

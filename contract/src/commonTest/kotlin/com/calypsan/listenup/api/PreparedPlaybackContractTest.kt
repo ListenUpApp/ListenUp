@@ -15,7 +15,7 @@ class PreparedPlaybackContractTest :
                 PreparedPlayback(
                     bookId = "book-1",
                     audioFiles =
-                        listOf(
+                        [
                             PreparedAudioFile(
                                 fileId = "af-1",
                                 index = 0,
@@ -32,7 +32,7 @@ class PreparedPlaybackContractTest :
                                 durationMs = 1_800_000L,
                                 sizeBytes = 250_000_000L,
                             ),
-                        ),
+                        ],
                     resumePosition = null,
                 )
             val encoded = contractJson.encodeToString(PreparedPlayback.serializer(), original)
@@ -58,7 +58,7 @@ class PreparedPlaybackContractTest :
                 PreparedPlayback(
                     bookId = "book-1",
                     audioFiles =
-                        listOf(
+                        [
                             PreparedAudioFile(
                                 fileId = "af-1",
                                 index = 0,
@@ -67,7 +67,7 @@ class PreparedPlaybackContractTest :
                                 durationMs = 3_600_000L,
                                 sizeBytes = 500_000_000L,
                             ),
-                        ),
+                        ],
                     resumePosition = position,
                 )
             val encoded = contractJson.encodeToString(PreparedPlayback.serializer(), original)
@@ -79,7 +79,7 @@ class PreparedPlaybackContractTest :
                 PreparedPlayback(
                     bookId = "b1",
                     audioFiles =
-                        listOf(
+                        [
                             PreparedAudioFile(
                                 fileId = "af-1",
                                 index = 0,
@@ -88,7 +88,7 @@ class PreparedPlaybackContractTest :
                                 durationMs = 3_600_000L,
                                 sizeBytes = 500_000_000L,
                             ),
-                        ),
+                        ],
                     resumePosition = null,
                     coverUrl = "/api/v1/cover-cast/b1?u=u1&exp=9999999999&sig=ab",
                 )
@@ -100,7 +100,7 @@ class PreparedPlaybackContractTest :
             val original =
                 PreparedPlayback(
                     bookId = "b1",
-                    audioFiles = emptyList(),
+                    audioFiles = [],
                     resumePosition = null,
                     urlsExpireAt = 1_730_043_200_000L,
                 )

@@ -16,7 +16,7 @@ fun timelineFor(
         bookId = BookId(bookId),
         totalDurationMs = durationMs,
         files =
-            listOf(
+            [
                 PlaybackTimeline.FileSegment(
                     audioFileId = "af-stub",
                     filename = "stub.m4b",
@@ -28,7 +28,7 @@ fun timelineFor(
                     localPath = null,
                     mediaItemIndex = 0,
                 ),
-            ),
+            ],
     )
 
 /**
@@ -38,7 +38,7 @@ fun timelineFor(
 fun prepareResultFor(
     bookId: String,
     durationMs: Long = 600_000,
-    chapters: List<Chapter> = emptyList(),
+    chapters: List<Chapter> = [],
 ): PrepareResult =
     PrepareResult(
         timeline = timelineFor(bookId, durationMs),
@@ -58,7 +58,7 @@ fun prepareResultFor(
 fun preparedPlaybackFor(
     bookId: String,
     durationMs: Long = 600_000,
-    chapters: List<Chapter> = emptyList(),
+    chapters: List<Chapter> = [],
     resumePositionMs: Long = 0,
 ): PreparedPlayback =
     PreparedPlayback(

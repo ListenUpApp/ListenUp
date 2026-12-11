@@ -20,16 +20,16 @@ import org.w3c.dom.asList
 import org.w3c.dom.events.Event
 
 private val REAL =
-    HardcoverCandidateRow(427_578L, 9_001L, "Project Hail Mary", listOf("Andy Weir", "Ray Porter", "Someone Else"), 2021, 8_107, true, true)
-private val SUMMARY = HardcoverCandidateRow(1L, null, "Summary of Project Hail Mary", emptyList(), 2022, 0, false, false)
-private val GUIDE = HardcoverCandidateRow(2L, null, "Project Hail Mary: Study Guide", listOf("Quick Reads"), null, 1, false, false)
+    HardcoverCandidateRow(427_578L, 9_001L, "Project Hail Mary", ["Andy Weir", "Ray Porter", "Someone Else"], 2021, 8_107, true, true)
+private val SUMMARY = HardcoverCandidateRow(1L, null, "Summary of Project Hail Mary", [], 2022, 0, false, false)
+private val GUIDE = HardcoverCandidateRow(2L, null, "Project Hail Mary: Study Guide", ["Quick Reads"], null, 1, false, false)
 
 private fun ready(
-    search: HardcoverSearchState = HardcoverSearchState.Results(listOf(REAL, SUMMARY, GUIDE)),
+    search: HardcoverSearchState = HardcoverSearchState.Results([REAL, SUMMARY, GUIDE]),
     current: HardcoverMatchedBook? = null,
     query: String = "Project Hail Mary",
     linkingId: Long? = null,
-    suggestions: List<String> = emptyList(),
+    suggestions: List<String> = [],
     authors: String = "Andy Weir",
 ) = HardcoverMatchUiState.Ready("b1", "Project Hail Mary", authors, null, null, query, search, current, linkingId, false, suggestions)
 
@@ -76,7 +76,7 @@ class HardcoverMatchPageTest :
 
             val crumb = host.querySelector(".crumb")!!
             crumb.querySelectorAll("a, .cur").asList().map { it.textContent } shouldBe
-                listOf("Library", "Project Hail Mary", "Find on Hardcover")
+                ["Library", "Project Hail Mary", "Find on Hardcover"]
             (crumb.querySelectorAll("a").item(0) as HTMLElement).click()
             (crumb.querySelectorAll("a").item(1) as HTMLElement).click()
             library shouldBe 1
@@ -121,15 +121,15 @@ class HardcoverMatchPageTest :
             val picks = host.querySelectorAll(".hc-result button").asList().map { it as HTMLButtonElement }
             // "Pick" first, so a voice command finds it; then everything the row says (WCAG 2.5.3).
             picks.map { it.textContent.orEmpty().trim() } shouldBe
-                listOf(
+                [
                     "Pick Project Hail Mary, Andy Weir, Ray Porter, Audiobook, 2021, 8.1k ratings",
                     "Pick Summary of Project Hail Mary, 2022, No ratings yet",
                     "Pick Project Hail Mary: Study Guide, Quick Reads, 1 rating",
-                )
+                ]
             picks.forEach { it.hasAttribute("aria-label") shouldBe false }
             picks[0].click()
             picks[1].click()
-            picked shouldBe listOf(427_578L, 1L)
+            picked shouldBe [427_578L, 1L]
         }
 
         test("while one pick links, no second pick can start, and the one in flight says it is busy") {
@@ -159,7 +159,7 @@ class HardcoverMatchPageTest :
             input.dispatchEvent(Event("input", EventInit(bubbles = true)))
             form.dispatchEvent(Event("submit", EventInit(bubbles = true, cancelable = true)))
 
-            typed shouldBe listOf("Hail Mary")
+            typed shouldBe ["Hail Mary"]
             searches shouldBe 1
         }
 
@@ -168,8 +168,8 @@ class HardcoverMatchPageTest :
             val host =
                 mount(
                     ready(
-                        search = HardcoverSearchState.Results(listOf(SUMMARY, GUIDE)),
-                        suggestions = listOf("Project Hail Mary Andy Weir"),
+                        search = HardcoverSearchState.Results([SUMMARY, GUIDE]),
+                        suggestions = ["Project Hail Mary Andy Weir"],
                     ),
                     onSearchFor = { searched += it },
                 )
@@ -180,7 +180,7 @@ class HardcoverMatchPageTest :
             weak.textContent.orEmpty() shouldContain "Lots of results — none by Andy Weir"
             weak.textContent.orEmpty() shouldContain "Use the full title, or add the author."
             host.button("Search “Project Hail Mary Andy Weir”").click()
-            searched shouldBe listOf("Project Hail Mary Andy Weir")
+            searched shouldBe ["Project Hail Mary Andy Weir"]
             host.panel("Results")!!.querySelectorAll(".hc-result").length shouldBe 2
             host.panel("Other results") shouldBe null
         }
@@ -192,7 +192,7 @@ class HardcoverMatchPageTest :
                     ready(
                         search = HardcoverSearchState.NoResults,
                         query = "Project Hail Mary (Unabridged)",
-                        suggestions = listOf("Project Hail Mary", "Andy Weir"),
+                        suggestions = ["Project Hail Mary", "Andy Weir"],
                     ),
                     onSearchFor = { searched += it },
                 )
@@ -202,7 +202,7 @@ class HardcoverMatchPageTest :
             text shouldContain "No matches on Hardcover"
             text shouldContain "Nothing found for “Project Hail Mary (Unabridged)”. Fewer words usually help — try one of these."
             host.button("Search “Andy Weir”").click()
-            searched shouldBe listOf("Andy Weir")
+            searched shouldBe ["Andy Weir"]
         }
 
         test("a failed search is announced and offers to search again") {
@@ -226,7 +226,7 @@ class HardcoverMatchPageTest :
             var removes = 0
             val host =
                 mount(
-                    ready(current = HardcoverMatchedBook(427_578L, "Project Hail Mary", listOf("Andy Weir"), 2021, false, 9_001L)),
+                    ready(current = HardcoverMatchedBook(427_578L, "Project Hail Mary", ["Andy Weir"], 2021, false, 9_001L)),
                     onRemoveMatch = { removes++ },
                 )
             awaitFrame()

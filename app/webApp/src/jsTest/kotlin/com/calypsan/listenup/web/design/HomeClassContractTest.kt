@@ -93,15 +93,15 @@ private fun homeShapes1(): Map<String, @Composable () -> Unit> =
         },
         shape("#6: HomePage( readyHome(everythingInProgress = listOf(co") {
             HomePage(
-                readyHome(everythingInProgress = listOf(continuing("b1", "The Institute"))),
-                weekStats(topGenres = listOf(GenreShare("Fiction", 3), GenreShare("Sci-Fi", 1))),
+                readyHome(everythingInProgress = [continuing("b1", "The Institute")]),
+                weekStats(topGenres = [GenreShare("Fiction", 3), GenreShare("Sci-Fi", 1)]),
                 homeActions(),
             )
         },
         shape("#7: HomePage( readyHome(everythingInProgress = listOf(Co") {
             // A slot whose book has not synced yet — the skeleton card's own classes.
             HomePage(
-                readyHome(everythingInProgress = listOf(ContinueListeningItem.Loading("b2"))),
+                readyHome(everythingInProgress = [ContinueListeningItem.Loading("b2")]),
                 weekStats(),
                 homeActions(),
             )
@@ -120,7 +120,7 @@ private fun homeShapes1(): Map<String, @Composable () -> Unit> =
             // With shelves, so the row's own classes are checked, and without,
             // so its empty state's are.
             HomePage(
-                readyHome(myShelves = listOf(shelf("Finished"))),
+                readyHome(myShelves = [shelf("Finished")]),
                 weekStats(),
                 homeActions(),
             )
@@ -129,7 +129,7 @@ private fun homeShapes1(): Map<String, @Composable () -> Unit> =
             // A slot beside the stats on a wide page; the interim empty state; and a private shelf
             // with its lock and mosaic.
             HomePage(
-                readyHome(slot = finishedSlot(), everythingInProgress = emptyList()),
+                readyHome(slot = finishedSlot(), everythingInProgress = []),
                 weekStats(),
                 homeActions(),
                 isWide = true,
@@ -179,7 +179,7 @@ private fun homeShapes2(): Map<String, @Composable () -> Unit> =
         },
         shape("#19: HomePage( readyHome(myShelves = listOf(shelf(Road tr") {
             HomePage(
-                readyHome(myShelves = listOf(shelf("Road trip", isPrivate = true, seconds = 3_600L))),
+                readyHome(myShelves = [shelf("Road trip", isPrivate = true, seconds = 3_600L)]),
                 weekStats(currentStreakDays = 3, longestStreakDays = 9),
                 homeActions(),
                 isWide = true,
@@ -206,7 +206,7 @@ private fun discoverShapes(): Map<String, @Composable () -> Unit> {
             longestStreakDays = 9,
             isYou = false,
         )
-    val snapshot = LeaderboardSnapshot(time = listOf(entry), books = listOf(entry), streak = listOf(entry))
+    val snapshot = LeaderboardSnapshot(time = [entry], books = [entry], streak = [entry])
     val listener =
         CurrentlyListeningUiSession(
             sessionId = "s1",
@@ -298,56 +298,56 @@ private fun discoverShapes(): Map<String, @Composable () -> Unit> {
         // Every section empty.
         "discover #3: page( books = DiscoverBooksUiState.Ready" to
             page(
-                books = DiscoverBooksUiState.Ready(emptyList()),
-                recentlyAdded = RecentlyAddedUiState.Ready(emptyList()),
-                currentlyListening = CurrentlyListeningUiState.Ready(emptyList(), observedAtMs = null, isStale = false),
+                books = DiscoverBooksUiState.Ready([]),
+                recentlyAdded = RecentlyAddedUiState.Ready([]),
+                currentlyListening = CurrentlyListeningUiState.Ready([], observedAtMs = null, isStale = false),
                 leaderboard = LeaderboardUiState.Empty,
-                activityState = ActivityFeedUiState.Ready(emptyList()),
-                shelves = DiscoverShelvesUiState.Ready(emptyList()),
+                activityState = ActivityFeedUiState.Ready([]),
+                shelves = DiscoverShelvesUiState.Ready([]),
             ),
         // Only you, a started-everything library, and a stale roster: the states' own classes.
         "discover #4: page( books = DiscoverBooksUiState.AllSt" to
             page(
                 books = DiscoverBooksUiState.AllStarted,
-                currentlyListening = CurrentlyListeningUiState.Ready(emptyList(), observedAtMs = null, isStale = false),
+                currentlyListening = CurrentlyListeningUiState.Ready([], observedAtMs = null, isStale = false),
                 community = CommunitySize.JustYou,
             ),
         "discover #5: page( currentlyListening = CurrentlyList" to
             page(
-                currentlyListening = CurrentlyListeningUiState.Ready(listOf(listener), observedAtMs = 1L, isStale = true),
+                currentlyListening = CurrentlyListeningUiState.Ready([listener], observedAtMs = 1L, isStale = true),
             ),
         // Every section populated — where most of the classes actually live.
         "discover #6: page( books = DiscoverBooksUiState.Ready" to
             page(
-                books = DiscoverBooksUiState.Ready(listOf(discoverBook())),
-                recentlyAdded = RecentlyAddedUiState.Ready(listOf(recentBook())),
+                books = DiscoverBooksUiState.Ready([discoverBook()]),
+                recentlyAdded = RecentlyAddedUiState.Ready([recentBook()]),
                 currentlyListening =
                     CurrentlyListeningUiState.Ready(
-                        listOf(listener, listener.copy(sessionId = "s2", isLive = false)),
+                        [listener, listener.copy(sessionId = "s2", isLive = false)],
                         observedAtMs = null,
                         isStale = false,
                     ),
                 leaderboard = LeaderboardUiState.Data(snapshot = snapshot),
                 leaderboardSelection = LeaderboardSelection(LeaderboardPeriod.Week, LeaderboardCategory.Time),
-                activityState = ActivityFeedUiState.Ready(listOf(activity, joined)),
+                activityState = ActivityFeedUiState.Ready([activity, joined]),
                 shelves =
                     DiscoverShelvesUiState.Ready(
-                        listOf(
+                        [
                             DiscoverUserShelves(
                                 user = DiscoverShelfOwner(id = "u1", displayName = "Ada"),
                                 shelves =
-                                    listOf(
+                                    [
                                         DiscoverShelfUi(
                                             id = "s1",
                                             name = "Comfort reads",
                                             description = null,
                                             bookCount = 4,
                                             totalDurationSeconds = 0,
-                                            covers = emptyList(),
+                                            covers = [],
                                         ),
-                                    ),
+                                    ],
                             ),
-                        ),
+                        ],
                     ),
             ),
     )

@@ -93,7 +93,7 @@ class DocumentRepositoryImplTest :
                         )
 
                     sut.observeDocuments(BookId("book1")).test {
-                        awaitItem() shouldBe emptyList()
+                        awaitItem() shouldBe []
                         cancelAndIgnoreRemainingEvents()
                     }
                 }
@@ -109,10 +109,10 @@ class DocumentRepositoryImplTest :
                     db.bookDao().upsert(seedBookEntity("book1"))
                     val dao = db.bookDocumentDao()
                     dao.upsertAll(
-                        listOf(
+                        [
                             fakeEntity(index = 1, id = "doc2", filename = "appendix.epub", format = "epub"),
                             fakeEntity(index = 0, id = "doc1", filename = "map.pdf", format = "pdf"),
-                        ),
+                        ],
                     )
 
                     val storage = FakeDocumentStorage()
@@ -172,7 +172,7 @@ class DocumentRepositoryImplTest :
                 runTest {
                     db.bookDao().upsert(seedBookEntity("book1"))
                     val dao = db.bookDocumentDao()
-                    dao.upsertAll(listOf(fakeEntity()))
+                    dao.upsertAll([fakeEntity()])
 
                     val storage = FakeDocumentStorage(existingPaths = emptySet())
                     val clientFactory = mock<ApiClientFactory>()
@@ -196,7 +196,7 @@ class DocumentRepositoryImplTest :
                 runTest {
                     db.bookDao().upsert(seedBookEntity("book1"))
                     val dao = db.bookDocumentDao()
-                    dao.upsertAll(listOf(fakeEntity()))
+                    dao.upsertAll([fakeEntity()])
 
                     val path = FakeDocumentStorage.fakePathFor("book1", "doc1", "pdf")
                     val storage = FakeDocumentStorage(existingPaths = setOf(path))
@@ -223,7 +223,7 @@ class DocumentRepositoryImplTest :
                 runTest {
                     db.bookDao().upsert(seedBookEntity("book1"))
                     val dao = db.bookDocumentDao()
-                    dao.upsertAll(listOf(fakeEntity()))
+                    dao.upsertAll([fakeEntity()])
 
                     val expectedPath = FakeDocumentStorage.fakePathFor("book1", "doc1", "pdf")
                     val storage = FakeDocumentStorage(existingPaths = setOf(expectedPath))
@@ -254,7 +254,7 @@ class DocumentRepositoryImplTest :
                 runTest {
                     db.bookDao().upsert(seedBookEntity("book1"))
                     val dao = db.bookDocumentDao()
-                    dao.upsertAll(listOf(fakeEntity(bookId = "book1", id = "doc1", format = "pdf")))
+                    dao.upsertAll([fakeEntity(bookId = "book1", id = "doc1", format = "pdf")])
 
                     val storage = FakeDocumentStorage(existingPaths = emptySet())
                     val documentBytes = byteArrayOf(0x25, 0x50, 0x44, 0x46) // %PDF
@@ -330,7 +330,7 @@ class DocumentRepositoryImplTest :
  * pre-existing paths to simulate a warm cache.
  */
 private class FakeDocumentStorage(
-    existingPaths: Set<String> = emptySet(),
+    existingPaths: Set<String> = [],
 ) : DocumentStorage {
     private val cachedPaths = existingPaths.toMutableSet()
     var writeCallCount: Int = 0

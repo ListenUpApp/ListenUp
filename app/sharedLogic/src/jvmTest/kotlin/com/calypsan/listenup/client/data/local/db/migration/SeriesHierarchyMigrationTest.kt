@@ -24,7 +24,7 @@ class SeriesHierarchyMigrationTest :
                 )
                 v15.close()
 
-                val v16 = helper.runMigrationsAndValidate(version = 16, migrations = listOf(MIGRATION_15_16))
+                val v16 = helper.runMigrationsAndValidate(version = 16, migrations = [MIGRATION_15_16])
 
                 v16.withStatement("SELECT name, revision, parentId, parentPosition FROM series") { statement ->
                     statement.step() shouldBe true
@@ -47,7 +47,7 @@ class SeriesHierarchyMigrationTest :
                 v15.execSQL("INSERT INTO sync_cursor (domainName, revision) VALUES ('books', 99)")
                 v15.close()
 
-                val v16 = helper.runMigrationsAndValidate(version = 16, migrations = listOf(MIGRATION_15_16))
+                val v16 = helper.runMigrationsAndValidate(version = 16, migrations = [MIGRATION_15_16])
 
                 v16.withStatement("SELECT domainName, revision FROM sync_cursor ORDER BY domainName") { statement ->
                     statement.step() shouldBe true

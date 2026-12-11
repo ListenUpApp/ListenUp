@@ -136,7 +136,7 @@ class DiscoverViewModel(
             if (authState is AuthState.Authenticated) {
                 activeSessionRepository.observeActiveSessions(authState.userId.value)
             } else {
-                flowOf(emptyList())
+                flowOf([])
             }
         }
 
@@ -210,7 +210,7 @@ class DiscoverViewModel(
                 flow<DiscoverBooksUiState> {
                     val drawn = drawPicks()
                     emit(drawn)
-                    if (drawn == DiscoverBooksUiState.Ready(emptyList())) {
+                    if (drawn == DiscoverBooksUiState.Ready([])) {
                         // An empty library may only be one still syncing in: draw again once it has books,
                         // rather than saying "Nothing new just yet" beside them for the rest of the visit.
                         bookRepository.observeRecentlyAddedBooks(limit = 1).first { it.isNotEmpty() }

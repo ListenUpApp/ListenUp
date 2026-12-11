@@ -121,13 +121,13 @@ private fun bookdetailShapes1(): Map<String, @Composable () -> Unit> =
                 state =
                     readyBook(
                         series =
-                            listOf(
+                            [
                                 BookSeries(seriesId = "s1", seriesName = "The Stormlight Archive", sequence = 1.0),
-                            ),
+                            ],
                         // The chips are the only thing that draws `.bd-facets`, and a
                         // book with genres alone would leave two thirds of them unseen.
-                        tags = listOf(Tag(id = "t1", name = "Grimdark", slug = "grimdark")),
-                        moods = listOf(Mood(id = "m1", name = "Cosy", slug = "cosy")),
+                        tags = [Tag(id = "t1", name = "Grimdark", slug = "grimdark")],
+                        moods = [Mood(id = "m1", name = "Cosy", slug = "cosy")],
                     ),
             )
         },
@@ -139,14 +139,14 @@ private fun bookdetailShapes1(): Map<String, @Composable () -> Unit> =
                     readyBook(
                         readingStage = ReadingStage.InProgress,
                         series =
-                            listOf(
+                            [
                                 BookSeries(seriesId = "s1", seriesName = "The Stormlight Archive", sequence = 1.0),
-                            ),
+                            ],
                     ),
                 readers =
                     readersData(
                         reader(userId = "u1", displayName = "Maya", progressPct = 40),
-                        reader(userId = "u2", displayName = "Tom", finishes = listOf(1L)),
+                        reader(userId = "u2", displayName = "Tom", finishes = [1L]),
                     ),
             )
         },
@@ -193,12 +193,12 @@ private fun bookdetailShapes2(): Map<String, @Composable () -> Unit> =
                     editing(
                         bookCount = 39,
                         requestedCount = 40,
-                        edits = listOf(BulkEdit.SetPublisher("Tor")),
+                        edits = [BulkEdit.SetPublisher("Tor")],
                         preview =
-                            listOf(
+                            [
                                 BulkEditPreviewRow(BulkEdit.SetPublisher("Tor"), affectedCount = 12),
-                                BulkEditPreviewRow(BulkEdit.AddTags(listOf("Grimdark")), affectedCount = 0),
-                            ),
+                                BulkEditPreviewRow(BulkEdit.AddTags(["Grimdark"]), affectedCount = 0),
+                            ],
                         changedBookCount = 12,
                         sharedPublishYear = 2010,
                     ),
@@ -230,7 +230,7 @@ private fun bookdetailShapes2(): Map<String, @Composable () -> Unit> =
                     fixedBookMatch(
                         findState =
                             MutableStateFlow(
-                                results(partialFailure = PartialFailure(listOf(HARDCOVER), listOf(AUDIBLE))),
+                                results(partialFailure = PartialFailure([HARDCOVER], [AUDIBLE])),
                             ),
                         reviewState = MutableStateFlow(ready(applyError = MetadataError.CoverDownloadFailed())),
                     ),
@@ -261,7 +261,7 @@ private fun bookdetailShapes2(): Map<String, @Composable () -> Unit> =
             BookMatchPage(
                 session =
                     fixedBookMatch(
-                        findState = MutableStateFlow(failed(FindFailure.NotFoundInStore(AUDIBLE, UK, listOf(US)))),
+                        findState = MutableStateFlow(failed(FindFailure.NotFoundInStore(AUDIBLE, UK, [US]))),
                         reviewState = MutableStateFlow(ReviewUiState.Loading(matchCandidate())),
                     ),
                 bookId = "b-1",
@@ -484,7 +484,7 @@ private fun bookdetailShapes5(): Map<String, @Composable () -> Unit> =
         },
         shape("#23: ChapterEditorPage( state = editingChapters(chapters") {
             ChapterEditorPage(
-                state = editingChapters(chapters = emptyList()),
+                state = editingChapters(chapters = []),
                 playheadMs = 1_000L,
                 onSelect = {},
                 onNudge = { _, _ -> },
@@ -562,7 +562,7 @@ private fun bookdetailShapes6(): Map<String, @Composable () -> Unit> =
 private fun readerShapes(): Map<String, @Composable () -> Unit> {
     val now = 1_800_000_000_000L
     val reading = reader(userId = "u1", displayName = "Ada Lovelace", progressPct = 42)
-    val finished = reader(userId = "u2", displayName = "Grace Hopper", finishes = listOf(now - 86_400_000L))
+    val finished = reader(userId = "u2", displayName = "Grace Hopper", finishes = [now - 86_400_000L])
     // Seven, so the capped panel draws its "See all" — the only shape that does.
     val many = (1..7).map { reader(userId = "u$it", displayName = "Reader $it", progressPct = it) }
 
@@ -589,7 +589,7 @@ private fun readerShapes(): Map<String, @Composable () -> Unit> {
         "reader #6: page(BookReadersUiState.Error(isRetryabl" to page(BookReadersUiState.Error(isRetryable = true)),
         // Another reader listening now: the panel's live ring.
         "reader #7: panel(live other reader)" to
-            panel(BookReadersUiState.Data(BookReaders(listOf(reading)), liveUserIds = setOf(reading.userId))),
+            panel(BookReadersUiState.Data(BookReaders([reading]), liveUserIds = setOf(reading.userId))),
         // The chapter list with readers on it: a live face and its glow, a +N disc, and "Show all"'s stack;
         // the listener's own chapter says where they are.
         "reader #8: chapters with readers" to { chaptersWithReaders() },
@@ -602,7 +602,7 @@ private fun chaptersWithReaders() {
         (0 until 8).map { i ->
             ChapterUiModel("c$i", "Chapter ${i + 1}", "10:00", null, i == 0, i * 60_000L, 60_000L)
         }
-    val crowd = listOf(face("Maya", isLive = true), face("Priya"), face("Tom"), face("Sam"))
+    val crowd = [face("Maya", isLive = true), face("Priya"), face("Tom"), face("Sam")]
     BookChaptersSection(
         bookId = "42",
         chapters = chapters,
@@ -614,9 +614,9 @@ private fun chaptersWithReaders() {
         readers =
             PlacedReaders(
                 mapOf(
-                    "c0" to listOf(ChapterReaderFace("me", "Simon Hull", isLive = true, isYou = true)),
+                    "c0" to [ChapterReaderFace("me", "Simon Hull", isLive = true, isYou = true)],
                     "c1" to crowd,
-                    "c7" to listOf(face("Lee")),
+                    "c7" to [face("Lee")],
                 ),
             ),
     )
@@ -625,11 +625,11 @@ private fun chaptersWithReaders() {
 /** Nothing to offer: the contract renders the fields' shapes, not their pickers' contents. */
 private val contractCatalog =
     BulkEditCatalog(
-        genres = emptyList(),
-        tags = emptyList(),
-        moods = emptyList(),
-        seriesMatches = emptyList(),
-        contributorMatches = emptyList(),
+        genres = [],
+        tags = [],
+        moods = [],
+        seriesMatches = [],
+        contributorMatches = [],
     )
 
 private val contractBulkActions =
@@ -659,7 +659,7 @@ private fun ratingShapes(): Map<String, @Composable () -> Unit> {
             listeners = ListenerAverage(averageHalfStars = 8.0, count = 3),
             mine = mine,
             external = null,
-            breakdown = emptyList(),
+            breakdown = [],
             canRefresh = false,
         )
     val ratedReader = reader(userId = "me", displayName = "Ada Lovelace", rating = mine)
@@ -673,7 +673,7 @@ private fun ratingShapes(): Map<String, @Composable () -> Unit> {
                     ScoreSource.Listeners to 0.08,
                 ),
         )
-    val sourcesBreakdown = listOf(ExternalRating(ExternalRatingSource.AUDIBLE, 4.8, 11_000, fetchedAtMs = 1L))
+    val sourcesBreakdown = [ExternalRating(ExternalRatingSource.AUDIBLE, 4.8, 11_000, fetchedAtMs = 1L)]
     return shapes(
         shape("rating #1: { RatingsPanel(state = rated, onSetStars") {
             testRatingsPanel(state = rated)
@@ -685,7 +685,7 @@ private fun ratingShapes(): Map<String, @Composable () -> Unit> {
                         listeners = null,
                         mine = null,
                         external = null,
-                        breakdown = emptyList(),
+                        breakdown = [],
                         canRefresh = true,
                     ),
             )
@@ -697,7 +697,7 @@ private fun ratingShapes(): Map<String, @Composable () -> Unit> {
                         listeners = ListenerAverage(9.0, 1),
                         mine = mine,
                         external = null,
-                        breakdown = emptyList(),
+                        breakdown = [],
                         canRefresh = false,
                         isCheckingExternal = true,
                     ),

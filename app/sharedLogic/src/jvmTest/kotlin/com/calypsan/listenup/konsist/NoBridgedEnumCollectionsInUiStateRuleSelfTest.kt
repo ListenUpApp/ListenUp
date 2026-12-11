@@ -17,7 +17,7 @@ class NoBridgedEnumCollectionsInUiStateRuleSelfTest :
         val enums = setOf("ContributorRole", "MatchTier")
 
         context("an enum inside a collection is flagged") {
-            listOf(
+            [
                 "List<ContributorRole>",
                 "Map<MatchTier, Int>",
                 "Set<ContributorRole>?",
@@ -25,19 +25,19 @@ class NoBridgedEnumCollectionsInUiStateRuleSelfTest :
                 "ImmutableList<ContributorRole>",
                 "PersistentSet<MatchTier>",
                 "Flow<Map<ContributorRole, String>>",
-            ).forEach { type ->
+            ].forEach { type ->
                 test(type) { exposesEnumCollection(type, enums) shouldBe true }
             }
         }
 
         context("everything else is left alone") {
-            listOf(
+            [
                 "List<BookWithContributorRole>",
                 "List<String>",
                 "ContributorRole",
                 "(ContributorRole) -> Unit",
                 "StateFlow<ContributorRole>",
-            ).forEach { type ->
+            ].forEach { type ->
                 test(type) { exposesEnumCollection(type, enums) shouldBe false }
             }
         }

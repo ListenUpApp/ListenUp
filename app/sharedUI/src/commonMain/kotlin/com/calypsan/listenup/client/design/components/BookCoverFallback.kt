@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.sp
 
 /** Deterministic gradient pairs (top, bottom, on-color), echoing the design's cover palette. */
 private val fallbackGradients: List<Triple<Color, Color, Color>> =
-    listOf(
+    [
         Triple(Color(0xFF6A1B2A), Color(0xFF2A0A12), Color(0xFFFF9E7A)),
         Triple(Color(0xFF13414E), Color(0xFF08222B), Color(0xFF86D6FF)),
         Triple(Color(0xFF3A2B5E), Color(0xFF160F2A), Color(0xFFC9B4FF)),
@@ -35,7 +35,7 @@ private val fallbackGradients: List<Triple<Color, Color, Color>> =
         Triple(Color(0xFF5A2516), Color(0xFF240D07), Color(0xFFFFB089)),
         Triple(Color(0xFF1E2A5E), Color(0xFF0B1026), Color(0xFF9FB4FF)),
         Triple(Color(0xFF2A2118), Color(0xFF4A3A28), Color(0xFFF3E6D2)),
-    )
+    ]
 
 /**
  * The canonical "no cover yet" placeholder — a deterministic gradient with the book's title and
@@ -58,7 +58,7 @@ fun BookCoverFallback(
             modifier
                 .aspectRatio(1f)
                 .clip(RoundedCornerShape(12.dp))
-                .background(Brush.linearGradient(listOf(top, bottom))),
+                .background(Brush.linearGradient([top, bottom])),
         contentAlignment = Alignment.Center,
     ) {
         val side = minOf(maxWidth, maxHeight)

@@ -159,7 +159,7 @@ class CollectionAccessEmissionContractTest :
                     admin.addBookToCollection(c1, BookId("B"))
 
                     h.revisionTouch.touched.clear()
-                    val recipients = captureAccessChanged(this, h.bus) { admin.setBookCollections(BookId("B"), listOf(c2)).shouldSucceed() }
+                    val recipients = captureAccessChanged(this, h.bus) { admin.setBookCollections(BookId("B"), [c2]).shouldSucceed() }
 
                     recipients shouldBe setOf("admin", "s1", "s2")
                     h.revisionTouch.touched shouldContain "B"
@@ -252,7 +252,7 @@ class CollectionAccessEmissionContractTest :
                     val recipients =
                         captureAccessChanged(this, h.bus) {
                             admin
-                                .releaseBooks(LibraryId("test-library"), mapOf(BookId("B") to listOf(c), BookId("U") to emptyList()))
+                                .releaseBooks(LibraryId("test-library"), mapOf(BookId("B") to [c], BookId("U") to []))
                                 .shouldSucceed()
                         }
 

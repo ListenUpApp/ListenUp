@@ -23,7 +23,7 @@ class BookRepositoryReadPayloadsTest :
                 runTest {
                     sql.seedTestLibraryAndFolder()
                     sql.transaction {
-                        listOf("b1", "b2").forEachIndexed { bi, bookId ->
+                        ["b1", "b2"].forEachIndexed { bi, bookId ->
                             sql.seedBook(bookId, revision = (bi + 1).toLong(), coverHash = "hash-$bookId")
                             sql.contributorsQueries.insert(
                                 id = "c-$bookId-0",
@@ -141,7 +141,7 @@ class BookRepositoryReadPayloadsTest :
                             sql.bookGenresQueries.insertIfAbsent(book_id = bookId, genre_id = "g-$bookId-dead")
                         }
                     }
-                    val ids = listOf("b1", "b2")
+                    val ids = ["b1", "b2"]
                     val batched = repo.readPayloadsForTest(ids)
                     val perId = ids.mapNotNull { repo.readPayloadForTest(it) }
                     batched shouldBe perId
@@ -155,9 +155,9 @@ class BookRepositoryReadPayloadsTest :
                 runTest {
                     sql.seedTestLibraryAndFolder()
                     sql.transaction {
-                        listOf("a", "b", "c").forEach { bookId -> sql.seedBook(bookId) }
+                        ["a", "b", "c"].forEach { bookId -> sql.seedBook(bookId) }
                     }
-                    repo.readPayloadsForTest(listOf("c", "a", "b")).map { it.id } shouldBe listOf("c", "a", "b")
+                    repo.readPayloadsForTest(["c", "a", "b"]).map { it.id } shouldBe ["c", "a", "b"]
                 }
             }
         }
@@ -168,9 +168,9 @@ class BookRepositoryReadPayloadsTest :
                 runTest {
                     sql.seedTestLibraryAndFolder()
                     sql.transaction {
-                        listOf("x", "z").forEach { bookId -> sql.seedBook(bookId) }
+                        ["x", "z"].forEach { bookId -> sql.seedBook(bookId) }
                     }
-                    repo.readPayloadsForTest(listOf("x", "missing", "z")).map { it.id } shouldBe listOf("x", "z")
+                    repo.readPayloadsForTest(["x", "missing", "z"]).map { it.id } shouldBe ["x", "z"]
                 }
             }
         }
@@ -179,7 +179,7 @@ class BookRepositoryReadPayloadsTest :
             withSqlDatabase {
                 val repo = newRepo()
                 runTest {
-                    repo.readPayloadsForTest(emptyList()).shouldBeEmpty()
+                    repo.readPayloadsForTest([]).shouldBeEmpty()
                 }
             }
         }

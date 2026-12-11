@@ -84,6 +84,6 @@ private class RecordingPlaybackService : PlaybackService by NoOpPlaybackService 
         lastCapabilities = capabilities
         lastForceTranscode = forceTranscode
         lastPurpose = purpose
-        return AppResult.Success(PreparedPlayback(bookId = bookId.value, audioFiles = emptyList(), resumePosition = null))
+        return AppResult.Success(PreparedPlayback(bookId = bookId.value, audioFiles = [], resumePosition = null))
     }
 }

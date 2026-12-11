@@ -64,7 +64,7 @@ class MotionTest :
 
         test("a composited motion runs for its token on the house curve") {
             val element = box()
-            animateComposited(element, listOf(Keyframe.opacity(0.0), Keyframe.opacity(1.0)), MotionToken.ENTER)
+            animateComposited(element, [Keyframe.opacity(0.0), Keyframe.opacity(1.0)], MotionToken.ENTER)
 
             val animation = element.motions().single()
             durationOf(animation) shouldBe MotionToken.ENTER.millis
@@ -75,7 +75,7 @@ class MotionTest :
             val element = box()
             animateComposited(
                 element,
-                listOf(Keyframe.of(opacity = 0.0, transform = "translateY(8px)"), Keyframe.of(opacity = 1.0, transform = "none")),
+                [Keyframe.of(opacity = 0.0, transform = "translateY(8px)"), Keyframe.of(opacity = 1.0, transform = "none")],
                 MotionToken.MOVE,
                 transformOrigin = "0 0",
             )
@@ -88,7 +88,7 @@ class MotionTest :
             val element = box()
             animateComposited(
                 element,
-                listOf(Keyframe.opacity(0.0), Keyframe.opacity(1.0)),
+                [Keyframe.opacity(0.0), Keyframe.opacity(1.0)],
                 MotionToken.ENTER,
                 delayMs = 60.0,
                 fill = MotionFill.BACKWARDS,
@@ -103,7 +103,7 @@ class MotionTest :
             reducedMotionOverride = true
             val element = box()
 
-            animateComposited(element, listOf(Keyframe.opacity(0.0), Keyframe.opacity(1.0)), MotionToken.ENTER)
+            animateComposited(element, [Keyframe.opacity(0.0), Keyframe.opacity(1.0)], MotionToken.ENTER)
 
             element.motions().size shouldBe 0
         }

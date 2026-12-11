@@ -64,8 +64,8 @@ class ChapterEditorDriftTest :
                 libraryId = LibraryId("lib"),
                 folderId = FolderId("folder"),
                 title = "Wind and Truth",
-                authors = emptyList(),
-                narrators = emptyList(),
+                authors = [],
+                narrators = [],
                 duration = BOOK_MS,
                 coverPath = null,
                 addedAt = Timestamp(0L),
@@ -74,7 +74,7 @@ class ChapterEditorDriftTest :
 
         // Evenly spaced, so a constant shift and a scaling correction are easy to tell apart.
         fun chapters(): List<Chapter> =
-            listOf(0L, 300_000L, 600_000L, 900_000L)
+            [0L, 300_000L, 600_000L, 900_000L]
                 .mapIndexed { i, s -> Chapter(id = "c$i", title = "Chapter ${i + 1}", duration = 0L, startTime = s) }
                 .withDerivedDurations(BOOK_MS)
 

@@ -80,7 +80,7 @@ class PersonMatchFindTest {
         composeRule.onAllNodes(hasText("As author") or hasContentDescription("As author")).assertCountEquals(0)
         composeRule.onAllNodes(hasText("As narrator") or hasContentDescription("As narrator")).assertCountEquals(0)
         composeRule.onAllNodes(hasText("Match as") or hasContentDescription("Match as")).assertCountEquals(0)
-        actions.calls shouldBe emptyList()
+        actions.calls shouldBe []
     }
 
     @Test

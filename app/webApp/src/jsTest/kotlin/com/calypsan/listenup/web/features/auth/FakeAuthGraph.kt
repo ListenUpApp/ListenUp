@@ -84,7 +84,7 @@ class FakeAuthGraph(
         SetupSession(
             state = setupState,
             submit = { first, last, email, password, confirm ->
-                setupSubmission = listOf(first, last, email, password, confirm)
+                setupSubmission = [first, last, email, password, confirm]
             },
             clearError = { setupState.value = SetupUiState.Idle },
             close = { closed += "setup" },
@@ -94,7 +94,7 @@ class FakeAuthGraph(
         RegisterSession(
             state = registerState,
             submit = { email, password, first, last ->
-                registerSubmission = listOf(email, password, first, last)
+                registerSubmission = [email, password, first, last]
             },
             clearError = { registerState.value = RegisterUiState.Idle },
             close = { closed += "register" },

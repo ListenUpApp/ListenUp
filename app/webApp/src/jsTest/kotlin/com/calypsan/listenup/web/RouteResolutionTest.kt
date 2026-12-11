@@ -54,7 +54,7 @@ class RouteResolutionTest :
         // `/admin/user` set. Before it was applied everywhere, `/book` rendered the library grid
         // (a book, a person and a series all keep Library lit) and `/book/42/nonsense` rendered the
         // book, so a broken link looked like a working one.
-        listOf(
+        [
             "/book",
             "/contributor",
             "/series",
@@ -89,7 +89,7 @@ class RouteResolutionTest :
             "/admin/imports/new/nonsense",
             "/admin/collections/c1/nonsense",
             "/admin/user/u1/nonsense",
-        ).forEach { path ->
+        ].forEach { path ->
             test("$path is not found") {
                 val [host, router, composition] = mountAt(path, isAdmin = flowOf(true))
 
@@ -130,7 +130,7 @@ class RouteResolutionTest :
                 )
 
             try {
-                opened shouldBe listOf("42")
+                opened shouldBe ["42"]
                 heading(host) shouldBe "Find on Hardcover"
             } finally {
                 composition.dispose()
@@ -206,7 +206,7 @@ class RouteResolutionTest :
                 )
 
             try {
-                asked shouldBe listOf(listOf("b1", "b2", "b3"))
+                asked shouldBe [["b1", "b2", "b3"]]
             } finally {
                 composition.dispose()
                 router.dispose()
@@ -220,7 +220,7 @@ class RouteResolutionTest :
             try {
                 // The redirect is an effect, so it lands a frame after the first composition.
                 withTimeout(6_000) { while (window.location.pathname != "/library") delay(16) }
-                toasts shouldBe listOf("That selection has gone — pick the books again.")
+                toasts shouldBe ["That selection has gone — pick the books again."]
             } finally {
                 composition.dispose()
                 router.dispose()
@@ -240,7 +240,7 @@ class RouteResolutionTest :
                 )
 
             try {
-                asked shouldBe listOf("bk7")
+                asked shouldBe ["bk7"]
                 host.querySelector(".rst").shouldNotBeNull()
             } finally {
                 composition.dispose()
@@ -262,7 +262,7 @@ class RouteResolutionTest :
                 )
 
             try {
-                asked shouldBe listOf(null)
+                asked shouldBe [null]
                 heading(host) shouldBe "New shelf"
             } finally {
                 composition.dispose()
@@ -282,7 +282,7 @@ class RouteResolutionTest :
                 )
 
             try {
-                asked shouldBe listOf("s-bedtime")
+                asked shouldBe ["s-bedtime"]
                 heading(host) shouldBe "Edit shelf"
             } finally {
                 composition.dispose()
@@ -321,7 +321,7 @@ class RouteResolutionTest :
             val [_, router, composition] =
                 mountAt(
                     "/book/b1?section=readers",
-                    openBookReaders = fixedBookReaders(readersData(reader(finishes = listOf(READERS_NOW)))),
+                    openBookReaders = fixedBookReaders(readersData(reader(finishes = [READERS_NOW]))),
                 )
             try {
                 awaitFrame()
@@ -366,7 +366,7 @@ class RouteResolutionTest :
                 )
 
             try {
-                asked shouldBe listOf("s-bedtime")
+                asked shouldBe ["s-bedtime"]
                 heading(host) shouldBe "Shelf"
             } finally {
                 composition.dispose()

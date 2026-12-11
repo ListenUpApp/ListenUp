@@ -84,7 +84,7 @@ internal class DownloadRepositoryImpl(
             .distinctUntilChanged()
             .flatMapLatest { completedByBook ->
                 if (completedByBook.isEmpty()) {
-                    flowOf(emptyList())
+                    flowOf([])
                 } else {
                     bookRepository.observeBookListItems(completedByBook.keys.toList()).map { books ->
                         summarize(completedByBook, books)
@@ -141,7 +141,7 @@ internal class DownloadRepositoryImpl(
                 }
             }.distinctUntilChanged()
             .map { unfinished ->
-                if (unfinished.isEmpty()) return@map emptyList()
+                if (unfinished.isEmpty()) return@map []
                 val books = bookRepository.getBookListItems(unfinished.keys.toList()).associateBy { it.id.value }
                 unfinished.mapNotNull { [bookId, status] ->
                     books[bookId]?.let { book ->

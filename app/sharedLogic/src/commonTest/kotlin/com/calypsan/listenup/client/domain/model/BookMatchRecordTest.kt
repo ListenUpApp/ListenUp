@@ -6,7 +6,7 @@ import io.kotest.matchers.shouldBe
 
 class BookMatchRecordTest :
     FunSpec({
-        val match = LastMatch(receiptId = "r1", appliedAt = 1L, appliedBy = "u1", revision = 7L, changes = emptyList())
+        val match = LastMatch(receiptId = "r1", appliedAt = 1L, appliedBy = "u1", revision = 7L, changes = [])
 
         test("the match is live while the book is still at the revision the match left it at") {
             BookMatchRecord(revision = 7L, lastMatch = match).liveMatch shouldBe match

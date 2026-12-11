@@ -98,7 +98,7 @@ fun Shell(
     sections: List<NavSection>,
     active: String,
     collapsed: Boolean = false,
-    footer: List<NavEntry> = emptyList(),
+    footer: List<NavEntry> = [],
     onToggleCollapse: (() -> Unit)? = null,
     onNavigate: ((String) -> Unit)? = null,
     pageKey: String? = null,
@@ -106,7 +106,7 @@ fun Shell(
     titled: Boolean = false,
     sidebarStatus: (@Composable () -> Unit)? = null,
     immersive: Boolean = false,
-    morphClasses: List<String> = emptyList(),
+    morphClasses: List<String> = [],
     content: @Composable () -> Unit,
 ) {
     val main = remember { MainHolder() }

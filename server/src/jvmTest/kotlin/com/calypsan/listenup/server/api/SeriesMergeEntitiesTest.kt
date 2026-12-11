@@ -197,7 +197,7 @@ private class MergeRig(
         val target = seriesRepo.resolveOrCreate(targetName)
         bookRepo
             .upsert(
-                bookPayloadFixture(id = "b1", title = "b1", series = listOf(BookSeriesPayload(source.value, sourceName, 1.0))),
+                bookPayloadFixture(id = "b1", title = "b1", series = [BookSeriesPayload(source.value, sourceName, 1.0)]),
             ).shouldSucceed()
         return source to target
     }

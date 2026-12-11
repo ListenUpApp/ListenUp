@@ -33,9 +33,9 @@ internal fun uploaded(
 ) = UploadedBook(title = title, status = status, rootRelPath = null, detail = detail)
 
 internal fun finished(
-    imported: List<UploadedBook> = emptyList(),
-    duplicates: List<UploadedBook> = emptyList(),
-    failed: List<UploadedBook> = emptyList(),
+    imported: List<UploadedBook> = [],
+    duplicates: List<UploadedBook> = [],
+    failed: List<UploadedBook> = [],
 ) = UploadBooksUiState.Finished(imported = imported, duplicates = duplicates, failed = failed)
 
 private fun buttons(host: HTMLElement): List<HTMLButtonElement> =
@@ -145,20 +145,20 @@ class UploadTest :
             val host =
                 page(
                     finished(
-                        imported = listOf(uploaded("Dune", UploadedBookStatus.IMPORTED)),
-                        duplicates = listOf(uploaded("Mistborn", UploadedBookStatus.DUPLICATE)),
-                        failed = listOf(uploaded("Broken", UploadedBookStatus.FAILED, detail = "no audio stream")),
+                        imported = [uploaded("Dune", UploadedBookStatus.IMPORTED)],
+                        duplicates = [uploaded("Mistborn", UploadedBookStatus.DUPLICATE)],
+                        failed = [uploaded("Broken", UploadedBookStatus.FAILED, detail = "no audio stream")],
                     ),
                 )
 
             host.querySelectorAll(".upl-n").asList().map { (it as HTMLElement).textContent?.trim() } shouldContainExactly
-                listOf("Dune", "Mistborn", "Broken")
+                ["Dune", "Mistborn", "Broken"]
             text(host, ".upl-d") shouldBe "no audio stream"
             host.textContent.orEmpty() shouldContain "Already in your library (1)"
         }
 
         test("a group with nothing in it is not drawn at all") {
-            val host = page(finished(imported = listOf(uploaded("Dune", UploadedBookStatus.IMPORTED))))
+            val host = page(finished(imported = [uploaded("Dune", UploadedBookStatus.IMPORTED)]))
 
             host.textContent.orEmpty() shouldContain "Added (1)"
             host.textContent.orEmpty() shouldNotContain "Couldn't be added"
@@ -167,34 +167,34 @@ class UploadTest :
 
         test("everything already present is a success, not a run that added nothing") {
             // ⛔ "0 books added" is the wrong sentence for a complete, correct outcome.
-            finishedSummary(finished(duplicates = listOf(uploaded("A", UploadedBookStatus.DUPLICATE)))) shouldBe
+            finishedSummary(finished(duplicates = [uploaded("A", UploadedBookStatus.DUPLICATE)])) shouldBe
                 "Everything you picked was already in your library."
         }
 
         test("one book is a book, and the other two outcomes are counted beside it") {
-            finishedSummary(finished(imported = listOf(uploaded("A", UploadedBookStatus.IMPORTED)))) shouldBe
+            finishedSummary(finished(imported = [uploaded("A", UploadedBookStatus.IMPORTED)])) shouldBe
                 "1 book added."
             finishedSummary(
                 finished(
                     imported = List(3) { uploaded("A$it", UploadedBookStatus.IMPORTED) },
-                    duplicates = listOf(uploaded("B", UploadedBookStatus.DUPLICATE)),
-                    failed = listOf(uploaded("C", UploadedBookStatus.FAILED)),
+                    duplicates = [uploaded("B", UploadedBookStatus.DUPLICATE)],
+                    failed = [uploaded("C", UploadedBookStatus.FAILED)],
                 ),
             ) shouldBe "3 books added, 1 already here, 1 failed."
         }
 
         test("a run where nothing could be added says exactly that") {
-            finishedSummary(finished(failed = listOf(uploaded("A", UploadedBookStatus.FAILED)))) shouldBe
+            finishedSummary(finished(failed = [uploaded("A", UploadedBookStatus.FAILED)])) shouldBe
                 "Nothing could be added."
         }
 
         test("a book whose outcome this build cannot read is listed and counted, never called added or failed") {
             val unreadable =
                 UploadBooksUiState.Finished(
-                    imported = emptyList(),
-                    duplicates = emptyList(),
-                    failed = emptyList(),
-                    unreadable = listOf(uploaded("From The Future", UploadedBookStatus.UNKNOWN)),
+                    imported = [],
+                    duplicates = [],
+                    failed = [],
+                    unreadable = [uploaded("From The Future", UploadedBookStatus.UNKNOWN)],
                 )
 
             finishedSummary(unreadable) shouldBe "0 books added, 1 with a result this version of the app can't show."
@@ -206,7 +206,7 @@ class UploadTest :
 
         test("a finished run offers another go") {
             var reset = 0
-            val host = page(finished(imported = listOf(uploaded("Dune", UploadedBookStatus.IMPORTED))), onReset = { reset++ })
+            val host = page(finished(imported = [uploaded("Dune", UploadedBookStatus.IMPORTED)]), onReset = { reset++ })
 
             button(host, "Add more").shouldNotBeNull().click()
             awaitFrame()
@@ -226,9 +226,9 @@ class UploadTest :
             // what capped a browser upload at what a tab could hold. The upload transport hands
             // this File to the browser, which streams it from disk.
             val picked = inFolderFile("01.m4b", "Dune/01.m4b", "hello")
-            val candidates = candidatesFrom(listOf(picked))
+            val candidates = candidatesFrom([picked])
 
-            candidates.map { it.relPath } shouldContainExactly listOf("Dune/01.m4b")
+            candidates.map { it.relPath } shouldContainExactly ["Dune/01.m4b"]
             val source = candidates.single().source.shouldBeInstanceOf<BlobFileSource>()
             (source.file === picked) shouldBe true
             source.filename shouldBe "01.m4b"
@@ -238,13 +238,13 @@ class UploadTest :
         test("a selection larger than a tab could hold is still a selection") {
             // The browser reads nothing up front any more, so the only limits left are the shared
             // ones the server sets — not where a tab's allocations give out.
-            candidatesFrom(listOf(hugeFile())).single().source.size shouldBe HUGE_BYTES
+            candidatesFrom([hugeFile()]).single().source.size shouldBe HUGE_BYTES
         }
 
         test("a selection too large for one upload is refused by the shared rule, not dropped from the pick") {
             // ⛔ Picking reads nothing, so a file the tab could never have held is still a candidate;
             // what one upload may carry is the shared rule's call, and it names the limit.
-            val candidates = candidatesFrom(listOf(oversizeFile()))
+            val candidates = candidatesFrom([oversizeFile()])
 
             candidates.size shouldBe 1
             uploadSelectionRefusal(candidates).shouldNotBeNull()

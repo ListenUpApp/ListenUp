@@ -154,7 +154,7 @@ class NowPlayingToolbarTest {
             .onNodeWithContentDescription(
                 "Chapter position",
             ).performSemanticsAction(SemanticsActions.SetProgress) { val _ = it(0.5f) }
-        seeks shouldBe listOf(0.5f)
+        seeks shouldBe [0.5f]
     }
 
     // #1743's parity half: the web bar's scrubber stayed live under a failure, and so did this one.

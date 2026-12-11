@@ -168,11 +168,11 @@ object DnsCodec {
      * must not crash the responder.
      */
     fun questionNames(packet: ByteArray): List<String> {
-        if (packet.size < HEADER_SIZE) return emptyList()
+        if (packet.size < HEADER_SIZE) return []
         val qdCount =
             (packet[QDCOUNT_HI].toInt() and BYTE_MASK) shl SHIFT_8 or
                 (packet[QDCOUNT_LO].toInt() and BYTE_MASK)
-        if (qdCount == 0) return emptyList()
+        if (qdCount == 0) return []
         val names = mutableListOf<String>()
         var pos = HEADER_SIZE
         repeat(qdCount) {

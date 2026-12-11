@@ -13,7 +13,7 @@ import kotlinx.coroutines.delay
 import kotlin.time.Duration
 
 internal val PERSON_KEY =
-    PersonCandidateKey(listOf(ExternalRef("audible", "B0RAY"), ExternalRef("hardcover", "250716")))
+    PersonCandidateKey([ExternalRef("audible", "B0RAY"), ExternalRef("hardcover", "250716")])
 internal const val AUDIBLE_PHOTO = "https://example.test/audible-ray.jpg"
 internal const val HARDCOVER_PHOTO = "https://example.test/hardcover-ray.jpg"
 
@@ -31,7 +31,7 @@ internal class FakeProfileSource(
     override suspend fun searchContributors(
         name: String,
         locale: MetadataLocale,
-    ): AppResult<List<ContributorHitMeta>> = AppResult.Success(emptyList())
+    ): AppResult<List<ContributorHitMeta>> = AppResult.Success([])
 
     override suspend fun getContributor(
         key: String,

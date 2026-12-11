@@ -147,7 +147,7 @@ class SidecarWriterTest :
                     val bytes = SystemFileSystem.source(target).buffered().use { it.readByteArray() }
                     val parsed = SidecarJson.parseOrNull(bytes)
                     parsed.shouldNotBeNull()
-                    parsed.metadata.tags shouldContainExactly listOf("alpha", "zeta")
+                    parsed.metadata.tags shouldContainExactly ["alpha", "zeta"]
                 }
             }
         }

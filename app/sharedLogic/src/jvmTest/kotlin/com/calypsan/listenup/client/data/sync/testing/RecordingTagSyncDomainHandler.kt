@@ -59,5 +59,5 @@ internal class RecordingTagSyncDomainHandler(
         return AppResult.Success(Unit)
     }
 
-    override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = emptyList()
+    override suspend fun localDigestRows(maxRevision: Long): List<Pair<String, Long>> = []
 }

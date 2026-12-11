@@ -40,7 +40,7 @@ class AlphabetScrollbarSemanticsTest {
 
     private val testAlphabetIndex =
         AlphabetIndex(
-            letters = listOf('A', 'B', 'C'),
+            letters = ['A', 'B', 'C'],
             letterToIndex = mapOf('A' to 0, 'B' to 1, 'C' to 2),
         )
 
@@ -114,7 +114,7 @@ class AlphabetScrollbarSemanticsTest {
             MaterialTheme {
                 Box(Modifier.fillMaxSize()) {
                     AlphabetScrollbar(
-                        alphabetIndex = AlphabetIndex(letters = listOf('A', 'M'), letterToIndex = mapOf('A' to 0, 'M' to 7)),
+                        alphabetIndex = AlphabetIndex(letters = ['A', 'M'], letterToIndex = mapOf('A' to 0, 'M' to 7)),
                         onLetterSelected = { jumpedTo = it },
                         isScrolling = true,
                     )

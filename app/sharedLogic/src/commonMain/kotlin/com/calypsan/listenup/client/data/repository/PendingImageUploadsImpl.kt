@@ -107,7 +107,7 @@ internal class PendingImageUploadsImpl(
         drainMutex.withLock {
             val owner = (authSession.authState.value as? AuthState.Authenticated)?.run { userId.value }
             if (owner == null) {
-                return@withLock ImageUploadDrain(uploaded = 0, stillPending = 0, refused = emptyList())
+                return@withLock ImageUploadDrain(uploaded = 0, stillPending = 0, refused = [])
             }
             dao.deleteAllExcept(owner)
 

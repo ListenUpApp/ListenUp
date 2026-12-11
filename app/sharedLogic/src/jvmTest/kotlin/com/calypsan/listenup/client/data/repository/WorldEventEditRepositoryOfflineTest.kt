@@ -111,7 +111,7 @@ class WorldEventEditRepositoryOfflineTest :
                 val rig = newRig()
                 val edits =
                     rig.repo
-                        .recordEvents(listOf(note("one"), note("two")))
+                        .recordEvents([note("one"), note("two")])
                         .shouldBeInstanceOf<AppResult.Success<List<WorldEventEdit>>>()
                         .data
 
@@ -268,7 +268,7 @@ class WorldEventEditRepositoryOfflineTest :
                         before = alive,
                         after = alive.copy(deletedAt = 2),
                     )
-                everySuspend { service.listHistory(any()) } returns AppResult.Success(listOf(serverDelete))
+                everySuspend { service.listHistory(any()) } returns AppResult.Success([serverDelete])
                 everySuspend { service.revert(any()) } returns
                     AppResult.Success(
                         serverDelete.copy(id = StoryWorldHistoryId("h-rev"), op = StoryWorldOp.REVERT, after = alive.copy(revision = 41)),

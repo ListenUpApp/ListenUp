@@ -22,7 +22,7 @@ class ControllerGatingTest :
             val expected: ControllerTrust,
         )
 
-        listOf(
+        [
             Case("own-app wins when all flags are set", true, true, true, true, ControllerTrust.OWN_APP),
             Case("own-app alone", true, false, false, false, ControllerTrust.OWN_APP),
             Case("auto-or-automotive wins over notification and trusted", false, true, true, true, ControllerTrust.AUTO_OR_AUTOMOTIVE),
@@ -31,7 +31,7 @@ class ControllerGatingTest :
             Case("notification alone", false, false, true, false, ControllerTrust.MEDIA_NOTIFICATION),
             Case("trusted-system alone", false, false, false, true, ControllerTrust.TRUSTED_SYSTEM),
             Case("nothing set falls through to UNKNOWN", false, false, false, false, ControllerTrust.UNKNOWN),
-        ).forEach { case ->
+        ].forEach { case ->
             test("controllerTrustOf: ${case.name}") {
                 controllerTrustOf(
                     isOwnApp = case.isOwnApp,

@@ -18,7 +18,7 @@ class ActivityDaoFinishersTest :
                 runTest {
                     db.publicProfileDao().upsert(profile("u2", "Maya"))
                     db.publicProfileDao().upsert(profile("u3", "Tom"))
-                    listOf(
+                    [
                         finished("a1", user = "u2", book = "b1", at = 10L),
                         finished("a2", user = "u3", book = "b1", at = 20L),
                         finished("a3", user = "u3", book = "b1", at = 30L),
@@ -27,15 +27,15 @@ class ActivityDaoFinishersTest :
                         finished("a6", user = "u6", book = "b1", at = 60L).copy(deletedAt = 61L),
                         finished("a7", user = "u7", book = "b1", at = 70L).copy(type = "started_book"),
                         finished("a8", user = "u8", book = "b1", at = 5L),
-                    ).forEach { db.activityDao().upsert(it) }
+                    ].forEach { db.activityDao().upsert(it) }
 
                     db.activityDao().observeFinishersOf(bookId = "b1", excludeUserId = "me").test {
                         awaitItem() shouldBe
-                            listOf(
+                            [
                                 BookFinisherRow(userId = "u3", displayName = "Tom", finishedAt = 30L),
                                 BookFinisherRow(userId = "u2", displayName = "Maya", finishedAt = 10L),
                                 BookFinisherRow(userId = "u8", displayName = null, finishedAt = 5L),
-                            )
+                            ]
                         cancelAndIgnoreRemainingEvents()
                     }
                 }

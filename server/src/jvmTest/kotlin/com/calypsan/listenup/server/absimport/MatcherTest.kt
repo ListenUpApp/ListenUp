@@ -110,7 +110,7 @@ class MatcherTest :
             val match =
                 UserMatcher().match(
                     AbsUser(id = "abs-1", username = "whatever", email = "simon@x.TEST"),
-                    listOf(MatchableUser(UserId("lu-1"), "Simon@X.test", "Simon Hull")),
+                    [MatchableUser(UserId("lu-1"), "Simon@X.test", "Simon Hull")],
                 )
             match.confidence shouldBe MatchTier.STRONG
             match.suggestedUserId shouldBe UserId("lu-1")
@@ -120,7 +120,7 @@ class MatcherTest :
             val match =
                 UserMatcher().match(
                     AbsUser(id = "abs-2", username = "simon", email = null),
-                    listOf(MatchableUser(UserId("lu-2"), "other@x.test", "Simon")),
+                    [MatchableUser(UserId("lu-2"), "other@x.test", "Simon")],
                 )
             match.confidence shouldBe MatchTier.STRONG
             match.suggestedUserId shouldBe UserId("lu-2")
@@ -130,10 +130,10 @@ class MatcherTest :
             val match =
                 UserMatcher().match(
                     AbsUser(id = "abs-amb-name", username = "Simon Hull", email = null),
-                    listOf(
+                    [
                         MatchableUser(UserId("lu-a"), "a@x.test", "simon hull"),
                         MatchableUser(UserId("lu-b"), "b@x.test", "Simon   Hull!"),
-                    ),
+                    ],
                 )
             match.confidence shouldBe MatchTier.AMBIGUOUS
             match.suggestedUserId.shouldBeNull()
@@ -143,10 +143,10 @@ class MatcherTest :
             val match =
                 UserMatcher().match(
                     AbsUser(id = "abs-amb-email", username = "irrelevant", email = "dup@x.test"),
-                    listOf(
+                    [
                         MatchableUser(UserId("lu-c"), "DUP@x.test", "Name One"),
                         MatchableUser(UserId("lu-d"), "dup@x.TEST", "Name Two"),
-                    ),
+                    ],
                 )
             match.confidence shouldBe MatchTier.AMBIGUOUS
             match.suggestedUserId.shouldBeNull()
@@ -156,7 +156,7 @@ class MatcherTest :
             val match =
                 UserMatcher().match(
                     AbsUser(id = "abs-3", username = "stranger", email = "stranger@x.test"),
-                    listOf(MatchableUser(UserId("lu-3"), "other@x.test", "Different Name")),
+                    [MatchableUser(UserId("lu-3"), "other@x.test", "Different Name")],
                 )
             match.confidence shouldBe MatchTier.UNMATCHED
             match.suggestedUserId.shouldBeNull()

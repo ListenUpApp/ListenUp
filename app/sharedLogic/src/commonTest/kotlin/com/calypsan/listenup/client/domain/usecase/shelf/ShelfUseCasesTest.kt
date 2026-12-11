@@ -209,10 +209,10 @@ class ShelfUseCasesTest :
                 everySuspend { shelfRepository.reorderBooks(any(), any()) } returns AppResult.Success(Unit)
                 val useCase = ReorderShelfBooksUseCase(shelfRepository)
 
-                val result = useCase(shelfId = ShelfId("shelf-1"), orderedBookIds = listOf(BookId("b2"), BookId("b1"), BookId("b3")))
+                val result = useCase(shelfId = ShelfId("shelf-1"), orderedBookIds = [BookId("b2"), BookId("b1"), BookId("b3")])
 
                 checkIs<AppResult.Success<Unit>>(result)
-                verifySuspend { shelfRepository.reorderBooks(ShelfId("shelf-1"), listOf(BookId("b2"), BookId("b1"), BookId("b3"))) }
+                verifySuspend { shelfRepository.reorderBooks(ShelfId("shelf-1"), [BookId("b2"), BookId("b1"), BookId("b3")]) }
             }
         }
 
@@ -221,7 +221,7 @@ class ShelfUseCasesTest :
                 val shelfRepository: ShelfRepository = mock()
                 val useCase = ReorderShelfBooksUseCase(shelfRepository)
 
-                val result = useCase(shelfId = ShelfId("shelf-1"), orderedBookIds = emptyList())
+                val result = useCase(shelfId = ShelfId("shelf-1"), orderedBookIds = [])
 
                 val failure = result.shouldBeInstanceOf<AppResult.Failure>()
                 failure.error.shouldBeInstanceOf<ValidationError>()
@@ -235,7 +235,7 @@ class ShelfUseCasesTest :
                 val shelfRepository: ShelfRepository = mock()
                 val useCase = AddBooksToShelfUseCase(shelfRepository)
 
-                val result = useCase(shelfId = ShelfId("shelf-1"), bookIds = emptyList())
+                val result = useCase(shelfId = ShelfId("shelf-1"), bookIds = [])
 
                 val failure = result.shouldBeInstanceOf<AppResult.Failure>()
                 failure.error.shouldBeInstanceOf<ValidationError>()
@@ -248,10 +248,10 @@ class ShelfUseCasesTest :
                 everySuspend { shelfRepository.addBooksToShelf(any(), any()) } returns AppResult.Success(1)
                 val useCase = AddBooksToShelfUseCase(shelfRepository)
 
-                val result = useCase(shelfId = ShelfId("shelf-1"), bookIds = listOf(BookId("b1"), BookId("b2")))
+                val result = useCase(shelfId = ShelfId("shelf-1"), bookIds = [BookId("b1"), BookId("b2")])
 
                 result shouldBe AppResult.Success(1)
-                verifySuspend { shelfRepository.addBooksToShelf(ShelfId("shelf-1"), listOf(BookId("b1"), BookId("b2"))) }
+                verifySuspend { shelfRepository.addBooksToShelf(ShelfId("shelf-1"), [BookId("b1"), BookId("b2")]) }
             }
         }
     })

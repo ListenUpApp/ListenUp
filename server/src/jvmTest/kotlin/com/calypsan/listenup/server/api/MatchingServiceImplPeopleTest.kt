@@ -46,12 +46,12 @@ private class PeopleServiceRig(
     private val loader = PeopleSubjectLoader(db.sql, contributors, BookAccessPolicy(db.sql, db.driver))
     val service =
         MatchingServiceImpl(
-            finder = BookFinder(MetadataProviderRegistry(emptyList()), EnrichmentRoutes.DEFAULT),
+            finder = BookFinder(MetadataProviderRegistry([]), EnrichmentRoutes.DEFAULT),
             loadBook = { null },
             libraryRegion = { null },
             permissionPolicy = PermissionPolicy(db.sql),
             bookAccessPolicy = BookAccessPolicy(db.sql, db.driver),
-            peopleFinder = PeopleFinder(MetadataProviderRegistry(listOf(hardcover)), EnrichmentRoutes.DEFAULT),
+            peopleFinder = PeopleFinder(MetadataProviderRegistry([hardcover]), EnrichmentRoutes.DEFAULT),
             loadPeople = loader::load,
             peopleRegion = loader::region,
             details =
@@ -72,7 +72,7 @@ private suspend fun SqlTestDatabases.seedPorter(rig: PeopleServiceRig): Contribu
         val _ = sql.bookContributorsQueries.insert("phm", porter.value, "narrator", null, 0)
         val _ = sql.bookContributorsQueries.insert("hr", porter.value, "narrator", null, 0)
         val _ = sql.bookContributorsQueries.insert("memoir", porter.value, "author", null, 0)
-        sql.replaceExternalRefs(ExternalRefKind.BOOK, "hr", listOf(ExternalRef("hardcover", "428002")))
+        sql.replaceExternalRefs(ExternalRefKind.BOOK, "hr", [ExternalRef("hardcover", "428002")])
     }
     return porter
 }
@@ -95,7 +95,7 @@ class MatchingServiceImplPeopleTest :
                 runTest {
                     val porter = seedPorter(rig)
                     rig.hardcover.answers(
-                        listOf(person("250716", credited = setOf("phm", "hr"))),
+                        [person("250716", credited = setOf("phm", "hr"))],
                         setOf(PersonStep.NAME, PersonStep.VIA_BOOKS),
                     )
 
@@ -115,7 +115,7 @@ class MatchingServiceImplPeopleTest :
                     result.role shouldBe null
                     val porterFound = result.candidates.single()
                     porterFound.tier shouldBe MatchTier.STRONG
-                    porterFound.libraryCredits shouldBe listOf(LibraryCredit(ContributorRole.NARRATOR, 2))
+                    porterFound.libraryCredits shouldBe [LibraryCredit(ContributorRole.NARRATOR, 2)]
                 }
             }
         }
@@ -126,7 +126,7 @@ class MatchingServiceImplPeopleTest :
                 runTest {
                     val liu = seedTranslator(rig)
                     rig.hardcover.answers(
-                        listOf(person("301002", "Ken Liu", setOf(ContributorRole.TRANSLATOR), setOf("3bp"))),
+                        [person("301002", "Ken Liu", setOf(ContributorRole.TRANSLATOR), setOf("3bp"))],
                     )
 
                     val result =
@@ -143,7 +143,7 @@ class MatchingServiceImplPeopleTest :
                         .roles shouldBe setOf(ContributorRole.TRANSLATOR)
                     val found = result.candidates.single()
                     found.tier shouldBe MatchTier.STRONG
-                    found.libraryCredits shouldBe listOf(LibraryCredit(ContributorRole.TRANSLATOR, 1))
+                    found.libraryCredits shouldBe [LibraryCredit(ContributorRole.TRANSLATOR, 1)]
                 }
             }
         }
@@ -184,7 +184,7 @@ class MatchingServiceImplPeopleTest :
                     result.inLibrary.bookCount shouldBe 0
                     rig.hardcover.asked
                         .single()
-                        .books shouldBe emptyList()
+                        .books shouldBe []
                 }
             }
         }
@@ -201,7 +201,7 @@ class MatchingServiceImplPeopleTest :
                         .shouldBeInstanceOf<AppResult.Failure>()
                         .error
                         .shouldBeInstanceOf<AuthError.PermissionDenied>()
-                    rig.hardcover.asked shouldBe emptyList()
+                    rig.hardcover.asked shouldBe []
                 }
             }
         }

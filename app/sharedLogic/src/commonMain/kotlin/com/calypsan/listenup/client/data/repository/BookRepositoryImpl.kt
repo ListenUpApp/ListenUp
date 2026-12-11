@@ -249,7 +249,7 @@ internal class BookRepositoryImpl(
         bookDao.getByIdWithContributors(BookId(id))?.toListItem(imageStorage)
 
     override suspend fun getBookListItems(ids: List<String>): List<BookListItem> {
-        if (ids.isEmpty()) return emptyList()
+        if (ids.isEmpty()) return []
         return bookDao
             .getByIdsWithContributors(ids.map { BookId(it) })
             .map { it.toListItem(imageStorage) }
@@ -265,7 +265,7 @@ internal class BookRepositoryImpl(
      * held books through that query.
      */
     override fun observeBookListItems(ids: List<String>): Flow<List<BookListItem>> {
-        if (ids.isEmpty()) return kotlinx.coroutines.flow.flowOf(emptyList())
+        if (ids.isEmpty()) return kotlinx.coroutines.flow.flowOf([])
         return combine(
             bookDao.observeByIdsWithContributors(ids.map { BookId(it) }),
             collectionBookDao.observeHeldBookIds(),
@@ -304,7 +304,7 @@ internal class BookRepositoryImpl(
             flow3 = joinSources.tagRepository.observeTagsForBook(id),
             flow4 = joinSources.moodRepository.observeMoodsForBook(id),
         ) { row, genres, tags, moods ->
-            val audioFiles = if (row != null) audioFileDao.getForBook(id).map { it.toAudioFile() } else emptyList()
+            val audioFiles = if (row != null) audioFileDao.getForBook(id).map { it.toAudioFile() } else []
             row?.toDetail(
                 imageStorage = imageStorage,
                 genres = genres,
@@ -385,7 +385,7 @@ internal class BookRepositoryImpl(
     override fun search(query: String): Flow<List<BookListItem>> =
         flow {
             if (query.isBlank()) {
-                emit(emptyList())
+                emit([])
                 return@flow
             }
             val ids =
@@ -393,7 +393,7 @@ internal class BookRepositoryImpl(
                     .searchUnheldBooks(QueryUtils.toFtsQuery(query), limit = SEARCH_LIMIT)
                     .map { it.book.id }
             if (ids.isEmpty()) {
-                emit(emptyList())
+                emit([])
                 return@flow
             }
             val byId = bookDao.getByIdsWithContributors(ids).associateBy { it.book.id }

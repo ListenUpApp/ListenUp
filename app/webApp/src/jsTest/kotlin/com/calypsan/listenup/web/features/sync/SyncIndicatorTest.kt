@@ -52,7 +52,7 @@ class SyncIndicatorTest :
             val frame =
                 frames.mount(width = 1440) {
                     Shell(
-                        sections = listOf(NavSection(listOf(NavEntry("home", "Home", WebIcon.Home, href = "/")))),
+                        sections = [NavSection([NavEntry("home", "Home", WebIcon.Home, href = "/")])],
                         active = "home",
                         sidebarStatus = {
                             SyncStatusLine(

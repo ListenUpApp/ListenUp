@@ -88,7 +88,7 @@ private fun List<ActivityUiModel>.withFinishesAboveTheirSittings(
                 row.id to finish
             }.toMap()
     if (finishAbove.isEmpty()) return this
-    return flatMap { row -> if (row.id in moved) emptyList() else listOfNotNull(finishAbove[row.id], row) }
+    return flatMap { row -> if (row.id in moved) [] else listOfNotNull(finishAbove[row.id], row) }
 }
 
 /** A listening row with no book has nothing to join, so it is judged alone: under a real listen, it is not news. */

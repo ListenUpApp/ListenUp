@@ -32,7 +32,7 @@ class PlayerProbeCostTest :
                     runCurrent()
                     rig.network.onlineFlow.value shouldBe true
                     rig.books.removeBookDetail("b1")
-                    rig.books.setBooks(emptyList())
+                    rig.books.setBooks([])
                     runCurrent()
                     rig.books.observeBookDetailCalls shouldBe 0
                 } finally {

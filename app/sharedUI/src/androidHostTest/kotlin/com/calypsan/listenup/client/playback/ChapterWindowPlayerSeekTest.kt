@@ -46,15 +46,15 @@ class ChapterWindowPlayerSeekTest {
     private val timeline =
         PlaybackTimeline.build(
             bookId = BookId("zen-mind"),
-            files = listOf(TimelineFileInput("af-1", "book.m4b", "m4b", 5_000_000L, 1L, null, "https://s/1")),
+            files = [TimelineFileInput("af-1", "book.m4b", "m4b", 5_000_000L, 1L, null, "https://s/1")],
         )
 
     private val chapters =
-        listOf(
+        [
             Chapter(id = "ch-8", title = "Bowing", duration = 488_000L, startTime = 2_294_000L),
             Chapter(id = "ch-9", title = "Nothing Special", duration = 373_000L, startTime = chapterStartMs),
             Chapter(id = "ch-10", title = "Part 2: Right Attitude", duration = 156_000L, startTime = nextChapterStartMs),
-        )
+        ]
 
     private fun wrapperOver(
         fake: FakeExoPlayer,
@@ -91,7 +91,7 @@ class ChapterWindowPlayerSeekTest {
         // chapter's 373 s length, and turned a 5-second step back into a jump to the next chapter.
         assertEquals(
             "book-coordinate seek through the chapter wrapper must be shown clamping to the window end",
-            listOf(0 to nextChapterStartMs),
+            [0 to nextChapterStartMs],
             fake.seekCalls,
         )
     }
@@ -103,7 +103,7 @@ class ChapterWindowPlayerSeekTest {
 
         val _ = AutoRewindSeeker(transport) { timeline }.seekBack(5_000L)
 
-        assertEquals(listOf(0 to bookPositionMs - 5_000L), fake.seekCalls)
+        assertEquals([0 to bookPositionMs - 5_000L], fake.seekCalls)
     }
 
     @Test
@@ -114,7 +114,7 @@ class ChapterWindowPlayerSeekTest {
         // 60 s into the current chapter — the coordinate space a system surface's seek bar speaks.
         wrapper.seekTo(0, 60_000L)
 
-        assertEquals(listOf(0 to chapterStartMs + 60_000L), fake.seekCalls)
+        assertEquals([0 to chapterStartMs + 60_000L], fake.seekCalls)
     }
 
     @Test
@@ -133,17 +133,17 @@ class ChapterWindowPlayerSeekTest {
     fun `previous within 3 s of a chapter's start goes to the chapter before, past 3 s restarts`() {
         val early = seekableFakeAt(chapterStartMs + 2_000L)
         wrapperOver(early).seekToPrevious()
-        assertEquals(listOf(0 to 2_294_000L), early.seekCalls)
+        assertEquals([0 to 2_294_000L], early.seekCalls)
 
         val late = seekableFakeAt(chapterStartMs + 5_000L)
         wrapperOver(late).seekToPrevious()
-        assertEquals(listOf(0 to chapterStartMs), late.seekCalls)
+        assertEquals([0 to chapterStartMs], late.seekCalls)
     }
 
     @Test
     fun `a chapterless book offers no previous, and a previous that arrives anyway moves nothing`() {
         val fake = seekableFakeAt(bookPositionMs)
-        val wrapper = wrapperOver(fake, bookChapters = emptyList())
+        val wrapper = wrapperOver(fake, bookChapters = [])
 
         assertEquals(false, wrapper.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS))
         assertEquals(false, wrapper.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM))

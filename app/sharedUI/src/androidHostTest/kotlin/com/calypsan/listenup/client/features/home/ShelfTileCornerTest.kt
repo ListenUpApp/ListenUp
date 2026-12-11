@@ -44,7 +44,7 @@ class ShelfTileCornerTest {
         composeRule.setContent {
             MaterialTheme {
                 Column(Modifier.background(Color.White)) {
-                    MyShelvesSection(listOf(shelf()), HomeWidth.Compact, onOpenShelf = {}, onCreateShelf = {})
+                    MyShelvesSection([shelf()], HomeWidth.Compact, onOpenShelf = {}, onCreateShelf = {})
                     Text(
                         text = META,
                         style = MaterialTheme.typography.bodySmall,
@@ -91,7 +91,7 @@ class ShelfTileCornerTest {
             totalDurationSeconds = 266_400L,
             createdAtMs = 0,
             updatedAtMs = 0,
-            covers = listOf(ShelfCover("b1", coverPath = "/tmp/cover-b1.webp", coverHash = "h1")),
+            covers = [ShelfCover("b1", coverPath = "/tmp/cover-b1.webp", coverHash = "h1")],
         )
 
     private companion object {

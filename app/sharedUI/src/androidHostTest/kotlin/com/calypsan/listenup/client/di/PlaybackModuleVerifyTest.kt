@@ -40,7 +40,7 @@ class PlaybackModuleVerifyTest :
         test("playbackModule resolves every binding's dependencies") {
             playbackModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         // Android + cross-module externals provided by androidModule /
                         // sharedModules at runtime, not by playbackModule itself.
                         Context::class,
@@ -66,7 +66,7 @@ class PlaybackModuleVerifyTest :
                         // flows are mapped from the session at the binding, not bound on their own.
                         com.calypsan.listenup.client.playback.PlayerSession::class,
                         kotlinx.coroutines.flow.Flow::class,
-                    ),
+                    ],
             )
         }
     })

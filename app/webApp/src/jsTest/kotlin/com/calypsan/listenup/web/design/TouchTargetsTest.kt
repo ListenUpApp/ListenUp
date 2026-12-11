@@ -100,7 +100,7 @@ class TouchTargetsTest :
 
 /** The undersized controls the audit listed, from 20px (`.rel-x`) to 36px. */
 private val SMALL_CONTROLS =
-    listOf(
+    [
         "rel-x",
         "pill",
         "inbox-notice-x",
@@ -113,7 +113,7 @@ private val SMALL_CONTROLS =
         "chr-a",
         "bd-pick-x",
         "bke-clear",
-    )
+    ]
 
 /** The shared [Button]'s undersized drawings: a 30px icon, a 32px small button and a 40px one. */
-private val BUTTONS = listOf(".btn-icon.btn-sm", ".btn-secondary.btn-sm", ".btn-primary.btn-md")
+private val BUTTONS = [".btn-icon.btn-sm", ".btn-secondary.btn-sm", ".btn-primary.btn-md"]

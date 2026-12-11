@@ -20,31 +20,31 @@ class GrouperTest :
         test("groups files in a single book directory") {
             runTest {
                 val files =
-                    listOf(
+                    [
                         entry("Author/Title/01.mp3", FileType.AUDIO),
                         entry("Author/Title/02.mp3", FileType.AUDIO),
                         entry("Author/Title/cover.jpg", FileType.IMAGE),
-                    )
+                    ]
                 val books = grouper.group(files.asFlow()).toList()
                 books shouldContainExactly
-                    listOf(
+                    [
                         CandidateBook(
                             rootRelPath = "Author/Title",
                             isFile = false,
                             files = files,
-                            discFolders = emptyList(),
+                            discFolders = [],
                         ),
-                    )
+                    ]
             }
         }
 
         test("groups files in author/series/title layout") {
             runTest {
                 val files =
-                    listOf(
+                    [
                         entry("Sanderson/Stormlight/Way of Kings/01.mp3", FileType.AUDIO),
                         entry("Sanderson/Stormlight/Way of Kings/02.mp3", FileType.AUDIO),
-                    )
+                    ]
                 val book = grouper.group(files.asFlow()).toList().single()
                 book.rootRelPath shouldBe "Sanderson/Stormlight/Way of Kings"
                 book.files shouldContainExactly files
@@ -54,31 +54,31 @@ class GrouperTest :
         test("collapses multi-disc subdirectories into the parent book") {
             runTest {
                 val files =
-                    listOf(
+                    [
                         entry("Author/Title/CD1/01.mp3", FileType.AUDIO),
                         entry("Author/Title/CD1/02.mp3", FileType.AUDIO),
                         entry("Author/Title/CD2/01.mp3", FileType.AUDIO),
                         entry("Author/Title/cover.jpg", FileType.IMAGE),
-                    )
+                    ]
                 val book = grouper.group(files.asFlow()).toList().single()
                 book.rootRelPath shouldBe "Author/Title"
                 book.files shouldContainExactlyInAnyOrder files
-                book.discFolders shouldContainExactly listOf("CD1", "CD2")
+                book.discFolders shouldContainExactly ["CD1", "CD2"]
             }
         }
 
         test("recognises CD/Disc/Disk variants case-insensitively") {
             runTest {
                 val files =
-                    listOf(
+                    [
                         entry("Title/cd1/01.mp3", FileType.AUDIO),
                         entry("Title/Disc 2/01.mp3", FileType.AUDIO),
                         entry("Title/disk 3/01.mp3", FileType.AUDIO),
                         entry("Title/DISC 99/01.mp3", FileType.AUDIO),
-                    )
+                    ]
                 val book = grouper.group(files.asFlow()).toList().single()
                 book.rootRelPath shouldBe "Title"
-                book.discFolders shouldContainExactly listOf("DISC 99", "Disc 2", "cd1", "disk 3")
+                book.discFolders shouldContainExactly ["DISC 99", "Disc 2", "cd1", "disk 3"]
             }
         }
 
@@ -86,16 +86,16 @@ class GrouperTest :
             runTest {
                 // 4-digit numeric — outside ABS's 1-3 digit window. Treat as a
                 // regular folder (book root = the "CD1234" folder itself).
-                val files = listOf(entry("Author/CD1234/01.mp3", FileType.AUDIO))
+                val files = [entry("Author/CD1234/01.mp3", FileType.AUDIO)]
                 val book = grouper.group(files.asFlow()).toList().single()
                 book.rootRelPath shouldBe "Author/CD1234"
-                book.discFolders shouldBe emptyList()
+                book.discFolders shouldBe []
             }
         }
 
         test("emits a single-file book when audio sits at the library root") {
             runTest {
-                val files = listOf(entry("standalone.m4b", FileType.AUDIO))
+                val files = [entry("standalone.m4b", FileType.AUDIO)]
                 val book = grouper.group(files.asFlow()).toList().single()
                 book.rootRelPath shouldBe "standalone.m4b"
                 book.isFile shouldBe true
@@ -106,14 +106,14 @@ class GrouperTest :
         test("emits multiple single-file books when several audio files sit at root") {
             runTest {
                 val files =
-                    listOf(
+                    [
                         entry("a.m4b", FileType.AUDIO),
                         entry("b.mp3", FileType.AUDIO),
-                    )
+                    ]
                 val books = grouper.group(files.asFlow()).toList()
                 books.size shouldBe 2
                 books.all { it.isFile } shouldBe true
-                books.map { it.rootRelPath } shouldContainExactlyInAnyOrder listOf("a.m4b", "b.mp3")
+                books.map { it.rootRelPath } shouldContainExactlyInAnyOrder ["a.m4b", "b.mp3"]
             }
         }
 
@@ -122,28 +122,28 @@ class GrouperTest :
                 // Author/Title/extras/ holds only a PDF — it is not a book. Its files must attach to
                 // the owning audio book instead of becoming an audio-less "book" (NoRecognizedAudio).
                 val files =
-                    listOf(
+                    [
                         entry("Author/Title/01.mp3", FileType.AUDIO),
                         entry("Author/Title/extras/notes.pdf", FileType.EBOOK),
-                    )
+                    ]
                 val books = grouper.group(files.asFlow()).toList()
-                books.map { it.rootRelPath } shouldContainExactly listOf("Author/Title")
+                books.map { it.rootRelPath } shouldContainExactly ["Author/Title"]
                 books.single().files.map { it.relPath } shouldContainExactlyInAnyOrder
-                    listOf("Author/Title/01.mp3", "Author/Title/extras/notes.pdf")
+                    ["Author/Title/01.mp3", "Author/Title/extras/notes.pdf"]
             }
         }
 
         test("audio-less rollup does not regress multi-disc collapse") {
             runTest {
                 val files =
-                    listOf(
+                    [
                         entry("Title/CD1/01.mp3", FileType.AUDIO),
                         entry("Title/CD2/01.mp3", FileType.AUDIO),
                         entry("Title/extras/booklet.pdf", FileType.EBOOK),
-                    )
+                    ]
                 val book = grouper.group(files.asFlow()).toList().single()
                 book.rootRelPath shouldBe "Title"
-                book.discFolders shouldContainExactly listOf("CD1", "CD2")
+                book.discFolders shouldContainExactly ["CD1", "CD2"]
                 book.files.map { it.relPath } shouldContain "Title/extras/booklet.pdf"
             }
         }
@@ -152,7 +152,7 @@ class GrouperTest :
             runTest {
                 // No audio anywhere → nothing to roll up into. Preserve the folder as a candidate
                 // (the Analyzer surfaces it) rather than silently dropping it.
-                val files = listOf(entry("Author/ArtOnly/scan.pdf", FileType.EBOOK))
+                val files = [entry("Author/ArtOnly/scan.pdf", FileType.EBOOK)]
                 val book = grouper.group(files.asFlow()).toList().single()
                 book.rootRelPath shouldBe "Author/ArtOnly"
             }
@@ -161,62 +161,62 @@ class GrouperTest :
         test("a root-level single-file book keeps a sibling cover image") {
             runTest {
                 val files =
-                    listOf(
+                    [
                         entry("MyBook.m4b", FileType.AUDIO),
                         entry("cover.jpg", FileType.IMAGE),
-                    )
+                    ]
                 val book = grouper.group(files.asFlow()).toList().single()
                 book.rootRelPath shouldBe "MyBook.m4b"
                 book.isFile shouldBe true
-                book.files.map { it.relPath } shouldContainExactlyInAnyOrder listOf("MyBook.m4b", "cover.jpg")
+                book.files.map { it.relPath } shouldContainExactlyInAnyOrder ["MyBook.m4b", "cover.jpg"]
             }
         }
 
         test("drops non-audio files at the library root (orphans)") {
             runTest {
                 val files =
-                    listOf(
+                    [
                         entry("orphan.jpg", FileType.IMAGE),
                         entry("orphan.json", FileType.METADATA),
-                    )
-                grouper.group(files.asFlow()).toList() shouldBe emptyList()
+                    ]
+                grouper.group(files.asFlow()).toList() shouldBe []
             }
         }
 
         test("emits two books for two adjacent title folders under one author") {
             runTest {
                 val files =
-                    listOf(
+                    [
                         entry("Author/Title-A/01.mp3", FileType.AUDIO),
                         entry("Author/Title-B/01.mp3", FileType.AUDIO),
-                    )
+                    ]
                 val books = grouper.group(files.asFlow()).toList()
-                books.map { it.rootRelPath } shouldContainExactly listOf("Author/Title-A", "Author/Title-B")
+                books.map { it.rootRelPath } shouldContainExactly ["Author/Title-A", "Author/Title-B"]
             }
         }
 
         test("preserves first-seen order of book roots") {
             runTest {
                 val files =
-                    listOf(
+                    [
                         entry("Z-author/01.mp3", FileType.AUDIO),
                         entry("A-author/01.mp3", FileType.AUDIO),
                         entry("M-author/01.mp3", FileType.AUDIO),
-                    )
+                    ]
                 val books = grouper.group(files.asFlow()).toList()
-                books.map { it.rootRelPath } shouldContainExactly listOf("Z-author", "A-author", "M-author")
+                books.map { it.rootRelPath } shouldContainExactly ["Z-author", "A-author", "M-author"]
             }
         }
 
         test("collects audio + image + metadata files into one book") {
             runTest {
                 val files =
-                    listOf(
+                    [
                         entry("Title/01.mp3", FileType.AUDIO),
                         entry("Title/cover.jpg", FileType.IMAGE),
                         entry("Title/metadata.json", FileType.METADATA),
                         entry("Title/desc.txt", FileType.TEXT),
-                    )
+                    ]
                 val book = grouper.group(files.asFlow()).toList().single()
                 book.files shouldContainExactly files
             }

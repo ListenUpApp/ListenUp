@@ -23,7 +23,7 @@ class AddBooksToCollectionUseCaseTest :
                 everySuspend { repo.addBook(any(), any()) } returns AppResult.Success(true)
                 val useCase = AddBooksToCollectionUseCase(repo)
 
-                val result = useCase("col-1", listOf("book1", "book2", "book3"))
+                val result = useCase("col-1", ["book1", "book2", "book3"])
 
                 result shouldBe AppResult.Success(3)
                 verifySuspend(mode = VerifyMode.exhaustiveOrder) {
@@ -42,7 +42,7 @@ class AddBooksToCollectionUseCaseTest :
                 everySuspend { repo.addBook("col-1", "book3") } returns AppResult.Success(true)
                 val useCase = AddBooksToCollectionUseCase(repo)
 
-                val result = useCase("col-1", listOf("book1", "book2", "book3"))
+                val result = useCase("col-1", ["book1", "book2", "book3"])
 
                 result shouldBe AppResult.Success(2)
             }
@@ -53,7 +53,7 @@ class AddBooksToCollectionUseCaseTest :
                 val repo: CollectionRepository = mock()
                 val useCase = AddBooksToCollectionUseCase(repo)
 
-                val result = useCase("col-1", emptyList())
+                val result = useCase("col-1", [])
 
                 val failure = result.shouldBeInstanceOf<AppResult.Failure>()
                 failure.error.shouldBeInstanceOf<ValidationError>()
@@ -70,7 +70,7 @@ class AddBooksToCollectionUseCaseTest :
                 everySuspend { repo.addBook("col-1", "book2") } returns bookTwoFailure
                 val useCase = AddBooksToCollectionUseCase(repo)
 
-                val result = useCase("col-1", listOf("book1", "book2", "book3"))
+                val result = useCase("col-1", ["book1", "book2", "book3"])
 
                 result shouldBe bookTwoFailure
                 verifySuspend { repo.addBook("col-1", "book1") }

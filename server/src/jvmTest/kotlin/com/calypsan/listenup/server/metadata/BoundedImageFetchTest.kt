@@ -112,8 +112,8 @@ class BoundedImageFetchTest :
                         status = HttpStatusCode.OK,
                         headers =
                             headersOf(
-                                HttpHeaders.ContentType to listOf(ContentType.Image.JPEG.toString()),
-                                HttpHeaders.ContentLength to listOf(DECLARED_OVER_CEILING),
+                                HttpHeaders.ContentType to [ContentType.Image.JPEG.toString()],
+                                HttpHeaders.ContentLength to [DECLARED_OVER_CEILING],
                             ),
                     )
                 }

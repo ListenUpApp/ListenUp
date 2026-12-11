@@ -58,7 +58,7 @@ private fun creditText(credit: LibraryCredit): String {
 internal fun creditsText(credits: List<LibraryCredit>): String? {
     if (credits.isEmpty()) return null
     val lead = "${creditText(credits.first())} of your books"
-    return (listOf(lead) + credits.drop(1).map(::creditText)).joinToString(" · ")
+    return ([lead] + credits.drop(1).map(::creditText)).joinToString(" · ")
 }
 
 /** The Your-library strip: "Narrated 5 of your books · Wrote 1: Project Hail Mary, The Martian, Artemis". */

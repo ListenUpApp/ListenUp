@@ -37,20 +37,20 @@ internal fun genre(
 internal fun node(
     genre: Genre,
     depth: Int = 0,
-    children: List<GenreTreeNode> = emptyList(),
+    children: List<GenreTreeNode> = [],
 ): GenreTreeNode = GenreTreeNode(genre = genre, children = children, depth = depth)
 
 internal fun readyCategories(
-    tree: List<GenreTreeNode> = listOf(node(genre())),
+    tree: List<GenreTreeNode> = [node(genre())],
     genres: List<Genre>? = null,
-    expandedIds: Set<String> = emptySet(),
+    expandedIds: Set<String> = [],
     totalBookCount: Int = 0,
     isSaving: Boolean = false,
     error: com.calypsan.listenup.api.error.AppError? = null,
     canEditMetadata: Boolean = true,
     canCurateLibrary: Boolean = true,
 ): AdminCategoriesUiState.Ready {
-    fun flatten(nodes: List<GenreTreeNode>): List<Genre> = nodes.flatMap { listOf(it.genre) + flatten(it.children) }
+    fun flatten(nodes: List<GenreTreeNode>): List<Genre> = nodes.flatMap { [it.genre] + flatten(it.children) }
     return AdminCategoriesUiState.Ready(
         isSaving = isSaving,
         genres = genres ?: flatten(tree),
@@ -156,10 +156,10 @@ private val fiction = genre(id = "g1", name = "Fiction", path = "/fiction", book
 private val nonFiction = genre(id = "g3", name = "Non-fiction", path = "/non-fiction")
 
 private fun twoLevelTree() =
-    listOf(
-        node(fiction, children = listOf(node(fantasy, depth = 1))),
+    [
+        node(fiction, children = [node(fantasy, depth = 1)]),
         node(nonFiction),
-    )
+    ]
 
 /**
  * The genre tree.
@@ -180,20 +180,20 @@ class CategoriesPageTest :
         test("a collapsed genre's children are not in the document at all") {
             val host = page(readyCategories(tree = twoLevelTree()))
 
-            names(host) shouldContainExactly listOf("Fiction", "Non-fiction")
+            names(host) shouldContainExactly ["Fiction", "Non-fiction"]
         }
 
         test("expanding shows the children") {
             val host = page(readyCategories(tree = twoLevelTree(), expandedIds = setOf("g1")))
 
-            names(host) shouldContainExactly listOf("Fiction", "Fantasy", "Non-fiction")
+            names(host) shouldContainExactly ["Fiction", "Fantasy", "Non-fiction"]
         }
 
         test("the tree says it is a tree, and says how deep each row sits") {
             val host = page(readyCategories(tree = twoLevelTree(), expandedIds = setOf("g1")))
 
             host.querySelector("[role=tree]").shouldNotBeNull()
-            rows(host).map { it.getAttribute("aria-level") } shouldContainExactly listOf("1", "2", "1")
+            rows(host).map { it.getAttribute("aria-level") } shouldContainExactly ["1", "2", "1"]
         }
 
         // ⛔ `aria-expanded` on a leaf tells a screen reader there is something to open. Only a
@@ -201,7 +201,7 @@ class CategoriesPageTest :
         test("only a genre with children claims to be expandable") {
             val host = page(readyCategories(tree = twoLevelTree(), expandedIds = setOf("g1")))
 
-            rows(host).map { it.getAttribute("aria-expanded") } shouldContainExactly listOf("true", null, null)
+            rows(host).map { it.getAttribute("aria-expanded") } shouldContainExactly ["true", null, null]
         }
 
         test("the twisty reports which genre was toggled") {
@@ -211,7 +211,7 @@ class CategoriesPageTest :
             action(host, "Expand Fiction").shouldNotBeNull().click()
             awaitFrame()
 
-            toggled shouldContainExactly listOf("g1")
+            toggled shouldContainExactly ["g1"]
         }
 
         test("Expand all and Collapse all each fire their own thing") {
@@ -263,7 +263,7 @@ class CategoriesPageTest :
             dialogButton(host, "Create").shouldNotBeNull().click()
             awaitFrame()
 
-            created shouldContainExactly listOf("Poetry" to null)
+            created shouldContainExactly ["Poetry" to null]
         }
 
         test("creating from a row reports that row as the parent") {
@@ -277,7 +277,7 @@ class CategoriesPageTest :
             dialogButton(host, "Create").shouldNotBeNull().click()
             awaitFrame()
 
-            created shouldContainExactly listOf("Sci-fi" to "g1")
+            created shouldContainExactly ["Sci-fi" to "g1"]
         }
 
         // A genre with no name is not a genre, and the server's refusal would arrive as a toast
@@ -312,7 +312,7 @@ class CategoriesPageTest :
             dialogButton(host, "Rename").shouldNotBeNull().click()
             awaitFrame()
 
-            renamed shouldContainExactly listOf("g1" to "Stories")
+            renamed shouldContainExactly ["g1" to "Stories"]
         }
 
         // The count is the whole decision: deleting an empty genre is housekeeping, deleting one
@@ -345,14 +345,14 @@ class CategoriesPageTest :
             awaitFrame()
             dialogButton(host, "Cancel").shouldNotBeNull().click()
             awaitFrame()
-            deleted shouldContainExactly emptyList()
+            deleted shouldContainExactly []
 
             action(host, "Delete Fiction").shouldNotBeNull().click()
             awaitFrame()
             dialogButton(host, "Delete").shouldNotBeNull().click()
             awaitFrame()
 
-            deleted shouldContainExactly listOf("g1")
+            deleted shouldContainExactly ["g1"]
         }
 
         // ⛔ Moving a genre under its own descendant makes a cycle. The rule lives in commonMain
@@ -370,7 +370,7 @@ class CategoriesPageTest :
                     .asList()
                     .mapNotNull { (it as HTMLElement).textContent }
             // Top level and Non-fiction are legal; Fiction itself and its child Fantasy are not.
-            options shouldContainExactly listOf("Top level", "Non-fiction")
+            options shouldContainExactly ["Top level", "Non-fiction"]
         }
 
         test("moving to the top level reports no parent") {
@@ -382,7 +382,7 @@ class CategoriesPageTest :
             dialogButton(host, "Move").shouldNotBeNull().click()
             awaitFrame()
 
-            moved shouldContainExactly listOf("g2" to null)
+            moved shouldContainExactly ["g2" to null]
         }
 
         test("moving under a genre reports that genre") {
@@ -396,7 +396,7 @@ class CategoriesPageTest :
             dialogButton(host, "Move").shouldNotBeNull().click()
             awaitFrame()
 
-            moved shouldContainExactly listOf("g2" to "g3")
+            moved shouldContainExactly ["g2" to "g3"]
         }
 
         test("a genre cannot be merged into itself") {
@@ -410,7 +410,7 @@ class CategoriesPageTest :
                     .querySelectorAll("#cat-merge-target option")
                     .asList()
                     .mapNotNull { (it as HTMLElement).textContent }
-            options shouldContainExactly listOf("Fiction > Fantasy", "Non-fiction")
+            options shouldContainExactly ["Fiction > Fantasy", "Non-fiction"]
         }
 
         test("merging reports the source and the target, in that order") {
@@ -424,7 +424,7 @@ class CategoriesPageTest :
             dialogButton(host, "Merge").shouldNotBeNull().click()
             awaitFrame()
 
-            merged shouldContainExactly listOf("g2" to "g3")
+            merged shouldContainExactly ["g2" to "g3"]
         }
 
         test("merging says the source stops existing") {
@@ -469,7 +469,7 @@ class CategoriesPageTest :
         }
 
         test("an empty tree says so rather than showing nothing") {
-            val host = page(readyCategories(tree = emptyList(), genres = emptyList()))
+            val host = page(readyCategories(tree = [], genres = []))
 
             host.querySelector(".empty")?.textContent.orEmpty() shouldContain "No genres yet"
         }
@@ -506,7 +506,7 @@ class CategoriesPageTest :
             action(host, "Merge history of Fantasy").shouldNotBeNull().click()
             awaitFrame()
 
-            opened shouldBe listOf("g1")
+            opened shouldBe ["g1"]
         }
 
         test("the open history names its genre, and an undo is confirmed before it is sent") {
@@ -515,7 +515,7 @@ class CategoriesPageTest :
             val host =
                 page(
                     readyCategories(),
-                    mergeHistory = GenreMergeHistory("g1", "Fantasy", MergeHistoryState.Ready(listOf(receipt))),
+                    mergeHistory = GenreMergeHistory("g1", "Fantasy", MergeHistoryState.Ready([receipt])),
                     mergeHistoryActions = MergeHistoryActions(open = {}, close = {}, undo = { undone += it }, retry = {}),
                 )
 
@@ -523,12 +523,12 @@ class CategoriesPageTest :
             host.querySelector(".mh-name")?.textContent shouldBe "Fantasie"
             (host.querySelector(".mh-undo") as HTMLElement).click()
             awaitFrame()
-            undone shouldBe emptyList()
+            undone shouldBe []
 
             dialogButton(host, "Undo merge").shouldNotBeNull().click()
             awaitFrame()
 
-            undone shouldBe listOf(MergeReceiptId("r1"))
+            undone shouldBe [MergeReceiptId("r1")]
         }
 
         test("Done closes the history") {
@@ -536,7 +536,7 @@ class CategoriesPageTest :
             val host =
                 page(
                     readyCategories(),
-                    mergeHistory = GenreMergeHistory("g1", "Fantasy", MergeHistoryState.Ready(emptyList())),
+                    mergeHistory = GenreMergeHistory("g1", "Fantasy", MergeHistoryState.Ready([])),
                     mergeHistoryActions = MergeHistoryActions(open = {}, close = { closed++ }, undo = {}, retry = {}),
                 )
 

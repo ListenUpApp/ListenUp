@@ -66,7 +66,7 @@ private fun ready(
     mine: ListenerRating? = null,
     listeners: ListenerAverage? = null,
     external: CombinedScore? = null,
-    breakdown: List<ExternalRating> = emptyList(),
+    breakdown: List<ExternalRating> = [],
     canRefresh: Boolean = false,
     isRefreshingExternal: Boolean = false,
     isCheckingExternal: Boolean = false,
@@ -152,7 +152,7 @@ class BookRatingSectionTest {
 
         composeRule.onNodeWithTag("yourRatingStars").performTouchInput { click(Offset(width * 0.75f, height / 2f)) }
 
-        saved shouldBe listOf(8)
+        saved shouldBe [8]
     }
 
     @Test
@@ -195,7 +195,7 @@ class BookRatingSectionTest {
     fun `the ListenUp score is labelled, names its sources, and opens them`() {
         var opened = 0
         show(
-            ready(listeners = LISTENERS, external = SCORE, breakdown = listOf(AUDIBLE, HARDCOVER)),
+            ready(listeners = LISTENERS, external = SCORE, breakdown = [AUDIBLE, HARDCOVER]),
             onOpenSources = { opened++ },
         )
 
@@ -214,7 +214,7 @@ class BookRatingSectionTest {
     fun `screen readers can activate the ListenUp score, and its target is at least 48 dp`() {
         var opened = 0
         show(
-            ready(listeners = LISTENERS, external = SCORE, breakdown = listOf(AUDIBLE, HARDCOVER)),
+            ready(listeners = LISTENERS, external = SCORE, breakdown = [AUDIBLE, HARDCOVER]),
             onOpenSources = { opened++ },
         )
 
@@ -234,7 +234,7 @@ class BookRatingSectionTest {
 
     @Test
     fun `your listeners read to one decimal, with how many rated`() {
-        show(ready(listeners = LISTENERS, external = SCORE, breakdown = listOf(AUDIBLE)))
+        show(ready(listeners = LISTENERS, external = SCORE, breakdown = [AUDIBLE]))
 
         composeRule
             .onNodeWithContentDescription("Your listeners: 4.0 out of 5 stars, from 3 ratings")
@@ -286,14 +286,14 @@ class BookRatingSectionTest {
 
     @Test
     fun `once a score exists, refresh lives in the sources view, not the section`() {
-        show(ready(external = SCORE, breakdown = listOf(AUDIBLE), canRefresh = true))
+        show(ready(external = SCORE, breakdown = [AUDIBLE], canRefresh = true))
 
         composeRule.onNodeWithTag("refreshRatingsInlineButton").assertDoesNotExist()
     }
 
     @Test
     fun `a narrow block stacks everyone under you`() {
-        show(ready(mine = mine(), listeners = LISTENERS, external = SCORE, breakdown = listOf(AUDIBLE)), width = 360)
+        show(ready(mine = mine(), listeners = LISTENERS, external = SCORE, breakdown = [AUDIBLE]), width = 360)
 
         val you = composeRule.onNodeWithTag("yourRatingStars").getBoundsInRoot()
         val score = composeRule.onNodeWithTag("listenUpScoreRow").getBoundsInRoot()
@@ -304,7 +304,7 @@ class BookRatingSectionTest {
     @Test
     @Config(qualifiers = Windows.TABLET)
     fun `a wide block splits into you and everyone, side by side`() {
-        show(ready(mine = mine(), listeners = LISTENERS, external = SCORE, breakdown = listOf(AUDIBLE)), width = 800)
+        show(ready(mine = mine(), listeners = LISTENERS, external = SCORE, breakdown = [AUDIBLE]), width = 800)
 
         val you = composeRule.onNodeWithTag("yourRatingStars").getBoundsInRoot()
         val score = composeRule.onNodeWithTag("listenUpScoreRow").getBoundsInRoot()
@@ -322,7 +322,7 @@ class BookRatingSectionTest {
     @Test
     @Config(qualifiers = Windows.TABLET)
     fun `inside the wide layout's card, your half is not a second card`() {
-        show(ready(mine = mine(), external = SCORE, breakdown = listOf(AUDIBLE)), width = 800, isCard = true)
+        show(ready(mine = mine(), external = SCORE, breakdown = [AUDIBLE]), width = 800, isCard = true)
 
         composeRule.onNodeWithTag("yourRatingStars").assertIsDisplayed()
         composeRule.onNodeWithTag("yourRatingCard").assertDoesNotExist()

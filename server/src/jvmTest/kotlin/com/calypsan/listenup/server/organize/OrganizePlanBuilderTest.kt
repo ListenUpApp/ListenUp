@@ -53,9 +53,9 @@ class OrganizePlanBuilderTest :
                             id = "b1",
                             title = "The Way of Kings",
                             rootRelPath = "messy-folder",
-                            contributors = listOf(author("c1", "Brandon Sanderson")),
-                            series = listOf(seriesMembership("s1", "Stormlight Archive", 1.0)),
-                            audioFiles = listOf(audioFile("af1", "01.m4b")),
+                            contributors = [author("c1", "Brandon Sanderson")],
+                            series = [seriesMembership("s1", "Stormlight Archive", 1.0)],
+                            audioFiles = [audioFile("af1", "01.m4b")],
                         ),
                     )
 
@@ -112,9 +112,9 @@ class OrganizePlanBuilderTest :
                             id = "b1",
                             title = "The Way of Kings",
                             rootRelPath = canonical,
-                            contributors = listOf(author("c1", "Brandon Sanderson")),
-                            series = listOf(seriesMembership("s1", "Stormlight Archive", 1.0)),
-                            audioFiles = listOf(audioFile("af1", "Book 1 - The Way of Kings.m4b")),
+                            contributors = [author("c1", "Brandon Sanderson")],
+                            series = [seriesMembership("s1", "Stormlight Archive", 1.0)],
+                            audioFiles = [audioFile("af1", "Book 1 - The Way of Kings.m4b")],
                         ),
                     )
                     repo.upsert(
@@ -122,18 +122,18 @@ class OrganizePlanBuilderTest :
                             id = "b2",
                             title = "Warbreaker",
                             rootRelPath = multiCanonical,
-                            contributors = listOf(author("c1", "Brandon Sanderson")),
+                            contributors = [author("c1", "Brandon Sanderson")],
                             audioFiles =
-                                listOf(
+                                [
                                     audioFile("af1", "Part 01.mp3"),
                                     audioFile("af2", "Part 02.mp3", index = 1),
-                                ),
+                                ],
                         ),
                     )
 
                     val plan = OrganizePlanBuilder(sql).build(LibraryId("test-library"), settings)
 
-                    plan.entries shouldBe emptyList()
+                    plan.entries shouldBe []
                     plan.bookCount shouldBe 0
                     plan.renamedInPlaceCount shouldBe 0
                 }
@@ -154,9 +154,9 @@ class OrganizePlanBuilderTest :
                             id = "b1",
                             title = "The Way of Kings",
                             rootRelPath = "old-1",
-                            contributors = listOf(author("c1", "Brandon Sanderson")),
-                            series = listOf(seriesMembership("s1", "Stormlight Archive", 1.0)),
-                            audioFiles = listOf(audioFile("af1", "01.m4b")),
+                            contributors = [author("c1", "Brandon Sanderson")],
+                            series = [seriesMembership("s1", "Stormlight Archive", 1.0)],
+                            audioFiles = [audioFile("af1", "01.m4b")],
                         ),
                     )
                     repo.upsert(
@@ -164,9 +164,9 @@ class OrganizePlanBuilderTest :
                             id = "b2",
                             title = "The Way of Kings",
                             rootRelPath = "old-2",
-                            contributors = listOf(author("c1", "Brandon Sanderson")),
-                            series = listOf(seriesMembership("s1", "Stormlight Archive", 1.0)),
-                            audioFiles = listOf(audioFile("af1", "01.m4b")),
+                            contributors = [author("c1", "Brandon Sanderson")],
+                            series = [seriesMembership("s1", "Stormlight Archive", 1.0)],
+                            audioFiles = [audioFile("af1", "01.m4b")],
                         ),
                     )
 
@@ -206,9 +206,9 @@ class OrganizePlanBuilderTest :
                             id = "b1",
                             title = "The Way of Kings",
                             rootRelPath = canonical,
-                            contributors = listOf(author("c1", "Brandon Sanderson")),
-                            series = listOf(seriesMembership("s1", "Stormlight Archive", 1.0)),
-                            audioFiles = listOf(audioFile("af1", "The Way - Kings.m4b")),
+                            contributors = [author("c1", "Brandon Sanderson")],
+                            series = [seriesMembership("s1", "Stormlight Archive", 1.0)],
+                            audioFiles = [audioFile("af1", "The Way - Kings.m4b")],
                         ),
                     )
 
@@ -265,8 +265,8 @@ class OrganizePlanBuilderTest :
                             id = "b1",
                             title = "Elantris",
                             rootRelPath = "solo",
-                            contributors = listOf(author("c1", "Brandon Sanderson")),
-                            audioFiles = listOf(audioFile("af1", "ripped-2019.mp3")),
+                            contributors = [author("c1", "Brandon Sanderson")],
+                            audioFiles = [audioFile("af1", "ripped-2019.mp3")],
                         ),
                     )
                     repo.upsert(
@@ -274,13 +274,13 @@ class OrganizePlanBuilderTest :
                             id = "b2",
                             title = "Warbreaker",
                             rootRelPath = "multi",
-                            contributors = listOf(author("c1", "Brandon Sanderson")),
+                            contributors = [author("c1", "Brandon Sanderson")],
                             audioFiles =
-                                listOf(
+                                [
                                     audioFile("af1", "Part 01.mp3"),
                                     audioFile("af2", "Part 02.mp3", index = 1),
                                     audioFile("af3", "Part 03.mp3", index = 2),
-                                ),
+                                ],
                         ),
                     )
 
@@ -324,8 +324,8 @@ class OrganizePlanBuilderTest :
                             id = "b1",
                             title = "First Book",
                             rootRelPath = "m1",
-                            contributors = listOf(author("c1", "Brandon Sanderson")),
-                            audioFiles = listOf(audioFile("af1", "01.m4b"), audioFile("af2", "02.m4b", index = 1)),
+                            contributors = [author("c1", "Brandon Sanderson")],
+                            audioFiles = [audioFile("af1", "01.m4b"), audioFile("af2", "02.m4b", index = 1)],
                         ),
                     )
                     repo.upsert(
@@ -333,8 +333,8 @@ class OrganizePlanBuilderTest :
                             id = "b2",
                             title = "Second Book",
                             rootRelPath = "m2",
-                            contributors = listOf(author("c1", "Brandon Sanderson")),
-                            audioFiles = listOf(audioFile("af1", "01.m4b")),
+                            contributors = [author("c1", "Brandon Sanderson")],
+                            audioFiles = [audioFile("af1", "01.m4b")],
                         ),
                     )
 

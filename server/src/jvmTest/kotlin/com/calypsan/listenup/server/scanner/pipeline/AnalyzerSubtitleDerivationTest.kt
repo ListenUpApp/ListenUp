@@ -33,7 +33,7 @@ class AnalyzerSubtitleDerivationTest :
         val embeddedParser =
             EmbeddedMetadataParser(
                 detector = AudioFormatDetector(),
-                parsers = listOf(Mp3Parser()),
+                parsers = [Mp3Parser()],
             )
 
         test("derives subtitle from an embedded colon title when no explicit subtitle") {
@@ -125,7 +125,7 @@ private fun candidateAt(
         rootRelPath = rel,
         isFile = false,
         files =
-            listOf(
+            [
                 FileEntry(
                     relPath = "$rel/${audioPath.fileName}",
                     name = audioPath.fileName.toString(),
@@ -139,7 +139,7 @@ private fun candidateAt(
                     inode = null,
                     fileType = FileType.AUDIO,
                 ),
-            ),
+            ],
     )
 
 private fun NioPath.writeAudio(

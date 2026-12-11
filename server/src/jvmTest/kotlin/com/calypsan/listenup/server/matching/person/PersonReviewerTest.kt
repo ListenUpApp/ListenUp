@@ -40,7 +40,7 @@ private class Rig {
     val reviewer =
         PersonReviewer(
             coordinator =
-                EnrichmentCoordinator(MetadataProviderRegistry(listOf(audnexus, hardcover)), EnrichmentRoutes.DEFAULT),
+                EnrichmentCoordinator(MetadataProviderRegistry([audnexus, hardcover]), EnrichmentRoutes.DEFAULT),
             displayName = { if (it == "u1") "Sam" else null },
         )
 
@@ -62,8 +62,8 @@ class PersonReviewerTest :
                 val rig = Rig()
                 rig.audnexus.profiles = mapOf("B0RAY" to ray("B0RAY", bio = "A bio."))
                 rig.review().shouldSucceed()
-                rig.audnexus.asked shouldContainExactly listOf("B0RAY")
-                rig.hardcover.asked shouldContainExactly listOf("250716")
+                rig.audnexus.asked shouldContainExactly ["B0RAY"]
+                rig.hardcover.asked shouldContainExactly ["250716"]
             }
         }
 
@@ -71,8 +71,8 @@ class PersonReviewerTest :
             runTest {
                 val rig = Rig()
                 rig.hardcover.profiles = mapOf("250716" to ray("250716", photo = HARDCOVER_PHOTO))
-                rig.review(key = PersonCandidateKey(listOf(ExternalRef("hardcover", "250716")))).shouldSucceed()
-                rig.audnexus.asked shouldBe emptyList()
+                rig.review(key = PersonCandidateKey([ExternalRef("hardcover", "250716")])).shouldSucceed()
+                rig.audnexus.asked shouldBe []
             }
         }
 
@@ -88,8 +88,8 @@ class PersonReviewerTest :
                         .review.biography
                         .shouldNotBeNull()
                 bio.state shouldBe FieldState.FILLS_GAP
-                bio.options.map { (it.value as FieldValue.Text).text } shouldBe listOf("Audible bio.", "Hardcover bio.")
-                bio.options.map { o -> o.sources.map { it.id } } shouldBe listOf(listOf("audible"), listOf("hardcover"))
+                bio.options.map { (it.value as FieldValue.Text).text } shouldBe ["Audible bio.", "Hardcover bio."]
+                bio.options.map { o -> o.sources.map { it.id } } shouldBe [["audible"], ["hardcover"]]
                 bio.defaultChoice shouldBe FieldChoice.Option(bio.options.first().optionId)
                 bio.current.shouldBeNull()
             }
@@ -110,7 +110,7 @@ class PersonReviewerTest :
                 bio.options
                     .single()
                     .sources
-                    .map { it.id } shouldBe listOf("audible", "hardcover")
+                    .map { it.id } shouldBe ["audible", "hardcover"]
             }
         }
 
@@ -174,8 +174,8 @@ class PersonReviewerTest :
                         .review(yourRay(imagePath = "contributors/old.jpg"))
                         .shouldSucceed()
                         .review.photo
-                photo.options.map { it.url } shouldBe listOf(AUDIBLE_PHOTO, HARDCOVER_PHOTO)
-                photo.options.map { it.source.id } shouldBe listOf("audible", "hardcover")
+                photo.options.map { it.url } shouldBe [AUDIBLE_PHOTO, HARDCOVER_PHOTO]
+                photo.options.map { it.source.id } shouldBe ["audible", "hardcover"]
                 photo.current shouldBe "contributors/old.jpg"
                 photo.setByHand shouldBe false
                 photo.defaultChoice shouldBe ImageChoice.Candidate(photo.options.first().optionId)
@@ -236,7 +236,7 @@ class PersonReviewerTest :
                 val rig = Rig()
                 rig.audnexus.slow = 30.seconds
                 rig
-                    .review(key = PersonCandidateKey(listOf(ExternalRef("audible", "B0RAY"))))
+                    .review(key = PersonCandidateKey([ExternalRef("audible", "B0RAY")]))
                     .error()
                     .shouldBeInstanceOf<MetadataError.ExternalTimeout>()
             }
@@ -250,7 +250,7 @@ class PersonReviewerTest :
                 // runs specs sequentially.
                 val capture = ListenUpLoggerFactory.installTestCapture()
                 try {
-                    rig.review(key = PersonCandidateKey(listOf(ExternalRef("audible", "B0RAY"))))
+                    rig.review(key = PersonCandidateKey([ExternalRef("audible", "B0RAY")]))
 
                     capture.events
                         .filter { it.level == Level.WARN }

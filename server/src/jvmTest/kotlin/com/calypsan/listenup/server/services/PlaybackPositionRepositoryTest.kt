@@ -734,7 +734,7 @@ class PlaybackPositionRepositoryTest :
                         playbackSpeed = 1f,
                         currentChapterId = null,
                     )
-                    reads.finishesForUserBook("u1", "b1") shouldBe listOf(1_700_000_000_000L)
+                    reads.finishesForUserBook("u1", "b1") shouldBe [1_700_000_000_000L]
                 }
             }
         }

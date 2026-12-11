@@ -152,7 +152,7 @@ class InboxApproveReachesMemberTest :
                     val revisionBeforeApprove = readBookRevision(sql, "b1")
 
                     // Approve to library (empty target list → ALL_BOOKS → public substrate).
-                    admin.releaseBooks(LibraryId("test-library"), mapOf(BookId("b1") to emptyList())).let {
+                    admin.releaseBooks(LibraryId("test-library"), mapOf(BookId("b1") to [])).let {
                         require(it is AppResult.Success)
                     }
 

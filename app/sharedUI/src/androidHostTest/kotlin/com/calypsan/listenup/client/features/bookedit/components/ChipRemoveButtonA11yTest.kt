@@ -29,9 +29,9 @@ class ChipRemoveButtonA11yTest {
         composeRule.setContent {
             MaterialTheme {
                 CollectionsSubsection(
-                    collections = listOf(EditableCollection(id = "c1", name = "Favourites")),
+                    collections = [EditableCollection(id = "c1", name = "Favourites")],
                     searchQuery = "",
-                    searchResults = emptyList(),
+                    searchResults = [],
                     onSearchQueryChange = {},
                     onCollectionSelected = {},
                     onRemoveCollection = {},
@@ -50,7 +50,7 @@ class ChipRemoveButtonA11yTest {
         composeRule.setContent {
             MaterialTheme {
                 AliasesSection(
-                    aliases = listOf("Robert Galbraith"),
+                    aliases = ["Robert Galbraith"],
                     onUnmerge = {},
                     onMergeClick = {},
                     canCurate = true,

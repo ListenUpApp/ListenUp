@@ -13,23 +13,23 @@ private val HARDCOVER = MetadataSource(id = "hardcover", label = "Hardcover")
 
 private val CANDIDATE =
     BookCandidate(
-        key = BookCandidateKey(listOf(ExternalRef("audible", "B08G9PRS1K", "us"), ExternalRef("hardcover", "427578"))),
+        key = BookCandidateKey([ExternalRef("audible", "B08G9PRS1K", "us"), ExternalRef("hardcover", "427578")]),
         title = "Project Hail Mary",
         subtitle = null,
-        authors = listOf("Andy Weir"),
-        narrators = listOf("Ray Porter"),
+        authors = ["Andy Weir"],
+        narrators = ["Ray Porter"],
         durationMs = 58_200_000L,
         year = 2021,
         format = EditionFormat.UNABRIDGED,
         chapterCount = 36,
         coverUrl = "https://m.media-amazon.com/images/I/phm.jpg",
-        foundIn = listOf(FoundIn(AUDIBLE, "us"), FoundIn(HARDCOVER)),
+        foundIn = [FoundIn(AUDIBLE, "us"), FoundIn(HARDCOVER)],
         tier = MatchTier.STRONG,
         score = 0.98,
         isBest = true,
         isCurrentLink = true,
         reasons =
-            listOf(
+            [
                 MatchReason.SameNarrator,
                 MatchReason.SameLength,
                 MatchReason.SameChapterCount(36),
@@ -40,22 +40,22 @@ private val CANDIDATE =
                 MatchReason.DifferentChapterCount(40),
                 MatchReason.DifferentStore(MetadataLocale("uk")),
                 MatchReason.DifferentEdition(EditionFormat.DRAMATIZED),
-            ),
+            ],
     )
 
 private val RESULT =
     BookFindResult(
-        yourCopy = YourCopy(58_200_000L, listOf("Ray Porter"), 36, 2021, EditionFormat.UNABRIDGED),
+        yourCopy = YourCopy(58_200_000L, ["Ray Porter"], 36, 2021, EditionFormat.UNABRIDGED),
         steps =
-            listOf(
+            [
                 SearchStep.ExistingLink(AUDIBLE),
                 SearchStep.Identifier(IdentifierKind.ISBN),
                 SearchStep.TitleAuthorLength,
                 SearchStep.YourQuery("hail mary weir"),
-            ),
-        candidates = listOf(CANDIDATE),
+            ],
+        candidates = [CANDIDATE],
         sources =
-            listOf(
+            [
                 SourceStatus.Answered(AUDIBLE, 4),
                 SourceStatus.TimedOut(HARDCOVER),
                 SourceStatus.RateLimited(HARDCOVER, 30),
@@ -63,10 +63,10 @@ private val RESULT =
                 SourceStatus.NotFoundInStore(
                     AUDIBLE,
                     MetadataLocale("uk"),
-                    listOf(MetadataLocale("us"), MetadataLocale("au")),
+                    [MetadataLocale("us"), MetadataLocale("au")],
                 ),
                 SourceStatus.Unavailable(HARDCOVER, UnavailableReason.NOT_CONFIGURED),
-            ),
+            ],
         region = RegionContext(AUDIBLE, MetadataLocale("uk"), RegionOrigin.LIBRARY, MetadataLocale.SUPPORTED),
     )
 
@@ -90,7 +90,7 @@ class BookFindContractTest :
         }
 
         test("a candidate key needs at least one ref") {
-            shouldThrow<IllegalArgumentException> { BookCandidateKey(emptyList()) }
+            shouldThrow<IllegalArgumentException> { BookCandidateKey([]) }
         }
 
         test("a rate limit carries its retry-after, and one from an older server decodes without it") {

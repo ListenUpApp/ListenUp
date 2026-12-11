@@ -30,24 +30,24 @@ private val PREVIEW_DESCRIPTION =
     """.trimIndent()
 
 private val PREVIEW_GENRES =
-    listOf(
+    [
         Genre(id = "g1", name = "Epic Fantasy", slug = "epic-fantasy", path = "/fantasy/epic-fantasy"),
         Genre(id = "g2", name = "High Fantasy", slug = "high-fantasy", path = "/fantasy/high-fantasy"),
         Genre(id = "g3", name = "Adventure", slug = "adventure", path = "/adventure"),
-    )
+    ]
 
 private val PREVIEW_TAGS =
-    listOf(
+    [
         Tag(id = "1", name = "Found Family", slug = "found-family"),
         Tag(id = "2", name = "War & Conflict", slug = "war-conflict"),
-    )
+    ]
 
 private val PREVIEW_MOODS =
-    listOf(
+    [
         Mood(id = "1", name = "Dark", slug = "dark"),
         Mood(id = "2", name = "Epic", slug = "epic"),
         Mood(id = "3", name = "Tense", slug = "tense"),
-    )
+    ]
 
 @Composable
 private fun PreviewTheme(

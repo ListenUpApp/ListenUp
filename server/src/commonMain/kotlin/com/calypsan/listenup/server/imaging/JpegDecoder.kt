@@ -298,7 +298,7 @@ private fun decodeProgressiveAc(
     return Unit
 }
 
-private val SUPPORTED_REDUCTIONS = listOf(4, 8)
+private val SUPPORTED_REDUCTIONS = [4, 8]
 
 /**
  * Only the top-left 2x2 of each block is ever read, so anything at natural index >= 10 (row 2 or

@@ -210,7 +210,7 @@ class NowPlayingChapterPanelTest {
     fun `a tap plays from that chapter`() {
         panel(current = 5)
         composeRule.onNodeWithTag(chapterRowTag(6)).performClick()
-        seeks shouldBe listOf(6)
+        seeks shouldBe [6]
     }
 
     @Test

@@ -32,7 +32,7 @@ class ListeningEventDaoTest :
                     // Window [200, 800) for u1 should include only e2 (endedAt = 500)
                     dao.observeWithinWindow(userId = "u1", startMs = 200, endMs = 800).test {
                         val items = awaitItem()
-                        items.map { it.id } shouldContainExactly listOf("e2")
+                        items.map { it.id } shouldContainExactly ["e2"]
                         cancelAndIgnoreRemainingEvents()
                     }
                 }
@@ -60,7 +60,7 @@ class ListeningEventDaoTest :
 
                     dao.observeWithinWindow(userId = "u1", startMs = 0, endMs = 10_000).test {
                         val items = awaitItem()
-                        items.map { it.id } shouldContainExactly listOf("live")
+                        items.map { it.id } shouldContainExactly ["live"]
                         cancelAndIgnoreRemainingEvents()
                     }
                 }
@@ -78,13 +78,13 @@ class ListeningEventDaoTest :
                     dao.upsert(makeEvent("e1", userId = "u1", startedAt = 490, endedAt = 500))
 
                     dao.observeWithinWindow(userId = "u1", startMs = 0, endMs = 10_000).test {
-                        awaitItem().map { it.id } shouldBe listOf("e1")
+                        awaitItem().map { it.id } shouldBe ["e1"]
 
                         // Insert a second event inside the window
                         dao.upsert(makeEvent("e2", userId = "u1", startedAt = 600, endedAt = 700))
 
                         val updated = awaitItem()
-                        updated.map { it.id }.sorted() shouldBe listOf("e1", "e2")
+                        updated.map { it.id }.sorted() shouldBe ["e1", "e2"]
                         cancelAndIgnoreRemainingEvents()
                     }
                 }
@@ -112,7 +112,7 @@ class ListeningEventDaoTest :
                     dao.observeByBookForUser(userId = "u1", bookId = "bookA").test {
                         val items = awaitItem()
                         // Newest first: e2 (endedAt=400) before e1 (endedAt=200)
-                        items.map { it.id } shouldContainExactly listOf("e2", "e1")
+                        items.map { it.id } shouldContainExactly ["e2", "e1"]
                         cancelAndIgnoreRemainingEvents()
                     }
                 }
@@ -141,7 +141,7 @@ class ListeningEventDaoTest :
 
                     dao.observeByBookForUser(userId = "u1", bookId = "bookA").test {
                         val items = awaitItem()
-                        items.map { it.id } shouldContainExactly listOf("live")
+                        items.map { it.id } shouldContainExactly ["live"]
                         cancelAndIgnoreRemainingEvents()
                     }
                 }
@@ -159,13 +159,13 @@ class ListeningEventDaoTest :
                     dao.upsert(makeEventForBook("e1", userId = "u1", bookId = "bookA", startedAt = 100, endedAt = 200))
 
                     dao.observeByBookForUser(userId = "u1", bookId = "bookA").test {
-                        awaitItem().map { it.id } shouldContainExactly listOf("e1")
+                        awaitItem().map { it.id } shouldContainExactly ["e1"]
 
                         dao.upsert(makeEventForBook("e2", userId = "u1", bookId = "bookA", startedAt = 300, endedAt = 400))
 
                         val updated = awaitItem()
                         // e2 (endedAt=400) should be first
-                        updated.map { it.id } shouldContainExactly listOf("e2", "e1")
+                        updated.map { it.id } shouldContainExactly ["e2", "e1"]
                         cancelAndIgnoreRemainingEvents()
                     }
                 }

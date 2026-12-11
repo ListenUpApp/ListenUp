@@ -11,7 +11,7 @@ import io.kotest.matchers.shouldBe
  */
 class RemoteServerAddressTest :
     FunSpec({
-        listOf(
+        [
             "listenup.example.com",
             "https://yourname.listenup.app",
             "https://yourname.listenup.app:443/",
@@ -20,11 +20,11 @@ class RemoteServerAddressTest :
             "[2001:db8::1]:8080",
             // Tailscale's CGNAT range travels over a VPN the permission never covers.
             "100.64.0.1:8080",
-        ).forEach { typed ->
+        ].forEach { typed ->
             test("'$typed' is clearly remote") { isClearlyRemoteServerAddress(typed) shouldBe true }
         }
 
-        listOf(
+        [
             "",
             "   ",
             "http://",
@@ -41,7 +41,7 @@ class RemoteServerAddressTest :
             "router.home.arpa",
             "server.internal",
             "http://[20",
-        ).forEach { typed ->
+        ].forEach { typed ->
             test("'$typed' might be local") { isClearlyRemoteServerAddress(typed) shouldBe false }
         }
     })

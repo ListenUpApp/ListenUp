@@ -15,7 +15,7 @@ private class FakeCoverOnly(
     override suspend fun searchCovers(
         book: BookIdentity,
         locale: MetadataLocale,
-    ): AppResult<List<CoverMeta>> = AppResult.Success(emptyList())
+    ): AppResult<List<CoverMeta>> = AppResult.Success([])
 }
 
 private class FakeCoreAndCover(
@@ -31,7 +31,7 @@ private class FakeCoreAndCover(
     override suspend fun searchCovers(
         book: BookIdentity,
         locale: MetadataLocale,
-    ): AppResult<List<CoverMeta>> = AppResult.Success(emptyList())
+    ): AppResult<List<CoverMeta>> = AppResult.Success([])
 }
 
 class MetadataProviderRegistryTest :
@@ -39,17 +39,17 @@ class MetadataProviderRegistryTest :
         test("capable() collects every provider implementing a capability, across the mixed set") {
             val audible = FakeCoreAndCover(MetadataProviderId.AUDIBLE)
             val itunes = FakeCoverOnly(MetadataProviderId.ITUNES)
-            val registry = MetadataProviderRegistry(listOf(audible, itunes))
+            val registry = MetadataProviderRegistry([audible, itunes])
 
-            registry.capable<CoverSource>() shouldContainExactlyInAnyOrder listOf(audible, itunes)
-            registry.capable<BookCoreSource>() shouldContainExactlyInAnyOrder listOf(audible)
-            registry.capable<ChapterSource>().shouldBe(emptyList())
+            registry.capable<CoverSource>() shouldContainExactlyInAnyOrder [audible, itunes]
+            registry.capable<BookCoreSource>() shouldContainExactlyInAnyOrder [audible]
+            registry.capable<ChapterSource>().shouldBe([])
         }
 
         test("get<C>(id) returns the provider only when it satisfies both the id and the capability") {
             val audible = FakeCoreAndCover(MetadataProviderId.AUDIBLE)
             val itunes = FakeCoverOnly(MetadataProviderId.ITUNES)
-            val registry = MetadataProviderRegistry(listOf(audible, itunes))
+            val registry = MetadataProviderRegistry([audible, itunes])
 
             registry.get<BookCoreSource>(MetadataProviderId.AUDIBLE) shouldBe audible
             // iTunes is registered but is not a BookCoreSource → null, not a class cast.
@@ -60,7 +60,7 @@ class MetadataProviderRegistryTest :
 
         test("byId keys each provider by its id") {
             val audible = FakeCoreAndCover(MetadataProviderId.AUDIBLE)
-            val registry = MetadataProviderRegistry(listOf(audible))
+            val registry = MetadataProviderRegistry([audible])
             registry.byId[MetadataProviderId.AUDIBLE] shouldBe audible
             registry.byId[MetadataProviderId.ITUNES].shouldBeNull()
         }

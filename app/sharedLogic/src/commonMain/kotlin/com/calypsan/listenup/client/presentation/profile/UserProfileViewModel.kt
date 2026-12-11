@@ -187,7 +187,7 @@ class UserProfileViewModel internal constructor(
 
                     is AppResult.Failure -> {
                         logger.warn { "Failed to load shelves for user $userId" }
-                        emptyList()
+                        []
                     }
                 }
             emitAll(

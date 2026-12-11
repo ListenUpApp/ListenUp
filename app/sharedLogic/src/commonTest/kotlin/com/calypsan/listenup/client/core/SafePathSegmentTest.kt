@@ -11,7 +11,7 @@ import io.kotest.property.checkAll
 
 class SafePathSegmentTest :
     FunSpec({
-        listOf(
+        [
             "3f2a9c1e-7b64-4d0e-9a55-0c1f2b3d4e5f" to "3f2a9c1e-7b64-4d0e-9a55-0c1f2b3d4e5f",
             "01 - Chapter One.mp3" to "01 - Chapter One.mp3",
             ".." to "_",
@@ -21,7 +21,7 @@ class SafePathSegmentTest :
             "a\\b" to "a_b",
             "a\u0000b" to "a_b",
             "Disc 1/track.mp3" to "Disc 1_track.mp3",
-        ).forEach { [raw, expected] ->
+        ].forEach { [raw, expected] ->
             test("safePathSegment(${raw.replace("\u0000", "<NUL>")}) is $expected") {
                 safePathSegment(raw) shouldBe expected
             }

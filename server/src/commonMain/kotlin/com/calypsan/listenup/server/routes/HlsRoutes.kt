@@ -284,7 +284,7 @@ internal suspend fun respondVerifiedSegment(
             "segment $index of ${target.bookId}/${target.fileId} holds ${frames ?: "no countable"} frames, expected $expected"
         log.warn {
             val next = if (outcome.verdict == BadSegmentVerdict.GiveUp) "giving up on it" else "will re-encode"
-            val stderr = outcome.encoderStderr.ifEmpty { listOf("(no running encoder to ask)") }
+            val stderr = outcome.encoderStderr.ifEmpty { ["(no running encoder to ask)"] }
             "transcoded $detail; $next. correlationId=${call.callId ?: "none"} encoder stderr tail:\n" +
                 stderr.joinToString("\n")
         }

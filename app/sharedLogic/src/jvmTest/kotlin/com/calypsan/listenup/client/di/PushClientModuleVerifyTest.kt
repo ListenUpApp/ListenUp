@@ -38,14 +38,14 @@ class PushClientModuleVerifyTest :
         test("pushClientModule wires up against its declared external dependencies") {
             pushClientModule.verify(
                 extraTypes =
-                    listOf(
+                    [
                         ApiClientFactory::class,
                         ServerConfig::class,
                         RpcAuthRecovery::class,
                         InstanceRepository::class,
                         PushPlatform::class,
                         PushTokenProvider::class,
-                    ) + RPC_CHANNEL_INLINE_ARGUMENTS,
+                    ] + RPC_CHANNEL_INLINE_ARGUMENTS,
             )
         }
     })

@@ -212,7 +212,7 @@ class SettingsPageTest :
             select(host, index = SLEEP_SELECT, value = "30")
             select(host, index = SLEEP_SELECT, value = "")
 
-            chosen shouldBe listOf(30, null)
+            chosen shouldBe [30, null]
         }
 
         test("a default sleep timer set on another device is a chosen row, not a blank select") {

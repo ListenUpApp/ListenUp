@@ -45,7 +45,7 @@ class PlaybackPositionDaoTest :
         test("observeContinueListeningCandidates returns started positions sorted by recency") {
             runTest {
                 dao.saveAll(
-                    listOf(
+                    [
                         position(id = "a", positionMs = 100L, lastPlayedAt = 3_000L, updatedAt = 3_000L),
                         position(id = "b", positionMs = 50L, lastPlayedAt = 2_000L, updatedAt = 2_000L),
                         position(id = "c", positionMs = 75L, lastPlayedAt = 1_000L, updatedAt = 1_000L),
@@ -53,11 +53,11 @@ class PlaybackPositionDaoTest :
                         position(id = "d", positionMs = 0L, lastPlayedAt = 9_000L, updatedAt = 9_000L),
                         // Legacy null lastPlayedAt — must fall back to updatedAt
                         position(id = "e", positionMs = 25L, lastPlayedAt = null, updatedAt = 4_000L),
-                    ),
+                    ],
                 )
 
                 dao.observeContinueListeningCandidates().test {
-                    awaitItem().map { it.bookId.value } shouldContainExactly listOf("e", "a", "b", "c")
+                    awaitItem().map { it.bookId.value } shouldContainExactly ["e", "a", "b", "c"]
                     cancelAndIgnoreRemainingEvents()
                 }
 
@@ -70,10 +70,10 @@ class PlaybackPositionDaoTest :
                 dao.save(position(id = "a", positionMs = 100L, lastPlayedAt = 1_000L, updatedAt = 1_000L))
 
                 dao.observeContinueListeningCandidates().test {
-                    awaitItem().map { it.bookId.value } shouldContainExactly listOf("a")
+                    awaitItem().map { it.bookId.value } shouldContainExactly ["a"]
 
                     dao.save(position(id = "b", positionMs = 200L, lastPlayedAt = 2_000L, updatedAt = 2_000L))
-                    awaitItem().map { it.bookId.value } shouldContainExactly listOf("b", "a")
+                    awaitItem().map { it.bookId.value } shouldContainExactly ["b", "a"]
 
                     cancelAndIgnoreRemainingEvents()
                 }
@@ -89,16 +89,16 @@ class PlaybackPositionDaoTest :
         test("observeContinueListeningCandidates excludes isFinished=true positions") {
             runTest {
                 dao.saveAll(
-                    listOf(
+                    [
                         // p1: started, not finished → INCLUDED
                         position(id = "p1", positionMs = 1_000L, lastPlayedAt = 2_000L, updatedAt = 2_000L, isFinished = false),
                         // p2: started, finished → EXCLUDED by SQL
                         position(id = "p2", positionMs = 1_000L, lastPlayedAt = 1_000L, updatedAt = 1_000L, isFinished = true),
-                    ),
+                    ],
                 )
 
                 dao.observeContinueListeningCandidates().test {
-                    awaitItem().map { it.bookId.value } shouldContainExactly listOf("p1")
+                    awaitItem().map { it.bookId.value } shouldContainExactly ["p1"]
                     cancelAndIgnoreRemainingEvents()
                 }
 
@@ -109,16 +109,16 @@ class PlaybackPositionDaoTest :
         test("observeContinueListeningCandidates still excludes positionMs=0 (unstarted) positions") {
             runTest {
                 dao.saveAll(
-                    listOf(
+                    [
                         // unstarted → EXCLUDED by positionMs > 0 filter
                         position(id = "unstarted", positionMs = 0L, lastPlayedAt = 9_000L, updatedAt = 9_000L),
                         // started, not finished → INCLUDED
                         position(id = "started", positionMs = 500L, lastPlayedAt = 1_000L, updatedAt = 1_000L),
-                    ),
+                    ],
                 )
 
                 dao.observeContinueListeningCandidates().test {
-                    awaitItem().map { it.bookId.value } shouldContainExactly listOf("started")
+                    awaitItem().map { it.bookId.value } shouldContainExactly ["started"]
                     cancelAndIgnoreRemainingEvents()
                 }
 
@@ -129,18 +129,18 @@ class PlaybackPositionDaoTest :
         test("observeContinueListeningCandidates ordering: COALESCE(lastPlayedAt, updatedAt) DESC") {
             runTest {
                 dao.saveAll(
-                    listOf(
+                    [
                         // null lastPlayedAt falls back to updatedAt=3000 → most recent
                         position(id = "legacy", positionMs = 100L, lastPlayedAt = null, updatedAt = 3_000L),
                         // explicit lastPlayedAt=2000 → second
                         position(id = "mid", positionMs = 100L, lastPlayedAt = 2_000L, updatedAt = 500L),
                         // lastPlayedAt=1000 → third
                         position(id = "old", positionMs = 100L, lastPlayedAt = 1_000L, updatedAt = 100L),
-                    ),
+                    ],
                 )
 
                 dao.observeContinueListeningCandidates().test {
-                    awaitItem().map { it.bookId.value } shouldContainExactly listOf("legacy", "mid", "old")
+                    awaitItem().map { it.bookId.value } shouldContainExactly ["legacy", "mid", "old"]
                     cancelAndIgnoreRemainingEvents()
                 }
 

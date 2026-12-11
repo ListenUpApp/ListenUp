@@ -45,8 +45,8 @@ data class Reader(
     val currentProgressPct: Int?,
     val finishes: List<Long>,
     val rating: ListenerRating? = null,
-    val hardcoverFinishes: List<Long> = emptyList(),
-    val finishesAlsoOnHardcover: List<Long> = emptyList(),
+    val hardcoverFinishes: List<Long> = [],
+    val finishesAlsoOnHardcover: List<Long> = [],
     val currentPositionMs: Long? = null,
     val lastPlayedAtMs: Long? = null,
 )

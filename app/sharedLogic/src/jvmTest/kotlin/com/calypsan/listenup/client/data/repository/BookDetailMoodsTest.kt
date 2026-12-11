@@ -77,10 +77,10 @@ private fun withTestRepo(block: suspend (BookRepositoryImpl, ListenUpDatabase) -
             every { imageStorage.exists(any()) } returns false
 
             val genreRepository: GenreRepository = mock()
-            every { genreRepository.observeGenresForBook(any()) } returns MutableStateFlow(emptyList())
+            every { genreRepository.observeGenresForBook(any()) } returns MutableStateFlow([])
 
             val tagRepository: TagRepository = mock()
-            every { tagRepository.observeTagsForBook(any()) } returns MutableStateFlow(emptyList())
+            every { tagRepository.observeTagsForBook(any()) } returns MutableStateFlow([])
 
             val moodRepository =
                 MoodRepositoryImpl(
@@ -155,10 +155,10 @@ private suspend fun seedBook(
                 rootRelPath = "books/$id",
                 inode = null,
                 scannedAt = 1L,
-                contributors = emptyList(),
-                series = emptyList(),
-                audioFiles = emptyList(),
-                chapters = emptyList(),
+                contributors = [],
+                series = [],
+                audioFiles = [],
+                chapters = [],
                 revision = 1L,
                 updatedAt = 100L,
                 createdAt = 1L,

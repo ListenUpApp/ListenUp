@@ -94,7 +94,7 @@ class BookRatingRepositoryTest :
                     repo.upsert(rating("u2", 8))
 
                     repo.clear(bookId = "book1", userId = "u1").shouldBeInstanceOf<AppResult.Success<*>>()
-                    repo.findForBook("book1").map { it.userId } shouldBe listOf("u2")
+                    repo.findForBook("book1").map { it.userId } shouldBe ["u2"]
 
                     repo.upsert(rating("u1", 4))
                     repo
@@ -158,8 +158,8 @@ class BookRatingRepositoryTest :
                     deleted.forEach { it.event.shouldBeInstanceOf<SyncEvent.Deleted>() }
                     deleted.map { it.event.id }.toSet() shouldBe setOf("cand-u1", "other")
 
-                    repo.findForBook("book1") shouldBe emptyList()
-                    repo.findForBook("book2") shouldBe emptyList()
+                    repo.findForBook("book1") shouldBe []
+                    repo.findForBook("book2") shouldBe []
                 }
             }
         }
@@ -239,7 +239,7 @@ class BookRatingRepositoryTest :
                 runTest {
                     repo.upsert(rating("u1", 6, candidate = "")).shouldBeInstanceOf<AppResult.Failure>()
 
-                    repo.findForBook("book1") shouldBe emptyList()
+                    repo.findForBook("book1") shouldBe []
                 }
             }
         }
@@ -261,7 +261,7 @@ class BookRatingRepositoryTest :
                     // u2 has no row yet, but asks to mint the SAME id u1's row already owns.
                     repo.upsert(rating("u2", 10, candidate = "shared")).shouldBeInstanceOf<AppResult.Failure>()
 
-                    repo.findForBook("book1") shouldBe listOf(original)
+                    repo.findForBook("book1") shouldBe [original]
                 }
             }
         }

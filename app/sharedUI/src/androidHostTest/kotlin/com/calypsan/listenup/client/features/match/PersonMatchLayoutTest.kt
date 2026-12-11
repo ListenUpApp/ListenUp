@@ -66,7 +66,7 @@ class PersonMatchLayoutTest {
 
         assertSideBySide(composeRule.onNodeWithTag(FIND_PANE_TAG), composeRule.onNodeWithTag(REVIEW_PANE_TAG))
         composeRule.onNodeWithTag(APPLY_SUMMARY_TAG).assertIsDisplayed()
-        actions.twoPaneReports shouldContainExactly listOf(true)
+        actions.twoPaneReports shouldContainExactly [true]
     }
 
     @Test
@@ -76,7 +76,7 @@ class PersonMatchLayoutTest {
 
         composeRule.onNodeWithTag(FIND_PANE_TAG).assertIsDisplayed()
         composeRule.onAllNodes(hasTestTag(REVIEW_PANE_TAG)).fetchSemanticsNodes().size shouldBe 0
-        actions.twoPaneReports shouldContainExactly listOf(false)
+        actions.twoPaneReports shouldContainExactly [false]
     }
 
     @Test

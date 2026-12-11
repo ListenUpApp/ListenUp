@@ -100,7 +100,7 @@ internal class HomeRepositoryImpl(
             .observeContinueListeningCandidates()
             .flatMapLatest { positions ->
                 if (positions.isEmpty()) {
-                    flowOf(emptyList())
+                    flowOf([])
                 } else {
                     combine(
                         bookRepository.observeBookListItems(positions.map { it.bookId.value }),

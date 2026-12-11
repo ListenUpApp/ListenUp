@@ -31,7 +31,7 @@ class AdminUserRosterRepositoryTest :
                     repo.upsert(row("user-1"))
 
                     val page = repo.pullSince(userId = "admin-1", cursor = 0, limit = 100)
-                    page.items.map { item -> item.id } shouldBe listOf("user-1")
+                    page.items.map { item -> item.id } shouldBe ["user-1"]
                     page.items shouldHaveSize 1
                 }
             }

@@ -76,13 +76,13 @@ class HardcoverContractTest :
             val decoded = contractJson.decodeFromString(HardcoverConnection.serializer(), future)
             (decoded as HardcoverConnection.Connected).shareMode shouldBe HardcoverShareMode.AS_I_LISTEN
         }
-        listOf(
+        [
             HardcoverHistory.None,
             HardcoverHistory.Offer(bookCount = 74),
             HardcoverHistory.Available(bookCount = 74),
             HardcoverHistory.Sending(sentBooks = 23, totalBooks = 74),
             HardcoverHistory.Done(sentBooks = 70, needsMatchBooks = 4),
-        ).forEach { history ->
+        ].forEach { history ->
             test("Connected carries $history, and it round-trips") {
                 val state = HardcoverConnection.Connected(hardcoverUsername = "simon", since = 1L, history = history)
                 val json = contractJson.encodeToString(HardcoverConnection.serializer(), state)
@@ -138,16 +138,16 @@ class HardcoverContractTest :
         }
 
         test("a catalog candidate round-trips, with and without an edition") {
-            listOf(
+            [
                 HardcoverBookCandidate(
                     hcBookId = 427_578L,
                     hcEditionId = 9_001L,
                     title = "Project Hail Mary",
-                    authors = listOf("Andy Weir"),
+                    authors = ["Andy Weir"],
                     releaseYear = 2021,
                 ),
-                HardcoverBookCandidate(hcBookId = 1L, hcEditionId = null, title = "Untitled", authors = emptyList(), releaseYear = null),
-            ).forEach { candidate ->
+                HardcoverBookCandidate(hcBookId = 1L, hcEditionId = null, title = "Untitled", authors = [], releaseYear = null),
+            ].forEach { candidate ->
                 val json = contractJson.encodeToString(HardcoverBookCandidate.serializer(), candidate)
                 contractJson.decodeFromString(HardcoverBookCandidate.serializer(), json) shouldBe candidate
             }
@@ -157,9 +157,9 @@ class HardcoverContractTest :
             val json =
                 contractJson.encodeToString(
                     HardcoverBookCandidate.serializer(),
-                    HardcoverBookCandidate(hcBookId = 1L, hcEditionId = 2L, title = "T", authors = listOf("A"), releaseYear = 2020),
+                    HardcoverBookCandidate(hcBookId = 1L, hcEditionId = 2L, title = "T", authors = ["A"], releaseYear = 2020),
                 )
-            listOf("hcBookId", "hcEditionId", "title", "authors", "releaseYear").forEach { key ->
+            ["hcBookId", "hcEditionId", "title", "authors", "releaseYear"].forEach { key ->
                 json.contains("\"$key\"") shouldBe true
             }
         }
@@ -192,7 +192,7 @@ class HardcoverContractTest :
 
         test("a candidate carries its rating count, and one from an older server has none") {
             val candidate =
-                HardcoverBookCandidate(427_578L, 9_001L, "Project Hail Mary", listOf("Andy Weir"), 2021, ratingsCount = 8_107)
+                HardcoverBookCandidate(427_578L, 9_001L, "Project Hail Mary", ["Andy Weir"], 2021, ratingsCount = 8_107)
             val json = contractJson.encodeToString(HardcoverBookCandidate.serializer(), candidate)
             contractJson.decodeFromString(HardcoverBookCandidate.serializer(), json) shouldBe candidate
             contractJson
@@ -210,7 +210,7 @@ class HardcoverContractTest :
                 hcBookId = 427_578L,
                 hcEditionId = 9_001L,
                 title = "Project Hail Mary",
-                authors = listOf("Andy Weir"),
+                authors = ["Andy Weir"],
                 releaseYear = 2021,
                 chosenByYou = true,
                 sync = HardcoverBookSync.WAITING,
@@ -250,12 +250,12 @@ class HardcoverContractTest :
                 .keptOffBookCount shouldBe 0
         }
 
-        listOf(
+        [
             HardcoverSourceStatus(),
             HardcoverSourceStatus(apiToken = HardcoverApiTokenStatus.Saved(username = "simon", setAt = 1_780_000_000_000L)),
             HardcoverSourceStatus(apiToken = HardcoverApiTokenStatus.Rejected(username = "simon"), metadataEnabled = false),
             HardcoverSourceStatus(metadataUnavailable = RatingSourceUnavailable.NO_CONNECTION),
-        ).forEach { status ->
+        ].forEach { status ->
             test("the Hardcover source status round-trips: $status") {
                 val json = contractJson.encodeToString(HardcoverSourceStatus.serializer(), status)
                 contractJson.decodeFromString(HardcoverSourceStatus.serializer(), json) shouldBe status

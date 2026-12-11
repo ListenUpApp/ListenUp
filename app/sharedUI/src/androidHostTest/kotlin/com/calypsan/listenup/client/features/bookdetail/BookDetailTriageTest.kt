@@ -103,14 +103,14 @@ class BookDetailTriageTest {
     fun `on a phone the three fixes share one row, with short labels that never wrap`() {
         setContent()
         val tops =
-            listOf("Edit details", "Match details", "Edit chapters").map { name ->
+            ["Edit details", "Match details", "Edit chapters"].map { name ->
                 composeRule
                     .onNodeWithContentDescription(name)
                     .fetchSemanticsNode()
                     .boundsInRoot.top
             }
         tops.distinct().size shouldBe 1
-        listOf("Edit", "Match", "Chapters").forEach { label ->
+        ["Edit", "Match", "Chapters"].forEach { label ->
             val results = mutableListOf<TextLayoutResult>()
             composeRule
                 .onNodeWithText(label, useUnmergedTree = true)
@@ -156,8 +156,8 @@ class BookDetailTriageTest {
                                     libraryId = LibraryId("lib"),
                                     folderId = FolderId("folder"),
                                     title = "The Ministry of Time",
-                                    authors = emptyList(),
-                                    narrators = emptyList(),
+                                    authors = [],
+                                    narrators = [],
                                     duration = 42_720_000L,
                                     // A local path keeps the cover on its synchronous path, clear of Koin.
                                     coverPath = "/tmp/cover-b1.webp",
@@ -175,14 +175,14 @@ class BookDetailTriageTest {
                             canDownload = false,
                             // Every section, social ones included: the held layout must drop them itself.
                             sectionOrder =
-                                listOf(
+                                [
                                     BookDetailSection.About,
                                     BookDetailSection.Ratings,
                                     BookDetailSection.Hardcover,
                                     BookDetailSection.Readers,
                                     BookDetailSection.Chapters,
                                     BookDetailSection.Details,
-                                ),
+                                ],
                         ),
                     actions =
                         BookDetailActions(

@@ -60,7 +60,7 @@ fun WideBookDetail(
     bookId: String,
     state: BookDetailUiState.Ready,
     actions: BookDetailActions,
-    documents: List<BookDocument> = emptyList(),
+    documents: List<BookDocument> = [],
     isPreparing: Boolean = false,
     /** Book Detail's last-match row, at the top of the main column. */
     lastMatchRow: @Composable (Modifier) -> Unit = {},

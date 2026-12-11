@@ -75,7 +75,7 @@ private fun seriesList(count: Int): List<SeriesWithBooks> =
         val first = contractBook("s$index-b1", "Series $index book")
         SeriesWithBooks(
             series = Series(id = SeriesId("s$index"), name = "Series ${index.toString().padStart(4, '0')}"),
-            books = listOf(first),
+            books = [first],
             bookSequences = mapOf(first.id.value to null),
         )
     }
@@ -233,7 +233,7 @@ class VirtualListTest :
         }
 
         test("a keyed list keeps each item's node when the list reorders") {
-            val items = mutableStateOf(listOf("a", "b", "c"))
+            val items = mutableStateOf(["a", "b", "c"])
             val host =
                 mounts.mount {
                     VirtualList(
@@ -247,7 +247,7 @@ class VirtualListTest :
             awaitFrame()
             val a = host.querySelector("[data-letter=a]")
 
-            items.value = listOf("c", "a", "b")
+            items.value = ["c", "a", "b"]
             awaitFrame()
 
             host.querySelectorAll("[data-letter]").item(0)?.textContent shouldBe "c"
@@ -255,12 +255,12 @@ class VirtualListTest :
         }
 
         test("a notification keeps its row's node when a newer one arrives above it") {
-            val state = mutableStateOf(NotificationsUiState.Data(listOf(notification(id = "n1"))))
+            val state = mutableStateOf(NotificationsUiState.Data([notification(id = "n1")]))
             val host = mounts.mount { NotificationsPage(state = state.value, nowMs = 0L, onOpen = {}) }
             awaitFrame()
             val row = host.querySelector(".ntf-row")
 
-            state.value = NotificationsUiState.Data(listOf(notification(id = "n2"), notification(id = "n1")))
+            state.value = NotificationsUiState.Data([notification(id = "n2"), notification(id = "n1")])
             awaitFrame()
 
             host.querySelectorAll(".ntf-row").length shouldBe 2

@@ -154,7 +154,7 @@ fun WebAppRoot(
         LocalCoverThemes provides graph.coverThemes,
     ) {
         Shell(
-            sections = listOf(primaryNav(heldCount = inbox.heldCount)),
+            sections = [primaryNav(heldCount = inbox.heldCount)],
             active = active,
             // The whole path, not just the first segment the fade keys on: `/book/42` → `/book/42/edit`
             // is a new page with a new heading, even though it does not fade.
@@ -163,7 +163,7 @@ fun WebAppRoot(
             footer = footerNav(isAdmin = isAdmin, unreadCount = unreadCount),
             onToggleCollapse = { collapsed = !collapsed },
             onNavigate = { key ->
-                val segments = if (key == HOME_KEY) emptyList() else listOf(key)
+                val segments = if (key == HOME_KEY) [] else [key]
                 router.navigate(Route(segments))
             },
             titled = phoneTitle != null,
@@ -309,7 +309,7 @@ private fun ShellPhoneTopBar(
         title = title,
         unread = unreadCount,
         onSearch = { router.navigate(Routes.search) },
-        onNotifications = { router.navigate(Route(listOf(NOTIFICATIONS_KEY))) },
+        onNotifications = { router.navigate(Route([NOTIFICATIONS_KEY])) },
         sync = sync,
         account = {
             AccountMenu(
@@ -320,10 +320,10 @@ private fun ShellPhoneTopBar(
                     buildList {
                         if (isAdmin) {
                             add(
-                                MenuAction("Admin", WebIcon.Shield, { router.navigate(Route(listOf(ADMIN_KEY))) }),
+                                MenuAction("Admin", WebIcon.Shield, { router.navigate(Route([ADMIN_KEY])) }),
                             )
                         }
-                        add(MenuAction("Settings", WebIcon.Cog, { router.navigate(Route(listOf(SETTINGS_KEY))) }))
+                        add(MenuAction("Settings", WebIcon.Cog, { router.navigate(Route([SETTINGS_KEY])) }))
                     },
                 triggerClasses = arrayOf(*buttonClasses(ButtonKind.Icon, ButtonSize.Md), "ptb-b"),
             )
@@ -337,12 +337,12 @@ private fun ShellPhoneTopBar(
  */
 internal fun phoneTitleFor(route: Route): String? =
     when (route.segments) {
-        listOf(LIBRARY_KEY),
-        listOf(LIBRARY_KEY, SERIES_KEY),
-        listOf(LIBRARY_KEY, CONTRIBUTORS_KEY),
+        [LIBRARY_KEY],
+        [LIBRARY_KEY, SERIES_KEY],
+        [LIBRARY_KEY, CONTRIBUTORS_KEY],
         -> "Library"
 
-        listOf(DISCOVER_KEY) -> "Discover"
+        [DISCOVER_KEY] -> "Discover"
 
         else -> null
     }

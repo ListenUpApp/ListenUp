@@ -18,10 +18,10 @@ import org.jetbrains.compose.web.dom.Div
 import org.w3c.dom.HTMLElement
 
 private val ITEMS =
-    listOf(
+    [
         MenuAction("Edit details", WebIcon.Pencil, onSelect = {}),
         MenuAction("Match details", WebIcon.Sparkles, onSelect = {}),
-    )
+    ]
 
 private const val FRAME_HEIGHT = 640
 
@@ -88,7 +88,7 @@ class MenuClippingTest :
             val frame =
                 frames.mount(TABLET, FRAME_HEIGHT) {
                     testAdminInboxPage(
-                        state = readyInbox(books = listOf(inboxBook(title = "Other Worlds Than These"))),
+                        state = readyInbox(books = [inboxBook(title = "Other Worlds Than These")]),
                     )
                 }
 

@@ -62,7 +62,7 @@ data class ScanResult(
      * `BookPersister` unions these into its seen-set so a failed analysis never tombstones a live book;
      * genuine removals (the folder actually gone) are still swept because they are not walked at all.
      */
-    val failedPaths: List<FailedScanPath> = emptyList(),
+    val failedPaths: List<FailedScanPath> = [],
 )
 
 /**

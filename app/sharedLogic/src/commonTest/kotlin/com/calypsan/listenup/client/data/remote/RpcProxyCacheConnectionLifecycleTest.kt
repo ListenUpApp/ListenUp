@@ -134,7 +134,7 @@ class RpcProxyCacheConnectionLifecycleTest :
                 }
 
                 // Retired, but still carrying the sibling's call (C1) — closing now would cancel it.
-                ledger.stillOpen shouldContainExactly listOf(0)
+                ledger.stillOpen shouldContainExactly [0]
 
                 inFlightCanFinish.complete(Unit)
                 inFlight.await() shouldBe "in-flight-ok"
@@ -165,12 +165,12 @@ class RpcProxyCacheConnectionLifecycleTest :
                 // The stream keeps receiving on the first connection, which stays open under it.
                 events.send("b")
                 runCurrent()
-                received shouldContainExactly listOf("a", "b")
-                ledger.stillOpen shouldContainExactly listOf(0, 1)
+                received shouldContainExactly ["a", "b"]
+                ledger.stillOpen shouldContainExactly [0, 1]
 
                 events.close()
                 stream.join()
-                ledger.stillOpen shouldContainExactly listOf(1)
+                ledger.stillOpen shouldContainExactly [1]
             }
         }
 
@@ -184,7 +184,7 @@ class RpcProxyCacheConnectionLifecycleTest :
                 shouldThrow<RpcOutcomeUnknownException> {
                     cache.call(timeout = 50.milliseconds) { it.work() }
                 }
-                ledger.stillOpen shouldContainExactly listOf(0)
+                ledger.stillOpen shouldContainExactly [0]
 
                 stream.cancel()
                 stream.join()
@@ -231,8 +231,8 @@ class RpcProxyCacheConnectionLifecycleTest :
                 events.send("after-sweep")
                 runCurrent()
 
-                received shouldContainExactly listOf("after-sweep")
-                ledger.stillOpen shouldContainExactly listOf(0)
+                received shouldContainExactly ["after-sweep"]
+                ledger.stillOpen shouldContainExactly [0]
 
                 events.close()
                 stream.join()
@@ -298,7 +298,7 @@ class RpcProxyCacheConnectionLifecycleTest :
 
                 cache.call { it.work() } shouldBe "retried"
 
-                ledger.stillOpen shouldContainExactly listOf(1)
+                ledger.stillOpen shouldContainExactly [1]
             }
         }
 
@@ -317,13 +317,13 @@ class RpcProxyCacheConnectionLifecycleTest :
                 events.send("healed")
                 runCurrent()
 
-                received shouldContainExactly listOf("healed")
-                ledger.stillOpen shouldContainExactly listOf(1)
+                received shouldContainExactly ["healed"]
+                ledger.stillOpen shouldContainExactly [1]
 
                 // The resubscribed connection is the live one — ending the stream leaves it for the next lease.
                 stream.cancel()
                 stream.join()
-                ledger.stillOpen shouldContainExactly listOf(1)
+                ledger.stillOpen shouldContainExactly [1]
             }
         }
 
@@ -341,7 +341,7 @@ class RpcProxyCacheConnectionLifecycleTest :
                 cache.call(timeout = 50.milliseconds, idempotent = true) { it.work() } shouldBe "retried"
 
                 ledger.opened shouldBe 2
-                ledger.stillOpen shouldContainExactly listOf(1)
+                ledger.stillOpen shouldContainExactly [1]
                 // The retry gave its use back too: retiring the live connection closes it at once.
                 cache.retire()
                 ledger.stillOpen.shouldBeEmpty()
@@ -353,10 +353,10 @@ class RpcProxyCacheConnectionLifecycleTest :
                 val ledger = Ledger()
                 val script =
                     ArrayDeque(
-                        listOf(
+                        [
                             FakeProxy(onWork = { throw WebSocketException("expected status code 101 but was 401") }),
                             FakeProxy(onWork = { "refreshed" }),
-                        ),
+                        ],
                     )
                 val cache =
                     RpcProxyCache(
@@ -370,7 +370,7 @@ class RpcProxyCacheConnectionLifecycleTest :
 
                 cache.call { it.work() } shouldBe "refreshed"
 
-                ledger.stillOpen shouldContainExactly listOf(1)
+                ledger.stillOpen shouldContainExactly [1]
                 // The retry gave its use back too: retiring the live connection closes it at once.
                 cache.retire()
                 ledger.stillOpen.shouldBeEmpty()
@@ -396,7 +396,7 @@ class RpcProxyCacheConnectionLifecycleTest :
 
                 shouldThrow<WebSocketException> { cache.streaming { it.events() }.collect { received += it } }
 
-                received shouldContainExactly listOf("a")
+                received shouldContainExactly ["a"]
                 ledger.opened shouldBe 1
                 ledger.stillOpen.shouldBeEmpty()
             }
@@ -413,7 +413,7 @@ class RpcProxyCacheConnectionLifecycleTest :
                 shouldThrow<RpcOutcomeUnknownException> {
                     cache.call(timeout = 50.milliseconds) { it.work() }
                 }
-                ledger.stillOpen shouldContainExactly listOf(0)
+                ledger.stillOpen shouldContainExactly [0]
 
                 events.send("only")
                 first.await() shouldBe "only"

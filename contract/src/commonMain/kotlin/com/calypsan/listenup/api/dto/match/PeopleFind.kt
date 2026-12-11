@@ -109,7 +109,7 @@ data class PersonCandidate(
     @SerialName("isBest") val isBest: Boolean,
     @SerialName("isCurrentLink") val isCurrentLink: Boolean,
     @SerialName("reasons") val reasons: List<PersonReason>,
-    @SerialName("libraryCredits") val libraryCredits: List<LibraryCredit> = emptyList(),
+    @SerialName("libraryCredits") val libraryCredits: List<LibraryCredit> = [],
 )
 
 /**

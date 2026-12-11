@@ -42,7 +42,7 @@ class HardcoverCatalogCache(
     ): HardcoverCatalogBook? {
         cached(hcBookId)?.let { return it }
         rateLimiter.await()
-        val found = graphQl.booksByIds(accessToken, listOf(hcBookId)).valueOr { return null }
+        val found = graphQl.booksByIds(accessToken, [hcBookId]).valueOr { return null }
         remember(found)
         return found.firstOrNull { it.id == hcBookId }
     }

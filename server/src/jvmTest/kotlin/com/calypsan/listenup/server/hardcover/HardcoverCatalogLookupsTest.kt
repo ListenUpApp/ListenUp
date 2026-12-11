@@ -46,7 +46,7 @@ class HardcoverCatalogLookupsTest :
                         .shouldBeInstanceOf<HardcoverCall.Ok<HardcoverEditionHit?>>()
                         .value!!
                 hit.book.id shouldBe 427_578L
-                hit.book.authors shouldBe listOf("Andy Weir")
+                hit.book.authors shouldBe ["Andy Weir"]
                 catalog.sentBody shouldContain "asin:{_eq"
             }
         }
@@ -82,8 +82,8 @@ class HardcoverCatalogLookupsTest :
                         .booksTitled("hc_at_1", "The Best Christmas Pageant Ever")
                         .shouldBeInstanceOf<HardcoverCall.Ok<List<HardcoverCatalogBook>>>()
                         .value
-                books.map { it.id } shouldBe listOf(229_211L, 317_024L, 761_573L, 2_812_044L)
-                books.last().authors shouldBe emptyList()
+                books.map { it.id } shouldBe [229_211L, 317_024L, 761_573L, 2_812_044L]
+                books.last().authors shouldBe []
             }
         }
 
@@ -95,8 +95,8 @@ class HardcoverCatalogLookupsTest :
                         .searchBooks("hc_at_1", "Project Hail Mary")
                         .shouldBeInstanceOf<HardcoverCall.Ok<List<HardcoverSearchHit>>>()
                         .value
-                hits.map { it.bookId } shouldBe listOf(427_578L, 1_234_567L)
-                hits.first().authors shouldBe listOf("Andy Weir")
+                hits.map { it.bookId } shouldBe [427_578L, 1_234_567L]
+                hits.first().authors shouldBe ["Andy Weir"]
                 catalog.sentBody shouldContain "search(query:"
             }
         }
@@ -106,11 +106,11 @@ class HardcoverCatalogLookupsTest :
                 val books =
                     RecordingCatalog(lookupFixture("books-by-ids.json"))
                         .client
-                        .booksByIds("hc_at_1", listOf(427_578L, 1_234_567L))
+                        .booksByIds("hc_at_1", [427_578L, 1_234_567L])
                         .shouldBeInstanceOf<HardcoverCall.Ok<List<HardcoverCatalogBook>>>()
                         .value
                 books.single { it.id == 427_578L }.defaultAudioEditionId shouldBe 9_001L
-                books.single { it.id == 427_578L }.authors shouldBe listOf("Andy Weir", "Ray Porter")
+                books.single { it.id == 427_578L }.authors shouldBe ["Andy Weir", "Ray Porter"]
             }
         }
 

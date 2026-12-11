@@ -74,9 +74,9 @@ class AccountMenuTest :
 
             (host.querySelector(".menu") as HTMLElement).getAttribute("role") shouldBe "menu"
             val items = host.querySelectorAll(".menu-i").asList().filterIsInstance<HTMLElement>()
-            items.map { it.tagName } shouldBe listOf("BUTTON", "BUTTON")
-            items.map { it.getAttribute("role") } shouldBe listOf("menuitem", "menuitem")
-            items.map { it.getAttribute("type") } shouldBe listOf("button", "button")
+            items.map { it.tagName } shouldBe ["BUTTON", "BUTTON"]
+            items.map { it.getAttribute("role") } shouldBe ["menuitem", "menuitem"]
+            items.map { it.getAttribute("type") } shouldBe ["button", "button"]
         }
 
         test("opening moves focus onto the first item") {

@@ -29,9 +29,9 @@ class FtsPopulatorRebuildIfEmptyTest :
 
         fun populator(
             searchDao: SearchDao,
-            bookDao: BookDao = mock { everySuspend { getAllLive() } returns emptyList() },
-            contributorDao: ContributorDao = mock { everySuspend { getAllWithAliases() } returns emptyList() },
-            seriesDao: SeriesDao = mock { everySuspend { getAll() } returns emptyList() },
+            bookDao: BookDao = mock { everySuspend { getAllLive() } returns [] },
+            contributorDao: ContributorDao = mock { everySuspend { getAllWithAliases() } returns [] },
+            seriesDao: SeriesDao = mock { everySuspend { getAll() } returns [] },
         ) = FtsPopulator(
             bookDao = bookDao,
             contributorDao = contributorDao,
@@ -48,10 +48,10 @@ class FtsPopulatorRebuildIfEmptyTest :
                         everySuspend { clearBooksFts() } returns Unit
                         everySuspend { clearContributorsFts() } returns Unit
                         everySuspend { clearSeriesFts() } returns Unit
-                        everySuspend { getAllPrimaryAuthorNames() } returns emptyList()
-                        everySuspend { getAllPrimaryNarratorNames() } returns emptyList()
-                        everySuspend { getAllSeriesNamesGrouped() } returns emptyList()
-                        everySuspend { getAllGenreNamesGrouped() } returns emptyList()
+                        everySuspend { getAllPrimaryAuthorNames() } returns []
+                        everySuspend { getAllPrimaryNarratorNames() } returns []
+                        everySuspend { getAllSeriesNamesGrouped() } returns []
+                        everySuspend { getAllGenreNamesGrouped() } returns []
                     }
 
                 populator(searchDao).rebuildIfEmpty()

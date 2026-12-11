@@ -75,11 +75,11 @@ class OnBookFinishedPreservesDownloadsTest :
             try {
                 runTest(dispatcher) {
                     dao.insertAll(
-                        listOf(
+                        [
                             completed("f1", "b1"),
                             completed("f2", "b1"),
                             completed("stale", "b1").copy(state = DownloadState.DELETED, localPath = null),
-                        ),
+                        ],
                     )
 
                     val downloadRepository =
@@ -122,9 +122,9 @@ private class NoopEnqueuer : DownloadEnqueuer {
 private class NoopBookRepository : BookRepository {
     override suspend fun refreshBooks(): AppResult<Unit> = AppResult.Success(Unit)
 
-    override suspend fun getChapters(bookId: String): List<Chapter> = emptyList()
+    override suspend fun getChapters(bookId: String): List<Chapter> = []
 
-    override fun observeChapters(bookId: String): Flow<List<Chapter>> = flowOf(emptyList())
+    override fun observeChapters(bookId: String): Flow<List<Chapter>> = flowOf([])
 
     override fun observeBookTierLabels(bookId: String): Flow<TierLabels> = flowOf(TierLabels.None)
 
@@ -132,17 +132,17 @@ private class NoopBookRepository : BookRepository {
 
     override fun observeIsBookLive(id: String): Flow<Boolean> = flowOf(true)
 
-    override fun observeRandomUnstartedBooks(limit: Int): Flow<List<DiscoveryPick>> = flowOf(emptyList())
+    override fun observeRandomUnstartedBooks(limit: Int): Flow<List<DiscoveryPick>> = flowOf([])
 
-    override fun observeRecentlyAddedBooks(limit: Int): Flow<List<DiscoveryBook>> = flowOf(emptyList())
+    override fun observeRecentlyAddedBooks(limit: Int): Flow<List<DiscoveryBook>> = flowOf([])
 
-    override fun observeBookListItems(): Flow<List<BookListItem>> = flowOf(emptyList())
+    override fun observeBookListItems(): Flow<List<BookListItem>> = flowOf([])
 
-    override fun observeBookListItems(ids: List<String>): Flow<List<BookListItem>> = flowOf(emptyList())
+    override fun observeBookListItems(ids: List<String>): Flow<List<BookListItem>> = flowOf([])
 
     override suspend fun getBookListItem(id: String): BookListItem? = null
 
-    override suspend fun getBookListItems(ids: List<String>): List<BookListItem> = emptyList()
+    override suspend fun getBookListItems(ids: List<String>): List<BookListItem> = []
 
     override fun observeBookDetail(id: String): Flow<BookDetail?> = flowOf(null)
 
@@ -152,7 +152,7 @@ private class NoopBookRepository : BookRepository {
 
     override fun observeFirstSeriesId(id: String): Flow<String?> = flowOf(null)
 
-    override fun search(query: String): Flow<List<BookListItem>> = flowOf(emptyList())
+    override fun search(query: String): Flow<List<BookListItem>> = flowOf([])
 
     override suspend fun getBookDetail(id: String): BookDetail? = null
 

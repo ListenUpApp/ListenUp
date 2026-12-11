@@ -39,10 +39,10 @@ class DocumentCollectorTest :
 
             try {
                 val files =
-                    listOf(
+                    [
                         fileEntry(libraryRoot, bookRoot.resolve("01 Track.mp3"), FileType.AUDIO),
                         fileEntry(libraryRoot, pdfFile, FileType.EBOOK),
-                    )
+                    ]
 
                 val docs = collector.collect(Path(libraryRoot.toString()), Path(bookRoot.toString()), files)
 
@@ -67,14 +67,14 @@ class DocumentCollectorTest :
 
             try {
                 val files =
-                    listOf(
+                    [
                         fileEntry(tmpDir, kept, FileType.EBOOK),
                         fileEntry(tmpDir, vanished, FileType.EBOOK),
-                    )
+                    ]
 
                 val docs = collector.collect(Path(tmpDir.toString()), Path(bookRoot.toString()), files)
 
-                docs.map { it.relPath } shouldBe listOf("kept.epub")
+                docs.map { it.relPath } shouldBe ["kept.epub"]
             } finally {
                 tmpDir.toFile().deleteRecursively()
             }
@@ -95,10 +95,10 @@ class DocumentCollectorTest :
 
             try {
                 val files =
-                    listOf(
+                    [
                         fileEntry(libraryRoot, bookRoot.resolve("01 Track.mp3"), FileType.AUDIO),
                         fileEntry(libraryRoot, pdfFile, FileType.EBOOK),
-                    )
+                    ]
 
                 val docs = collector.collect(Path(libraryRoot.toString()), Path(bookRoot.toString()), files)
 
@@ -123,9 +123,9 @@ class DocumentCollectorTest :
 
             try {
                 val files =
-                    listOf(
+                    [
                         fileEntry(libraryRoot, audioFile, FileType.AUDIO),
-                    )
+                    ]
 
                 val docs = collector.collect(Path(libraryRoot.toString()), Path(bookRoot.toString()), files)
 

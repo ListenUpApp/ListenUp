@@ -79,7 +79,7 @@ class HomeFinishedTest :
         test("the finishers line names two and counts the rest, as a control into the readers") {
             var readers: String? = null
             val host =
-                card(finishedSlot(names = listOf("Maya", "Tom"), more = 3), homeActions(onOpenReaders = { readers = it }))
+                card(finishedSlot(names = ["Maya", "Tom"], more = 3), homeActions(onOpenReaders = { readers = it }))
             val link = host.querySelector(".home-finished-others") as HTMLElement
             link.textContent shouldBe "Maya, Tom and 3 more finished it too"
             link.click()
@@ -87,7 +87,7 @@ class HomeFinishedTest :
         }
 
         test("no names, no finishers line") {
-            card(finishedSlot(names = emptyList(), more = 2)).count(".home-finished-others") shouldBe 0
+            card(finishedSlot(names = [], more = 2)).count(".home-finished-others") shouldBe 0
         }
 
         test("no next book: no primary button") {

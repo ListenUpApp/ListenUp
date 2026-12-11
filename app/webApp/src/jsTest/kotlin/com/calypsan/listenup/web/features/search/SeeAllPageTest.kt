@@ -110,14 +110,14 @@ class SeeAllPageTest :
             val host =
                 mounts.mount {
                     ResultsList(
-                        result = searchResult(query = "dune", hits = listOf(bookHit("b1", "Dune"))),
+                        result = searchResult(query = "dune", hits = [bookHit("b1", "Dune")]),
                         openableTypes = SearchHitType.entries.toSet(),
                         onOpenHit = {},
                         onSeeAll = {},
                     )
                 }
 
-            rowNames(host) shouldContainExactly listOf("Dune")
+            rowNames(host) shouldContainExactly ["Dune"]
             seeAllButtons(host).size shouldBe 0
         }
 
@@ -137,7 +137,7 @@ class SeeAllPageTest :
             seeAllButtons(host).single().click()
             awaitFrame()
 
-            asked shouldContainExactly listOf(SearchHitType.CONTRIBUTOR)
+            asked shouldContainExactly [SearchHitType.CONTRIBUTOR]
         }
 
         test("the see-all page lists every hit, uncapped") {
@@ -151,7 +151,7 @@ class SeeAllPageTest :
         }
 
         test("one result is a result, not 1 results") {
-            val host = page(SeeAllSearchUiState.Results(SearchHitType.SERIES, "cosmere", listOf(seriesHit("s1", "Mistborn"))))
+            val host = page(SeeAllSearchUiState.Results(SearchHitType.SERIES, "cosmere", [seriesHit("s1", "Mistborn")]))
 
             text(host, ".sall-n") shouldBe "1 result"
         }
@@ -159,19 +159,19 @@ class SeeAllPageTest :
         test("opening a hit from the see-all page reports it") {
             val opened = mutableListOf<String>()
             val hit = bookHit("b7", "Best Served Cold")
-            val host = page(SeeAllSearchUiState.Results(SearchHitType.BOOK, "cold", listOf(hit)), onOpenHit = { opened += it.id })
+            val host = page(SeeAllSearchUiState.Results(SearchHitType.BOOK, "cold", [hit]), onOpenHit = { opened += it.id })
 
             (host.querySelector(".search-row") as HTMLElement).click()
             awaitFrame()
 
-            opened shouldContainExactly listOf("b7")
+            opened shouldContainExactly ["b7"]
         }
 
         test("the trail leads back to the search it expanded") {
             var back = 0
             val host =
                 page(
-                    SeeAllSearchUiState.Results(SearchHitType.BOOK, "dune", listOf(bookHit("b1", "Dune"))),
+                    SeeAllSearchUiState.Results(SearchHitType.BOOK, "dune", [bookHit("b1", "Dune")]),
                     onOpenSearch = { back++ },
                 )
 
@@ -186,7 +186,7 @@ class SeeAllPageTest :
             // Idle/Loading/TooShort carry no type — the query is in the URL but the state has not
             // settled — so the crumb says what the page is rather than guessing.
             seeAllTitle(SeeAllSearchUiState.Loading) shouldBe "All results"
-            seeAllTitle(SeeAllSearchUiState.Results(SearchHitType.CONTRIBUTOR, "q", emptyList())) shouldBe "Contributors"
+            seeAllTitle(SeeAllSearchUiState.Results(SearchHitType.CONTRIBUTOR, "q", [])) shouldBe "Contributors"
         }
 
         test("every non-result state says which one it is") {
@@ -194,7 +194,7 @@ class SeeAllPageTest :
             page(SeeAllSearchUiState.Idle).querySelector(".is-searching").shouldNotBeNull()
             page(SeeAllSearchUiState.TooShort).querySelector(".is-tooshort").shouldNotBeNull()
             page(SeeAllSearchUiState.Error("Search unavailable.")).querySelector(".is-error").shouldNotBeNull()
-            page(SeeAllSearchUiState.Results(SearchHitType.BOOK, "zzz", emptyList()))
+            page(SeeAllSearchUiState.Results(SearchHitType.BOOK, "zzz", []))
                 .querySelector(".is-noresults")
                 .shouldNotBeNull()
         }

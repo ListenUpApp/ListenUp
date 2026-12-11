@@ -43,7 +43,7 @@ class EntityRepositoryTest :
                     repo.upsertEntity(entityPayload("e1", homeBookId = "b1", name = "Reaper"), ACTOR)
 
                     val history = repo.listHistory(EntityId("e1"))
-                    history.map { it.op } shouldBe listOf(StoryWorldOp.UPDATE, StoryWorldOp.CREATE)
+                    history.map { it.op } shouldBe [StoryWorldOp.UPDATE, StoryWorldOp.CREATE]
                     history[0].before.shouldNotBeNull().name shouldBe "Darrow"
                     history[0].after.shouldNotBeNull().name shouldBe "Reaper"
                     history[1].before.shouldBeNull()
@@ -91,7 +91,7 @@ class EntityRepositoryTest :
 
                             val updates = repo.listHistory(EntityId(id)).filter { it.op == StoryWorldOp.UPDATE }.reversed()
                             updates shouldHaveSize 2
-                            updates.map { it.after.shouldNotBeNull().name } shouldContainExactlyInAnyOrder listOf("a", "b")
+                            updates.map { it.after.shouldNotBeNull().name } shouldContainExactlyInAnyOrder ["a", "b"]
                             val [first, last] = updates
                             first.before.shouldNotBeNull().name shouldBe "v0"
                             last.before shouldBe first.after

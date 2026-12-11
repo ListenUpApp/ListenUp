@@ -120,7 +120,7 @@ class BookRepositorySoftDeleteCascadeTest :
                         CollectionBookSyncPayload(id = "c1:book1", collectionId = "c1", bookId = "book1", createdAt = 1000L, revision = 0L),
                     )
 
-                    check(collectionBookRepo.findBookIdsForCollection("c1") == listOf("book1"))
+                    check(collectionBookRepo.findBookIdsForCollection("c1") == ["book1"])
                     check(bookMoodRepo.findAllForBook("book1").size == 1)
 
                     bookRepo.softDelete(BookId("book1"), clientOpId = null)
@@ -180,7 +180,7 @@ class BookRepositorySoftDeleteCascadeTest :
 
                     // Remove (tombstones book + its junctions), then re-add (revive) with floor 0.
                     bookRepo.softDelete(BookId("book1"), clientOpId = null)
-                    bookRepo.reviveByIds(listOf(BookId("book1")), cascadeFloor = 0L)
+                    bookRepo.reviveByIds([BookId("book1")], cascadeFloor = 0L)
 
                     // Memberships return with the book.
                     collectionBookRepo.findBookIdsForCollection("c1").shouldContainExactly("book1")

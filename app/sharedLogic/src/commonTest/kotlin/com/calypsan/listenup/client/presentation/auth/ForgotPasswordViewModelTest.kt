@@ -154,7 +154,7 @@ class ForgotPasswordViewModelTest :
                     vm.retryRequest()
                     runCurrent()
 
-                    repo.requestedEmails shouldBe listOf("ada@example.com", "ada@example.com")
+                    repo.requestedEmails shouldBe ["ada@example.com", "ada@example.com"]
                     vm.state.value.shouldBeInstanceOf<ForgotPasswordUiState.AwaitingApproval>()
                 } finally {
                     vm.close()

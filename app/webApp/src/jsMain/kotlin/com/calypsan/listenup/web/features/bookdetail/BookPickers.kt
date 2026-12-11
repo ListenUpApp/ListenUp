@@ -19,10 +19,10 @@ import org.jetbrains.compose.web.dom.Text
  * is a bad place to discover that a feature has that many moving parts.
  */
 data class BookPickers(
-    val myShelves: List<Shelf> = emptyList(),
+    val myShelves: List<Shelf> = [],
     /** The subset of [myShelves] that already holds this book — marked in the picker, as on iOS. */
-    val shelvesContainingBook: List<Shelf> = emptyList(),
-    val collections: List<Collection> = emptyList(),
+    val shelvesContainingBook: List<Shelf> = [],
+    val collections: List<Collection> = [],
     val onShowShelfPicker: () -> Unit,
     val onHideShelfPicker: () -> Unit,
     val onAddToShelf: (String) -> Unit,

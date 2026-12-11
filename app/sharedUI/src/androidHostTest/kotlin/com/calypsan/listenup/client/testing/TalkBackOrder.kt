@@ -31,7 +31,7 @@ object TalkBackOrder {
         shadowOf(manager).apply {
             setEnabled(true)
             setTouchExplorationEnabled(true)
-            setEnabledAccessibilityServiceList(listOf(AccessibilityServiceInfo()))
+            setEnabledAccessibilityServiceList([AccessibilityServiceInfo()])
         }
     }
 
@@ -47,7 +47,7 @@ object TalkBackOrder {
             checkNotNull(composeView.accessibilityNodeProvider) { "no accessibility provider on $composeView" }
         val root = rule.onNode(isRoot(), useUnmergedTree = true).fetchSemanticsNode()
         val next =
-            generateSequence(listOf(root)) { level -> level.flatMap { it.children }.ifEmpty { null } }
+            generateSequence([root]) { level -> level.flatMap { it.children }.ifEmpty { null } }
                 .flatten()
                 .mapNotNull { node ->
                     provider

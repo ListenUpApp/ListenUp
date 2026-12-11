@@ -104,7 +104,7 @@ class HomeFinishedCardTest {
     fun `the finishers line names the most recent two and counts the rest, and opens the readers`() {
         var readers: String? = null
         render(
-            finishedSlot(names = listOf("Maya", "Tom"), more = 3).card,
+            finishedSlot(names = ["Maya", "Tom"], more = 3).card,
             HomeActions.None.copy(onOpenReaders = { readers = it }),
         )
         composeRule.onNodeWithText("Maya, Tom and 3 more finished it too").performScrollTo().performClick()
@@ -113,13 +113,13 @@ class HomeFinishedCardTest {
 
     @Test
     fun `one, two and one-plus-more finishers read naturally`() {
-        render(finishedSlot(names = listOf("Maya"), more = 2).card)
+        render(finishedSlot(names = ["Maya"], more = 2).card)
         composeRule.onNodeWithText("Maya and 2 more finished it too").assertExists()
     }
 
     @Test
     fun `no names means no finishers line`() {
-        render(finishedSlot(names = emptyList(), more = 2).card)
+        render(finishedSlot(names = [], more = 2).card)
         composeRule.onAllNodesWithText("finished it too", substring = true).assertCountEquals(0)
     }
 

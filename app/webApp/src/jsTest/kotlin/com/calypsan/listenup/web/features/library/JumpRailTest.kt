@@ -28,41 +28,41 @@ class JumpRailTest :
             val root =
                 mounts.mount {
                     JumpRail(
-                        letters = railLetters(listOf(LetterSection("B", 0, 1), LetterSection("M", 1, 1), LetterSection("#", 2, 1))),
+                        letters = railLetters([LetterSection("B", 0, 1), LetterSection("M", 1, 1), LetterSection("#", 2, 1)]),
                         current = null,
                     ) {}
                 }
             val buttons = root.querySelectorAll(".lib-rail button").asList().map { it as HTMLElement }
             buttons.map { it.textContent } shouldBe ('A'..'Z').map { it.toString() } + "#"
-            buttons.filter { !it.hasAttribute("disabled") }.map { it.textContent } shouldBe listOf("B", "M", "#")
+            buttons.filter { !it.hasAttribute("disabled") }.map { it.textContent } shouldBe ["B", "M", "#"]
             buttons.first().getAttribute("aria-label") shouldBe "Jump to A"
             root.querySelector(".lib-rail")!!.getAttribute("aria-label") shouldBe "Jump to letter"
         }
 
         test("a recurring letter is one button, and a descending sort runs the rail Z to A") {
             val rail =
-                railLetters(listOf(LetterSection("Z", 0, 1), LetterSection("#", 1, 1), LetterSection("B", 2, 1), LetterSection("#", 3, 1)))
+                railLetters([LetterSection("Z", 0, 1), LetterSection("#", 1, 1), LetterSection("B", 2, 1), LetterSection("#", 3, 1)])
             rail.map { it.letter } shouldBe ('A'..'Z').reversed().map { it.toString() } + "#"
-            rail.filter { it.hasSection }.map { it.letter } shouldBe listOf("Z", "B", "#")
+            rail.filter { it.hasSection }.map { it.letter } shouldBe ["Z", "B", "#"]
         }
 
         test("a single letter offers no rail") {
-            railLetters(listOf(LetterSection("A", 0, 3))) shouldBe emptyList()
-            mounts.mount { JumpRail(letters = emptyList(), current = null) {} }.querySelector(".lib-rail") shouldBe null
+            railLetters([LetterSection("A", 0, 3)]) shouldBe []
+            mounts.mount { JumpRail(letters = [], current = null) {} }.querySelector(".lib-rail") shouldBe null
         }
 
         test("the current letter is marked, for the eye and for assistive tech") {
             val root =
                 mounts.mount {
-                    JumpRail(letters = railLetters(listOf(LetterSection("B", 0, 1), LetterSection("M", 1, 1))), current = "M") {}
+                    JumpRail(letters = railLetters([LetterSection("B", 0, 1), LetterSection("M", 1, 1)]), current = "M") {}
                 }
             val current = root.querySelectorAll(".lib-rail button[aria-current=true]").asList().map { it.textContent }
-            current shouldBe listOf("M")
+            current shouldBe ["M"]
         }
 
         test("pressing a letter scrolls its section into view and focuses its first book") {
             val books = (1..40).map { contractBook("a$it", "Alpha $it") } + (1..40).map { contractBook("z$it", "Zulu $it") }
-            val letters = listOf(LetterSection("A", 0, 40), LetterSection("Z", 40, 40))
+            val letters = [LetterSection("A", 0, 40), LetterSection("Z", 40, 40)]
             val root =
                 mounts.mount {
                     Div(attrs = {
@@ -89,7 +89,7 @@ class JumpRailTest :
         // is not even rendered yet. The spec above mounts outside any shell and never virtualises.
         test("inside the shell's scrollport, where the grid virtualises, a letter still jumps and focuses") {
             val books = (1..150).map { contractBook("a$it", "Alpha $it") } + (1..150).map { contractBook("z$it", "Zulu $it") }
-            val letters = listOf(LetterSection("A", 0, 150), LetterSection("Z", 150, 150))
+            val letters = [LetterSection("A", 0, 150), LetterSection("Z", 150, 150)]
             val port = Scrollport()
             val root =
                 mounts.mount {
@@ -130,7 +130,7 @@ class JumpRailTest :
                 (1..150).map { contractBook("a$it", "Alpha $it") } +
                     (1..3).map { contractBook("y$it", "Yew $it") } +
                     (1..3).map { contractBook("z$it", "Zulu $it") }
-            val letters = listOf(LetterSection("A", 0, 150), LetterSection("Y", 150, 3), LetterSection("Z", 153, 3))
+            val letters = [LetterSection("A", 0, 150), LetterSection("Y", 150, 3), LetterSection("Z", 153, 3)]
             val port = Scrollport()
             val root =
                 mounts.mount {
@@ -159,23 +159,23 @@ class JumpRailTest :
         }
 
         test("letter headers carry their caption") {
-            val books = listOf(contractBook("a1", "Alpha"), contractBook("a2", "Amber"), contractBook("z1", "Zulu"))
+            val books = [contractBook("a1", "Alpha"), contractBook("a2", "Amber"), contractBook("z1", "Zulu")]
             val root =
                 mounts.mount {
                     BooksWithRail(
                         books = books,
-                        letters = listOf(LetterSection("A", 0, 2), LetterSection("Z", 2, 1)),
+                        letters = [LetterSection("A", 0, 2), LetterSection("Z", 2, 1)],
                         statusOf = { null },
                         onOpenBook = {},
                     )
                 }
-            root.querySelectorAll(".lib-section").asList().map { it.textContent } shouldBe listOf("A2 books", "Z1 book")
+            root.querySelectorAll(".lib-section").asList().map { it.textContent } shouldBe ["A2 books", "Z1 book"]
         }
 
         test("no letters: no headers and no rail") {
             val root =
                 mounts.mount {
-                    BooksWithRail(books = listOf(contractBook("a1", "Alpha")), letters = emptyList(), statusOf = { null }, onOpenBook = {})
+                    BooksWithRail(books = [contractBook("a1", "Alpha")], letters = [], statusOf = { null }, onOpenBook = {})
                 }
             root.querySelectorAll(".lib-section").length shouldBe 0
             root.querySelector(".lib-rail") shouldBe null

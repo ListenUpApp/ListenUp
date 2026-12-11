@@ -31,7 +31,7 @@ data class BookListItem(
     val addedAt: Timestamp,
     val updatedAt: Timestamp,
     val description: String? = null,
-    override val series: List<BookSeries> = emptyList(),
+    override val series: List<BookSeries> = [],
     val publishYear: Int? = null,
     val publisher: String? = null,
     val language: String? = null,

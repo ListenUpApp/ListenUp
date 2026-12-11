@@ -70,11 +70,11 @@ class BookRepositoryChunkIsolationTest :
                     // LAST in the list — see the class KDoc for why position matters pre-fix.
                     val result =
                         repo.persistChunkIsolationBooks(
-                            listOf(
+                            [
                                 book("books/b1", title = "First"),
                                 book("books/b3", title = "Third"),
                                 book("books/b1", title = "PoisonDuplicate"),
-                            ),
+                            ],
                         )
 
                     // Both siblings committed; only the colliding duplicate failed.
@@ -98,7 +98,7 @@ class BookRepositoryChunkIsolationTest :
                     // Exactly one live row claims the "books/b1" natural key — the duplicate is truly
                     // gone, not merely shadowed.
                     sql.booksQueries
-                        .selectIdsByPaths(TEST_CHUNK_ISOLATION_FOLDER_ID.value, listOf("books/b1"))
+                        .selectIdsByPaths(TEST_CHUNK_ISOLATION_FOLDER_ID.value, ["books/b1"])
                         .executeAsList() shouldHaveSize 1
                 }
             }
@@ -157,10 +157,10 @@ private fun com.calypsan.listenup.server.testing.SqlTestDatabases.newChunkIsolat
 private fun book(
     rootRelPath: String,
     title: String = rootRelPath.substringAfterLast('/'),
-    authors: List<String> = emptyList(),
-    narrators: List<String> = emptyList(),
-    series: List<SeriesEntry> = emptyList(),
-    genres: List<String> = emptyList(),
+    authors: List<String> = [],
+    narrators: List<String> = [],
+    series: List<SeriesEntry> = [],
+    genres: List<String> = [],
 ): AnalyzedBook {
     val file =
         FileEntry(
@@ -177,13 +177,13 @@ private fun book(
             CandidateBook(
                 rootRelPath = rootRelPath,
                 isFile = false,
-                files = listOf(file),
+                files = [file],
             ),
         title = title,
         authors = authors,
         narrators = narrators,
         series = series,
         genres = genres,
-        tracks = listOf(TrackEntry(file = file)),
+        tracks = [TrackEntry(file = file)],
     )
 }

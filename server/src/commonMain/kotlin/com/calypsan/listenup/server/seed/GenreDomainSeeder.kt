@@ -15,7 +15,7 @@ private val logger = loggerFor<GenreDomainSeeder>()
 private data class GenreSeed(
     val name: String,
     val slug: String,
-    val children: List<GenreSeed> = emptyList(),
+    val children: List<GenreSeed> = [],
 )
 
 /**
@@ -25,17 +25,17 @@ private data class GenreSeed(
  * two levels deep; a few branches reach depth 3.
  */
 private val DEFAULT_GENRES: List<GenreSeed> =
-    listOf(
+    [
         GenreSeed(
             name = "Fiction",
             slug = "fiction",
             children =
-                listOf(
+                [
                     GenreSeed(
                         name = "Fantasy",
                         slug = "fantasy",
                         children =
-                            listOf(
+                            [
                                 GenreSeed("Epic Fantasy", "epic-fantasy"),
                                 GenreSeed("Urban Fantasy", "urban-fantasy"),
                                 GenreSeed("Dark Fantasy", "dark-fantasy"),
@@ -46,13 +46,13 @@ private val DEFAULT_GENRES: List<GenreSeed> =
                                 GenreSeed("Grimdark", "grimdark"),
                                 GenreSeed("Portal Fantasy", "portal-fantasy"),
                                 GenreSeed("Fairy Tale Retelling", "fairy-tale-retelling"),
-                            ),
+                            ],
                     ),
                     GenreSeed(
                         name = "Science Fiction",
                         slug = "science-fiction",
                         children =
-                            listOf(
+                            [
                                 GenreSeed("Hard Sci-Fi", "hard-sci-fi"),
                                 GenreSeed("Space Opera", "space-opera"),
                                 GenreSeed("Cyberpunk", "cyberpunk"),
@@ -61,13 +61,13 @@ private val DEFAULT_GENRES: List<GenreSeed> =
                                 GenreSeed("First Contact", "first-contact"),
                                 GenreSeed("Time Travel", "time-travel"),
                                 GenreSeed("Dystopian", "dystopian"),
-                            ),
+                            ],
                     ),
                     GenreSeed(
                         name = "Mystery & Thriller",
                         slug = "mystery-thriller",
                         children =
-                            listOf(
+                            [
                                 GenreSeed("Cozy Mystery", "cozy-mystery"),
                                 GenreSeed("Police Procedural", "police-procedural"),
                                 GenreSeed("Legal Thriller", "legal-thriller"),
@@ -75,105 +75,105 @@ private val DEFAULT_GENRES: List<GenreSeed> =
                                 GenreSeed("Espionage", "espionage"),
                                 GenreSeed("Crime Fiction", "crime-fiction"),
                                 GenreSeed("Noir", "noir"),
-                            ),
+                            ],
                     ),
                     GenreSeed(
                         name = "Romance",
                         slug = "romance",
                         children =
-                            listOf(
+                            [
                                 GenreSeed("Contemporary Romance", "contemporary-romance"),
                                 GenreSeed("Historical Romance", "historical-romance"),
                                 GenreSeed("Paranormal Romance", "paranormal-romance"),
                                 GenreSeed("Romantic Suspense", "romantic-suspense"),
                                 GenreSeed("Romantic Comedy", "romantic-comedy"),
-                            ),
+                            ],
                     ),
                     GenreSeed(
                         name = "Horror",
                         slug = "horror",
                         children =
-                            listOf(
+                            [
                                 GenreSeed("Supernatural Horror", "supernatural-horror"),
                                 GenreSeed("Cosmic Horror", "cosmic-horror"),
                                 GenreSeed("Gothic Horror", "gothic-horror"),
                                 GenreSeed("Slasher", "slasher"),
-                            ),
+                            ],
                     ),
                     GenreSeed("Literary Fiction", "literary-fiction"),
                     GenreSeed(
                         name = "Historical Fiction",
                         slug = "historical-fiction",
                         children =
-                            listOf(
+                            [
                                 GenreSeed("Ancient History", "ancient-history-fiction"),
                                 GenreSeed("Medieval", "medieval-fiction"),
                                 GenreSeed("Victorian", "victorian-fiction"),
                                 GenreSeed("World War", "world-war-fiction"),
-                            ),
+                            ],
                     ),
                     GenreSeed("Adventure", "adventure"),
                     GenreSeed("Humor", "humor"),
                     GenreSeed("Western", "western"),
-                ),
+                ],
         ),
         GenreSeed(
             name = "Non-Fiction",
             slug = "non-fiction",
             children =
-                listOf(
+                [
                     GenreSeed(
                         name = "Biography & Memoir",
                         slug = "biography-memoir",
                         children =
-                            listOf(
+                            [
                                 GenreSeed("Autobiography", "autobiography"),
                                 GenreSeed("Biography", "biography"),
                                 GenreSeed("Memoir", "memoir"),
-                            ),
+                            ],
                     ),
                     GenreSeed(
                         name = "Self-Help & Personal Development",
                         slug = "self-help",
                         children =
-                            listOf(
+                            [
                                 GenreSeed("Productivity", "productivity"),
                                 GenreSeed("Relationships", "relationships"),
                                 GenreSeed("Mental Health", "mental-health"),
                                 GenreSeed("Mindfulness", "mindfulness"),
-                            ),
+                            ],
                     ),
                     GenreSeed(
                         name = "Business & Finance",
                         slug = "business-finance",
                         children =
-                            listOf(
+                            [
                                 GenreSeed("Entrepreneurship", "entrepreneurship"),
                                 GenreSeed("Investing", "investing"),
                                 GenreSeed("Leadership", "leadership"),
                                 GenreSeed("Marketing", "marketing"),
-                            ),
+                            ],
                     ),
                     GenreSeed(
                         name = "History",
                         slug = "history",
                         children =
-                            listOf(
+                            [
                                 GenreSeed("Ancient History", "ancient-history"),
                                 GenreSeed("Modern History", "modern-history"),
                                 GenreSeed("Military History", "military-history"),
-                            ),
+                            ],
                     ),
                     GenreSeed(
                         name = "Science & Nature",
                         slug = "science-nature",
                         children =
-                            listOf(
+                            [
                                 GenreSeed("Physics", "physics"),
                                 GenreSeed("Biology", "biology"),
                                 GenreSeed("Astronomy", "astronomy"),
                                 GenreSeed("Environment", "environment"),
-                            ),
+                            ],
                     ),
                     GenreSeed("True Crime", "true-crime"),
                     GenreSeed("Religion & Spirituality", "religion-spirituality"),
@@ -183,29 +183,29 @@ private val DEFAULT_GENRES: List<GenreSeed> =
                     GenreSeed("Cooking & Food", "cooking-food"),
                     GenreSeed("Politics & Social Sciences", "politics-social"),
                     GenreSeed("Technology", "technology"),
-                ),
+                ],
         ),
         GenreSeed(
             name = "Children's & Young Adult",
             slug = "children-young-adult",
             children =
-                listOf(
+                [
                     GenreSeed("Picture Books", "picture-books"),
                     GenreSeed("Middle Grade", "middle-grade"),
                     GenreSeed(
                         name = "Young Adult",
                         slug = "young-adult",
                         children =
-                            listOf(
+                            [
                                 GenreSeed("YA Fantasy", "ya-fantasy"),
                                 GenreSeed("YA Sci-Fi", "ya-sci-fi"),
                                 GenreSeed("YA Romance", "ya-romance"),
                                 GenreSeed("YA Contemporary", "ya-contemporary"),
-                            ),
+                            ],
                     ),
-                ),
+                ],
         ),
-    )
+    ]
 
 /**
  * Seeds the default Genre taxonomy on a fresh installation. Writes through

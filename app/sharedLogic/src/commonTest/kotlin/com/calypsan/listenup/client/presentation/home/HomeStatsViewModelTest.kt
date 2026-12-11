@@ -78,7 +78,7 @@ class HomeStatsViewModelTest :
                         dailyBuckets = List(7) { DayBucket(it, 0L) },
                         currentStreakDays = 0,
                         longestStreakDays = 0,
-                        topGenres = emptyList(),
+                        topGenres = [],
                         totalSecondsThisWeek = 0L,
                     )
                 val vm = HomeStatsViewModel(stubRepo(MutableStateFlow(stats)))
@@ -121,8 +121,8 @@ class HomeStatsViewModelTest :
 
         test("Data carries the correct daily buckets and genres") {
             runTest {
-                val buckets = listOf(DayBucket(0, 1_800L), DayBucket(1, 900L))
-                val genres = listOf(GenreShare("Fiction", 1_200L))
+                val buckets = [DayBucket(0, 1_800L), DayBucket(1, 900L)]
+                val genres = [GenreShare("Fiction", 1_200L)]
                 val stats =
                     WeeklyStats(
                         dailyBuckets = buckets,
@@ -232,8 +232,8 @@ class HomeStatsViewModelTest :
                         totalSecondsThisWeek = 0L,
                         currentStreakDays = 1,
                         longestStreakDays = 1,
-                        dailyBuckets = emptyList(),
-                        topGenres = emptyList(),
+                        dailyBuckets = [],
+                        topGenres = [],
                     )
                 data.formattedListenTime shouldBe "0m"
             }
@@ -246,8 +246,8 @@ class HomeStatsViewModelTest :
                         totalSecondsThisWeek = 45 * 60L,
                         currentStreakDays = 0,
                         longestStreakDays = 1,
-                        dailyBuckets = emptyList(),
-                        topGenres = emptyList(),
+                        dailyBuckets = [],
+                        topGenres = [],
                     )
                 data.formattedListenTime shouldBe "45m"
             }
@@ -260,8 +260,8 @@ class HomeStatsViewModelTest :
                         totalSecondsThisWeek = 2 * 60 * 60L,
                         currentStreakDays = 0,
                         longestStreakDays = 1,
-                        dailyBuckets = emptyList(),
-                        topGenres = emptyList(),
+                        dailyBuckets = [],
+                        topGenres = [],
                     )
                 data.formattedListenTime shouldBe "2h"
             }
@@ -274,8 +274,8 @@ class HomeStatsViewModelTest :
                         totalSecondsThisWeek = (2 * 60 + 30) * 60L,
                         currentStreakDays = 0,
                         longestStreakDays = 1,
-                        dailyBuckets = emptyList(),
-                        topGenres = emptyList(),
+                        dailyBuckets = [],
+                        topGenres = [],
                     )
                 data.formattedListenTime shouldBe "2h 30m"
             }
@@ -288,8 +288,8 @@ class HomeStatsViewModelTest :
                         totalSecondsThisWeek = 0L,
                         currentStreakDays = 0,
                         longestStreakDays = 0,
-                        dailyBuckets = emptyList(),
-                        topGenres = emptyList(),
+                        dailyBuckets = [],
+                        topGenres = [],
                     )
                 data.hasData shouldBe false
             }
@@ -302,8 +302,8 @@ class HomeStatsViewModelTest :
                         totalSecondsThisWeek = 1L,
                         currentStreakDays = 0,
                         longestStreakDays = 1,
-                        dailyBuckets = emptyList(),
-                        topGenres = emptyList(),
+                        dailyBuckets = [],
+                        topGenres = [],
                     )
                 data.hasData shouldBe true
             }
@@ -316,8 +316,8 @@ class HomeStatsViewModelTest :
                         totalSecondsThisWeek = 100L,
                         currentStreakDays = 0,
                         longestStreakDays = 0,
-                        dailyBuckets = emptyList(),
-                        topGenres = emptyList(),
+                        dailyBuckets = [],
+                        topGenres = [],
                     )
                 data.streak shouldBe StreakDisplay(chipDays = null, bestDays = null)
             }
@@ -330,8 +330,8 @@ class HomeStatsViewModelTest :
                         totalSecondsThisWeek = 0L,
                         currentStreakDays = 0,
                         longestStreakDays = 7,
-                        dailyBuckets = emptyList(),
-                        topGenres = emptyList(),
+                        dailyBuckets = [],
+                        topGenres = [],
                     )
                 data.streak shouldBe StreakDisplay(chipDays = null, bestDays = 7)
             }
@@ -345,12 +345,12 @@ class HomeStatsViewModelTest :
                         currentStreakDays = 1,
                         longestStreakDays = 1,
                         dailyBuckets =
-                            listOf(
+                            [
                                 DayBucket(0, 1_800L),
                                 DayBucket(1, 3_600L),
                                 DayBucket(2, 2_400L),
-                            ),
-                        topGenres = emptyList(),
+                            ],
+                        topGenres = [],
                     )
                 data.maxDailySeconds shouldBe 3_600L
             }
@@ -363,8 +363,8 @@ class HomeStatsViewModelTest :
                         totalSecondsThisWeek = 0L,
                         currentStreakDays = 0,
                         longestStreakDays = 1,
-                        dailyBuckets = emptyList(),
-                        topGenres = emptyList(),
+                        dailyBuckets = [],
+                        topGenres = [],
                     )
                 data.maxDailySeconds shouldBe 0L
             }
@@ -388,10 +388,10 @@ private fun nonEmptyStats(
     longestStreak: Int = 1,
 ): WeeklyStats =
     WeeklyStats(
-        dailyBuckets = listOf(DayBucket(0, totalSeconds)) + List(6) { DayBucket(it + 1, 0L) },
+        dailyBuckets = [DayBucket(0, totalSeconds)] + List(6) { DayBucket(it + 1, 0L) },
         currentStreakDays = currentStreak,
         longestStreakDays = longestStreak,
-        topGenres = emptyList(),
+        topGenres = [],
         totalSecondsThisWeek = totalSeconds,
     )
 
