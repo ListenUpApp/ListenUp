@@ -224,10 +224,8 @@ internal class PendingImageUploadsImpl(
                 }
 
                 PendingImageKind.ContributorImage -> {
-                    if (imageStorage.contributorImageExists(entityId)) {
+                    ifOrNull(imageStorage.contributorImageExists(entityId)) {
                         imageStorage.getContributorImagePath(entityId)
-                    } else {
-                        null
                     }
                 }
             } ?: return null

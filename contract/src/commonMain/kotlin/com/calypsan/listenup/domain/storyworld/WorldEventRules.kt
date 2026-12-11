@@ -32,18 +32,14 @@ object WorldEventRules {
         homeSeriesId: SeriesId?,
         homeBookId: BookId?,
     ): ValidationError? =
-        if (homeSeriesId == null == (homeBookId == null)) {
+        ifOrNull(homeSeriesId == null == (homeBookId == null)) {
             ValidationError(message = "An event belongs to exactly one series or book.")
-        } else {
-            null
         }
 
     /** Why a new event can't have [type]: only [WorldEventType.UNKNOWN] can't. */
     fun creationProblem(type: WorldEventType): ValidationError? =
-        if (type == WorldEventType.UNKNOWN) {
+        ifOrNull(type == WorldEventType.UNKNOWN) {
             ValidationError(message = "Choose what kind of event this is.", field = "type")
-        } else {
-            null
         }
 
     /**

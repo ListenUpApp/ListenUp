@@ -73,10 +73,8 @@ fun RatingBreakdownSheet(
     AdaptiveSheet(
         title = stringResource(Res.string.book_detail_rating_sources_title),
         subtitle =
-            if (score != null && score.sourceCount >= 2) {
+            ifOrNull(score != null && score.sourceCount >= 2) {
                 stringResource(Res.string.book_detail_rating_combined_from, score.sourceCount.toString())
-            } else {
-                null
             },
         onDismiss = onDismiss,
     ) { _ ->

@@ -9,6 +9,7 @@ import io.kotest.matchers.doubles.shouldBeLessThan
 import io.kotest.matchers.floats.shouldBeLessThan as floatShouldBeLessThan
 import io.kotest.matchers.shouldBe
 import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.log10
@@ -37,13 +38,13 @@ private fun narration(
     return FloatArray(n) { i ->
         val t = i.toDouble() / sampleRate
         // Syllabic envelope on the bed, so the meter sees speech-like gating rather than a tone.
-        val syllable = 0.5 * (1.0 - cos(2.0 * PI * 4.0 * t))
-        val voice = bed * syllable * sin(2.0 * PI * 220.0 * i / sampleRate)
+        val syllable = 0.5 * (1.0 - cos(TAU * 4.0 * t))
+        val voice = bed * syllable * sin(TAU * 220.0 * i / sampleRate)
         val intoTransient = i % transientEvery
         val spike =
             if (intoTransient < transientLen) {
                 val shape = sin(PI * intoTransient / transientLen)
-                transient * shape * sin(2.0 * PI * 3000.0 * i / sampleRate)
+                transient * shape * sin(TAU * 3000.0 * i / sampleRate)
             } else {
                 0.0
             }

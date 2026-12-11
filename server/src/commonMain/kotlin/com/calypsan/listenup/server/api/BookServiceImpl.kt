@@ -533,18 +533,14 @@ internal class BookServiceImpl(
         // Resolve the filesystem path for non-managed covers BEFORE the transaction.
         // Embedded covers have no standalone file; Filesystem covers do.
         val filesystemPath =
-            if (!isManagedCover) {
+            ifOrNull(!isManagedCover) {
                 (repo.coverInfo(id) as? CoverInfo.Filesystem)?.path
-            } else {
-                null
             }
         // The managed file the row names — `covers/<bookId>.<ext>`, or a matched cover's content-named
         // `covers/<bookId>-<sha>.<ext>` (decision D1) — resolved before the row forgets it.
         val managedKey =
-            if (isManagedCover) {
+            ifOrNull(isManagedCover) {
                 (repo.coverInfo(id) as? CoverInfo.Managed)?.run { path.name.substringBeforeLast('.') }
-            } else {
-                null
             }
 
         val result: AppResult<Unit> =

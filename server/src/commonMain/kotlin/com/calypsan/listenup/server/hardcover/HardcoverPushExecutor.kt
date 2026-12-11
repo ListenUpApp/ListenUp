@@ -269,10 +269,8 @@ class HardcoverPushExecutor(
                 userBooks.setStatus(token, userBookId, HardcoverStatus.READING).valueOr { return it }
             }
             val adopted =
-                if (shelvedJustNow || moveToReading) {
+                ifOrNull(shelvedJustNow || moveToReading) {
                     adoptReadHardcoverOpened(startedAt, movedJustNow = moveToReading).valueOr { return it }
-                } else {
-                    null
                 }
             val read =
                 adopted

@@ -63,10 +63,8 @@ open class UpdateSeriesUseCase internal constructor(
             if (request.metadataChanged) {
                 val name = if (request.nameChanged) request.name else null
                 val description =
-                    if (request.descriptionChanged) {
+                    ifOrNull(request.descriptionChanged) {
                         request.description?.ifBlank { null }
-                    } else {
-                        null
                     }
 
                 val patch = SeriesUpdate(name = name, description = description)

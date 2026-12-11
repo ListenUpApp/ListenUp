@@ -371,11 +371,9 @@ internal class SettingsRepositoryImpl(
         peerServerApi.value = secureStorage.read(KEY_PEER_SERVER_API)
         outdatedDismissedFor.value =
             secureStorage.read(KEY_OUTDATED_DISMISSED)?.let { raw ->
-                if (raw.contains("|")) {
+                ifOrNull(raw.contains("|")) {
                     val [clientVersion, serverVersion] = raw.split("|", limit = 2)
                     clientVersion to serverVersion
-                } else {
-                    null
                 }
             }
     }

@@ -262,7 +262,7 @@ internal class DownloadSessionDelegate(
         val due =
             lock.withLock {
                 val last = lastRecordedPercent[key] ?: -1
-                (percent > last).also { if (it) lastRecordedPercent[key] = percent }
+                (percent > last).onTrue { lastRecordedPercent[key] = percent }
             }
         if (due) {
             trackedWrite { repository.updateProgress(tag.audioFileId, totalBytesWritten, totalBytesExpectedToWrite) }

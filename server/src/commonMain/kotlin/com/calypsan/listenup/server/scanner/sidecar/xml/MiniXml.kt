@@ -1,5 +1,9 @@
 package com.calypsan.listenup.server.scanner.sidecar.xml
 
+import kotlin.text.unicode.CodePoint
+import kotlin.text.unicode.ExperimentalUnicodeApi
+import kotlin.text.unicode.toCodePoint
+
 /**
  * Parses [input] into a small DOM rooted at one [XmlElement].
  *
@@ -268,25 +272,14 @@ private fun decodeEntity(entity: String): String? =
         }
     }
 
-/** Code point → String: BMP char, a surrogate pair for astral planes, or null if out of range / invalid. */
-private fun codePointToString(cp: Int?): String? =
-    when {
-        cp == null -> {
-            null
-        }
+/**
+ * The character [code] stands for, or null when it stands for none (negative, past U+10FFFF, or half of a surrogate
+ * pair), so the reference passes through literally. [toCodePoint] checks none of that itself.
+ */
+@OptIn(ExperimentalUnicodeApi::class)
+private fun codePointToString(code: Int?): String? {
+    val valid = code?.takeIf { it in Char.MIN_VALUE.code..CodePoint.MAX_VALUE.code && it !in SURROGATES } ?: return null
+    return valid.toCodePoint().toCharArray().concatToString()
+}
 
-        cp in 0x0000..0xD7FF || cp in 0xE000..0xFFFF -> {
-            cp.toChar().toString()
-        }
-
-        cp in 0x10000..0x10FFFF -> {
-            val v = cp - 0x10000
-            val high = (0xD800 + (v shr 10)).toChar()
-            val low = (0xDC00 + (v and 0x3FF)).toChar()
-            charArrayOf(high, low).concatToString()
-        }
-
-        else -> {
-            null
-        } // negative, lone surrogate (D800..DFFF), or > U+10FFFF → pass &#…; through literally
-    }
+private val SURROGATES = Char.MIN_SURROGATE.code..Char.MAX_SURROGATE.code

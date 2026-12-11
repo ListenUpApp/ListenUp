@@ -185,10 +185,8 @@ internal class ImageDownloader(
      * @return Absolute file path where the image is stored, or null if image doesn't exist
      */
     override fun getContributorImagePath(contributorId: String): String? =
-        if (imageStorage.contributorImageExists(contributorId)) {
+        ifOrNull(imageStorage.contributorImageExists(contributorId)) {
             imageStorage.getContributorImagePath(contributorId)
-        } else {
-            null
         }
 
     /**
@@ -332,10 +330,8 @@ internal class ImageDownloader(
      * @return Absolute file path where the avatar is stored, or null if not available
      */
     override fun getUserAvatarPath(userId: String): String? =
-        if (imageStorage.userAvatarExists(userId)) {
+        ifOrNull(imageStorage.userAvatarExists(userId)) {
             imageStorage.getUserAvatarPath(userId)
-        } else {
-            null
         }
 
     /**

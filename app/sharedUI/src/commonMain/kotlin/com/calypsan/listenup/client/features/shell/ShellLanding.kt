@@ -50,7 +50,7 @@ class ShellLandings(
     }
 
     /** True exactly once, for the screen [landing] is meant for. */
-    fun consume(landing: ShellLanding): Boolean = (pending == landing).also { if (it) pending = null }
+    fun consume(landing: ShellLanding): Boolean = (pending == landing).onTrue { pending = null }
 }
 
 /** The shell's landings; null outside the shell (previews, tests, the frozen desktop's other roots). */

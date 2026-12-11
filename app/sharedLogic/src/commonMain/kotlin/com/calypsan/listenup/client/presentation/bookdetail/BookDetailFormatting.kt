@@ -37,10 +37,8 @@ fun audioFormatSummary(files: List<AudioFile>): AudioFormat? {
     val totalBytes = files.sumOf { it.size }
     val totalMs = files.sumOf { it.duration }
     val bitrate =
-        if (totalMs > 0 && totalBytes > 0) {
+        ifOrNull(totalMs > 0 && totalBytes > 0) {
             (totalBytes * 8.0 / (totalMs / 1000.0) / 1000.0).roundToInt()
-        } else {
-            null
         }
     if (codec.isBlank() && bitrate == null) return null
     return AudioFormat(codec = codec, approxBitrateKbps = bitrate)

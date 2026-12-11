@@ -61,10 +61,8 @@ class UploadBooksViewModel(
                         filename = step.filename,
                         // Unknown sizes mean an indeterminate bar, not a bar stuck at zero.
                         fraction =
-                            if (step.totalBytes > 0L) {
+                            ifOrNull(step.totalBytes > 0L) {
                                 (step.bytesSent.toDouble() / step.totalBytes).toFloat().coerceIn(0f, 1f)
-                            } else {
-                                null
                             },
                     )
                 }

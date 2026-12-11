@@ -410,12 +410,10 @@ internal class ProfileEditRepositoryImpl(
         lastName: String?,
         user: UserEntity,
     ): String? =
-        if (firstName != null || lastName != null) {
+        ifOrNull(firstName != null || lastName != null) {
             listOfNotNull(firstName ?: user.firstName, lastName ?: user.lastName)
                 .joinToString(" ")
                 .ifBlank { null }
-        } else {
-            null
         }
 
     /** Discard the typed data from a successful result, preserving failures. */

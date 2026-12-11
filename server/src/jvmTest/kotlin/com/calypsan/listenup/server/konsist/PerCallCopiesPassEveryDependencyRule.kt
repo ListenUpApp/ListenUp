@@ -104,10 +104,8 @@ class PerCallCopiesPassEveryDependencyRule :
             val offenders =
                 copies.mapNotNull { [cls, fn, passed] ->
                     val declared = cls.primaryConstructor?.run { parameters.size } ?: 0
-                    if (passed < declared) {
+                    ifOrNull(passed < declared) {
                         "${cls.name}.${fn.name}() passes $passed of $declared constructor parameters @ ${fn.path}"
-                    } else {
-                        null
                     }
                 }
 

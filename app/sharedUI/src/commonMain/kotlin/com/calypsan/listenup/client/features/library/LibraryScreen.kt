@@ -280,12 +280,10 @@ internal fun LibraryLoadedContent(
                         },
                     onSelect = { multiSelect.enterSelectionMode(id) },
                     onAddToCollection =
-                        if (isAdmin) {
+                        ifOrNull(isAdmin) {
                             selectionState.collectOneOrNull(multiSelect)?.let { collect ->
                                 { collect(id) }
                             }
-                        } else {
-                            null
                         },
                     onEditDetails = if (isAdmin) onEditBook?.let { edit -> { edit(id) } } else null,
                 )
@@ -444,7 +442,7 @@ internal fun LibraryLoadedContent(
             state = selectionState,
             // Every book the Books grid shows, as filtered. The other sections pick no books.
             selectAll =
-                if (selectedSection == LibrarySection.Books) {
+                ifOrNull(selectedSection == LibrarySection.Books) {
                     val onScreen = state.books.map { it.id.value }
                     selectAllOffer(onScreen, selectedBookIds)?.let { offer ->
                         SelectAllAction(
@@ -454,8 +452,6 @@ internal fun LibraryLoadedContent(
                             onDeselectAll = multiSelect::deselectAll,
                         )
                     }
-                } else {
-                    null
                 },
         )
     }

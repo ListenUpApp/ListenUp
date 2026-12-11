@@ -382,15 +382,13 @@ internal object Mp4ChapterExtractor {
     ): LongArray {
         val stco = AtomWalker.findChild(bytes = bytes, start = stblAtom.dataOffset, end = stblAtom.end, type = "stco")
         val co64 =
-            if (stco == null) {
+            ifOrNull(stco == null) {
                 AtomWalker.findChild(
                     bytes = bytes,
                     start = stblAtom.dataOffset,
                     end = stblAtom.end,
                     type = "co64",
                 )
-            } else {
-                null
             }
         val [atom, is64] =
             when {

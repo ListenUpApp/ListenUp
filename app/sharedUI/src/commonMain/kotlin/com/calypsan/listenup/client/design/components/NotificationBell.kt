@@ -57,10 +57,8 @@ fun NotificationBell(
         // not the badge's "99+" cap: that cap exists so the pill can't stretch, which is a visual
         // concern a screen reader doesn't share.
         val unreadAnnouncement =
-            if (unreadCount > 0) {
+            ifOrNull(unreadCount > 0) {
                 stringResource(Res.string.notifications_unread_count_a11y, unreadCount)
-            } else {
-                null
             }
         IconButton(
             onClick = {

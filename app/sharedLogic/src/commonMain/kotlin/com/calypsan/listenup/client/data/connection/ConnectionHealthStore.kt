@@ -255,9 +255,7 @@ private fun evaluateVersionGap(
     // Rule 3: a major-version gap. Minor/patch skew is NOT a signal (rule 4 → null).
     val client = Semver.parseOrNull(identity.version) ?: return null
     val server = Semver.parseOrNull(serverVersion) ?: return null
-    return if (client.major != server.major) {
+    return ifOrNull(client.major != server.major) {
         ConnectionHealth.Outdated(identity.version, serverVersion)
-    } else {
-        null
     }
 }

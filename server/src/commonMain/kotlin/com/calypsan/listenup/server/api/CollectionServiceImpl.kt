@@ -49,12 +49,10 @@ internal const val MAX_COLLECTIONS_PER_BOOK = 200
  * [MAX_COLLECTIONS_PER_BOOK], or `null` when [collectionIds] is within the bound.
  */
 private fun overCollectionCap(collectionIds: List<CollectionId>): CollectionError.InvalidInput? =
-    if (collectionIds.size > MAX_COLLECTIONS_PER_BOOK) {
+    ifOrNull(collectionIds.size > MAX_COLLECTIONS_PER_BOOK) {
         CollectionError.InvalidInput(
             debugInfo = "collectionIds: size ${collectionIds.size} exceeds max $MAX_COLLECTIONS_PER_BOOK",
         )
-    } else {
-        null
     }
 
 /**
@@ -378,12 +376,10 @@ internal class CollectionServiceImpl(
         val inboxId = getOrCreateInbox(libraryIdValue).getOrElse { return AppResult.Failure(it) }.id.value
 
         val allBooksId =
-            if (targetsByBookId.values.any { it.isEmpty() }) {
+            ifOrNull(targetsByBookId.values.any { it.isEmpty() }) {
                 getOrCreateSystemCollection(libraryIdValue, SystemCollectionType.ALL_BOOKS)
                     .getOrElse { return AppResult.Failure(it) }
                     .id.value
-            } else {
-                null
             }
 
         validateReleaseTargets(targetsByBookId.values.flatten().toSet(), libraryIdValue)?.let {

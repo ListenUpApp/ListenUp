@@ -23,7 +23,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.design.motion.rememberAmbientLoop
-import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.sin
 
 /** The track's thickness, active and inactive alike; the active one waves about its centre line. */
@@ -91,7 +91,7 @@ internal fun DriveScrubberWavePhase(
     travels: Boolean,
 ) {
     val loop =
-        if (travels) {
+        ifOrNull(travels) {
             rememberAmbientLoop(
                 initialValue = 0f,
                 targetValue = 1f,
@@ -99,8 +99,6 @@ internal fun DriveScrubberWavePhase(
                 restValue = 0f,
                 label = "scrubber-wave-phase",
             )
-        } else {
-            null
         }
     SideEffect { phase.loop = loop }
 }
@@ -207,7 +205,7 @@ internal fun DrawScope.drawScrubberWave(
     fun pointAt(distance: Float) =
         Offset(
             from + direction * distance,
-            centreY + crest * sin(2f * PI.toFloat() * (distance / wavelength - phase)),
+            centreY + crest * sin(TAU.toFloat() * (distance / wavelength - phase)),
         )
 
     val end = (length - cap).coerceAtLeast(cap)

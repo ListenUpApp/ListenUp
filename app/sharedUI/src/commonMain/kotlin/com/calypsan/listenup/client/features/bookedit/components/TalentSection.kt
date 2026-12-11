@@ -232,10 +232,8 @@ private fun RoleContributorSection(
                 AutocompleteResultItem(
                     name = result.name,
                     subtitle =
-                        if (result.bookCount > 0) {
+                        ifOrNull(result.bookCount > 0) {
                             "${result.bookCount} ${if (result.bookCount == 1) "book" else "books"}"
-                        } else {
-                            null
                         },
                     // No haptic here: AutocompleteResultItem already ticks for the pick.
                     onClick = { pickResult(result) },

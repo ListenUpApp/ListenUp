@@ -59,12 +59,8 @@ internal fun miniLineText(
             joinDots(
                 "Paused",
                 chapterWords(line.number, line.title),
-                if (fit ==
-                    MiniLineFit.Phone
-                ) {
+                ifOrNull(fit == MiniLineFit.Phone) {
                     phoneTrailing(sleepRemainingMs.takeIf { line.sleepArmed }, progress)
-                } else {
-                    null
                 },
             )
         }

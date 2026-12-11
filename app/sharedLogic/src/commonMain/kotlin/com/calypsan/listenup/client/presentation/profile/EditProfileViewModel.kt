@@ -401,10 +401,8 @@ class EditProfileViewModel(
         val [baselineFirst, baselineLast] = resolveNameFields(user.displayName, user.firstName, user.lastName)
         val nameChanged = form.firstName != baselineFirst || form.lastName != baselineLast
         val passwordChange =
-            if (anyPasswordField(form)) {
+            ifOrNull(anyPasswordField(form)) {
                 PasswordChange(currentPassword = form.currentPassword, newPassword = form.newPassword)
-            } else {
-                null
             }
 
         if (!nameChanged && changedTagline == null && passwordChange == null) return true

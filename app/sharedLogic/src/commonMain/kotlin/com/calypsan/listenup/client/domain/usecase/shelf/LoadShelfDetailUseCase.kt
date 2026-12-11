@@ -40,10 +40,8 @@ open class LoadShelfDetailUseCase(
                 shelfDetail.books.map { book ->
                     val bookId = book.id
                     val localCoverPath =
-                        if (imageRepository.bookCoverExists(bookId)) {
+                        ifOrNull(imageRepository.bookCoverExists(bookId)) {
                             imageRepository.getBookCoverPath(bookId)
-                        } else {
-                            null
                         }
                     book.copy(coverPath = localCoverPath)
                 }

@@ -583,13 +583,11 @@ class BookEditViewModel(
             tags = tags,
             moods = moods,
             pendingCover =
-                if (pendingCoverData != null && pendingCoverFilename != null) {
+                ifOrNull(pendingCoverData != null && pendingCoverFilename != null) {
                     PendingCover(
                         data = pendingCoverData,
                         filename = pendingCoverFilename,
                     )
-                } else {
-                    null
                 },
         )
 }

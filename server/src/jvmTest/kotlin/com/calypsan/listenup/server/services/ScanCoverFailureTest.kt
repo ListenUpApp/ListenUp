@@ -344,10 +344,8 @@ private fun makeRepo(
     val bus = ChangeBus()
     val syncRegistry = SyncRegistry()
     val coverStore =
-        if (configureCoverStore && homeDir != null) {
+        ifOrNull(configureCoverStore && homeDir != null) {
             CoverImageStore(ImageStore(IoPath(homeDir.resolve("covers").toString()), MAX_COVER_BYTES))
-        } else {
-            null
         }
     return BookRepository(
         db = sql,

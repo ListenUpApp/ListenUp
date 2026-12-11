@@ -51,10 +51,8 @@ object BrowseTree {
      * @return Book ID or null if not a book media ID
      */
     fun extractBookId(mediaId: String): String? =
-        if (mediaId.startsWith(PREFIX_BOOK)) {
+        ifOrNull(mediaId.startsWith(PREFIX_BOOK)) {
             mediaId.removePrefix(PREFIX_BOOK)
-        } else {
-            null
         }
 
     /**
@@ -62,10 +60,8 @@ object BrowseTree {
      * @return Series ID or null if not a series media ID
      */
     fun extractSeriesId(mediaId: String): String? =
-        if (mediaId.startsWith(PREFIX_SERIES)) {
+        ifOrNull(mediaId.startsWith(PREFIX_SERIES)) {
             mediaId.removePrefix(PREFIX_SERIES)
-        } else {
-            null
         }
 
     /**
@@ -73,10 +69,8 @@ object BrowseTree {
      * @return Author ID or null if not an author media ID
      */
     fun extractAuthorId(mediaId: String): String? =
-        if (mediaId.startsWith(PREFIX_AUTHOR)) {
+        ifOrNull(mediaId.startsWith(PREFIX_AUTHOR)) {
             mediaId.removePrefix(PREFIX_AUTHOR)
-        } else {
-            null
         }
 
     /**

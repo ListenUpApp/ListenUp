@@ -81,14 +81,12 @@ fun ClickableContributorLine(
             modifier
         }
     val foldedText =
-        if (folded) {
+        ifOrNull(folded) {
             stringResource(
                 overflowTextRes,
                 contributors.first().name,
                 contributors.size - 1,
             )
-        } else {
-            null
         }
     val tokens: @Composable (Modifier, Arrangement.Horizontal) -> Unit = { rowModifier, arrangement ->
         // [style] was resolved where the caller stands; inside the words' own direction their side is this one's.
