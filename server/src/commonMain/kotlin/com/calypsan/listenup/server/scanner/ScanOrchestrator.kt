@@ -116,7 +116,7 @@ internal class ScanOrchestrator(
         val stale =
             mutex.withLock {
                 val current = bundle
-                if (current != null && current.library.id == libraryId) {
+                ifOrNull(current != null && current.library.id == libraryId) {
                     val updatedLibrary = current.library.copy(folders = current.library.folders + folder)
                     // Supersede the old scanner BEFORE swapping so a scan already in flight on it drops
                     // its stale result instead of sweeping the new folder's books (A8).
@@ -125,8 +125,6 @@ internal class ScanOrchestrator(
                     // (a full scan walks the Scanner's roots; a snapshot-only patch wouldn't reach it).
                     bundle = scannerFactory(updatedLibrary)
                     current
-                } else {
-                    null
                 }
             }
         // Close the old coordinator outside the lock — closes the incremental channel,

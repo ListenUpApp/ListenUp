@@ -74,10 +74,8 @@ internal fun ReviewContent(
     ) {
         item(key = "users_header", contentType = CONTENT_TYPE_SECTION_HEADER) {
             val reviewCount =
-                if (unresolvedUserCount > 0) {
+                ifOrNull(unresolvedUserCount > 0) {
                     stringResource(Res.string.import_to_review_count, unresolvedUserCount.toString())
-                } else {
-                    null
                 }
             ReviewSectionHeader(
                 label = stringResource(Res.string.import_users_in_backup),

@@ -94,10 +94,8 @@ internal fun PersonFindPane(
                     LibraryStrip(
                         library = library,
                         steps =
-                            if (results != null && name != null) {
+                            ifOrNull(results != null && name != null) {
                                 personStepsLine(results.steps, name)
-                            } else {
-                                null
                             },
                     )
                 }

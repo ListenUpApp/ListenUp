@@ -205,7 +205,7 @@ internal object ErrorMapper {
     suspend fun forResponse(exception: ResponseException): AppError {
         val status = exception.response.status.value
         val body =
-            if (status in CLIENT_ERROR_STATUSES && status != HttpStatusCode.Unauthorized.value) {
+            ifOrNull(status in CLIENT_ERROR_STATUSES && status != HttpStatusCode.Unauthorized.value) {
                 try {
                     exception.response.bodyAsText()
                 } catch (e: CancellationException) {
@@ -217,8 +217,6 @@ internal object ErrorMapper {
                         ).debug(e) { "Could not read the body of a $status reply; mapping it by status" }
                     null
                 }
-            } else {
-                null
             }
         return forHttpResponse(status, body, debugInfo = exception.message)
     }

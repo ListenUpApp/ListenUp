@@ -42,8 +42,8 @@ class CollectionLiteralsRule :
         }
     })
 
-/** Android app and test-tool modules compiled without the project's Kotlin flags, so a literal does not compile there. */
-private val PLAIN_ANDROID_MODULES = ["/app/androidApp/", "/app/baselineprofile/", "/app/storeshots/"]
+/** Android app and test-tool modules compiled without the project's Kotlin flags and opt-ins, so its newest syntax does not compile there. */
+internal val PLAIN_ANDROID_MODULES = ["/app/androidApp/", "/app/baselineprofile/", "/app/storeshots/"]
 
 private val LIST_CALL = Regex("""(?<![\w.:"])(?:listOf\((?!\s*\*)|emptyList\()""")
 

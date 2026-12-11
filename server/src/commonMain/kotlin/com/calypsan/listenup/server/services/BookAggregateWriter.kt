@@ -73,12 +73,10 @@ internal class BookAggregateWriter(
         // an intentional user edit. A subsequent USER edit (value.chapterSource == USER) is
         // still allowed through.
         val existingChapterSource =
-            if (existed) {
+            ifOrNull(existed) {
                 db.booksQueries
                     .selectChapterSourceById(value.id)
                     .executeAsOneOrNull()
-            } else {
-                null
             }
         val preserveChapters =
             existingChapterSource == ChapterSource.USER.name.lowercase() &&

@@ -22,6 +22,8 @@ kotlin {
     // Tests drive time with kotlinx-coroutines-test, whose dispatchers are still experimental API.
     // Production code opts in where it uses an experimental API, so a reader sees it there.
     sourceSets.configureEach {
+        // `ifOrNull`, `onTrue` and `onFalse` (Kotlin 2.5), used wherever they read better.
+        languageSettings.optIn("kotlin.ExperimentalStdlibApi")
         if (name.endsWith("Test")) languageSettings.optIn("kotlinx.coroutines.ExperimentalCoroutinesApi")
     }
 
@@ -66,7 +68,11 @@ configurations.configureEach {
 // Kotlin/JS emits ES2020, so a Kotlin `Long` is a native `BigInt` instead of an emulated object.
 // Every JS compilation targets the same edition: the web app links them into one bundle.
 kotlin.targets.withType<KotlinJsIrTarget>().configureEach {
-    compilerOptions { target.set("es2020") }
+    compilerOptions {
+        target.set("es2020")
+        // Dividing an Int by zero throws in the browser, as it does on the JVM and native, instead of yielding 0.
+        freeCompilerArgs.add("-Xinteger-division-check")
+    }
 }
 
 // Swift Export compiles bridge code it generates from our dependencies' APIs (kotlinx-coroutines,

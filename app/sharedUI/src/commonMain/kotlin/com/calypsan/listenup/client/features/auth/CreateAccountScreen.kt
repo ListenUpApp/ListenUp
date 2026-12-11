@@ -184,13 +184,11 @@ private fun CreateAccountScreen(
             CreateAccountMode.Register -> Res.string.auth_create_an_account_request_an
         }
     val badge =
-        if (mode == CreateAccountMode.Setup) {
+        ifOrNull(mode == CreateAccountMode.Setup) {
             AuthBadge(
                 icon = ListenUpIcons.AdminPanelSettings,
                 label = stringResource(Res.string.auth_server_administrator),
             )
-        } else {
-            null
         }
 
     Box(modifier = modifier.fillMaxSize()) {

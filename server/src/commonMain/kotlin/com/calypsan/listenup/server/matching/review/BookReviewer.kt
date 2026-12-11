@@ -189,10 +189,8 @@ internal class BookReviewer(
                 retryAfterSeconds = rateLimited.mapNotNull { it.retryAfterSeconds }.maxOrNull(),
             )
         }
-        return if (CoreFailure.TimedOut in failures) {
+        return ifOrNull(CoreFailure.TimedOut in failures) {
             MetadataError.ExternalTimeout(debugInfo = "review: a candidate source didn't answer in time")
-        } else {
-            null
         }
     }
 

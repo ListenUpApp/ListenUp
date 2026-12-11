@@ -109,11 +109,9 @@ internal object MatchPlanner {
             }
 
             is ImageChoice.Candidate -> {
-                if (model.covers.none { it.candidate.optionId == choice.optionId }) {
+                ifOrNull(model.covers.none { it.candidate.optionId == choice.optionId }) {
                     model.sourceFailure
                         ?: MetadataError.ReviewOutdated(debugInfo = "cover ${choice.optionId} is no longer offered")
-                } else {
-                    null
                 }
             }
         }

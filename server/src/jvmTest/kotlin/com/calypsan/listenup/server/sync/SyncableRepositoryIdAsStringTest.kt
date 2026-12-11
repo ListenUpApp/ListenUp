@@ -242,7 +242,7 @@ internal class FixtureRepository(
                 sql = "SELECT id, label, revision, updated_at, deleted_at FROM fixture_idAsString_test WHERE id = ?",
                 mapper = { cursor ->
                     QueryResult.Value(
-                        if (cursor.next().value) {
+                        ifOrNull(cursor.next().value) {
                             FixturePayload(
                                 id = FixtureId(cursor.getString(0)!!),
                                 label = cursor.getString(1)!!,
@@ -250,8 +250,6 @@ internal class FixtureRepository(
                                 updatedAt = cursor.getLong(3)!!,
                                 deletedAt = cursor.getLong(4),
                             )
-                        } else {
-                            null
                         },
                     )
                 },

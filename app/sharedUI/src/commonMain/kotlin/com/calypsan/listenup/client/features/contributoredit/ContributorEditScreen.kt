@@ -561,10 +561,8 @@ internal fun ContributorPhotoEditor(
     val stagedBytes = state.pendingImageData
     val stagedName = state.pendingImageFilename
     val savedRequest =
-        if (editing == ContributorFrameEdit.Existing && stagedBytes == null) {
+        ifOrNull(editing == ContributorFrameEdit.Existing && stagedBytes == null) {
             rememberContributorImageRequest(state.contributorId, state.imagePath)
-        } else {
-            null
         }
     val source =
         when (editing) {
@@ -585,12 +583,8 @@ internal fun ContributorPhotoEditor(
     FrameEditorDialog(
         source = source,
         initialFrame =
-            if (editing ==
-                ContributorFrameEdit.Existing
-            ) {
+            ifOrNull(editing == ContributorFrameEdit.Existing) {
                 state.pendingImageFrame ?: state.imageFrame
-            } else {
-                null
             },
         shape = FrameShape.Circle,
         confirm = FrameConfirm.Done,

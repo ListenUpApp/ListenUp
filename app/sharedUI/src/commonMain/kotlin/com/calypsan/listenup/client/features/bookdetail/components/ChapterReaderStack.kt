@@ -168,7 +168,7 @@ internal fun ProvideLiveGlow(
     content: @Composable () -> Unit,
 ) {
     val clock =
-        if (isAnyoneListening) {
+        ifOrNull(isAnyoneListening) {
             rememberAmbientLoop(
                 initialValue = 0f,
                 targetValue = GLOW_CYCLE_MS.toFloat(),
@@ -176,8 +176,6 @@ internal fun ProvideLiveGlow(
                 restValue = STILL_GLOW,
                 label = "live glow",
             )
-        } else {
-            null
         }
     CompositionLocalProvider(LocalLiveGlowClock provides clock, content = content)
 }

@@ -252,10 +252,8 @@ private fun PhoneBarContent(
 /** "Resume" for Android's background refusal, whose primary is Play; null keeps "Play". */
 @Composable
 internal fun miniPlayLabel(line: MiniPlayerLine): String? =
-    if (line is MiniPlayerLine.Problem && line.error is PlaybackError.BlockedInBackground) {
+    ifOrNull(line is MiniPlayerLine.Problem && line.error is PlaybackError.BlockedInBackground) {
         stringResource(Res.string.player_mini_resume)
-    } else {
-        null
     }
 
 /** "Reconnecting. Pause" for the busy control while a dropped connection recovers (board `Reconnecting`). */

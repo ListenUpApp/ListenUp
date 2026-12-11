@@ -72,11 +72,10 @@ fun ImageFrame.validate(): ValidationError? =
 
 /** [ImageFrame.validate], plus a non-blank [ImageFraming.imageVersion] of at most [ImageFraming.MAX_IMAGE_VERSION_LENGTH]. */
 fun ImageFraming.validate(): ValidationError? =
-    frame.validate() ?: if (imageVersion.isBlank() || imageVersion.length > ImageFraming.MAX_IMAGE_VERSION_LENGTH) {
-        invalidImageFrame("imageVersion length ${imageVersion.length}")
-    } else {
-        null
-    }
+    frame.validate()
+        ?: ifOrNull(imageVersion.isBlank() || imageVersion.length > ImageFraming.MAX_IMAGE_VERSION_LENGTH) {
+            invalidImageFrame("imageVersion length ${imageVersion.length}")
+        }
 
 /** The version token of a content-addressed image path: `contributors/<sha>.jpg` → `<sha>`. */
 fun contentVersionOf(imagePath: String): String = imagePath.substringAfterLast('/').substringBeforeLast('.')

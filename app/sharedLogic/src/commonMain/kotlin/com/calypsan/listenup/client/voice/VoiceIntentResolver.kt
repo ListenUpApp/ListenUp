@@ -198,10 +198,8 @@ class VoiceIntentResolver(
                         booksWithSequence.indexOfFirst { [book, _] ->
                             book.id.value == context.currentBookId
                         }
-                    if (currentIndex >= 0 && currentIndex < booksWithSequence.size - 1) {
+                    ifOrNull(currentIndex >= 0 && currentIndex < booksWithSequence.size - 1) {
                         booksWithSequence[currentIndex + 1].first.id.value
-                    } else {
-                        null
                     }
                 }
 

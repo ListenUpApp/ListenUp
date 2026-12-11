@@ -179,10 +179,8 @@ internal class AdminSettingsServiceImpl(
                 pausedUntil = sources.pausedUntil(source.ratingSource, now),
                 unavailable = (source.availability() as? RatingSourceAvailability.Unavailable)?.reason,
                 connectionUsername =
-                    if (source.ratingSource == ExternalRatingSource.HARDCOVER) {
+                    ifOrNull(source.ratingSource == ExternalRatingSource.HARDCOVER) {
                         hardcoverSource?.accountName()
-                    } else {
-                        null
                     },
             )
         }

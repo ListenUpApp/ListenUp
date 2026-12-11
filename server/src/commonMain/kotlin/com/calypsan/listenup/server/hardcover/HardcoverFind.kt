@@ -82,10 +82,8 @@ internal class HardcoverFind(
      * state [find] reads beyond the lookup, so a link made or removed never meets an answer from before it.
      */
     suspend fun cacheDiscriminator(lookup: FindLookup): String? =
-        if (lookup.identify && lookup.keys.all { it.id.toLongOrNull() == null }) {
+        ifOrNull(lookup.identify && lookup.keys.all { it.id.toLongOrNull() == null }) {
             links.catalogBookFor(lookup.bookId)?.toString()
-        } else {
-            null
         }
 
     /** The book's Hardcover refs, else anyone's link for it. */

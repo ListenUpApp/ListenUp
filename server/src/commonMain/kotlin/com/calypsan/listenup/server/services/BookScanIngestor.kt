@@ -389,11 +389,9 @@ internal class BookScanIngestor(
                 val rootRelPath = analyzed.candidate.rootRelPath
                 val identityFile = analyzed.candidate.identityFile()
                 val candidates = identityFile?.inode?.let { inodeCandidates[it] }
-                val movedFrom =
-                    if (identityFile != null && candidates != null) {
+                val movedFrom: BookId? =
+                    ifOrNull(identityFile != null && candidates != null) {
                         locationManager.trustedMoveOnDisk(candidates, identityFile.size, occupancy)
-                    } else {
-                        null
                     }
                 val existing = byPath[rootRelPath] ?: movedFrom
                 Resolved(analyzed, existing ?: BookId(Uuid.random().toString()), isNew = existing == null)

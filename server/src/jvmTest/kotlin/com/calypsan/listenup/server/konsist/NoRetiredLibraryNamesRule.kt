@@ -38,10 +38,8 @@ class NoRetiredLibraryNamesRule :
             val offenders =
                 sources.flatMap { file ->
                     file.readLines().mapIndexedNotNull { index, line ->
-                        if (line.namesRetiredLibrary()) {
+                        ifOrNull(line.namesRetiredLibrary()) {
                             "${file.relativeTo(File(Konsist.projectRootPath))}:${index + 1}: ${line.trim()}"
-                        } else {
-                            null
                         }
                     }
                 }

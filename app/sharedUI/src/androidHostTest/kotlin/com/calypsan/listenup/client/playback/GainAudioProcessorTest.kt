@@ -16,7 +16,7 @@ import io.kotest.matchers.ints.shouldBeLessThan
 import io.kotest.matchers.shouldBe
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.sin
 
 private const val SAMPLE_RATE = 44_100
@@ -48,7 +48,7 @@ private fun sine16(
     frequencyHz: Double = 440.0,
     amplitude: Double = 0.5,
 ) = ShortArray(frames) { frame ->
-    (sin(2.0 * PI * frequencyHz * frame / sampleRate) * amplitude * Short.MAX_VALUE).toInt().toShort()
+    (sin(TAU * frequencyHz * frame / sampleRate) * amplitude * Short.MAX_VALUE).toInt().toShort()
 }
 
 /** `configure` only stages a format; `flush` is what makes it current, so tests always do both. */

@@ -51,9 +51,7 @@ fun uploadSelectionRefusal(candidates: List<UploadCandidate>): UploadSelectionRe
         )
     }
     val total = candidates.sumOf { it.source.size ?: 0L }
-    return if (total > UploadLimits.MAX_SESSION_BYTES) {
+    return ifOrNull(total > UploadLimits.MAX_SESSION_BYTES) {
         UploadSelectionRefusal.TooLarge(bytes = total, limitBytes = UploadLimits.MAX_SESSION_BYTES)
-    } else {
-        null
     }
 }

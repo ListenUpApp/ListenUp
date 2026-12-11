@@ -245,7 +245,7 @@ internal class UserScopedFixtureRepository(
                 sql = "SELECT id, label, revision, updated_at, deleted_at FROM user_scoped_fixture_test WHERE id = ?",
                 mapper = { cursor ->
                     QueryResult.Value(
-                        if (cursor.next().value) {
+                        ifOrNull(cursor.next().value) {
                             UserScopedPayload(
                                 id = cursor.getString(0)!!,
                                 label = cursor.getString(1)!!,
@@ -253,8 +253,6 @@ internal class UserScopedFixtureRepository(
                                 updatedAt = cursor.getLong(3)!!,
                                 deletedAt = cursor.getLong(4),
                             )
-                        } else {
-                            null
                         },
                     )
                 },

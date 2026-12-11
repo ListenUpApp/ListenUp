@@ -117,12 +117,8 @@ class HardcoverMatchBackfillTest :
                 )
                 val [backfill, connections] =
                     backfillFor(this, hardcover) { bookId ->
-                        if (bookId ==
-                            "book-b"
-                        ) {
+                        ifOrNull(bookId == "book-b") {
                             BookIdentity(asin = "B08G9RZBTT", title = "Project Hail Mary")
-                        } else {
-                            null
                         }
                     }
                 val links = HardcoverBookLinkStore(sql)

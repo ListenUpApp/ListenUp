@@ -83,10 +83,8 @@ class ContributorBooksViewModel(
             booksWithRole
                 .mapNotNull { bwr ->
                     val creditedAs = bwr.creditedAs
-                    if (creditedAs != null && !creditedAs.equals(contributorName, ignoreCase = true)) {
+                    ifOrNull(creditedAs != null && !creditedAs.equals(contributorName, ignoreCase = true)) {
                         bwr.book.id.value to creditedAs
-                    } else {
-                        null
                     }
                 }.toMap()
 

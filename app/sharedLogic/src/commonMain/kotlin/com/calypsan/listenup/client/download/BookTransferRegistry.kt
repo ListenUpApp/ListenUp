@@ -75,7 +75,7 @@ internal class BookTransferRegistry {
     suspend fun claim(
         audioFileId: String,
         claim: suspend () -> Boolean,
-    ): Boolean = lock.withLock { claim().also { claimed -> if (claimed) owned += audioFileId } }
+    ): Boolean = lock.withLock { claim().onTrue { owned += audioFileId } }
 
     /** This process is no longer transferring [audioFileId]: its run recorded how the file ended. */
     suspend fun release(audioFileId: String) {

@@ -10,7 +10,7 @@ import io.kotest.matchers.floats.plusOrMinus
 import io.kotest.matchers.floats.shouldBeGreaterThan
 import io.kotest.matchers.floats.shouldBeLessThan
 import io.kotest.matchers.shouldBe
-import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.abs
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -72,7 +72,7 @@ class VolumeGainTest :
             // Boost must remain monotonic in output level across its whole advertised range.
             val signal =
                 FloatArray(4_800) { i ->
-                    (0.35 * sin(2.0 * PI * 220.0 * i / 48_000)).toFloat()
+                    (0.35 * sin(TAU * 220.0 * i / 48_000)).toFloat()
                 }
 
             fun rmsAtBoost(db: Float): Double {

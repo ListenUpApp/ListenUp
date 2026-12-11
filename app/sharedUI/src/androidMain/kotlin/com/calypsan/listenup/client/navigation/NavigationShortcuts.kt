@@ -309,10 +309,10 @@ private fun answerShellShortcut(
     searchRequests: ShellSearchRequests,
 ): Boolean =
     when (shortcut) {
-        ShellShortcut.PlayPause -> hasBook.also { if (it) nowPlayingViewModel.playPause() }
-        ShellShortcut.SkipBack -> hasBook.also { if (it) nowPlayingViewModel.skipBack() }
-        ShellShortcut.SkipForward -> hasBook.also { if (it) nowPlayingViewModel.skipForward() }
-        ShellShortcut.OpenSearch -> canOpenSearch.also { if (it) searchRequests.request() }
+        ShellShortcut.PlayPause -> hasBook.onTrue { nowPlayingViewModel.playPause() }
+        ShellShortcut.SkipBack -> hasBook.onTrue { nowPlayingViewModel.skipBack() }
+        ShellShortcut.SkipForward -> hasBook.onTrue { nowPlayingViewModel.skipForward() }
+        ShellShortcut.OpenSearch -> canOpenSearch.onTrue { searchRequests.request() }
     }
 
 /**

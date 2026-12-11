@@ -16,8 +16,8 @@ class WindowKeysTest :
             val keys = WindowKeys()
             val heard = mutableListOf<String>()
             keys.register(KeyPriority.Player) { heard.add("player ${it.key}") }
-            keys.register(KeyPriority.Palette) { event -> (event.key == "/").also { if (it) heard += "palette /" } }
-            keys.register(KeyPriority.Page) { event -> (event.key == "ArrowLeft").also { if (it) heard += "page ←" } }
+            keys.register(KeyPriority.Palette) { event -> (event.key == "/").onTrue { heard += "palette /" } }
+            keys.register(KeyPriority.Page) { event -> (event.key == "ArrowLeft").onTrue { heard += "page ←" } }
 
             keys.dispatch(keydown("ArrowLeft"))
             keys.dispatch(keydown("/"))

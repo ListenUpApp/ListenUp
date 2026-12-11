@@ -68,7 +68,7 @@ private fun ActivityWithProfile.toDomain(imageStorage: ImageStorage): Activity =
                 avatarValue = null,
             ),
         book =
-            if (bookId != null && bookTitle != null) {
+            ifOrNull(bookId != null && bookTitle != null) {
                 Activity.ActivityBook(
                     id = bookId,
                     title = bookTitle,
@@ -76,8 +76,6 @@ private fun ActivityWithProfile.toDomain(imageStorage: ImageStorage): Activity =
                     coverPath = imageStorage.coverPathFor(BookId(bookId), bookCoverDownloadedAt),
                     coverHash = bookCoverHash,
                 )
-            } else {
-                null
             },
         isReread = isReread,
         durationMs = durationMs,

@@ -6,7 +6,7 @@ import io.kotest.matchers.floats.plusOrMinus as floatPlusOrMinus
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
-import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.sin
 
 private fun sineMono(
@@ -16,7 +16,7 @@ private fun sineMono(
     amplitude: Double,
 ): FloatArray {
     val n = (sampleRate * seconds).toInt()
-    return FloatArray(n) { i -> (amplitude * sin(2.0 * PI * freq * i / sampleRate)).toFloat() }
+    return FloatArray(n) { i -> (amplitude * sin(TAU * freq * i / sampleRate)).toFloat() }
 }
 
 // Reference value from the list-gating implementation (5s @ 0.5 amplitude then 5s @ 0.005

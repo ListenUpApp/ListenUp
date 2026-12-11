@@ -190,10 +190,8 @@ class PlaybackPreparer internal constructor(
 
         // Get cover path (if exists on disk)
         val coverPath =
-            if (imageStorage.exists(bookId)) {
+            ifOrNull(imageStorage.exists(bookId)) {
                 imageStorage.getCoverPath(bookId)
-            } else {
-                null
             }
 
         // 3. Load audio files from the junction. Fallback-fetch if empty locally.

@@ -248,12 +248,8 @@ internal fun Route.idUnder(key: String): String? = if (segments.firstOrNull() ==
  * Back leaves it, and a half-finished edit can never be mistaken for the thing it will become.
  */
 internal fun Route.editTargetOf(id: String?): String? =
-    if (id != null &&
-        segments.getOrNull(2) == EDIT_KEY
-    ) {
+    ifOrNull(id != null && segments.getOrNull(2) == EDIT_KEY) {
         id
-    } else {
-        null
     }
 
 /**

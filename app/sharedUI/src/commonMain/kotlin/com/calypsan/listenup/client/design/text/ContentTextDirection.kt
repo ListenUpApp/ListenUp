@@ -12,6 +12,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
+import kotlin.text.unicode.CodePoint
+import kotlin.text.unicode.ExperimentalUnicodeApi
+import kotlin.text.unicode.forEachCodePoint
 
 /**
  * The direction [text] reads in, from its first strong character (Unicode's "first strong" rule): a letter, or one of
@@ -19,37 +22,20 @@ import androidx.compose.ui.unit.LayoutDirection
  * spaces and emoji alone ("-1:52") take their direction from what surrounds them. Read by code point, so the scripts
  * past the Basic Multilingual Plane (Adlam, Hanifi Rohingya) count. Pure.
  */
+@OptIn(ExperimentalUnicodeApi::class)
 internal fun firstStrongDirection(text: String): LayoutDirection? {
-    var index = 0
-    while (index < text.length) {
-        val char = text[index]
-        val low = text.getOrNull(index + 1)
-        val isPair = char.isHighSurrogate() && low != null && low.isLowSurrogate()
-        val codePoint = if (isPair) supplementaryCodePoint(char, low) else char.code
-        strongDirection(codePoint, isLetter = !isPair && char.isLetter())?.let { return it }
-        index += if (isPair) 2 else 1
-    }
+    text.forEachCodePoint { codePoint -> strongDirection(codePoint)?.let { return it } }
     return null
 }
 
-private fun supplementaryCodePoint(
-    high: Char,
-    low: Char,
-): Int {
-    val highBits = high.code - HIGH_SURROGATE_START shl SURROGATE_BITS
-    return highBits + (low.code - LOW_SURROGATE_START) + SUPPLEMENTARY_START
-}
-
 /** The direction [codePoint] decides, or null for one that is neutral (a digit, a symbol, a space, an emoji). */
-private fun strongDirection(
-    codePoint: Int,
-    isLetter: Boolean,
-): LayoutDirection? =
+@OptIn(ExperimentalUnicodeApi::class)
+private fun strongDirection(codePoint: CodePoint): LayoutDirection? =
     when {
-        codePoint == LEFT_TO_RIGHT_MARK -> LayoutDirection.Ltr
-        codePoint == RIGHT_TO_LEFT_MARK || codePoint == ARABIC_LETTER_MARK -> LayoutDirection.Rtl
-        RightToLeftScripts.any { codePoint in it } -> LayoutDirection.Rtl
-        isLetter -> LayoutDirection.Ltr
+        codePoint.code == LEFT_TO_RIGHT_MARK -> LayoutDirection.Ltr
+        codePoint.code == RIGHT_TO_LEFT_MARK || codePoint.code == ARABIC_LETTER_MARK -> LayoutDirection.Rtl
+        RightToLeftScripts.any { codePoint.code in it } -> LayoutDirection.Rtl
+        codePoint.isBasic && codePoint.toSingleChar().isLetter() -> LayoutDirection.Ltr
         else -> null
     }
 
@@ -64,10 +50,6 @@ private val RightToLeftScripts =
 private const val LEFT_TO_RIGHT_MARK = 0x200E
 private const val RIGHT_TO_LEFT_MARK = 0x200F
 private const val ARABIC_LETTER_MARK = 0x061C
-private const val HIGH_SURROGATE_START = 0xD800
-private const val LOW_SURROGATE_START = 0xDC00
-private const val SUPPLEMENTARY_START = 0x10000
-private const val SURROGATE_BITS = 10
 
 /**
  * This typography with every style reading its direction from its own text, and left to right when the text has no
@@ -123,7 +105,7 @@ fun Typography.readingFromContent(layoutDirection: LayoutDirection): Typography 
 
 /**
  * Lays [content] out in [direction], with the theme's typography re-aligned to it, so a text style's side
- * ([readingFromContent]) and [TextAlign.Companion.LayoutStart] agree inside, as they do at the root. The only way this
+ * ([readingFromContent]) and [TextAlign.LayoutStart] agree inside, as they do at the root. The only way this
  * app gives a subtree its own layout direction.
  *
  * The limit: a style read from the theme outside and handed in (a `style` parameter) still carries the outer side; a
@@ -196,11 +178,11 @@ internal fun Typography.allStyles(): List<TextStyle> =
  * which follows the text's own direction once text reads from its content ([readingFromContent]), and would send
  * English text to the left of an Arabic layout.
  */
-val TextAlign.Companion.LayoutStart: TextAlign
+companion val TextAlign.LayoutStart: TextAlign
     @Composable @ReadOnlyComposable
     get() = if (LocalLayoutDirection.current == LayoutDirection.Rtl) TextAlign.Right else TextAlign.Left
 
 /** The layout's end edge as a side: right, or left in a right-to-left layout. Use it instead of `End`. */
-val TextAlign.Companion.LayoutEnd: TextAlign
+companion val TextAlign.LayoutEnd: TextAlign
     @Composable @ReadOnlyComposable
     get() = if (LocalLayoutDirection.current == LayoutDirection.Rtl) TextAlign.Left else TextAlign.Right

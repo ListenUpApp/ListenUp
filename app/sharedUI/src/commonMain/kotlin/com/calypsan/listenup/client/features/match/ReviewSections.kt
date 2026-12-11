@@ -124,14 +124,12 @@ internal fun CoverSection(
                         selected = (cover.choice as? ImageChoice.Candidate)?.optionId == option.optionId,
                         label = option.source.label,
                         detail =
-                            if (sized) {
+                            ifOrNull(sized) {
                                 stringResource(
                                     Res.string.match_cover_dimensions,
                                     option.width,
                                     option.height,
                                 )
-                            } else {
-                                null
                             },
                         accessibleName =
                             stringResource(

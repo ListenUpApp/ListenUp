@@ -322,13 +322,11 @@ internal class KtorApiClientFactory(
                                 null
                             }
 
-                        if (access != null && refresh != null) {
+                        ifOrNull(access != null && refresh != null) {
                             BearerTokens(
                                 accessToken = access,
                                 refreshToken = refresh,
                             )
-                        } else {
-                            null
                         }
                     }
 

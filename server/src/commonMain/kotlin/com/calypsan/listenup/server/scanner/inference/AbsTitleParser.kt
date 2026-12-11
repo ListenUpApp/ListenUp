@@ -59,12 +59,10 @@ internal object AbsTitleParser {
         working = afterNarrator
 
         val sequence =
-            if (hasSeriesFolder) {
+            ifOrNull(hasSeriesFolder) {
                 val [afterSequence, seq] = extractSequence(working)
                 working = afterSequence
                 seq
-            } else {
-                null
             }
 
         val [afterYear, year] = extractYear(working)

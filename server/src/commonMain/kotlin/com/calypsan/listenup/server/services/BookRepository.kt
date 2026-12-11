@@ -161,10 +161,8 @@ class BookRepository(
 
     /** Tag junction write helper — add-only on rescan, null when tags domain is not wired. */
     private val bookTagWriter =
-        if (tagRepository != null && bookTagRepository != null) {
+        ifOrNull(tagRepository != null && bookTagRepository != null) {
             BookTagWriter(clock, tagRepository, bookTagRepository)
-        } else {
-            null
         }
 
     /** Path resolution, inode move detection, and organizer DB move operations. */

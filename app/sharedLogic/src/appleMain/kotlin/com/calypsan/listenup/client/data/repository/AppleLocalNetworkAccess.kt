@@ -89,10 +89,8 @@ internal class AppleLocalNetworkAccess : LocalNetworkAccess {
                     // resume cannot interleave with another state change.
                     nw_connection_set_state_changed_handler(connection) { state, _ ->
                         val reason =
-                            if (state == nw_connection_state_waiting) {
+                            ifOrNull(state == nw_connection_state_waiting) {
                                 nw_connection_copy_current_path(connection)?.let(::nw_path_get_unsatisfied_reason)
-                            } else {
-                                null
                             }
                         val verdict = localNetworkVerdict(state, reason)
                         if (verdict != null && continuation.isActive) continuation.resume(verdict)

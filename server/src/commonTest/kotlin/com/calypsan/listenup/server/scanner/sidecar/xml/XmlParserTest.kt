@@ -53,6 +53,11 @@ class XmlParserTest :
             root.textContent shouldBe "&#9999999;"
         }
 
+        test("passes a reference to half a surrogate pair through literally") {
+            val root = parseXml("<t>&#xD800;</t>")
+            root.textContent shouldBe "&#xD800;"
+        }
+
         test("treats CDATA as literal text without entity decoding") {
             val root = parseXml("<t><![CDATA[a & b < c]]></t>")
             root.textContent shouldBe "a & b < c"

@@ -94,7 +94,7 @@ internal object MatchReceiptCodec {
         row: Match_receipts,
         bookRevision: Long,
     ): LastMatch? =
-        if (row.undone_at == null && row.revision_after == bookRevision) {
+        ifOrNull(row.undone_at == null && row.revision_after == bookRevision) {
             LastMatch(
                 receiptId = row.id,
                 appliedAt = row.applied_at,
@@ -102,8 +102,6 @@ internal object MatchReceiptCodec {
                 revision = row.revision_after,
                 changes = decodeChanges(row.changes),
             )
-        } else {
-            null
         }
 }
 
