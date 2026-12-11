@@ -1,12 +1,11 @@
 import Foundation
+import ListenupContract
 import Testing
 @preconcurrency import Shared
 @testable import ListenUp
 
-/// Pins that a `ShareTargetInvite` resolves to `.claimInvite` without touching the connected-server
-/// resolution — the one router path exercisable without Koin. Book resolution needs `ServerConfig`,
-/// a Kotlin interface that can't be implemented (faked) in Swift under Swift Export, so that path is
-/// covered by the shared Kotest suite (`ShareTargetResolverTest`) + on-device verification.
+/// Pins how a share link reaches the app: an invite is claimed without asking about the connected
+/// server, and a book opens only on the server its link came from.
 ///
 /// **Wait causally, never on a clock.** `FlowBridge` delivers the `pendingTarget` emission through
 /// a main-*queue* hop out of the Kotlin collector, so the resolve lands only when the main thread
@@ -79,6 +78,35 @@ struct DeepLinkRouterTests {
         )
         await awaitObservation { router.outcome == expected }
         #expect(router.outcome == expected)
+    }
+
+    // MARK: - Book links
+
+    @Test func aBookFromTheConnectedServerOpens() async {
+        #expect(await outcome(forBookFrom: "inst-1", connectedTo: "inst-1") == .openBook(id: "b1"))
+    }
+
+    @Test func aBookFromAnotherServerIsRefused() async {
+        #expect(await outcome(forBookFrom: "inst-1", connectedTo: "inst-2") == .wrongServer)
+    }
+
+    @Test func aBookLinkWithNoServerConnectedSaysSo() async {
+        #expect(await outcome(forBookFrom: "inst-1", connectedTo: nil) == .notConnected)
+    }
+
+    /// A link from before links named their server opens on whichever server is connected.
+    @Test func aBookLinkThatNamesNoServerOpensOnTheConnectedOne() async {
+        #expect(await outcome(forBookFrom: nil, connectedTo: "inst-1") == .openBook(id: "b1"))
+    }
+
+    private func outcome(forBookFrom source: String?, connectedTo connected: String?) async -> DeepLinkRouter.Outcome {
+        let manager = DeepLinkManager()
+        let router = DeepLinkRouter(deepLinkManager: manager, connectedServerID: { connected })
+        manager.setPendingTarget(
+            target: ShareTargetBook(bookId: BookId(value: "b1"), serverInstanceId: source, serverUrl: nil)
+        )
+        await awaitObservation { router.outcome != .none }
+        return router.outcome
     }
 
     // MARK: - One window

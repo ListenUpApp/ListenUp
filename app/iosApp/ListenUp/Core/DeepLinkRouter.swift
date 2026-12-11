@@ -27,14 +27,23 @@ final class DeepLinkRouter {
     private(set) var frontSceneID: UUID?
 
     private let deepLinkManager: DeepLinkManager
+    private let connectedServerID: () async -> String?
     private let bridge = FlowBridge()
 
     /// The process's one router. Every window's root and tab shell use this instance, which is
     /// what lets `claimShellOutcome(for:)` hand a link to exactly one of them.
     static let shared = DeepLinkRouter()
 
-    init(deepLinkManager: DeepLinkManager = Dependencies.shared.deepLinkManager) {
+    /// - Parameter connectedServerID: The id of the server this app is connected to, or nil for none;
+    ///   a book link opens only on the server it came from.
+    init(
+        deepLinkManager: DeepLinkManager = Dependencies.shared.deepLinkManager,
+        connectedServerID: @escaping () async -> String? = {
+            try? await Dependencies.shared.serverConfig.getConnectedServerId()
+        }
+    ) {
         self.deepLinkManager = deepLinkManager
+        self.connectedServerID = connectedServerID
         bridge.bind(deepLinkManager.pendingTarget) { [weak self] target in
             self?.resolve(target)
         }
@@ -110,7 +119,7 @@ final class DeepLinkRouter {
     }
 
     private func resolveBook(_ book: ShareTargetBook) async {
-        let connectedId = try? await Dependencies.shared.serverConfig.getConnectedServerId()
+        let connectedId = await connectedServerID()
         switch ShareTargetResolver.shared.resolve(target: book, connectedInstanceId: connectedId).sealedType() {
         case .openBook(let openType):
             let open = openType.value
