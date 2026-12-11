@@ -9,7 +9,7 @@ nonisolated enum EngineSignal: Sendable {
     case itemEnded(ObjectIdentifier)
     case itemFailedToPlay(ObjectIdentifier, PlaybackItemFailure)
     case currentItemChanged
-    case itemStatus(status: AVPlayerItem.Status, errorMessage: String?, failure: EngineFailure)
+    case itemStatus(ObjectIdentifier, AVPlayerItem.Status, errorMessage: String?, failure: PlaybackItemFailure)
 }
 
 /// AVFoundation KVO, periodic time observer, and notification observers plus the FIFO signal handlers.
@@ -26,8 +26,8 @@ extension AudioEngine {
         case .itemEnded(let itemId): handleItemEnded(itemId)
         case .itemFailedToPlay(let itemId, let failure): handleItemFailedToPlay(itemId, failure)
         case .currentItemChanged: handleCurrentItemChanged()
-        case .itemStatus(let status, let msg, let failure):
-            handleItemStatus(status, errorMessage: msg, failure: failure)
+        case .itemStatus(let itemId, let status, let msg, let failure):
+            handleItemStatus(itemId, status, errorMessage: msg, failure: failure)
         }
     }
 
@@ -87,6 +87,7 @@ extension AudioEngine {
         )
         // A start iOS 26's decoder skipped past is not the listener's place either: start again earlier instead.
         guard isListenerPosition(positionMs) else { return }
+        notePlaying()
         continuation.yield(.position(ms: positionMs, rate: Double(player.rate)))
     }
 
@@ -165,12 +166,15 @@ extension AudioEngine {
             }
             // Typed from the NSError domain/code — the localized text alone rarely names the cause
             // (ATS, TLS trust, HTTP status); the failure's detail carries both for the log.
-            let failure = AudioEngine.failure(for: item.error as NSError?)
-            self.signalContinuation.yield(.itemStatus(status: status, errorMessage: errorMessage, failure: failure))
+            let failure = PlaybackItemFailure(item.error as NSError?)
+            self.signalContinuation.yield(
+                .itemStatus(ObjectIdentifier(item), status, errorMessage: errorMessage, failure: failure))
         }
     }
 
-    private func handleItemStatus(_ status: AVPlayerItem.Status, errorMessage: String?, failure: EngineFailure) {
+    private func handleItemStatus(
+        _ itemId: ObjectIdentifier, _ status: AVPlayerItem.Status, errorMessage: String?, failure: PlaybackItemFailure
+    ) {
         switch status {
         case .readyToPlay:
             // A deferred cross-segment seek (set by `seek(toMs:)`, which rebuilds the queue and
@@ -188,13 +192,28 @@ extension AudioEngine {
             // owns that distinction so the UI can't claim "playing" during the startup buffer.
             resumeReadyIfWaiting(true)
         case .failed:
-            Log.error("AVPlayerItem failed: \(errorMessage ?? "unknown error") [\(failure)]")
-            resumeReadyIfWaiting(false)
-            continuation.yield(.failed(failure))
+            handleItemStatusFailed(itemId, errorMessage: errorMessage, failure: failure)
         case .unknown:
             break
         @unknown default:
             break
+        }
+    }
+
+    /// The item's status failed. Only an item in the live queue counts: a recovery rebuilds the queue, and a late
+    /// callback about the item it replaced must not fail the new start.
+    private func handleItemStatusFailed(
+        _ itemId: ObjectIdentifier, errorMessage: String?, failure: PlaybackItemFailure
+    ) {
+        guard queue.contains(where: { ObjectIdentifier($0.item) == itemId }) else { return }
+        Log.error(
+            "AVPlayerItem failed: \(errorMessage ?? "unknown error") [\(failure.engineFailure)], "
+                + "output \(AudioOutput.current)")
+        noteMediaServicesReset(in: failure)
+        if isLoading {
+            settleStartVerdict(for: itemId, with: failure)
+        } else if !restartWithoutGainStage(after: failure) {
+            continuation.yield(.failed(failure.engineFailure))
         }
     }
 }

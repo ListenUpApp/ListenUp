@@ -39,6 +39,18 @@ struct BoostSheetTests {
         #expect(calls.resets == 1)
     }
 
+    @Test func aBookPlayingWithoutTheBoostSaysSo() async {
+        let hosted = await HostedView(
+            BoostPickerSheet(
+                currentBoostDb: 6, defaultBoostDb: 0, isAvailable: false,
+                onBoostSelected: { _ in }, onUseDefault: {}),
+            size: CGSize(width: 393, height: 852))
+        defer { hosted.close() }
+        let note = String(localized: "player.sheet_boost_unavailable_ios")
+        #expect(!hosted.stops(labelContaining: note).isEmpty, "\(hosted.tree)")
+        #expect(hosted.stops(labelContaining: String(localized: "player.sheet_boost_note")).isEmpty)
+    }
+
     @Test func atTheDefaultThereIsNothingToReset() async {
         let hosted = await host(current: 0)
         defer { hosted.close() }

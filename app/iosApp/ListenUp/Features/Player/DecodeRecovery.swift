@@ -29,6 +29,11 @@ nonisolated struct PlaybackItemFailure: Sendable, Equatable {
         domain == AVFoundationErrorDomain && code == AVError.Code.decodeFailed.rawValue
     }
 
+    /// iOS restarted its media services under the app: every audio object it held is dead.
+    var isMediaServicesReset: Bool {
+        domain == AVFoundationErrorDomain && code == AVError.Code.mediaServicesWereReset.rawValue
+    }
+
     /// The failure typed for the shared player, exactly as the item's `.failed` status would be.
     var engineFailure: EngineFailure {
         AudioEngine.failure(for: NSError(domain: domain, code: code))
@@ -89,7 +94,8 @@ nonisolated struct DecodeRecovery: Equatable {
     private var startMs: Int64 = 0
     private var nudgesUsed = 0
     private var hasLanded = false
-    private var isSettled = false
+    /// Playback has run on past the start, so a later failure is not a refused start.
+    private(set) var isSettled = false
     private var lastGoodMs: Int64 = 0
     /// The engine started again on its own after a skip, and that start has not landed yet.
     private var awaitingOwnRestart = false

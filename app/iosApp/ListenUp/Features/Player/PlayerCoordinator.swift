@@ -55,6 +55,8 @@ final class PlayerCoordinator: RemoteCommandHandler {
     /// measurement persistence live in `PlayerCoordinator+Gain.swift`; only the stored state
     /// stays here, because Swift extensions cannot declare stored properties.
     var gain = GainState()
+    /// False when the engine could only start this book without its volume-boost stage.
+    var isVolumeBoostAvailable = true
     /// Bridged Kotlin chapters — read only by `ChapterMath`'s lock-screen window (in `remoteSeek` and
     /// `updateNowPlaying()`). Never fed to a view (rule 8).
     var chapters: [Chapter] = []

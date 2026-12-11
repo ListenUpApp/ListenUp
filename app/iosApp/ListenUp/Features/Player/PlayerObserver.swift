@@ -428,6 +428,7 @@ final class PlayerObserver {
     var defaultSpeed: Float { snapshot.defaultSpeed }
     var volumeBoostDb: Float { snapshot.volumeBoostDb }
     var defaultVolumeBoostDb: Float { snapshot.defaultVolumeBoostDb }
+    var isVolumeBoostAvailable: Bool { !isLive || coordinator?.isVolumeBoostAvailable != false }
     var skipForwardSec: Int { snapshot.skipForwardSec }
     var skipBackwardSec: Int { snapshot.skipBackwardSec }
     var sleepTimerActive: Bool { snapshot.sleepTimerActive }

@@ -128,4 +128,20 @@ struct PlayerBoostTests {
         #expect(harness.coordinator.gain.lastSavedMeasuredGainDb == nil)   // book2's state stayed clean
         await harness.engine.releaseLoad()
     }
+
+    /// The engine says so while the book is still loading, when every other engine event is dropped.
+    @Test func aBookThatOnlyStartsWithoutTheBoostSaysSoUntilTheNextLoad() async {
+        let harness = PlayerHarness()
+        await harness.engine.setBlockLoad(true)
+        await harness.run(.load(bookId: "book1", prepared: .fixture()))
+
+        harness.engine.emit(.volumeBoostAvailable(false))
+        await awaitObservation { !harness.coordinator.isVolumeBoostAvailable }
+        #expect(!harness.coordinator.isVolumeBoostAvailable)
+
+        harness.engine.emit(.volumeBoostAvailable(true))
+        await awaitObservation { harness.coordinator.isVolumeBoostAvailable }
+        #expect(harness.coordinator.isVolumeBoostAvailable)
+        await harness.engine.releaseLoad()
+    }
 }

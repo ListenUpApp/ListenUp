@@ -46,11 +46,15 @@ extension AudioEngine {
     /// still report: only an item in the live queue is acted on, and a rebuild takes the failed one out of it.
     func handleItemFailedToPlay(_ itemId: ObjectIdentifier, _ failure: PlaybackItemFailure) {
         guard let entry = queue.first(where: { ObjectIdentifier($0.item) == itemId }) else { return }
-        Log.error("AVPlayerItem failed to play: \(failure.logDescription) in segment \(entry.segmentIndex)")
+        Log.error(
+            "AVPlayerItem failed to play: \(failure.logDescription) in segment \(entry.segmentIndex), "
+                + "output \(AudioOutput.current)")
+        noteMediaServicesReset(in: failure)
         if isLoading {
             settleStartVerdict(for: itemId, with: failure)
             return
         }
+        if restartWithoutGainStage(after: failure) { return }
         let floorMs = segments[entry.segmentIndex].offsetMs
         switch decodeRecovery.decide(failure, floorMs: floorMs) {
         case .restart(let positionMs):
@@ -65,7 +69,7 @@ extension AudioEngine {
 
     /// During `load`, a failure answers the pending start verdict. One that lands before the verdict is armed is kept
     /// for it, and also ends a readiness wait: the item it was waiting on is gone.
-    private func settleStartVerdict(for itemId: ObjectIdentifier, with failure: PlaybackItemFailure) {
+    func settleStartVerdict(for itemId: ObjectIdentifier, with failure: PlaybackItemFailure) {
         if let verdict = startVerdict, verdict.itemId == itemId {
             startVerdict = nil
             verdict.done(.failed(failure))
@@ -101,11 +105,11 @@ extension AudioEngine {
         return false
     }
 
-    /// Rebuild the queue to start at `positionMs`, playing again if it was playing. The seek is deferred to the fresh
-    /// item's `.readyToPlay`, as for any cross-segment seek.
-    private func restart(atMs positionMs: Int64) {
+    /// Rebuild the queue to start at `positionMs`, playing if it was playing unless `playing` says otherwise. The seek
+    /// is deferred to the fresh item's `.readyToPlay`, as for any cross-segment seek.
+    func restart(atMs positionMs: Int64, playing: Bool? = nil) {
         guard let index = SegmentMath.segmentIndex(forPositionMs: positionMs, in: segments) else { return }
-        let wasPlaying = player.rate > 0
+        let wasPlaying = playing ?? (player.rate > 0)
         let withinSegmentMs = max(0, positionMs - segments[index].offsetMs)
         pendingSeekWithinSegmentMs = withinSegmentMs > 0 ? withinSegmentMs : nil
         guard rebuildQueue(fromSegment: index) else { return }
@@ -120,13 +124,12 @@ extension AudioEngine {
         var target = positionMs
         while true {
             guard await awaitCurrentItemReady() else {
+                if prerollWithoutGainStage(after: readinessFailure(), at: target) { continue }
                 Log.error("load: item never reached ready (timeout/failed); aborting")
                 return false
             }
             guard let index = currentSegmentIndex, let item = player.currentItem else { return false }
             let withinSegmentMs = max(0, target - segments[index].offsetMs)
-            // At the very start of the file the preroll is already playing from there: nothing to seek or confirm.
-            guard withinSegmentMs > 0 else { return true }
             switch await seekAndConfirmDecoding(item, toWithinSegmentMs: withinSegmentMs) {
             case nil, .abandoned?:
                 return false
@@ -141,6 +144,7 @@ extension AudioEngine {
                     guard rebuildQueue(fromSegment: nextIndex) else { return false }
                     player.rate = rate
                 case .giveUp(let engineFailure):
+                    if prerollWithoutGainStage(after: failure, at: target) { continue }
                     Log.error("load: start refused, giving up: \(engineFailure)")
                     return false
                 }
@@ -158,7 +162,11 @@ extension AudioEngine {
         _ item: AVPlayerItem, toWithinSegmentMs withinMs: Int64
     ) async -> StartVerdict? {
         let itemId = ObjectIdentifier(item)
-        pendingStartFailure = nil
+        // The item can fail between becoming ready and this point. AVFoundation has then dropped it, and reports
+        // nothing more: missing it here leaves the book "loading" with no audio coming.
+        if let failure = takeStartFailure(of: itemId) { return .failed(failure) }
+        // At the very start of the file the preroll is already playing from there: nothing to seek or confirm.
+        guard withinMs > 0 else { return .decoded }
         let target = CMTime(value: withinMs, timescale: 1000)
         let landed = await awaitCompletion(within: Self.resumeSeekTimeout) { done in
             player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero, completionHandler: done)
@@ -170,15 +178,19 @@ extension AudioEngine {
         }
         player.pause()
         // The refusal can beat the verdict's arming: it was kept for this check.
-        if let early = pendingStartFailure, early.itemId == itemId {
-            pendingStartFailure = nil
-            return .failed(early.failure)
-        }
+        if let failure = takeStartFailure(of: itemId) { return .failed(failure) }
         let verdict: StartVerdict? = await awaitCompletion(within: Self.startRefusalWindow) { done in
             startVerdict = (itemId, done)
         }
         endStartVerdict()
         return verdict ?? .decoded
+    }
+
+    /// A failure of this item kept by `settleStartVerdict`, taken so it is answered once.
+    private func takeStartFailure(of itemId: ObjectIdentifier) -> PlaybackItemFailure? {
+        guard let early = pendingStartFailure, early.itemId == itemId else { return nil }
+        pendingStartFailure = nil
+        return early.failure
     }
 
     /// Drop the pending start verdict, if any. `abandon` answers a still-waiting `load` (on `unload`).
