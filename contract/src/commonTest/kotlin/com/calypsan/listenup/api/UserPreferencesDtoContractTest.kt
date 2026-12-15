@@ -39,7 +39,8 @@ class UserPreferencesDtoContractTest :
 
         test("bedtime round-trips, including end of chapter as a null length") {
             val dto = BedtimePreferencesDto(enabled = true, startMinute = 1320, endMinute = 420, sleepMinutes = null)
-            json.decodeFromString(BedtimePreferencesDto.serializer(), json.encodeToString(BedtimePreferencesDto.serializer(), dto)) shouldBe dto
+            json.decodeFromString(BedtimePreferencesDto.serializer(), json.encodeToString(BedtimePreferencesDto.serializer(), dto)) shouldBe
+                dto
         }
 
         test("a preferences payload from a server without bedtime reads as bedtime off at the stock window") {
