@@ -124,11 +124,9 @@ fun SettingsPage(
             "Sleep timer",
             null,
             footer =
-                if (state.bedtime.enabled) {
+                ifOrNull(state.bedtime.enabled) {
                     "During these hours, pressing play starts a sleep timer. Cancel it to stay up; it comes back " +
                         "tomorrow. Syncs to your other devices."
-                } else {
-                    null
                 },
         ) {
             // Off is the empty choice; the rest is the shared ladder, plus a value set on another device.

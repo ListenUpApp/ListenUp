@@ -93,10 +93,8 @@ data class BedtimeWindow(
             startMinute: Int,
             endMinute: Int,
         ): BedtimeWindow? =
-            if (startMinute in MINUTES_OF_DAY && endMinute in MINUTES_OF_DAY && startMinute != endMinute) {
+            ifOrNull(startMinute in MINUTES_OF_DAY && endMinute in MINUTES_OF_DAY && startMinute != endMinute) {
                 BedtimeWindow(startMinute, endMinute)
-            } else {
-                null
             }
 
         private fun nextOccurrence(

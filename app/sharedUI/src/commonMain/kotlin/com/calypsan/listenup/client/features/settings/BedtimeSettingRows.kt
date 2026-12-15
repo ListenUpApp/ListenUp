@@ -149,10 +149,12 @@ private fun TimeOfDayRow(
 
 /** One entry of the Sleep after menu: a length to save, or Custom, which opens the stepper. */
 private sealed interface SleepAfterChoice {
+    /** Save [mode] as bedtime's length. */
     data class Length(
         val mode: SleepTimerMode,
     ) : SleepAfterChoice
 
+    /** Open the stepper to choose any length. */
     data object Custom : SleepAfterChoice
 }
 
