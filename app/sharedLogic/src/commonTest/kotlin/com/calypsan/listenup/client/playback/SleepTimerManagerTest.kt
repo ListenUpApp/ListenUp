@@ -5,6 +5,8 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.longs.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -297,6 +299,27 @@ class SleepTimerManagerTest :
                     manager.cancelByUser()
                     expectNoEvents()
                 }
+            }
+        }
+
+        test("a new book is published only once the old book's timer is gone") {
+            runTest {
+                val manager = SleepTimerManager(scope = backgroundScope, nowMillis = testScheduler::currentTime)
+                val seen = mutableListOf<Pair<String?, SleepTimerState>>()
+                // Unconfined: the watcher runs inline at the moment the book is published, as on Main.immediate.
+                backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                    manager.currentBookId.collect { seen += it to manager.state.value }
+                }
+                manager.onBookChanged("book-a")
+                manager.setTimer(SleepTimerMode.Duration(minutes = 30), SleepTimerSource.Bedtime)
+                manager.onBookChanged("book-b")
+
+                seen shouldBe
+                    listOf(
+                        null to SleepTimerState.Inactive,
+                        "book-a" to SleepTimerState.Inactive,
+                        "book-b" to SleepTimerState.Inactive,
+                    )
             }
         }
     })

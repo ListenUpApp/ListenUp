@@ -1,7 +1,6 @@
 package com.calypsan.listenup.client.playback
 
 import com.calypsan.listenup.client.test.fake.InMemorySecureStorage
-import com.calypsan.listenup.core.BookId
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,7 +39,6 @@ private class Rig(
     var zone: TimeZone = LONDON,
 ) {
     val phase = MutableStateFlow(EnginePhase.PAUSED)
-    val book = MutableStateFlow<BookId?>(BookId("b1"))
     val bedtime = MutableStateFlow(settings)
     val storage = InMemorySecureStorage()
     val clock =
@@ -58,7 +56,6 @@ private class Rig(
     fun newSleep(phase: MutableStateFlow<EnginePhase> = this.phase) =
         BedtimeSleep(
             phase = phase,
-            loadedBook = book,
             settings = bedtime,
             timer = timer,
             dismissals = BedtimeDismissalStore(storage),
@@ -244,7 +241,7 @@ class BedtimeSleepTest :
                 // Pausing and resuming, and switching books, don't bring it back.
                 rig.pause()
                 rig.play()
-                rig.book.value = BookId("b2")
+                rig.timer.onBookChanged("b2")
                 runCurrent()
                 rig.advance(2.hours)
                 rig.timer.state.value shouldBe SleepTimerState.Inactive
@@ -338,7 +335,6 @@ class BedtimeSleepTest :
                 rig.play()
                 rig.timer.onBookChanged("b2") // the session names the new book: the timer is cancelled, silently
                 rig.pause()
-                rig.book.value = BookId("b2")
                 rig.play()
                 rig.active?.source shouldBe SleepTimerSource.Bedtime
                 rig.dismissedUntil() shouldBe null
@@ -354,9 +350,22 @@ class BedtimeSleepTest :
                 rig.timer.onBookChanged("b2")
                 rig.phase.value = EnginePhase.BUFFERING
                 runCurrent()
-                rig.book.value = BookId("b2")
+                rig.play()
+                rig.active?.source shouldBe SleepTimerSource.Bedtime
+            }
+        }
+
+        test("an engine that switches book on its own, before the timer hears of it, still leaves a bedtime timer") {
+            runTest {
+                val rig = Rig(this, ON, ORIGIN + 90.minutes)
+                rig.timer.onBookChanged("b1")
+                rig.play()
+                // Android Auto picks another book: the engine plays it first, the session tells the timer after.
+                rig.phase.value = EnginePhase.BUFFERING
                 runCurrent()
                 rig.play()
+                rig.timer.onBookChanged("b2")
+                runCurrent()
                 rig.active?.source shouldBe SleepTimerSource.Bedtime
             }
         }

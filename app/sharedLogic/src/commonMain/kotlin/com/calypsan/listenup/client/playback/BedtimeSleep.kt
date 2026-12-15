@@ -1,6 +1,5 @@
 package com.calypsan.listenup.client.playback
 
-import com.calypsan.listenup.core.BookId
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -25,7 +24,8 @@ private val logger = KotlinLogging.logger {}
  *
  * A fresh play is the engine reaching PLAYING from a settled phase that wasn't PLAYING (a buffering blip mid-listen
  * doesn't count), or playing a different book than last time: a book change cancels the old book's timer silently, and
- * an engine may switch books without ever settling in between. Bedtime beginning is a re-check, while playing, finding
+ * an engine may switch books without ever settling in between. The book is the timer's own
+ * ([SleepTimerManager.currentBookId]), not the engine's, so the new book is seen only once its cancel has happened. Bedtime beginning is a re-check, while playing, finding
  * a window it hasn't seen before (tonight's, or one a settings or zone change just put around now); the re-check runs
  * at least once a minute, so a clock or zone change the platform doesn't announce is caught too.
  *
@@ -34,7 +34,6 @@ private val logger = KotlinLogging.logger {}
  */
 internal class BedtimeSleep(
     private val phase: StateFlow<EnginePhase>,
-    private val loadedBook: StateFlow<BookId?>,
     private val settings: StateFlow<BedtimeSettings>,
     private val timer: SleepTimerManager,
     private val dismissals: BedtimeDismissalStore,
@@ -43,7 +42,7 @@ internal class BedtimeSleep(
     private val scope: CoroutineScope,
 ) {
     private var lastSettledPhase = EnginePhase.IDLE
-    private var lastPlayedBook: BookId? = null
+    private var lastPlayedBook: String? = null
 
     // The start of the last window seen (bedtime off forgets it, so turning bedtime on inside a window is bedtime
     // beginning). Bedtime begins when a window not yet seen is entered; the first evaluation only records where now
@@ -61,7 +60,7 @@ internal class BedtimeSleep(
             launch {
                 timer.userCancellations.collect { source -> if (source == SleepTimerSource.Bedtime) dismissTonight() }
             }
-            combine(phase, loadedBook, settings, ::Inputs).collectLatest { (enginePhase, book, bedtime) ->
+            combine(phase, timer.currentBookId, settings, ::Inputs).collectLatest { (enginePhase, book, bedtime) ->
                 val playing = isPlaying(enginePhase)
                 val freshPlay = isFreshPlay(enginePhase, book)
                 if (enginePhase != EnginePhase.BUFFERING) lastSettledPhase = enginePhase
@@ -81,7 +80,7 @@ internal class BedtimeSleep(
 
     private fun isFreshPlay(
         phase: EnginePhase,
-        book: BookId?,
+        book: String?,
     ): Boolean = phase == EnginePhase.PLAYING && (lastSettledPhase != EnginePhase.PLAYING || book != lastPlayedBook)
 
     private fun evaluate(
@@ -133,7 +132,7 @@ internal class BedtimeSleep(
 
     private data class Inputs(
         val enginePhase: EnginePhase,
-        val book: BookId?,
+        val book: String?,
         val bedtime: BedtimeSettings,
     )
 

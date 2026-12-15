@@ -81,10 +81,8 @@ internal val playerModule =
         // It is the only collector of the sleep timer's user cancellations, a single-consumer channel.
         single(createdAtStart = true) {
             val scope = get<CoroutineScope>(named(PLAYER_SCOPE))
-            val engine = get<PlayerEngine>()
             BedtimeSleep(
-                phase = engine.phase,
-                loadedBook = engine.loadedBookId,
+                phase = get<PlayerEngine>().phase,
                 settings =
                     get<UserPreferencesRepository>()
                         .observePreferences()

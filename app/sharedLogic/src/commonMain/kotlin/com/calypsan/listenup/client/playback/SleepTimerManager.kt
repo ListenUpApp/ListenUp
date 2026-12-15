@@ -86,8 +86,12 @@ class SleepTimerManager(
      */
     private var lastKnownChapterIndex: Int = -1
 
-    // The book the running timer belongs to. See [onBookChanged].
-    private var currentBookId: String? = null
+    /**
+     * The book the timer belongs to, as last reported to [onBookChanged]. A new value is published only after the old
+     * book's timer is cancelled, so a watcher seeing it can rely on that timer being gone.
+     */
+    val currentBookId: StateFlow<String?>
+        field = MutableStateFlow<String?>(null)
 
     companion object {
         private const val TICK_INTERVAL_MS = 1000L
@@ -165,10 +169,10 @@ class SleepTimerManager(
      * is a no-op, so a re-emitting upstream flow never cancels a live timer.
      */
     fun onBookChanged(bookId: String?) {
-        if (bookId == currentBookId) return
-        currentBookId = bookId
+        if (bookId == currentBookId.value) return
         lastKnownChapterIndex = -1
         cancelTimer()
+        currentBookId.value = bookId
     }
 
     /**
