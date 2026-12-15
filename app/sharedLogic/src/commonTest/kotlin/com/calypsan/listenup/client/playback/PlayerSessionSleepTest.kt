@@ -7,6 +7,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -379,6 +380,33 @@ class PlayerSessionSleepTest :
                         rig.session.cancelSleepTimer()
                         runCurrent()
                         awaitItem() shouldBe SleepTimerSource.Manual
+                    }
+                } finally {
+                    rig.close()
+                }
+            }
+        }
+
+        test("Keep listening during a bedtime fade is announced as a bedtime cancel, even when the fade ends inline") {
+            runTest {
+                // An immediate dispatcher, like the app's Main.immediate player scope: cancelling the fade runs its
+                // `finally` (which hands the timer back) inline, before the cancel call returns.
+                val rig = PlayerSessionRig(this, playerContext = UnconfinedTestDispatcher(testScheduler))
+                try {
+                    rig.withBook("b1")
+                    runCurrent()
+                    rig.session.playBook(BookId("b1"), null)
+                    runCurrent()
+                    rig.sleep.userCancellations.test {
+                        rig.sleep.setTimer(SleepTimerMode.Duration(1), SleepTimerSource.Bedtime)
+                        advanceTimeBy(61_500)
+                        runCurrent()
+                        rig.sleep.state.value shouldBe SleepTimerState.FadingOut
+
+                        rig.session.cancelSleepTimer()
+                        awaitItem() shouldBe SleepTimerSource.Bedtime
+                        rig.sleep.state.value shouldBe SleepTimerState.Inactive
+                        rig.engine.calls.last { it.startsWith("setVolume") } shouldBe "setVolume:1.0"
                     }
                 } finally {
                     rig.close()

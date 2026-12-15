@@ -84,8 +84,10 @@ internal class PlayerSleep(
      */
     fun cancel() {
         val wasFading = sleepTimer.state.value is SleepTimerState.FadingOut
-        fadeJob?.cancel()
+        // The cancel is announced first: on an immediate dispatcher, cancelling the fade runs its `finally` inline,
+        // which hands the timer back as completed, and a cancel after that would find nothing to announce.
         sleepTimer.cancelByUser()
+        fadeJob?.cancel()
         if (wasFading) engine.setVolume(1f)
     }
 
