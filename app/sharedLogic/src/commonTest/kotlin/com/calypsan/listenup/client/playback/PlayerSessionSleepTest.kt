@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.playback
 
+import app.cash.turbine.test
 import io.kotest.matchers.collections.shouldNotContain
 import com.calypsan.listenup.core.BookId
 import io.kotest.core.spec.style.FunSpec
@@ -354,6 +355,31 @@ class PlayerSessionSleepTest :
                     rig.session.cancelSleepTimer()
                     rig.sleep.state.value shouldBe SleepTimerState.Inactive
                     rig.engine.calls shouldNotContain "pause"
+                } finally {
+                    rig.close()
+                }
+            }
+        }
+
+        test("the listener's cancel is announced as theirs, and closing the book is not") {
+            runTest {
+                val rig = PlayerSessionRig(this)
+                try {
+                    rig.withBook("b1")
+                    runCurrent()
+                    rig.session.playBook(BookId("b1"), null)
+                    runCurrent()
+                    rig.sleep.userCancellations.test {
+                        rig.session.setSleepTimer(SleepTimerMode.Duration(15))
+                        rig.session.closeBook()
+                        runCurrent()
+                        expectNoEvents()
+
+                        rig.session.setSleepTimer(SleepTimerMode.Duration(15))
+                        rig.session.cancelSleepTimer()
+                        runCurrent()
+                        awaitItem() shouldBe SleepTimerSource.Manual
+                    }
                 } finally {
                     rig.close()
                 }
