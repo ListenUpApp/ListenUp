@@ -128,6 +128,7 @@ internal fun sleepSheetState(
             ?: 0f,
     nowMs: Long = SLEEP_SHEET_NOW_MS,
     defaultMinutes: Int? = null,
+    bedtimeStartMinute: Int? = null,
 ): SleepSheetState =
     SleepSheetState(
         timer = timer,
@@ -137,6 +138,7 @@ internal fun sleepSheetState(
         meterFraction = { meterFraction },
         nowMs = { nowMs },
         defaultMinutes = defaultMinutes,
+        bedtimeStartMinute = bedtimeStartMinute,
     )
 
 /** The fixture book's length, 45h 30m, which its [bookChapterRows] sum to. */

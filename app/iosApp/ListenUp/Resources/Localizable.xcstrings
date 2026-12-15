@@ -26005,6 +26005,28 @@
         }
       }
     },
+    "player.sheet_bedtime": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bedtime"
+          }
+        }
+      }
+    },
+    "player.sheet_bedtime_returns": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bedtime turns back on tomorrow at %1$@."
+          }
+        }
+      }
+    },
     "player.sheet_books_one": {
       "extractionState": "manual",
       "localizations": {
@@ -26298,6 +26320,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Narrators"
+          }
+        }
+      }
+    },
+    "player.sheet_not_tonight": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not tonight"
           }
         }
       }

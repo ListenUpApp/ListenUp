@@ -2365,6 +2365,8 @@ One beautiful library.</string>
     <string name="player_scrubber_value_a11y">%1$s of %2$s</string>
     <string name="player_sheet_add_time">Add time</string>
     <string name="player_sheet_authors">Authors</string>
+    <string name="player_sheet_bedtime">Bedtime</string>
+    <string name="player_sheet_bedtime_returns">Bedtime turns back on tomorrow at %1$s.</string>
     <string name="player_sheet_books_one">1 book in your library</string>
     <string name="player_sheet_books_one_ios">1 book</string>
     <string name="player_sheet_books_other">%1$d books in your library</string>
@@ -2392,6 +2394,7 @@ One beautiful library.</string>
     <string name="player_sheet_left_at_speed">%1$s left at this speed</string>
     <string name="player_sheet_meter_a11y">%1$s of %2$s remaining</string>
     <string name="player_sheet_narrators">Narrators</string>
+    <string name="player_sheet_not_tonight">Not tonight</string>
     <string name="player_sheet_pauses_at">Pauses at %1$s</string>
     <string name="player_sheet_pauses_at_timer">Pauses at %1$s · %2$s timer</string>
     <string name="player_sheet_playing_left">Playing · %1$s left</string>

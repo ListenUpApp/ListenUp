@@ -391,6 +391,7 @@ private fun PlayerUiState.Loaded.sleepSheetState(progress: () -> PlayerProgress)
         meterFraction = { SleepCountdowns.meterFraction(sleepTimer, progress()) },
         nowMs = { Clock.System.now().toEpochMilliseconds() },
         defaultMinutes = settings.defaultSleepMinutes,
+        bedtimeStartMinute = settings.bedtimeStartMinute,
     )
 
 /**

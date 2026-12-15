@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.calypsan.listenup.client.playback.SleepTimerMode
+import com.calypsan.listenup.client.playback.SleepTimerSource
 import com.calypsan.listenup.client.playback.SleepTimerState
 import com.calypsan.listenup.client.testing.assertTouchTargetAtLeast
 import com.calypsan.listenup.client.testing.isLiveRegion
@@ -210,6 +211,34 @@ class SleepTimerSheetTest {
     }
 
     @Test
+    fun `a bedtime timer says so, reads Not tonight, and says when bedtime returns`() {
+        sheet(sleepSheetState(timer = THIRTY_MINUTES_AT_BEDTIME, bedtimeStartMinute = 22 * 60))
+        composeRule.onNodeWithText("Bedtime").assertExists()
+        composeRule.onNodeWithText("Cancel timer").assertDoesNotExist()
+        composeRule.onNode(hasTextMatching(Regex("""Bedtime turns back on tomorrow at 10:00\s?PM\."""))).assertExists()
+        composeRule.onNodeWithText("+10 min").assertExists()
+        composeRule.onNodeWithText("Not tonight").performClick()
+        cancelled shouldBe 1
+        dismissed shouldBe 0
+    }
+
+    @Test
+    fun `a manual timer has no Bedtime tag and no hint`() {
+        sheet(sleepSheetState(timer = THIRTY_MINUTES_RUNNING, bedtimeStartMinute = 22 * 60))
+        composeRule.onNodeWithText("Cancel timer").assertExists()
+        composeRule.onNodeWithText("Bedtime").assertDoesNotExist()
+        composeRule.onNodeWithText("Not tonight").assertDoesNotExist()
+        composeRule.onNode(hasTextMatching(Regex("""Bedtime turns back.*"""))).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a bedtime timer after bedtime was switched off promises no return`() {
+        sheet(sleepSheetState(timer = THIRTY_MINUTES_AT_BEDTIME, bedtimeStartMinute = null))
+        composeRule.onNodeWithText("Not tonight").assertExists()
+        composeRule.onNode(hasTextMatching(Regex("""Bedtime turns back.*"""))).assertDoesNotExist()
+    }
+
+    @Test
     fun `end of chapter running names the chapter and offers no extend`() {
         sheet(
             sleepSheetState(
@@ -236,5 +265,7 @@ class SleepTimerSheetTest {
     private companion object {
         val THIRTY_MINUTES_RUNNING =
             SleepTimerState.Active(SleepTimerMode.Duration(30), remainingMs = 1_421_000, totalMs = 1_800_000, startedAt = 0)
+
+        val THIRTY_MINUTES_AT_BEDTIME = THIRTY_MINUTES_RUNNING.copy(source = SleepTimerSource.Bedtime)
     }
 }
