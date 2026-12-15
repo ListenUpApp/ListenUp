@@ -156,6 +156,7 @@ private val mockActiveState =
                 skipBackSec = 10,
                 skipForwardSec = 30,
                 defaultSleepMinutes = 45,
+                bedtimeStartMinute = null,
             ),
         sleepTimer = SleepTimerState.Inactive,
         primary = PrimaryControl.Pause,

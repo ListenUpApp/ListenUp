@@ -11,6 +11,8 @@ import com.calypsan.listenup.client.TestData
 import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.model.BookDocument
 import com.calypsan.listenup.client.domain.model.BookSeries
+import com.calypsan.listenup.client.playback.BedtimeSettings
+import com.calypsan.listenup.client.playback.BedtimeWindow
 import com.calypsan.listenup.client.playback.EnginePhase
 import com.calypsan.listenup.client.playback.PLAYBACK_DROP_GRACE
 import com.calypsan.listenup.client.playback.PREPARING_UI_DELAY
@@ -371,6 +373,28 @@ class PlayerViewModelTest :
                         val settings = expectMostRecentLoaded().settings
                         settings.boostDb shouldBe 6f
                         settings.defaultBoostDb shouldBe 3f
+                    }
+                } finally {
+                    rig.close()
+                }
+            }
+        }
+
+        test("settings carry when bedtime starts, and none while it is off") {
+            runTest {
+                val rig = PlayerViewModelRig(this)
+                try {
+                    rig.s.withBook("b1")
+                    rig.userPreferences.setBedtime(
+                        BedtimeSettings.DEFAULT.copy(enabled = true, window = BedtimeWindow(1320, 420)),
+                    )
+                    rig.vm.uiState.test {
+                        rig.vm.playBook(BookId("b1"), null)
+                        runCurrent()
+                        expectMostRecentLoaded().settings.bedtimeStartMinute shouldBe 1320
+                        rig.userPreferences.setBedtime(BedtimeSettings.DEFAULT.copy(enabled = false))
+                        runCurrent()
+                        expectMostRecentLoaded().settings.bedtimeStartMinute shouldBe null
                     }
                 } finally {
                     rig.close()

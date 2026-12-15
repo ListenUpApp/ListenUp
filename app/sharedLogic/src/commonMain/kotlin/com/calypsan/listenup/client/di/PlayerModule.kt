@@ -107,6 +107,7 @@ internal val playerModule =
                 bookRatingRepository = get(),
                 observeNextInSeries = get(),
                 userRepository = get(),
+                userPreferences = get(),
                 authSession = get(),
                 availability = get(),
                 networkMonitor = get(),

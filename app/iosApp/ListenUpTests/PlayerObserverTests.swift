@@ -272,7 +272,8 @@ extension PlayerUiStateLoaded {
             source: source,
             settings: PlayerSettings(
                 speed: speed, defaultSpeed: defaultSpeed, boostDb: boostDb, defaultBoostDb: 0, skipBackSec: 10,
-                skipForwardSec: 30, defaultSleepMinutes: defaultSleepMinutes.map { Int32($0) }),
+                skipForwardSec: 30, defaultSleepMinutes: defaultSleepMinutes.map { Int32($0) },
+                bedtimeStartMinute: nil),
             sleepTimer: sleepTimer,
             primary: primary,
             showsSkipBack: showsSkipBack,
