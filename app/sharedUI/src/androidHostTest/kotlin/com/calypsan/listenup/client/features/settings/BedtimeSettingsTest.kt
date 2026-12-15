@@ -107,13 +107,15 @@ class BedtimeSettingsTest {
     }
 
     @Test
-    fun `the footer states the rule`() {
+    fun `on - the footer states the rule`() {
         section(ON)
-        composeRule
-            .onNodeWithText(
-                "During these hours, pressing play starts a sleep timer. Cancel it to stay up; it comes back " +
-                    "tomorrow. Syncs to your other devices.",
-            ).assertExists()
+        composeRule.onNodeWithText(FOOTER).assertExists()
+    }
+
+    @Test
+    fun `off - no footer, since there are no hours for it to describe`() {
+        section(BedtimeSettings.DEFAULT)
+        composeRule.onNodeWithText(FOOTER).assertDoesNotExist()
     }
 
     @Test
@@ -194,6 +196,10 @@ class BedtimeSettingsTest {
 
     private companion object {
         val ON = BedtimeSettings.DEFAULT.copy(enabled = true)
+
+        const val FOOTER =
+            "During these hours, pressing play starts a sleep timer. Cancel it to stay up; it comes back " +
+                "tomorrow. Syncs to your other devices."
 
         val NoOpActions =
             SettingsActions(

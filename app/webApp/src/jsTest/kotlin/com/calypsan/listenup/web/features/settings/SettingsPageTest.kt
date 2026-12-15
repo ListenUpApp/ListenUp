@@ -266,6 +266,7 @@ class SettingsPageTest :
             host.bedtimeSwitch().checked shouldBe false
             host.textContent.orEmpty() shouldContain "Turn on to start a sleep timer automatically during the hours you choose."
             host.timeInputs().size shouldBe 0
+            host.textContent.orEmpty() shouldNotContain "During these hours"
         }
 
         test("the Bedtime switch reports the change to the view model") {

@@ -117,14 +117,19 @@ fun SettingsPage(
             )
         }
 
-        // The default timer and bedtime together, as every platform groups them, with bedtime's rule under the group.
-        // No note above: the footer's last sentence says it syncs.
+        // The default timer and bedtime together, as every platform groups them, with bedtime's rule under the group
+        // while bedtime is on: with it off there are no hours for the rule to describe. No note above: the footer's
+        // last sentence says it syncs.
         Section(
             "Sleep timer",
             null,
             footer =
-                "During these hours, pressing play starts a sleep timer. Cancel it to stay up; it comes back " +
-                    "tomorrow. Syncs to your other devices.",
+                if (state.bedtime.enabled) {
+                    "During these hours, pressing play starts a sleep timer. Cancel it to stay up; it comes back " +
+                        "tomorrow. Syncs to your other devices."
+                } else {
+                    null
+                },
         ) {
             // Off is the empty choice; the rest is the shared ladder, plus a value set on another device.
             SelectField(

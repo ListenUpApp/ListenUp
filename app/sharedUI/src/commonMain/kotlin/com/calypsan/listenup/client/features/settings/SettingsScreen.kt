@@ -491,7 +491,7 @@ private fun PlaybackSection(
     }
 }
 
-/** Settings → Sleep timer: the default timer, then bedtime, with bedtime's rule under the group. */
+/** Settings → Sleep timer: the default timer, then bedtime, with bedtime's rule under the group while it is on. */
 @Composable
 internal fun SleepTimerSection(
     state: SettingsUiState,
@@ -500,7 +500,7 @@ internal fun SleepTimerSection(
     val accent = MaterialTheme.colorScheme.secondary
     SectionGroup(
         label = stringResource(Res.string.settings_sleep_timer),
-        footer = stringResource(Res.string.settings_bedtime_footer),
+        footer = if (state.bedtime.enabled) stringResource(Res.string.settings_bedtime_footer) else null,
     ) {
         SelectorRow(
             icon = ListenUpIcons.TimerFilled,
