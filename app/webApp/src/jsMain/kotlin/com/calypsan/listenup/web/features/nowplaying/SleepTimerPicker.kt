@@ -6,12 +6,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.calypsan.listenup.client.playback.SleepTimerMode
+import com.calypsan.listenup.client.playback.SleepTimerSource
 import com.calypsan.listenup.client.playback.SleepTimerState
 import com.calypsan.listenup.client.presentation.player.PlayerCardAction
 import com.calypsan.listenup.client.presentation.player.PlayerChapter
 import com.calypsan.listenup.client.playback.SleepTimerChoices
 import com.calypsan.listenup.web.design.Button
 import com.calypsan.listenup.web.design.ButtonKind
+import com.calypsan.listenup.web.design.Icon
+import com.calypsan.listenup.web.design.WebIcon
 import org.jetbrains.compose.web.attributes.InputType
 import org.jetbrains.compose.web.css.percent
 import org.jetbrains.compose.web.css.width
@@ -32,7 +35,9 @@ import org.jetbrains.compose.web.dom.Button as DomButton
  *   since a typed number has no step to fight);
  * - something running asks *how much longer, and do you want more*: the wall-clock countdown ([countdownMs], from the
  *   shared `SleepCountdowns`), when it pauses by the browser's clock, a gold meter of what is left, +5 / +10 / +15 for a
- *   duration, and Cancel timer, which keeps the panel open on the choices;
+ *   duration, and Cancel timer, which keeps the panel open on the choices. A timer bedtime started carries a Bedtime
+ *   tag over the countdown, and its cancel reads Not tonight, with when bedtime returns under it: cancelling only
+ *   stands bedtime down until tomorrow;
  * - a fade under way is the fade card's words, with Keep listening, which cancels the timer and puts full volume back.
  *
  * The ladders and the two rules come from the shared [SleepTimerChoices], so the browser offers exactly what the phone
@@ -54,6 +59,8 @@ internal fun SleepTimerPicker(
     nowMs: Long,
     /** The user's default sleep timer in minutes (null is Off): the custom field opens at it and its option is marked. */
     defaultMinutes: Int?,
+    /** When bedtime starts, in minutes after midnight, for a bedtime timer's "turns back on tomorrow at"; null while off. */
+    bedtimeStartMinute: Int?,
     placement: PanelPlacement,
     onSet: (SleepTimerMode) -> Unit,
     onCancel: () -> Unit,
@@ -88,6 +95,7 @@ internal fun SleepTimerPicker(
                         countdownMs = wallMs,
                         meterFraction = meterFraction,
                         nowMs = nowMs,
+                        bedtimeStartMinute = bedtimeStartMinute,
                         onExtend = onExtend,
                         onCancel = onCancel,
                     )
@@ -197,10 +205,18 @@ private fun RunningTimer(
     countdownMs: Long,
     meterFraction: Float,
     nowMs: Long,
+    bedtimeStartMinute: Int?,
     onExtend: (Int) -> Unit,
     onCancel: () -> Unit,
 ) {
     val mode = state.mode
+    val isBedtime = state.source == SleepTimerSource.Bedtime
+    if (isBedtime) {
+        Span(attrs = { classes("sleep-tag") }) {
+            Icon(WebIcon.Moon, size = TAG_ICON_SIZE)
+            Text(PlayerSheetWords.BEDTIME)
+        }
+    }
     // `role="timer"` with `aria-live="off"`: the countdown re-renders every second, and a live region here would have a
     // screen reader interrupt the book to read a new number 900 times. The role still lets someone ask for it.
     P(attrs = {
@@ -262,7 +278,10 @@ private fun RunningTimer(
         classes("sleep-cancel")
         attr("type", VALUE_BUTTON)
         onClick { onCancel() }
-    }) { Text(PlayerSheetWords.CANCEL_TIMER) }
+    }) { Text(if (isBedtime) PlayerSheetWords.NOT_TONIGHT else PlayerSheetWords.CANCEL_TIMER) }
+    if (isBedtime && bedtimeStartMinute != null) {
+        P(attrs = { classes("panel-note") }) { Text(PlayerSheetWords.bedtimeReturns(bedtimeStartMinute)) }
+    }
 }
 
 /** "30 min timer": the minutes the timer now runs for, extensions included, or the mode's own when it has no total. */
@@ -288,3 +307,6 @@ private const val CUSTOM_FIELD_MAX = SleepTimerChoices.CUSTOM_MAX_MINUTES
 private const val MS_PER_MINUTE = 60_000L
 
 private const val PERCENT = 100
+
+/** The tag's moon, a shade under its small text's cap height plus ascender. */
+private const val TAG_ICON_SIZE = 14

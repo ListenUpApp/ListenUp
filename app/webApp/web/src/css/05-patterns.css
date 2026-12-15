@@ -209,6 +209,11 @@
    someone trying to fall asleep. */
 .sleep-left { margin: 0; font-size: 3.75rem; font-weight: 800; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--ink); }
 .sleep-pauses { margin: 0; font-size: var(--fs-ui); color: var(--ink-2); }
+/* Bedtime started this timer: a small tag over the countdown, in the sleep gold the running timer already wears. */
+.sleep-tag {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 11px 2px 9px;
+  border-radius: var(--r-pill); background: var(--sleep-container); color: var(--sleep-ink); font-size: var(--fs-small); font-weight: 700;
+}
 /* What is left, in gold, on the panel's inset track. */
 .sleep-meter { height: 10px; border-radius: var(--r-pill); background: var(--surface-2); overflow: hidden; }
 .sleep-meter-fill { height: 100%; border-radius: inherit; background: var(--sleep-meter); }

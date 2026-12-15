@@ -68,6 +68,7 @@ private fun DrawPanel(
                 meterFraction = 0.79f,
                 nowMs = 1_761_000_000_000,
                 defaultMinutes = 45,
+                bedtimeStartMinute = null,
                 placement = placement,
                 onSet = {},
                 onCancel = {},
