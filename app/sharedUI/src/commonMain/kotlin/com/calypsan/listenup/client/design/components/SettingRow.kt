@@ -15,7 +15,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.design.haptics.Haptics
@@ -56,6 +59,8 @@ import com.calypsan.listenup.client.design.util.isLargeFontScale
  * @param onClickLabel What a tap does, when the title alone doesn't say — e.g. "Open in browser" for a
  *   row that leaves the app. TalkBack reads it as "double-tap to …".
  * @param leading Optional custom leading slot; when set it replaces the [icon] tile (e.g. an avatar).
+ * @param error Optional line under the subtitle, in the error colour, saying why the row refused a value; it is
+ *   a polite live region, so TalkBack reads it when it appears.
  * @param trailing Optional trailing control (pill, switch, value text) — never a disclosure chevron.
  */
 @Composable
@@ -69,6 +74,7 @@ fun SettingRow(
     onClick: (() -> Unit)? = null,
     onClickLabel: String? = null,
     leading: @Composable (() -> Unit)? = null,
+    error: String? = null,
     trailing: @Composable (() -> Unit)? = null,
 ) {
     val haptics = LocalHaptics.current
@@ -123,6 +129,14 @@ fun SettingRow(
                     text = subtitleText,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            error?.let { errorText ->
+                Text(
+                    text = errorText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
         }

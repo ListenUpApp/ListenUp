@@ -2623,6 +2623,17 @@ One beautiful library.</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_are_you_sure_you_want">Are you sure you want to sign out? You'll need to sign in again to access your library.</string>
     <string name="settings_autorewind_on_resume">Auto-rewind on resume</string>
+    <string name="settings_bedtime">Bedtime</string>
+    <string name="settings_bedtime_ends">Ends</string>
+    <string name="settings_bedtime_footer">During these hours, pressing play starts a sleep timer. Cancel it to stay up; it comes back tomorrow. Syncs to your other devices.</string>
+    <string name="settings_bedtime_next_day">%1$s · next day</string>
+    <string name="settings_bedtime_off_hint">Turn on to start a sleep timer automatically during the hours you choose.</string>
+    <string name="settings_bedtime_on_hint">Starts a sleep timer when you press play</string>
+    <string name="settings_bedtime_pick_end">Select end time</string>
+    <string name="settings_bedtime_pick_start">Select start time</string>
+    <string name="settings_bedtime_same_time">Can’t be the same as the start</string>
+    <string name="settings_bedtime_sleep_after">Sleep after</string>
+    <string name="settings_bedtime_starts">Starts</string>
     <string name="settings_book_downloaded_count">%1$d book downloaded</string>
     <string name="settings_books_downloaded_count">%1$d books downloaded</string>
     <string name="settings_boost_used_for_new_books">Volume boost used for new books</string>
