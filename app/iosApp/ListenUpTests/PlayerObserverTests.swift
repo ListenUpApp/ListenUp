@@ -244,7 +244,8 @@ extension PlayerUiStateLoaded {
         numberOffset: Int = 0,
         title: String = "The Way of Kings",
         authors: [PlayerContributor] = [PlayerContributor(id: "a1", name: "Brandon Sanderson", bookCount: 3)],
-        defaultSleepMinutes: Int? = nil
+        defaultSleepMinutes: Int? = nil,
+        bedtimeStartMinute: Int? = nil
     ) -> PlayerUiStateLoaded {
         let total = wholeBook ? 1 : chapterCount
         let bookMs = Int64(chapterCount) * chapterDurationMs
@@ -274,7 +275,7 @@ extension PlayerUiStateLoaded {
             settings: PlayerSettings(
                 speed: speed, defaultSpeed: defaultSpeed, boostDb: boostDb, defaultBoostDb: 0, skipBackSec: 10,
                 skipForwardSec: 30, defaultSleepMinutes: defaultSleepMinutes.map { Int32($0) },
-                bedtimeStartMinute: nil),
+                bedtimeStartMinute: bedtimeStartMinute.map { Int32($0) }),
             sleepTimer: sleepTimer,
             primary: primary,
             showsSkipBack: showsSkipBack,

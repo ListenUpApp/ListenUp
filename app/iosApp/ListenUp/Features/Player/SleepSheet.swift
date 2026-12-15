@@ -16,6 +16,8 @@ struct SleepSheetActions {
 /// Choosing is a list of plain buttons (HIG, Lists: an inset grouped list of actions), End of Chapter first and largest,
 /// then the durations, then a custom time with − / + and Start. Running is a gold ring around the countdown, the time it
 /// pauses at, the add-time capsules and Turn Off Timer, which keeps the sheet open and returns to the choices (S13).
+/// A timer bedtime started carries a Bedtime tag over the ring, and its turn-off reads Not tonight, with when bedtime
+/// returns under it: cancelling only stands bedtime down until tomorrow.
 /// The fade is the gold card with Keep Listening.
 struct SleepSheetContent: View {
     let model: SleepSheetModel
@@ -113,6 +115,7 @@ struct SleepSheetContent: View {
         countdown: String, pausesAt: String, meter: Double, canExtend: Bool, chapterLine: String?
     ) -> some View {
         VStack(spacing: Spacing.l) {
+            if model.isBedtime { BedtimeTag() }
             ZStack {
                 Circle()
                     .stroke(Color.luSleepGold, lineWidth: 8)
@@ -144,10 +147,21 @@ struct SleepSheetContent: View {
 
             if canExtend { extendRow }
 
-            Button(role: .destructive) { actions.turnOff() } label: {
-                Text(String(localized: "player.sheet_turn_off_timer_ios")).frame(maxWidth: .infinity)
+            VStack(spacing: Spacing.xs) {
+                Button(role: .destructive) { actions.turnOff() } label: {
+                    Text(model.isBedtime
+                        ? String(localized: "player.sheet_not_tonight")
+                        : String(localized: "player.sheet_turn_off_timer_ios"))
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(SheetCapsuleButtonStyle(ink: .luDangerInk))
+                if let returnsAt = model.bedtimeReturnsAt {
+                    Text(String(localized: .playerSheetBedtimeReturns(returnsAt)))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
             }
-            .buttonStyle(SheetCapsuleButtonStyle(ink: .luDangerInk))
         }
         .frame(maxWidth: .infinity)
         .padding(Spacing.l)
@@ -166,6 +180,27 @@ struct SleepSheetContent: View {
             Button(String(format: String(localized: "player.extend_minutes"), minutes)) { actions.extend(minutes) }
                 .buttonStyle(SheetCapsuleButtonStyle(ink: .luTintInk))
         }
+    }
+}
+
+/// The Bedtime tag over a timer bedtime started: a capsule in the `HeldBadge` family by shape, in the sleep timer's own
+/// gold, with the moon and the word, never colour alone.
+private struct BedtimeTag: View {
+    var body: some View {
+        HStack(spacing: Spacing.xxs) {
+            Image(systemName: "moon.fill")
+                .font(.caption2.weight(.semibold))
+                .accessibilityHidden(true)
+            Text(String(localized: "player.sheet_bedtime"))
+                .lineLimit(1)
+        }
+        .fixedSize(horizontal: true, vertical: false)
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(Color.luOnSleepGold)
+        .padding(.horizontal, Spacing.xs)
+        .padding(.vertical, Spacing.xxs)
+        .background(Capsule().fill(Color.luSleepGold))
+        .accessibilityElement(children: .combine)
     }
 }
 

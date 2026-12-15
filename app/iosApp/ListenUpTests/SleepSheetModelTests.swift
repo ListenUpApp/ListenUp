@@ -26,11 +26,12 @@ struct SleepSheetModelTests {
         speed: Float = 1.0,
         chapterTitle: String = "Bridge Four",
         numberOffset: Int = 0,
-        defaultSleepMinutes: Int? = nil
+        defaultSleepMinutes: Int? = nil,
+        bedtimeStartMinute: Int? = nil
     ) -> PlayerUiStateLoaded {
         .fixture(phase: phase, currentIndex: 5, wholeBook: wholeBook, sleepTimer: sleepTimer,
                  chapterTitle: chapterTitle, chapterDurationMs: 1_200_000, speed: speed, numberOffset: numberOffset,
-                 defaultSleepMinutes: defaultSleepMinutes)
+                 defaultSleepMinutes: defaultSleepMinutes, bedtimeStartMinute: bedtimeStartMinute)
     }
 
     /// A running 30-minute timer, started by [source].
@@ -120,6 +121,30 @@ struct SleepSheetModelTests {
         #expect(abs(meter - 0.4) < 0.001)
         #expect(!canExtend)
         #expect(chapterLine == "Until the end of Bridge Four · \(systemMinutes(8))")
+    }
+
+    @Test("a timer bedtime started says so, and when bedtime turns back on")
+    func bedtimeTimer() {
+        let model = Self.model(
+            Self.state(sleepTimer: Self.thirtyMinutes(source: .Bedtime), bedtimeStartMinute: 1_320))
+        #expect(model.isBedtime)
+        #expect(model.bedtimeReturnsAt.map(Self.plain) == "10:00 PM")
+    }
+
+    @Test("a timer the listener set is not bedtime's, even with bedtime on")
+    func manualTimer() {
+        let model = Self.model(
+            Self.state(sleepTimer: Self.thirtyMinutes(source: .Manual), bedtimeStartMinute: 1_320))
+        #expect(!model.isBedtime)
+        #expect(model.bedtimeReturnsAt == nil)
+    }
+
+    /// Bedtime turned off while its timer runs: the tag stays, but there is no return time to promise.
+    @Test("a bedtime timer with bedtime since turned off names no return time")
+    func bedtimeTimerWithBedtimeOff() {
+        let model = Self.model(Self.state(sleepTimer: Self.thirtyMinutes(source: .Bedtime)))
+        #expect(model.isBedtime)
+        #expect(model.bedtimeReturnsAt == nil)
     }
 
     @Test("the fade shows its own face")
@@ -248,6 +273,21 @@ struct SleepSheetAccessibilityTests {
         #expect(hosted.activate(labelled: String(format: String(localized: "player.extend_minutes"), 10)))
         #expect(calls.extended == [10])
         #expect(hosted.activate(labelled: String(localized: "player.sheet_turn_off_timer_ios")))
+        #expect(calls.turnedOff == 1)
+    }
+
+    /// Bedtime's timer: the Bedtime tag, Not tonight in place of Turn Off Timer, and when bedtime returns under it.
+    @Test func aBedtimeTimerOffersNotTonight() async throws {
+        let calls = Calls()
+        let state = SleepSheetModelTests.state(
+            sleepTimer: SleepSheetModelTests.thirtyMinutes(source: .Bedtime), bedtimeStartMinute: 1_320)
+        let hosted = await host(state, calls: calls)
+        defer { hosted.close() }
+        #expect(hosted.stop(labelled: String(localized: "player.sheet_bedtime")) != nil, "\(hosted.tree)")
+        #expect(hosted.stop(labelled: String(localized: "player.sheet_turn_off_timer_ios")) == nil, "\(hosted.tree)")
+        let returns = try #require(SleepSheetModelTests.model(state).bedtimeReturnsAt)
+        #expect(hosted.stop(labelled: String(localized: .playerSheetBedtimeReturns(returns))) != nil, "\(hosted.tree)")
+        #expect(hosted.activate(labelled: String(localized: "player.sheet_not_tonight")), "\(hosted.tree)")
         #expect(calls.turnedOff == 1)
     }
 
