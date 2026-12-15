@@ -3,7 +3,11 @@ package com.calypsan.listenup.web.features.settings
 import io.kotest.matchers.nulls.shouldNotBeNull
 import androidx.compose.runtime.Composable
 import com.calypsan.listenup.client.domain.model.ThemeMode
+import com.calypsan.listenup.client.playback.BedtimeSettings
+import com.calypsan.listenup.client.playback.BedtimeWindow
 import com.calypsan.listenup.client.playback.PlaybackPresets
+import com.calypsan.listenup.client.playback.SleepTimerMode
+import com.calypsan.listenup.web.awaitFrame
 import com.calypsan.listenup.client.presentation.settings.HardcoverRowState
 import com.calypsan.listenup.client.presentation.settings.SettingsUiState
 import com.calypsan.listenup.web.MountRegistry
@@ -14,6 +18,8 @@ import io.kotest.matchers.string.shouldNotContain
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.Node
 import org.w3c.dom.asList
+import org.w3c.dom.HTMLButtonElement
+import org.w3c.dom.HTMLInputElement
 import org.w3c.dom.HTMLSelectElement
 import org.w3c.dom.events.Event
 
@@ -46,6 +52,29 @@ private const val CHOSEN_SLEEP_MIN = 45
 
 private const val OFF_LADDER_SLEEP_MIN = 20
 
+/** Index of the Sleep after `<select>`, which follows the default sleep timer while bedtime is on. */
+private const val SLEEP_AFTER_SELECT = 6
+
+/** Bedtime on, with the stock hours (22:00–07:00) and length (30 min). */
+private val BEDTIME_ON = SettingsUiState(isLoading = false, bedtime = BedtimeSettings.DEFAULT.copy(enabled = true))
+
+private fun bedtimeOn(
+    startMinute: Int,
+    endMinute: Int,
+): SettingsUiState = BEDTIME_ON.copy(bedtime = BEDTIME_ON.bedtime.copy(window = BedtimeWindow(startMinute, endMinute)))
+
+/** The page's time inputs, Starts then Ends. */
+private fun HTMLElement.timeInputs(): List<HTMLInputElement> = querySelectorAll("input[type=time]").asList().map { it as HTMLInputElement }
+
+/** Type into an input as the browser reports it: the value, then a bubbling `input` event. */
+private fun HTMLInputElement.enter(value: String) {
+    this.value = value
+    dispatchEvent(Event("input", eventInit()))
+}
+
+/** The Bedtime switch: the one `role=switch` input on the page. */
+private fun HTMLElement.bedtimeSwitch(): HTMLInputElement = querySelector("input[role=switch]") as HTMLInputElement
+
 @Composable
 private fun page(
     state: SettingsUiState = SettingsUiState(isLoading = false),
@@ -55,6 +84,9 @@ private fun page(
     onSkipForward: (Int) -> Unit = {},
     onSkipBackward: (Int) -> Unit = {},
     onDefaultSleep: (Int?) -> Unit = {},
+    onBedtimeEnabled: (Boolean) -> Unit = {},
+    onBedtimeWindow: (Int, Int) -> Unit = { _, _ -> },
+    onBedtimeLength: (SleepTimerMode) -> Unit = {},
     onAutoRewind: (Boolean) -> Unit = {},
     onHideSingleBookSeries: (Boolean) -> Unit = {},
     onOpenDevices: () -> Unit = {},
@@ -73,6 +105,9 @@ private fun page(
         onSkipForward = onSkipForward,
         onSkipBackward = onSkipBackward,
         onDefaultSleep = onDefaultSleep,
+        onBedtimeEnabled = onBedtimeEnabled,
+        onBedtimeWindow = onBedtimeWindow,
+        onBedtimeLength = onBedtimeLength,
         onAutoRewind = onAutoRewind,
         onHideSingleBookSeries = onHideSingleBookSeries,
         onOpenDevices = onOpenDevices,
@@ -223,6 +258,125 @@ class SettingsPageTest :
 
             val sleep = host.querySelectorAll("select").item(SLEEP_SELECT) as HTMLSelectElement
             sleep.value shouldBe OFF_LADDER_SLEEP_MIN.toString()
+        }
+
+        test("Bedtime is off by default, with no hours to set") {
+            val host = mounts.mount { page() }
+
+            host.bedtimeSwitch().checked shouldBe false
+            host.textContent.orEmpty() shouldContain "Turn on to start a sleep timer automatically during the hours you choose."
+            host.timeInputs().size shouldBe 0
+        }
+
+        test("the Bedtime switch reports the change to the view model") {
+            val toggled = mutableListOf<Boolean>()
+            val host = mounts.mount { page(onBedtimeEnabled = { toggled += it }) }
+
+            host.bedtimeSwitch().click()
+
+            toggled shouldBe [true]
+        }
+
+        test("bedtime on shows its hours as 24-hour values, the next-day note, and Sleep after") {
+            val host = mounts.mount { page(state = BEDTIME_ON) }
+
+            host.bedtimeSwitch().checked shouldBe true
+            host.textContent.orEmpty() shouldContain "Starts a sleep timer when you press play"
+            host.timeInputs().map { it.value } shouldBe ["22:00", "07:00"]
+            host.textContent.orEmpty() shouldContain "Next day"
+            (host.querySelectorAll("select").item(SLEEP_AFTER_SELECT) as HTMLSelectElement).value shouldBe "30"
+            host.textContent.orEmpty() shouldContain
+                "During these hours, pressing play starts a sleep timer. Cancel it to stay up; it comes back tomorrow."
+        }
+
+        test("an end later than the start the same day says nothing about the next day") {
+            val host = mounts.mount { page(state = bedtimeOn(startMinute = 13 * 60, endMinute = 14 * 60)) }
+
+            host.timeInputs().map { it.value } shouldBe ["13:00", "14:00"]
+            host.textContent.orEmpty() shouldNotContain "Next day"
+        }
+
+        test("changing a time reports the new window in minutes of the day") {
+            val windows = mutableListOf<Pair<Int, Int>>()
+            val host = mounts.mount { page(state = BEDTIME_ON, onBedtimeWindow = { start, end -> windows += start to end }) }
+
+            host.timeInputs()[0].enter("21:30")
+            host.timeInputs()[1].enter("06:15")
+
+            windows shouldBe [21 * 60 + 30 to 7 * 60, 22 * 60 to 6 * 60 + 15]
+        }
+
+        test("an end equal to the start says why and is not saved") {
+            val windows = mutableListOf<Pair<Int, Int>>()
+            val host = mounts.mount { page(state = BEDTIME_ON, onBedtimeWindow = { start, end -> windows += start to end }) }
+
+            host.timeInputs()[1].enter("22:00")
+            awaitFrame()
+
+            windows shouldBe emptyList()
+            host.textContent.orEmpty() shouldContain "Can’t be the same as the start"
+            host.timeInputs()[1].getAttribute("aria-invalid") shouldBe "true"
+            host.textContent.orEmpty() shouldNotContain "Next day"
+
+            host.timeInputs()[1].enter("06:00")
+            awaitFrame()
+
+            windows shouldBe [22 * 60 to 6 * 60]
+            host.textContent.orEmpty() shouldNotContain "Can’t be the same as the start"
+        }
+
+        test("a half-typed time is not a window") {
+            val windows = mutableListOf<Pair<Int, Int>>()
+            val host = mounts.mount { page(state = BEDTIME_ON, onBedtimeWindow = { start, end -> windows += start to end }) }
+
+            host.timeInputs()[0].enter("")
+
+            windows shouldBe emptyList()
+        }
+
+        test("Sleep after offers the sleep panel's lengths and reports the one picked") {
+            val lengths = mutableListOf<SleepTimerMode>()
+            val host = mounts.mount { page(state = BEDTIME_ON, onBedtimeLength = { lengths += it }) }
+
+            val sleepAfter = host.querySelectorAll("select").item(SLEEP_AFTER_SELECT) as HTMLSelectElement
+            sleepAfter.options.asList().map { it.textContent } shouldBe
+                ["End of chapter", "15 min", "30 min", "45 min", "1 hour", "2 hours", "Custom"]
+            select(host, index = SLEEP_AFTER_SELECT, value = "end-of-chapter")
+            select(host, index = SLEEP_AFTER_SELECT, value = "45")
+
+            lengths shouldBe [SleepTimerMode.EndOfChapter, SleepTimerMode.Duration(45)]
+        }
+
+        test("Custom opens a minutes field, and Save reports that length") {
+            val lengths = mutableListOf<SleepTimerMode>()
+            val host = mounts.mount { page(state = BEDTIME_ON, onBedtimeLength = { lengths += it }) }
+
+            select(host, index = SLEEP_AFTER_SELECT, value = "custom")
+            awaitFrame()
+            val minutes =
+                host
+                    .querySelectorAll("input[inputmode=numeric]")
+                    .asList()
+                    .single() as HTMLInputElement
+            minutes.value shouldBe "30"
+            minutes.enter("50")
+            awaitFrame()
+            val save =
+                host
+                    .querySelectorAll("button")
+                    .asList()
+                    .map { it as HTMLButtonElement }
+                    .single { it.textContent.orEmpty().trim() == "Save" }
+            save.click()
+
+            lengths shouldBe [SleepTimerMode.Duration(50)]
+        }
+
+        test("a custom length set on another device is a chosen row") {
+            val custom = BEDTIME_ON.copy(bedtime = BEDTIME_ON.bedtime.copy(length = SleepTimerMode.Duration(50)))
+            val host = mounts.mount { page(state = custom) }
+
+            (host.querySelectorAll("select").item(SLEEP_AFTER_SELECT) as HTMLSelectElement).value shouldBe "50"
         }
 
         test("skip intervals report seconds, not labels") {

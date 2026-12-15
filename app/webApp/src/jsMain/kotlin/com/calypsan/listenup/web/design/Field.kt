@@ -30,6 +30,12 @@ import org.jetbrains.compose.web.dom.Text
  * form. It implies [error]; [error] alone stays for a field that is wrong without its own words (a
  * form-level failure that names the field elsewhere).
  *
+ * [hint] is a quiet line under the box that says something true about a valid value (an end time that
+ * falls on the next day, say). It is read with the field too, and gives way to [errorText] when both apply,
+ * since the problem is what the reader needs first.
+ *
+ * [inputMode] picks the on-screen keyboard (`numeric` for a whole number) without the spinner `type=number` brings.
+ *
  * [enabled] false is for a value the server will not let change — a system collection's name, say.
  * Rendering the field editable and refusing the save afterwards teaches the reader that the app
  * lies about what it will accept.
@@ -47,9 +53,12 @@ fun Field(
     autocomplete: String? = null,
     enabled: Boolean = true,
     errorText: String? = null,
+    hint: String? = null,
+    inputMode: String? = null,
 ) {
     val fieldId = rememberFieldId(id)
     val invalid = error || errorText != null
+    val shownHint = hint.takeIf { errorText == null }
     Div(attrs = { classes("f-wrap") }) {
         Label(attrs = {
             classes("f-label")
@@ -67,15 +76,18 @@ fun Field(
                 if (placeholder.isNotEmpty()) attr("placeholder", placeholder)
                 attr("id", fieldId)
                 autocomplete?.let { attr("autocomplete", it) }
+                inputMode?.let { attr("inputmode", it) }
                 // A genuinely `disabled` input, not one that merely looks inert: a value the
                 // server will refuse to change must be unreachable by keyboard too, and must say
                 // so when read aloud. Same rule [SwitchField] follows for an ineligible channel.
                 if (!enabled) attr("disabled", "")
                 describeError(fieldId, invalid, errorText)
+                shownHint?.let { attr("aria-describedby", fieldHintId(fieldId)) }
                 onInput { event -> if (enabled) onInput(event.value) }
             }
         }
         errorText?.let { FieldError(fieldId, it) }
+        shownHint?.let { FieldHint(fieldId, it) }
     }
 }
 
@@ -142,6 +154,9 @@ fun PasswordField(
 /** The id of the message a field's `aria-describedby` points at. Stable, so specs can address it. */
 internal fun fieldErrorId(fieldId: String): String = "$fieldId-err"
 
+/** The id of a field's hint, which its `aria-describedby` points at while no error replaces it. */
+internal fun fieldHintId(fieldId: String): String = "$fieldId-hint"
+
 private fun AttrsScope<*>.describeError(
     fieldId: String,
     invalid: Boolean,
@@ -159,6 +174,17 @@ private fun FieldError(
     Div(attrs = {
         classes("f-err")
         id(fieldErrorId(fieldId))
+    }) { Text(message) }
+}
+
+@Composable
+private fun FieldHint(
+    fieldId: String,
+    message: String,
+) {
+    Div(attrs = {
+        classes("f-hint")
+        id(fieldHintId(fieldId))
     }) { Text(message) }
 }
 

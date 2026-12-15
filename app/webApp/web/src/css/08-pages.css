@@ -338,6 +338,13 @@ dialog.dlg::backdrop { background: rgba(0,0,0,0.45); }
 @media (hover: hover) { .luw .set-link:hover { background: var(--surface-3); } }
 .luw .set-link-t { font-size: 0.95rem; font-weight: 700; color: var(--ink); }
 .luw .set-link-sub { font-size: 0.82rem; color: var(--ink-2); }
+/* A setting that takes effect as it moves: the switch's own label is the title, the track at the row's end, and the
+   sentence it is described by under the title — the permission rows' shape. */
+.luw .set-switch { display: flex; flex-direction: column; gap: 2px; }
+.luw .set-switch .sw { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 26px; }
+.luw .set-switch .sw-lb { font-size: 0.9375rem; font-weight: 700; letter-spacing: normal; text-transform: none; color: var(--ink); }
+.luw .set-switch .sw-in { inset: 0; height: 100%; }
+.luw .set-switch-d { padding-right: 60px; font-size: var(--fs-small); color: var(--ink-2); }
 
 /* ---- Shelves — one shelf's books, and the form that makes or changes a shelf. */
 .luw .shelf { display: flex; flex-direction: column; gap: 1.6rem; }
