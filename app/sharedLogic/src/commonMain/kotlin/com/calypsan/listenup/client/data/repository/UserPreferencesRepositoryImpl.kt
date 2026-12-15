@@ -149,7 +149,13 @@ internal class UserPreferencesRepositoryImpl(
             defaultSkipForwardSec = defaultSkipForwardSec,
             defaultSkipBackwardSec = defaultSkipBackwardSec,
             defaultSleepTimerMin = defaultSleepTimerMin,
-            bedtime = bedtimeOf(bedtime.enabled, bedtime.startMinute, bedtime.endMinute, bedtime.sleepMinutes),
+            bedtime =
+                bedtimeOf(
+                    enabled = bedtime.enabled,
+                    startMinute = bedtime.startMinute,
+                    endMinute = bedtime.endMinute,
+                    sleepMinutes = bedtime.sleepMinutes,
+                ),
         )
 
     private fun UserPreferencesEntity.toDomain(): UserPreferences =
@@ -159,7 +165,13 @@ internal class UserPreferencesRepositoryImpl(
             defaultSkipForwardSec = defaultSkipForwardSec,
             defaultSkipBackwardSec = defaultSkipBackwardSec,
             defaultSleepTimerMin = defaultSleepTimerMin,
-            bedtime = bedtimeOf(bedtimeEnabled, bedtimeStartMinute, bedtimeEndMinute, bedtimeSleepMinutes),
+            bedtime =
+                bedtimeOf(
+                    enabled = bedtimeEnabled,
+                    startMinute = bedtimeStartMinute,
+                    endMinute = bedtimeEndMinute,
+                    sleepMinutes = bedtimeSleepMinutes,
+                ),
         )
 
     private fun UserPreferences.toEntity(userId: String): UserPreferencesEntity =

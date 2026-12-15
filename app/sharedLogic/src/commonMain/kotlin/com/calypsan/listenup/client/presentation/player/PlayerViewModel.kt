@@ -113,12 +113,8 @@ class PlayerViewModel(
             flow5 =
                 userPreferences
                     .observePreferences()
-                    .map { prefs ->
-                        prefs.bedtime
-                            .takeIf { it.enabled }
-                            ?.window
-                            ?.startMinute
-                    }.distinctUntilChanged(),
+                    .map { prefs -> prefs.bedtime.takeIf { it.enabled }?.run { window.startMinute } }
+                    .distinctUntilChanged(),
         ) { [speed, defaultSpeed], [boost, defaultBoost], [back, forward], defaultSleep, bedtimeStart ->
             PlayerSettings(
                 speed = speed,

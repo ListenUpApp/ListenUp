@@ -60,7 +60,8 @@ internal class BedtimeSleep(
             launch {
                 timer.userCancellations.collect { source -> if (source == SleepTimerSource.Bedtime) dismissTonight() }
             }
-            combine(phase, timer.currentBookId, settings, ::Inputs).collectLatest { (enginePhase, book, bedtime) ->
+            val inputs = combine(flow = phase, flow2 = timer.currentBookId, flow3 = settings, transform = ::Inputs)
+            inputs.collectLatest { (enginePhase, book, bedtime) ->
                 val playing = isPlaying(enginePhase)
                 val freshPlay = isFreshPlay(enginePhase, book)
                 if (enginePhase != EnginePhase.BUFFERING) lastSettledPhase = enginePhase

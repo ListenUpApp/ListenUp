@@ -86,7 +86,7 @@ internal val playerModule =
                 settings =
                     get<UserPreferencesRepository>()
                         .observePreferences()
-                        .map { it.bedtime }
+                        .map { preferences -> preferences.bedtime }
                         .stateIn(scope, SharingStarted.Eagerly, BedtimeSettings.DEFAULT),
                 timer = get(),
                 dismissals = get(),

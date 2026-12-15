@@ -60,7 +60,7 @@ data class BedtimeWindow(
     fun nextEndAfter(
         instant: Instant,
         zone: TimeZone,
-    ): Instant = nextOccurrence(endMinute, instant, zone, laterInOverlap = true)
+    ): Instant = nextOccurrence(minuteOfDay = endMinute, after = instant, zone = zone, laterInOverlap = true)
 
     /**
      * The start of the window [instant] is inside, read in [zone], or null when it is outside. Bedtime beginning is a

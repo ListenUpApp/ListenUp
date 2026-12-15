@@ -352,9 +352,10 @@ class SettingsViewModel(
     fun setBedtimeLength(length: SleepTimerMode) {
         val bounded =
             (length as? SleepTimerMode.Duration)
-                ?.let {
+                ?.let { duration ->
                     SleepTimerMode.Duration(
-                        it.minutes.coerceIn(SleepTimerChoices.CUSTOM_MIN_MINUTES, SleepTimerChoices.CUSTOM_MAX_MINUTES),
+                        duration.minutes
+                            .coerceIn(SleepTimerChoices.CUSTOM_MIN_MINUTES, SleepTimerChoices.CUSTOM_MAX_MINUTES),
                     )
                 } ?: length
         writeBedtime(state.value.bedtime.copy(length = bounded))

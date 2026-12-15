@@ -74,7 +74,8 @@ internal class UserPreferencesServiceImpl(
                             (request.defaultVolumeBoostDb ?: current.defaultVolumeBoostDb)
                                 .coerceIn(VolumeBoostLimits.RANGE),
                         bedtime =
-                            request.bedtime?.clamped()?.takeIf { it.startMinute != it.endMinute } ?: current.bedtime,
+                            request.bedtime?.run { clamped().takeIf { it.startMinute != it.endMinute } }
+                                ?: current.bedtime,
                     )
                 upsert(userId, next)
                 next
