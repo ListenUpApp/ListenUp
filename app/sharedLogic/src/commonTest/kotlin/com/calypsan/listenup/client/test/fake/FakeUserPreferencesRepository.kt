@@ -51,7 +51,14 @@ class FakeUserPreferencesRepository(
     override suspend fun setDefaultSleepTimerMin(minutes: Int?): AppResult<Unit> =
         update { it.copy(defaultSleepTimerMin = minutes) }
 
-    override suspend fun setBedtime(bedtime: BedtimeSettings): AppResult<Unit> = update { it.copy(bedtime = bedtime) }
+    /** The last bedtime written through [setBedtime]; null while none has been. */
+    var lastBedtime: BedtimeSettings? = null
+        private set
+
+    override suspend fun setBedtime(bedtime: BedtimeSettings): AppResult<Unit> {
+        lastBedtime = bedtime
+        return update { it.copy(bedtime = bedtime) }
+    }
 
     private fun update(mutate: (UserPreferences) -> UserPreferences): AppResult<Unit> {
         cached.value = mutate(cached.value)
