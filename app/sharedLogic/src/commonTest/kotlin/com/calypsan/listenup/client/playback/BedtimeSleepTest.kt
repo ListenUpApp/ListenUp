@@ -20,6 +20,7 @@ import kotlin.time.Instant
 // 2026-12-14 is a Monday; London is on UTC in December, so London wall time reads straight off these instants.
 private val ORIGIN = Instant.parse("2026-12-14T21:00:00Z")
 private val LONDON = TimeZone.of("Europe/London")
+private val CHICAGO = TimeZone.of("America/Chicago")
 private val ON =
     BedtimeSettings(
         enabled = true,
@@ -36,12 +37,12 @@ private class Rig(
     private val scope: TestScope,
     settings: BedtimeSettings,
     startAt: Instant,
+    var zone: TimeZone = LONDON,
 ) {
     val phase = MutableStateFlow(EnginePhase.PAUSED)
     val book = MutableStateFlow<BookId?>(BookId("b1"))
     val bedtime = MutableStateFlow(settings)
     val storage = InMemorySecureStorage()
-    var zone: TimeZone = LONDON
     val clock =
         object : Clock {
             override fun now(): Instant = startAt + scope.testScheduler.currentTime.milliseconds
@@ -423,6 +424,32 @@ class BedtimeSleepTest :
                 rig.zone = TimeZone.of("Europe/Paris") // 22:30 there
                 rig.advance(60.seconds)
                 rig.active?.source shouldBe SleepTimerSource.Bedtime
+            }
+        }
+
+        test("on a fall-back night, not tonight still holds when the clocks go back into the window") {
+            runTest {
+                // 1 November 2026: America/Chicago goes back 02:00 CDT → 01:00 CST, re-entering a window that ends at
+                // 01:30. The first 01:30 must not end the dismissal.
+                val lateNight = ON.copy(window = BedtimeWindow(startMinute = 22 * 60, endMinute = 1 * 60 + 30))
+                val rig = Rig(this, lateNight, Instant.parse("2026-11-01T03:30:00Z"), zone = CHICAGO) // 22:30 CDT
+                rig.play()
+                rig.timer.cancelByUser()
+                runCurrent()
+                rig.dismissedUntil() shouldBe Instant.parse("2026-11-01T07:30:00Z") // the second 01:30
+                rig.advance(3.hours + 40.minutes) // 01:10 CST, inside the window again
+                rig.timer.state.value shouldBe SleepTimerState.Inactive
+            }
+        }
+
+        test("on a fall-back night, the repeated hour is not bedtime beginning a second time") {
+            runTest {
+                val lateNight = ON.copy(window = BedtimeWindow(startMinute = 22 * 60, endMinute = 1 * 60 + 30))
+                val rig = Rig(this, lateNight, Instant.parse("2026-11-01T03:30:00Z"), zone = CHICAGO) // 22:30 CDT
+                rig.play()
+                rig.timer.cancelTimer() // a silent cancel: nothing dismissed
+                rig.advance(3.hours + 40.minutes) // 01:10 CST
+                rig.timer.state.value shouldBe SleepTimerState.Inactive
             }
         }
 

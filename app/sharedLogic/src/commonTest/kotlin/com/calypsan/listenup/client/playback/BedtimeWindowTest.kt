@@ -7,6 +7,7 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
+import kotlin.time.Instant
 
 class BedtimeWindowTest :
     FunSpec({
@@ -47,6 +48,31 @@ class BedtimeWindowTest :
             val gap = BedtimeWindow(startMinute = 1 * 60 + 30, endMinute = 6 * 60)
             // 29 March 2026: Europe/London jumps 01:00 → 02:00, so 01:30 does not exist and lands on 02:30.
             gap.nextStartAfter(at("2026-03-29T00:00"), london) shouldBe at("2026-03-29T02:30")
+        }
+
+        test("on a fall-back night, an end inside the repeated hour is its second, later occurrence") {
+            // 1 November 2026: America/Chicago goes back 02:00 CDT → 01:00 CST, so 01:30 happens twice. Local time
+            // is back inside the window after the change, so the window ends at the second 01:30.
+            val chicago = TimeZone.of("America/Chicago")
+            val lateNight = BedtimeWindow(startMinute = 22 * 60, endMinute = 1 * 60 + 30)
+            val evening = Instant.parse("2026-11-01T03:30:00Z") // 22:30 CDT, 31 October
+            lateNight.nextEndAfter(evening, chicago) shouldBe Instant.parse("2026-11-01T07:30:00Z") // 01:30 CST
+        }
+
+        test("the start of the window now in progress, or null outside it") {
+            overnight.startOfCurrent(at("2026-12-14T23:30"), london) shouldBe at("2026-12-14T22:00")
+            overnight.startOfCurrent(at("2026-12-15T02:00"), london) shouldBe at("2026-12-14T22:00")
+            overnight.startOfCurrent(at("2026-12-14T22:00"), london) shouldBe at("2026-12-14T22:00")
+            overnight.startOfCurrent(at("2026-12-15T07:00"), london) shouldBe null
+        }
+
+        test("on a fall-back night, the repeated hour belongs to the same window as before the change") {
+            val chicago = TimeZone.of("America/Chicago")
+            val lateNight = BedtimeWindow(startMinute = 22 * 60, endMinute = 1 * 60 + 30)
+            val tonight = Instant.parse("2026-11-01T03:00:00Z") // 22:00 CDT, 31 October
+            lateNight.startOfCurrent(Instant.parse("2026-11-01T06:15:00Z"), chicago) shouldBe tonight // 01:15 CDT
+            lateNight.startOfCurrent(Instant.parse("2026-11-01T06:45:00Z"), chicago) shouldBe null // 01:45 CDT
+            lateNight.startOfCurrent(Instant.parse("2026-11-01T07:15:00Z"), chicago) shouldBe tonight // 01:15 CST
         }
 
         test("a window cannot start and end at the same minute, or leave the day") {

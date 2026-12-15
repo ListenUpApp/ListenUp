@@ -26,8 +26,8 @@ private val logger = KotlinLogging.logger {}
  * A fresh play is the engine reaching PLAYING from a settled phase that wasn't PLAYING (a buffering blip mid-listen
  * doesn't count), or playing a different book than last time: a book change cancels the old book's timer silently, and
  * an engine may switch books without ever settling in between. Bedtime beginning is a re-check, while playing, finding
- * the window entered since the previous one; the re-check runs at least once a minute, so a clock or zone change the
- * platform doesn't announce is caught too.
+ * a window it hasn't seen before (tonight's, or one a settings or zone change just put around now); the re-check runs
+ * at least once a minute, so a clock or zone change the platform doesn't announce is caught too.
  *
  * Touched only on [scope], like the [SleepTimerManager] it drives. Its state is in memory, so the decision about a
  * play never suspends (and so is never lost to the next engine update cancelling it).
@@ -45,9 +45,11 @@ internal class BedtimeSleep(
     private var lastSettledPhase = EnginePhase.IDLE
     private var lastPlayedBook: BookId? = null
 
-    // Null until the first evaluation, which only records where now is: starting up inside the window is not bedtime
-    // beginning.
-    private var wasInWindow: Boolean? = null
+    // The start of the last window seen (bedtime off forgets it, so turning bedtime on inside a window is bedtime
+    // beginning). Bedtime begins when a window not yet seen is entered; the first evaluation only records where now
+    // is. Identity, not "outside then inside", so a fall-back night's repeated hour doesn't begin the window again.
+    private var lastWindowStart: Instant? = null
+    private var evaluated = false
 
     // The store's value, loaded once at start; this class is its only writer.
     private var dismissedUntil: Instant? = null
@@ -88,9 +90,11 @@ internal class BedtimeSleep(
         freshPlay: Boolean,
     ) {
         val now = clock.now()
-        val inWindow = bedtime.enabled && bedtime.window.contains(now, zone())
-        val bedtimeBegan = playing && inWindow && wasInWindow == false
-        wasInWindow = inWindow
+        val windowStart = if (bedtime.enabled) bedtime.window.startOfCurrent(now, zone()) else null
+        val inWindow = windowStart != null
+        val bedtimeBegan = playing && inWindow && evaluated && windowStart != lastWindowStart
+        evaluated = true
+        if (windowStart != null || !bedtime.enabled) lastWindowStart = windowStart
         val shouldStart =
             inWindow &&
                 (freshPlay || bedtimeBegan) &&
