@@ -26,9 +26,7 @@ struct SleepSheetContent: View {
     /// and turning the timer off keep it open (S13).
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .largeTitle) private var ringSide: CGFloat = 200
-    @ScaledMetric(relativeTo: .body) private var stepSide: CGFloat = 44
 
     /// The custom time opens at the user's default sleep timer, or at the shared 20 with none.
     init(model: SleepSheetModel, actions: SleepSheetActions) {
@@ -91,7 +89,7 @@ struct SleepSheetContent: View {
                 }
             }
             Section {
-                customRow
+                SleepCustomStepper(minutes: $customMinutes)
                 Button(String(localized: "player.sheet_start")) { start { actions.start(customMinutes) } }
                     .frame(minHeight: TapTarget.minimum)
             } header: {
@@ -107,56 +105,6 @@ struct SleepSheetContent: View {
     private func start(_ action: () -> Void) {
         action()
         dismiss()
-    }
-
-    /// The custom time: its value, then − and + in 44pt targets, stepping the shared five-minute grid within 5...720
-    /// (HIG, Steppers; HIG, Accessibility for the target: the system stepper's segments are 32pt tall). VoiceOver hears
-    /// one adjustable stop, "Custom, 20 min", that swipes up and down a step, as it would hear the system `Stepper`.
-    private var customRow: some View {
-        let minutesText = String(format: String(localized: "player.sheet_custom_minutes"), customMinutes)
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.xs))
-            : AnyLayout(HStackLayout(spacing: Spacing.s))
-        return layout {
-            Text(minutesText)
-                .font(.body.weight(.semibold))
-                .monospacedDigit()
-            if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 0) }
-            HStack(spacing: Spacing.s) {
-                customStep(up: false)
-                customStep(up: true)
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(String(localized: "player.sheet_custom"))
-        .accessibilityValue(minutesText)
-        .accessibilityAdjustableAction { direction in
-            switch direction {
-            case .increment: customMinutes = stepped(up: true)
-            case .decrement: customMinutes = stepped(up: false)
-            @unknown default: break
-            }
-        }
-    }
-
-    private func stepped(up: Bool) -> Int {
-        Int(SleepTimerChoices.shared.stepCustom(minutes: Int32(customMinutes), up: up))
-    }
-
-    private func customStep(up: Bool) -> some View {
-        let next = stepped(up: up)
-        return Button { customMinutes = next } label: {
-            Image(systemName: up ? "plus" : "minus")
-                .font(.body.weight(.semibold))
-                .frame(width: max(stepSide, TapTarget.minimum), height: max(stepSide, TapTarget.minimum))
-                .background(Color.luFill, in: Circle())
-                .contentShape(Circle())
-        }
-        // Borderless, so the row's two buttons stay two targets instead of the list making the row one.
-        .buttonStyle(.borderless)
-        .disabled(next == customMinutes)
-        .accessibilityLabel(
-            up ? String(localized: "player.sheet_custom_more") : String(localized: "player.sheet_custom_less"))
     }
 
     // MARK: - Running

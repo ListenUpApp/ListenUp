@@ -2630,6 +2630,7 @@ One beautiful library.</string>
     <string name="settings_bedtime_ends">Ends</string>
     <string name="settings_bedtime_footer">During these hours, pressing play starts a sleep timer. Cancel it to stay up; it comes back tomorrow. Syncs to your other devices.</string>
     <string name="settings_bedtime_next_day">%1$s · next day</string>
+    <string name="settings_bedtime_next_day_ios">Next day</string>
     <string name="settings_bedtime_off_hint">Turn on to start a sleep timer automatically during the hours you choose.</string>
     <string name="settings_bedtime_on_hint">Starts a sleep timer when you press play</string>
     <string name="settings_bedtime_pick_end">Select end time</string>

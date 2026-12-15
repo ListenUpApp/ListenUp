@@ -33,6 +33,13 @@ struct SleepSheetModelTests {
                  defaultSleepMinutes: defaultSleepMinutes)
     }
 
+    /// A running 30-minute timer, started by [source].
+    static func thirtyMinutes(source: SleepTimerSource) -> SleepTimerStateActive {
+        SleepTimerStateActive(
+            mode: SleepTimerModeDuration(minutes: 30), remainingMs: 1_421_000, totalMs: 1_800_000, startedAt: 0,
+            source: source)
+    }
+
     static func model(_ state: PlayerUiStateLoaded) -> SleepSheetModel {
         SleepSheetModel.make(
             snapshot: PlayerSnapshot.from(state), sleepRemainingMs: PlayerSnapshot.sleepRemainingMs(of: state),
@@ -86,8 +93,7 @@ struct SleepSheetModelTests {
 
     @Test("a running 30-minute timer: the countdown, the clock it pauses at, the remaining share, and extend")
     func runningDuration() throws {
-        let timer = SleepTimerStateActive(
-            mode: SleepTimerModeDuration(minutes: 30), remainingMs: 1_421_000, totalMs: 1_800_000, startedAt: 0)
+        let timer = Self.thirtyMinutes(source: .Manual)
         guard case let .running(countdown, pausesAt, meter, canExtend, chapterLine) =
             Self.model(Self.state(sleepTimer: timer)).mode else {
             Issue.record("expected running")
@@ -103,7 +109,7 @@ struct SleepSheetModelTests {
     @Test("a running end-of-chapter timer counts the chapter down and cannot be extended")
     func runningEndOfChapter() throws {
         let timer = SleepTimerStateActive(
-            mode: SleepTimerModeEndOfChapter.shared, remainingMs: 0, totalMs: 0, startedAt: 0)
+            mode: SleepTimerModeEndOfChapter.shared, remainingMs: 0, totalMs: 0, startedAt: 0, source: .Manual)
         guard case let .running(countdown, pausesAt, meter, canExtend, chapterLine) =
             Self.model(Self.state(sleepTimer: timer)).mode else {
             Issue.record("expected running")
@@ -211,8 +217,7 @@ struct SleepSheetAccessibilityTests {
         #expect(!shown.isPresented)
         choosing.close()
 
-        let timer = SleepTimerStateActive(
-            mode: SleepTimerModeDuration(minutes: 30), remainingMs: 1_421_000, totalMs: 1_800_000, startedAt: 0)
+        let timer = SleepSheetModelTests.thirtyMinutes(source: .Manual)
         let stays = PresentedFlag()
         let running = await HostedView(SheetPresenter(flag: stays) {
             SleepSheetContent(
@@ -234,8 +239,7 @@ struct SleepSheetAccessibilityTests {
     }
 
     @Test func theRunningCountdownIsNotALiveRegion() async throws {
-        let timer = SleepTimerStateActive(
-            mode: SleepTimerModeDuration(minutes: 30), remainingMs: 1_421_000, totalMs: 1_800_000, startedAt: 0)
+        let timer = SleepSheetModelTests.thirtyMinutes(source: .Manual)
         let calls = Calls()
         let hosted = await host(SleepSheetModelTests.state(sleepTimer: timer), calls: calls)
         defer { hosted.close() }

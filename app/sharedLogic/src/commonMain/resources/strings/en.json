@@ -1508,6 +1508,7 @@
     "bedtime_starts": "Starts",
     "bedtime_ends": "Ends",
     "bedtime_next_day": "%1$s · next day",
+    "bedtime_next_day_ios": "Next day",
     "bedtime_same_time": "Can’t be the same as the start",
     "bedtime_sleep_after": "Sleep after",
     "bedtime_footer": "During these hours, pressing play starts a sleep timer. Cancel it to stay up; it comes back tomorrow. Syncs to your other devices.",

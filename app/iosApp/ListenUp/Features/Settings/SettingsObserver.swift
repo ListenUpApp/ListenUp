@@ -20,6 +20,7 @@ final class SettingsObserver {
     private(set) var defaultSkipForwardSec: Int = 30
     private(set) var defaultSkipBackwardSec: Int = 10
     private(set) var defaultSleepTimerMin: Int?
+    private(set) var bedtime = BedtimeValue(BedtimeSettings.Companion.shared.DEFAULT)
 
     // MARK: - Flattened state (local — device storage)
 
@@ -82,6 +83,7 @@ final class SettingsObserver {
         defaultSkipForwardSec = Int(state.defaultSkipForwardSec)
         defaultSkipBackwardSec = Int(state.defaultSkipBackwardSec)
         defaultSleepTimerMin = state.defaultSleepTimerMin.map { Int($0) }
+        bedtime = BedtimeValue(state.bedtime)
         themeMode = state.themeMode
         autoRewindEnabled = state.autoRewindEnabled
         wifiOnlyDownloads = state.wifiOnlyDownloads
@@ -111,6 +113,21 @@ final class SettingsObserver {
     func setDefaultSleepTimerMin(_ minutes: Int?) {
         viewModel.setDefaultSleepTimerMin(minutes: minutes.map { Int32($0) })
     }
+
+    func setBedtimeEnabled(_ enabled: Bool) { viewModel.setBedtimeEnabled(enabled: enabled) }
+
+    /// New bedtime hours. A window that would end at the minute it starts is refused, not saved: false tells the Ends
+    /// row to say why. An unchanged window is not sent again.
+    @discardableResult
+    func setBedtimeWindow(startMinute: Int, endMinute: Int) -> Bool {
+        guard startMinute != endMinute else { return false }
+        if startMinute != bedtime.startMinute || endMinute != bedtime.endMinute {
+            viewModel.setBedtimeWindow(startMinute: Int32(startMinute), endMinute: Int32(endMinute))
+        }
+        return true
+    }
+
+    func setBedtimeLength(_ length: BedtimeLength) { viewModel.setBedtimeLength(length: length.mode) }
 
     func setIgnoreTitleArticles(_ ignore: Bool) { viewModel.setIgnoreTitleArticles(ignore: ignore) }
     func setHideSingleBookSeries(_ hide: Bool) { viewModel.setHideSingleBookSeries(hide: hide) }
@@ -165,6 +182,66 @@ enum TestNotificationStatus: Equatable {
     }
 }
 
+// MARK: - Bedtime
+
+/// Bedtime as the Settings rows show it: the shared `BedtimeSettings` as native values, so the rows never read across
+/// the Kotlin boundary.
+struct BedtimeValue: Equatable {
+    var enabled: Bool
+    /// When bedtime starts, in minutes after midnight.
+    var startMinute: Int
+    /// When it ends, in minutes after midnight; at or before the start, the next day.
+    var endMinute: Int
+    var length: BedtimeLength
+
+    init(enabled: Bool, startMinute: Int, endMinute: Int, length: BedtimeLength) {
+        self.enabled = enabled
+        self.startMinute = startMinute
+        self.endMinute = endMinute
+        self.length = length
+    }
+
+    init(_ settings: BedtimeSettings) {
+        self.init(
+            enabled: settings.enabled,
+            startMinute: Int(settings.window.startMinute),
+            endMinute: Int(settings.window.endMinute),
+            length: BedtimeLength(settings.length))
+    }
+
+    /// The hours cross midnight, so the Ends row says "Next day".
+    var endsNextDay: Bool { endMinute <= startMinute }
+}
+
+/// How long bedtime's timer runs: a duration, or to the end of the chapter.
+enum BedtimeLength: Hashable {
+    case minutes(Int)
+    case endOfChapter
+
+    init(_ mode: any SleepTimerMode) {
+        switch mode.sealedType() {
+        case .duration(let duration): self = .minutes(Int(duration.value.minutes))
+        case .endOfChapter: self = .endOfChapter
+        }
+    }
+
+    /// The shared mode the view model saves.
+    var mode: any SleepTimerMode {
+        switch self {
+        case .minutes(let minutes): SleepTimerModeDuration(minutes: Int32(minutes))
+        case .endOfChapter: SleepTimerModeEndOfChapter.shared
+        }
+    }
+
+    /// The length as the player's sleep menu names it: "30 minutes", "End of chapter".
+    var title: String {
+        switch self {
+        case .minutes(let minutes): SleepTimerOption.minutes(minutes).title
+        case .endOfChapter: SleepTimerOption.endOfChapter.title
+        }
+    }
+}
+
 // MARK: - Pure formatting helpers
 
 /// Pure value→label mappings for the settings rows. Kept free of the observer so the
@@ -188,6 +265,16 @@ enum SettingsFormat {
     /// is something else, so a stored value is a checked row (shared `SleepTimerChoices`).
     static func sleepTimerChoices(including current: Int?) -> [Int?] {
         SleepTimerChoices.shared.defaultChoicesIncluding(current: current.map { Int32($0) }).map { $0.map { Int($0) } }
+    }
+
+    /// What Sleep after offers, in the sleep sheet's order: End of chapter, then the shared durations, with a custom
+    /// length already saved listed among them in order, so it is a checked row.
+    static func sleepAfterChoices(including current: BedtimeLength) -> [BedtimeLength] {
+        var minutes = SleepTimerOption.durationMinutes
+        if case .minutes(let saved) = current, !minutes.contains(saved) {
+            minutes = (minutes + [saved]).sorted()
+        }
+        return [.endOfChapter] + minutes.map { .minutes($0) }
     }
 
     /// The localized-string key for a theme mode, used by the picker.

@@ -77,7 +77,7 @@ struct SleepSheetModel: Equatable {
             : SleepTimerModeDuration(minutes: Int32(snapshot.sleepTimerTotalMs / 60_000))
         let timer = SleepTimerStateActive(
             mode: mode, remainingMs: sleepRemainingMs, totalMs: snapshot.sleepTimerTotalMs,
-            startedAt: snapshot.sleepTimerStartedAtMs)
+            startedAt: snapshot.sleepTimerStartedAtMs, source: .Manual)
         let shared = PlayerProgress(
             chapterPositionMs: progress.chapterPositionMs, chapterDurationMs: progress.chapterDurationMs,
             bookPositionMs: progress.bookPositionMs, bookDurationMs: progress.bookDurationMs)

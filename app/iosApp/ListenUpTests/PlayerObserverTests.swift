@@ -81,7 +81,8 @@ struct PlayerObserverTests {
     @Test("a running sleep timer shows its remaining time; end of chapter is flagged")
     func sleepTimer() {
         let countdown = SleepTimerStateActive(
-            mode: SleepTimerModeDuration(minutes: 15), remainingMs: 65_000, totalMs: 900_000, startedAt: 0)
+            mode: SleepTimerModeDuration(minutes: 15), remainingMs: 65_000, totalMs: 900_000, startedAt: 0,
+            source: .Manual)
         let running = PlayerSnapshot.from(PlayerUiStateLoaded.fixture(sleepTimer: countdown))
         #expect(running.sleepTimerActive)
         #expect(!running.sleepTimerIsEndOfChapter)
@@ -90,7 +91,7 @@ struct PlayerObserverTests {
         #expect(PlayerObserver.detached(PlayerUiStateLoaded.fixture(sleepTimer: countdown)).sleepTimerLabel == "1:05")
 
         let endOfChapter = SleepTimerStateActive(
-            mode: SleepTimerModeEndOfChapter.shared, remainingMs: 0, totalMs: 0, startedAt: 0)
+            mode: SleepTimerModeEndOfChapter.shared, remainingMs: 0, totalMs: 0, startedAt: 0, source: .Manual)
         let chapterEnd = PlayerSnapshot.from(PlayerUiStateLoaded.fixture(sleepTimer: endOfChapter))
         #expect(chapterEnd.sleepTimerIsEndOfChapter)
         #expect(chapterEnd.sleepTimerTotalMs == 0)
@@ -100,7 +101,7 @@ struct PlayerObserverTests {
     @Test("an end-of-chapter timer counts down the chapter's remainder in wall time, not 0:00")
     func endOfChapterCountdown() {
         let endOfChapter = SleepTimerStateActive(
-            mode: SleepTimerModeEndOfChapter.shared, remainingMs: 0, totalMs: 0, startedAt: 0)
+            mode: SleepTimerModeEndOfChapter.shared, remainingMs: 0, totalMs: 0, startedAt: 0, source: .Manual)
         let progress = PlayerProgressRow(PlayerProgress(
             chapterPositionMs: 720_000, chapterDurationMs: 1_200_000, bookPositionMs: 720_000,
             bookDurationMs: 9_600_000))
@@ -194,7 +195,7 @@ struct PlayerObserverTests {
     @Test("an armed timer reaches the mini line as armed, and the line's number is the observer's")
     func miniLineSleepArmed() {
         let timer = SleepTimerStateActive(
-            mode: SleepTimerModeEndOfChapter.shared, remainingMs: 0, totalMs: 0, startedAt: 0)
+            mode: SleepTimerModeEndOfChapter.shared, remainingMs: 0, totalMs: 0, startedAt: 0, source: .Manual)
         let snapshot = PlayerSnapshot.from(PlayerUiStateLoaded.fixture(
             phase: PlayerPhasePlaying.shared, currentIndex: 5, sleepTimer: timer, chapterTitle: "Bridge Four"))
         #expect(snapshot.miniLine == .chapter(number: nil, title: "Bridge Four", sleepArmed: true))

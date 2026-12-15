@@ -28920,6 +28920,17 @@
         }
       }
     },
+    "settings.bedtime_next_day_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next day"
+          }
+        }
+      }
+    },
     "settings.bedtime_off_hint": {
       "extractionState": "manual",
       "localizations": {

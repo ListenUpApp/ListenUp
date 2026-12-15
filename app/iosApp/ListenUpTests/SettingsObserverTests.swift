@@ -68,6 +68,10 @@ struct SettingsObserverTests {
             defaultSkipForwardSec: 45,
             defaultSkipBackwardSec: 15,
             defaultSleepTimerMin: 20,
+            bedtime: BedtimeSettings(
+                enabled: true,
+                window: BedtimeWindow(startMinute: 1_380, endMinute: 360),
+                length: SleepTimerModeDuration(minutes: 25)),
             themeMode: .dark,
             dynamicColorsEnabled: true,
             autoRewindEnabled: false,
@@ -92,6 +96,10 @@ struct SettingsObserverTests {
             defaultSkipForwardSec: 60,
             defaultSkipBackwardSec: 5,
             defaultSleepTimerMin: nil,
+            bedtime: BedtimeSettings(
+                enabled: false,
+                window: BedtimeWindow(startMinute: 60, endMinute: 480),
+                length: SleepTimerModeEndOfChapter.shared),
             themeMode: .light,
             dynamicColorsEnabled: false,
             autoRewindEnabled: index == 0,
@@ -124,6 +132,8 @@ struct SettingsObserverTests {
         #expect(observer.defaultSkipForwardSec == 45)
         #expect(observer.defaultSkipBackwardSec == 15)
         #expect(observer.defaultSleepTimerMin == 20)
+        #expect(observer.bedtime
+            == BedtimeValue(enabled: true, startMinute: 1_380, endMinute: 360, length: .minutes(25)))
         #expect(SettingsFormat.themeKey(observer.themeMode) == "settings.theme_dark")
         #expect(flags(of: observer) == [false, false, false, false, false])
         #expect(observer.serverUrl == "https://books.example")
@@ -150,11 +160,51 @@ struct SettingsObserverTests {
         #expect(observer.defaultSkipForwardSec == 60)
         #expect(observer.defaultSkipBackwardSec == 5)
         #expect(observer.defaultSleepTimerMin == nil)
+        #expect(observer.bedtime
+            == BedtimeValue(enabled: false, startMinute: 60, endMinute: 480, length: .endOfChapter))
         #expect(SettingsFormat.themeKey(observer.themeMode) == "settings.theme_light")
         #expect(flags(of: observer) == [false, true, false, false, false])
         #expect(observer.serverUrl == nil)
         #expect(observer.serverVersion == nil)
         #expect(observer.appVersion == "1.0.0")
+    }
+
+    // MARK: - Bedtime
+
+    @Test func bedtimeStartsAsTheSharedDefault() {
+        #expect(makeObserver().bedtime
+            == BedtimeValue(enabled: false, startMinute: 1_320, endMinute: 420, length: .minutes(30)))
+    }
+
+    @Test func hoursThatCrossMidnightEndTheNextDay() {
+        #expect(BedtimeValue(enabled: true, startMinute: 1_320, endMinute: 420, length: .endOfChapter).endsNextDay)
+        #expect(!BedtimeValue(enabled: true, startMinute: 60, endMinute: 480, length: .endOfChapter).endsNextDay)
+    }
+
+    /// The shared view model would ignore it anyway; the observer refuses it so the Ends row can say why.
+    @Test func aWindowThatEndsWhereItStartsIsRefused() {
+        #expect(!makeObserver().setBedtimeWindow(startMinute: 1_320, endMinute: 1_320))
+    }
+
+    @Test func anUnchangedWindowIsAccepted() {
+        #expect(makeObserver().setBedtimeWindow(startMinute: 1_320, endMinute: 420))
+    }
+
+    @Test func aLengthCrossesTheBoundaryBothWays() {
+        #expect(BedtimeLength(BedtimeLength.minutes(45).mode) == .minutes(45))
+        #expect(BedtimeLength(BedtimeLength.endOfChapter.mode) == .endOfChapter)
+    }
+
+    @Test func sleepAfterOffersEndOfChapterThenTheLadder() {
+        #expect(SettingsFormat.sleepAfterChoices(including: .minutes(30))
+            == [.endOfChapter, .minutes(15), .minutes(30), .minutes(45), .minutes(60), .minutes(120)])
+        #expect(SettingsFormat.sleepAfterChoices(including: .endOfChapter)
+            == [.endOfChapter, .minutes(15), .minutes(30), .minutes(45), .minutes(60), .minutes(120)])
+    }
+
+    @Test func aSavedCustomLengthIsARowInOrder() {
+        #expect(SettingsFormat.sleepAfterChoices(including: .minutes(25))
+            == [.endOfChapter, .minutes(15), .minutes(25), .minutes(30), .minutes(45), .minutes(60), .minutes(120)])
     }
 
     // MARK: - Send a test notification

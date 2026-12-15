@@ -36,7 +36,8 @@ struct NowPlayingSnapshotExportTests {
                             chapterTitle: Self.title, showsSkipBack: false)
         case .sleepArmed:
             let timer = SleepTimerStateActive(
-                mode: SleepTimerModeDuration(minutes: 30), remainingMs: 1_421_000, totalMs: 1_800_000, startedAt: 0)
+                mode: SleepTimerModeDuration(minutes: 30), remainingMs: 1_421_000, totalMs: 1_800_000, startedAt: 0,
+                source: .Manual)
             return .fixtureAt(phase: PlayerPhasePlaying.shared, currentIndex: 5, sleepTimer: timer,
                             chapterTitle: Self.title)
         case .failed:
@@ -211,7 +212,8 @@ struct PlayerSheetsSnapshotExportTests {
     private static func state(_ sheet: Sheet) -> PlayerUiStateLoaded {
         let timer: any SleepTimerState = sheet == .sleepRunning
             ? SleepTimerStateActive(
-                mode: SleepTimerModeDuration(minutes: 30), remainingMs: 1_421_000, totalMs: 1_800_000, startedAt: 0)
+                mode: SleepTimerModeDuration(minutes: 30), remainingMs: 1_421_000, totalMs: 1_800_000, startedAt: 0,
+                source: .Manual)
             : SleepTimerStateInactive.shared
         let phase: any PlayerPhase = sheet == .sleepFading ? PlayerPhaseSleepFading.shared : PlayerPhasePlaying.shared
         let source: any AudioSource = sheet == .airPlayCasting
