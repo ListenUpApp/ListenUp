@@ -2,17 +2,28 @@ package com.calypsan.listenup.client.di
 
 import com.calypsan.listenup.client.data.repository.LoadedBookRepositoryImpl
 import com.calypsan.listenup.client.domain.repository.LoadedBookRepository
+import com.calypsan.listenup.client.domain.repository.UserPreferencesRepository
+import com.calypsan.listenup.client.playback.BedtimeDismissalStore
+import com.calypsan.listenup.client.playback.BedtimeSettings
+import com.calypsan.listenup.client.playback.BedtimeSleep
 import com.calypsan.listenup.client.playback.LoadedBookPlayhead
+import com.calypsan.listenup.client.playback.PlayerEngine
 import com.calypsan.listenup.client.playback.PlayerSession
 import com.calypsan.listenup.client.playback.SleepTimerManager
 import com.calypsan.listenup.client.presentation.player.PlayerSheetState
 import com.calypsan.listenup.client.presentation.player.PlayerViewModel
+import com.calypsan.listenup.core.SecureStorage
 import com.calypsan.listenup.core.appCoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.datetime.TimeZone
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
+import kotlin.time.Clock
 
 /** Qualifier for the player's process-lifetime scope. */
 internal const val PLAYER_SCOPE = "playerScope"
@@ -64,6 +75,27 @@ internal val playerModule =
                 offlineCopiesSupported = get(named(OFFLINE_COPIES)),
                 scope = get(named(PLAYER_SCOPE)),
             )
+        }
+        single { BedtimeDismissalStore(get<SecureStorage>()) }
+        // Bedtime starts with the player, like the session: it must already be watching when playback begins with no UI.
+        // It is the only collector of the sleep timer's user cancellations, a single-consumer channel.
+        single(createdAtStart = true) {
+            val scope = get<CoroutineScope>(named(PLAYER_SCOPE))
+            val engine = get<PlayerEngine>()
+            BedtimeSleep(
+                phase = engine.phase,
+                loadedBook = engine.loadedBookId,
+                settings =
+                    get<UserPreferencesRepository>()
+                        .observePreferences()
+                        .map { it.bedtime }
+                        .stateIn(scope, SharingStarted.Eagerly, BedtimeSettings.DEFAULT),
+                timer = get(),
+                dismissals = get(),
+                clock = Clock.System,
+                zone = { TimeZone.currentSystemDefault() },
+                scope = scope,
+            ).apply { start() }
         }
         // Now Playing's expansion, shared by every PlayerViewModel instance (each koinViewModel() store gets its own VM).
         single { PlayerSheetState() }
