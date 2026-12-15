@@ -3,6 +3,7 @@
 package com.calypsan.listenup.client.domain.repository
 
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.playback.BedtimeSettings
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -16,6 +17,7 @@ data class UserPreferences(
     val defaultSkipForwardSec: Int,
     val defaultSkipBackwardSec: Int,
     val defaultSleepTimerMin: Int?,
+    val bedtime: BedtimeSettings = BedtimeSettings.DEFAULT,
 )
 
 /**
@@ -88,4 +90,12 @@ interface UserPreferencesRepository {
      * @return Result indicating success or failure
      */
     suspend fun setDefaultSleepTimerMin(minutes: Int?): AppResult<Unit>
+
+    /**
+     * Replace the bedtime settings as a whole: the hours during which starting playback starts a sleep timer.
+     *
+     * @param bedtime The new bedtime, applied to the local cache at once and queued for the server
+     * @return Result indicating success or failure
+     */
+    suspend fun setBedtime(bedtime: BedtimeSettings): AppResult<Unit>
 }

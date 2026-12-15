@@ -752,3 +752,23 @@ internal val MIGRATION_32_33 =
             )
         }
     }
+
+/**
+ * v33 → v34: bedtime on `user_preferences`, the hours during which starting playback starts the sleep timer.
+ * Non-destructive by construction: every existing row reads as bedtime off at 22:00–07:00 for 30 minutes, and the
+ * next `PreferencesChanged` pull overwrites it with the server's value.
+ */
+internal val MIGRATION_33_34 =
+    object : Migration(33, 34) {
+        override suspend fun migrate(connection: SQLiteConnection) {
+            connection
+                .executeDdl("ALTER TABLE `user_preferences` ADD COLUMN `bedtimeEnabled` INTEGER NOT NULL DEFAULT 0")
+            connection
+                .executeDdl(
+                    "ALTER TABLE `user_preferences` ADD COLUMN `bedtimeStartMinute` INTEGER NOT NULL DEFAULT 1320",
+                )
+            connection
+                .executeDdl("ALTER TABLE `user_preferences` ADD COLUMN `bedtimeEndMinute` INTEGER NOT NULL DEFAULT 420")
+            connection.executeDdl("ALTER TABLE `user_preferences` ADD COLUMN `bedtimeSleepMinutes` INTEGER DEFAULT 30")
+        }
+    }

@@ -123,7 +123,7 @@ import com.calypsan.listenup.client.data.local.db.entity.LibraryFolderEntity
         PendingHealEntity::class,
         DownloadStopEventEntity::class,
     ],
-    version = 33,
+    version = 34,
     exportSchema = true,
 )
 @ColumnTypeConverters(

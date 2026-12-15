@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.data.repository
 import app.cash.turbine.test
 import com.calypsan.listenup.api.UserPreferencesService
 import com.calypsan.listenup.api.contractJson
+import com.calypsan.listenup.api.dto.preferences.BedtimePreferencesDto
 import com.calypsan.listenup.api.dto.preferences.UpdateUserPreferencesRequest
 import com.calypsan.listenup.api.dto.preferences.UserPreferencesDto
 import com.calypsan.listenup.api.result.AppResult
@@ -17,6 +18,9 @@ import com.calypsan.listenup.client.data.remote.forTest
 import com.calypsan.listenup.client.data.sync.OfflineEditor
 import com.calypsan.listenup.client.data.sync.PendingOperationQueue
 import com.calypsan.listenup.client.data.sync.PendingOperationSender
+import com.calypsan.listenup.client.playback.BedtimeSettings
+import com.calypsan.listenup.client.playback.BedtimeWindow
+import com.calypsan.listenup.client.playback.SleepTimerMode
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
@@ -28,6 +32,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runTest
@@ -196,6 +201,10 @@ private class FakePendingOperationV2Dao : PendingOperationV2Dao {
     }
 }
 
+/** The one patch this fake outbox has been asked to send. */
+private fun FakePendingOperationV2Dao.queuedPatch(): UpdateUserPreferencesRequest =
+    contractJson.decodeFromString(UpdateUserPreferencesRequest.serializer(), inserted.single().payload)
+
 /**
  * Unit tests for [UserPreferencesRepositoryImpl].
  *
@@ -345,6 +354,100 @@ class UserPreferencesRepositoryImplTest :
                     op.domainName shouldBe "preferences"
                     contractJson.decodeFromString(UpdateUserPreferencesRequest.serializer(), op.payload) shouldBe expectedPatch
                 }
+            }
+        }
+
+        test("setting bedtime writes Room at once and queues the whole block") {
+            runTest {
+                val pendingOperationDao = FakePendingOperationV2Dao()
+                val repo = fixture(mock<UserPreferencesService>(), pendingOperationDao = pendingOperationDao)
+                val bedtime =
+                    BedtimeSettings(enabled = true, window = BedtimeWindow(1350, 390), length = SleepTimerMode.EndOfChapter)
+
+                repo.setBedtime(bedtime) shouldBe AppResult.Success(Unit)
+
+                repo.observePreferences().first().bedtime shouldBe bedtime
+                val op = pendingOperationDao.inserted.single()
+                contractJson.decodeFromString(UpdateUserPreferencesRequest.serializer(), op.payload) shouldBe
+                    UpdateUserPreferencesRequest(
+                        bedtime = BedtimePreferencesDto(enabled = true, startMinute = 1350, endMinute = 390, sleepMinutes = null),
+                    )
+            }
+        }
+
+        test("a bedtime with a fixed length queues its minutes") {
+            runTest {
+                val pendingOperationDao = FakePendingOperationV2Dao()
+                val repo = fixture(mock<UserPreferencesService>(), pendingOperationDao = pendingOperationDao)
+
+                repo.setBedtime(BedtimeSettings.DEFAULT.copy(enabled = true)) shouldBe AppResult.Success(Unit)
+
+                pendingOperationDao.queuedPatch() shouldBe
+                    UpdateUserPreferencesRequest(
+                        bedtime = BedtimePreferencesDto(enabled = true, startMinute = 1320, endMinute = 420, sleepMinutes = 30),
+                    )
+            }
+        }
+
+        test("turning the default sleep timer Off sends an explicit clear") {
+            runTest {
+                val pendingOperationDao = FakePendingOperationV2Dao()
+                val repo = fixture(mock<UserPreferencesService>(), pendingOperationDao = pendingOperationDao)
+
+                repo.setDefaultSleepTimerMin(null) shouldBe AppResult.Success(Unit)
+
+                pendingOperationDao.queuedPatch() shouldBe
+                    UpdateUserPreferencesRequest(clearDefaultSleepTimer = true)
+                repo.observePreferences().first().defaultSleepTimerMin shouldBe null
+            }
+        }
+
+        test("a server bedtime that starts and ends at the same minute reads as the stock bedtime") {
+            runTest {
+                val service =
+                    mock<UserPreferencesService> {
+                        everySuspend { getMyPreferences() } returns
+                            AppResult.Success(
+                                UserPreferencesDto(
+                                    1.0f,
+                                    30,
+                                    10,
+                                    null,
+                                    false,
+                                    bedtime = BedtimePreferencesDto(enabled = true, startMinute = 600, endMinute = 600),
+                                ),
+                            )
+                    }
+
+                val result = fixture(service).getPreferences()
+
+                (result as AppResult.Success).data.bedtime shouldBe BedtimeSettings.DEFAULT
+            }
+        }
+
+        test("a server bedtime round-trips through Room") {
+            runTest {
+                val dao = FakeUserPreferencesDao()
+                val service =
+                    mock<UserPreferencesService> {
+                        everySuspend { getMyPreferences() } returns
+                            AppResult.Success(
+                                UserPreferencesDto(
+                                    1.0f,
+                                    30,
+                                    10,
+                                    null,
+                                    false,
+                                    bedtime = BedtimePreferencesDto(enabled = true, startMinute = 1380, endMinute = 360, sleepMinutes = 45),
+                                ),
+                            )
+                    }
+                val repo = fixture(service, dao)
+
+                repo.getPreferences()
+
+                repo.observePreferences().first().bedtime shouldBe
+                    BedtimeSettings(true, BedtimeWindow(1380, 360), SleepTimerMode.Duration(45))
             }
         }
 

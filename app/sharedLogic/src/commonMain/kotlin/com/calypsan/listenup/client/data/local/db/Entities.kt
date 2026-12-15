@@ -503,6 +503,11 @@ internal data class UserPreferencesEntity(
     val defaultSkipBackwardSec: Int,
     /** Null disables the default sleep timer. */
     val defaultSleepTimerMin: Int?,
+    @ColumnInfo(defaultValue = "0") val bedtimeEnabled: Boolean = false,
+    @ColumnInfo(defaultValue = "1320") val bedtimeStartMinute: Int = 1320,
+    @ColumnInfo(defaultValue = "420") val bedtimeEndMinute: Int = 420,
+    /** Bedtime sleep length in minutes; null means end of chapter. */
+    @ColumnInfo(defaultValue = "30") val bedtimeSleepMinutes: Int? = 30,
 )
 
 /**
