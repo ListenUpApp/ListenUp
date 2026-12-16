@@ -203,7 +203,11 @@ class HardcoverPushExecutor(
             userBooks
                 .updateRead(token, finished)
                 .valueOr { return PushOutcome.Failed(it) }
-            if (shelf == null || shelf.statusId != HardcoverStatus.READ) {
+            // Hardcover lags its own writes: a start moments ago moved the shelf to Reading, but the snapshot
+            // read at the top of this row can still show the old Read. The start of this very listen-through,
+            // recorded moments ago, is the tell; any other recent change to the link is not.
+            val startedJustNow = link.openReadListenThrough == row.listenThrough && writtenWithinLag(link)
+            if (shelf == null || shelf.statusId != HardcoverStatus.READ || startedJustNow) {
                 userBooks
                     .setStatus(
                         token,
