@@ -53,4 +53,11 @@ class NotificationTapRoutingTest :
             NotificationTarget.Profile(userId = "u-3").toShortcutAction(eventForContext = null) shouldBe
                 ShortcutAction.NavigateToUserProfile(userId = "u-3")
         }
+
+        test("the Hardcover targets route to Hardcover settings and to the admin token") {
+            NotificationTarget.HardcoverSettings.toShortcutAction(eventForContext = null) shouldBe
+                ShortcutAction.NavigateToHardcoverSettings
+            NotificationTarget.AdminHardcoverToken.toShortcutAction(eventForContext = null) shouldBe
+                ShortcutAction.NavigateToAdminHardcoverToken
+        }
     })

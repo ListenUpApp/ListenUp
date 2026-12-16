@@ -43,9 +43,12 @@ internal fun NotificationTarget.toShortcutAction(eventForContext: NotificationEv
                 ?.let { ShortcutAction.NavigateToPendingApprovals(it.userId) }
         }
 
-        // The Hardcover settings and admin token destinations are not routed yet; a later commit wires them.
-        is NotificationTarget.HardcoverSettings, is NotificationTarget.AdminHardcoverToken -> {
-            null
+        is NotificationTarget.HardcoverSettings -> {
+            ShortcutAction.NavigateToHardcoverSettings
+        }
+
+        is NotificationTarget.AdminHardcoverToken -> {
+            ShortcutAction.NavigateToAdminHardcoverToken
         }
 
         is NotificationTarget.None -> {
