@@ -7,8 +7,9 @@ import io.kotest.matchers.string.shouldContain
 
 /**
  * Verifies [resolveSecret]'s precedence: an explicit non-blank env value is used
- * (and validated), otherwise the committed-default sentinel triggers store
- * generation while a test-injected non-default config value is passed through.
+ * (and validated), otherwise the committed-default sentinel or a blank config value
+ * triggers store generation while any other config value is validated the same way
+ * and passed through.
  */
 class ServerSecretsResolverTest :
     FunSpec({
@@ -151,5 +152,37 @@ class ServerSecretsResolverTest :
                 )
             result shouldBe generated
             keys shouldBe listOf("hardcover.tokenKey")
+        }
+
+        test("a blank config value, an env var set but empty, counts as unconfigured and is generated") {
+            listOf("", "   ").forEach { blank ->
+                val store = FakeSecretStore()
+                val result =
+                    resolveSecret(
+                        rawEnv = null,
+                        configValue = blank,
+                        committedDefault = INSECURE_DEFAULT_HARDCOVER_TOKEN_KEY,
+                        store = store,
+                        storeKey = "hardcover.tokenKey",
+                        envVarName = "LISTENUP_HARDCOVER_TOKEN_KEY",
+                    )
+                result shouldBe generated
+                store.calls shouldBe 1
+            }
+        }
+
+        test("a config value shorter than 32 bytes throws naming the var, as the env path does") {
+            val ex =
+                shouldThrow<IllegalArgumentException> {
+                    resolveSecret(
+                        rawEnv = null,
+                        configValue = "too-short",
+                        committedDefault = INSECURE_DEFAULT_REFRESH_PEPPER,
+                        store = FakeSecretStore(),
+                        storeKey = "auth.refreshPepper",
+                        envVarName = "LISTENUP_REFRESH_PEPPER",
+                    )
+                }
+            ex.message shouldContain "LISTENUP_REFRESH_PEPPER"
         }
     })
