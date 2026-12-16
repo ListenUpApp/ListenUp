@@ -183,6 +183,11 @@ class RelayPushNotifier(
             // every admin's device collapses on the same one. A second push about the same person
             // (a retry, or a re-registration) replaces the first rather than stacking.
             is PushPayload.RegistrationApproval -> "registration_approval:${payload.userId}"
+
+            // One per user: a second break replaces the first rather than stacking.
+            is PushPayload.HardcoverReconnect -> "hardcover_reconnect"
+
+            is PushPayload.HardcoverApiTokenUnusable -> "hardcover_api_token_unusable"
         }
 
     private companion object {

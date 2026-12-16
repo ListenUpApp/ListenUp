@@ -1,5 +1,6 @@
 package com.calypsan.listenup.api.notifications
 
+import com.calypsan.listenup.api.dto.hardcover.HardcoverBrokenReason
 import com.calypsan.listenup.api.push.PushPayload
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -13,6 +14,8 @@ class NotificationPushProjectionTest :
                     NotificationEvent.CampfireInvite("cf-1", "b-1", "u-1"),
                     NotificationEvent.RegistrationDecision("u-7", approved = false),
                     NotificationEvent.RegistrationApproval("u-9"),
+                    NotificationEvent.HardcoverReconnect(HardcoverBrokenReason.CANNOT_DECRYPT),
+                    NotificationEvent.HardcoverApiTokenUnusable(unreadable = true),
                 ]
             cases.filter { it.descriptor.pushEligible }.forEach { event ->
                 event.toPushPayload().shouldNotBeNull()
@@ -34,6 +37,8 @@ class NotificationPushProjectionTest :
                     NotificationEvent.CampfireInvite("cf-1", "b-1", "u-1"),
                     NotificationEvent.RegistrationDecision("u-7", approved = true),
                     NotificationEvent.RegistrationApproval("u-9"),
+                    NotificationEvent.HardcoverReconnect(HardcoverBrokenReason.CANNOT_DECRYPT),
+                    NotificationEvent.HardcoverApiTokenUnusable(unreadable = true),
                 ]
             cases.forEach { event ->
                 event.toPushPayload()?.toNotificationEvent() shouldBe event

@@ -1,5 +1,6 @@
 package com.calypsan.listenup.api.notifications
 
+import com.calypsan.listenup.api.dto.hardcover.HardcoverBrokenReason
 import kotlin.time.Duration
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -89,6 +90,35 @@ sealed interface NotificationEvent {
         override val target: NotificationTarget get() = NotificationTarget.AdminInbox
         override val wireType: String get() = "registration_approval"
     }
+
+    /**
+     * Your Hardcover connection broke for [reason] and has stopped syncing until you reconnect.
+     * [reason] defaults to [HardcoverBrokenReason.UNKNOWN] so an older client meeting a newer
+     * reason decodes it rather than throwing.
+     */
+    @Serializable
+    @SerialName("hardcover_reconnect")
+    data class HardcoverReconnect(
+        @SerialName("reason") val reason: HardcoverBrokenReason = HardcoverBrokenReason.UNKNOWN,
+    ) : NotificationEvent {
+        override val descriptor: NotificationDescriptor get() = NotificationTypes.HARDCOVER_RECONNECT
+        override val target: NotificationTarget get() = NotificationTarget.HardcoverSettings
+        override val wireType: String get() = "hardcover_reconnect"
+    }
+
+    /**
+     * The admin's Hardcover API token stopped working — addressed to admins. [unreadable]: this
+     * server can no longer read its saved copy; otherwise Hardcover rejected it.
+     */
+    @Serializable
+    @SerialName("hardcover_api_token_unusable")
+    data class HardcoverApiTokenUnusable(
+        @SerialName("unreadable") val unreadable: Boolean,
+    ) : NotificationEvent {
+        override val descriptor: NotificationDescriptor get() = NotificationTypes.HARDCOVER_API_TOKEN_UNUSABLE
+        override val target: NotificationTarget get() = NotificationTarget.AdminHardcoverToken
+        override val wireType: String get() = "hardcover_api_token_unusable"
+    }
 }
 
 /**
@@ -118,11 +148,27 @@ object NotificationTypes {
             defaultPreference = NotificationPreference(inApp = true, push = true),
         )
 
+    /** [NotificationEvent.HardcoverReconnect]. */
+    val HARDCOVER_RECONNECT =
+        NotificationDescriptor(
+            pushEligible = true,
+            defaultPreference = NotificationPreference(inApp = true, push = true),
+        )
+
+    /** [NotificationEvent.HardcoverApiTokenUnusable]. */
+    val HARDCOVER_API_TOKEN_UNUSABLE =
+        NotificationDescriptor(
+            pushEligible = true,
+            defaultPreference = NotificationPreference(inApp = true, push = true),
+        )
+
     /** Every type, keyed by wire discriminator. */
     val all: Map<String, NotificationDescriptor> =
         mapOf(
             "campfire_invite" to CAMPFIRE_INVITE,
             "registration_decision" to REGISTRATION_DECISION,
             "registration_approval" to REGISTRATION_APPROVAL,
+            "hardcover_reconnect" to HARDCOVER_RECONNECT,
+            "hardcover_api_token_unusable" to HARDCOVER_API_TOKEN_UNUSABLE,
         )
 }

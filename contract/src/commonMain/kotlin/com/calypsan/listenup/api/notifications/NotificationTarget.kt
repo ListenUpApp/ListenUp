@@ -36,6 +36,16 @@ sealed interface NotificationTarget {
     @SerialName("admin_inbox")
     data object AdminInbox : NotificationTarget
 
+    /** Opens the listener's Hardcover settings, where Reconnect is. */
+    @Serializable
+    @SerialName("hardcover_settings")
+    data object HardcoverSettings : NotificationTarget
+
+    /** Opens the admin's Hardcover API token setting. */
+    @Serializable
+    @SerialName("admin_hardcover_token")
+    data object AdminHardcoverToken : NotificationTarget
+
     /** Opens the app, nothing more — for types with nowhere meaningful to go. */
     @Serializable
     @SerialName("none")

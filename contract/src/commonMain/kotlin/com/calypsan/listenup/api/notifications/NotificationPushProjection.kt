@@ -21,6 +21,14 @@ fun NotificationEvent.toPushPayload(): PushPayload? =
         is NotificationEvent.RegistrationApproval -> {
             PushPayload.RegistrationApproval(userId = userId)
         }
+
+        is NotificationEvent.HardcoverReconnect -> {
+            PushPayload.HardcoverReconnect(reason = reason)
+        }
+
+        is NotificationEvent.HardcoverApiTokenUnusable -> {
+            PushPayload.HardcoverApiTokenUnusable(unreadable = unreadable)
+        }
     }
 
 /**
@@ -40,6 +48,14 @@ fun PushPayload.toNotificationEvent(): NotificationEvent? =
 
         is PushPayload.RegistrationApproval -> {
             NotificationEvent.RegistrationApproval(userId = userId)
+        }
+
+        is PushPayload.HardcoverReconnect -> {
+            NotificationEvent.HardcoverReconnect(reason = reason)
+        }
+
+        is PushPayload.HardcoverApiTokenUnusable -> {
+            NotificationEvent.HardcoverApiTokenUnusable(unreadable = unreadable)
         }
 
         is PushPayload.TestNotification -> {

@@ -1,5 +1,6 @@
 package com.calypsan.listenup.api.notifications
 
+import com.calypsan.listenup.api.dto.hardcover.HardcoverBrokenReason
 import com.calypsan.listenup.api.contractJson
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
@@ -15,6 +16,8 @@ class NotificationEventContractTest :
                 NotificationEvent.CampfireInvite(campfireId = "cf-1", bookId = "b-1", inviterUserId = "u-1"),
                 NotificationEvent.RegistrationDecision(userId = "u-7", approved = true),
                 NotificationEvent.RegistrationApproval(userId = "u-9"),
+                NotificationEvent.HardcoverReconnect(reason = HardcoverBrokenReason.CANNOT_DECRYPT),
+                NotificationEvent.HardcoverApiTokenUnusable(unreadable = true),
             ]
 
         test("the fixture list covers every registered type") {
@@ -35,7 +38,13 @@ class NotificationEventContractTest :
                     .encodeToJsonElement(NotificationEvent.serializer(), event)
                     .jsonObject["type"]!!
                     .jsonPrimitive.content
-            } shouldContainExactlyInAnyOrder ["campfire_invite", "registration_decision", "registration_approval"]
+            } shouldContainExactlyInAnyOrder [
+                "campfire_invite",
+                "registration_decision",
+                "registration_approval",
+                "hardcover_reconnect",
+                "hardcover_api_token_unusable",
+            ]
         }
 
         test("only the case's own fields and the discriminator cross the wire") {

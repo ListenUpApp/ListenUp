@@ -37,12 +37,15 @@ sealed interface HardcoverApiTokenStatus {
     ) : HardcoverApiTokenStatus
 
     /**
-     * Hardcover has since rejected [username]'s token (expired or revoked), or this server can no
-     * longer read it. Catalogue reads fall back to a connected account until the admin replaces it.
+     * [username]'s token can't be used: Hardcover rejected it (expired or revoked), or, when
+     * [unreadable], this server can no longer read its saved copy. Catalogue reads fall back to a
+     * connected account until the admin replaces it. An older app ignores [unreadable] and shows it
+     * as rejected.
      */
     @Serializable
     @SerialName("HardcoverApiTokenStatus.Rejected")
     data class Rejected(
         @SerialName("username") val username: String,
+        @SerialName("unreadable") val unreadable: Boolean = false,
     ) : HardcoverApiTokenStatus
 }
