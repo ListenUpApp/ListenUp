@@ -115,7 +115,7 @@ class HardcoverTokenProvider(
             }
 
             RefreshResult.InvalidGrant -> {
-                store.markBroken(userId, HardcoverBrokenReason.REVOKED)
+                val _ = store.markBroken(userId, HardcoverBrokenReason.REVOKED)
                 linker.onBroken(userId, HardcoverBrokenReason.REVOKED, stored.hardcoverUsername)
                 TokenLookup.Broken(HardcoverBrokenReason.REVOKED)
             }

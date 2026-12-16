@@ -280,6 +280,50 @@ class HardcoverConnectionsTest :
             }
         }
 
+        test("markBroken answers true the first time and false after, keeping the first reason") {
+            hardcoverTest {
+                seedConnection()
+
+                store.markBroken(USER, HardcoverBrokenReason.CANNOT_DECRYPT) shouldBe true
+                store.markBroken(USER, HardcoverBrokenReason.REVOKED) shouldBe false
+
+                store
+                    .connectionFor(USER)
+                    .shouldBeInstanceOf<StoredConnection.Broken>()
+                    .reason shouldBe HardcoverBrokenReason.CANNOT_DECRYPT
+            }
+        }
+
+        test("reconnecting a broken connection clears its reason, so it can break again") {
+            hardcoverTest {
+                seedConnection()
+                store.markBroken(USER, HardcoverBrokenReason.REVOKED) shouldBe true
+
+                seedConnection()
+
+                store.connectionFor(USER).shouldBeInstanceOf<StoredConnection.Healthy>()
+                store.markBroken(USER, HardcoverBrokenReason.REVOKED) shouldBe true
+            }
+        }
+
+        test("resealing a connection's tokens keeps its reason and lists its sealed pair") {
+            hardcoverTest {
+                seedConnection()
+                store.markBroken(USER, HardcoverBrokenReason.REVOKED)
+
+                store.reseal(USER, "hc_at_2", "hc_rt_2")
+
+                val sealed = store.sealedConnections().single()
+                sealed.userId shouldBe USER
+                sealed.isBroken shouldBe true
+                store
+                    .connectionFor(USER)
+                    .shouldBeInstanceOf<StoredConnection.Broken>()
+                    .credentials
+                    ?.accessToken shouldBe "hc_at_2"
+            }
+        }
+
         test("a broken connection can be relinked, and the new sign-in replaces it") {
             hardcoverTest {
                 seedConnection()

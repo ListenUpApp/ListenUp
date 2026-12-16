@@ -42,8 +42,20 @@ SET access_token_enc = :access_token_enc, access_expires_at = :access_expires_at
     refresh_token_enc = :refresh_token_enc, refresh_expires_at = :refresh_expires_at, scopes = :scopes
 WHERE user_id = :user_id;
 
+-- Only a healthy row breaks: the first reason sticks, so a break is announced exactly once.
 markBroken:
-UPDATE hardcover_connections SET broken_reason = :broken_reason WHERE user_id = :user_id;
+UPDATE hardcover_connections SET broken_reason = :broken_reason WHERE user_id = :user_id AND broken_reason IS NULL;
+
+-- Rows affected by the most recent statement, so markBroken can say whether it was the call that broke the row.
+changes:
+SELECT changes();
+
+selectSealed:
+SELECT user_id, hc_username, access_token_enc, refresh_token_enc, broken_reason FROM hardcover_connections;
+
+resealTokens:
+UPDATE hardcover_connections SET access_token_enc = :access_token_enc, refresh_token_enc = :refresh_token_enc
+WHERE user_id = :user_id;
 
 deleteByUser:
 DELETE FROM hardcover_connections WHERE user_id = :user_id;

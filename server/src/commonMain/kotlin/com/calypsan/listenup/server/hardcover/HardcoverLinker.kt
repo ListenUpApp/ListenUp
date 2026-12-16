@@ -187,7 +187,9 @@ class HardcoverLinker(
                         is StoredConnection.Broken -> stored.hardcoverUsername
                         null -> null
                     }
-                if (name != null) store.markBroken(userId, reason)
+                if (name != null) {
+                    val _ = store.markBroken(userId, reason)
+                }
                 name
             } ?: return false
         onBroken(userId, reason, username)

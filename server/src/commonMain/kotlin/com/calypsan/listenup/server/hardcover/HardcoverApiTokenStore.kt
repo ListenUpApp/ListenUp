@@ -20,8 +20,9 @@ data class UsableApiToken(
 /**
  * `hardcover_api_token` (#1542): the admin's Hardcover API token, sealed by [cipher] at rest. It is
  * write-only: [status] describes it by its owner, and only [usable] — for catalogue reads — opens it.
- * A row [cipher] can't open (a backup restored under a different Hardcover token key) reads as rejected, so the
- * admin is asked to replace it rather than the server failing quietly.
+ * A row [cipher] can't open (a backup restored under a different Hardcover token key) reads as rejected and
+ * unreadable, not as one Hardcover refused, so the admin is asked to replace it rather than the server failing
+ * quietly.
  */
 class HardcoverApiTokenStore(
     private val sql: ListenUpDatabase,
@@ -30,20 +31,21 @@ class HardcoverApiTokenStore(
 ) {
     private val queries get() = sql.hardcoverApiTokenQueries
 
-    /** What the admin is shown: no token, whose token, or that Hardcover rejected it. Never the token. */
+    /** What the admin is shown: no token, whose token, or that it can't be used and why. Never the token. */
     suspend fun status(): HardcoverApiTokenStatus {
         val row = storedRow() ?: return HardcoverApiTokenStatus.NotSet
-        return if (row.rejected_at != null || cipher.decrypt(row.token_enc) == null) {
-            HardcoverApiTokenStatus.Rejected(row.hc_username)
-        } else {
-            HardcoverApiTokenStatus.Saved(row.hc_username, row.set_at)
+        val unreadable = row.unreadable_at != null || cipher.decrypt(row.token_enc) == null
+        return when {
+            unreadable -> HardcoverApiTokenStatus.Rejected(row.hc_username, unreadable = true)
+            row.rejected_at != null -> HardcoverApiTokenStatus.Rejected(row.hc_username)
+            else -> HardcoverApiTokenStatus.Saved(row.hc_username, row.set_at)
         }
     }
 
     /** The token for a catalogue read, or null when none is stored, it was rejected, or it can't be opened. */
     suspend fun usable(): UsableApiToken? {
         val row = storedRow() ?: return null
-        if (row.rejected_at != null) return null
+        if (row.rejected_at != null || row.unreadable_at != null) return null
         return cipher.decrypt(row.token_enc)?.let { UsableApiToken(it, row.hc_username) }
     }
 
@@ -69,6 +71,21 @@ class HardcoverApiTokenStore(
             val _ = queries.markRejected(rejected_at = at)
             true
         }
+    }
+
+    /** Marks the stored token unreadable by this server. True only for the call that marked it. */
+    suspend fun markUnreadable(): Boolean {
+        val at = clock.now().toEpochMilliseconds()
+        return suspendTransaction<Boolean>(sql) {
+            val _ = queries.markUnreadable(unreadable_at = at)
+            queries.changes().executeAsOne() > 0L
+        }
+    }
+
+    /** Re-encrypts the stored token with this store's cipher: the key migration's write. */
+    suspend fun reseal(token: String) {
+        val sealed = cipher.encrypt(token)
+        suspendTransaction(sql) { val _ = queries.resealToken(token_enc = sealed) }
     }
 
     private suspend fun storedRow(): Hardcover_api_token? =

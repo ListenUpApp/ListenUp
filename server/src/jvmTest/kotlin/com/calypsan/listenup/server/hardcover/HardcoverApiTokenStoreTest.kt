@@ -98,8 +98,64 @@ class HardcoverApiTokenStoreTest :
                     HardcoverApiTokenStore(sql, cipher("old-secret")).save(TOKEN, "simon")
                     val restored = HardcoverApiTokenStore(sql, cipher("new-secret"))
 
-                    restored.status() shouldBe HardcoverApiTokenStatus.Rejected("simon")
+                    restored.status() shouldBe HardcoverApiTokenStatus.Rejected("simon", unreadable = true)
                     restored.usable().shouldBeNull()
+                }
+            }
+        }
+
+        test("an unreadable token reports Rejected with unreadable, and markUnreadable answers true once") {
+            withSqlDatabase {
+                runTest {
+                    HardcoverApiTokenStore(sql, cipher("old-secret")).save(TOKEN, "simon")
+                    val restored = HardcoverApiTokenStore(sql, cipher("new-secret"))
+
+                    restored.status() shouldBe HardcoverApiTokenStatus.Rejected("simon", unreadable = true)
+                    restored.markUnreadable() shouldBe true
+                    restored.markUnreadable() shouldBe false
+                    restored.usable().shouldBeNull()
+                }
+            }
+        }
+
+        test("a token Hardcover rejected reports Rejected without unreadable") {
+            withSqlDatabase {
+                runTest {
+                    val store = HardcoverApiTokenStore(sql, cipher())
+                    store.save(TOKEN, "simon")
+                    store.markRejected(TOKEN) shouldBe true
+
+                    store.status() shouldBe HardcoverApiTokenStatus.Rejected("simon", unreadable = false)
+                }
+            }
+        }
+
+        test("saving a new token clears both marks") {
+            withSqlDatabase {
+                runTest {
+                    val store = HardcoverApiTokenStore(sql, cipher())
+                    store.save(TOKEN, "simon")
+                    store.markRejected(TOKEN)
+                    store.markUnreadable()
+
+                    store.save(OTHER, "simon")
+
+                    store.status().shouldBeSaved("simon")
+                    store.usable()?.token shouldBe OTHER
+                }
+            }
+        }
+
+        test("resealing re-encrypts the token under the store's own key, and it reads again") {
+            withSqlDatabase {
+                runTest {
+                    HardcoverApiTokenStore(sql, cipher("old-secret")).save(TOKEN, "simon")
+                    val current = HardcoverApiTokenStore(sql, cipher("new-secret"))
+
+                    current.reseal(TOKEN)
+
+                    current.usable()?.token shouldBe TOKEN
+                    current.status().shouldBeSaved("simon")
                 }
             }
         }
