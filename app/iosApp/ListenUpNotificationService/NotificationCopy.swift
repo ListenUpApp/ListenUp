@@ -44,8 +44,25 @@ enum NotificationCopy {
             return approved
                 ? text("push.registration_approved_title", "push.registration_approved_body")
                 : text("push.registration_denied_title", "push.registration_denied_body")
+        case .hardcoverReconnect(let reason):
+            return text("notifications.hardcover_reconnect_title", reconnectBodyKey(for: reason))
+        case .hardcoverApiTokenUnusable(let unreadable):
+            let body = unreadable
+                ? "notifications.hardcover_token_body_unreadable"
+                : "notifications.hardcover_token_body_rejected"
+            return text("notifications.hardcover_token_title", body)
         case .test:
             return text("push.test_title", "push.test_body")
+        }
+    }
+
+    /// The wire names are `HardcoverBrokenReason`'s; anything else is the generic reconnect copy.
+    private static func reconnectBodyKey(for reason: String) -> String {
+        switch reason {
+        case "CANNOT_DECRYPT": "notifications.hardcover_reconnect_body_cannot_decrypt"
+        case "REVOKED": "notifications.hardcover_reconnect_body_revoked"
+        case "MISSING_SCOPE": "notifications.hardcover_reconnect_body_missing_scope"
+        default: "notifications.hardcover_reconnect_body_unknown"
         }
     }
 

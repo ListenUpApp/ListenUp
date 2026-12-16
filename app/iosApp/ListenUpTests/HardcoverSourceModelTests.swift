@@ -1,3 +1,4 @@
+import Foundation
 import ListenupContract
 import Testing
 import Shared
@@ -31,11 +32,29 @@ struct HardcoverSourceModelTests {
 
     @Test func aRejectedTokenAsksToBeReplaced() {
         let model = HardcoverSourceModel.from(
-            status(token: HardcoverApiTokenStatusRejected(username: "simon")),
+            status(token: HardcoverApiTokenStatusRejected(username: "simon", unreadable: false)),
             save: HardcoverTokenSaveIdle.shared
         )
         #expect(model.token == .rejected(username: "simon"))
         #expect(model.savedLine == nil)
+    }
+
+    @Test func anUnreadableTokenAsksToBeEnteredAgain() {
+        let model = HardcoverSourceModel.from(
+            status(token: HardcoverApiTokenStatusRejected(username: "simon", unreadable: true)),
+            save: HardcoverTokenSaveIdle.shared
+        )
+        #expect(model.token == .unreadable(username: "simon"))
+        #expect(model.savedLine == nil)
+        #expect(model.problemLine == String(localized: "admin.hardcover_token_unreadable"))
+    }
+
+    @Test func aRejectedTokenHasItsOwnProblemLine() {
+        let model = HardcoverSourceModel.from(
+            status(token: HardcoverApiTokenStatusRejected(username: "simon", unreadable: false)),
+            save: HardcoverTokenSaveIdle.shared
+        )
+        #expect(model.problemLine == String(localized: "admin.hardcover_token_rejected"))
     }
 
     @Test func checkingIsBusyAndARefusalCarriesItsMessage() {

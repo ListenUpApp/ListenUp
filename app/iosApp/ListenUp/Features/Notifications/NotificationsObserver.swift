@@ -44,6 +44,16 @@ struct NotificationRowModel: Identifiable, Equatable {
                 title = String(localized: "notifications.registration_approval_title")
                 body = String(localized: "notifications.registration_approval_body")
                 systemImage = "person.badge.clock"
+            case .hardcoverReconnect(let reconnectType):
+                title = String(localized: "notifications.hardcover_reconnect_title")
+                body = Self.reconnectBody(for: reconnectType.value.reason)
+                systemImage = "books.vertical"
+            case .hardcoverApiTokenUnusable(let tokenType):
+                title = String(localized: "notifications.hardcover_token_title")
+                body = tokenType.value.unreadable
+                    ? String(localized: "notifications.hardcover_token_body_unreadable")
+                    : String(localized: "notifications.hardcover_token_body_rejected")
+                systemImage = "books.vertical"
             }
             target = PushTapRouter.outcome(for: event.target)
         } else {
@@ -52,6 +62,18 @@ struct NotificationRowModel: Identifiable, Equatable {
             body = String(localized: "notifications.unknown_subtitle")
             systemImage = "bell"
             target = .none
+        }
+    }
+}
+
+extension NotificationRowModel {
+    /// Why a Hardcover connection needs reconnecting, in the words the push uses too.
+    fileprivate static func reconnectBody(for reason: HardcoverBrokenReason) -> String {
+        switch reason {
+        case .cannotDecrypt: String(localized: "notifications.hardcover_reconnect_body_cannot_decrypt")
+        case .revoked: String(localized: "notifications.hardcover_reconnect_body_revoked")
+        case .missingScope: String(localized: "notifications.hardcover_reconnect_body_missing_scope")
+        case .unknown: String(localized: "notifications.hardcover_reconnect_body_unknown")
         }
     }
 }

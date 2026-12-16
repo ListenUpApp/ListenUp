@@ -21,9 +21,7 @@ struct HardcoverSourceSection: View {
     static func announcement(from old: HardcoverSourceModel, to new: HardcoverSourceModel) -> String? {
         if new.isBusy, !old.isBusy { return String(localized: "admin.hardcover_token_checking") }
         if let refusal = new.refusal, refusal != old.refusal { return refusal }
-        if case .rejected = new.token, old.token != new.token {
-            return String(localized: "admin.hardcover_token_rejected")
-        }
+        if let problem = new.problemLine, old.token != new.token { return problem }
         if let saved = new.savedLine, old.isBusy, !new.isBusy { return saved }
         return nil
     }
@@ -90,10 +88,10 @@ struct HardcoverSourceSection: View {
                     String(localized: "admin.hardcover_token_remove_label")
                 ])
         } else {
-            if case .rejected = model.token {
+            if let problem = model.problemLine {
                 // The glyph red, the sentence primary: system red on white is 3.57:1 (HIG, Accessibility).
                 Label {
-                    Text(String(localized: "admin.hardcover_token_rejected"))
+                    Text(problem)
                         .foregroundStyle(Color.primary)
                 } icon: {
                     Image(systemName: "exclamationmark.triangle")

@@ -10,6 +10,8 @@ struct HardcoverSourceModel: Equatable {
         case notSet
         case saved(username: String)
         case rejected(username: String)
+        /// The server can no longer read the token it saved, so only entering it again helps.
+        case unreadable(username: String)
     }
 
     /// Hardcover's API page, where an admin gets a token.
@@ -28,6 +30,16 @@ struct HardcoverSourceModel: Equatable {
     var savedLine: String? {
         guard case .saved(let username) = token else { return nil }
         return String(localized: .adminHardcoverTokenSet(username))
+    }
+
+    /// Why the stored token can't be used, while it can't: Hardcover turned it down, or this server can no
+    /// longer read it.
+    var problemLine: String? {
+        switch token {
+        case .rejected: String(localized: "admin.hardcover_token_rejected")
+        case .unreadable: String(localized: "admin.hardcover_token_unreadable")
+        case .notSet, .saved: nil
+        }
     }
 
     /// The metadata switch's subtitle: what it does, or what it needs first.
@@ -52,8 +64,12 @@ struct HardcoverSourceModel: Equatable {
         switch status.sealedType() {
         case .notSet: .notSet
         case .saved(let savedType): .saved(username: savedType.value.username)
-        case .rejected(let rejectedType): .rejected(username: rejectedType.value.username)
+        case .rejected(let rejectedType): rejected(rejectedType.value)
         }
+    }
+
+    private static func rejected(_ status: HardcoverApiTokenStatusRejected) -> Token {
+        status.unreadable ? .unreadable(username: status.username) : .rejected(username: status.username)
     }
 
     private static func isBusy(_ save: HardcoverTokenSave) -> Bool {

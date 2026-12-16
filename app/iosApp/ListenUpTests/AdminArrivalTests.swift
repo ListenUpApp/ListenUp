@@ -42,6 +42,19 @@ struct AdminArrivalTests {
         }
     }
 
+    /// The token's section sits under the settings sections, so it waits for them, then scrolls whatever
+    /// the registration policy is.
+    @Test func theHardcoverTokenWaitsForTheSettingsThenScrolls() {
+        let waiting = AdminArrival.decide(focus: .hardcoverToken, registrationPolicy: .open, isSettingsLoaded: false)
+        #expect(waiting == .waiting)
+        for policy in [RegistrationPolicy.open, .closed, .approvalQueue] {
+            let arrival = AdminArrival.decide(
+                focus: .hardcoverToken, registrationPolicy: policy, isSettingsLoaded: true
+            )
+            #expect(arrival == .scroll(to: .hardcoverToken))
+        }
+    }
+
     @Test func anUnfocusedDestinationStillEncodesAsItAlwaysHas() throws {
         let data = try JSONEncoder().encode(AdminDestination())
         #expect(String(bytes: data, encoding: .utf8) == "{}")

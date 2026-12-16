@@ -17,6 +17,8 @@ import Foundation
 enum PushPayloadContent {
     case registrationApproval(userId: String)
     case registrationDecision(approved: Bool)
+    case hardcoverReconnect(reason: String)
+    case hardcoverApiTokenUnusable(unreadable: Bool)
     case test
 
     /// Decodes the relay's `payload` entry. Returns nil for anything unrecognised — including a
@@ -38,6 +40,12 @@ enum PushPayloadContent {
         case "registration_decision":
             guard let approved = object["approved"] as? Bool else { return nil }
             return .registrationDecision(approved: approved)
+        case "hardcover_reconnect":
+            // A payload without a reason (an older server) is the generic reconnect, as in Kotlin.
+            return .hardcoverReconnect(reason: object["reason"] as? String ?? "UNKNOWN")
+        case "hardcover_api_token_unusable":
+            guard let unreadable = object["unreadable"] as? Bool else { return nil }
+            return .hardcoverApiTokenUnusable(unreadable: unreadable)
         case "test":
             return .test
         default:

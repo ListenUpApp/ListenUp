@@ -131,7 +131,7 @@ struct SettingsDestination: Hashable, Codable {}
 struct StorageDestination: Hashable, Codable {}
 
 /// Administration dashboard (admin / root users only). Opened from Settings it starts at the top;
-/// opened for a reason — an approvals tap — it carries a `focus` and lands on that section instead.
+/// opened for a reason — an approvals or API-token tap — it carries a `focus` and lands on that section instead.
 struct AdminDestination: Hashable, Codable {
     var focus: AdminFocus?
 }
@@ -140,6 +140,8 @@ struct AdminDestination: Hashable, Codable {
 enum AdminFocus: String, Hashable, Codable {
     /// The pending registrations, with their approve and deny controls.
     case pendingRegistrations
+    /// The Hardcover API token, under Rating sources.
+    case hardcoverToken
 }
 
 /// The admin inbox (admin / root users only), reached from Administration › Management.

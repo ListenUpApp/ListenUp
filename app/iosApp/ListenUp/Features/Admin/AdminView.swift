@@ -17,7 +17,7 @@ import Shared
 /// mutation errors surface as a native alert; destructive actions (delete user, revoke invite,
 /// deny registration) go through a confirmation dialog.
 ///
-/// Opened with a `focus` (an approvals tap), it scrolls that section to the top once the screen's
+/// Opened with a `focus` (an approvals or API-token tap), it scrolls that section to the top once the screen's
 /// content is in, and only then: a refresh afterwards leaves the person where they are.
 struct AdminView: View {
     @Environment(\.dependencies) private var deps
@@ -144,6 +144,7 @@ struct AdminView: View {
                     onMetadataEnabledChange: { settings.setHardcoverMetadataEnabled($0) },
                     onClearError: { settings.clearHardcoverTokenError() }
                 )
+                .id(AdminFocus.hardcoverToken)
             }
             usersSection(admin: admin, ready: ready)
             if ready.registrationPolicy == .approvalQueue {

@@ -47,6 +47,8 @@ struct HardcoverSourceAccessibilityTests {
             == "Not a token.")
         #expect(HardcoverSourceSection.announcement(from: checking, to: model(.rejected(username: "rigadmin")))
             == String(localized: "admin.hardcover_token_rejected"))
+        #expect(HardcoverSourceSection.announcement(from: checking, to: model(.unreadable(username: "rigadmin")))
+            == String(localized: "admin.hardcover_token_unreadable"))
         let saved = model(.saved(username: "rigadmin"))
         #expect(HardcoverSourceSection.announcement(from: checking, to: saved) == saved.savedLine)
         #expect(HardcoverSourceSection.announcement(from: idle, to: idle) == nil)

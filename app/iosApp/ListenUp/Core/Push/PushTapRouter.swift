@@ -7,6 +7,8 @@ enum NotificationTapOutcome: Equatable {
     case book(id: String)
     case profile(userId: String)
     case adminApprovals
+    case hardcoverSettings
+    case adminHardcoverToken
     case none
 }
 
@@ -42,6 +44,8 @@ final class PushTapRouter {
         // The approvals list is a SECTION of AdminView — AdminInboxDestination is the book-triage
         // inbox. Easy mis-map; the test pins this.
         case .adminInbox: return .adminApprovals
+        case .hardcoverSettings: return .hardcoverSettings
+        case .adminHardcoverToken: return .adminHardcoverToken
         case .campfire: return .none      // #1065 — no campfire surface yet
         case .none: return .none
         }
