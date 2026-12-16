@@ -2,6 +2,8 @@ package com.calypsan.listenup.api.notifications
 
 import com.calypsan.listenup.api.dto.hardcover.HardcoverBrokenReason
 import kotlin.time.Duration
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -96,10 +98,13 @@ sealed interface NotificationEvent {
      * [reason] defaults to [HardcoverBrokenReason.UNKNOWN] so an older client meeting a newer
      * reason decodes it rather than throwing.
      */
+    @OptIn(ExperimentalSerializationApi::class)
     @Serializable
     @SerialName("hardcover_reconnect")
     data class HardcoverReconnect(
-        @SerialName("reason") val reason: HardcoverBrokenReason = HardcoverBrokenReason.UNKNOWN,
+        @SerialName("reason")
+        @EncodeDefault(EncodeDefault.Mode.ALWAYS)
+        val reason: HardcoverBrokenReason = HardcoverBrokenReason.UNKNOWN,
     ) : NotificationEvent {
         override val descriptor: NotificationDescriptor get() = NotificationTypes.HARDCOVER_RECONNECT
         override val target: NotificationTarget get() = NotificationTarget.HardcoverSettings
