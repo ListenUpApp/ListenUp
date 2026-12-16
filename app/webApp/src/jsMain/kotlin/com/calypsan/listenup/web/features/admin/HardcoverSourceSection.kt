@@ -81,7 +81,7 @@ internal fun HardcoverSourceSection(
                 )
             } else {
                 TokenEntry(
-                    rejected = token is HardcoverApiTokenStatus.Rejected,
+                    rejected = token as? HardcoverApiTokenStatus.Rejected,
                     draft = draft,
                     tokenSave = tokenSave,
                     onDraft = {
@@ -176,18 +176,26 @@ private fun SavedToken(
  */
 @Composable
 private fun TokenEntry(
-    rejected: Boolean,
+    rejected: HardcoverApiTokenStatus.Rejected?,
     draft: String,
     tokenSave: HardcoverTokenSave,
     onDraft: (String) -> Unit,
     onSave: () -> Unit,
 ) {
     val busy = tokenSave == HardcoverTokenSave.Busy
-    if (rejected) {
+    if (rejected != null) {
         P(attrs = {
             classes("srv-hint")
             attr("role", "alert")
-        }) { Text("Hardcover rejected this token — replace it") }
+        }) {
+            Text(
+                if (rejected.unreadable) {
+                    "This server can't read its saved token any more — enter it again"
+                } else {
+                    "Hardcover rejected this token — replace it"
+                },
+            )
+        }
     }
     Div(attrs = {
         style { property("display", "contents") }

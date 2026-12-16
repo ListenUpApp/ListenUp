@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.features.notifications
 
+import com.calypsan.listenup.api.dto.hardcover.HardcoverBrokenReason
 import com.calypsan.listenup.api.notifications.NotificationEvent
 import com.calypsan.listenup.client.domain.model.AppNotification
 import com.calypsan.listenup.client.presentation.notifications.NotificationsUiState
@@ -177,6 +178,39 @@ class NotificationCopyTest :
 
             copy.title shouldBe "Campfire invite"
             copy.body shouldBe "You've been invited to listen together."
+        }
+
+        test("each Hardcover reconnect reason reads as sharedUI writes it") {
+            val bodies =
+                mapOf(
+                    HardcoverBrokenReason.CANNOT_DECRYPT to
+                        "ListenUp can't use your saved Hardcover sign-in any more. Reconnect to keep sharing.",
+                    HardcoverBrokenReason.REVOKED to "Hardcover no longer accepts ListenUp's access. Reconnect to keep sharing.",
+                    HardcoverBrokenReason.MISSING_SCOPE to "ListenUp needs another permission on Hardcover. Reconnect to grant it.",
+                    HardcoverBrokenReason.UNKNOWN to "Your Hardcover connection stopped working. Reconnect to keep sharing.",
+                )
+            bodies.forEach { [reason, body] ->
+                val copy = notificationCopy(NotificationEvent.HardcoverReconnect(reason))
+
+                copy.title shouldBe "Hardcover stopped syncing"
+                copy.body shouldBe body
+            }
+        }
+
+        test("an unusable Hardcover API token reads differently unreadable and rejected") {
+            val unreadable = notificationCopy(NotificationEvent.HardcoverApiTokenUnusable(unreadable = true))
+            val rejected = notificationCopy(NotificationEvent.HardcoverApiTokenUnusable(unreadable = false))
+
+            unreadable.title shouldBe "Hardcover metadata lookups stopped"
+            unreadable.body shouldBe
+                "This server can't read its saved Hardcover API token any more. Enter it again to keep metadata lookups working."
+            rejected.title shouldBe "Hardcover metadata lookups stopped"
+            rejected.body shouldBe "Hardcover rejected the API token. Replace it to keep metadata lookups working."
+        }
+
+        test("the two Hardcover types are named in notification settings") {
+            notificationTypeName("hardcover_reconnect") shouldBe "Hardcover connection problems"
+            notificationTypeName("hardcover_api_token_unusable") shouldBe "Hardcover API token problems"
         }
 
         test("an unknown type gets copy that tells the reader what to do about it") {

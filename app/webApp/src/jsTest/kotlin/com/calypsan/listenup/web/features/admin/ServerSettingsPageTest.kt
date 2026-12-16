@@ -500,6 +500,21 @@ class ServerSettingsPageTest :
             (refused.textContent ?: "") shouldContain "Hardcover didn't accept that token. Check it and try again."
         }
 
+        test("an unreadable saved token says the server can't read it, not that Hardcover rejected it") {
+            val host =
+                page(
+                    readyServerSettings().copy(
+                        hardcoverSource =
+                            HardcoverSourceStatus(apiToken = HardcoverApiTokenStatus.Rejected("simon", unreadable = true)),
+                    ),
+                )
+            awaitFrame()
+
+            (host.textContent ?: "") shouldContain "This server can't read its saved token any more — enter it again"
+            (host.textContent ?: "") shouldNotContain "Hardcover rejected this token"
+            host.querySelector("#$HARDCOVER_TOKEN_FIELD_ID").shouldNotBeNull()
+        }
+
         test("while Hardcover checks the token, Save says so and can't be pressed") {
             val sent = mutableListOf<String>()
             val host =

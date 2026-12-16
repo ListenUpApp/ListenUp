@@ -4,6 +4,7 @@ import com.calypsan.listenup.client.presentation.bookedit.BookEditForm
 import com.calypsan.listenup.web.editingBook
 import com.calypsan.listenup.web.features.admin.fixedInboxBadge
 import com.calypsan.listenup.api.error.InternalError
+import com.calypsan.listenup.api.dto.hardcover.HardcoverBrokenReason
 import com.calypsan.listenup.api.notifications.NotificationEvent
 import com.calypsan.listenup.client.domain.model.BookSeries
 import com.calypsan.listenup.client.domain.model.ContributorRole
@@ -2108,6 +2109,49 @@ class WebAppRootTest :
 
                 window.location.pathname shouldBe "/admin"
                 window.location.search shouldBe "?section=pending"
+            } finally {
+                router.dispose()
+            }
+        }
+
+        test("a Hardcover reconnect notification lands on Settings > Hardcover") {
+            val [host, router] =
+                mountAt(
+                    "/notifications",
+                    openNotifications =
+                        fixedNotifications(
+                            NotificationsUiState.Data(
+                                [notification(event = NotificationEvent.HardcoverReconnect(HardcoverBrokenReason.REVOKED))],
+                            ),
+                        ),
+                )
+
+            try {
+                (host.querySelector(".ntf-row") as HTMLElement).click()
+
+                window.location.pathname shouldBe "/settings/hardcover"
+            } finally {
+                router.dispose()
+            }
+        }
+
+        test("a Hardcover API token notification lands on the admin server settings that hold the token") {
+            val [host, router] =
+                mountAt(
+                    "/notifications",
+                    isAdmin = flowOf(true),
+                    openNotifications =
+                        fixedNotifications(
+                            NotificationsUiState.Data(
+                                [notification(event = NotificationEvent.HardcoverApiTokenUnusable(unreadable = true))],
+                            ),
+                        ),
+                )
+
+            try {
+                (host.querySelector(".ntf-row") as HTMLElement).click()
+
+                window.location.pathname shouldBe "/admin/settings"
             } finally {
                 router.dispose()
             }
