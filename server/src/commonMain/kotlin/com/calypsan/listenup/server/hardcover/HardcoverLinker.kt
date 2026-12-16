@@ -6,7 +6,11 @@ import com.calypsan.listenup.api.dto.hardcover.HardcoverLinkFailure
 import com.calypsan.listenup.api.dto.hardcover.HardcoverLinkPrompt
 import com.calypsan.listenup.api.dto.hardcover.HardcoverSyncProblem
 import com.calypsan.listenup.api.error.HardcoverError
+import com.calypsan.listenup.api.notifications.NotificationEvent
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.server.logging.loggerFor
+import com.calypsan.listenup.server.notifications.NotificationAudience
+import com.calypsan.listenup.server.notifications.NotificationEmitter
 import com.calypsan.listenup.server.util.KeyedMutex
 import com.calypsan.listenup.server.util.runCatchingCancellable
 import kotlinx.atomicfu.locks.SynchronizedObject
@@ -27,6 +31,8 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
+
+private val logger = loggerFor<HardcoverLinker>()
 
 /** RFC 8628 §3.5: on `slow_down`, the interval grows by five seconds for this and every later poll. */
 private val SLOW_DOWN_STEP_MS = 5.seconds.inWholeMilliseconds
@@ -60,6 +66,7 @@ class HardcoverLinker(
     private val gate: HardcoverUserGate,
     private val clock: Clock = Clock.System,
     private val activity: HardcoverSyncActivity = HardcoverSyncActivity(),
+    private val notifications: NotificationEmitter? = null,
 ) {
     private val lock = SynchronizedObject()
     private val states = HashMap<String, MutableStateFlow<HardcoverConnection>>()
@@ -159,14 +166,19 @@ class HardcoverLinker(
     }
 
     /**
-     * Publishes that [userId]'s connection, as [hardcoverUsername], broke for [reason]. The token
-     * provider calls this after marking the row.
+     * Records that [userId]'s connection, as [hardcoverUsername], broke for [reason]: saves it, and, only
+     * when it was healthy until now, logs it and tells the listener to reconnect. Then publishes it to
+     * every open client. The caller holds [withUserLock]. The single place a break is written.
      */
-    suspend fun onBroken(
+    internal suspend fun recordBreak(
         userId: String,
         reason: HardcoverBrokenReason,
         hardcoverUsername: String,
     ) {
+        if (store.markBroken(userId, reason)) {
+            logger.warn { "hardcover connection broken: user=$userId reason=$reason" }
+            notifications?.emit(NotificationEvent.HardcoverReconnect(reason), NotificationAudience.User(userId))
+        }
         stateFor(userId).value = HardcoverConnection.Broken(reason, hardcoverUsername)
     }
 
@@ -179,7 +191,7 @@ class HardcoverLinker(
         userId: String,
         reason: HardcoverBrokenReason,
     ): Boolean {
-        val username =
+        val broke =
             withUserLock(userId) {
                 val name =
                     when (val stored = store.connectionFor(userId)) {
@@ -187,12 +199,9 @@ class HardcoverLinker(
                         is StoredConnection.Broken -> stored.hardcoverUsername
                         null -> null
                     }
-                if (name != null) {
-                    val _ = store.markBroken(userId, reason)
-                }
-                name
-            } ?: return false
-        onBroken(userId, reason, username)
+                name?.also { recordBreak(userId, reason, it) }
+            } != null
+        if (!broke) return false
         activity.forget(userId)
         return true
     }

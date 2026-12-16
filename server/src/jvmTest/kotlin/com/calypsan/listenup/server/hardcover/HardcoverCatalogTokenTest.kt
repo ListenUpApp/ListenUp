@@ -2,6 +2,7 @@ package com.calypsan.listenup.server.hardcover
 
 import com.calypsan.listenup.api.dto.admin.HardcoverApiTokenStatus
 import com.calypsan.listenup.api.dto.hardcover.HardcoverBrokenReason
+import com.calypsan.listenup.api.notifications.NotificationEvent
 import com.calypsan.listenup.server.db.UserRoleColumn
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.core.spec.style.FunSpec
@@ -65,6 +66,20 @@ class HardcoverCatalogTokenTest :
                 apiTokens.status() shouldBe HardcoverApiTokenStatus.Rejected("simon")
                 catalog.apiToken().shouldBeNull()
                 catalog.accountName() shouldBe "hc-admin"
+            }
+        }
+
+        test("a 401 on the API token tells admins once that Hardcover rejected it") {
+            catalogTest {
+                connect("admin", UserRoleColumn.ADMIN)
+                connect("member")
+                saveAdminToken()
+
+                catalog.read { token -> if (token == ADMIN_TOKEN) HardcoverCall.Unauthorized else HardcoverCall.Ok("rating") }
+                catalog.markApiTokenRejected(ADMIN_TOKEN)
+
+                minted.forUser("admin") shouldBe [NotificationEvent.HardcoverApiTokenUnusable(unreadable = false)]
+                minted.forUser("member") shouldBe []
             }
         }
 

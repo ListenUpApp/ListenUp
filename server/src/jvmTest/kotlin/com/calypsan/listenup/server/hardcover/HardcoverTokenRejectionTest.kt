@@ -1,6 +1,7 @@
 package com.calypsan.listenup.server.hardcover
 
 import com.calypsan.listenup.api.dto.hardcover.HardcoverBrokenReason
+import com.calypsan.listenup.api.notifications.NotificationEvent
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.testing.seedTestUser
 import com.calypsan.listenup.server.testing.withSqlDatabase
@@ -29,6 +30,7 @@ class HardcoverTokenRejectionTest :
             status: HttpStatusCode,
             body: String,
             refreshes: AtomicInteger,
+            minted: MintedNotifications,
         ): Pair<HardcoverTokenProvider, HardcoverConnectionStore> {
             val store = HardcoverConnectionStore(sql, HardcoverTokenCipher(HardcoverTokenCipher.deriveKey("secret")))
             val oauth =
@@ -43,7 +45,14 @@ class HardcoverTokenRejectionTest :
                     "https://hc.test",
                 )
             val linker =
-                HardcoverLinker(oauth, FakeHardcoverLibrary().client(), store, CoroutineScope(Dispatchers.Unconfined), HardcoverUserGate())
+                HardcoverLinker(
+                    oauth,
+                    FakeHardcoverLibrary().client(),
+                    store,
+                    CoroutineScope(Dispatchers.Unconfined),
+                    HardcoverUserGate(),
+                    notifications = minted.emitter,
+                )
             return HardcoverTokenProvider(oauth, store, linker) to store
         }
 
@@ -51,7 +60,7 @@ class HardcoverTokenRejectionTest :
             withSqlDatabase {
                 sql.seedTestUser("u1")
                 val refreshes = AtomicInteger()
-                val [tokens, store] = rig(sql, HttpStatusCode.OK, ROTATED, refreshes)
+                val [tokens, store] = rig(sql, HttpStatusCode.OK, ROTATED, refreshes, MintedNotifications(sql))
                 runTest {
                     store.save("u1", HardcoverMe(42, "reader"), HardcoverTokens("hc_at_1", "hc_rt_1", 604_800, HARDCOVER_SCOPES))
                     tokens.refreshAfterRejection("u1", "hc_at_1") shouldBe TokenLookup.Valid("hc_at_2")
@@ -64,11 +73,13 @@ class HardcoverTokenRejectionTest :
         test("a refused refresh breaks the connection as REVOKED") {
             withSqlDatabase {
                 sql.seedTestUser("u1")
-                val [tokens, store] = rig(sql, HttpStatusCode.BadRequest, """{"error":"invalid_grant"}""", AtomicInteger())
+                val minted = MintedNotifications(sql)
+                val [tokens, store] = rig(sql, HttpStatusCode.BadRequest, """{"error":"invalid_grant"}""", AtomicInteger(), minted)
                 runTest {
                     store.save("u1", HardcoverMe(42, "reader"), HardcoverTokens("hc_at_1", "hc_rt_1", 604_800, HARDCOVER_SCOPES))
                     tokens.refreshAfterRejection("u1", "hc_at_1") shouldBe TokenLookup.Broken(HardcoverBrokenReason.REVOKED)
                     store.connectionFor("u1").shouldBeInstanceOf<StoredConnection.Broken>().reason shouldBe HardcoverBrokenReason.REVOKED
+                    minted.forUser("u1") shouldBe [NotificationEvent.HardcoverReconnect(HardcoverBrokenReason.REVOKED)]
                 }
             }
         }
@@ -76,7 +87,7 @@ class HardcoverTokenRejectionTest :
         test("an unreachable Hardcover leaves a rejected token unusable, not falsely valid") {
             withSqlDatabase {
                 sql.seedTestUser("u1")
-                val [tokens, store] = rig(sql, HttpStatusCode.ServiceUnavailable, "{}", AtomicInteger())
+                val [tokens, store] = rig(sql, HttpStatusCode.ServiceUnavailable, "{}", AtomicInteger(), MintedNotifications(sql))
                 runTest {
                     store.save("u1", HardcoverMe(42, "reader"), HardcoverTokens("hc_at_1", "hc_rt_1", 604_800, HARDCOVER_SCOPES))
                     tokens.refreshAfterRejection("u1", "hc_at_1") shouldBe TokenLookup.Unavailable

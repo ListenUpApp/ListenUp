@@ -1,6 +1,9 @@
 package com.calypsan.listenup.server.hardcover
 
+import com.calypsan.listenup.api.notifications.NotificationEvent
 import com.calypsan.listenup.server.logging.loggerFor
+import com.calypsan.listenup.server.notifications.NotificationAudience
+import com.calypsan.listenup.server.notifications.NotificationEmitter
 
 private val logger = loggerFor<HardcoverCatalogToken>()
 
@@ -15,6 +18,7 @@ private val logger = loggerFor<HardcoverCatalogToken>()
 class HardcoverCatalogToken(
     private val apiTokens: HardcoverApiTokenStore,
     private val connections: HardcoverRatingConnection,
+    private val notifications: NotificationEmitter? = null,
 ) {
     /** The admin's API token when it is usable, else null. */
     suspend fun apiToken(): String? = apiTokens.usable()?.token
@@ -25,6 +29,8 @@ class HardcoverCatalogToken(
             logger.warn {
                 "Hardcover rejected the admin API token; catalogue reads use connected accounts until it is replaced"
             }
+            notifications
+                ?.emit(NotificationEvent.HardcoverApiTokenUnusable(unreadable = false), NotificationAudience.Admins)
         }
     }
 

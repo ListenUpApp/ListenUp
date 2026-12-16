@@ -127,6 +127,7 @@ fun hardcoverModule(
                 gate = get(),
                 clock = get(),
                 activity = get(),
+                notifications = getOrNull(),
             )
         }
         single { HardcoverTokenProvider(oauth = get(), store = get(), linker = get(), clock = get()) }
@@ -207,7 +208,7 @@ fun hardcoverModule(
  */
 private fun Module.hardcoverCatalog(clientConfigured: Boolean) {
     single { HardcoverApiTokenStore(sql = get(), cipher = get(), clock = get()) }
-    single { HardcoverCatalogToken(apiTokens = get(), connections = get()) }
+    single { HardcoverCatalogToken(apiTokens = get(), connections = get(), notifications = getOrNull()) }
     single {
         HardcoverRatingSource(
             graphQl = get(),
