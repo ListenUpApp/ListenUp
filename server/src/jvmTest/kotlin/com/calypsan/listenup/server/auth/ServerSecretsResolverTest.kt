@@ -130,4 +130,26 @@ class ServerSecretsResolverTest :
             result shouldBe generated
             store.calls shouldBe 1
         }
+
+        test("an unset Hardcover token key is generated and persisted under its own store key") {
+            val keys = mutableListOf<String>()
+            val store =
+                object : SecretStore {
+                    override fun getOrGenerate(key: String): String {
+                        keys += key
+                        return generated
+                    }
+                }
+            val result =
+                resolveSecret(
+                    rawEnv = null,
+                    configValue = INSECURE_DEFAULT_HARDCOVER_TOKEN_KEY,
+                    committedDefault = INSECURE_DEFAULT_HARDCOVER_TOKEN_KEY,
+                    store = store,
+                    storeKey = "hardcover.tokenKey",
+                    envVarName = "LISTENUP_HARDCOVER_TOKEN_KEY",
+                )
+            result shouldBe generated
+            keys shouldBe listOf("hardcover.tokenKey")
+        }
     })

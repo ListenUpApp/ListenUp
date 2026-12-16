@@ -71,9 +71,9 @@ data class HardcoverPushHealth(
  * The `hardcover_connections` table: one row per connected user, both tokens sealed by
  * [HardcoverTokenCipher] so the database or a backup alone never exposes a Hardcover account.
  *
- * A row whose tokens don't decrypt (restored onto a server with a different JWT secret) reads as
+ * A row whose tokens don't decrypt (restored onto a server with a different Hardcover token key) reads as
  * [StoredConnection.Broken] with [HardcoverBrokenReason.CANNOT_DECRYPT]. That is derived on every
- * read rather than written back, so restoring the original secret heals it with no migration.
+ * read rather than written back, so restoring the original key heals it with no migration.
  *
  * It also owns push and pull health, and forgets a user's book links, pending pushes, pulled reads and
  * Hardcover's Want to Read shelf books when the connection ends or changes account. The listener's share

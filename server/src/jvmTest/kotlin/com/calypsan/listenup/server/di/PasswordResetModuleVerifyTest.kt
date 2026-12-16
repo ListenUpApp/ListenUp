@@ -22,6 +22,7 @@ class PasswordResetModuleVerifyTest :
                 MapApplicationConfig(
                     "auth.refreshPepper" to "x".repeat(32),
                     "jwt.secret" to "x".repeat(32),
+                    "hardcover.tokenKey" to "h".repeat(48),
                 )
             val app =
                 koinApplication {

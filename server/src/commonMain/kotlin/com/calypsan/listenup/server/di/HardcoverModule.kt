@@ -60,6 +60,9 @@ private const val HARDCOVER_CONNECT_TIMEOUT_MS = 5_000L
 
 private val HARDCOVER_HTTP = named("hardcoverHttp")
 
+/** The cipher keyed from the JWT secret, which sealed tokens before the dedicated key existed. */
+internal val HARDCOVER_LEGACY_CIPHER = named("hardcoverLegacyCipher")
+
 /**
  * Koin module for the Hardcover connection: the token cipher, the two Hardcover clients over one
  * [HttpClient], the encrypted store, the sign-in [HardcoverLinker] (polling in [applicationScope],
@@ -78,16 +81,23 @@ private val HARDCOVER_HTTP = named("hardcoverHttp")
  * [apiBaseUrl] is where both clients send requests (`hardcover.apiBaseUrl`, resolved by
  * `Application.resolveHardcoverApiBaseUrl`): Hardcover itself, unless a test points it at a fake.
  *
- * The cipher's key derives from the JWT secret, so a backup restored onto a server with a different
- * secret reads its connections as broken instead of handing out someone else's tokens.
+ * [tokenKey] is the dedicated `hardcover.tokenKey` secret (resolved by `Application.resolveHardcoverTokenKey`)
+ * the cipher's key derives from, independent of the JWT secret. A backup restored onto a server with a
+ * different key reads its connections as broken instead of handing out someone else's tokens. The
+ * JWT-derived cipher stays available as [HARDCOVER_LEGACY_CIPHER], only for reading tokens saved before
+ * the dedicated key existed.
  */
 fun hardcoverModule(
     clientId: String?,
     apiBaseUrl: String,
+    tokenKey: String,
     applicationScope: CoroutineScope,
 ): Module =
     module {
-        single { HardcoverTokenCipher(HardcoverTokenCipher.deriveKey(get<JwtConfiguration>().secret)) }
+        single { HardcoverTokenCipher(HardcoverTokenCipher.deriveTokenKey(tokenKey)) }
+        single(HARDCOVER_LEGACY_CIPHER) {
+            HardcoverTokenCipher(HardcoverTokenCipher.deriveKey(get<JwtConfiguration>().secret))
+        }
         single(HARDCOVER_HTTP) { hardcoverHttpClient() }
         single {
             HardcoverOAuthClient(

@@ -78,6 +78,7 @@ class RestoreBroadcastE2ETest :
                                 "database.jdbcUrl" to "jdbc:sqlite:${tmpDb.absolutePath}",
                                 "auth.refreshPepper" to "x".repeat(32),
                                 "jwt.secret" to "x".repeat(32),
+                                "hardcover.tokenKey" to "h".repeat(48),
                                 "jwt.issuer" to "listenup",
                                 "jwt.audience" to "listenup-client",
                                 "registration.policy" to "OPEN",

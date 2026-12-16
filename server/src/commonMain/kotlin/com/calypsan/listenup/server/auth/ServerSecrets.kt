@@ -33,6 +33,10 @@ internal const val INSECURE_DEFAULT_JWT_SECRET =
 internal const val INSECURE_DEFAULT_REFRESH_PEPPER =
     "test-pepper-change-in-production-this-must-be-32-bytes-or-more"
 
+/** Committed test default for the Hardcover token key — the "unconfigured" sentinel. */
+internal const val INSECURE_DEFAULT_HARDCOVER_TOKEN_KEY =
+    "test-hardcover-token-key-change-in-production-at-least-32-bytes"
+
 private const val MIN_SECRET_BYTES = 32
 
 /**

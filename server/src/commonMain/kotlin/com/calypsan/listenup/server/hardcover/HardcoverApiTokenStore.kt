@@ -20,7 +20,7 @@ data class UsableApiToken(
 /**
  * `hardcover_api_token` (#1542): the admin's Hardcover API token, sealed by [cipher] at rest. It is
  * write-only: [status] describes it by its owner, and only [usable] — for catalogue reads — opens it.
- * A row [cipher] can't open (a backup restored under another JWT secret) reads as rejected, so the
+ * A row [cipher] can't open (a backup restored under a different Hardcover token key) reads as rejected, so the
  * admin is asked to replace it rather than the server failing quietly.
  */
 class HardcoverApiTokenStore(
