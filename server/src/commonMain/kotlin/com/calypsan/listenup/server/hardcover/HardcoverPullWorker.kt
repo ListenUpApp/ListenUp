@@ -192,12 +192,15 @@ class HardcoverPullWorker(
 
             is HardcoverCall.Throttled -> {
                 val wait =
-                    page.retryAfterMs
-                        ?: exponentialBackoff(
-                            bumpFailures(userId),
-                            PULL_THROTTLE_BACKOFF_BASE,
-                            PULL_INTERVAL,
-                        ).inWholeMilliseconds
+                    throttleWait(
+                        retryAfterMs = page.retryAfterMs,
+                        attempt = bumpFailures(userId),
+                        base = PULL_THROTTLE_BACKOFF_BASE,
+                        cap = PULL_INTERVAL,
+                    ).inWholeMilliseconds
+                log.warn {
+                    "hardcover pull throttled: user=$userId retryAfterMs=${page.retryAfterMs ?: "none"} waitMs=$wait"
+                }
                 gate.pause(userId, now + wait)
                 retryAt(userId, now + wait)
             }

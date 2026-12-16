@@ -219,6 +219,20 @@ class HardcoverPushWorkerTest :
             }
         }
 
+        test("a short Retry-After on every try still backs off further each time") {
+            workerTest {
+                connect()
+                linkBook()
+                queueStart()
+                repeat(2) {
+                    hardcover.failNext(FakeReply(HttpStatusCode.TooManyRequests, headers = mapOf("Retry-After" to "1")))
+                }
+                worker.step(USER) shouldBe LaneStep.Sleep(T0 + 30.seconds.inWholeMilliseconds)
+                clock.instant = Instant.fromEpochMilliseconds(T0 + 30.seconds.inWholeMilliseconds)
+                worker.step(USER) shouldBe LaneStep.Sleep(T0 + 90.seconds.inWholeMilliseconds)
+            }
+        }
+
         test("503 without a hint backs off 30 seconds") {
             workerTest {
                 connect()

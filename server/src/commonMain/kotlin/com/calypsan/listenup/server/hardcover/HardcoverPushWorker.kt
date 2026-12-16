@@ -180,8 +180,17 @@ class HardcoverPushWorker(
 
             is HardcoverCall.Throttled -> {
                 val wait =
-                    failure.retryAfterMs
-                        ?: exponentialBackoff(attempts, THROTTLE_BACKOFF_BASE, BACKOFF_CAP).inWholeMilliseconds
+                    throttleWait(
+                        retryAfterMs = failure.retryAfterMs,
+                        attempt = attempts,
+                        base = THROTTLE_BACKOFF_BASE,
+                        cap = BACKOFF_CAP,
+                    ).inWholeMilliseconds
+                log.warn {
+                    "hardcover push throttled: user=${row.userId} book=${row.bookId} " +
+                        "op=${row.payload::class.simpleName.orEmpty()} attempt=$attempts " +
+                        "retryAfterMs=${failure.retryAfterMs ?: "none"} waitMs=$wait"
+                }
                 outbox.reschedule(
                     id = row.id,
                     attempts = attempts,
@@ -204,6 +213,13 @@ class HardcoverPushWorker(
                             BACKOFF_CAP,
                         )
                     }
+                log.warn {
+                    "hardcover push failed: user=${row.userId} book=${row.bookId} " +
+                        "op=${row.payload::class.simpleName.orEmpty()} attempt=$attempts error=${failure.detail}"
+                }
+                if (attempts == PUSH_MAX_ATTEMPTS) {
+                    log.warn { "hardcover push now retrying every six hours: user=${row.userId} book=${row.bookId}" }
+                }
                 if (capped) connections.recordPushError(row.userId, failure.detail)
                 outbox.reschedule(
                     id = row.id,
