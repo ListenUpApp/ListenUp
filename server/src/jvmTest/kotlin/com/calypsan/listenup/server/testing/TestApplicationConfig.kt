@@ -2,6 +2,7 @@ package com.calypsan.listenup.server.testing
 
 import io.ktor.server.config.MapApplicationConfig
 import io.ktor.server.testing.ApplicationTestBuilder
+import java.io.File
 import java.nio.file.Files
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import org.koin.ktor.ext.inject
@@ -43,6 +44,9 @@ import org.koin.ktor.ext.inject
  * @param hardcoverClientId when set, adds `hardcover.clientId` so the Hardcover integration boots
  *   switched on. Unset (the default) boots it off, as a server with no client id does.
  * @param hardcoverApiBaseUrl when set, points the Hardcover clients at this base URL, a fake Hardcover.
+ * @param databaseFile when set, boots on this SQLite file instead of a fresh one, so a test can boot twice
+ *   on the same database (a restart).
+ * @param jwtSecret the JWT signing secret; a test rotating it across a restart passes a different one.
  */
 fun ApplicationTestBuilder.useIsolatedTestConfig(
     registrationPolicy: String? = "OPEN",
@@ -53,14 +57,16 @@ fun ApplicationTestBuilder.useIsolatedTestConfig(
     watchEnabled: Boolean = false,
     hardcoverClientId: String? = null,
     hardcoverApiBaseUrl: String? = null,
+    databaseFile: File? = null,
+    jwtSecret: String = "x".repeat(32),
 ) {
-    val tmp = Files.createTempFile("listenup-test-", ".db").toFile().apply { deleteOnExit() }
+    val tmp = databaseFile ?: Files.createTempFile("listenup-test-", ".db").toFile().apply { deleteOnExit() }
     environment {
         config =
             MapApplicationConfig(
                 "database.jdbcUrl" to "jdbc:sqlite:${tmp.absolutePath}",
                 "auth.refreshPepper" to "x".repeat(32),
-                "jwt.secret" to "x".repeat(32),
+                "jwt.secret" to jwtSecret,
                 "hardcover.tokenKey" to "h".repeat(48),
                 "jwt.issuer" to "listenup",
                 "jwt.audience" to "listenup-client",

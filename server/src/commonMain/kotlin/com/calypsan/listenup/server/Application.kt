@@ -70,6 +70,8 @@ suspend fun Application.module() {
 
     backfillPublicProfiles(this)
     backfillAdminUserRoster(this)
+    // Before any route exists and before anything that reads a Hardcover token starts.
+    migrateHardcoverKeys(this)
     launchSeeders(
         application = this,
         scope = applicationScope,
