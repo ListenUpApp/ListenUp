@@ -126,6 +126,7 @@ fun TransportBar(
         onExtend = onExtendSleepTimer,
         onKeepListening = onCancelSleepTimer,
         defaultMinutes = settings.defaultSleepMinutes,
+        bedtimeStartMinute = settings.bedtimeStartMinute,
         placement = panels.sleep ?: PanelPlacement.Sheet,
         onDismiss = { panels.sleep = null },
     )

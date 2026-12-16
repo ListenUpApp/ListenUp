@@ -13,6 +13,8 @@ import com.calypsan.listenup.client.presentation.notifications.NotificationsUiSt
 import com.calypsan.listenup.client.presentation.profile.EditProfileEvent
 import com.calypsan.listenup.client.presentation.profile.UserProfileUiState
 import com.calypsan.listenup.client.presentation.settings.SettingsUiState
+import com.calypsan.listenup.client.playback.BedtimeSettings
+import com.calypsan.listenup.client.playback.SleepTimerMode
 import com.calypsan.listenup.web.features.admin.inboxBook
 import com.calypsan.listenup.client.presentation.admin.AdminUiState
 import com.calypsan.listenup.web.features.admin.PENDING_SECTION_ID
@@ -69,6 +71,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withTimeout
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.HTMLInputElement
+import org.w3c.dom.HTMLSelectElement
+import org.w3c.dom.events.Event
 import org.w3c.dom.asList
 
 /**
@@ -151,6 +155,42 @@ class AccountRoutesTest :
                 (host.querySelector(".set-link") as HTMLElement).click()
 
                 window.location.pathname shouldBe "/settings/hardcover"
+            } finally {
+                router.dispose()
+            }
+        }
+
+        // The page's own spec proves each control calls its callback; this proves the route hands the session's
+        // bedtime actions to the page, so none of them is left a no-op between the view model and the switch.
+        test("Settings hands its bedtime controls to the session") {
+            val toggled = mutableListOf<Boolean>()
+            val windows = mutableListOf<Pair<Int, Int>>()
+            val lengths = mutableListOf<SleepTimerMode>()
+            val [host, router] =
+                mountAt(
+                    "/settings",
+                    openSettings =
+                        fixedSettings(
+                            SettingsUiState(isLoading = false, bedtime = BedtimeSettings.DEFAULT.copy(enabled = true)),
+                            onBedtimeEnabled = { toggled += it },
+                            onBedtimeWindow = { start, end -> windows += start to end },
+                            onBedtimeLength = { lengths += it },
+                        ),
+                )
+
+            try {
+                (host.querySelector("input[role=switch]") as HTMLElement).click()
+                val start = host.querySelector("input[type=time]") as HTMLInputElement
+                start.value = "21:00"
+                start.dispatchEvent(Event("input", js("({ bubbles: true })")))
+                val selects = host.querySelectorAll("select")
+                val sleepAfter = selects.item(selects.length - 1) as HTMLSelectElement
+                sleepAfter.value = "end-of-chapter"
+                sleepAfter.dispatchEvent(Event("change", js("({ bubbles: true })")))
+
+                toggled shouldBe [false]
+                windows shouldBe [21 * 60 to 7 * 60]
+                lengths shouldBe [SleepTimerMode.EndOfChapter]
             } finally {
                 router.dispose()
             }

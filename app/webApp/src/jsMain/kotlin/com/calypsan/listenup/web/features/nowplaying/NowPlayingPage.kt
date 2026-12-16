@@ -541,6 +541,7 @@ private fun PagePickerDialogs(
         onExtend = actions.onExtendSleepTimer,
         onKeepListening = actions.onCancelSleepTimer,
         defaultMinutes = settings.defaultSleepMinutes,
+        bedtimeStartMinute = settings.bedtimeStartMinute,
         placement = pickers.sleep ?: PanelPlacement.Sheet,
         onDismiss = { pickers.sleep = null },
     )

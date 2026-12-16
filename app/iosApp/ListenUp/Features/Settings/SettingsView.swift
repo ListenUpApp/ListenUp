@@ -214,10 +214,17 @@ struct SettingsView: View {
                 )
             }
             .haptic(.selectionTick, trigger: observer.defaultSleepTimerMin)
+
+            BedtimeSettingRows(observer: observer)
         } header: {
             Text(String(localized: "settings.sleep_timer"))
         } footer: {
-            Text(String(localized: "settings.default_timer_hint"))
+            VStack(alignment: .leading, spacing: Spacing.xs) {
+                Text(String(localized: "settings.default_timer_hint"))
+                if observer.bedtime.enabled {
+                    Text(String(localized: "settings.bedtime_footer"))
+                }
+            }
         }
     }
 
@@ -488,7 +495,7 @@ struct SettingsView: View {
 /// coral is for actions, and a white glyph on the dark coral would sit at 2.85:1 (HIG, Color: "use
 /// system colors, which already define variants for all these contexts"; HIG, Branding: "Apply your
 /// app's accent color judiciously").
-private struct SettingsLabel: View {
+struct SettingsLabel: View {
     let title: String
     var subtitle: String?
     let systemImage: String

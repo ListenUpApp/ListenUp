@@ -16,6 +16,8 @@ struct SleepSheetActions {
 /// Choosing is a list of plain buttons (HIG, Lists: an inset grouped list of actions), End of Chapter first and largest,
 /// then the durations, then a custom time with − / + and Start. Running is a gold ring around the countdown, the time it
 /// pauses at, the add-time capsules and Turn Off Timer, which keeps the sheet open and returns to the choices (S13).
+/// A timer bedtime started carries a Bedtime tag over the ring, and its turn-off reads Not tonight, with when bedtime
+/// returns under it: cancelling only stands bedtime down until tomorrow.
 /// The fade is the gold card with Keep Listening.
 struct SleepSheetContent: View {
     let model: SleepSheetModel
@@ -26,9 +28,7 @@ struct SleepSheetContent: View {
     /// and turning the timer off keep it open (S13).
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .largeTitle) private var ringSide: CGFloat = 200
-    @ScaledMetric(relativeTo: .body) private var stepSide: CGFloat = 44
 
     /// The custom time opens at the user's default sleep timer, or at the shared 20 with none.
     init(model: SleepSheetModel, actions: SleepSheetActions) {
@@ -91,7 +91,7 @@ struct SleepSheetContent: View {
                 }
             }
             Section {
-                customRow
+                SleepCustomStepper(minutes: $customMinutes)
                 Button(String(localized: "player.sheet_start")) { start { actions.start(customMinutes) } }
                     .frame(minHeight: TapTarget.minimum)
             } header: {
@@ -109,62 +109,13 @@ struct SleepSheetContent: View {
         dismiss()
     }
 
-    /// The custom time: its value, then − and + in 44pt targets, stepping the shared five-minute grid within 5...720
-    /// (HIG, Steppers; HIG, Accessibility for the target: the system stepper's segments are 32pt tall). VoiceOver hears
-    /// one adjustable stop, "Custom, 20 min", that swipes up and down a step, as it would hear the system `Stepper`.
-    private var customRow: some View {
-        let minutesText = String(format: String(localized: "player.sheet_custom_minutes"), customMinutes)
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.xs))
-            : AnyLayout(HStackLayout(spacing: Spacing.s))
-        return layout {
-            Text(minutesText)
-                .font(.body.weight(.semibold))
-                .monospacedDigit()
-            if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 0) }
-            HStack(spacing: Spacing.s) {
-                customStep(up: false)
-                customStep(up: true)
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(String(localized: "player.sheet_custom"))
-        .accessibilityValue(minutesText)
-        .accessibilityAdjustableAction { direction in
-            switch direction {
-            case .increment: customMinutes = stepped(up: true)
-            case .decrement: customMinutes = stepped(up: false)
-            @unknown default: break
-            }
-        }
-    }
-
-    private func stepped(up: Bool) -> Int {
-        Int(SleepTimerChoices.shared.stepCustom(minutes: Int32(customMinutes), up: up))
-    }
-
-    private func customStep(up: Bool) -> some View {
-        let next = stepped(up: up)
-        return Button { customMinutes = next } label: {
-            Image(systemName: up ? "plus" : "minus")
-                .font(.body.weight(.semibold))
-                .frame(width: max(stepSide, TapTarget.minimum), height: max(stepSide, TapTarget.minimum))
-                .background(Color.luFill, in: Circle())
-                .contentShape(Circle())
-        }
-        // Borderless, so the row's two buttons stay two targets instead of the list making the row one.
-        .buttonStyle(.borderless)
-        .disabled(next == customMinutes)
-        .accessibilityLabel(
-            up ? String(localized: "player.sheet_custom_more") : String(localized: "player.sheet_custom_less"))
-    }
-
     // MARK: - Running
 
     private func running(
         countdown: String, pausesAt: String, meter: Double, canExtend: Bool, chapterLine: String?
     ) -> some View {
         VStack(spacing: Spacing.l) {
+            if model.isBedtime { BedtimeTag() }
             ZStack {
                 Circle()
                     .stroke(Color.luSleepGold, lineWidth: 8)
@@ -196,10 +147,21 @@ struct SleepSheetContent: View {
 
             if canExtend { extendRow }
 
-            Button(role: .destructive) { actions.turnOff() } label: {
-                Text(String(localized: "player.sheet_turn_off_timer_ios")).frame(maxWidth: .infinity)
+            VStack(spacing: Spacing.xs) {
+                Button(role: .destructive) { actions.turnOff() } label: {
+                    Text(model.isBedtime
+                        ? String(localized: "player.sheet_not_tonight")
+                        : String(localized: "player.sheet_turn_off_timer_ios"))
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(SheetCapsuleButtonStyle(ink: .luDangerInk))
+                if let returnsAt = model.bedtimeReturnsAt {
+                    Text(String(localized: .playerSheetBedtimeReturns(returnsAt)))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
             }
-            .buttonStyle(SheetCapsuleButtonStyle(ink: .luDangerInk))
         }
         .frame(maxWidth: .infinity)
         .padding(Spacing.l)
@@ -218,6 +180,27 @@ struct SleepSheetContent: View {
             Button(String(format: String(localized: "player.extend_minutes"), minutes)) { actions.extend(minutes) }
                 .buttonStyle(SheetCapsuleButtonStyle(ink: .luTintInk))
         }
+    }
+}
+
+/// The Bedtime tag over a timer bedtime started: a capsule in the `HeldBadge` family by shape, in the sleep timer's own
+/// gold, with the moon and the word, never colour alone.
+private struct BedtimeTag: View {
+    var body: some View {
+        HStack(spacing: Spacing.xxs) {
+            Image(systemName: "moon.fill")
+                .font(.caption2.weight(.semibold))
+                .accessibilityHidden(true)
+            Text(String(localized: "player.sheet_bedtime"))
+                .lineLimit(1)
+        }
+        .fixedSize(horizontal: true, vertical: false)
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(Color.luOnSleepGold)
+        .padding(.horizontal, Spacing.xs)
+        .padding(.vertical, Spacing.xxs)
+        .background(Capsule().fill(Color.luSleepGold))
+        .accessibilityElement(children: .combine)
     }
 }
 

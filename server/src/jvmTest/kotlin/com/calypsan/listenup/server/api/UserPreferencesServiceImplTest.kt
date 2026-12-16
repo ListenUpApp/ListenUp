@@ -3,6 +3,7 @@ package com.calypsan.listenup.server.api
 import com.calypsan.listenup.api.dto.auth.SessionId
 import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.api.dto.auth.UserRole
+import com.calypsan.listenup.api.dto.preferences.BedtimePreferencesDto
 import com.calypsan.listenup.api.dto.preferences.UpdateUserPreferencesRequest
 import com.calypsan.listenup.api.dto.preferences.UserPreferencesDto
 import com.calypsan.listenup.api.error.AuthError
@@ -151,6 +152,76 @@ class UserPreferencesServiceImplTest :
                     (delivered.userId == "u2") shouldBe false
                     (delivered.userId == ChangeBus.BROADCAST) shouldBe false
                 }
+            }
+        }
+
+        suspend fun withService(block: suspend (com.calypsan.listenup.api.UserPreferencesService) -> Unit) {
+            withSqlDatabase {
+                sql.seedTestUser("u1")
+                runTest {
+                    block(
+                        userPreferencesServiceScopedTo(
+                            createUserPreferencesService(sql),
+                            PrincipalProvider {
+                                UserPrincipal(UserId("u1"), SessionId("s-u1"), UserRole.MEMBER)
+                            },
+                        ),
+                    )
+                }
+            }
+        }
+
+        suspend fun com.calypsan.listenup.api.UserPreferencesService.stored(): UserPreferencesDto =
+            (getMyPreferences() as AppResult.Success).data
+
+        test("turning the default sleep timer Off sticks") {
+            withService { service ->
+                service.updateMyPreferences(UpdateUserPreferencesRequest(defaultSleepTimerMin = 30))
+                service.updateMyPreferences(UpdateUserPreferencesRequest(clearDefaultSleepTimer = true))
+                service.stored().defaultSleepTimerMin shouldBe null
+            }
+        }
+
+        test("a null default sleep timer in an update still means unchanged") {
+            withService { service ->
+                service.updateMyPreferences(UpdateUserPreferencesRequest(defaultSleepTimerMin = 45))
+                service.updateMyPreferences(UpdateUserPreferencesRequest(defaultSkipForwardSec = 15))
+                service.stored().defaultSleepTimerMin shouldBe 45
+            }
+        }
+
+        test("a 10-hour default sleep timer is kept, not clamped to 8") {
+            withService { service ->
+                service.updateMyPreferences(UpdateUserPreferencesRequest(defaultSleepTimerMin = 600))
+                service.stored().defaultSleepTimerMin shouldBe 600
+            }
+        }
+
+        test("bedtime is stored whole, and end of chapter survives") {
+            withService { service ->
+                val bedtime = BedtimePreferencesDto(enabled = true, startMinute = 1350, endMinute = 390, sleepMinutes = null)
+                service.updateMyPreferences(UpdateUserPreferencesRequest(bedtime = bedtime))
+                service.stored().bedtime shouldBe bedtime
+            }
+        }
+
+        test("a bedtime that starts and ends at the same minute is refused, keeping the stored one") {
+            withService { service ->
+                val good = BedtimePreferencesDto(enabled = true)
+                service.updateMyPreferences(UpdateUserPreferencesRequest(bedtime = good))
+                service.updateMyPreferences(
+                    UpdateUserPreferencesRequest(bedtime = good.copy(startMinute = 600, endMinute = 600)),
+                )
+                service.stored().bedtime shouldBe good
+            }
+        }
+
+        test("bedtime minutes are clamped into range") {
+            withService { service ->
+                val wild = BedtimePreferencesDto(enabled = true, startMinute = -5, endMinute = 5000, sleepMinutes = 9999)
+                service.updateMyPreferences(UpdateUserPreferencesRequest(bedtime = wild))
+                service.stored().bedtime shouldBe
+                    BedtimePreferencesDto(enabled = true, startMinute = 0, endMinute = 1439, sleepMinutes = 720)
             }
         }
     })

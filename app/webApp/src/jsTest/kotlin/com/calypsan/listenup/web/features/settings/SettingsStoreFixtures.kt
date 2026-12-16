@@ -2,6 +2,7 @@ package com.calypsan.listenup.web.features.settings
 
 import androidx.compose.runtime.Composable
 import com.calypsan.listenup.client.domain.model.ThemeMode
+import com.calypsan.listenup.client.playback.SleepTimerMode
 import com.calypsan.listenup.client.presentation.settings.HardcoverRowState
 import com.calypsan.listenup.client.presentation.settings.SettingsUiState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,6 +18,9 @@ internal fun testSettingsPage(
     onSkipForward: (Int) -> Unit = {},
     onSkipBackward: (Int) -> Unit = {},
     onDefaultSleep: (Int?) -> Unit = {},
+    onBedtimeEnabled: (Boolean) -> Unit = {},
+    onBedtimeWindow: (Int, Int) -> Unit = { _, _ -> },
+    onBedtimeLength: (SleepTimerMode) -> Unit = {},
     onAutoRewind: (Boolean) -> Unit = {},
     onHideSingleBookSeries: (Boolean) -> Unit = {},
     onOpenDevices: () -> Unit = {},
@@ -36,6 +40,9 @@ internal fun testSettingsPage(
         onSkipForward = onSkipForward,
         onSkipBackward = onSkipBackward,
         onDefaultSleep = onDefaultSleep,
+        onBedtimeEnabled = onBedtimeEnabled,
+        onBedtimeWindow = onBedtimeWindow,
+        onBedtimeLength = onBedtimeLength,
         onAutoRewind = onAutoRewind,
         onHideSingleBookSeries = onHideSingleBookSeries,
         onOpenDevices = onOpenDevices,
@@ -58,6 +65,9 @@ fun fixedSettings(
     onSkipForward: (Int) -> Unit = {},
     onSkipBackward: (Int) -> Unit = {},
     onDefaultSleep: (Int?) -> Unit = {},
+    onBedtimeEnabled: (Boolean) -> Unit = {},
+    onBedtimeWindow: (Int, Int) -> Unit = { _, _ -> },
+    onBedtimeLength: (SleepTimerMode) -> Unit = {},
     onAutoRewind: (Boolean) -> Unit = {},
     onHideSingleBookSeries: (Boolean) -> Unit = {},
     hardcoverRow: HardcoverRowState? = null,
@@ -74,6 +84,9 @@ fun fixedSettings(
             onSkipForward = onSkipForward,
             onSkipBackward = onSkipBackward,
             onDefaultSleep = onDefaultSleep,
+            onBedtimeEnabled = onBedtimeEnabled,
+            onBedtimeWindow = onBedtimeWindow,
+            onBedtimeLength = onBedtimeLength,
             onAutoRewind = onAutoRewind,
             onHideSingleBookSeries = onHideSingleBookSeries,
             close = {},

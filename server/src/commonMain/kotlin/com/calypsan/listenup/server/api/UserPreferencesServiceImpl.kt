@@ -1,6 +1,7 @@
 package com.calypsan.listenup.server.api
 
 import com.calypsan.listenup.api.UserPreferencesService
+import com.calypsan.listenup.api.dto.preferences.BedtimePreferencesDto
 import com.calypsan.listenup.api.dto.preferences.UpdateUserPreferencesRequest
 import com.calypsan.listenup.api.dto.preferences.UserPreferencesDto
 import com.calypsan.listenup.api.error.AuthError
@@ -22,7 +23,8 @@ private const val DEFAULT_SKIP_BACKWARD = 10
 private const val DEFAULT_VOLUME_BOOST = 0f
 private val SPEED_RANGE = 0.5f..4.0f
 private val SKIP_RANGE = 5..300
-private val SLEEP_RANGE = 1..480
+private val SLEEP_RANGE = 1..720
+private val MINUTE_OF_DAY = 0..1439
 
 /**
  * Server-side implementation of [UserPreferencesService].
@@ -62,11 +64,18 @@ internal class UserPreferencesServiceImpl(
                         defaultSkipBackwardSec =
                             (request.defaultSkipBackwardSec ?: current.defaultSkipBackwardSec).coerceIn(SKIP_RANGE),
                         defaultSleepTimerMin =
-                            (request.defaultSleepTimerMin ?: current.defaultSleepTimerMin)?.coerceIn(SLEEP_RANGE),
+                            if (request.clearDefaultSleepTimer == true) {
+                                null
+                            } else {
+                                (request.defaultSleepTimerMin ?: current.defaultSleepTimerMin)?.coerceIn(SLEEP_RANGE)
+                            },
                         shakeToResetSleepTimer = request.shakeToResetSleepTimer ?: current.shakeToResetSleepTimer,
                         defaultVolumeBoostDb =
                             (request.defaultVolumeBoostDb ?: current.defaultVolumeBoostDb)
                                 .coerceIn(VolumeBoostLimits.RANGE),
+                        bedtime =
+                            request.bedtime?.run { clamped().takeIf { it.startMinute != it.endMinute } }
+                                ?: current.bedtime,
                     )
                 upsert(userId, next)
                 next
@@ -112,6 +121,10 @@ internal class UserPreferencesServiceImpl(
                 default_skip_backward_sec = prefs.defaultSkipBackwardSec.toLong(),
                 default_sleep_timer_min = prefs.defaultSleepTimerMin?.toLong(),
                 shake_to_reset_sleep_timer = prefs.shakeToResetSleepTimer.toDbLong(),
+                bedtime_enabled = prefs.bedtime.enabled.toDbLong(),
+                bedtime_start_min = prefs.bedtime.startMinute.toLong(),
+                bedtime_end_min = prefs.bedtime.endMinute.toLong(),
+                bedtime_sleep_min = prefs.bedtime.sleepMinutes?.toLong(),
                 updated_at = now,
                 user_id = userId,
             )
@@ -125,6 +138,10 @@ internal class UserPreferencesServiceImpl(
                     default_skip_backward_sec = prefs.defaultSkipBackwardSec.toLong(),
                     default_sleep_timer_min = prefs.defaultSleepTimerMin?.toLong(),
                     shake_to_reset_sleep_timer = prefs.shakeToResetSleepTimer.toDbLong(),
+                    bedtime_enabled = prefs.bedtime.enabled.toDbLong(),
+                    bedtime_start_min = prefs.bedtime.startMinute.toLong(),
+                    bedtime_end_min = prefs.bedtime.endMinute.toLong(),
+                    bedtime_sleep_min = prefs.bedtime.sleepMinutes?.toLong(),
                     updated_at = now,
                 )
         }
@@ -138,6 +155,13 @@ internal class UserPreferencesServiceImpl(
             defaultSleepTimerMin = default_sleep_timer_min?.toInt(),
             shakeToResetSleepTimer = shake_to_reset_sleep_timer != 0L,
             defaultVolumeBoostDb = default_volume_boost_db.toFloat(),
+            bedtime =
+                BedtimePreferencesDto(
+                    enabled = bedtime_enabled != 0L,
+                    startMinute = bedtime_start_min.toInt(),
+                    endMinute = bedtime_end_min.toInt(),
+                    sleepMinutes = bedtime_sleep_min?.toInt(),
+                ),
         )
 
     private fun defaults(): UserPreferencesDto =
@@ -148,6 +172,7 @@ internal class UserPreferencesServiceImpl(
             defaultSleepTimerMin = null,
             shakeToResetSleepTimer = false,
             defaultVolumeBoostDb = DEFAULT_VOLUME_BOOST,
+            bedtime = BedtimePreferencesDto(),
         )
 
     private fun currentUserId(): String? = principal.current()?.run { userId.value }
@@ -156,6 +181,14 @@ internal class UserPreferencesServiceImpl(
     fun copyWith(principal: PrincipalProvider): UserPreferencesServiceImpl =
         UserPreferencesServiceImpl(sql = sql, clock = clock, principal = principal, bus = bus)
 }
+
+/** Minutes into range; the start = end check happens after, so a clamp can't turn a valid window invalid unnoticed. */
+private fun BedtimePreferencesDto.clamped(): BedtimePreferencesDto =
+    copy(
+        startMinute = startMinute.coerceIn(MINUTE_OF_DAY),
+        endMinute = endMinute.coerceIn(MINUTE_OF_DAY),
+        sleepMinutes = sleepMinutes?.coerceIn(SLEEP_RANGE),
+    )
 
 /** Boolean → SQLite INTEGER (0/1) at the persistence boundary. */
 private fun Boolean.toDbLong(): Long = if (this) 1L else 0L

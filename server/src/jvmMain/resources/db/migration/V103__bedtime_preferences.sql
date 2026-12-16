@@ -1,0 +1,4 @@
+ALTER TABLE user_settings ADD COLUMN bedtime_enabled INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE user_settings ADD COLUMN bedtime_start_min INTEGER NOT NULL DEFAULT 1320;
+ALTER TABLE user_settings ADD COLUMN bedtime_end_min INTEGER NOT NULL DEFAULT 420;
+ALTER TABLE user_settings ADD COLUMN bedtime_sleep_min INTEGER DEFAULT 30;

@@ -3,13 +3,18 @@
 -- does not surface updated_at (kept for parity/debugging).
 --
 -- Effective schema is V38__user_settings.sql plus V56__volume_boost_and_normalization.sql
--- (default_volume_boost_db). SQLDelight maps:
+-- (default_volume_boost_db) plus V103__bedtime_preferences.sql
+-- (the bedtime_* columns). SQLDelight maps:
 --   * default_playback_speed     REAL     → Double  (DTO is Float; converted at the boundary)
 --   * default_volume_boost_db    REAL     → Double  (DTO is Float; converted at the boundary)
 --   * default_skip_forward_sec   INTEGER  → Long    (DTO is Int)
 --   * default_skip_backward_sec  INTEGER  → Long    (DTO is Int)
 --   * default_sleep_timer_min    INTEGER? → Long?   (DTO is Int?)
 --   * shake_to_reset_sleep_timer INTEGER  → Long    (0/1; DTO is Boolean — mapped at the boundary)
+--   * bedtime_enabled            INTEGER  → Long    (0/1; DTO is Boolean — mapped at the boundary)
+--   * bedtime_start_min          INTEGER  → Long    (minute of the local day, 0-1439; DTO is Int)
+--   * bedtime_end_min            INTEGER  → Long    (minute of the local day, 0-1439; DTO is Int)
+--   * bedtime_sleep_min          INTEGER? → Long?   (NULL = end of chapter; DTO is Int?)
 --   * updated_at                 TEXT     → String  (ISO-8601, set on every write)
 --
 -- FK declaration (user_id → users ON DELETE CASCADE) is omitted: SQLDelight cannot resolve
@@ -23,6 +28,10 @@ CREATE TABLE user_settings (
     default_skip_backward_sec   INTEGER NOT NULL DEFAULT 10,
     default_sleep_timer_min     INTEGER,
     shake_to_reset_sleep_timer  INTEGER NOT NULL DEFAULT 0,
+    bedtime_enabled             INTEGER NOT NULL DEFAULT 0,
+    bedtime_start_min           INTEGER NOT NULL DEFAULT 1320,
+    bedtime_end_min             INTEGER NOT NULL DEFAULT 420,
+    bedtime_sleep_min           INTEGER DEFAULT 30,
     updated_at                  TEXT NOT NULL
 );
 
@@ -41,6 +50,10 @@ SET default_playback_speed = :default_playback_speed,
     default_skip_backward_sec = :default_skip_backward_sec,
     default_sleep_timer_min = :default_sleep_timer_min,
     shake_to_reset_sleep_timer = :shake_to_reset_sleep_timer,
+    bedtime_enabled = :bedtime_enabled,
+    bedtime_start_min = :bedtime_start_min,
+    bedtime_end_min = :bedtime_end_min,
+    bedtime_sleep_min = :bedtime_sleep_min,
     updated_at = :updated_at
 WHERE user_id = :user_id;
 
@@ -49,11 +62,13 @@ WHERE user_id = :user_id;
 insert:
 INSERT INTO user_settings (
     user_id, default_playback_speed, default_volume_boost_db, default_skip_forward_sec,
-    default_skip_backward_sec, default_sleep_timer_min, shake_to_reset_sleep_timer, updated_at
+    default_skip_backward_sec, default_sleep_timer_min, shake_to_reset_sleep_timer,
+    bedtime_enabled, bedtime_start_min, bedtime_end_min, bedtime_sleep_min, updated_at
 )
 VALUES (
     :user_id, :default_playback_speed, :default_volume_boost_db, :default_skip_forward_sec,
-    :default_skip_backward_sec, :default_sleep_timer_min, :shake_to_reset_sleep_timer, :updated_at
+    :default_skip_backward_sec, :default_sleep_timer_min, :shake_to_reset_sleep_timer,
+    :bedtime_enabled, :bedtime_start_min, :bedtime_end_min, :bedtime_sleep_min, :updated_at
 );
 
 -- Rows affected by the most recent statement on this connection — lets the upsert

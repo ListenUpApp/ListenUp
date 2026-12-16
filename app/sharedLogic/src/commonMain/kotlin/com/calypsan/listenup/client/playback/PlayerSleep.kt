@@ -78,11 +78,16 @@ internal class PlayerSleep(
     /** +5 / +10 / +15 (and the notification's +10). */
     fun extend(minutes: Int) = sleepTimer.extendTimer(minutes)
 
-    /** Cancel the timer. During the fade this is "Keep listening": the fade stops and full volume returns. */
+    /**
+     * The listener cancelled the timer. During the fade this is "Keep listening": the fade stops and full volume
+     * returns. Announced as the listener's cancel ([SleepTimerManager.cancelByUser]), unlike [close].
+     */
     fun cancel() {
         val wasFading = sleepTimer.state.value is SleepTimerState.FadingOut
+        // The cancel is announced first: on an immediate dispatcher, cancelling the fade runs its `finally` inline,
+        // which hands the timer back as completed, and a cancel after that would find nothing to announce.
+        sleepTimer.cancelByUser()
         fadeJob?.cancel()
-        sleepTimer.cancelTimer()
         if (wasFading) engine.setVolume(1f)
     }
 

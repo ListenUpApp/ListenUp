@@ -47,14 +47,15 @@ import org.jetbrains.compose.resources.stringResource
  *
  * @param minutes The minutes the stepper shows.
  * @param onStep − ([up] false) or + ([up] true) was pressed.
- * @param onStart Start was pressed: set a timer of [minutes].
+ * @param onStart Start was pressed: set a timer of [minutes]. Null leaves Start out, for a host that commits the
+ *   minutes its own way (Settings' bedtime length, in a dialog with OK).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun SleepCustomStepper(
     minutes: Int,
     onStep: (up: Boolean) -> Unit,
-    onStart: () -> Unit,
+    onStart: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -98,11 +99,13 @@ internal fun SleepCustomStepper(
                         onStep = onStep,
                     )
                 }
-                Button(
-                    onClick = onStart,
-                    shapes = ButtonDefaults.shapes(),
-                    modifier = Modifier.heightIn(min = MinTouchTarget),
-                ) { Text(stringResource(Res.string.player_sheet_start)) }
+                if (onStart != null) {
+                    Button(
+                        onClick = onStart,
+                        shapes = ButtonDefaults.shapes(),
+                        modifier = Modifier.heightIn(min = MinTouchTarget),
+                    ) { Text(stringResource(Res.string.player_sheet_start)) }
+                }
             }
         }
     }

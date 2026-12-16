@@ -4,6 +4,7 @@ import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.repository.UserPreferences
 import com.calypsan.listenup.client.domain.repository.UserPreferencesRepository
+import com.calypsan.listenup.client.playback.BedtimeSettings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -49,6 +50,15 @@ class FakeUserPreferencesRepository(
 
     override suspend fun setDefaultSleepTimerMin(minutes: Int?): AppResult<Unit> =
         update { it.copy(defaultSleepTimerMin = minutes) }
+
+    /** The last bedtime written through [setBedtime]; null while none has been. */
+    var lastBedtime: BedtimeSettings? = null
+        private set
+
+    override suspend fun setBedtime(bedtime: BedtimeSettings): AppResult<Unit> {
+        lastBedtime = bedtime
+        return update { it.copy(bedtime = bedtime) }
+    }
 
     private fun update(mutate: (UserPreferences) -> UserPreferences): AppResult<Unit> {
         cached.value = mutate(cached.value)

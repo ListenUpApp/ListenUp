@@ -142,6 +142,10 @@ struct PlayerSnapshot: Equatable {
     /// What a duration timer was armed with; 0 for end of chapter.
     var sleepTimerTotalMs: Int64 = 0
     var sleepTimerStartedAtMs: Int64 = 0
+    /// Bedtime started the running timer, so cancelling it only stands bedtime down until tomorrow.
+    var sleepTimerIsBedtime = false
+    /// When bedtime starts, in minutes after midnight, for "turns back on tomorrow at 10:00 PM"; nil while it is off.
+    var bedtimeStartMinute: Int?
     /// Only a running duration timer can be extended (shared `SleepTimerChoices.canExtend`).
     var sleepTimerCanExtend = false
     /// End of Chapter is offered only for a chaptered book (shared `SleepTimerChoices.offersEndOfChapter`).
@@ -206,6 +210,7 @@ struct PlayerSnapshot: Equatable {
         snapshot.skipForwardSec = Int(settings.skipForwardSec)
         snapshot.skipBackwardSec = Int(settings.skipBackSec)
         snapshot.defaultSleepMinutes = settings.defaultSleepMinutes.map { Int($0) }
+        snapshot.bedtimeStartMinute = settings.bedtimeStartMinute.map { Int($0) }
         snapshot.applySleepTimer(loaded.sleepTimer)
         snapshot.applySource(loaded.source, status: loaded.status)
         snapshot.card = PlayerCards.shared.of(state: loaded).map(PlayerCardModel.init)
@@ -315,6 +320,7 @@ struct PlayerSnapshot: Equatable {
         sleepTimerIsEndOfChapter = isEndOfChapter
         sleepTimerTotalMs = active.totalMs
         sleepTimerStartedAtMs = active.startedAt
+        sleepTimerIsBedtime = active.source == .Bedtime
     }
 
     /// Wall-clock milliseconds until the timer pauses playback, given the chapter's content remainder; nil with no

@@ -101,7 +101,8 @@ struct MiniPlayerAccessoryModelTests {
     @Test("a running timer replaces the time left")
     func sleepArmed() {
         let timer = SleepTimerStateActive(
-            mode: SleepTimerModeDuration(minutes: 30), remainingMs: 1_380_000, totalMs: 1_800_000, startedAt: 0)
+            mode: SleepTimerModeDuration(minutes: 30), remainingMs: 1_380_000, totalMs: 1_800_000, startedAt: 0,
+            source: .Manual)
         let state = PlayerUiStateLoaded.fixture(
             phase: PlayerPhasePlaying.shared, currentIndex: 5, sleepTimer: timer, chapterTitle: "Bridge Four")
         #expect(model(state).line == "Bridge Four · Sleep · \(systemMinutes(23))")
@@ -110,7 +111,7 @@ struct MiniPlayerAccessoryModelTests {
     @Test("an end-of-chapter timer counts down the chapter's remainder at the listening speed, never 0")
     func sleepArmedEndOfChapter() {
         let timer = SleepTimerStateActive(
-            mode: SleepTimerModeEndOfChapter.shared, remainingMs: 0, totalMs: 0, startedAt: 0)
+            mode: SleepTimerModeEndOfChapter.shared, remainingMs: 0, totalMs: 0, startedAt: 0, source: .Manual)
         let atOne = PlayerUiStateLoaded.fixture(
             phase: PlayerPhasePlaying.shared, currentIndex: 5, sleepTimer: timer, chapterTitle: "Bridge Four",
             speed: 1.0)
@@ -143,7 +144,8 @@ struct MiniPlayerAccessoryModelTests {
         #expect(pausedMini.lineLead == "Paused · Bridge Four")
         #expect(pausedMini.lineTail == "\(systemMinutes(8)) left")
         let timer = SleepTimerStateActive(
-            mode: SleepTimerModeDuration(minutes: 30), remainingMs: 1_380_000, totalMs: 1_800_000, startedAt: 0)
+            mode: SleepTimerModeDuration(minutes: 30), remainingMs: 1_380_000, totalMs: 1_800_000, startedAt: 0,
+            source: .Manual)
         let armed = model(PlayerUiStateLoaded.fixture(
             phase: PlayerPhasePlaying.shared, currentIndex: 5, sleepTimer: timer, chapterTitle: "Bridge Four"))
         #expect(armed.lineTail == "Sleep · \(systemMinutes(23))")

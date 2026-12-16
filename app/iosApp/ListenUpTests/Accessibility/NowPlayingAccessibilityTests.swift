@@ -108,7 +108,8 @@ struct NowPlayingAccessibilityTests {
 
     @Test func anArmedTimerCountsDown() async throws {
         let timer = SleepTimerStateActive(
-            mode: SleepTimerModeDuration(minutes: 30), remainingMs: 1_421_000, totalMs: 1_800_000, startedAt: 0)
+            mode: SleepTimerModeDuration(minutes: 30), remainingMs: 1_421_000, totalMs: 1_800_000, startedAt: 0,
+            source: .Manual)
         let hosted = await host(.fixture(phase: PlayerPhasePlaying.shared, sleepTimer: timer))
         defer { hosted.close() }
         let sleep = try #require(hosted.stop(labelled: String(localized: "player.sleep_timer")), "\(hosted.tree)")

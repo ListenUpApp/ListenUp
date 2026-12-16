@@ -96,6 +96,8 @@ BackupId
 BackupInfo
 BackupRepository
 BackupSummary
+BedtimeSettings
+BedtimeWindow
 BiographyUi
 BookAvailability
 BookCandidateKey
@@ -1008,6 +1010,7 @@ SleepTimerChoices
 SleepTimerManager
 SleepTimerMode
 SleepTimerMode_SealedType
+SleepTimerSource
 SleepTimerState
 SleepTimerState_SealedType
 SocialError

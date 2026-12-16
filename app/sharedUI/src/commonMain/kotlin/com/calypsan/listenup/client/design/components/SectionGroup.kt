@@ -57,6 +57,7 @@ internal val segmentColor: Color
  *   when null the header is just the label. The header is one heading node for TalkBack: a badge's
  *   description is read with the label ("Needs a match, 28 books need a match"), while a button keeps
  *   its own node.
+ * @param footer Optional note under the group, in small `onSurfaceVariant` text, for the rule the rows share.
  * @param content The group's segments: a [SettingRow] paints its own; anything else goes in a
  *   [SectionSegment].
  */
@@ -65,6 +66,7 @@ fun SectionGroup(
     label: String,
     modifier: Modifier = Modifier,
     trailing: @Composable (RowScope.() -> Unit)? = null,
+    footer: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -86,6 +88,14 @@ fun SectionGroup(
             trailing?.invoke(this)
         }
         SegmentedGroup(content = content)
+        footer?.let { note ->
+            Text(
+                text = note,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = Spacing.lg, end = Spacing.lg, top = Spacing.sm),
+            )
+        }
     }
 }
 

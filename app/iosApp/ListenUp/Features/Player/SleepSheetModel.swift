@@ -18,6 +18,11 @@ struct SleepSheetModel: Equatable {
     let mode: Mode
     /// The user's default sleep timer in minutes, nil for Off.
     var defaultMinutes: Int?
+    /// Bedtime started the running timer: the sheet tags it, and its cancel reads Not tonight.
+    var isBedtime = false
+    /// When bedtime turns back on, "10:00 PM", under a bedtime timer's Not tonight; nil for any other timer, or once
+    /// bedtime is off.
+    var bedtimeReturnsAt: String?
 
     /// Where the custom time starts: the default (clamped), or the shared 20 with none.
     var startingCustomMinutes: Int {
@@ -52,13 +57,19 @@ struct SleepSheetModel: Equatable {
         let chapterLine = snapshot.sleepTimerIsEndOfChapter
             ? String(localized: .playerSheetUntilEndOf(chapterName(snapshot), MiniPlayerAccessoryModel.shortDuration(ms: countdownMs)))
             : nil
-        return SleepSheetModel(mode: .running(
-            countdown: DurationFormatting.clock(ms: countdownMs),
-            pausesAt: String(localized: .playerSheetPausesAt(pausesAt)),
-            meter: meter(snapshot, sleepRemainingMs: sleepRemainingMs, progress),
-            canExtend: snapshot.sleepTimerCanExtend,
-            chapterLine: chapterLine
-        ), defaultMinutes: defaultMinutes)
+        let bedtimeReturnsAt = snapshot.sleepTimerIsBedtime
+            ? snapshot.bedtimeStartMinute.map { MinuteOfDay.label($0, now: now, locale: locale, timeZone: timeZone) }
+            : nil
+        return SleepSheetModel(
+            mode: .running(
+                countdown: DurationFormatting.clock(ms: countdownMs),
+                pausesAt: String(localized: .playerSheetPausesAt(pausesAt)),
+                meter: meter(snapshot, sleepRemainingMs: sleepRemainingMs, progress),
+                canExtend: snapshot.sleepTimerCanExtend,
+                chapterLine: chapterLine),
+            defaultMinutes: defaultMinutes,
+            isBedtime: snapshot.sleepTimerIsBedtime,
+            bedtimeReturnsAt: bedtimeReturnsAt)
     }
 
     /// The chapter by the book's own title, or by its own number ("Chapter 8") when it has none, as Android and the
@@ -77,7 +88,7 @@ struct SleepSheetModel: Equatable {
             : SleepTimerModeDuration(minutes: Int32(snapshot.sleepTimerTotalMs / 60_000))
         let timer = SleepTimerStateActive(
             mode: mode, remainingMs: sleepRemainingMs, totalMs: snapshot.sleepTimerTotalMs,
-            startedAt: snapshot.sleepTimerStartedAtMs)
+            startedAt: snapshot.sleepTimerStartedAtMs, source: .Manual)
         let shared = PlayerProgress(
             chapterPositionMs: progress.chapterPositionMs, chapterDurationMs: progress.chapterDurationMs,
             bookPositionMs: progress.bookPositionMs, bookDurationMs: progress.bookDurationMs)

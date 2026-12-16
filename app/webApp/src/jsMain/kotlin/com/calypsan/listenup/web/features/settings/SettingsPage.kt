@@ -32,7 +32,8 @@ import org.jetbrains.compose.web.dom.Text
  * it did not have, and this app has spent a lot of effort not telling that one.
  *
  * The default sleep timer is offered because the sleep sheet starts from it (see
- * [com.calypsan.listenup.web.features.nowplaying.SleepTimerPicker]).
+ * [com.calypsan.listenup.web.features.nowplaying.SleepTimerPicker]). Bedtime sits beside it, in the Sleep timer
+ * section: the browser plays books too, so the hours it keeps apply here as on the phone (see [BedtimeRows]).
  *
  * Volume boost is no longer among them: `WebGainStage` amplifies through a Web Audio gain node, so
  * the number set here reaches this browser's own speakers rather than only the listener's phone.
@@ -50,6 +51,9 @@ fun SettingsPage(
     onSkipForward: (Int) -> Unit,
     onSkipBackward: (Int) -> Unit,
     onDefaultSleep: (Int?) -> Unit,
+    onBedtimeEnabled: (Boolean) -> Unit,
+    onBedtimeWindow: (startMinute: Int, endMinute: Int) -> Unit,
+    onBedtimeLength: (SleepTimerMode) -> Unit,
     onAutoRewind: (Boolean) -> Unit,
     onHideSingleBookSeries: (Boolean) -> Unit,
     onOpenDevices: () -> Unit,
@@ -106,6 +110,25 @@ fun SettingsPage(
                 options = skipOptions(PlaybackPresets.skipForwardChoicesIncluding(state.defaultSkipForwardSec)),
                 onSelect = { raw -> raw?.toIntOrNull()?.let(onSkipForward) },
             )
+            CheckboxField(
+                label = "Rewind a little when you come back to a book",
+                checked = state.autoRewindEnabled,
+                onChange = onAutoRewind,
+            )
+        }
+
+        // The default timer and bedtime together, as every platform groups them, with bedtime's rule under the group
+        // while bedtime is on: with it off there are no hours for the rule to describe. No note above: the footer's
+        // last sentence says it syncs.
+        Section(
+            "Sleep timer",
+            null,
+            footer =
+                ifOrNull(state.bedtime.enabled) {
+                    "During these hours, pressing play starts a sleep timer. Cancel it to stay up; it comes back " +
+                        "tomorrow. Syncs to your other devices."
+                },
+        ) {
             // Off is the empty choice; the rest is the shared ladder, plus a value set on another device.
             SelectField(
                 label = "Default sleep timer",
@@ -114,10 +137,12 @@ fun SettingsPage(
                 emptyLabel = "Off",
                 onSelect = { raw -> onDefaultSleep(raw?.toIntOrNull()) },
             )
-            CheckboxField(
-                label = "Rewind a little when you come back to a book",
-                checked = state.autoRewindEnabled,
-                onChange = onAutoRewind,
+            BedtimeRows(
+                bedtime = state.bedtime,
+                defaultSleepMinutes = state.defaultSleepTimerMin,
+                onEnabled = onBedtimeEnabled,
+                onWindow = onBedtimeWindow,
+                onLength = onBedtimeLength,
             )
         }
 
@@ -219,6 +244,7 @@ private fun Section(
     heading: String,
     note: String?,
     lead: (@Composable () -> Unit)? = null,
+    footer: String? = null,
     content: @Composable () -> Unit,
 ) {
     Div(attrs = { classes("set-section") }) {
@@ -228,6 +254,8 @@ private fun Section(
         // Says where a setting lives before it is changed, not after.
         note?.let { P(attrs = { classes("set-section-note") }) { Text(it) } }
         Div(attrs = { classes("set-fields") }) { content() }
+        // The rule the section's controls share, read after them.
+        footer?.let { P(attrs = { classes("set-section-note") }) { Text(it) } }
     }
 }
 

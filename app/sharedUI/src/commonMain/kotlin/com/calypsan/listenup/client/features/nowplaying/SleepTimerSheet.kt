@@ -31,12 +31,14 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.core.DurationFormatter
+import com.calypsan.listenup.client.design.components.TonalLabel
 import com.calypsan.listenup.client.design.components.listenUpOutlinedBorder
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.design.components.AdaptiveSheet
 import com.calypsan.listenup.client.features.nowplaying.components.SleepCustomStepper
 import com.calypsan.listenup.client.playback.SleepTimerMode
+import com.calypsan.listenup.client.playback.SleepTimerSource
 import com.calypsan.listenup.client.playback.SleepTimerState
 import com.calypsan.listenup.client.presentation.player.PlayerChapter
 import com.calypsan.listenup.client.playback.SleepTimerChoices
@@ -58,8 +60,12 @@ import androidx.compose.ui.text.style.TextAlign
 import com.calypsan.listenup.client.design.theme.DisplayFontFamily
 import com.calypsan.listenup.client.features.nowplaying.components.SleepFadingCard
 import com.calypsan.listenup.client.features.nowplaying.components.rememberClockTimeFormatter
+import com.calypsan.listenup.client.features.nowplaying.components.rememberTimeOfDayFormatter
 import kotlin.time.Duration.Companion.milliseconds
 import listenup.composeapp.generated.resources.player_sheet_add_time
+import listenup.composeapp.generated.resources.player_sheet_bedtime
+import listenup.composeapp.generated.resources.player_sheet_bedtime_returns
+import listenup.composeapp.generated.resources.player_sheet_not_tonight
 import listenup.composeapp.generated.resources.player_sheet_meter_a11y
 import listenup.composeapp.generated.resources.player_sheet_pauses_at_timer
 import listenup.composeapp.generated.resources.player_sheet_until_end_of
@@ -78,6 +84,8 @@ import androidx.compose.ui.semantics.contentDescription
  * @property nowMs The wall clock, injected so "Pauses at" is testable.
  * @property defaultMinutes The user's default sleep timer: the custom stepper opens at it and the matching duration is
  *   marked "Your default". Null (Off) leaves the stepper at 20 and marks nothing.
+ * @property bedtimeStartMinute When bedtime starts, in minutes after midnight, for a bedtime timer's "turns back on
+ *   tomorrow at 10:00 PM"; null while bedtime is off.
  */
 @Immutable
 internal data class SleepSheetState(
@@ -88,6 +96,7 @@ internal data class SleepSheetState(
     val meterFraction: () -> Float,
     val nowMs: () -> Long,
     val defaultMinutes: Int?,
+    val bedtimeStartMinute: Int?,
 )
 
 /**
@@ -273,6 +282,8 @@ private const val DURATIONS_PER_ROW = 3
 /**
  * A running timer: the countdown, "Pauses at 11:42 PM · 30 min timer" (or, for End of chapter, "Until the end
  * of Bridge Four · 8m"), the meter, the extend group for a duration ([SleepTimerChoices.canExtend]), and Cancel timer.
+ * A timer bedtime started carries a Bedtime tag over the countdown, and its cancel reads Not tonight, with when
+ * bedtime returns under it: cancelling only stands bedtime down until tomorrow.
  */
 @Composable
 private fun RunningTimer(
@@ -286,13 +297,36 @@ private fun RunningTimer(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Spacing.lg),
     ) {
-        Countdown(timer = timer, state = state)
+        val isBedtime = timer.source == SleepTimerSource.Bedtime
+        Countdown(timer = timer, state = state, isBedtime = isBedtime)
         if (SleepTimerChoices.canExtend(timer)) ExtendGroup(onExtend = onExtend)
-        OutlinedButton(
-            onClick = onCancel,
-            border = listenUpOutlinedBorder(),
-            modifier = Modifier.fillMaxWidth().heightIn(min = RUNNING_BUTTON_HEIGHT),
-        ) { Text(stringResource(Res.string.player_cancel_timer)) }
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            OutlinedButton(
+                onClick = onCancel,
+                border = listenUpOutlinedBorder(),
+                modifier = Modifier.fillMaxWidth().heightIn(min = RUNNING_BUTTON_HEIGHT),
+            ) {
+                Text(
+                    stringResource(
+                        if (isBedtime) Res.string.player_sheet_not_tonight else Res.string.player_cancel_timer,
+                    ),
+                )
+            }
+            val bedtimeStart = state.bedtimeStartMinute
+            if (isBedtime && bedtimeStart != null) {
+                val formatTime = rememberTimeOfDayFormatter()
+                Text(
+                    text = stringResource(Res.string.player_sheet_bedtime_returns, formatTime(bedtimeStart)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
     }
 }
 
@@ -301,6 +335,7 @@ private fun RunningTimer(
 private fun Countdown(
     timer: SleepTimerState.Active,
     state: SleepSheetState,
+    isBedtime: Boolean,
 ) {
     val countdownMs = state.countdownMs() ?: 0L
     val countdown = DurationFormatter.playbackClock(countdownMs.milliseconds)
@@ -341,6 +376,14 @@ private fun Countdown(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        if (isBedtime) {
+            TonalLabel(
+                label = stringResource(Res.string.player_sheet_bedtime),
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                icon = ListenUpIcons.BedtimeFilled,
+            )
+        }
         Text(
             text = countdown,
             style =

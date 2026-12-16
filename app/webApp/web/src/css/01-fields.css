@@ -24,6 +24,8 @@
 .f-box.err { border-color: var(--coral); }
 .f-box.err:focus-within { box-shadow: 0 0 0 4px var(--coral-ring); }
 .f-err { margin: 7px 0 0 2px; font-size: var(--fs-small); font-weight: 600; color: var(--coral-text); }
+/* Something true about a valid value, in the error's place and quieter than it. */
+.f-hint { margin: 7px 0 0 2px; font-size: var(--fs-small); color: var(--ink-2); }
 .f-box .f-ico { color: var(--ink-3); flex-shrink: 0; transition: color var(--dur); }
 .f-box:focus-within .f-ico { color: var(--coral-text); }
 .f-input {

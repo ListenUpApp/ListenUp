@@ -79,6 +79,7 @@ import listenup.composeapp.generated.resources.player_boost_off
 import listenup.composeapp.generated.resources.settings_app_version
 import listenup.composeapp.generated.resources.settings_appearance
 import listenup.composeapp.generated.resources.settings_autorewind_on_resume
+import listenup.composeapp.generated.resources.settings_bedtime_footer
 import listenup.composeapp.generated.resources.settings_default_timer_hint
 import listenup.composeapp.generated.resources.settings_boost_used_for_new_books
 import listenup.composeapp.generated.resources.settings_choose_light_dark_or_follow
@@ -208,6 +209,9 @@ fun SettingsScreen(
                 onSkipBackwardChange = viewModel::setDefaultSkipBackwardSec,
                 onAutoRewindChange = viewModel::setAutoRewindEnabled,
                 onSleepTimerChange = viewModel::setDefaultSleepTimerMin,
+                onBedtimeEnabledChange = viewModel::setBedtimeEnabled,
+                onBedtimeWindowChange = viewModel::setBedtimeWindow,
+                onBedtimeLengthChange = viewModel::setBedtimeLength,
                 onIgnoreTitleArticlesChange = viewModel::setIgnoreTitleArticles,
                 onHideSingleBookSeriesChange = viewModel::setHideSingleBookSeries,
                 onHapticFeedbackChange = viewModel::setHapticFeedbackEnabled,
@@ -257,6 +261,9 @@ internal data class SettingsActions(
     val onSkipBackwardChange: (Int) -> Unit,
     val onAutoRewindChange: (Boolean) -> Unit,
     val onSleepTimerChange: (Int?) -> Unit,
+    val onBedtimeEnabledChange: (Boolean) -> Unit,
+    val onBedtimeWindowChange: (startMinute: Int, endMinute: Int) -> Unit,
+    val onBedtimeLengthChange: (SleepTimerMode) -> Unit,
     val onIgnoreTitleArticlesChange: (Boolean) -> Unit,
     val onHideSingleBookSeriesChange: (Boolean) -> Unit,
     val onHapticFeedbackChange: (Boolean) -> Unit,
@@ -484,14 +491,16 @@ private fun PlaybackSection(
     }
 }
 
+/** Settings → Sleep timer: the default timer, then bedtime, with bedtime's rule under the group while it is on. */
 @Composable
-private fun SleepTimerSection(
+internal fun SleepTimerSection(
     state: SettingsUiState,
     actions: SettingsActions,
 ) {
     val accent = MaterialTheme.colorScheme.secondary
     SectionGroup(
         label = stringResource(Res.string.settings_sleep_timer),
+        footer = if (state.bedtime.enabled) stringResource(Res.string.settings_bedtime_footer) else null,
     ) {
         SelectorRow(
             icon = ListenUpIcons.TimerFilled,
@@ -504,6 +513,12 @@ private fun SleepTimerSection(
             onValueSelected = actions.onSleepTimerChange,
             pillContainerColor = MaterialTheme.colorScheme.secondaryContainer,
             pillContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        )
+        BedtimeSettingRows(
+            bedtime = state.bedtime,
+            defaultSleepMinutes = state.defaultSleepTimerMin,
+            accent = accent,
+            actions = actions,
         )
     }
 }
@@ -740,12 +755,13 @@ private fun AboutSection(
     }
 }
 
+/** A setting whose value is one of a few: the value in a pill that opens a menu, the current one checked. */
 @Composable
-private fun <T> SelectorRow(
-    icon: ImageVector,
+internal fun <T> SelectorRow(
+    icon: ImageVector?,
     accent: Color,
     title: String,
-    subtitle: String,
+    subtitle: String?,
     selectedValue: T,
     options: List<T>,
     formatValue: (T) -> String,

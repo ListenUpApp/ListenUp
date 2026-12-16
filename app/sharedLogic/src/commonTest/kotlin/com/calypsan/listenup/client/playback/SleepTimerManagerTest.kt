@@ -5,6 +5,8 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.longs.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -191,6 +193,133 @@ class SleepTimerManagerTest :
                     manager.state.value.shouldBeInstanceOf<SleepTimerState.Active>()
                     cancelAndIgnoreRemainingEvents()
                 }
+            }
+        }
+
+        test("a timer is Manual unless told otherwise, and extending keeps its source") {
+            runTest {
+                val manager =
+                    SleepTimerManager(
+                        scope = backgroundScope,
+                        nowMillis = testScheduler::currentTime,
+                        elapsedMillis = testScheduler::currentTime,
+                    )
+
+                manager.setTimer(SleepTimerMode.Duration(minutes = 30))
+                manager.state.value
+                    .shouldBeInstanceOf<SleepTimerState.Active>()
+                    .source shouldBe SleepTimerSource.Manual
+
+                manager.setTimer(SleepTimerMode.Duration(minutes = 30), SleepTimerSource.Bedtime)
+                manager.extendTimer(10)
+                val extended = manager.state.value.shouldBeInstanceOf<SleepTimerState.Active>()
+                extended.source shouldBe SleepTimerSource.Bedtime
+                extended.totalMs shouldBe 40 * 60_000L
+
+                // The countdown's own ticks keep it too.
+                advanceTimeBy(5_000)
+                runCurrent()
+                manager.state.value
+                    .shouldBeInstanceOf<SleepTimerState.Active>()
+                    .source shouldBe SleepTimerSource.Bedtime
+            }
+        }
+
+        test("only a user cancel is announced, carrying the cancelled timer's source") {
+            runTest {
+                val manager =
+                    SleepTimerManager(
+                        scope = backgroundScope,
+                        nowMillis = testScheduler::currentTime,
+                        elapsedMillis = testScheduler::currentTime,
+                    )
+
+                manager.userCancellations.test {
+                    manager.onBookChanged("book-a")
+                    manager.setTimer(SleepTimerMode.Duration(minutes = 30), SleepTimerSource.Bedtime)
+                    manager.onBookChanged("book-b") // a book change cancels, silently
+                    manager.setTimer(SleepTimerMode.Duration(minutes = 30), SleepTimerSource.Bedtime)
+                    manager.cancelTimer() // close: silent too
+                    expectNoEvents()
+
+                    manager.setTimer(SleepTimerMode.EndOfChapter, SleepTimerSource.Bedtime)
+                    manager.cancelByUser()
+                    awaitItem() shouldBe SleepTimerSource.Bedtime
+                    manager.state.value shouldBe SleepTimerState.Inactive
+
+                    manager.setTimer(SleepTimerMode.Duration(minutes = 15))
+                    manager.cancelByUser()
+                    awaitItem() shouldBe SleepTimerSource.Manual
+                }
+            }
+        }
+
+        test("Keep listening during a bedtime fade is a bedtime cancel") {
+            runTest {
+                val manager =
+                    SleepTimerManager(
+                        scope = backgroundScope,
+                        nowMillis = testScheduler::currentTime,
+                        elapsedMillis = testScheduler::currentTime,
+                    )
+
+                manager.userCancellations.test {
+                    manager.setTimer(SleepTimerMode.Duration(minutes = 1), SleepTimerSource.Bedtime)
+                    advanceTimeBy(61_000)
+                    runCurrent()
+                    manager.state.value shouldBe SleepTimerState.FadingOut
+
+                    manager.cancelByUser()
+                    awaitItem() shouldBe SleepTimerSource.Bedtime
+                }
+            }
+        }
+
+        test("a user cancel with nothing running announces nothing, not even after a timer ran out") {
+            runTest {
+                val manager =
+                    SleepTimerManager(
+                        scope = backgroundScope,
+                        nowMillis = testScheduler::currentTime,
+                        elapsedMillis = testScheduler::currentTime,
+                    )
+
+                manager.userCancellations.test {
+                    manager.cancelByUser()
+                    expectNoEvents()
+
+                    manager.setTimer(SleepTimerMode.Duration(minutes = 1), SleepTimerSource.Bedtime)
+                    advanceTimeBy(61_000)
+                    runCurrent()
+                    manager.onFadeCompleted()
+                    manager.cancelByUser()
+
+                    manager.setTimer(SleepTimerMode.Duration(minutes = 1), SleepTimerSource.Bedtime)
+                    manager.cancelTimer()
+                    manager.cancelByUser()
+                    expectNoEvents()
+                }
+            }
+        }
+
+        test("a new book is published only once the old book's timer is gone") {
+            runTest {
+                val manager = SleepTimerManager(scope = backgroundScope, nowMillis = testScheduler::currentTime)
+                val seen = mutableListOf<Pair<String?, SleepTimerState>>()
+                // Unconfined: the watcher runs inline at the moment the book is published, as on Main.immediate.
+                backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                    manager.currentBookId.collect { seen += it to manager.state.value }
+                }
+                manager.onBookChanged("book-a")
+                manager.setTimer(SleepTimerMode.Duration(minutes = 30), SleepTimerSource.Bedtime)
+                manager.onBookChanged("book-b")
+
+                seen shouldBe
+                    listOf(
+                        null to SleepTimerState.Inactive,
+                        "book-a" to SleepTimerState.Inactive,
+                        "book-b" to SleepTimerState.Inactive,
+                    )
             }
         }
     })

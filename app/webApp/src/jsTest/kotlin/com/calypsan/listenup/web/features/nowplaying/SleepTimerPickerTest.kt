@@ -2,6 +2,7 @@ package com.calypsan.listenup.web.features.nowplaying
 
 import androidx.compose.runtime.Composable
 import com.calypsan.listenup.client.playback.SleepTimerMode
+import com.calypsan.listenup.client.playback.SleepTimerSource
 import com.calypsan.listenup.client.playback.SleepTimerState
 import com.calypsan.listenup.client.presentation.player.PlayerChapter
 import com.calypsan.listenup.client.presentation.player.SleepCountdowns
@@ -102,6 +103,7 @@ class SleepTimerPickerTest :
             onKeepListening: () -> Unit = {},
             onDismiss: () -> Unit = {},
             defaultMinutes: Int? = null,
+            bedtimeStartMinute: Int? = null,
         ): HTMLElement =
             mounts.mount {
                 WebAppSurface {
@@ -114,6 +116,7 @@ class SleepTimerPickerTest :
                         meterFraction = meterFraction,
                         nowMs = 1_761_000_000_000,
                         defaultMinutes = defaultMinutes,
+                        bedtimeStartMinute = bedtimeStartMinute,
                         placement = PanelPlacement.Sheet,
                         onSet = onSet,
                         onCancel = onCancel,
@@ -262,6 +265,44 @@ class SleepTimerPickerTest :
             awaitFrame()
             cancelled shouldBe 1
             dismissed shouldBe 0
+
+            host.closeDialogs()
+        }
+
+        test("a timer bedtime started is tagged Bedtime, and its cancel is Not tonight, saying when bedtime returns") {
+            var cancelled = 0
+            var dismissed = 0
+            val host =
+                picker(
+                    state = running().copy(source = SleepTimerSource.Bedtime),
+                    bedtimeStartMinute = 22 * 60,
+                    onCancel = { cancelled++ },
+                    onDismiss = { dismissed++ },
+                )
+
+            val tag = host.querySelector(".sleep-tag").shouldNotBeNull()
+            tag.textContent?.trim() shouldBe "Bedtime"
+            // Over the countdown, not somewhere below it.
+            (tag.compareDocumentPosition(host.querySelector(".sleep-left")!!).toInt() and 4) shouldBe 4
+            host.buttonSaying("Cancel timer") shouldBe null
+            host.textContent.orEmpty() shouldMatch
+                Regex(".*Bedtime turns back on tomorrow at (10:00 ?PM|22:00)\\..*")
+
+            host.buttonSaying("Not tonight")!!.click()
+            awaitFrame()
+            cancelled shouldBe 1
+            dismissed shouldBe 0
+
+            host.closeDialogs()
+        }
+
+        test("a timer the listener set carries no Bedtime tag and keeps Cancel timer") {
+            val host = picker(state = running(), bedtimeStartMinute = 22 * 60)
+
+            host.querySelector(".sleep-tag") shouldBe null
+            host.buttonSaying("Cancel timer").shouldNotBeNull()
+            host.buttonSaying("Not tonight") shouldBe null
+            host.textContent.orEmpty() shouldNotContain "turns back on"
 
             host.closeDialogs()
         }

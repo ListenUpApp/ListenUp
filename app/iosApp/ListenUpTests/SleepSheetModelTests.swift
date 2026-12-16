@@ -26,11 +26,19 @@ struct SleepSheetModelTests {
         speed: Float = 1.0,
         chapterTitle: String = "Bridge Four",
         numberOffset: Int = 0,
-        defaultSleepMinutes: Int? = nil
+        defaultSleepMinutes: Int? = nil,
+        bedtimeStartMinute: Int? = nil
     ) -> PlayerUiStateLoaded {
         .fixture(phase: phase, currentIndex: 5, wholeBook: wholeBook, sleepTimer: sleepTimer,
                  chapterTitle: chapterTitle, chapterDurationMs: 1_200_000, speed: speed, numberOffset: numberOffset,
-                 defaultSleepMinutes: defaultSleepMinutes)
+                 defaultSleepMinutes: defaultSleepMinutes, bedtimeStartMinute: bedtimeStartMinute)
+    }
+
+    /// A running 30-minute timer, started by [source].
+    static func thirtyMinutes(source: SleepTimerSource) -> SleepTimerStateActive {
+        SleepTimerStateActive(
+            mode: SleepTimerModeDuration(minutes: 30), remainingMs: 1_421_000, totalMs: 1_800_000, startedAt: 0,
+            source: source)
     }
 
     static func model(_ state: PlayerUiStateLoaded) -> SleepSheetModel {
@@ -86,8 +94,7 @@ struct SleepSheetModelTests {
 
     @Test("a running 30-minute timer: the countdown, the clock it pauses at, the remaining share, and extend")
     func runningDuration() throws {
-        let timer = SleepTimerStateActive(
-            mode: SleepTimerModeDuration(minutes: 30), remainingMs: 1_421_000, totalMs: 1_800_000, startedAt: 0)
+        let timer = Self.thirtyMinutes(source: .Manual)
         guard case let .running(countdown, pausesAt, meter, canExtend, chapterLine) =
             Self.model(Self.state(sleepTimer: timer)).mode else {
             Issue.record("expected running")
@@ -103,7 +110,7 @@ struct SleepSheetModelTests {
     @Test("a running end-of-chapter timer counts the chapter down and cannot be extended")
     func runningEndOfChapter() throws {
         let timer = SleepTimerStateActive(
-            mode: SleepTimerModeEndOfChapter.shared, remainingMs: 0, totalMs: 0, startedAt: 0)
+            mode: SleepTimerModeEndOfChapter.shared, remainingMs: 0, totalMs: 0, startedAt: 0, source: .Manual)
         guard case let .running(countdown, pausesAt, meter, canExtend, chapterLine) =
             Self.model(Self.state(sleepTimer: timer)).mode else {
             Issue.record("expected running")
@@ -114,6 +121,30 @@ struct SleepSheetModelTests {
         #expect(abs(meter - 0.4) < 0.001)
         #expect(!canExtend)
         #expect(chapterLine == "Until the end of Bridge Four · \(systemMinutes(8))")
+    }
+
+    @Test("a timer bedtime started says so, and when bedtime turns back on")
+    func bedtimeTimer() {
+        let model = Self.model(
+            Self.state(sleepTimer: Self.thirtyMinutes(source: .Bedtime), bedtimeStartMinute: 1_320))
+        #expect(model.isBedtime)
+        #expect(model.bedtimeReturnsAt.map(Self.plain) == "10:00 PM")
+    }
+
+    @Test("a timer the listener set is not bedtime's, even with bedtime on")
+    func manualTimer() {
+        let model = Self.model(
+            Self.state(sleepTimer: Self.thirtyMinutes(source: .Manual), bedtimeStartMinute: 1_320))
+        #expect(!model.isBedtime)
+        #expect(model.bedtimeReturnsAt == nil)
+    }
+
+    /// Bedtime turned off while its timer runs: the tag stays, but there is no return time to promise.
+    @Test("a bedtime timer with bedtime since turned off names no return time")
+    func bedtimeTimerWithBedtimeOff() {
+        let model = Self.model(Self.state(sleepTimer: Self.thirtyMinutes(source: .Bedtime)))
+        #expect(model.isBedtime)
+        #expect(model.bedtimeReturnsAt == nil)
     }
 
     @Test("the fade shows its own face")
@@ -211,8 +242,7 @@ struct SleepSheetAccessibilityTests {
         #expect(!shown.isPresented)
         choosing.close()
 
-        let timer = SleepTimerStateActive(
-            mode: SleepTimerModeDuration(minutes: 30), remainingMs: 1_421_000, totalMs: 1_800_000, startedAt: 0)
+        let timer = SleepSheetModelTests.thirtyMinutes(source: .Manual)
         let stays = PresentedFlag()
         let running = await HostedView(SheetPresenter(flag: stays) {
             SleepSheetContent(
@@ -234,8 +264,7 @@ struct SleepSheetAccessibilityTests {
     }
 
     @Test func theRunningCountdownIsNotALiveRegion() async throws {
-        let timer = SleepTimerStateActive(
-            mode: SleepTimerModeDuration(minutes: 30), remainingMs: 1_421_000, totalMs: 1_800_000, startedAt: 0)
+        let timer = SleepSheetModelTests.thirtyMinutes(source: .Manual)
         let calls = Calls()
         let hosted = await host(SleepSheetModelTests.state(sleepTimer: timer), calls: calls)
         defer { hosted.close() }
@@ -244,6 +273,21 @@ struct SleepSheetAccessibilityTests {
         #expect(hosted.activate(labelled: String(format: String(localized: "player.extend_minutes"), 10)))
         #expect(calls.extended == [10])
         #expect(hosted.activate(labelled: String(localized: "player.sheet_turn_off_timer_ios")))
+        #expect(calls.turnedOff == 1)
+    }
+
+    /// Bedtime's timer: the Bedtime tag, Not tonight in place of Turn Off Timer, and when bedtime returns under it.
+    @Test func aBedtimeTimerOffersNotTonight() async throws {
+        let calls = Calls()
+        let state = SleepSheetModelTests.state(
+            sleepTimer: SleepSheetModelTests.thirtyMinutes(source: .Bedtime), bedtimeStartMinute: 1_320)
+        let hosted = await host(state, calls: calls)
+        defer { hosted.close() }
+        #expect(hosted.stop(labelled: String(localized: "player.sheet_bedtime")) != nil, "\(hosted.tree)")
+        #expect(hosted.stop(labelled: String(localized: "player.sheet_turn_off_timer_ios")) == nil, "\(hosted.tree)")
+        let returns = try #require(SleepSheetModelTests.model(state).bedtimeReturnsAt)
+        #expect(hosted.stop(labelled: String(localized: .playerSheetBedtimeReturns(returns))) != nil, "\(hosted.tree)")
+        #expect(hosted.activate(labelled: String(localized: "player.sheet_not_tonight")), "\(hosted.tree)")
         #expect(calls.turnedOff == 1)
     }
 

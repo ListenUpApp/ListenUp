@@ -3,6 +3,7 @@ package com.calypsan.listenup.web.features.settings
 import com.calypsan.listenup.web.nav.RouteSession
 import androidx.lifecycle.ViewModelStore
 import com.calypsan.listenup.client.domain.model.ThemeMode
+import com.calypsan.listenup.client.playback.SleepTimerMode
 import com.calypsan.listenup.client.presentation.settings.HardcoverRowState
 import com.calypsan.listenup.client.presentation.settings.SettingsUiState
 import com.calypsan.listenup.client.presentation.settings.SettingsViewModel
@@ -27,7 +28,7 @@ import org.koin.core.Koin
  * because a control that silently does nothing is worse than one that was never offered. A
  * browser cannot honour any of the three. Each omission is named at its section in [SettingsPage].
  *
- * The default sleep timer joined once the sleep sheet started from it.
+ * The default sleep timer joined once the sleep sheet started from it, and bedtime beside it.
  *
  * Default boost joined the list once the browser could act on it — see
  * [com.calypsan.listenup.web.playback.WebGainStage]. It was omitted while web had no gain stage,
@@ -43,6 +44,9 @@ class SettingsSession(
     val onSkipForward: (Int) -> Unit,
     val onSkipBackward: (Int) -> Unit,
     val onDefaultSleep: (Int?) -> Unit,
+    val onBedtimeEnabled: (Boolean) -> Unit,
+    val onBedtimeWindow: (startMinute: Int, endMinute: Int) -> Unit,
+    val onBedtimeLength: (SleepTimerMode) -> Unit,
     val onAutoRewind: (Boolean) -> Unit,
     val onHideSingleBookSeries: (Boolean) -> Unit,
     override val close: () -> Unit,
@@ -67,6 +71,9 @@ fun graphSettings(koin: Koin): OpenSettings =
             onSkipForward = viewModel::setDefaultSkipForwardSec,
             onSkipBackward = viewModel::setDefaultSkipBackwardSec,
             onDefaultSleep = viewModel::setDefaultSleepTimerMin,
+            onBedtimeEnabled = viewModel::setBedtimeEnabled,
+            onBedtimeWindow = viewModel::setBedtimeWindow,
+            onBedtimeLength = viewModel::setBedtimeLength,
             onAutoRewind = viewModel::setAutoRewindEnabled,
             onHideSingleBookSeries = viewModel::setHideSingleBookSeries,
             close = store::clear,

@@ -37,7 +37,8 @@ struct MiniPlayerSnapshotExportTests {
                             chapterTitle: title, showsSkipBack: false)
         case .sleepArmed:
             let timer = SleepTimerStateActive(
-                mode: SleepTimerModeDuration(minutes: 30), remainingMs: 1_380_000, totalMs: 1_800_000, startedAt: 0)
+                mode: SleepTimerModeDuration(minutes: 30), remainingMs: 1_380_000, totalMs: 1_800_000, startedAt: 0,
+                source: .Manual)
             return .fixture(phase: PlayerPhasePlaying.shared, currentIndex: 5, sleepTimer: timer, chapterTitle: title)
         case .fadingOut:
             return .fixture(phase: PlayerPhaseSleepFading.shared, currentIndex: 5, chapterTitle: title)

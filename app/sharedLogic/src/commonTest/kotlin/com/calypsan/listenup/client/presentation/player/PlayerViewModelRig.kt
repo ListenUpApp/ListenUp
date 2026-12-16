@@ -9,6 +9,7 @@ import com.calypsan.listenup.client.domain.usecase.series.ObserveNextInSeriesUse
 import com.calypsan.listenup.client.playback.PlayerSessionRig
 import com.calypsan.listenup.client.test.fake.FakeBookRatingRepository
 import com.calypsan.listenup.client.test.fake.FakeDocumentRepository
+import com.calypsan.listenup.client.test.fake.FakeUserPreferencesRepository
 import com.calypsan.listenup.client.test.fake.FakeUserRepository
 import com.calypsan.listenup.core.error.ErrorBus
 import dev.mokkery.answering.returns
@@ -28,6 +29,7 @@ internal class PlayerViewModelRig(
 ) {
     val s = PlayerSessionRig(testScope, storedBookId)
     val users = FakeUserRepository(initialIsAdmin = isAdmin)
+    val userPreferences = FakeUserPreferencesRepository()
 
     /** Every loaded book's documents. */
     val documentList = MutableStateFlow<List<BookDocument>>([])
@@ -70,6 +72,7 @@ internal class PlayerViewModelRig(
             bookRatingRepository = ratings,
             observeNextInSeries = ObserveNextInSeriesUseCase(s.books, series, s.inbox),
             userRepository = users,
+            userPreferences = userPreferences,
             authSession = s.auth,
             availability = s.availability,
             networkMonitor = s.network,

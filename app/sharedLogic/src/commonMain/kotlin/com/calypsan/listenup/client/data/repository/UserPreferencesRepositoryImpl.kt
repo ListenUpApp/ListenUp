@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.data.repository
 
 import com.calypsan.listenup.api.UserPreferencesService
+import com.calypsan.listenup.api.dto.preferences.BedtimePreferencesDto
 import com.calypsan.listenup.api.dto.preferences.UpdateUserPreferencesRequest
 import com.calypsan.listenup.api.dto.preferences.UserPreferencesDto
 import com.calypsan.listenup.api.result.AppResult
@@ -14,6 +15,9 @@ import com.calypsan.listenup.client.data.sync.domains.OutboxChannels
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.UserPreferences
 import com.calypsan.listenup.client.domain.repository.UserPreferencesRepository
+import com.calypsan.listenup.client.playback.BedtimeSettings
+import com.calypsan.listenup.client.playback.BedtimeWindow
+import com.calypsan.listenup.client.playback.SleepTimerMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -92,8 +96,18 @@ internal class UserPreferencesRepositoryImpl(
 
     override suspend fun setDefaultSleepTimerMin(minutes: Int?): AppResult<Unit> =
         optimisticUpdate(
-            patch = UpdateUserPreferencesRequest(defaultSleepTimerMin = minutes),
+            patch =
+                if (minutes == null) {
+                    UpdateUserPreferencesRequest(clearDefaultSleepTimer = true)
+                } else {
+                    UpdateUserPreferencesRequest(defaultSleepTimerMin = minutes)
+                },
         ) { it.copy(defaultSleepTimerMin = minutes) }
+
+    override suspend fun setBedtime(bedtime: BedtimeSettings): AppResult<Unit> =
+        optimisticUpdate(
+            patch = UpdateUserPreferencesRequest(bedtime = bedtime.toDto()),
+        ) { it.copy(bedtime = bedtime) }
 
     /**
      * Offline-first write: apply [mutate] to the cached row inside the outbox transaction and
@@ -135,6 +149,13 @@ internal class UserPreferencesRepositoryImpl(
             defaultSkipForwardSec = defaultSkipForwardSec,
             defaultSkipBackwardSec = defaultSkipBackwardSec,
             defaultSleepTimerMin = defaultSleepTimerMin,
+            bedtime =
+                bedtimeOf(
+                    enabled = bedtime.enabled,
+                    startMinute = bedtime.startMinute,
+                    endMinute = bedtime.endMinute,
+                    sleepMinutes = bedtime.sleepMinutes,
+                ),
         )
 
     private fun UserPreferencesEntity.toDomain(): UserPreferences =
@@ -144,6 +165,13 @@ internal class UserPreferencesRepositoryImpl(
             defaultSkipForwardSec = defaultSkipForwardSec,
             defaultSkipBackwardSec = defaultSkipBackwardSec,
             defaultSleepTimerMin = defaultSleepTimerMin,
+            bedtime =
+                bedtimeOf(
+                    enabled = bedtimeEnabled,
+                    startMinute = bedtimeStartMinute,
+                    endMinute = bedtimeEndMinute,
+                    sleepMinutes = bedtimeSleepMinutes,
+                ),
         )
 
     private fun UserPreferences.toEntity(userId: String): UserPreferencesEntity =
@@ -154,5 +182,29 @@ internal class UserPreferencesRepositoryImpl(
             defaultSkipForwardSec = defaultSkipForwardSec,
             defaultSkipBackwardSec = defaultSkipBackwardSec,
             defaultSleepTimerMin = defaultSleepTimerMin,
+            bedtimeEnabled = bedtime.enabled,
+            bedtimeStartMinute = bedtime.window.startMinute,
+            bedtimeEndMinute = bedtime.window.endMinute,
+            bedtimeSleepMinutes = (bedtime.length as? SleepTimerMode.Duration)?.minutes,
         )
+}
+
+private fun BedtimeSettings.toDto(): BedtimePreferencesDto =
+    BedtimePreferencesDto(
+        enabled = enabled,
+        startMinute = window.startMinute,
+        endMinute = window.endMinute,
+        sleepMinutes = (length as? SleepTimerMode.Duration)?.minutes,
+    )
+
+/** Stored values that don't form a window (start = end) read as the stock bedtime, which is off. */
+private fun bedtimeOf(
+    enabled: Boolean,
+    startMinute: Int,
+    endMinute: Int,
+    sleepMinutes: Int?,
+): BedtimeSettings {
+    val window = BedtimeWindow.orNull(startMinute, endMinute) ?: return BedtimeSettings.DEFAULT
+    val length = sleepMinutes?.let { SleepTimerMode.Duration(it) } ?: SleepTimerMode.EndOfChapter
+    return BedtimeSettings(enabled = enabled, window = window, length = length)
 }

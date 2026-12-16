@@ -56,6 +56,18 @@ class SleepTimerManager(
     private val sleepEventChannel = Channel<Unit>(Channel.BUFFERED)
     val sleepEvent: Flow<Unit> = sleepEventChannel.receiveAsFlow()
 
+    // Who started the running or fading timer, or null when none is. Kept here rather than read off the state
+    // because FadingOut carries no source, and "Keep listening" during a fade must still know whose fade it was.
+    private var activeSource: SleepTimerSource? = null
+
+    private val userCancellationChannel = Channel<SleepTimerSource>(Channel.BUFFERED)
+
+    /**
+     * Each cancel the listener made (the sleep sheet, the notification, Keep listening), carrying the source of the
+     * timer they cancelled. Internal cancels ([cancelTimer]: a book change, Close) are never announced.
+     */
+    val userCancellations: Flow<SleepTimerSource> = userCancellationChannel.receiveAsFlow()
+
     private var timerJob: Job? = null
     private var endOfChapterJob: Job? = null
 
@@ -74,8 +86,12 @@ class SleepTimerManager(
      */
     private var lastKnownChapterIndex: Int = -1
 
-    // The book the running timer belongs to. See [onBookChanged].
-    private var currentBookId: String? = null
+    /**
+     * The book the timer belongs to, as last reported to [onBookChanged]. A new value is published only after the old
+     * book's timer is cancelled, so a watcher seeing it can rely on that timer being gone.
+     */
+    val currentBookId: StateFlow<String?>
+        field = MutableStateFlow<String?>(null)
 
     companion object {
         private const val TICK_INTERVAL_MS = 1000L
@@ -83,20 +99,25 @@ class SleepTimerManager(
     }
 
     /**
-     * Start a sleep timer with the specified mode.
+     * Start a sleep timer with the specified mode, replacing any running one. [source] is who asked for it.
      */
-    fun setTimer(mode: SleepTimerMode) {
-        logger.info { "Setting sleep timer: $mode" }
+    fun setTimer(
+        mode: SleepTimerMode,
+        source: SleepTimerSource = SleepTimerSource.Manual,
+    ) {
+        logger.info { "Setting sleep timer: $mode ($source)" }
         cancelTimer()
+        activeSource = source
 
         when (mode) {
-            is SleepTimerMode.Duration -> startDurationTimer(mode.minutes)
-            is SleepTimerMode.EndOfChapter -> startEndOfChapterTimer()
+            is SleepTimerMode.Duration -> startDurationTimer(mode.minutes, source)
+            is SleepTimerMode.EndOfChapter -> startEndOfChapterTimer(source)
         }
     }
 
     /**
-     * Cancel the active timer.
+     * Cancel the active timer silently: the internal cancel, for a book change or Close. A cancel the listener made
+     * goes through [cancelByUser] instead.
      */
     fun cancelTimer() {
         logger.info { "Canceling sleep timer" }
@@ -104,7 +125,18 @@ class SleepTimerManager(
         timerJob = null
         endOfChapterJob?.cancel()
         endOfChapterJob = null
+        activeSource = null
         state.value = SleepTimerState.Inactive
+    }
+
+    /**
+     * The listener cancelled the timer (or chose Keep listening during its fade). Cancels like [cancelTimer], then
+     * announces the cancelled timer's source on [userCancellations]. With no timer running, it announces nothing.
+     */
+    fun cancelByUser() {
+        val source = activeSource.takeIf { state.value != SleepTimerState.Inactive }
+        cancelTimer()
+        if (source != null) userCancellationChannel.trySend(source)
     }
 
     /**
@@ -137,10 +169,10 @@ class SleepTimerManager(
      * is a no-op, so a re-emitting upstream flow never cancels a live timer.
      */
     fun onBookChanged(bookId: String?) {
-        if (bookId == currentBookId) return
-        currentBookId = bookId
+        if (bookId == currentBookId.value) return
         lastKnownChapterIndex = -1
         cancelTimer()
+        currentBookId.value = bookId
     }
 
     /**
@@ -174,13 +206,17 @@ class SleepTimerManager(
      * Resets state to Inactive.
      */
     fun onFadeCompleted() {
+        activeSource = null
         state.value = SleepTimerState.Inactive
         timerJob = null
         endOfChapterJob = null
         logger.info { "Sleep timer completed" }
     }
 
-    private fun startDurationTimer(minutes: Int) {
+    private fun startDurationTimer(
+        minutes: Int,
+        source: SleepTimerSource,
+    ) {
         val totalMs = minutes * MS_PER_MINUTE
         val startedAt = nowMillis()
         val startElapsedMs = elapsedMillis()
@@ -191,6 +227,7 @@ class SleepTimerManager(
                 remainingMs = totalMs,
                 totalMs = totalMs,
                 startedAt = startedAt,
+                source = source,
             )
 
         timerJob =
@@ -217,13 +254,14 @@ class SleepTimerManager(
             }
     }
 
-    private fun startEndOfChapterTimer() {
+    private fun startEndOfChapterTimer(source: SleepTimerSource) {
         state.value =
             SleepTimerState.Active(
                 mode = SleepTimerMode.EndOfChapter,
                 remainingMs = 0,
                 totalMs = 0,
                 startedAt = nowMillis(),
+                source = source,
             )
         logger.debug { "Started end-of-chapter timer, waiting for chapter change" }
     }

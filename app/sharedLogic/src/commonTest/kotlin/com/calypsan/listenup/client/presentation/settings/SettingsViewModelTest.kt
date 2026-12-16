@@ -3,6 +3,11 @@ package com.calypsan.listenup.client.presentation.settings
 import app.cash.turbine.test
 import com.calypsan.listenup.api.dto.auth.Permission
 import com.calypsan.listenup.client.test.fake.FakePermissionsRepository
+import com.calypsan.listenup.client.test.fake.FakeUserPreferencesRepository
+import com.calypsan.listenup.client.playback.BedtimeSettings
+import com.calypsan.listenup.client.playback.BedtimeWindow
+import com.calypsan.listenup.client.playback.SleepTimerChoices
+import com.calypsan.listenup.client.playback.SleepTimerMode
 import com.calypsan.listenup.api.dto.hardcover.HardcoverBrokenReason
 import com.calypsan.listenup.api.dto.hardcover.HardcoverConnection
 import kotlinx.coroutines.flow.first
@@ -87,11 +92,11 @@ class SettingsViewModelTest :
                     ),
                 )
 
-            fun build(): SettingsViewModel =
+            fun build(syncedPreferences: UserPreferencesRepository = userPreferencesRepository): SettingsViewModel =
                 SettingsViewModel(
                     libraryPreferences = libraryPreferences,
                     localPreferences = localPreferences,
-                    userPreferencesRepository = userPreferencesRepository,
+                    userPreferencesRepository = syncedPreferences,
                     instanceRepository = instanceRepository,
                     serverConfig = serverConfig,
                     logoutUseCase = logoutUseCase,
@@ -143,6 +148,103 @@ class SettingsViewModelTest :
 
         beforeTest { Dispatchers.setMain(testDispatcher) }
         afterTest { Dispatchers.resetMain() }
+
+        // ========== Bedtime ==========
+
+        test("the screen shows the synced bedtime") {
+            runTest {
+                val prefs = FakeUserPreferencesRepository()
+                val viewModel = createFixture().build(prefs)
+                advanceUntilIdle()
+                prefs.setBedtime(BedtimeSettings.DEFAULT.copy(enabled = true))
+                advanceUntilIdle()
+
+                viewModel.state.value.bedtime.enabled shouldBe true
+            }
+        }
+
+        test("first turning bedtime on takes its length from the default sleep timer") {
+            runTest {
+                val prefs = FakeUserPreferencesRepository()
+                val viewModel = createFixture().build(prefs)
+                prefs.setDefaultSleepTimerMin(45)
+                advanceUntilIdle()
+
+                viewModel.setBedtimeEnabled(true)
+                advanceUntilIdle()
+
+                prefs.lastBedtime shouldBe
+                    BedtimeSettings.DEFAULT.copy(enabled = true, length = SleepTimerMode.Duration(45))
+            }
+        }
+
+        test("with the default sleep timer Off, first turning bedtime on keeps 30 minutes") {
+            runTest {
+                val prefs = FakeUserPreferencesRepository()
+                val viewModel = createFixture().build(prefs)
+                advanceUntilIdle()
+
+                viewModel.setBedtimeEnabled(true)
+                advanceUntilIdle()
+
+                prefs.lastBedtime shouldBe BedtimeSettings.DEFAULT.copy(enabled = true)
+            }
+        }
+
+        test("turning bedtime back on keeps the length already chosen") {
+            runTest {
+                val prefs = FakeUserPreferencesRepository()
+                val viewModel = createFixture().build(prefs)
+                prefs.setDefaultSleepTimerMin(45)
+                advanceUntilIdle()
+                viewModel.setBedtimeLength(SleepTimerMode.EndOfChapter)
+                advanceUntilIdle()
+
+                viewModel.setBedtimeEnabled(true)
+                advanceUntilIdle()
+
+                prefs.lastBedtime?.length shouldBe SleepTimerMode.EndOfChapter
+            }
+        }
+
+        test("a bedtime length outside the custom bounds is clamped") {
+            runTest {
+                val prefs = FakeUserPreferencesRepository()
+                val viewModel = createFixture().build(prefs)
+                advanceUntilIdle()
+
+                viewModel.setBedtimeLength(SleepTimerMode.Duration(SleepTimerChoices.CUSTOM_MAX_MINUTES + 100))
+                advanceUntilIdle()
+
+                prefs.lastBedtime?.length shouldBe SleepTimerMode.Duration(SleepTimerChoices.CUSTOM_MAX_MINUTES)
+            }
+        }
+
+        test("a window with new hours is written") {
+            runTest {
+                val prefs = FakeUserPreferencesRepository()
+                val viewModel = createFixture().build(prefs)
+                advanceUntilIdle()
+
+                viewModel.setBedtimeWindow(startMinute = 600, endMinute = 700)
+                advanceUntilIdle()
+
+                prefs.lastBedtime?.window shouldBe BedtimeWindow.orNull(600, 700)
+            }
+        }
+
+        test("a window that starts and ends at the same minute is refused") {
+            runTest {
+                val prefs = FakeUserPreferencesRepository()
+                val viewModel = createFixture().build(prefs)
+                advanceUntilIdle()
+
+                viewModel.setBedtimeWindow(startMinute = 600, endMinute = 600)
+                advanceUntilIdle()
+
+                prefs.lastBedtime shouldBe null
+            }
+        }
 
         test("the state names this build's version from the first emission, before anything loads") {
             // The About row rendered a placeholder for months because nothing carried the real

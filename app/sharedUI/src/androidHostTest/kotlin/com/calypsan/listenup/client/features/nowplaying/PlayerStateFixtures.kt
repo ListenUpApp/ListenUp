@@ -88,7 +88,7 @@ internal fun loadedPlayerState(
                 PlayerChapterRow(it, it + 1, "Chapter ${it + 1}", it * 1_000L, 1_000L, isCurrent = it == 5)
             },
         source = source,
-        settings = PlayerSettings(1.0f, 1.0f, boostDb, 0f, skipBackSec, skipForwardSec, null),
+        settings = PlayerSettings(1.0f, 1.0f, boostDb, 0f, skipBackSec, skipForwardSec, null, null),
         sleepTimer = sleepTimer,
         primary = primary,
         showsSkipBack = showsSkipBack,
@@ -128,6 +128,7 @@ internal fun sleepSheetState(
             ?: 0f,
     nowMs: Long = SLEEP_SHEET_NOW_MS,
     defaultMinutes: Int? = null,
+    bedtimeStartMinute: Int? = null,
 ): SleepSheetState =
     SleepSheetState(
         timer = timer,
@@ -137,6 +138,7 @@ internal fun sleepSheetState(
         meterFraction = { meterFraction },
         nowMs = { nowMs },
         defaultMinutes = defaultMinutes,
+        bedtimeStartMinute = bedtimeStartMinute,
     )
 
 /** The fixture book's length, 45h 30m, which its [bookChapterRows] sum to. */

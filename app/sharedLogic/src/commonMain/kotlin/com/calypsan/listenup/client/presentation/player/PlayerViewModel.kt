@@ -19,6 +19,7 @@ import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import com.calypsan.listenup.client.domain.repository.PlaybackPreferences
 import com.calypsan.listenup.client.domain.repository.Reachability
 import com.calypsan.listenup.client.domain.repository.ServerReachability
+import com.calypsan.listenup.client.domain.repository.UserPreferencesRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.domain.usecase.series.ObserveNextInSeriesUseCase
 import com.calypsan.listenup.client.playback.PlayerEngine
@@ -63,6 +64,7 @@ class PlayerViewModel(
     private val bookRatingRepository: BookRatingRepository,
     private val observeNextInSeries: ObserveNextInSeriesUseCase,
     userRepository: UserRepository,
+    userPreferences: UserPreferencesRepository,
     private val authSession: AuthSession,
     availability: BookAvailability,
     networkMonitor: NetworkMonitor,
@@ -108,7 +110,12 @@ class PlayerViewModel(
             flow2 = combine(session.boostDb, playbackPreferences.observeDefaultVolumeBoostDb()) { a, b -> a to b },
             flow3 = combine(session.skipBackwardSec, session.skipForwardSec) { back, forward -> back to forward },
             flow4 = playbackPreferences.observeDefaultSleepTimerMin(),
-        ) { [speed, defaultSpeed], [boost, defaultBoost], [back, forward], defaultSleep ->
+            flow5 =
+                userPreferences
+                    .observePreferences()
+                    .map { prefs -> prefs.bedtime.takeIf { it.enabled }?.run { window.startMinute } }
+                    .distinctUntilChanged(),
+        ) { [speed, defaultSpeed], [boost, defaultBoost], [back, forward], defaultSleep, bedtimeStart ->
             PlayerSettings(
                 speed = speed,
                 defaultSpeed = defaultSpeed,
@@ -117,6 +124,7 @@ class PlayerViewModel(
                 skipBackSec = back,
                 skipForwardSec = forward,
                 defaultSleepMinutes = defaultSleep,
+                bedtimeStartMinute = bedtimeStart,
             )
         }.distinctUntilChanged()
 

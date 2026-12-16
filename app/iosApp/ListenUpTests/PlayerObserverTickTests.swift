@@ -11,7 +11,8 @@ import ListenupContract
 struct PlayerObserverTickTests {
     private static func state(remainingMs: Int64) -> PlayerUiStateLoaded {
         .fixture(sleepTimer: SleepTimerStateActive(
-            mode: SleepTimerModeDuration(minutes: 15), remainingMs: remainingMs, totalMs: 900_000, startedAt: 0))
+            mode: SleepTimerModeDuration(minutes: 15), remainingMs: remainingMs, totalMs: 900_000, startedAt: 0,
+            source: .Manual))
     }
 
     /// Whether `read` is invalidated by `change`.

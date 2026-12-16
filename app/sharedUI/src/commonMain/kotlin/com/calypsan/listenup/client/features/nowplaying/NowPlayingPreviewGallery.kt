@@ -156,6 +156,7 @@ private val mockActiveState =
                 skipBackSec = 10,
                 skipForwardSec = 30,
                 defaultSleepMinutes = 45,
+                bedtimeStartMinute = null,
             ),
         sleepTimer = SleepTimerState.Inactive,
         primary = PrimaryControl.Pause,
@@ -667,6 +668,7 @@ private fun mockSleepSheetState(timer: SleepTimerState): SleepSheetState =
         meterFraction = { 0.79f },
         nowMs = { MOCK_NOW_MS },
         defaultMinutes = 45,
+        bedtimeStartMinute = null,
     )
 
 /** The gallery's own switch between the light and dark schemes for the panels; gallery chrome, not app copy. */

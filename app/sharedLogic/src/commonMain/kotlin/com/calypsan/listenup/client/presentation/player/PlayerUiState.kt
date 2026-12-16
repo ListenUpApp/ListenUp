@@ -103,6 +103,11 @@ data class PlayerSettings(
     val skipBackSec: Int,
     val skipForwardSec: Int,
     val defaultSleepMinutes: Int?,
+    /**
+     * When bedtime is on, the minute of the day it starts, for the sleep sheet's "turns back on tomorrow at ...";
+     * null when off.
+     */
+    val bedtimeStartMinute: Int?,
 )
 
 /**

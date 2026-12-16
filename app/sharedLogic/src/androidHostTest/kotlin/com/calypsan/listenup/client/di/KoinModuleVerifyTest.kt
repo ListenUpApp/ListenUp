@@ -30,6 +30,7 @@ import com.calypsan.listenup.client.domain.repository.PlaybackPreferences
 import com.calypsan.listenup.client.domain.repository.PlaybackPrepareRepository
 import com.calypsan.listenup.client.domain.repository.SearchRepository
 import com.calypsan.listenup.client.domain.repository.SeriesRepository
+import com.calypsan.listenup.client.domain.repository.UserPreferencesRepository
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.domain.repository.ServerReachability
 import com.calypsan.listenup.client.download.DownloadService
@@ -38,8 +39,11 @@ import com.calypsan.listenup.client.playback.ListeningEventRecorder
 import com.calypsan.listenup.client.playback.PlaybackController
 import com.calypsan.listenup.client.playback.PlayerEngine
 import com.calypsan.listenup.client.playback.ProgressTracker
+import com.calypsan.listenup.core.SecureStorage
 import com.calypsan.listenup.core.error.ErrorBus
 import io.kotest.core.spec.style.FunSpec
+import kotlinx.coroutines.flow.StateFlow
+import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.test.verify.verify
@@ -96,6 +100,12 @@ class KoinModuleVerifyTest :
                 extraTypes =
                     [
                         PlayerEngine::class,
+                        UserPreferencesRepository::class,
+                        SecureStorage::class,
+                        // BedtimeSleep's constructor takes the engine's flows, the clock and the zone lookup, all built inline.
+                        StateFlow::class,
+                        Clock::class,
+                        Function0::class,
                         LoadedBookStore::class,
                         BookRepository::class,
                         DownloadRepository::class,

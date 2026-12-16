@@ -23,6 +23,10 @@ import com.calypsan.listenup.client.domain.repository.PlaybackPreferences
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.domain.repository.UserPreferencesRepository
 import com.calypsan.listenup.client.domain.usecase.auth.LogoutUseCase
+import com.calypsan.listenup.client.playback.BedtimeSettings
+import com.calypsan.listenup.client.playback.BedtimeWindow
+import com.calypsan.listenup.client.playback.SleepTimerChoices
+import com.calypsan.listenup.client.playback.SleepTimerMode
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -66,6 +70,7 @@ data class SettingsUiState(
     val defaultSkipForwardSec: Int = 30,
     val defaultSkipBackwardSec: Int = 10,
     val defaultSleepTimerMin: Int? = null,
+    val bedtime: BedtimeSettings = BedtimeSettings.DEFAULT,
     // Local settings (device storage) - populated from StateFlows
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColorsEnabled: Boolean = true,
@@ -158,6 +163,7 @@ class SettingsViewModel(
                 defaultSkipForwardSec = synced.defaultSkipForwardSec,
                 defaultSkipBackwardSec = synced.defaultSkipBackwardSec,
                 defaultSleepTimerMin = synced.defaultSleepTimerMin,
+                bedtime = synced.bedtime,
                 themeMode = localDisplay.themeMode,
                 dynamicColorsEnabled = localDisplay.dynamicColorsEnabled,
                 autoRewindEnabled = localDisplay.autoRewindEnabled,
@@ -317,6 +323,49 @@ class SettingsViewModel(
             userPreferencesRepository
                 .setDefaultSleepTimerMin(minutes)
                 .onFailure { logger.warn { "Failed to sync default sleep-timer to server: ${it.message}" } }
+        }
+    }
+
+    /** Bedtime on or off. The first time it goes on, its length starts from the default sleep timer if one is set. */
+    fun setBedtimeEnabled(enabled: Boolean) {
+        val current = state.value
+        val untouched = current.bedtime.copy(enabled = false) == BedtimeSettings.DEFAULT
+        val length =
+            if (enabled && untouched) {
+                current.defaultSleepTimerMin?.let { SleepTimerMode.Duration(it) } ?: current.bedtime.length
+            } else {
+                current.bedtime.length
+            }
+        writeBedtime(current.bedtime.copy(enabled = enabled, length = length))
+    }
+
+    /** New bedtime hours; a window that starts and ends at the same minute is ignored (the UI prevents it). */
+    fun setBedtimeWindow(
+        startMinute: Int,
+        endMinute: Int,
+    ) {
+        val window = BedtimeWindow.orNull(startMinute, endMinute) ?: return
+        writeBedtime(state.value.bedtime.copy(window = window))
+    }
+
+    /** New bedtime length: a duration within the custom bounds, or end of chapter. */
+    fun setBedtimeLength(length: SleepTimerMode) {
+        val bounded =
+            (length as? SleepTimerMode.Duration)
+                ?.let { duration ->
+                    SleepTimerMode.Duration(
+                        duration.minutes
+                            .coerceIn(SleepTimerChoices.CUSTOM_MIN_MINUTES, SleepTimerChoices.CUSTOM_MAX_MINUTES),
+                    )
+                } ?: length
+        writeBedtime(state.value.bedtime.copy(length = bounded))
+    }
+
+    private fun writeBedtime(bedtime: BedtimeSettings) {
+        viewModelScope.launch {
+            userPreferencesRepository
+                .setBedtime(bedtime)
+                .onFailure { logger.warn { "Failed to sync bedtime to server: ${it.message}" } }
         }
     }
 

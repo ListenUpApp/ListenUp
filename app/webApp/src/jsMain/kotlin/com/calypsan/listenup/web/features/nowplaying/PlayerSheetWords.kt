@@ -27,6 +27,8 @@ internal object PlayerSheetWords {
     const val FADES_OUT = "Audio fades out over a few seconds before it pauses."
     const val ADD_TIME = "Add time"
     const val CANCEL_TIMER = "Cancel timer"
+    const val BEDTIME = "Bedtime"
+    const val NOT_TONIGHT = "Not tonight"
     const val VOLUME_BOOST = "Volume boost"
     const val BOOST_LEVEL = "Boost level"
     const val BOOST_NOTE = "Louder for quiet recordings. Applies to this book only."
@@ -35,6 +37,9 @@ internal object PlayerSheetWords {
 
     /** The Speed sheet's one wall-time figure (S10): "32h 24m left at this speed". */
     fun leftAtSpeed(wallMs: Long): String = "${shortDuration(wallMs)} left at this speed"
+
+    /** Under a bedtime timer's Not tonight: "Bedtime turns back on tomorrow at 10:00 PM.", in the browser's clock format. */
+    fun bedtimeReturns(startMinute: Int): String = "Bedtime turns back on tomorrow at ${timeOfDay(startMinute)}."
 
     /** "Reset to 1.0× (your default)": the speed reset names the listener's own default. */
     fun resetSpeed(speedText: String): String = "Reset to $speedText (your default)"
@@ -119,3 +124,11 @@ private fun clockTime(epochMs: Long): String {
     val text = kotlin.js.Date(epochMs.toDouble()).toLocaleTimeOfDay(timeOfDayFormat())
     return text.replace('\u202F', ' ').replace('\u00A0', ' ')
 }
+
+/** A minute of the day as [clockTime] writes it, read on an arbitrary day: only the hour and minute are shown. */
+private fun timeOfDay(minuteOfDay: Int): String {
+    val day = kotlin.js.Date(2000, 0, 1, minuteOfDay / MINUTES_PER_HOUR, minuteOfDay % MINUTES_PER_HOUR)
+    return clockTime(day.getTime().toLong())
+}
+
+private const val MINUTES_PER_HOUR = 60

@@ -2365,6 +2365,8 @@ One beautiful library.</string>
     <string name="player_scrubber_value_a11y">%1$s of %2$s</string>
     <string name="player_sheet_add_time">Add time</string>
     <string name="player_sheet_authors">Authors</string>
+    <string name="player_sheet_bedtime">Bedtime</string>
+    <string name="player_sheet_bedtime_returns">Bedtime turns back on tomorrow at %1$s.</string>
     <string name="player_sheet_books_one">1 book in your library</string>
     <string name="player_sheet_books_one_ios">1 book</string>
     <string name="player_sheet_books_other">%1$d books in your library</string>
@@ -2392,6 +2394,7 @@ One beautiful library.</string>
     <string name="player_sheet_left_at_speed">%1$s left at this speed</string>
     <string name="player_sheet_meter_a11y">%1$s of %2$s remaining</string>
     <string name="player_sheet_narrators">Narrators</string>
+    <string name="player_sheet_not_tonight">Not tonight</string>
     <string name="player_sheet_pauses_at">Pauses at %1$s</string>
     <string name="player_sheet_pauses_at_timer">Pauses at %1$s · %2$s timer</string>
     <string name="player_sheet_playing_left">Playing · %1$s left</string>
@@ -2623,6 +2626,18 @@ One beautiful library.</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_are_you_sure_you_want">Are you sure you want to sign out? You'll need to sign in again to access your library.</string>
     <string name="settings_autorewind_on_resume">Auto-rewind on resume</string>
+    <string name="settings_bedtime">Bedtime</string>
+    <string name="settings_bedtime_ends">Ends</string>
+    <string name="settings_bedtime_footer">During these hours, pressing play starts a sleep timer. Cancel it to stay up; it comes back tomorrow. Syncs to your other devices.</string>
+    <string name="settings_bedtime_next_day">%1$s · next day</string>
+    <string name="settings_bedtime_next_day_ios">Next day</string>
+    <string name="settings_bedtime_off_hint">Turn on to start a sleep timer automatically during the hours you choose.</string>
+    <string name="settings_bedtime_on_hint">Starts a sleep timer when you press play</string>
+    <string name="settings_bedtime_pick_end">Select end time</string>
+    <string name="settings_bedtime_pick_start">Select start time</string>
+    <string name="settings_bedtime_same_time">Can’t be the same as the start</string>
+    <string name="settings_bedtime_sleep_after">Sleep after</string>
+    <string name="settings_bedtime_starts">Starts</string>
     <string name="settings_book_downloaded_count">%1$d book downloaded</string>
     <string name="settings_books_downloaded_count">%1$d books downloaded</string>
     <string name="settings_boost_used_for_new_books">Volume boost used for new books</string>
