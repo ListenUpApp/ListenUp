@@ -82,6 +82,13 @@ class HardcoverApiTokenStore(
         }
     }
 
+    /**
+     * The stored token still sealed, for the key migration ([HardcoverKeyMigration]): null when none is
+     * stored, or it is already rejected or marked unreadable, so the migration leaves it alone.
+     */
+    suspend fun sealedForMigration(): String? =
+        storedRow()?.takeIf { it.rejected_at == null && it.unreadable_at == null }?.token_enc
+
     /** Re-encrypts the stored token with this store's cipher: the key migration's write. */
     suspend fun reseal(token: String) {
         val sealed = cipher.encrypt(token)

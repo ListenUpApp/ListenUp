@@ -11,6 +11,7 @@ import com.calypsan.listenup.server.hardcover.HardcoverExclusions
 import com.calypsan.listenup.server.hardcover.HardcoverHistoryProgress
 import com.calypsan.listenup.server.hardcover.HardcoverHistorySender
 import com.calypsan.listenup.server.hardcover.HardcoverKeepOff
+import com.calypsan.listenup.server.hardcover.HardcoverKeyMigration
 import com.calypsan.listenup.server.hardcover.HardcoverMetadataSource
 import com.calypsan.listenup.server.hardcover.HardcoverPreferences
 import com.calypsan.listenup.server.hardcover.HardcoverPullRequests
@@ -78,6 +79,8 @@ class HardcoverModuleBootTest :
                     koinGet<HardcoverPushHook>().shouldBeInstanceOf<HardcoverPushRecorder>()
                     koinGet<HardcoverBookLinking>().shouldNotBeNull()
                     koinGet<HardcoverPullWorker>().shouldNotBeNull()
+                    // Start-up runs the key migration never-fatally, so a broken binding would only be logged.
+                    koinGet<HardcoverKeyMigration>().shouldNotBeNull()
                     koinGet<HardcoverPullRequests>().shouldBeInstanceOf<HardcoverPullWorker>()
                     koinGet<HardcoverPreferences>().shouldNotBeNull()
                     koinGet<HardcoverWantToRead>().shouldNotBeNull()

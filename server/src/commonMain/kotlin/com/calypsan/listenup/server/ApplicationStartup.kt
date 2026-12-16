@@ -10,6 +10,7 @@ import com.calypsan.listenup.api.result.onFailure
 import com.calypsan.listenup.server.api.LibraryAdminServiceImpl
 import com.calypsan.listenup.server.auth.PrincipalProvider
 import com.calypsan.listenup.server.auth.UserPrincipal
+import com.calypsan.listenup.server.hardcover.HardcoverKeyMigration
 import com.calypsan.listenup.server.hardcover.HardcoverLinker
 import com.calypsan.listenup.server.hardcover.HardcoverMatchBackfill
 import com.calypsan.listenup.server.hardcover.HardcoverPullWorker
@@ -98,28 +99,37 @@ internal fun Application.startBackgroundTasks(
     val metadataCacheCleanupTask by inject<MetadataCacheCleanupTask>()
     metadataCacheCleanupTask.start(scope)
     val externalRatingsSweepTask by inject<ExternalRatingsSweepTask>()
-    externalRatingsSweepTask.start(scope)
-    // Catches a book up on its outside rating the moment a scan (full or incremental) commits it,
-    // rather than waiting for its turn in the sweep above — BookPersister emits ScanEvent.Completed
-    // for both, so this one subscription covers a freshly-scanned book even when nobody ever
-    // matches it.
-    scope.triggerExternalRatingsBackfillOnScanCompletion(
-        events = koinGet<SharedFlow<ScanEvent>>(),
-        backfill = koinGet<ExternalRatingsBackfill>(),
-    )
-    // A source that just became runnable — switched back on (which also lifts a pause), or Hardcover
-    // gaining a connected account — reaches every book it has never tried now, not at the next sweep.
-    scope.triggerExternalRatingsBackfillOn(
-        signals = merge(koinGet<RatingSourceSettings>().reenabled, koinGet<HardcoverLinker>().connections),
-        backfill = koinGet<ExternalRatingsBackfill>(),
-    )
-    // Hardcover push: one lane per user drains the outbox — started now for anyone with rows left from
-    // before a restart, and on every reconnect. Hardcover pull: every connected user's shelf is pulled
-    // now, then every 15 minutes, on a client's foreground and on "Sync now". The two take turns per
-    // user (HardcoverUserGate). A fresh connection also starts the slow background match pass over the
-    // books that user has started.
-    koinGet<HardcoverPushWorker>().start(scope)
-    koinGet<HardcoverPullWorker>().start(scope)
+    // Saved Hardcover tokens move onto the dedicated key (HardcoverKeyMigration) before anything that reads
+    // one starts: until then a token still on the old key reads as unopenable, so a ratings fetch would be
+    // recorded as attempted and failed, and a lane would stop. A token neither key opens is recorded as broken
+    // here, which tells its owner. One coroutine, so the order is structural; a failed migration is logged
+    // and everything after it still starts.
+    scope.launch {
+        runNeverFatal("hardcover key migration failed") { val _ = koinGet<HardcoverKeyMigration>().run() }
+        externalRatingsSweepTask.start(scope)
+        // Catches a book up on its outside rating the moment a scan (full or incremental) commits it,
+        // rather than waiting for its turn in the sweep above — BookPersister emits ScanEvent.Completed
+        // for both, so this one subscription covers a freshly-scanned book even when nobody ever
+        // matches it.
+        scope.triggerExternalRatingsBackfillOnScanCompletion(
+            events = koinGet<SharedFlow<ScanEvent>>(),
+            backfill = koinGet<ExternalRatingsBackfill>(),
+        )
+        // A source that just became runnable — switched back on (which also lifts a pause), or Hardcover
+        // gaining a connected account — reaches every book it has never tried now, not at the next sweep.
+        scope.triggerExternalRatingsBackfillOn(
+            signals = merge(koinGet<RatingSourceSettings>().reenabled, koinGet<HardcoverLinker>().connections),
+            backfill = koinGet<ExternalRatingsBackfill>(),
+        )
+        // Hardcover push: one lane per user drains the outbox — started now for anyone with rows left from
+        // before a restart, and on every reconnect. Hardcover pull: every connected user's shelf is pulled
+        // now, then every 15 minutes, on a client's foreground and on "Sync now". The two take turns per
+        // user (HardcoverUserGate).
+        koinGet<HardcoverPushWorker>().start(scope)
+        koinGet<HardcoverPullWorker>().start(scope)
+    }
+    // A fresh connection starts the slow background match pass over the books that user has started. Its
+    // token was sealed under the dedicated key just now, so this needs no wait for the migration.
     val hardcoverMatchBackfill = koinGet<HardcoverMatchBackfill>()
     scope.launch { koinGet<HardcoverLinker>().connections.collect { val _ = hardcoverMatchBackfill.trigger(it) } }
     val orphanImageCleanupTask by inject<OrphanImageCleanupTask>()

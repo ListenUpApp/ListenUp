@@ -18,6 +18,7 @@ import com.calypsan.listenup.server.hardcover.HardcoverGraphQlClient
 import com.calypsan.listenup.server.hardcover.HardcoverHistoryProgress
 import com.calypsan.listenup.server.hardcover.HardcoverHistorySender
 import com.calypsan.listenup.server.hardcover.HardcoverKeepOff
+import com.calypsan.listenup.server.hardcover.HardcoverKeyMigration
 import com.calypsan.listenup.server.hardcover.HardcoverLinker
 import com.calypsan.listenup.server.hardcover.HardcoverMatchBackfill
 import com.calypsan.listenup.server.hardcover.HardcoverMetadataSource
@@ -85,7 +86,7 @@ internal val HARDCOVER_LEGACY_CIPHER = named("hardcoverLegacyCipher")
  * the cipher's key derives from, independent of the JWT secret. A backup restored onto a server with a
  * different key reads its connections as broken instead of handing out someone else's tokens. The
  * JWT-derived cipher stays available as [HARDCOVER_LEGACY_CIPHER], only for reading tokens saved before
- * the dedicated key existed.
+ * the dedicated key existed, which [HardcoverKeyMigration] uses at start-up to move them onto the new key.
  */
 fun hardcoverModule(
     clientId: String?,
@@ -131,6 +132,16 @@ fun hardcoverModule(
             )
         }
         single { HardcoverTokenProvider(oauth = get(), store = get(), linker = get(), clock = get()) }
+        single {
+            HardcoverKeyMigration(
+                connections = get(),
+                apiTokens = get(),
+                legacy = get(HARDCOVER_LEGACY_CIPHER),
+                current = get(),
+                linker = get(),
+                notifications = getOrNull(),
+            )
+        }
         single { HardcoverRateLimiter() }
         single { HardcoverUserGate() }
         single { HardcoverRatingConnection(store = get(), tokens = get()) }
