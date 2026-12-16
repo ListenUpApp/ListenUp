@@ -5,6 +5,7 @@ import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.server.api.HardcoverServiceImpl
 import com.calypsan.listenup.server.auth.JwtConfiguration
 import com.calypsan.listenup.server.auth.PrincipalProvider
+import com.calypsan.listenup.server.backup.AfterRestore
 import com.calypsan.listenup.server.hardcover.HardcoverApiTokenStore
 import com.calypsan.listenup.server.hardcover.HardcoverBookIdentities
 import com.calypsan.listenup.server.hardcover.HardcoverBookLinkStore
@@ -54,6 +55,7 @@ import io.ktor.client.plugins.HttpTimeout
 import kotlinx.coroutines.CoroutineScope
 import org.koin.core.module.Module
 import org.koin.core.qualifier.named
+import org.koin.dsl.bind
 import org.koin.dsl.module
 
 private const val HARDCOVER_REQUEST_TIMEOUT_MS = 15_000L
@@ -86,7 +88,8 @@ internal val HARDCOVER_LEGACY_CIPHER = named("hardcoverLegacyCipher")
  * the cipher's key derives from, independent of the JWT secret. A backup restored onto a server with a
  * different key reads its connections as broken instead of handing out someone else's tokens. The
  * JWT-derived cipher stays available as [HARDCOVER_LEGACY_CIPHER], only for reading tokens saved before
- * the dedicated key existed, which [HardcoverKeyMigration] uses at start-up to move them onto the new key.
+ * the dedicated key existed, which [HardcoverKeyMigration] uses at start-up, and after every live restore (it
+ * is bound as an [AfterRestore]), to move them onto the new key.
  */
 fun hardcoverModule(
     clientId: String?,
@@ -141,7 +144,7 @@ fun hardcoverModule(
                 linker = get(),
                 notifications = getOrNull(),
             )
-        }
+        } bind AfterRestore::class
         single { HardcoverRateLimiter() }
         single { HardcoverUserGate() }
         single { HardcoverRatingConnection(store = get(), tokens = get()) }

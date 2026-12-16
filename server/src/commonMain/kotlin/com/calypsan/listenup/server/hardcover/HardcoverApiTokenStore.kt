@@ -73,11 +73,14 @@ class HardcoverApiTokenStore(
         }
     }
 
-    /** Marks the stored token unreadable by this server. True only for the call that marked it. */
-    suspend fun markUnreadable(): Boolean {
+    /**
+     * Marks the stored token unreadable by this server, only while it is still [sealed], the copy the
+     * caller found unreadable: a token saved since is left alone. True only for the call that marked it.
+     */
+    suspend fun markUnreadable(sealed: String): Boolean {
         val at = clock.now().toEpochMilliseconds()
         return suspendTransaction<Boolean>(sql) {
-            val _ = queries.markUnreadable(unreadable_at = at)
+            val _ = queries.markUnreadable(unreadable_at = at, expected_token_enc = sealed)
             queries.changes().executeAsOne() > 0L
         }
     }
@@ -89,10 +92,20 @@ class HardcoverApiTokenStore(
     suspend fun sealedForMigration(): String? =
         storedRow()?.takeIf { it.rejected_at == null && it.unreadable_at == null }?.token_enc
 
-    /** Re-encrypts the stored token with this store's cipher: the key migration's write. */
-    suspend fun reseal(token: String) {
+    /**
+     * Re-encrypts the stored token with this store's cipher, the key migration's write, only while the row
+     * still holds [replacing], the sealed copy [token] was opened from. False when a token saved since is
+     * there instead, which is left as it is.
+     */
+    suspend fun reseal(
+        token: String,
+        replacing: String,
+    ): Boolean {
         val sealed = cipher.encrypt(token)
-        suspendTransaction(sql) { val _ = queries.resealToken(token_enc = sealed) }
+        return suspendTransaction<Boolean>(sql) {
+            val _ = queries.resealToken(token_enc = sealed, expected_token_enc = replacing)
+            queries.changes().executeAsOne() > 0L
+        }
     }
 
     private suspend fun storedRow(): Hardcover_api_token? =

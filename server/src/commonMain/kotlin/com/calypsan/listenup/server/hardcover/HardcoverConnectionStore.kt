@@ -226,27 +226,38 @@ class HardcoverConnectionStore(
     /** Every connection's sealed tokens, for the key migration. */
     suspend fun sealedConnections(): List<SealedConnection> =
         suspendTransaction(sql) {
-            queries.selectSealed().executeAsList().map { row ->
-                SealedConnection(
-                    userId = row.user_id,
-                    hardcoverUsername = row.hc_username,
-                    accessTokenEnc = row.access_token_enc,
-                    refreshTokenEnc = row.refresh_token_enc,
-                    isBroken = row.broken_reason != null,
-                )
-            }
+            queries.selectSealed(::sealedConnectionOf).executeAsList()
         }
 
-    /** Re-encrypts [userId]'s token pair with this store's cipher: the key migration's write. */
+    /** [userId]'s sealed tokens as they stand now, or null without a connection: the key migration's re-read. */
+    suspend fun sealedConnection(userId: String): SealedConnection? =
+        suspendTransaction(sql) {
+            queries.selectSealedByUser(userId, ::sealedConnectionOf).executeAsOneOrNull()
+        }
+
+    /**
+     * Re-encrypts [userId]'s token pair with this store's cipher, the key migration's write, only while the
+     * row still holds [replacing]'s sealed pair, the one the tokens were opened from. False when a reconnect
+     * or a refresh saved a new pair since, which is left as it is.
+     */
     suspend fun reseal(
         userId: String,
         accessToken: String,
         refreshToken: String,
-    ) {
+        replacing: SealedConnection,
+    ): Boolean {
         val access = cipher.encrypt(accessToken)
         val refresh = cipher.encrypt(refreshToken)
-        suspendTransaction(sql) {
-            val _ = queries.resealTokens(access_token_enc = access, refresh_token_enc = refresh, user_id = userId)
+        return suspendTransaction<Boolean>(sql) {
+            val _ =
+                queries.resealTokens(
+                    access_token_enc = access,
+                    refresh_token_enc = refresh,
+                    user_id = userId,
+                    expected_access_token_enc = replacing.accessTokenEnc,
+                    expected_refresh_token_enc = replacing.refreshTokenEnc,
+                )
+            queries.changes().executeAsOne() > 0L
         }
     }
 
@@ -350,6 +361,20 @@ class HardcoverConnectionStore(
             }
         }
     }
+
+    private fun sealedConnectionOf(
+        userId: String,
+        hardcoverUsername: String,
+        accessTokenEnc: String,
+        refreshTokenEnc: String,
+        brokenReason: String?,
+    ) = SealedConnection(
+        userId = userId,
+        hardcoverUsername = hardcoverUsername,
+        accessTokenEnc = accessTokenEnc,
+        refreshTokenEnc = refreshTokenEnc,
+        isBroken = brokenReason != null,
+    )
 
     /** A stored reason this build doesn't know still means "reconnect" — never "healthy". */
     private fun brokenReasonNamed(name: String): HardcoverBrokenReason =

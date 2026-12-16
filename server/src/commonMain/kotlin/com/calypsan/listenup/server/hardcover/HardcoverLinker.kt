@@ -167,19 +167,33 @@ class HardcoverLinker(
 
     /**
      * Records that [userId]'s connection, as [hardcoverUsername], broke for [reason]: saves it, and, only
-     * when it was healthy until now, logs it and tells the listener to reconnect. Then publishes it to
-     * every open client. The caller holds [withUserLock]. The single place a break is written.
+     * when it was healthy until now, logs it and tells the listener to reconnect. Then publishes the
+     * break to every open client: [reason] when this call saved it, else the reason already saved, since
+     * the first one sticks. The caller holds [withUserLock]. The single place a break is written.
      */
     internal suspend fun recordBreak(
         userId: String,
         reason: HardcoverBrokenReason,
         hardcoverUsername: String,
     ) {
+        val state = stateFor(userId)
         if (store.markBroken(userId, reason)) {
             logger.warn { "hardcover connection broken: user=$userId reason=$reason" }
             notifications?.emit(NotificationEvent.HardcoverReconnect(reason), NotificationAudience.User(userId))
+            state.value = HardcoverConnection.Broken(reason, hardcoverUsername)
+        } else {
+            state.value = decorate(userId, store.connectionState(userId))
         }
-        stateFor(userId).value = HardcoverConnection.Broken(reason, hardcoverUsername)
+    }
+
+    /**
+     * Re-reads every held state from the database and publishes it, whatever it was: the database under
+     * them was replaced (a live restore), so none of them can be trusted. A sign-in still being polled
+     * keeps showing Linking; its own outcome replaces it when it settles.
+     */
+    suspend fun reloadStates() {
+        val held = synchronized(lock) { states.filterKeys { it !in pollJobs } }
+        held.forEach { [userId, state] -> state.value = decorate(userId, store.connectionState(userId)) }
     }
 
     /**

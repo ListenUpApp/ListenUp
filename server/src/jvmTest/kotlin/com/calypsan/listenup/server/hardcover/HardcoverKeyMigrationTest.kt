@@ -157,11 +157,34 @@ class HardcoverKeyMigrationTest :
             }
         }
 
-        test("a connection already broken keeps its reason and is neither re-sealed nor announced again") {
+        test("a broken connection on the JWT key is re-sealed, so a disconnect can still revoke it, and keeps its reason unannounced") {
             migrationTest {
                 seedConnection(
                     access = legacy.encrypt("a"),
                     refresh = legacy.encrypt("r"),
+                    brokenReason = HardcoverBrokenReason.REVOKED,
+                )
+
+                migration.run() shouldBe HardcoverKeyMigration.Report(migrated = 1, unreadable = 0)
+                migration.run() shouldBe HardcoverKeyMigration.Report(migrated = 0, unreadable = 0)
+
+                sealedRow().broken_reason shouldBe HardcoverBrokenReason.REVOKED.name
+                current.decrypt(sealedRow().access_token_enc) shouldBe "a"
+                current.decrypt(sealedRow().refresh_token_enc) shouldBe "r"
+                connections
+                    .connectionFor(USER)
+                    .shouldBeInstanceOf<StoredConnection.Broken>()
+                    .credentials
+                    ?.refreshToken shouldBe "r"
+                minted.forUser(USER).shouldBeEmpty()
+            }
+        }
+
+        test("a broken connection no key opens is left alone, and not announced again") {
+            migrationTest {
+                seedConnection(
+                    access = stranger.encrypt("a"),
+                    refresh = stranger.encrypt("r"),
                     brokenReason = HardcoverBrokenReason.REVOKED,
                 )
                 val before = sealedRow()

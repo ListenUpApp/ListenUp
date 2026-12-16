@@ -20,11 +20,13 @@ VALUES (1, :token_enc, :hc_username, :set_at, NULL, NULL);
 markRejected:
 UPDATE hardcover_api_token SET rejected_at = :rejected_at WHERE id = 1 AND rejected_at IS NULL;
 
+-- Both match the sealed token the key migration read, so a token the admin saved since is never touched.
 markUnreadable:
-UPDATE hardcover_api_token SET unreadable_at = :unreadable_at WHERE id = 1 AND unreadable_at IS NULL;
+UPDATE hardcover_api_token SET unreadable_at = :unreadable_at
+WHERE id = 1 AND unreadable_at IS NULL AND token_enc = :expected_token_enc;
 
 resealToken:
-UPDATE hardcover_api_token SET token_enc = :token_enc WHERE id = 1;
+UPDATE hardcover_api_token SET token_enc = :token_enc WHERE id = 1 AND token_enc = :expected_token_enc;
 
 -- Rows affected by the most recent statement, so markUnreadable can say whether it was the call that marked it.
 changes:

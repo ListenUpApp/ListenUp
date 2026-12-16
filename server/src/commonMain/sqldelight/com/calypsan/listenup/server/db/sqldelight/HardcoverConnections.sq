@@ -53,9 +53,15 @@ SELECT changes();
 selectSealed:
 SELECT user_id, hc_username, access_token_enc, refresh_token_enc, broken_reason FROM hardcover_connections;
 
+selectSealedByUser:
+SELECT user_id, hc_username, access_token_enc, refresh_token_enc, broken_reason FROM hardcover_connections
+WHERE user_id = :user_id;
+
+-- Matches the pair the key migration read, so a reconnect or a refresh that saved a new pair since is never undone.
 resealTokens:
 UPDATE hardcover_connections SET access_token_enc = :access_token_enc, refresh_token_enc = :refresh_token_enc
-WHERE user_id = :user_id;
+WHERE user_id = :user_id AND access_token_enc = :expected_access_token_enc
+    AND refresh_token_enc = :expected_refresh_token_enc;
 
 deleteByUser:
 DELETE FROM hardcover_connections WHERE user_id = :user_id;

@@ -27,8 +27,9 @@ private const val ROLLBACK_DB_NAME = "listenup.db"
 /**
  * Orchestrates a live in-process restore: validate → drain → extract → copy image dirs aside → close
  * pool → safety-copy the db (nothing can write now) → swap db file in place → migrate → reopen pool →
- * done. On any failure in the swap/migrate window, rolls back to the safety copy and reopens the pool
- * on the original db. A failure before the pool closes (e.g. extraction) touches nothing.
+ * [afterRestore] steps → done. On any failure in the swap/migrate window, rolls back to the safety copy
+ * and reopens the pool on the original db. A failure before the pool closes (e.g. extraction) touches
+ * nothing.
  *
  * The [maintenance] gate is single-flight: only one restore can run at a time.
  * The [DatabaseHandle.sqlDriver] object identity is preserved across the swap so repositories
@@ -41,6 +42,7 @@ class RestoreOrchestrator(
     private val maintenance: MaintenanceState,
     private val eventBus: MutableSharedFlow<BackupEvent>,
     private val changeBus: ChangeBus,
+    private val afterRestore: List<AfterRestore> = [],
 ) {
     suspend fun restore(id: BackupId): AppResult<RestoreResult> =
         withContext(fileIoDispatcher) {
@@ -129,6 +131,7 @@ class RestoreOrchestrator(
                         val migratedTo = dbHandle.migrate() ?: manifest.schemaVersion
                         dbHandle.restampRevisionsAbove(revisionBeforeRestore ?: 0L)
                         dbHandle.reopenPool()
+                        runAfterRestore()
 
                         eventBus.tryEmit(BackupEvent.RestoreComplete(manifest.includesImages))
 
@@ -167,6 +170,22 @@ class RestoreOrchestrator(
                 maintenance.exit()
             }
         }
+
+    /**
+     * Runs each [AfterRestore] in turn over the restored database. One that fails is logged and skipped: the
+     * restore itself succeeded, and rolling it back would not repair the follow-up.
+     */
+    private suspend fun runAfterRestore() {
+        for (step in afterRestore) {
+            try {
+                step.afterRestore()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.error(e) { "restore follow-up ${step::class.simpleName.orEmpty()} failed — the restore stands" }
+            }
+        }
+    }
 
     /**
      * Extracts [archivePath] into a fresh staging directory. A corrupt archive returns

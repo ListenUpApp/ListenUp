@@ -151,6 +151,31 @@ class HardcoverConnectionLivenessTest :
             }
         }
 
+        test("a second break publishes the reason the row kept, not the one it was asked to record") {
+            livenessTest {
+                connect()
+                linker.breakIfConnected(USER, HardcoverBrokenReason.REVOKED) shouldBe true
+                linker.breakIfConnected(USER, HardcoverBrokenReason.MISSING_SCOPE)
+                linker.observe(USER).value shouldBe HardcoverConnection.Broken(HardcoverBrokenReason.REVOKED, "reader")
+            }
+        }
+
+        test("reloading puts every held state back in step with the database, a broken connection included") {
+            livenessTest {
+                connect()
+                // Seeds the live state; the row then changes underneath it, as a restored database does.
+                linker.observe(USER).value.shouldBeInstanceOf<HardcoverConnection.Connected>()
+                store.markBroken(USER, HardcoverBrokenReason.CANNOT_DECRYPT) shouldBe true
+
+                linker.reloadStates()
+
+                linker.observe(USER).value shouldBe HardcoverConnection.Broken(HardcoverBrokenReason.CANNOT_DECRYPT, "reader")
+                store.delete(USER)
+                linker.reloadStates()
+                linker.observe(USER).value shouldBe HardcoverConnection.NotConnected()
+            }
+        }
+
         test("a reconnect re-arms the notice, so a later break announces again") {
             livenessTest {
                 connect()

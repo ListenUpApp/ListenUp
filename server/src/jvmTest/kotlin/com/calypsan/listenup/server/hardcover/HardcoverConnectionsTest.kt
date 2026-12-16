@@ -12,6 +12,7 @@ import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.ktor.client.HttpClient
@@ -311,7 +312,7 @@ class HardcoverConnectionsTest :
                 seedConnection()
                 store.markBroken(USER, HardcoverBrokenReason.REVOKED)
 
-                store.reseal(USER, "hc_at_2", "hc_rt_2")
+                store.reseal(USER, "hc_at_2", "hc_rt_2", replacing = store.sealedConnections().single()) shouldBe true
 
                 val sealed = store.sealedConnections().single()
                 sealed.userId shouldBe USER
@@ -321,6 +322,23 @@ class HardcoverConnectionsTest :
                     .shouldBeInstanceOf<StoredConnection.Broken>()
                     .credentials
                     ?.accessToken shouldBe "hc_at_2"
+            }
+        }
+
+        test("resealing writes nothing over a pair saved since it was read") {
+            hardcoverTest {
+                seedConnection()
+                val read = store.sealedConnection(USER).shouldNotBeNull()
+                // A reconnect lands between the read and the reseal.
+                seedConnection()
+
+                store.reseal(USER, "hc_at_2", "hc_rt_2", replacing = read) shouldBe false
+
+                store
+                    .connectionFor(USER)
+                    .shouldBeInstanceOf<StoredConnection.Healthy>()
+                    .credentials
+                    .accessToken shouldBe "hc_at_1"
             }
         }
 

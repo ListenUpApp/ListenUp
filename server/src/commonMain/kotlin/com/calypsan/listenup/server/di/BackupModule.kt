@@ -5,6 +5,7 @@ import com.calypsan.listenup.api.dto.backup.BackupEvent
 import com.calypsan.listenup.server.api.BackupServiceImpl
 import com.calypsan.listenup.server.api.ServerIdentity
 import com.calypsan.listenup.server.auth.PrincipalProvider
+import com.calypsan.listenup.server.backup.AfterRestore
 import com.calypsan.listenup.server.backup.BackupArchive
 import com.calypsan.listenup.server.backup.BackupPaths
 import com.calypsan.listenup.server.backup.MaintenanceState
@@ -33,7 +34,8 @@ import org.koin.dsl.module
  * installed in the same Koin container). [DatabaseHandle] is resolved from [authModule].
  * The [com.calypsan.listenup.server.sync.ChangeBus] singleton — resolved from `syncModule`
  * — is threaded into [RestoreOrchestrator] so a completed restore broadcasts a
- * re-baseline nudge to every connected device.
+ * re-baseline nudge to every connected device. Every [AfterRestore] bound in the container (the
+ * Hardcover key migration, from `hardcoverModule`) runs after each successful restore.
  */
 fun backupModule(
     homeDir: Path,
@@ -89,6 +91,7 @@ fun backupModule(
                 maintenance = get(),
                 eventBus = get(EventBusQualifiers.BackupEvents),
                 changeBus = get(),
+                afterRestore = getAll(),
             )
         }
 
