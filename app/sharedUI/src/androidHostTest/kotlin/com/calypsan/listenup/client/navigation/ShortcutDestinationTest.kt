@@ -29,6 +29,15 @@ class ShortcutDestinationTest :
                 [Admin(focus = AdminFocus.PENDING_REGISTRATIONS)]
         }
 
+        test("a Hardcover reconnect shortcut opens Settings, then Hardcover") {
+            ShortcutAction.NavigateToHardcoverSettings.screensAboveShell() shouldBe [HardcoverSettings]
+        }
+
+        test("an unusable API token shortcut opens Admin on the Hardcover token") {
+            ShortcutAction.NavigateToAdminHardcoverToken.screensAboveShell() shouldBe
+                [Admin(focus = AdminFocus.HARDCOVER_TOKEN)]
+        }
+
         test("a profile shortcut opens that listener's profile") {
             ShortcutAction.NavigateToUserProfile(userId = "u-ada").screensAboveShell() shouldBe
                 [UserProfile(userId = "u-ada")]

@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client
 
 import com.calypsan.listenup.api.contractJson
+import com.calypsan.listenup.api.dto.hardcover.HardcoverBrokenReason
 import com.calypsan.listenup.api.notifications.toNotificationEvent
 import com.calypsan.listenup.api.push.PushPayload
 import com.calypsan.listenup.client.data.repository.ShortcutAction
@@ -45,6 +46,16 @@ class PushRoutingContractTest :
         test("a tapped registration approval lands the admin on the pending-approvals list") {
             route(encode(PushPayload.RegistrationApproval(userId = "u1"))) shouldBe
                 ShortcutAction.NavigateToPendingApprovals(userId = "u1")
+        }
+
+        test("a tapped Hardcover reconnect opens the Hardcover settings") {
+            route(encode(PushPayload.HardcoverReconnect(HardcoverBrokenReason.REVOKED))) shouldBe
+                ShortcutAction.NavigateToHardcoverSettings
+        }
+
+        test("a tapped API token problem opens the admin Hardcover token") {
+            route(encode(PushPayload.HardcoverApiTokenUnusable(unreadable = true))) shouldBe
+                ShortcutAction.NavigateToAdminHardcoverToken
         }
 
         test("a test notification routes to no action - the tap just opens the app") {

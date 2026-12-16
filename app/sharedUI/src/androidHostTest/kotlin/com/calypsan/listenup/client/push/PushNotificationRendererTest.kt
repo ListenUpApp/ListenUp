@@ -4,6 +4,7 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.calypsan.listenup.api.dto.hardcover.HardcoverBrokenReason
 import com.calypsan.listenup.api.push.PushPayload
 import com.calypsan.listenup.client.notifications.NotificationChannels
 import io.kotest.assertions.throwables.shouldThrow
@@ -80,6 +81,57 @@ class PushNotificationRendererTest {
             posted.extras.getString(Notification.EXTRA_TITLE) shouldBe "Registration update"
             posted.extras.getString(Notification.EXTRA_TEXT) shouldBe "Your registration was declined."
             posted.channelId shouldBe NotificationChannels.SOCIAL
+        }
+
+    @Test
+    fun `hardcover reconnect renders the reason's copy on the social channel`() =
+        runTest {
+            NotificationChannels.registerAll(context)
+
+            renderer().render(PushPayload.HardcoverReconnect(HardcoverBrokenReason.MISSING_SCOPE))
+
+            val posted = onlyPosted()
+            posted.extras.getString(Notification.EXTRA_TITLE) shouldBe "Hardcover stopped syncing"
+            posted.extras.getString(Notification.EXTRA_TEXT) shouldBe
+                "ListenUp needs another permission on Hardcover. Reconnect to grant it."
+            posted.channelId shouldBe NotificationChannels.SOCIAL
+        }
+
+    @Test
+    fun `an unreadable api token renders the enter-it-again copy`() =
+        runTest {
+            NotificationChannels.registerAll(context)
+
+            renderer().render(PushPayload.HardcoverApiTokenUnusable(unreadable = true))
+
+            val posted = onlyPosted()
+            posted.extras.getString(Notification.EXTRA_TITLE) shouldBe "Hardcover metadata lookups stopped"
+            posted.extras.getString(Notification.EXTRA_TEXT) shouldBe
+                "This server can't read its saved Hardcover API token any more. " +
+                "Enter it again to keep metadata lookups working."
+            posted.channelId shouldBe NotificationChannels.SOCIAL
+        }
+
+    @Test
+    fun `a rejected api token renders the replace-it copy`() =
+        runTest {
+            NotificationChannels.registerAll(context)
+
+            renderer().render(PushPayload.HardcoverApiTokenUnusable(unreadable = false))
+
+            onlyPosted().extras.getString(Notification.EXTRA_TEXT) shouldBe
+                "Hardcover rejected the API token. Replace it to keep metadata lookups working."
+        }
+
+    @Test
+    fun `a repeated hardcover reconnect replaces the earlier notification`() =
+        runTest {
+            NotificationChannels.registerAll(context)
+
+            renderer().render(PushPayload.HardcoverReconnect(HardcoverBrokenReason.REVOKED))
+            renderer().render(PushPayload.HardcoverReconnect(HardcoverBrokenReason.CANNOT_DECRYPT))
+
+            Shadows.shadowOf(notificationManager).allNotifications.size shouldBe 1
         }
 
     @Test

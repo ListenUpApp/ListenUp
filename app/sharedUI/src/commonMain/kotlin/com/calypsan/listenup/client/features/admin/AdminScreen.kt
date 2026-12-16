@@ -238,6 +238,9 @@ enum class AdminFocus {
 
     /** The pending registrations, where a "Someone wants to join" request is decided. */
     PENDING_REGISTRATIONS,
+
+    /** The Hardcover source group, where an unusable API token is replaced. */
+    HARDCOVER_TOKEN,
 }
 
 // AdminContent fans hoisted state + per-row callbacks straight into its layout sections;
@@ -547,7 +550,7 @@ private object AdminItem {
 private const val SETTINGS_GROUPS = 3
 
 /**
- * Scrolls [listState] once to the section [focus] names. The pending registrations sit after the
+ * Scrolls [listState] once to the section [focus] names. The Hardcover group follows the settings groups; the pending registrations sit after the
  * settings groups, Hardcover's when it is shown, and Users; a group that arrives after the landing
  * keeps its place by key. Stays at the top when the registration policy hides the section.
  */
@@ -560,11 +563,26 @@ private fun LandOnFocus(
 ) {
     var landed by rememberSaveable { mutableStateOf(false) }
     val showsPending = state.registrationPolicy == RegistrationPolicy.APPROVAL_QUEUE
-    LaunchedEffect(focus, showsPending) {
-        if (landed || focus != AdminFocus.PENDING_REGISTRATIONS || !showsPending) return@LaunchedEffect
-        val hardcover = if (hasHardcoverSource) 1 else 0
-        listState.scrollToItem(SETTINGS_GROUPS + hardcover + 1)
-        landed = true
+    LaunchedEffect(focus, showsPending, hasHardcoverSource) {
+        if (landed) return@LaunchedEffect
+        when (focus) {
+            AdminFocus.TOP -> {
+                return@LaunchedEffect
+            }
+
+            AdminFocus.PENDING_REGISTRATIONS -> {
+                if (!showsPending) return@LaunchedEffect
+                val hardcover = if (hasHardcoverSource) 1 else 0
+                listState.scrollToItem(SETTINGS_GROUPS + hardcover + 1)
+                landed = true
+            }
+
+            AdminFocus.HARDCOVER_TOKEN -> {
+                if (!hasHardcoverSource) return@LaunchedEffect
+                listState.scrollToItem(SETTINGS_GROUPS)
+                landed = true
+            }
+        }
     }
 }
 

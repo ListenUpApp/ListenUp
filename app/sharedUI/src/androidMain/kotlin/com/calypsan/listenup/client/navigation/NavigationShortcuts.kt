@@ -128,6 +128,8 @@ internal suspend fun handleShortcutAction(
         is ShortcutAction.NavigateToAbsImport,
         is ShortcutAction.NavigateToPendingApprovals,
         is ShortcutAction.NavigateToUserProfile,
+        is ShortcutAction.NavigateToHardcoverSettings,
+        is ShortcutAction.NavigateToAdminHardcoverToken,
         -> {
             logger.info { "Navigating for shortcut: $action" }
             playback.collapse()
@@ -211,6 +213,11 @@ internal fun ShortcutAction.screensAboveShell(): List<Route> =
         is ShortcutAction.NavigateToPendingApprovals -> [Admin(focus = AdminFocus.PENDING_REGISTRATIONS)]
 
         is ShortcutAction.NavigateToUserProfile -> [UserProfile(userId)]
+
+        is ShortcutAction.NavigateToHardcoverSettings -> [HardcoverSettings]
+
+        // An unusable API token is replaced in the Hardcover group of Admin, so Admin opens there.
+        is ShortcutAction.NavigateToAdminHardcoverToken -> [Admin(focus = AdminFocus.HARDCOVER_TOKEN)]
 
         ShortcutAction.Resume,
         is ShortcutAction.PlayBook,

@@ -297,5 +297,6 @@ private fun notificationTypeIcon(type: String): ImageVector =
         "campfire_invite" -> ListenUpIcons.LocalFireDepartment
         "registration_decision" -> ListenUpIcons.HowToReg
         "registration_approval" -> ListenUpIcons.PersonAdd
+        "hardcover_reconnect", "hardcover_api_token_unusable" -> ListenUpIcons.MenuBook
         else -> ListenUpIcons.Notifications
     }

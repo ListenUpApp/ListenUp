@@ -121,6 +121,17 @@ class HardcoverSourceGroupTest {
     }
 
     @Test
+    fun `a token this server can no longer read asks to be entered again`() {
+        show(HardcoverSourceStatus(apiToken = HardcoverApiTokenStatus.Rejected("simon", unreadable = true)))
+
+        composeRule
+            .onNodeWithText("This server can't read its saved token any more — enter it again")
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("Hardcover rejected this token — replace it").assertDoesNotExist()
+        composeRule.onNodeWithTag("hardcoverTokenField").assertIsDisplayed()
+    }
+
+    @Test
     fun `the metadata switch reflects the setting and flips it`() {
         show()
 

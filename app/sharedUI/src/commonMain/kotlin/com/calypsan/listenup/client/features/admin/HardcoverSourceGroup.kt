@@ -49,6 +49,7 @@ import listenup.composeapp.generated.resources.admin_hardcover_token_get
 import listenup.composeapp.generated.resources.admin_hardcover_token_label
 import listenup.composeapp.generated.resources.admin_hardcover_token_placeholder
 import listenup.composeapp.generated.resources.admin_hardcover_token_rejected
+import listenup.composeapp.generated.resources.admin_hardcover_token_unreadable
 import listenup.composeapp.generated.resources.admin_hardcover_token_remove_body
 import listenup.composeapp.generated.resources.admin_hardcover_token_remove_label
 import listenup.composeapp.generated.resources.admin_hardcover_token_remove_title
@@ -108,7 +109,7 @@ internal fun HardcoverSourceGroup(
                 onRemove = { confirmingRemove = true },
             )
         } else {
-            TokenEntry(rejected = token is HardcoverApiTokenStatus.Rejected, tokenSave = tokenSave, actions = actions)
+            TokenEntry(rejected = token as? HardcoverApiTokenStatus.Rejected, tokenSave = tokenSave, actions = actions)
         }
         SettingRow(
             title = stringResource(Res.string.admin_hardcover_token_get),
@@ -189,10 +190,24 @@ private fun SavedToken(
     }
 }
 
+/** Why the saved token cannot be used: this server cannot read it, or Hardcover rejected it. */
+@Composable
+private fun RejectedTokenNotice(unreadable: Boolean) {
+    Text(
+        text =
+            stringResource(
+                if (unreadable) Res.string.admin_hardcover_token_unreadable else Res.string.admin_hardcover_token_rejected,
+            ),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    )
+}
+
 /** The secure field and its Save button; a rejected token's line above, a refusal beneath. */
 @Composable
 private fun TokenEntry(
-    rejected: Boolean,
+    rejected: HardcoverApiTokenStatus.Rejected?,
     tokenSave: HardcoverTokenSave,
     actions: HardcoverSourceActions,
 ) {
@@ -205,14 +220,7 @@ private fun TokenEntry(
     draft.ForwardEdits { if (refusal != null) actions.onClearTokenError() }
     SectionSegment {
         Column(modifier = Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            if (rejected) {
-                Text(
-                    text = stringResource(Res.string.admin_hardcover_token_rejected),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
-            }
+            rejected?.let { RejectedTokenNotice(unreadable = it.unreadable) }
             ListenUpTextField(
                 state = draft,
                 label = stringResource(Res.string.admin_hardcover_token_label),

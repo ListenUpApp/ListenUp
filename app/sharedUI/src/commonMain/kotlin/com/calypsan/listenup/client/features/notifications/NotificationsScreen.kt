@@ -239,5 +239,6 @@ private fun notificationIcon(event: NotificationEvent?): ImageVector =
         is NotificationEvent.CampfireInvite -> ListenUpIcons.LocalFireDepartment
         is NotificationEvent.RegistrationDecision -> ListenUpIcons.HowToReg
         is NotificationEvent.RegistrationApproval -> ListenUpIcons.PersonAdd
+        is NotificationEvent.HardcoverReconnect, is NotificationEvent.HardcoverApiTokenUnusable -> ListenUpIcons.MenuBook
         null -> ListenUpIcons.Notifications
     }

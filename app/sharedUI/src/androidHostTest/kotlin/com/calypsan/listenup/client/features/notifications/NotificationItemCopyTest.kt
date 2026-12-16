@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.notifications
 
+import com.calypsan.listenup.api.dto.hardcover.HardcoverBrokenReason
 import com.calypsan.listenup.api.notifications.NotificationEvent
 import com.calypsan.listenup.api.notifications.NotificationTypes
 import io.kotest.core.spec.style.FunSpec
@@ -8,6 +9,14 @@ import io.kotest.matchers.shouldBe
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.notifications_campfire_invite_body
 import listenup.composeapp.generated.resources.notifications_campfire_invite_title
+import listenup.composeapp.generated.resources.notifications_hardcover_reconnect_body_cannot_decrypt
+import listenup.composeapp.generated.resources.notifications_hardcover_reconnect_body_missing_scope
+import listenup.composeapp.generated.resources.notifications_hardcover_reconnect_body_revoked
+import listenup.composeapp.generated.resources.notifications_hardcover_reconnect_body_unknown
+import listenup.composeapp.generated.resources.notifications_hardcover_reconnect_title
+import listenup.composeapp.generated.resources.notifications_hardcover_token_body_rejected
+import listenup.composeapp.generated.resources.notifications_hardcover_token_body_unreadable
+import listenup.composeapp.generated.resources.notifications_hardcover_token_title
 import listenup.composeapp.generated.resources.notifications_registration_approval_body
 import listenup.composeapp.generated.resources.notifications_registration_approval_title
 import listenup.composeapp.generated.resources.notifications_registration_decision_approved_body
@@ -46,6 +55,35 @@ class NotificationItemCopyTest :
             // drop a notification they cannot name.
             notificationItemCopyRes(event = null) shouldBe
                 (Res.string.notifications_unknown_title to Res.string.notifications_unknown_subtitle)
+        }
+
+        test("a Hardcover reconnect resolves one body per reason") {
+            val bodies =
+                HardcoverBrokenReason.entries.associateWith {
+                    notificationItemCopyRes(NotificationEvent.HardcoverReconnect(it))
+                }
+            bodies.values.forEach { it.first shouldBe Res.string.notifications_hardcover_reconnect_title }
+            bodies.getValue(HardcoverBrokenReason.CANNOT_DECRYPT).second shouldBe
+                Res.string.notifications_hardcover_reconnect_body_cannot_decrypt
+            bodies.getValue(HardcoverBrokenReason.REVOKED).second shouldBe
+                Res.string.notifications_hardcover_reconnect_body_revoked
+            bodies.getValue(HardcoverBrokenReason.MISSING_SCOPE).second shouldBe
+                Res.string.notifications_hardcover_reconnect_body_missing_scope
+            bodies.getValue(HardcoverBrokenReason.UNKNOWN).second shouldBe
+                Res.string.notifications_hardcover_reconnect_body_unknown
+        }
+
+        test("an unusable Hardcover API token resolves the unreadable or the rejected body") {
+            notificationItemCopyRes(NotificationEvent.HardcoverApiTokenUnusable(unreadable = true)) shouldBe
+                (
+                    Res.string.notifications_hardcover_token_title to
+                        Res.string.notifications_hardcover_token_body_unreadable
+                )
+            notificationItemCopyRes(NotificationEvent.HardcoverApiTokenUnusable(unreadable = false)) shouldBe
+                (
+                    Res.string.notifications_hardcover_token_title to
+                        Res.string.notifications_hardcover_token_body_rejected
+                )
         }
 
         test("RegistrationDecision resolves the approved pair when approved, the denied pair when not") {

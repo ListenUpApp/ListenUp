@@ -1002,6 +1002,17 @@
         }
       }
     },
+    "admin.hardcover_token_unreadable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This server can't read its saved token any more — enter it again"
+          }
+        }
+      }
+    },
     "admin.held": {
       "extractionState": "manual",
       "localizations": {
@@ -15473,7 +15484,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This server can't read its saved Hardcover sign-in, which usually means it was restored from a backup. Reconnect to continue."
+            "value": "This server can't read its saved Hardcover sign-in any more. Reconnect to continue."
           }
         }
       }
@@ -24927,6 +24938,94 @@
         }
       }
     },
+    "notifications.hardcover_reconnect_body_cannot_decrypt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ListenUp can't use your saved Hardcover sign-in any more. Reconnect to keep sharing."
+          }
+        }
+      }
+    },
+    "notifications.hardcover_reconnect_body_missing_scope": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ListenUp needs another permission on Hardcover. Reconnect to grant it."
+          }
+        }
+      }
+    },
+    "notifications.hardcover_reconnect_body_revoked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hardcover no longer accepts ListenUp's access. Reconnect to keep sharing."
+          }
+        }
+      }
+    },
+    "notifications.hardcover_reconnect_body_unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Hardcover connection stopped working. Reconnect to keep sharing."
+          }
+        }
+      }
+    },
+    "notifications.hardcover_reconnect_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hardcover stopped syncing"
+          }
+        }
+      }
+    },
+    "notifications.hardcover_token_body_rejected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hardcover rejected the API token. Replace it to keep metadata lookups working."
+          }
+        }
+      }
+    },
+    "notifications.hardcover_token_body_unreadable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This server can't read its saved Hardcover API token any more. Enter it again to keep metadata lookups working."
+          }
+        }
+      }
+    },
+    "notifications.hardcover_token_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hardcover metadata lookups stopped"
+          }
+        }
+      }
+    },
     "notifications.registration_approval_body": {
       "extractionState": "manual",
       "localizations": {
@@ -25066,6 +25165,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Campfire invites"
+          }
+        }
+      }
+    },
+    "notifications.type_hardcover_api_token_unusable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hardcover API token problems"
+          }
+        }
+      }
+    },
+    "notifications.type_hardcover_reconnect": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hardcover connection problems"
           }
         }
       }
