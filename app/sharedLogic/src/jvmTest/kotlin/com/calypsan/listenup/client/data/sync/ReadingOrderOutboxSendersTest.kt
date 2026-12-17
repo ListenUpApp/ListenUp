@@ -14,6 +14,7 @@ import com.calypsan.listenup.client.data.remote.forTest
 import com.calypsan.listenup.client.data.sync.domains.OutboxChannel
 import com.calypsan.listenup.client.data.sync.domains.OutboxChannels
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.ReadingOrderId
 import com.calypsan.listenup.core.SeriesId
 import io.kotest.core.spec.style.FunSpec
@@ -50,14 +51,14 @@ class ReadingOrderOutboxSendersTest :
             }
         }
 
-        test("membership add, remove and reorder dispatch with the payload's ids") {
+        test("entry add, remove and reorder dispatch by entry id") {
             runTest {
                 val service = RecordingReadingOrderService()
                 val senders = sendersFor(service)
-                senders.send(OutboxChannels.ReadingOrderBooks, "b1:ro", ReadingOrderBookMutation.Add("m1", "ro", "b1"))
-                senders.send(OutboxChannels.ReadingOrderBooks, "b1:ro", ReadingOrderBookMutation.Remove("ro", "b1"))
-                senders.send(OutboxChannels.ReadingOrderBooks, "ro", ReadingOrderBookMutation.Reorder("ro", ["b2", "b1"]))
-                service.calls shouldContainExactly ["add ro b1 m1", "remove ro b1", "reorder ro [b2, b1]"]
+                senders.send(OutboxChannels.ReadingOrderBooks, "e1", ReadingOrderBookMutation.Add("e1", "ro", "b1"))
+                senders.send(OutboxChannels.ReadingOrderBooks, "e1", ReadingOrderBookMutation.Remove("e1", "ro"))
+                senders.send(OutboxChannels.ReadingOrderBooks, "ro", ReadingOrderBookMutation.Reorder("ro", ["e2", "e1"]))
+                service.calls shouldContainExactly ["add ro b1 e1", "remove ro e1", "reorder ro [e2, e1]"]
             }
         }
 
@@ -137,18 +138,18 @@ private class RecordingReadingOrderService(
     override suspend fun addBookToReadingOrder(
         id: ReadingOrderId,
         bookId: BookId,
-        membershipId: String,
-    ): AppResult<Unit> = record("add $id ${bookId.value} $membershipId")
+        entryId: ReadingOrderEntryId,
+    ): AppResult<Unit> = record("add $id ${bookId.value} $entryId")
 
-    override suspend fun removeBookFromReadingOrder(
+    override suspend fun removeReadingOrderEntry(
         id: ReadingOrderId,
-        bookId: BookId,
-    ): AppResult<Unit> = record("remove $id ${bookId.value}")
+        entryId: ReadingOrderEntryId,
+    ): AppResult<Unit> = record("remove $id $entryId")
 
     override suspend fun reorderReadingOrder(
         id: ReadingOrderId,
-        orderedBookIds: List<BookId>,
-    ): AppResult<Unit> = record("reorder $id ${orderedBookIds.map { it.value }}")
+        orderedEntryIds: List<ReadingOrderEntryId>,
+    ): AppResult<Unit> = record("reorder $id $orderedEntryIds")
 
     override suspend fun chooseReadingOrder(
         seriesId: SeriesId,
