@@ -94,7 +94,7 @@ CREATE INDEX idx_push_tokens_session ON push_tokens(session_id)
 CREATE INDEX idx_push_tokens_user ON push_tokens(user_id)
 CREATE INDEX idx_push_watch_tokens_key ON push_watch_tokens(watch_kind, watch_key)
 CREATE INDEX idx_reading_order_books_book ON reading_order_books(book_id) WHERE deleted_at IS NULL
-CREATE INDEX idx_reading_order_books_order ON reading_order_books(reading_order_id) WHERE deleted_at IS NULL
+CREATE INDEX idx_reading_order_books_order ON reading_order_books(reading_order_id)
 CREATE INDEX idx_reading_order_books_revision ON reading_order_books(revision)
 CREATE INDEX idx_reading_order_follows_order ON reading_order_follows(reading_order_id) WHERE deleted_at IS NULL
 CREATE INDEX idx_reading_order_follows_revision ON reading_order_follows(revision)

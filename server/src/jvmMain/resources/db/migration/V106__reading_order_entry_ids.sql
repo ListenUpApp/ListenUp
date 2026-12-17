@@ -7,7 +7,8 @@
 -- SQLite can't drop a primary key, so the table is rebuilt. The old table is renamed ASIDE and the new one
 -- created under the real name, for the reason V62 gives: renaming a `_new` table onto the real name leaves
 -- the name quoted in sqlite_master. Its indexes go with the old table, so they are created again after it
--- is dropped; the unique index on `id` is now the primary key, and live entries are looked up by order.
+-- is dropped; the unique index on `id` is now the primary key. The order index covers removed entries too,
+-- so the ON DELETE CASCADE from reading_orders can use it as well as the live-entry reads.
 
 ALTER TABLE reading_order_books RENAME TO reading_order_books_old;
 
@@ -33,4 +34,4 @@ DROP TABLE reading_order_books_old;
 
 CREATE INDEX idx_reading_order_books_book ON reading_order_books(book_id) WHERE deleted_at IS NULL;
 CREATE INDEX idx_reading_order_books_revision ON reading_order_books(revision);
-CREATE INDEX idx_reading_order_books_order ON reading_order_books(reading_order_id) WHERE deleted_at IS NULL;
+CREATE INDEX idx_reading_order_books_order ON reading_order_books(reading_order_id);

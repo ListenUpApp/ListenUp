@@ -13,7 +13,7 @@ import com.calypsan.listenup.server.sync.EntryAppend
 import com.calypsan.listenup.server.sync.ReadingOrderBookRepository
 
 /** Most entry ids one reorder may name — a bound on the RPC frame. */
-internal const val MAX_BOOKS_PER_READING_ORDER_REORDER = 5_000
+internal const val MAX_ENTRIES_PER_READING_ORDER_REORDER = 5_000
 
 /**
  * The entries half of [ReadingOrderServiceImpl] (#962): subtree-only adds, idempotent removes and the
@@ -85,7 +85,7 @@ internal class ReadingOrderMembership(
         order: ReadingOrderSyncPayload,
         orderedEntryIds: List<ReadingOrderEntryId>,
     ): AppResult<Unit> {
-        if (orderedEntryIds.size > MAX_BOOKS_PER_READING_ORDER_REORDER) {
+        if (orderedEntryIds.size > MAX_ENTRIES_PER_READING_ORDER_REORDER) {
             return AppResult.Failure(
                 ReadingOrderError.InvalidInput(debugInfo = "reorder of ${orderedEntryIds.size} ids"),
             )

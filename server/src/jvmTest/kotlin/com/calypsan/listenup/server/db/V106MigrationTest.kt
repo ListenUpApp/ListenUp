@@ -5,6 +5,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldNotContain
 import java.nio.file.Files
 import javax.sql.DataSource
 
@@ -66,6 +67,14 @@ class V106MigrationTest :
             indexes shouldContainExactlyInAnyOrder
                 ["idx_reading_order_books_book", "idx_reading_order_books_revision", "idx_reading_order_books_order"]
             indexes shouldNotContain "idx_reading_order_books_id"
+            // Not partial: ON DELETE CASCADE from reading_orders finds an order's rows, removed ones included, by it.
+            ds.rows("SELECT sql FROM sqlite_master WHERE name = 'idx_reading_order_books_order'") shouldBe
+                [["CREATE INDEX idx_reading_order_books_order ON reading_order_books(reading_order_id)"]]
+            // Created under its real name, not renamed onto it, so sqlite_master never quotes it (see V62).
+            ds.rows("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'reading_order_books'")
+                .single()
+                .single()
+                .toString() shouldNotContain "\"reading_order_books\""
 
             ds.connection.use { c ->
                 c.createStatement().use { st ->

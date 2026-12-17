@@ -17,7 +17,7 @@ CREATE TABLE reading_order_books (
 
 CREATE INDEX idx_reading_order_books_book ON reading_order_books(book_id) WHERE deleted_at IS NULL;
 CREATE INDEX idx_reading_order_books_revision ON reading_order_books(revision);
-CREATE INDEX idx_reading_order_books_order ON reading_order_books(reading_order_id) WHERE deleted_at IS NULL;
+CREATE INDEX idx_reading_order_books_order ON reading_order_books(reading_order_id);
 
 -- Substrate queries keyed on the opaque `id` column.
 

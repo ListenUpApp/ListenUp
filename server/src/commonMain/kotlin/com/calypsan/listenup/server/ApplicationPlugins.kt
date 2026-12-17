@@ -79,7 +79,7 @@ private const val WS_PING_TIMEOUT_MS = 15_000L
  * ⚠️ Re-measure if `MAX_CHAPTERS_PER_BOOK` or `ChapterInput`'s length ceilings are raised. Every
  * other list-taking call is now bounded at its own service — `setBookCollections` by
  * `MAX_COLLECTIONS_PER_BOOK`, `reorderShelfBooks` by `MAX_BOOKS_PER_SHELF_REORDER` and
- * `reorderReadingOrder` by `MAX_BOOKS_PER_READING_ORDER_REORDER`, all id lists that sit far inside
+ * `reorderReadingOrder` by `MAX_ENTRIES_PER_READING_ORDER_REORDER`, all id lists that sit far inside
  * this number even at their ceiling — so this is a transport backstop, not the
  * primary bound on any call.
  */
