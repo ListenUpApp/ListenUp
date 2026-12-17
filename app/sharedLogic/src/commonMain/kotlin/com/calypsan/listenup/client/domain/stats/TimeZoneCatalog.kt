@@ -32,6 +32,9 @@ object TimeZoneCatalog {
     private val areas =
         setOf("Africa", "America", "Antarctica", "Asia", "Atlantic", "Australia", "Europe", "Indian", "Pacific")
 
+    /** A leading `UTC` or `GMT` then an hour, with or without a sign: `UTC+9`, `utc 9`, `gmt-3`. */
+    private val utcOffset = Regex("""^(?:utc|gmt)\s*([+\-−]?)\s*(?=\d)""", RegexOption.IGNORE_CASE)
+
     /**
      * All `Area/City` zones, alphabetical by city, offsets as of now. An old name for a place ([ianaBackwardLinks])
      * is left out whenever the platform also knows its current name, so each place is listed once.
@@ -44,10 +47,12 @@ object TimeZoneCatalog {
         now: Instant,
     ): List<TimeZoneEntry> =
         ids
+            .asSequence()
             .filter { '/' in it && it.substringBefore('/') in areas }
             .filterNot { ianaBackwardLinks[it] in ids }
             .mapNotNull { labelled(it, now) }
             .sortedWith(compareBy({ it.city }, { it.region }))
+            .toList()
 
     /**
      * The entry for [id] as of now, or null when the zone isn't known. An old name for a place resolves to the
@@ -84,7 +89,7 @@ object TimeZoneCatalog {
     ): List<TimeZoneEntry> {
         val typed = query.trim()
         if (typed.isEmpty()) return entries
-        val asLabel = typed.replace(utcOffset) { match -> "GMT" + (match.groupValues[1].ifEmpty { "+" }) }
+        val asLabel = typed.replace(utcOffset) { match -> "GMT" + match.groupValues[1].ifEmpty { "+" } }
         // People type "-" for the minus sign the labels show.
         val withMinus = asLabel.replace('-', MINUS)
         return entries.filter { entry ->
@@ -93,9 +98,6 @@ object TimeZoneCatalog {
             }
         }
     }
-
-    /** A leading `UTC` or `GMT` then an hour, with or without a sign: `UTC+9`, `utc 9`, `gmt-3`. */
-    private val utcOffset = Regex("""^(?:utc|gmt)\s*([+\-−]?)\s*(?=\d)""", RegexOption.IGNORE_CASE)
 
     private fun offsetLabel(totalSeconds: Int): String {
         val sign = if (totalSeconds < 0) MINUS else '+'
