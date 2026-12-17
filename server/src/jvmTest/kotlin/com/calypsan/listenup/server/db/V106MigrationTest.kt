@@ -71,7 +71,8 @@ class V106MigrationTest :
             ds.rows("SELECT sql FROM sqlite_master WHERE name = 'idx_reading_order_books_order'") shouldBe
                 [["CREATE INDEX idx_reading_order_books_order ON reading_order_books(reading_order_id)"]]
             // Created under its real name, not renamed onto it, so sqlite_master never quotes it (see V62).
-            ds.rows("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'reading_order_books'")
+            ds
+                .rows("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'reading_order_books'")
                 .single()
                 .single()
                 .toString() shouldNotContain "\"reading_order_books\""
