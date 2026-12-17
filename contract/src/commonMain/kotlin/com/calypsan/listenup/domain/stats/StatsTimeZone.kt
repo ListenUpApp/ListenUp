@@ -17,7 +17,11 @@ sealed interface StatsTimeZone {
     /** The id persisted in storage: null for [Automatic], the zone id for [Manual]. */
     val storedId: String?
 
-    /** Whether this choice names a zone the platform's tz database knows. */
+    /**
+     * Whether this choice names a zone the platform's tz database lists. A manual zone must be a named region
+     * id from [TimeZone.availableZoneIds]: `TimeZone.of` alone also accepts fixed offsets (`+05:30`, `GMT+5`)
+     * and, on Kotlin/Native and JS, `SYSTEM` — the host's own zone, which on a server is nobody's day.
+     */
     fun isValid(): Boolean
 
     /** Follow the device's zone. */
@@ -37,7 +41,8 @@ sealed interface StatsTimeZone {
     ) : StatsTimeZone {
         override val storedId: String get() = zoneId
 
-        override fun isValid(): Boolean = zoneId.length <= TIMEZONE_MAX && zoneOrNull(zoneId) != null
+        override fun isValid(): Boolean =
+            zoneId.length <= TIMEZONE_MAX && zoneId in TimeZone.availableZoneIds && zoneOrNull(zoneId) != null
     }
 
     /** Factory for the storage encoding. */

@@ -12,6 +12,15 @@ class StatsTimeZoneTest :
         test("an unknown id is not valid") {
             StatsTimeZone.Manual("Narnia/Cair_Paravel").isValid() shouldBe false
         }
+        test("SYSTEM is not a zone a listener can pin, though some tz databases resolve it to the host's zone") {
+            StatsTimeZone.Manual("SYSTEM").isValid() shouldBe false
+        }
+        test("a fixed offset is not a named zone") {
+            StatsTimeZone.Manual("+05:30").isValid() shouldBe false
+            StatsTimeZone.Manual("GMT+5").isValid() shouldBe false
+            StatsTimeZone.Manual("UTC+09:00").isValid() shouldBe false
+            StatsTimeZone.Manual("Z").isValid() shouldBe false
+        }
         test("an id over the boundary length is not valid") {
             StatsTimeZone.Manual("A".repeat(TIMEZONE_MAX + 1)).isValid() shouldBe false
         }

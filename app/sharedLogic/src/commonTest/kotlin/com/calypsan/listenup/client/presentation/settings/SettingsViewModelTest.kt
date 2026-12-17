@@ -234,6 +234,19 @@ class SettingsViewModelTest :
             }
         }
 
+        test("turning Automatic off where the device reports only SYSTEM, not a named zone, writes nothing") {
+            runTest {
+                val prefs = FakeUserPreferencesRepository()
+                val viewModel = createFixture().build(prefs, deviceZoneId = "SYSTEM")
+                advanceUntilIdle()
+
+                viewModel.setStatsTimeZoneAutomatic(false)
+                advanceUntilIdle()
+
+                prefs.observePreferences().first().statsTimeZone shouldBe StatsTimeZone.Automatic
+            }
+        }
+
         // ========== Bedtime ==========
 
         test("the screen shows the synced bedtime") {
