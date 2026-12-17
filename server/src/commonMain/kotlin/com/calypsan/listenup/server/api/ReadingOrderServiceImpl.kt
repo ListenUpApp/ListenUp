@@ -9,6 +9,7 @@ import com.calypsan.listenup.api.result.map
 import com.calypsan.listenup.api.sync.ReadingOrderFollowSyncPayload
 import com.calypsan.listenup.api.sync.ReadingOrderSyncPayload
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.ReadingOrderId
 import com.calypsan.listenup.core.SeriesId
 import com.calypsan.listenup.domain.readingorder.ReadingOrderName
@@ -145,7 +146,7 @@ internal class ReadingOrderServiceImpl(
                 is EditGate.Allowed -> gate.order
             }
         val suppressed = currentCoroutineContext()[FirehoseSuppressed.Key] != null
-        // One transaction: the order, its memberships and every user's follow of it go together, so no
+        // One transaction: the order, its entries and every user's follow of it go together, so no
         // device ever sees a follow pointing at a deleted order or members of an order that is gone.
         suspendTransaction(sqlDb) {
             with(members) { tombstoneAllForOrder(order.id, suppressed) }
@@ -158,7 +159,7 @@ internal class ReadingOrderServiceImpl(
     override suspend fun addBookToReadingOrder(
         id: ReadingOrderId,
         bookId: BookId,
-        membershipId: String,
+        entryId: ReadingOrderEntryId,
     ): AppResult<Unit> =
         when (val gate = requireEditor(id)) {
             is EditGate.Denied -> {
@@ -170,27 +171,27 @@ internal class ReadingOrderServiceImpl(
                     order = gate.order,
                     caller = gate.caller,
                     bookId = bookId,
-                    membershipId = membershipId,
+                    entryId = entryId,
                 )
             }
         }
 
-    override suspend fun removeBookFromReadingOrder(
+    override suspend fun removeReadingOrderEntry(
         id: ReadingOrderId,
-        bookId: BookId,
+        entryId: ReadingOrderEntryId,
     ): AppResult<Unit> =
         when (val gate = requireEditor(id)) {
             is EditGate.Denied -> gate.failure
-            is EditGate.Allowed -> membership.remove(gate.order, bookId)
+            is EditGate.Allowed -> membership.remove(gate.order, entryId)
         }
 
     override suspend fun reorderReadingOrder(
         id: ReadingOrderId,
-        orderedBookIds: List<BookId>,
+        orderedEntryIds: List<ReadingOrderEntryId>,
     ): AppResult<Unit> =
         when (val gate = requireEditor(id)) {
             is EditGate.Denied -> gate.failure
-            is EditGate.Allowed -> membership.reorder(gate.order, orderedBookIds)
+            is EditGate.Allowed -> membership.reorder(gate.order, orderedEntryIds)
         }
 
     @OpenToAllMembers("A follow is the caller's own row; it only changes their own Home and Up next.")

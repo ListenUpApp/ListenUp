@@ -6,6 +6,7 @@ import com.calypsan.listenup.api.dto.auth.UserRole
 import com.calypsan.listenup.api.error.ReadingOrderError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.ReadingOrderId
 import com.calypsan.listenup.server.testing.makeBookAccessible
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
@@ -14,17 +15,24 @@ import com.calypsan.listenup.server.testing.shouldFailWith
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 
 private val RO = ReadingOrderId("ro")
 
-/** Subtree-only membership, idempotent add and remove, and the tolerant reorder (#962). */
+private fun entry(id: String) = ReadingOrderEntryId(id)
+
+/** Subtree-only entries keyed by their own id: idempotent add and remove, the duplicate rule, the tolerant reorder (#962). */
 class ReadingOrderMembershipTest :
     FunSpec({
-        test("add appends books from the order's subtree; re-adding is Success and keeps the place") {
+        test("add appends books from the order's subtree, each under the entry id the client minted") {
             withSqlDatabase {
                 sql.seedTestLibraryAndFolder()
                 val deps = makeReadingOrderDeps(this)
@@ -32,11 +40,70 @@ class ReadingOrderMembershipTest :
                     val ids = deps.seedCosmere()
                     val svc = deps.serviceAs("simon", UserRole.ADMIN)
                     svc.createReadingOrder(RO, ids.cosmere, "URO")
-                    svc.addBookToReadingOrder(RO, BookId("tfe"), "m1").shouldBeInstanceOf<AppResult.Success<Unit>>()
-                    svc.addBookToReadingOrder(RO, BookId("elantris"), "m2").shouldBeInstanceOf<AppResult.Success<Unit>>()
-                    svc.addBookToReadingOrder(RO, BookId("tfe"), "m3").shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    svc.addBookToReadingOrder(RO, BookId("tfe"), entry("e1")).shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    svc.addBookToReadingOrder(RO, BookId("elantris"), entry("e2")).shouldBeInstanceOf<AppResult.Success<Unit>>()
                     deps.bookIdsOf("ro") shouldContainExactly ["tfe", "elantris"]
-                    deps.members.liveMembers("ro").map { it.id } shouldContainExactly ["m1", "m2"]
+                    deps.members.liveMembers("ro").map { it.id } shouldContainExactly ["e1", "e2"]
+                }
+            }
+        }
+
+        test("replaying an add with an entry id the order already holds is Success and changes nothing") {
+            withSqlDatabase {
+                sql.seedTestLibraryAndFolder()
+                val deps = makeReadingOrderDeps(this)
+                runTest {
+                    val ids = deps.seedCosmere()
+                    val svc = deps.serviceAs("simon", UserRole.ADMIN)
+                    svc.createReadingOrder(RO, ids.cosmere, "URO")
+                    svc.addBookToReadingOrder(RO, BookId("tfe"), entry("e1"))
+                    svc.addBookToReadingOrder(RO, BookId("woa"), entry("e2"))
+                    val before = deps.members.liveMembers("ro")
+                    svc.addBookToReadingOrder(RO, BookId("tfe"), entry("e1")).shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    deps.members.liveMembers("ro") shouldBe before
+                }
+            }
+        }
+
+        test("a book already in the order under another entry is AlreadyInOrder, and nothing is written") {
+            withSqlDatabase {
+                sql.seedTestLibraryAndFolder()
+                val deps = makeReadingOrderDeps(this)
+                runTest {
+                    val ids = deps.seedCosmere()
+                    val svc = deps.serviceAs("simon", UserRole.ADMIN)
+                    svc.createReadingOrder(RO, ids.cosmere, "URO")
+                    svc.addBookToReadingOrder(RO, BookId("tfe"), entry("e1"))
+                    svc.addBookToReadingOrder(RO, BookId("tfe"), entry("e2")).shouldFailWith<ReadingOrderError.AlreadyInOrder>()
+                    deps.members.liveMembers("ro").map { it.id } shouldContainExactly ["e1"]
+                    deps.members.findAny(entry("e2")) shouldBe null
+                }
+            }
+        }
+
+        test("two concurrent adds of the same book under different entries leave exactly one entry") {
+            withSqlDatabase {
+                sql.seedTestLibraryAndFolder()
+                val deps = makeReadingOrderDeps(this)
+                runTest {
+                    val ids = deps.seedCosmere()
+                    val svc = deps.serviceAs("simon", UserRole.ADMIN)
+                    val orders = (0 until CONCURRENT_ROUNDS).map { ReadingOrderId("ro-$it") }
+                    orders.forEach { svc.createReadingOrder(it, ids.cosmere, it.value) }
+                    val outcomes =
+                        withContext(Dispatchers.IO) {
+                            orders
+                                .flatMap { order ->
+                                    (0 until CONCURRENT_ADDS).map { n ->
+                                        async { svc.addBookToReadingOrder(order, BookId("tfe"), entry("${order.value}-e$n")) }
+                                    }
+                                }.awaitAll()
+                        }
+                    outcomes.count { it is AppResult.Success } shouldBe CONCURRENT_ROUNDS
+                    outcomes.filterIsInstance<AppResult.Failure>().forEach {
+                        it.error.shouldBeInstanceOf<ReadingOrderError.AlreadyInOrder>()
+                    }
+                    orders.forEach { deps.members.liveMembers(it.value) shouldHaveSize 1 }
                 }
             }
         }
@@ -49,8 +116,8 @@ class ReadingOrderMembershipTest :
                     val ids = deps.seedCosmere()
                     val svc = deps.serviceAs("simon", UserRole.ADMIN)
                     svc.createReadingOrder(RO, ids.cosmere, "URO")
-                    svc.addBookToReadingOrder(RO, BookId("cog"), "m1").shouldFailWith<ReadingOrderError.BookOutsideSeries>()
-                    svc.addBookToReadingOrder(RO, BookId("ghost"), "m2").shouldFailWith<ReadingOrderError.NotFound>()
+                    svc.addBookToReadingOrder(RO, BookId("cog"), entry("e1")).shouldFailWith<ReadingOrderError.BookOutsideSeries>()
+                    svc.addBookToReadingOrder(RO, BookId("ghost"), entry("e2")).shouldFailWith<ReadingOrderError.NotFound>()
                 }
             }
         }
@@ -63,8 +130,10 @@ class ReadingOrderMembershipTest :
                     val ids = deps.seedCosmere()
                     val svc = deps.serviceAs("simon", UserRole.ADMIN)
                     svc.createReadingOrder(RO, ids.mistborn, "Mistborn with novellas")
-                    svc.addBookToReadingOrder(RO, BookId("elantris"), "m1").shouldFailWith<ReadingOrderError.BookOutsideSeries>()
-                    svc.addBookToReadingOrder(RO, BookId("woa"), "m2").shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    svc
+                        .addBookToReadingOrder(RO, BookId("elantris"), entry("e1"))
+                        .shouldFailWith<ReadingOrderError.BookOutsideSeries>()
+                    svc.addBookToReadingOrder(RO, BookId("woa"), entry("e2")).shouldBeInstanceOf<AppResult.Success<Unit>>()
                 }
             }
         }
@@ -79,13 +148,13 @@ class ReadingOrderMembershipTest :
                     makeBookAccessible(sql, driver, bookId = "tfe", viewerId = "jess")
                     val jess = deps.serviceAs("jess")
                     jess.createReadingOrder(RO, ids.mistborn, "Mine").shouldBeInstanceOf<AppResult.Success<Unit>>()
-                    jess.addBookToReadingOrder(RO, BookId("tfe"), "m1").shouldBeInstanceOf<AppResult.Success<Unit>>()
-                    jess.addBookToReadingOrder(RO, BookId("woa"), "m2").shouldFailWith<ReadingOrderError.NotFound>()
+                    jess.addBookToReadingOrder(RO, BookId("tfe"), entry("e1")).shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    jess.addBookToReadingOrder(RO, BookId("woa"), entry("e2")).shouldFailWith<ReadingOrderError.NotFound>()
                 }
             }
         }
 
-        test("remove is idempotent, and re-adding a removed book puts it back at the end under its old id") {
+        test("remove takes an entry out by its id; removing it again, or an unknown entry, is Success") {
             withSqlDatabase {
                 sql.seedTestLibraryAndFolder()
                 val deps = makeReadingOrderDeps(this)
@@ -93,23 +162,34 @@ class ReadingOrderMembershipTest :
                     val ids = deps.seedCosmere()
                     val svc = deps.serviceAs("simon", UserRole.ADMIN)
                     svc.createReadingOrder(RO, ids.cosmere, "URO")
-                    svc.addBookToReadingOrder(RO, BookId("tfe"), "m1")
-                    svc.addBookToReadingOrder(RO, BookId("woa"), "m2")
-                    svc.removeBookFromReadingOrder(RO, BookId("tfe")).shouldBeInstanceOf<AppResult.Success<Unit>>()
-                    svc.removeBookFromReadingOrder(RO, BookId("tfe")).shouldBeInstanceOf<AppResult.Success<Unit>>()
-                    svc.removeBookFromReadingOrder(RO, BookId("cog")).shouldBeInstanceOf<AppResult.Success<Unit>>()
-                    deps.bookIdsOf("ro") shouldContainExactly ["woa"]
-                    svc.addBookToReadingOrder(RO, BookId("tfe"), "m9").shouldBeInstanceOf<AppResult.Success<Unit>>()
-                    deps.bookIdsOf("ro") shouldContainExactly ["woa", "tfe"]
-                    deps.members
-                        .liveMembers("ro")
-                        .last()
-                        .id shouldBe "m1"
+                    svc.addBookToReadingOrder(RO, BookId("tfe"), entry("e1"))
+                    svc.addBookToReadingOrder(RO, BookId("woa"), entry("e2"))
+                    svc.removeReadingOrderEntry(RO, entry("e1")).shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    svc.removeReadingOrderEntry(RO, entry("e1")).shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    svc.removeReadingOrderEntry(RO, entry("ghost")).shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    deps.members.liveMembers("ro").map { it.id } shouldContainExactly ["e2"]
                 }
             }
         }
 
-        test("reorder puts listed members first in the given order, keeps unlisted members after, ignores strangers") {
+        test("remove leaves alone an entry that belongs to another order") {
+            withSqlDatabase {
+                sql.seedTestLibraryAndFolder()
+                val deps = makeReadingOrderDeps(this)
+                runTest {
+                    val ids = deps.seedCosmere()
+                    val svc = deps.serviceAs("simon", UserRole.ADMIN)
+                    val other = ReadingOrderId("other")
+                    svc.createReadingOrder(RO, ids.cosmere, "URO")
+                    svc.createReadingOrder(other, ids.cosmere, "Other")
+                    svc.addBookToReadingOrder(other, BookId("tfe"), entry("theirs"))
+                    svc.removeReadingOrderEntry(RO, entry("theirs")).shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    deps.members.liveMembers("other").map { it.id } shouldContainExactly ["theirs"]
+                }
+            }
+        }
+
+        test("replaying an add after its entry was removed is Success and does not bring the entry back") {
             withSqlDatabase {
                 sql.seedTestLibraryAndFolder()
                 val deps = makeReadingOrderDeps(this)
@@ -117,16 +197,51 @@ class ReadingOrderMembershipTest :
                     val ids = deps.seedCosmere()
                     val svc = deps.serviceAs("simon", UserRole.ADMIN)
                     svc.createReadingOrder(RO, ids.cosmere, "URO")
-                    ["tfe", "woa", "elantris"].forEachIndexed { i, b -> svc.addBookToReadingOrder(RO, BookId(b), "m$i") }
+                    svc.addBookToReadingOrder(RO, BookId("tfe"), entry("e1"))
+                    svc.removeReadingOrderEntry(RO, entry("e1"))
+                    svc.addBookToReadingOrder(RO, BookId("tfe"), entry("e1")).shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    deps.bookIdsOf("ro") shouldBe []
+                    deps.members.findAny(entry("e1"))!!.deletedAt shouldNotBe null
+                }
+            }
+        }
+
+        test("re-adding a removed book makes a new entry at the end, and the old one stays removed") {
+            withSqlDatabase {
+                sql.seedTestLibraryAndFolder()
+                val deps = makeReadingOrderDeps(this)
+                runTest {
+                    val ids = deps.seedCosmere()
+                    val svc = deps.serviceAs("simon", UserRole.ADMIN)
+                    svc.createReadingOrder(RO, ids.cosmere, "URO")
+                    svc.addBookToReadingOrder(RO, BookId("tfe"), entry("e1"))
+                    svc.addBookToReadingOrder(RO, BookId("woa"), entry("e2"))
+                    svc.removeReadingOrderEntry(RO, entry("e1"))
+                    svc.addBookToReadingOrder(RO, BookId("tfe"), entry("e9")).shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    deps.members.liveMembers("ro").map { it.id } shouldContainExactly ["e2", "e9"]
+                    deps.members.findAny(entry("e1"))!!.deletedAt shouldNotBe null
+                }
+            }
+        }
+
+        test("reorder puts listed entries first in the given order, keeps unlisted entries after, ignores strangers") {
+            withSqlDatabase {
+                sql.seedTestLibraryAndFolder()
+                val deps = makeReadingOrderDeps(this)
+                runTest {
+                    val ids = deps.seedCosmere()
+                    val svc = deps.serviceAs("simon", UserRole.ADMIN)
+                    svc.createReadingOrder(RO, ids.cosmere, "URO")
+                    ["tfe", "woa", "elantris"].forEachIndexed { i, b -> svc.addBookToReadingOrder(RO, BookId(b), entry("e$i")) }
                     svc
-                        .reorderReadingOrder(RO, ["elantris", "ghost", "tfe", "elantris"].map(::BookId))
+                        .reorderReadingOrder(RO, ["e2", "ghost", "e0", "e2"].map(::entry))
                         .shouldBeInstanceOf<AppResult.Success<Unit>>()
                     deps.bookIdsOf("ro") shouldContainExactly ["elantris", "tfe", "woa"]
                 }
             }
         }
 
-        test("a reorder composed before another device added a book still applies, keeping the new book") {
+        test("a reorder composed before another device added a book still applies, keeping the new entry") {
             withSqlDatabase {
                 sql.seedTestLibraryAndFolder()
                 val deps = makeReadingOrderDeps(this)
@@ -134,17 +249,17 @@ class ReadingOrderMembershipTest :
                     val ids = deps.seedCosmere()
                     val svc = deps.serviceAs("simon", UserRole.ADMIN)
                     svc.createReadingOrder(RO, ids.cosmere, "URO")
-                    svc.addBookToReadingOrder(RO, BookId("tfe"), "m1")
-                    svc.addBookToReadingOrder(RO, BookId("woa"), "m2")
-                    // Another device adds elantris; this device's queued reorder only knew tfe and woa.
-                    svc.addBookToReadingOrder(RO, BookId("elantris"), "m3")
-                    svc.reorderReadingOrder(RO, [BookId("woa"), BookId("tfe")]).shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    svc.addBookToReadingOrder(RO, BookId("tfe"), entry("e1"))
+                    svc.addBookToReadingOrder(RO, BookId("woa"), entry("e2"))
+                    // Another device adds elantris; this device's queued reorder only knew e1 and e2.
+                    svc.addBookToReadingOrder(RO, BookId("elantris"), entry("e3"))
+                    svc.reorderReadingOrder(RO, [entry("e2"), entry("e1")]).shouldBeInstanceOf<AppResult.Success<Unit>>()
                     deps.bookIdsOf("ro") shouldContainExactly ["woa", "tfe", "elantris"]
                 }
             }
         }
 
-        test("a reorder naming only some members moves them first and renumbers the rest after, in their old order") {
+        test("a reorder naming a removed entry ignores it") {
             withSqlDatabase {
                 sql.seedTestLibraryAndFolder()
                 val deps = makeReadingOrderDeps(this)
@@ -152,8 +267,26 @@ class ReadingOrderMembershipTest :
                     val ids = deps.seedCosmere()
                     val svc = deps.serviceAs("simon", UserRole.ADMIN)
                     svc.createReadingOrder(RO, ids.cosmere, "URO")
-                    ["tfe", "woa", "elantris"].forEachIndexed { i, b -> svc.addBookToReadingOrder(RO, BookId(b), "m$i") }
-                    svc.reorderReadingOrder(RO, [BookId("elantris")]).shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    svc.addBookToReadingOrder(RO, BookId("tfe"), entry("e1"))
+                    svc.addBookToReadingOrder(RO, BookId("woa"), entry("e2"))
+                    svc.removeReadingOrderEntry(RO, entry("e1"))
+                    svc.reorderReadingOrder(RO, [entry("e1"), entry("e2")]).shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    deps.members.liveMembers("ro").map { it.id } shouldContainExactly ["e2"]
+                    deps.members.findAny(entry("e1"))!!.deletedAt shouldNotBe null
+                }
+            }
+        }
+
+        test("a reorder naming only some entries moves them first and renumbers the rest after, in their old order") {
+            withSqlDatabase {
+                sql.seedTestLibraryAndFolder()
+                val deps = makeReadingOrderDeps(this)
+                runTest {
+                    val ids = deps.seedCosmere()
+                    val svc = deps.serviceAs("simon", UserRole.ADMIN)
+                    svc.createReadingOrder(RO, ids.cosmere, "URO")
+                    ["tfe", "woa", "elantris"].forEachIndexed { i, b -> svc.addBookToReadingOrder(RO, BookId(b), entry("e$i")) }
+                    svc.reorderReadingOrder(RO, [entry("e2")]).shouldBeInstanceOf<AppResult.Success<Unit>>()
                     deps.bookIdsOf("ro") shouldContainExactly ["elantris", "tfe", "woa"]
                     deps.members.liveMembers("ro").map { it.position } shouldContainExactly [0, 1, 2]
                 }
@@ -168,13 +301,13 @@ class ReadingOrderMembershipTest :
                     val ids = deps.seedCosmere()
                     val svc = deps.serviceAs("simon", UserRole.ADMIN)
                     svc.createReadingOrder(RO, ids.cosmere, "URO")
-                    ["tfe", "woa", "elantris"].forEachIndexed { i, b -> svc.addBookToReadingOrder(RO, BookId(b), "m$i") }
-                    val before = deps.members.liveMembers("ro").associate { it.bookId to it.revision }
-                    svc.reorderReadingOrder(RO, ["tfe", "elantris", "woa"].map(::BookId))
-                    val after = deps.members.liveMembers("ro").associate { it.bookId to it.revision }
-                    after["tfe"] shouldBe before["tfe"]
-                    after["woa"] shouldNotBe before["woa"]
-                    after["elantris"] shouldNotBe before["elantris"]
+                    ["tfe", "woa", "elantris"].forEachIndexed { i, b -> svc.addBookToReadingOrder(RO, BookId(b), entry("e$i")) }
+                    val before = deps.members.liveMembers("ro").associate { it.id to it.revision }
+                    svc.reorderReadingOrder(RO, ["e0", "e2", "e1"].map(::entry))
+                    val after = deps.members.liveMembers("ro").associate { it.id to it.revision }
+                    after["e0"] shouldBe before["e0"]
+                    after["e1"] shouldNotBe before["e1"]
+                    after["e2"] shouldNotBe before["e2"]
                 }
             }
         }
@@ -187,12 +320,12 @@ class ReadingOrderMembershipTest :
                     val ids = deps.seedCosmere()
                     val svc = deps.serviceAs("simon", UserRole.ADMIN)
                     svc.createReadingOrder(RO, ids.cosmere, "URO")
-                    svc.addBookToReadingOrder(RO, BookId("tfe"), "m1")
-                    svc.addBookToReadingOrder(RO, BookId("woa"), "m2")
+                    svc.addBookToReadingOrder(RO, BookId("tfe"), entry("e1"))
+                    svc.addBookToReadingOrder(RO, BookId("woa"), entry("e2"))
                     svc
-                        .reorderReadingOrder(RO, List(5_001) { BookId("b$it") })
+                        .reorderReadingOrder(RO, List(5_001) { entry("x$it") })
                         .shouldFailWith<ReadingOrderError.InvalidInput>()
-                    svc.reorderReadingOrder(RO, List(5_000) { BookId("b$it") }).shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    svc.reorderReadingOrder(RO, List(5_000) { entry("x$it") }).shouldBeInstanceOf<AppResult.Success<Unit>>()
                     deps.bookIdsOf("ro") shouldContainExactly ["tfe", "woa"]
                 }
             }
@@ -205,3 +338,9 @@ class ReadingOrderMembershipTest :
             tolerantOrder([], ["x"]) shouldContainExactly []
         }
     })
+
+/** Orders raced at once in the concurrency test; each takes [CONCURRENT_ADDS] adds of one book. */
+private const val CONCURRENT_ROUNDS = 20
+
+/** Adds of the same book raced against one order. */
+private const val CONCURRENT_ADDS = 4

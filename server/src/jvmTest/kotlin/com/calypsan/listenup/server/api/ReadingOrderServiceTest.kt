@@ -7,6 +7,7 @@ import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
 import com.calypsan.listenup.api.error.ReadingOrderError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.ReadingOrderId
 import com.calypsan.listenup.core.SeriesId
 import com.calypsan.listenup.server.db.UserRoleColumn
@@ -108,8 +109,10 @@ class ReadingOrderServiceTest :
                     val ids = deps.seedCosmere()
                     val simon = deps.serviceAs("simon", UserRole.ADMIN)
                     simon.createReadingOrder(ReadingOrderId("ro"), ids.cosmere, "URO")
-                    simon.addBookToReadingOrder(ReadingOrderId("ro"), BookId("tfe"), "m1").shouldBeInstanceOf<AppResult.Success<Unit>>()
-                    simon.addBookToReadingOrder(ReadingOrderId("ro"), BookId("elantris"), "m2")
+                    simon
+                        .addBookToReadingOrder(ReadingOrderId("ro"), BookId("tfe"), ReadingOrderEntryId("e1"))
+                        .shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    simon.addBookToReadingOrder(ReadingOrderId("ro"), BookId("elantris"), ReadingOrderEntryId("e2"))
                     val uro = ReadingOrderChoice.UserMade(ReadingOrderId("ro"))
                     deps.serviceAs("jess").chooseReadingOrder(ids.cosmere, uro).shouldBeInstanceOf<AppResult.Success<Unit>>()
                     deps.serviceAs("priya").chooseReadingOrder(ids.mistborn, uro).shouldBeInstanceOf<AppResult.Success<Unit>>()

@@ -607,7 +607,9 @@ private fun ReadingOrderError.toHttpStatus(): HttpStatusCode =
 
         is ReadingOrderError.Forbidden -> HttpStatusCode.Forbidden
 
-        is ReadingOrderError.NameAlreadyExists -> HttpStatusCode.Conflict
+        is ReadingOrderError.NameAlreadyExists,
+        is ReadingOrderError.AlreadyInOrder,
+        -> HttpStatusCode.Conflict
 
         is ReadingOrderError.InvalidName,
         is ReadingOrderError.BookOutsideSeries,
