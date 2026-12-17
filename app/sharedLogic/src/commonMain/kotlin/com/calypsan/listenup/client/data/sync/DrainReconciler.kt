@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.data.sync
 
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.data.sync.domains.RefreshedDomainRouter
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -30,6 +31,7 @@ internal class DrainReconciler(
     private val registry: ClientSyncDomainRegistry,
     private val catchUp: CatchUp,
     private val catchUpMutex: Mutex,
+    private val refreshedRouter: RefreshedDomainRouter = RefreshedDomainRouter([]),
 ) {
     /**
      * When to run [healOwed]: once on collection (the heal signal replays its current value) — which runs any
@@ -85,7 +87,9 @@ internal class DrainReconciler(
      *
      * Gated on [PendingOperationQueue.hasQueuedOpFor] so a fresh in-flight edit for the same entity
      * is never clobbered — its own echo is the authority then, and should it be refused in turn it owes
-     * a heal of its own. Runs the fetch under [catchUpMutex] like every other server pull. Unlike
+     * a heal of its own. A client-only channel (no mirrored handler) heals through [refreshedRouter] — the
+     * refresh that reads that channel's writes back — and settles: the router's refresh is best-effort and the
+     * next lifecycle edge re-runs it. Runs the fetch under [catchUpMutex] like every other server pull. Unlike
      * [reconcileSentEntities], this does NOT skip ungated (userScoped/global) domains: the server's
      * by-id read now serves the curation domains, which is exactly where this heal is needed.
      *
@@ -95,7 +99,10 @@ internal class DrainReconciler(
         if (queue.hasQueuedOpFor(ref.domainName, ref.entityId)) return HealOutcome.Settled
         val handler =
             registry.lookup(ref.domainName) ?: run {
-                logger.debug { "heal: '${ref.domainName}' has no sync handler; skipping (client-only channel)" }
+                // A client-only channel has no mirrored handler; its heal is the refresh that reads it back.
+                if (!refreshedRouter.healOutboxChannel(ref.domainName)) {
+                    logger.debug { "heal: '${ref.domainName}' has no sync handler or heal; skipping (client-only channel)" }
+                }
                 return HealOutcome.Settled
             }
 
