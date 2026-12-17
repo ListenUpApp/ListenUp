@@ -399,6 +399,33 @@ class StatsRepositoryImplTest :
             }
         }
 
+        test("the streak follows a manual zone: two days in Tokyo are one day in UTC") {
+            val db = createInMemoryTestDatabase()
+            try {
+                runTest {
+                    // Thursday 01:00 in Tokyo, and Wednesday 19:00 in Tokyo — both Wednesday in UTC.
+                    db.listeningEventDao().upsert(eventEndingThursdayInTokyo())
+                    val wednesdayInTokyo = Instant.parse("2026-12-16T10:00:00Z").toEpochMilliseconds()
+                    db.listeningEventDao().upsert(
+                        makeEvent("wednesday", startedAt = wednesdayInTokyo - 600_000L, endedAt = wednesdayInTokyo),
+                    )
+                    val prefs = MutableStateFlow(UserPreferences(1f, 0f, 30, 10, null))
+                    val repo =
+                        buildRepo(db, signedIn(), now = lateWednesdayUtc, zone = statsZone(prefs, system = { utc }))
+
+                    repo.observeWeeklyStats().test {
+                        awaitItem().currentStreakDays shouldBe 1
+
+                        prefs.value = prefs.value.copy(statsTimeZone = StatsTimeZone.Manual("Asia/Tokyo"))
+                        awaitItem().currentStreakDays shouldBe 2
+                        cancelAndIgnoreRemainingEvents()
+                    }
+                }
+            } finally {
+                db.close()
+            }
+        }
+
         test("on Automatic, a device that changes zone counts the new zone's days at the next recompute") {
             val db = createInMemoryTestDatabase()
             try {
