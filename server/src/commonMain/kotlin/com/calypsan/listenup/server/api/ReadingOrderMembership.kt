@@ -59,6 +59,12 @@ internal class ReadingOrderMembership(
             EntryAppend.ALREADY_IN_ORDER -> {
                 AppResult.Failure(ReadingOrderError.AlreadyInOrder(debugInfo = "book=${bookId.value}"))
             }
+
+            EntryAppend.ID_TAKEN -> {
+                AppResult.Failure(
+                    ReadingOrderError.InvalidInput(debugInfo = "entry=${entryId.value} names another order or book"),
+                )
+            }
         }
     }
 

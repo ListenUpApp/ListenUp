@@ -54,9 +54,9 @@ interface ReadingOrderService {
 
     /**
      * Appends [bookId] to the order as a new entry under the client-minted, opaque [entryId]
-     * (SERVER-SYNC-04). Replaying an [entryId] the order already holds, live or removed, is Success and
-     * changes nothing. Fails with `AlreadyInOrder` when the book is already in the order under another
-     * entry, `BookOutsideSeries` when the book is in no series of the order's subtree, and `NotFound`
+     * (SERVER-SYNC-04). Replaying the same entry, live or removed, is Success and changes nothing; an
+     * [entryId] already taken by an entry for another order or book is `InvalidInput`. Fails with
+     * `AlreadyInOrder` when the book is already in the order under another entry, `BookOutsideSeries` when the book is in no series of the order's subtree, and `NotFound`
      * when the caller can't see the book.
      */
     suspend fun addBookToReadingOrder(

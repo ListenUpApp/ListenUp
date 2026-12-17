@@ -16,8 +16,11 @@ internal enum class EntryAppend {
     /** The entry is new and now sits at the end of the order. */
     APPENDED,
 
-    /** An entry with that id already exists, live or removed; nothing changed. */
+    /** The same entry already exists, live or removed: this add is a replay, and nothing changed. */
     REPLAYED,
+
+    /** The entry id is already taken by an entry for another order or book; nothing changed. */
+    ID_TAKEN,
 
     /** The book already has a live entry in the order under another id; nothing changed. */
     ALREADY_IN_ORDER,
@@ -152,9 +155,10 @@ class ReadingOrderBookRepository(
         suspendTransaction(db) { readPayload(id.value) }
 
     /**
-     * Appends [bookId] to [orderId] as the entry [entryId], at the end — unless an entry with that id already
-     * exists, live or removed (a replay: nothing changes, and a removed entry stays removed), or the book
-     * already has a live entry in the order (a second whole-book entry is refused). The checks and the write
+     * Appends [bookId] to [orderId] as the entry [entryId], at the end — unless that entry already exists,
+     * live or removed (a replay: nothing changes, and a removed entry stays removed), its id is taken by an
+     * entry for another order or book, or the book already has a live entry in the order (a second
+     * whole-book entry is refused). The checks and the write
      * share one transaction that takes its revision first, so it holds the write lock before it reads, and
      * two concurrent adds of one book can't both pass.
      */
@@ -168,9 +172,14 @@ class ReadingOrderBookRepository(
         return suspendTransaction(db) {
             val revision = nextRevision()
             val queries = db.readingOrderBooksQueries
+            val existing = queries.selectById(entryId.value).executeAsOneOrNull()
             when {
-                queries.existsById(entryId.value).executeAsOne() -> {
-                    EntryAppend.REPLAYED
+                existing != null -> {
+                    if (existing.reading_order_id == orderId && existing.book_id == bookId) {
+                        EntryAppend.REPLAYED
+                    } else {
+                        EntryAppend.ID_TAKEN
+                    }
                 }
 
                 queries.existsLiveForOrderAndBook(orderId, bookId).executeAsOne() -> {

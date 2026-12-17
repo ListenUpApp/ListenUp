@@ -207,6 +207,25 @@ class ReadingOrderMembershipTest :
             }
         }
 
+        test("an add replaying an entry id that names another book or order is InvalidInput, and changes nothing") {
+            withSqlDatabase {
+                sql.seedTestLibraryAndFolder()
+                val deps = makeReadingOrderDeps(this)
+                runTest {
+                    val ids = deps.seedCosmere()
+                    val svc = deps.serviceAs("simon", UserRole.ADMIN)
+                    val other = ReadingOrderId("other")
+                    svc.createReadingOrder(RO, ids.cosmere, "URO")
+                    svc.createReadingOrder(other, ids.cosmere, "Other")
+                    svc.addBookToReadingOrder(RO, BookId("tfe"), entry("e1"))
+                    svc.addBookToReadingOrder(RO, BookId("woa"), entry("e1")).shouldFailWith<ReadingOrderError.InvalidInput>()
+                    svc.addBookToReadingOrder(other, BookId("tfe"), entry("e1")).shouldFailWith<ReadingOrderError.InvalidInput>()
+                    deps.members.liveMembers("ro").map { it.id to it.bookId } shouldContainExactly ["e1" to "tfe"]
+                    deps.members.liveMembers("other") shouldBe []
+                }
+            }
+        }
+
         test("remove leaves alone an entry that belongs to another order") {
             withSqlDatabase {
                 sql.seedTestLibraryAndFolder()
