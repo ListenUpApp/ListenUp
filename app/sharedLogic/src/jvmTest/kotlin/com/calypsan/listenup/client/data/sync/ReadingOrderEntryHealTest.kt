@@ -80,10 +80,13 @@ class ReadingOrderEntryHealTest :
                 rig.queue.drain()
                 rig.reconciler.healOwed()
 
-                rig.db.readingOrderBookDao().findById("e1").shouldNotBeNull().let { entry ->
-                    entry.revision shouldBe 7
-                    entry.deletedAt shouldBe null
-                }
+                val entry =
+                    rig.db
+                        .readingOrderBookDao()
+                        .findById("e1")
+                        .shouldNotBeNull()
+                entry.revision shouldBe 7
+                entry.deletedAt shouldBe null
             }
         }
 
