@@ -48,55 +48,55 @@ sealed interface ReadingOrderMutation {
 }
 
 /**
- * The offline-first outbox payload for a reading order's membership (#962), riding the
- * `reading_order_books` channel. Add and remove are keyed by the junction; reorder is keyed by the order
- * id and coalesces, and the server merges it tolerantly, so it may land either side of an add or remove.
+ * The offline-first outbox payload for a reading order's entries (#962), riding the `reading_order_books`
+ * channel. Add and remove are keyed by the entry id; reorder is keyed by the order id and coalesces, and
+ * the server merges it tolerantly, so it may land either side of an add or remove.
  */
 @Serializable
 sealed interface ReadingOrderBookMutation {
     /**
-     * Append [bookId] to [readingOrderId] under the client-minted [membershipId] — maps to
-     * [com.calypsan.listenup.api.ReadingOrderService.addBookToReadingOrder]. Idempotent.
+     * Append [bookId] to [readingOrderId] as a new entry under the client-minted [entryId] — maps to
+     * [com.calypsan.listenup.api.ReadingOrderService.addBookToReadingOrder]. Replaying it is Success.
      *
-     * @property membershipId the opaque wire id the client minted for the row.
-     * @property readingOrderId the order gaining the book.
+     * @property entryId the opaque entry id the client minted; the server stores the entry under it.
+     * @property readingOrderId the order gaining the entry.
      * @property bookId the book.
      */
     @Serializable
     @SerialName("ReadingOrderBookMutation.Add")
     data class Add(
-        @SerialName("membershipId") val membershipId: String,
+        @SerialName("entryId") val entryId: String,
         @SerialName("readingOrderId") val readingOrderId: String,
         @SerialName("bookId") val bookId: String,
     ) : ReadingOrderBookMutation
 
     /**
-     * Take [bookId] out of [readingOrderId] — maps to
-     * [com.calypsan.listenup.api.ReadingOrderService.removeBookFromReadingOrder]. Idempotent.
+     * Take the entry [entryId] out of [readingOrderId] — maps to
+     * [com.calypsan.listenup.api.ReadingOrderService.removeReadingOrderEntry]. Idempotent.
      *
-     * @property readingOrderId the order losing the book.
-     * @property bookId the book.
+     * @property entryId the entry to remove.
+     * @property readingOrderId the order losing it.
      */
     @Serializable
     @SerialName("ReadingOrderBookMutation.Remove")
     data class Remove(
+        @SerialName("entryId") val entryId: String,
         @SerialName("readingOrderId") val readingOrderId: String,
-        @SerialName("bookId") val bookId: String,
     ) : ReadingOrderBookMutation
 
     /**
-     * Set the order's whole sequence to [orderedBookIds] — maps to
+     * Set the order's whole sequence to [orderedEntryIds] — maps to
      * [com.calypsan.listenup.api.ReadingOrderService.reorderReadingOrder]. Last-write-wins, so the
      * outbox coalesces these.
      *
      * @property readingOrderId the order being rearranged.
-     * @property orderedBookIds its books, first to last.
+     * @property orderedEntryIds its entries, first to last.
      */
     @Serializable
     @SerialName("ReadingOrderBookMutation.Reorder")
     data class Reorder(
         @SerialName("readingOrderId") val readingOrderId: String,
-        @SerialName("orderedBookIds") val orderedBookIds: List<String>,
+        @SerialName("orderedEntryIds") val orderedEntryIds: List<String>,
     ) : ReadingOrderBookMutation
 }
 

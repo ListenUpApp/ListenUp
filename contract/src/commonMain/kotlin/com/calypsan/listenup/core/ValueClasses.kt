@@ -182,6 +182,23 @@ value class ReadingOrderId(
 }
 
 /**
+ * Type-safe wrapper for one entry in a reading order (#962): a book's place in it, addressed by its own
+ * identity rather than the (order, book) pair, so the same book may later appear more than once.
+ * Client-minted (UUID) and opaque, so an entry can be added offline.
+ */
+@Serializable
+@JvmInline
+value class ReadingOrderEntryId(
+    val value: String,
+) {
+    init {
+        require(value.isNotBlank()) { "Reading order entry ID cannot be blank" }
+    }
+
+    override fun toString(): String = value
+}
+
+/**
  * Type-safe wrapper for a merge receipt — the record of what one series or genre merge changed,
  * which is what lets it be undone.
  */
