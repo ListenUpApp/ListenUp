@@ -5,6 +5,7 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.repository.UserPreferences
 import com.calypsan.listenup.client.domain.repository.UserPreferencesRepository
 import com.calypsan.listenup.client.playback.BedtimeSettings
+import com.calypsan.listenup.domain.stats.StatsTimeZone
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -59,6 +60,9 @@ class FakeUserPreferencesRepository(
         lastBedtime = bedtime
         return update { it.copy(bedtime = bedtime) }
     }
+
+    override suspend fun setStatsTimeZone(zone: StatsTimeZone): AppResult<Unit> =
+        update { it.copy(statsTimeZone = zone) }
 
     private fun update(mutate: (UserPreferences) -> UserPreferences): AppResult<Unit> {
         cached.value = mutate(cached.value)

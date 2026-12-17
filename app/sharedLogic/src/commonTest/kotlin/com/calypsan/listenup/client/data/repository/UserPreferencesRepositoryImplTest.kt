@@ -22,6 +22,8 @@ import com.calypsan.listenup.client.playback.BedtimeSettings
 import com.calypsan.listenup.client.playback.BedtimeWindow
 import com.calypsan.listenup.client.playback.SleepTimerMode
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
+import com.calypsan.listenup.domain.stats.StatsTimeZone
+import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
 import dev.mokkery.everySuspend
@@ -386,6 +388,47 @@ class UserPreferencesRepositoryImplTest :
                     UpdateUserPreferencesRequest(
                         bedtime = BedtimePreferencesDto(enabled = true, startMinute = 1320, endMinute = 420, sleepMinutes = 30),
                     )
+            }
+        }
+
+        test("setStatsTimeZone writes the cache at once and enqueues the PATCH") {
+            runTest {
+                val pendingOperationDao = FakePendingOperationV2Dao()
+                val repo = fixture(mock<UserPreferencesService>(), pendingOperationDao = pendingOperationDao)
+
+                repo.setStatsTimeZone(StatsTimeZone.Manual("Asia/Tokyo")) shouldBe AppResult.Success(Unit)
+
+                repo.observePreferences().first().statsTimeZone shouldBe StatsTimeZone.Manual("Asia/Tokyo")
+                pendingOperationDao.queuedPatch() shouldBe
+                    UpdateUserPreferencesRequest(statsTimeZone = StatsTimeZone.Manual("Asia/Tokyo"))
+            }
+        }
+
+        test("a server DTO's stats zone lands in the cache, Automatic as null") {
+            runTest {
+                val dao = FakeUserPreferencesDao()
+                val served =
+                    MutableStateFlow(
+                        UserPreferencesDto(1.0f, 30, 10, null, false, statsTimeZone = StatsTimeZone.Manual("Europe/Paris")),
+                    )
+                val service =
+                    mock<UserPreferencesService> {
+                        everySuspend { getMyPreferences() } calls { AppResult.Success(served.value) }
+                    }
+                val repo = fixture(service, dao)
+
+                repo.observePreferences().test {
+                    awaitItem().statsTimeZone shouldBe StatsTimeZone.Automatic // defaults, nothing cached yet
+                    repo.getPreferences()
+                    awaitItem().statsTimeZone shouldBe StatsTimeZone.Manual("Europe/Paris")
+                    dao.get("u1")?.statsTimeZone shouldBe "Europe/Paris"
+
+                    served.value = served.value.copy(statsTimeZone = StatsTimeZone.Automatic)
+                    repo.getPreferences()
+                    awaitItem().statsTimeZone shouldBe StatsTimeZone.Automatic
+                    dao.get("u1")?.statsTimeZone shouldBe null
+                    cancelAndIgnoreRemainingEvents()
+                }
             }
         }
 

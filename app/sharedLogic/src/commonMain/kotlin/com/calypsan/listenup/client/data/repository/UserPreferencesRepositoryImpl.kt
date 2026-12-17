@@ -18,6 +18,7 @@ import com.calypsan.listenup.client.domain.repository.UserPreferencesRepository
 import com.calypsan.listenup.client.playback.BedtimeSettings
 import com.calypsan.listenup.client.playback.BedtimeWindow
 import com.calypsan.listenup.client.playback.SleepTimerMode
+import com.calypsan.listenup.domain.stats.StatsTimeZone
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -109,6 +110,11 @@ internal class UserPreferencesRepositoryImpl(
             patch = UpdateUserPreferencesRequest(bedtime = bedtime.toDto()),
         ) { it.copy(bedtime = bedtime) }
 
+    override suspend fun setStatsTimeZone(zone: StatsTimeZone): AppResult<Unit> =
+        optimisticUpdate(
+            patch = UpdateUserPreferencesRequest(statsTimeZone = zone),
+        ) { it.copy(statsTimeZone = zone) }
+
     /**
      * Offline-first write: apply [mutate] to the cached row inside the outbox transaction and
      * enqueue [patch] for durable replay on reconnect. The server's authoritative merged result
@@ -156,6 +162,7 @@ internal class UserPreferencesRepositoryImpl(
                     endMinute = bedtime.endMinute,
                     sleepMinutes = bedtime.sleepMinutes,
                 ),
+            statsTimeZone = statsTimeZone,
         )
 
     private fun UserPreferencesEntity.toDomain(): UserPreferences =
@@ -172,6 +179,7 @@ internal class UserPreferencesRepositoryImpl(
                     endMinute = bedtimeEndMinute,
                     sleepMinutes = bedtimeSleepMinutes,
                 ),
+            statsTimeZone = StatsTimeZone.fromStoredId(statsTimeZone),
         )
 
     private fun UserPreferences.toEntity(userId: String): UserPreferencesEntity =
@@ -186,6 +194,7 @@ internal class UserPreferencesRepositoryImpl(
             bedtimeStartMinute = bedtime.window.startMinute,
             bedtimeEndMinute = bedtime.window.endMinute,
             bedtimeSleepMinutes = (bedtime.length as? SleepTimerMode.Duration)?.minutes,
+            statsTimeZone = statsTimeZone.storedId,
         )
 }
 
