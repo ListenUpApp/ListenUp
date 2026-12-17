@@ -97,8 +97,8 @@ struct HomeWrapperTests {
             currentStreakDays: 3,
             longestStreakDays: 5,
             dailyBuckets: [
-                DayBucket(dayOffsetFromToday: 0, totalSeconds: 1_800),
-                DayBucket(dayOffsetFromToday: 1, totalSeconds: 3_600)
+                DayBucket(dayOffsetFromToday: 0, totalSeconds: 1_800, isoDayOfWeek: 3),
+                DayBucket(dayOffsetFromToday: 1, totalSeconds: 3_600, isoDayOfWeek: 2)
             ],
             topGenres: [
                 GenreShare(genreName: "Fantasy", totalSeconds: 6_000),

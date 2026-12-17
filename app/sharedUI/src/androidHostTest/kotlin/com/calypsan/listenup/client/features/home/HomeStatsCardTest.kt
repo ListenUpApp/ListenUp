@@ -38,7 +38,7 @@ class HomeStatsCardTest {
         totalSecondsThisWeek = 29_520L,
         currentStreakDays = current,
         longestStreakDays = best,
-        dailyBuckets = [4_800L, 5_520L, 0L, 1_500L, 6_000L, 7_500L, 4_200L].mapIndexed { i, s -> DayBucket(i, s) },
+        dailyBuckets = wednesdayWeek(4_800L, 5_520L, 0L, 1_500L, 6_000L, 7_500L, 4_200L),
         topGenres = [GenreShare("Fantasy", 6_000L), GenreShare("History", 4_000L)],
     )
 
@@ -98,7 +98,7 @@ class HomeStatsCardTest {
 
     @Test
     fun `a week under an hour totals in minutes alone, never 0h`() {
-        show(week(current = 1, best = 1).copy(dailyBuckets = [2_400L, 0L, 0L, 0L, 0L, 0L, 0L].mapIndexed(::DayBucket)))
+        show(week(current = 1, best = 1).copy(dailyBuckets = wednesdayWeek(2_400L, 0L, 0L, 0L, 0L, 0L, 0L)))
         composeRule.onNodeWithText("40m").assertIsDisplayed()
         composeRule.onAllNodesWithText("0h", substring = true).assertCountEquals(0)
     }
@@ -142,3 +142,7 @@ class HomeStatsCardTest {
         composeRule.onNodeWithTag(HOME_STATS_SKELETON_TAG).assertIsDisplayed()
     }
 }
+
+/** Day buckets from [seconds], today first; today is a Wednesday (ISO 3) and each earlier bucket steps back a weekday. */
+private fun wednesdayWeek(vararg seconds: Long): List<DayBucket> =
+    seconds.mapIndexed { i, s -> DayBucket(i, s, isoDayOfWeek = (2 - i).mod(7) + 1) }

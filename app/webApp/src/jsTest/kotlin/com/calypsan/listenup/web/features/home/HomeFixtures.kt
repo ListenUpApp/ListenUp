@@ -99,7 +99,7 @@ internal fun shelf(
 /**
  * Seven day buckets, today first — the order the repository emits, NOT the order they are drawn.
  * [todaySeconds] is deliberately the smallest value so a spec can tell which bar is today by its
- * height as well as by its class.
+ * height as well as by its class. Today is a Wednesday (ISO 3); each earlier bucket steps back a weekday.
  */
 internal fun weekStats(
     todaySeconds: Long = 60,
@@ -113,8 +113,8 @@ internal fun weekStats(
         currentStreakDays = currentStreakDays,
         longestStreakDays = longestStreakDays,
         dailyBuckets =
-            [DayBucket(0, todaySeconds), DayBucket(1, peakSeconds)] +
-                (2..6).map { DayBucket(it, 0) },
+            [DayBucket(0, todaySeconds, isoDayOfWeek = 3), DayBucket(1, peakSeconds, isoDayOfWeek = 2)] +
+                (2..6).map { DayBucket(it, 0, isoDayOfWeek = (2 - it).mod(7) + 1) },
         topGenres = topGenres,
     )
 

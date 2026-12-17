@@ -1,5 +1,13 @@
 package com.calypsan.listenup.client.domain
 
+import kotlin.time.Clock
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.isoDayNumber
+import kotlinx.datetime.minus
+import kotlinx.datetime.toLocalDateTime
+
 /**
  * Aggregated personal listening stats for the last 7 days.
  *
@@ -28,10 +36,20 @@ data class WeeklyStats(
     val isEverEmpty: Boolean get() = totalSecondsThisWeek == 0L && longestStreakDays == 0
 
     companion object {
-        /** Safe zero value emitted while no user is signed in or before events load. */
-        fun empty(): WeeklyStats =
+        /**
+         * Safe zero value emitted while no user is signed in or before events load, its buckets
+         * stamped from [today]: the stats zone's today when the repository has one, otherwise the
+         * device's (a placeholder shown only before the first real emission).
+         */
+        fun empty(
+            today: LocalDate =
+                Clock.System
+                    .now()
+                    .toLocalDateTime(TimeZone.currentSystemDefault())
+                    .date,
+        ): WeeklyStats =
             WeeklyStats(
-                dailyBuckets = List(7) { offset -> DayBucket(dayOffsetFromToday = offset, totalSeconds = 0L) },
+                dailyBuckets = zeroWeek(today),
                 currentStreakDays = 0,
                 longestStreakDays = 0,
                 topGenres = [],
@@ -39,6 +57,18 @@ data class WeeklyStats(
             )
     }
 }
+
+private const val DAYS_IN_WEEK = 7
+
+/** Seven empty buckets, today first, each stamped with its weekday counted back from [today]. */
+internal fun zeroWeek(today: LocalDate): List<DayBucket> =
+    List(DAYS_IN_WEEK) { offset ->
+        DayBucket(
+            dayOffsetFromToday = offset,
+            totalSeconds = 0L,
+            isoDayOfWeek = today.minus(offset, DateTimeUnit.DAY).dayOfWeek.isoDayNumber,
+        )
+    }
 
 /**
  * Listening total for a single calendar day.
@@ -49,6 +79,8 @@ data class WeeklyStats(
 data class DayBucket(
     val dayOffsetFromToday: Int,
     val totalSeconds: Long,
+    /** ISO day of week of this bucket's date in the stats zone: 1 = Monday … 7 = Sunday. */
+    val isoDayOfWeek: Int,
 )
 
 /** Genre total within the 7-day window, used for the genre breakdown chart. */

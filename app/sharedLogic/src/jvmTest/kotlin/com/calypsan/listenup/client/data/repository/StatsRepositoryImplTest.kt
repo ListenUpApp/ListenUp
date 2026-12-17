@@ -13,13 +13,19 @@ import com.calypsan.listenup.client.domain.WeeklyStats
 import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.PendingRegistration
+import com.calypsan.listenup.client.domain.repository.UserPreferences
+import com.calypsan.listenup.client.domain.stats.statsZone
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.FolderId
 import com.calypsan.listenup.core.LibraryId
 import com.calypsan.listenup.core.Timestamp
+import com.calypsan.listenup.domain.stats.StatsTimeZone
+import app.cash.turbine.test
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -27,6 +33,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 
 /**
@@ -69,10 +76,10 @@ class StatsRepositoryImplTest :
                 deviceLabel = null,
             )
 
-        /** Returns a deterministic clock that always returns [nowInstant]. */
-        fun fixedClock(): Clock =
+        /** Returns a deterministic clock that always returns [at]. */
+        fun fixedClock(at: Instant = nowInstant): Clock =
             object : Clock {
-                override fun now(): Instant = nowInstant
+                override fun now(): Instant = at
             }
 
         fun makePosition(
@@ -93,17 +100,31 @@ class StatsRepositoryImplTest :
         fun buildRepo(
             db: com.calypsan.listenup.client.data.local.db.ListenUpDatabase,
             authFlow: MutableStateFlow<AuthState>,
+            now: Instant = nowInstant,
+            zone: Flow<() -> TimeZone> = flowOf { utc },
+            // Replace the infinite midnightPulse with a single-shot emitter so
+            // runTest never sees uncompleted delay coroutines.
+            ticker: Flow<Unit> = flowOf(Unit),
         ) = StatsRepositoryImpl(
             listeningEventDao = db.listeningEventDao(),
             genreDao = db.genreDao(),
             playbackPositionDao = db.playbackPositionDao(),
             authSession = FakeAuthSession(authFlow),
-            clock = fixedClock(),
-            timeZone = { utc },
-            // Replace the infinite midnightPulse with a single-shot emitter so
-            // runTest never sees uncompleted delay coroutines.
-            ticker = flowOf(Unit),
+            clock = fixedClock(now),
+            statsZone = zone,
+            ticker = ticker,
         )
+
+        fun signedIn() = MutableStateFlow<AuthState>(AuthState.Authenticated(UserId("u1"), SessionId("s1")))
+
+        // 2026-12-16T23:30Z: Wednesday the 16th in UTC, already Thursday the 17th (08:30) in Tokyo.
+        val lateWednesdayUtc = Instant.parse("2026-12-16T23:30:00Z")
+
+        // Ten minutes ending 2026-12-16T16:00Z: Wednesday 16:00 in UTC, Thursday 01:00 in Tokyo.
+        fun eventEndingThursdayInTokyo(): ListeningEventEntity {
+            val endedAt = Instant.parse("2026-12-16T16:00:00Z").toEpochMilliseconds()
+            return makeEvent("tokyo", startedAt = endedAt - 600_000L, endedAt = endedAt)
+        }
 
         // ---- tests ----
 
@@ -133,7 +154,7 @@ class StatsRepositoryImplTest :
                     val repo = buildRepo(db, authFlow)
 
                     val stats = repo.observeWeeklyStats().first()
-                    stats shouldBe WeeklyStats.empty()
+                    stats shouldBe WeeklyStats.empty(today = LocalDate(2026, 5, 23))
                     stats.isEverEmpty shouldBe true
                 }
             } finally {
@@ -345,6 +366,66 @@ class StatsRepositoryImplTest :
                     val stats = repo.observeWeeklyStats().first()
                     stats.currentStreakDays shouldBe 2
                     stats.longestStreakDays shouldBe 2
+                }
+            } finally {
+                db.close()
+            }
+        }
+
+        test("buckets follow a manual zone across a midnight the device hasn't reached") {
+            val db = createInMemoryTestDatabase()
+            try {
+                runTest {
+                    db.listeningEventDao().upsert(eventEndingThursdayInTokyo())
+                    val prefs = MutableStateFlow(UserPreferences(1f, 0f, 30, 10, null))
+                    val repo =
+                        buildRepo(db, signedIn(), now = lateWednesdayUtc, zone = statsZone(prefs, system = { utc }))
+
+                    repo.observeWeeklyStats().test {
+                        val inUtc = awaitItem()
+                        inUtc.dailyBuckets[0].totalSeconds shouldBe 600L
+                        inUtc.dailyBuckets[0].isoDayOfWeek shouldBe 3
+
+                        prefs.value = prefs.value.copy(statsTimeZone = StatsTimeZone.Manual("Asia/Tokyo"))
+                        val inTokyo = awaitItem()
+                        inTokyo.dailyBuckets[0].totalSeconds shouldBe 600L
+                        inTokyo.dailyBuckets[0].isoDayOfWeek shouldBe 4
+                        inTokyo.dailyBuckets[1].isoDayOfWeek shouldBe 3
+                        cancelAndIgnoreRemainingEvents()
+                    }
+                }
+            } finally {
+                db.close()
+            }
+        }
+
+        test("on Automatic, a device that changes zone counts the new zone's days at the next recompute") {
+            val db = createInMemoryTestDatabase()
+            try {
+                runTest {
+                    db.listeningEventDao().upsert(eventEndingThursdayInTokyo())
+                    var device: TimeZone = utc
+                    val ticker = MutableSharedFlow<Unit>(replay = 1).apply { tryEmit(Unit) }
+                    val prefs = MutableStateFlow(UserPreferences(1f, 0f, 30, 10, null))
+                    val repo =
+                        buildRepo(
+                            db,
+                            signedIn(),
+                            now = lateWednesdayUtc,
+                            zone = statsZone(prefs, system = { device }),
+                            ticker = ticker,
+                        )
+
+                    repo.observeWeeklyStats().test {
+                        awaitItem().dailyBuckets[0].isoDayOfWeek shouldBe 3
+
+                        device = TimeZone.of("Asia/Tokyo")
+                        ticker.emit(Unit)
+                        val afterTravel = awaitItem()
+                        afterTravel.dailyBuckets[0].isoDayOfWeek shouldBe 4
+                        afterTravel.dailyBuckets[0].totalSeconds shouldBe 600L
+                        cancelAndIgnoreRemainingEvents()
+                    }
                 }
             } finally {
                 db.close()

@@ -83,12 +83,13 @@ internal fun weekWithStreak() =
         totalSecondsThisWeek = 29_520L,
         currentStreakDays = 5,
         longestStreakDays = 12,
+        // Today is a Wednesday (ISO 3); each earlier bucket steps back a weekday.
         dailyBuckets =
             [4_800L, 5_520L, 0L, 1_500L, 6_000L, 7_500L, 4_200L].mapIndexed {
                 i,
                 s,
                 ->
-                DayBucket(i, s)
+                DayBucket(i, s, isoDayOfWeek = (2 - i).mod(7) + 1)
             },
         topGenres =
             [
