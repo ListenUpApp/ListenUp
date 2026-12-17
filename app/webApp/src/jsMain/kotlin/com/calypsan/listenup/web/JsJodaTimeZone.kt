@@ -4,6 +4,7 @@ package com.calypsan.listenup.web
  * kotlinx-datetime on JS resolves named zones through js-joda, which ships without tz data. Importing
  * `@js-joda/timezone` registers the IANA database, so `TimeZone.of("Asia/Tokyo")` and
  * `TimeZone.availableZoneIds` work — the stats time zone picker and a manual stats zone need both.
+ * The plugin reads the browser's zone once, at load, so Automatic follows a zone change only after a reload.
  */
 @JsModule("@js-joda/timezone")
 @JsNonModule
