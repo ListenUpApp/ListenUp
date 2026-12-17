@@ -80,3 +80,7 @@ VALUES (
 -- distinguish a 0-row UPDATE (→ insert) from a successful one.
 changes:
 SELECT changes();
+
+-- Test seam: plant a raw stats_time_zone (e.g. one the tz database no longer knows).
+setStatsTimeZoneForTest:
+UPDATE user_settings SET stats_time_zone = :stats_time_zone WHERE user_id = :user_id;
