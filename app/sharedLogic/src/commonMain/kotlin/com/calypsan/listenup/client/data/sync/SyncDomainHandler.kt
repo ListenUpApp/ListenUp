@@ -56,14 +56,15 @@ internal interface SyncDomainHandler<T : Any> {
      * The targeted fetch that re-reads current server truth for the entity behind an outbox op keyed
      * [outboxKey] — what reconcile-on-drain and the DRIFT-1 heal send. Defaults to reading the key as
      * a wire id; a domain whose ops are keyed otherwise (a rating by its book, a junction by its pair)
-     * translates it, and returns null when no targeted fetch can serve the entity.
+     * translates it, and returns null when no targeted fetch can serve the entity. Suspends so a domain can
+     * read its own rows to decide what the key names.
      */
-    fun refetchForOutboxKey(outboxKey: String): TargetedFetch? = TargetedFetch.ByIds([outboxKey])
+    suspend fun refetchForOutboxKey(outboxKey: String): TargetedFetch? = TargetedFetch.ByIds([outboxKey])
 
     /**
      * Undoes the optimistic local write behind an outbox op keyed [outboxKey] that was dead-lettered
-     * or dismissed, for a domain where [refetchForOutboxKey] is null so no re-read can heal it.
-     * A no-op by default.
+     * or dismissed, when no re-read can heal it: [refetchForOutboxKey] is null, or its re-read by id
+     * returned no live row for the key, so the server never stored what the op wrote. A no-op by default.
      */
     suspend fun discardUnacknowledged(outboxKey: String) {}
 

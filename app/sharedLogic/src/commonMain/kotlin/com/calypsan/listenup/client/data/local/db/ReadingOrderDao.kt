@@ -64,6 +64,13 @@ internal interface ReadingOrderBookDao {
     @Query("SELECT * FROM reading_order_books WHERE syncId = :syncId")
     suspend fun findById(syncId: String): ReadingOrderBookEntity?
 
+    /** The books of [readingOrderId]'s live entries — what a reorder's re-read fetches by. */
+    @Query(
+        "SELECT DISTINCT bookId FROM reading_order_books WHERE readingOrderId = :readingOrderId " +
+            "AND deletedAt IS NULL ORDER BY bookId",
+    )
+    suspend fun liveBookIdsForOrder(readingOrderId: String): List<String>
+
     /** Wire ids of every live membership — the access gate's sweep set. */
     @Query("SELECT syncId FROM reading_order_books WHERE deletedAt IS NULL")
     suspend fun liveIds(): List<String>

@@ -22,11 +22,13 @@ import com.calypsan.listenup.client.data.sync.TargetedFetch
  * `shelf_books` reasoning: shielding every frame for the order would also hold back another device's add.
  * A stale echo may briefly flicker a queued reorder; the reorder's own echo restores it when it drains.
  *
- * **Heal.** The `shelf_books` shape: no targeted fetch can undo a refused add, because the server never
- * stored the entry the client minted, so a re-read returns nothing to replace it with. The heal itself
- * deletes the entry instead ([OutboxKeying.discardUnacknowledged]) — only while its revision is 0, so an
- * entry the server acknowledged is never removed by it — and a revision-0 row stays out of the digest.
- * Echoes a drained op's shield dropped converge through `?since=` catch-up and the digest.
+ * **Re-reads.** Reconcile-on-drain and the dead-letter heal re-read an entry op by its entry id, through the
+ * server's access-filtered pull by id, so a held-back echo lands as soon as the op drains and a refused remove
+ * gets its entry back. A refused add's entry was never stored, so that re-read returns nothing and the heal
+ * deletes the entry instead ([OutboxKeying.discardUnacknowledged]) — only while its revision is 0, so an entry
+ * the server acknowledged is never removed by it — and a revision-0 row stays out of the digest. A reorder's
+ * re-read takes every entry of the order's books, so a refused one puts the server's positions back; the
+ * digest can't see a position-only change.
  */
 internal fun readingOrderBooksDomain(database: ListenUpDatabase): MirroredDomain<ReadingOrderBookSyncPayload> {
     val apply = ReadingOrderBookMirrorApply(database)
@@ -68,7 +70,16 @@ internal fun readingOrderBooksDomain(database: ListenUpDatabase): MirroredDomain
         outboxKeying =
             OutboxKeying(
                 keysOf = { setOf(it.id) },
-                refetchFor = { null },
+                refetchFor = { key ->
+                    // A reorder is keyed by its order: re-read every entry of the order's books. Anything
+                    // else is keyed by its entry id, which the access-filtered pull serves directly.
+                    database
+                        .readingOrderBookDao()
+                        .liveBookIdsForOrder(key)
+                        .takeIf { it.isNotEmpty() }
+                        ?.let { TargetedFetch.ByBookIds(it) }
+                        ?: TargetedFetch.ByIds([key])
+                },
                 discardUnacknowledged = { key -> database.readingOrderBookDao().deleteUnacknowledged(key) },
             ),
     )

@@ -81,7 +81,9 @@ internal class DrainReconciler(
      * edit (DRIFT-1). Triggered when an outbox op dead-lettered or was dismissed: the local row's
      * `(id, revision)` is unchanged, so no digest reconcile, `?since=` catch-up, or firehose echo repairs
      * a content-only divergence — only a targeted re-fetch does, translated from the op's key through
-     * [SyncDomainHandler.refetchForOutboxKey] (skipped when the domain declares none can serve it).
+     * [SyncDomainHandler.refetchForOutboxKey] (skipped when the domain declares none can serve it). A re-read
+     * by id that comes back without the entity hands it to [SyncDomainHandler.discardUnacknowledged]: the
+     * server never stored what the op wrote, so no fetched row will replace it.
      * The equal-revision re-fetch applies through the normal `ServerWins` strict-`>` guard (equal
      * revisions are not stale), so no force override is needed.
      *
@@ -119,6 +121,11 @@ internal class DrainReconciler(
         val typed = handler as SyncDomainHandler<Any>
         return when (val result = catchUpMutex.withLock { catchUp.fetchTransient(typed, fetch) }) {
             is AppResult.Success -> {
+                // A re-read by id that came back without the entity: the server never stored what the op
+                // wrote (a refused create under a client-minted id), so no fetched row can replace it.
+                if (fetch is TargetedFetch.ByIds && ref.entityId in fetch.ids && ref.entityId !in result.data) {
+                    handler.discardUnacknowledged(ref.entityId)
+                }
                 HealOutcome.Settled
             }
 
