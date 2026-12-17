@@ -13,6 +13,8 @@ import com.calypsan.listenup.client.features.settings.HardcoverMatchScreen
 import com.calypsan.listenup.client.features.settings.HardcoverSettingsScreen
 import com.calypsan.listenup.client.features.settings.NotificationSettingsScreen
 import com.calypsan.listenup.client.features.settings.SettingsScreen
+import com.calypsan.listenup.client.features.settings.TimeZonePickerScreen
+import com.calypsan.listenup.client.features.settings.TimeZoneScreen
 import com.calypsan.listenup.client.navigation.popFrom
 import com.calypsan.listenup.client.navigation.AdminCategories
 import com.calypsan.listenup.client.navigation.Devices
@@ -24,6 +26,8 @@ import com.calypsan.listenup.client.navigation.Licenses
 import com.calypsan.listenup.client.navigation.NotificationSettings
 import com.calypsan.listenup.client.navigation.Settings
 import com.calypsan.listenup.client.navigation.Storage
+import com.calypsan.listenup.client.navigation.TimeZonePicker
+import com.calypsan.listenup.client.navigation.TimeZoneSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -42,6 +46,9 @@ internal fun EntryProviderScope<NavKey>.settingsEntries(
             },
             onNavigateToDevices = {
                 backStack.add(Devices)
+            },
+            onNavigateToTimeZone = {
+                backStack.add(TimeZoneSettings)
             },
             onNavigateToStorage = {
                 backStack.add(Storage)
@@ -130,6 +137,18 @@ internal fun EntryProviderScope<NavKey>.settingsEntries(
             onBack = {
                 backStack.popFrom(Devices)
             },
+        )
+    }
+    entry<TimeZoneSettings> {
+        TimeZoneScreen(
+            onBack = { backStack.popFrom(TimeZoneSettings) },
+            onOpenPicker = { backStack.add(TimeZonePicker) },
+        )
+    }
+    entry<TimeZonePicker> {
+        TimeZonePickerScreen(
+            onBack = { backStack.popFrom(TimeZonePicker) },
+            onPicked = { backStack.popFrom(TimeZonePicker) },
         )
     }
 }
