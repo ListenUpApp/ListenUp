@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import com.calypsan.listenup.client.presentation.WhileSubscribedForUi
 import com.calypsan.listenup.client.domain.stats.TimeZoneCatalog
@@ -117,6 +118,7 @@ class SettingsViewModel(
     permissionsRepository: PermissionsRepository,
     appVersion: String,
     private val errorBus: ErrorBus,
+    private val appScope: CoroutineScope,
     private val deviceZoneId: () -> String = { TimeZone.currentSystemDefault().id },
 ) : ViewModel() {
     // Internal mutable state for settings that aren't reactive StateFlows
@@ -380,9 +382,13 @@ class SettingsViewModel(
         }
     }
 
-    /** Count listening days in [zone]: Automatic (the device) or a manual IANA zone. */
+    /**
+     * Count listening days in [zone]: Automatic (the device) or a manual IANA zone. Runs on [appScope], not
+     * viewModelScope: the zone list closes the moment a zone is picked, clearing its ViewModel before the
+     * write has run.
+     */
     fun setStatsTimeZone(zone: StatsTimeZone) {
-        viewModelScope.launch {
+        appScope.launch {
             userPreferencesRepository
                 .setStatsTimeZone(zone)
                 .onFailure { logger.warn { "Failed to sync stats time zone to server: ${it.message}" } }

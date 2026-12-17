@@ -18,6 +18,7 @@ import com.calypsan.listenup.client.data.remote.forTest
 import com.calypsan.listenup.client.data.sync.OfflineEditor
 import com.calypsan.listenup.client.data.sync.PendingOperationQueue
 import com.calypsan.listenup.client.data.sync.PendingOperationSender
+import com.calypsan.listenup.client.data.sync.domains.OutboxInFlightQuery
 import com.calypsan.listenup.client.playback.BedtimeSettings
 import com.calypsan.listenup.client.playback.BedtimeWindow
 import com.calypsan.listenup.client.playback.SleepTimerMode
@@ -232,13 +233,14 @@ class UserPreferencesRepositoryImplTest :
             dao: UserPreferencesDao = FakeUserPreferencesDao(),
             pendingOperationDao: PendingOperationV2Dao = FakePendingOperationV2Dao(),
         ): UserPreferencesRepositoryImpl {
+            val queue =
+                PendingOperationQueue(
+                    dao = pendingOperationDao,
+                    sender = PendingOperationSender { AppResult.Success(Unit) },
+                )
             val offlineEditor =
                 OfflineEditor(
-                    pendingQueue =
-                        PendingOperationQueue(
-                            dao = pendingOperationDao,
-                            sender = PendingOperationSender { AppResult.Success(Unit) },
-                        ),
+                    pendingQueue = queue,
                     transactionRunner = passthroughTransactionRunner,
                     authSession = FakeAuthSession(userId = "u1"),
                 )
@@ -247,6 +249,7 @@ class UserPreferencesRepositoryImplTest :
                 dao,
                 FakeAuthSession(userId = "u1"),
                 offlineEditor,
+                inFlightOutbox = OutboxInFlightQuery(queue::hasQueuedOpFor),
             )
         }
 
@@ -284,6 +287,24 @@ class UserPreferencesRepositoryImplTest :
                         defaultSkipBackwardSec = 15,
                         defaultSleepTimerMin = 20,
                     )
+            }
+        }
+
+        test("a server read while a preference edit is still queued leaves the edit in place") {
+            runTest {
+                val dao = FakeUserPreferencesDao()
+                val service =
+                    mock<UserPreferencesService> {
+                        everySuspend { getMyPreferences() } returns
+                            AppResult.Success(UserPreferencesDto(1.0f, 30, 10, null, false))
+                    }
+                val repo = fixture(service, dao)
+
+                repo.setStatsTimeZone(StatsTimeZone.Manual("Asia/Tokyo"))
+                // A read that left the server before the edit did, landing after it.
+                repo.getPreferences()
+
+                dao.get("u1")?.statsTimeZone shouldBe "Asia/Tokyo"
             }
         }
 

@@ -11,7 +11,9 @@ import com.calypsan.listenup.client.data.local.db.UserPreferencesDao
 import com.calypsan.listenup.client.data.local.db.UserPreferencesEntity
 import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.data.sync.OfflineEditor
+import com.calypsan.listenup.client.data.sync.domains.NoOutboxInFlight
 import com.calypsan.listenup.client.data.sync.domains.OutboxChannels
+import com.calypsan.listenup.client.data.sync.domains.OutboxInFlightQuery
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.UserPreferences
 import com.calypsan.listenup.client.domain.repository.UserPreferencesRepository
@@ -41,7 +43,8 @@ private val DEFAULTS =
  * - [observePreferences] reads the cached row reactively, so the UI works offline and a cross-device
  *   change lands live once a [com.calypsan.listenup.api.sync.SyncControl.PreferencesChanged] nudge
  *   re-pulls it.
- * - [getPreferences] fetches from the server and writes through to Room (authoritative refresh).
+ * - [getPreferences] fetches from the server and writes through to Room (authoritative refresh), unless an edit
+ *   is still queued ([inFlightOutbox]): a read that left before the edit would otherwise revert it until the echo.
  * - The setters write Room optimistically (instant UI) and enqueue the single-field PATCH through
  *   [OfflineEditor] — so a change made offline persists and replays on reconnect rather than being
  *   lost. Re-applying identical values is a no-op, so a firehose echo (via [getPreferences]) never
@@ -55,6 +58,7 @@ internal class UserPreferencesRepositoryImpl(
     private val dao: UserPreferencesDao,
     private val authSession: AuthSession,
     private val offlineEditor: OfflineEditor,
+    private val inFlightOutbox: OutboxInFlightQuery = NoOutboxInFlight,
 ) : UserPreferencesRepository {
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     override fun observePreferences(): Flow<UserPreferences> =
@@ -73,7 +77,7 @@ internal class UserPreferencesRepositoryImpl(
         channel
             .call(idempotent = true) { it.getMyPreferences() }
             .map { it.toDomain() }
-            .also { result -> if (result is AppResult.Success) cache(result.data) }
+            .also { result -> if (result is AppResult.Success) cacheUnlessEditQueued(result.data) }
 
     override suspend fun setDefaultPlaybackSpeed(speed: Float): AppResult<Unit> =
         optimisticUpdate(
@@ -137,6 +141,17 @@ internal class UserPreferencesRepositoryImpl(
     private suspend fun cachedOrDefaults(): UserPreferences {
         val userId = authSession.getUserId() ?: return DEFAULTS
         return dao.get(userId)?.toDomain() ?: DEFAULTS
+    }
+
+    /**
+     * The anti-flicker shield for a server read: while an edit is still queued, the read may predate it, so the
+     * optimistic value stays and the edit's own echo brings the server's. A dead-lettered edit no longer counts,
+     * so the heal's read lands.
+     */
+    private suspend fun cacheUnlessEditQueued(preferences: UserPreferences) {
+        val userId = authSession.getUserId() ?: return
+        if (inFlightOutbox.isQueued(OutboxChannels.Preferences.name, userId)) return
+        cache(preferences)
     }
 
     /**

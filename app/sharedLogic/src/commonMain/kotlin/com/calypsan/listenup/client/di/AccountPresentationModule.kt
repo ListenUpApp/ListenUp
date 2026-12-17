@@ -98,6 +98,7 @@ internal val settingsPresentationModule =
                 permissionsRepository = get(),
                 appVersion = get(named("clientVersion")),
                 errorBus = get(),
+                appScope = get(qualifier = named(APP_SCOPE)),
             )
         }
         // Settings → Account → Hardcover: connect, sync, the books that need a match, disconnect.

@@ -34,7 +34,10 @@ import dev.mokkery.mock
 import dev.mokkery.verifySuspend
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -96,6 +99,7 @@ class SettingsViewModelTest :
             fun build(
                 syncedPreferences: UserPreferencesRepository = userPreferencesRepository,
                 deviceZoneId: String = "Europe/London",
+                appScope: CoroutineScope = CoroutineScope(testDispatcher),
             ): SettingsViewModel =
                 SettingsViewModel(
                     libraryPreferences = libraryPreferences,
@@ -109,6 +113,7 @@ class SettingsViewModelTest :
                     permissionsRepository = permissions,
                     appVersion = BUILD_VERSION,
                     errorBus = errorBus,
+                    appScope = appScope,
                     deviceZoneId = { deviceZoneId },
                 )
         }
@@ -198,6 +203,21 @@ class SettingsViewModelTest :
                 advanceUntilIdle()
 
                 viewModel.setStatsTimeZone(StatsTimeZone.Manual("Asia/Tokyo"))
+                advanceUntilIdle()
+
+                prefs.observePreferences().first().statsTimeZone shouldBe StatsTimeZone.Manual("Asia/Tokyo")
+            }
+        }
+
+        test("a zone picked as its screen closes is still saved") {
+            runTest {
+                val prefs = FakeUserPreferencesRepository()
+                val viewModel = createFixture().build(prefs, appScope = backgroundScope)
+                advanceUntilIdle()
+
+                viewModel.setStatsTimeZone(StatsTimeZone.Manual("Asia/Tokyo"))
+                // The picker pops at once, clearing its ViewModel before the write has run.
+                viewModel.viewModelScope.cancel()
                 advanceUntilIdle()
 
                 prefs.observePreferences().first().statsTimeZone shouldBe StatsTimeZone.Manual("Asia/Tokyo")
