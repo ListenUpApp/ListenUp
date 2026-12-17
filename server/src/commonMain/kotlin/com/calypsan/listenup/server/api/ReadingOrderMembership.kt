@@ -28,10 +28,11 @@ internal class ReadingOrderMembership(
 ) {
     /**
      * Appends [bookId] to [order] as the entry [entryId]. The book must be one [caller] can see (else
-     * NotFound, so its existence never leaks) and must sit in a series of the order's subtree. Replaying an
-     * [entryId] that exists, live or removed, changes nothing; a book already live in the order under another
-     * entry is `AlreadyInOrder` — a Success there would leave the caller's optimistic entry under an id the
-     * server never stores. A removed book comes back as a new entry, at the end.
+     * NotFound, so its existence never leaks) and must sit in a series of the order's subtree. Replaying the
+     * same entry, live or removed, changes nothing; an [entryId] taken by another order's or book's entry is
+     * `InvalidInput`; a book already live in the order under another entry is `AlreadyInOrder` — a Success
+     * there would leave the caller's optimistic entry under an id the server never stores. A removed book
+     * comes back as a new entry, at the end.
      */
     suspend fun add(
         order: ReadingOrderSyncPayload,
@@ -69,9 +70,8 @@ internal class ReadingOrderMembership(
         order: ReadingOrderSyncPayload,
         entryId: ReadingOrderEntryId,
     ): AppResult<Unit> {
-        val entry = members.findAny(entryId)
-        if (entry == null || entry.deletedAt != null || entry.readingOrderId != order.id) return AppResult.Success(Unit)
-        return members.softDelete(entryId)
+        val _ = members.removeEntry(order.id, entryId)
+        return AppResult.Success(Unit)
     }
 
     /** Rearranges [order]'s entries by [tolerantOrder]; only rows whose position changes are rewritten. */

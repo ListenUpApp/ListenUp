@@ -198,6 +198,30 @@ class ReadingOrderBookRepository(
     }
 
     /**
+     * Removes the entry [entryId] from [orderId], when it is live there. Returns false, writing nothing, for
+     * an entry that is unknown, already removed, or another order's. The check and the tombstone share one
+     * transaction that takes its revision first, so concurrent removes tombstone the entry exactly once.
+     */
+    internal suspend fun removeEntry(
+        orderId: String,
+        entryId: ReadingOrderEntryId,
+    ): Boolean {
+        val suppressed = currentCoroutineContext()[FirehoseSuppressed.Key] != null
+        val capture = currentCoroutineContext()[FrameCapture.Key]
+        return suspendTransaction(db) {
+            val revision = nextRevision()
+            val entry = db.readingOrderBooksQueries.selectById(entryId.value).executeAsOneOrNull()
+            if (entry == null || entry.deleted_at != null || entry.reading_order_id != orderId) {
+                false
+            } else {
+                val event = softDeleteInOpenTransaction(entryId, suppressed, revision = revision)
+                if (event != null && !suppressed) captureAfterCommit(capture, event)
+                event != null
+            }
+        }
+    }
+
+    /**
      * Rearranges [orderId]'s live entries into [arrangement] (a function of the current entry ids, first to
      * last, returning their new sequence), and rewrites — with a fresh revision and event
      * each — only the rows whose position changes. One transaction, so a concurrent add can't interleave.

@@ -5,6 +5,7 @@ package com.calypsan.listenup.server.api
 import com.calypsan.listenup.api.dto.auth.UserRole
 import com.calypsan.listenup.api.error.ReadingOrderError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.api.sync.SyncEvent
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.ReadingOrderId
@@ -168,6 +169,40 @@ class ReadingOrderMembershipTest :
                     svc.removeReadingOrderEntry(RO, entry("e1")).shouldBeInstanceOf<AppResult.Success<Unit>>()
                     svc.removeReadingOrderEntry(RO, entry("ghost")).shouldBeInstanceOf<AppResult.Success<Unit>>()
                     deps.members.liveMembers("ro").map { it.id } shouldContainExactly ["e2"]
+                }
+            }
+        }
+
+        test("concurrent removes of one entry are all Success and tombstone it exactly once") {
+            withSqlDatabase {
+                sql.seedTestLibraryAndFolder()
+                val deps = makeReadingOrderDeps(this)
+                runTest {
+                    val ids = deps.seedCosmere()
+                    val svc = deps.serviceAs("simon", UserRole.ADMIN)
+                    val orders = (0 until CONCURRENT_ROUNDS).map { ReadingOrderId("ro-$it") }
+                    orders.forEach { order ->
+                        svc.createReadingOrder(order, ids.cosmere, order.value)
+                        svc.addBookToReadingOrder(order, BookId("tfe"), entry("${order.value}-e"))
+                    }
+                    val outcomes =
+                        withContext(Dispatchers.IO) {
+                            orders
+                                .flatMap { order ->
+                                    (0 until CONCURRENT_ADDS).map {
+                                        async { svc.removeReadingOrderEntry(order, entry("${order.value}-e")) }
+                                    }
+                                }.awaitAll()
+                        }
+                    outcomes.forEach { it.shouldBeInstanceOf<AppResult.Success<Unit>>() }
+                    val deletions =
+                        deps.hierarchy.bus
+                            .subscribe()
+                            .replayCache
+                            .map { it.event }
+                            .filterIsInstance<SyncEvent.Deleted>()
+                            .map { it.id }
+                    orders.forEach { order -> deletions.count { it == "${order.value}-e" } shouldBe 1 }
                 }
             }
         }
