@@ -75,6 +75,10 @@ private val ALLOWED: Map<String, String> =
             "An aria-hidden expand chevron inside a role=\"tree\" row. The tree pattern gives the keyboard " +
             "Right/Left on the focused row for the same expand/collapse; a focusable button nested in a " +
             "treeitem would break its single tab stop.",
+        "features/settings/TimeZoneDialog.kt#tz-opt" to
+            "An option of a combobox's listbox. Focus stays in the search field, which owns the keys (arrows move " +
+            "`aria-activedescendant`, Enter picks), as the command palette's options do; an option taking focus or " +
+            "keys of its own would break that pattern. The click is the mouse's way to pick the same option.",
     )
 
 /** `path relative to the web package` → source text, for every `:app:webApp` jsMain file. */

@@ -107,11 +107,9 @@ internal fun statsTimeZoneFooter(
             "Syncs to your other devices."
     val chosen = (statsTimeZone as? StatsTimeZone.Manual)?.zoneId?.let(TimeZoneCatalog::entry)
     val away =
-        if (chosen != null && deviceZone != null && chosen.id != deviceZone.id) {
+        ifOrNull(chosen != null && deviceZone != null && chosen.id != deviceZone.id) {
             "This browser is in ${deviceZone.city} (${deviceZone.offsetLabel}). Your listening days start at " +
                 "midnight in ${chosen.city} (${chosen.offsetLabel})."
-        } else {
-            null
         }
     return listOfNotNull(rule, away)
 }

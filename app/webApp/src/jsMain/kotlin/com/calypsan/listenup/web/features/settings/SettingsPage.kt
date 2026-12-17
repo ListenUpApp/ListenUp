@@ -266,7 +266,7 @@ private fun Section(
     heading: String,
     note: String?,
     lead: (@Composable () -> Unit)? = null,
-    footer: List<String> = emptyList(),
+    footer: List<String> = [],
     content: @Composable () -> Unit,
 ) {
     Div(attrs = { classes("set-section") }) {
