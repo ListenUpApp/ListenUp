@@ -10,6 +10,7 @@ import com.calypsan.listenup.client.playback.SleepTimerMode
 import com.calypsan.listenup.client.presentation.settings.HardcoverRowState
 import com.calypsan.listenup.client.presentation.settings.SettingsUiState
 import com.calypsan.listenup.domain.VolumeBoostLimits
+import com.calypsan.listenup.domain.stats.StatsTimeZone
 import com.calypsan.listenup.web.design.PageHeader
 import com.calypsan.listenup.web.features.nowplaying.formatBoost
 import com.calypsan.listenup.web.design.CheckboxField
@@ -35,6 +36,9 @@ import org.jetbrains.compose.web.dom.Text
  * [com.calypsan.listenup.web.features.nowplaying.SleepTimerPicker]). Bedtime sits beside it, in the Sleep timer
  * section: the browser plays books too, so the hours it keeps apply here as on the phone (see [BedtimeRows]).
  *
+ * Listening stats holds the zone listening days are counted in (see [StatsTimeZoneRows]): this browser's, or one
+ * chosen for every device.
+ *
  * Volume boost is no longer among them: `WebGainStage` amplifies through a Web Audio gain node, so
  * the number set here reaches this browser's own speakers rather than only the listener's phone.
  *
@@ -54,6 +58,8 @@ fun SettingsPage(
     onBedtimeEnabled: (Boolean) -> Unit,
     onBedtimeWindow: (startMinute: Int, endMinute: Int) -> Unit,
     onBedtimeLength: (SleepTimerMode) -> Unit,
+    onStatsTimeZone: (StatsTimeZone) -> Unit,
+    onStatsTimeZoneAutomatic: (Boolean) -> Unit,
     onAutoRewind: (Boolean) -> Unit,
     onHideSingleBookSeries: (Boolean) -> Unit,
     onOpenDevices: () -> Unit,
@@ -124,10 +130,12 @@ fun SettingsPage(
             "Sleep timer",
             null,
             footer =
-                ifOrNull(state.bedtime.enabled) {
-                    "During these hours, pressing play starts a sleep timer. Cancel it to stay up; it comes back " +
-                        "tomorrow. Syncs to your other devices."
-                },
+                listOfNotNull(
+                    ifOrNull(state.bedtime.enabled) {
+                        "During these hours, pressing play starts a sleep timer. Cancel it to stay up; it comes back " +
+                            "tomorrow. Syncs to your other devices."
+                    },
+                ),
         ) {
             // Off is the empty choice; the rest is the shared ladder, plus a value set on another device.
             SelectField(
@@ -160,6 +168,20 @@ fun SettingsPage(
                 label = "Hide series that contain only one book",
                 checked = state.hideSingleBookSeries,
                 onChange = onHideSingleBookSeries,
+            )
+        }
+
+        // No note above: the footer's rule ends by saying it syncs, as the Sleep timer section's does.
+        Section(
+            "Listening stats",
+            null,
+            footer = statsTimeZoneFooter(state.statsTimeZone, state.deviceZone),
+        ) {
+            StatsTimeZoneRows(
+                statsTimeZone = state.statsTimeZone,
+                deviceZone = state.deviceZone,
+                onZone = onStatsTimeZone,
+                onAutomatic = onStatsTimeZoneAutomatic,
             )
         }
 
@@ -244,7 +266,7 @@ private fun Section(
     heading: String,
     note: String?,
     lead: (@Composable () -> Unit)? = null,
-    footer: String? = null,
+    footer: List<String> = emptyList(),
     content: @Composable () -> Unit,
 ) {
     Div(attrs = { classes("set-section") }) {
@@ -255,7 +277,7 @@ private fun Section(
         note?.let { P(attrs = { classes("set-section-note") }) { Text(it) } }
         Div(attrs = { classes("set-fields") }) { content() }
         // The rule the section's controls share, read after them.
-        footer?.let { P(attrs = { classes("set-section-note") }) { Text(it) } }
+        footer.forEach { P(attrs = { classes("set-section-note") }) { Text(it) } }
     }
 }
 
