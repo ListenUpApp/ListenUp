@@ -57,6 +57,12 @@ class TimeZoneCatalogTest :
             TimeZoneCatalog.search(entries, "Narnia") shouldBe []
         }
 
+        test("search reads a typed UTC as the GMT the labels show") {
+            TimeZoneCatalog.search(entries, "UTC+9").map { it.id } shouldBe ["Asia/Tokyo"]
+            TimeZoneCatalog.search(entries, "utc 9").map { it.id } shouldBe ["Asia/Tokyo"]
+            TimeZoneCatalog.search(entries, "utc-3:30").map { it.id } shouldBe ["America/St_Johns"]
+        }
+
         test("a deprecated alias is left out when its current name is listed") {
             val ids = TimeZoneCatalog.entries(setOf("Asia/Calcutta", "Asia/Kolkata", "Europe/Kiev"), december).map { it.id }
             ids shouldContainExactly ["Europe/Kiev", "Asia/Kolkata"]

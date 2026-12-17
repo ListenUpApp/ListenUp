@@ -74,21 +74,28 @@ object TimeZoneCatalog {
         )
     }
 
-    /** [entries] whose city, region or offset contains [query], ignoring case; a blank query keeps all. */
+    /**
+     * [entries] whose city, region or offset contains [query], ignoring case; a blank query keeps all. A typed
+     * `UTC` reads as the `GMT` the labels show, so `UTC+9` and `utc 9` both find `GMT+9`.
+     */
     fun search(
         entries: List<TimeZoneEntry>,
         query: String,
     ): List<TimeZoneEntry> {
         val typed = query.trim()
         if (typed.isEmpty()) return entries
+        val asLabel = typed.replace(utcOffset) { match -> "GMT" + (match.groupValues[1].ifEmpty { "+" }) }
         // People type "-" for the minus sign the labels show.
-        val withMinus = typed.replace('-', MINUS)
+        val withMinus = asLabel.replace('-', MINUS)
         return entries.filter { entry ->
             [entry.city, entry.region, entry.offsetLabel].any {
-                it.contains(typed, ignoreCase = true) || it.contains(withMinus, ignoreCase = true)
+                it.contains(asLabel, ignoreCase = true) || it.contains(withMinus, ignoreCase = true)
             }
         }
     }
+
+    /** A leading `UTC` or `GMT` then an hour, with or without a sign: `UTC+9`, `utc 9`, `gmt-3`. */
+    private val utcOffset = Regex("""^(?:utc|gmt)\s*([+\-−]?)\s*(?=\d)""", RegexOption.IGNORE_CASE)
 
     private fun offsetLabel(totalSeconds: Int): String {
         val sign = if (totalSeconds < 0) MINUS else '+'
