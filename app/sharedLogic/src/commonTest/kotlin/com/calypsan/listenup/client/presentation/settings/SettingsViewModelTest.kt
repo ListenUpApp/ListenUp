@@ -43,6 +43,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import com.calypsan.listenup.client.core.Failure
+import com.calypsan.listenup.domain.stats.StatsTimeZone
 
 /**
  * Tests for SettingsViewModel.
@@ -92,7 +93,10 @@ class SettingsViewModelTest :
                     ),
                 )
 
-            fun build(syncedPreferences: UserPreferencesRepository = userPreferencesRepository): SettingsViewModel =
+            fun build(
+                syncedPreferences: UserPreferencesRepository = userPreferencesRepository,
+                deviceZoneId: String = "Europe/London",
+            ): SettingsViewModel =
                 SettingsViewModel(
                     libraryPreferences = libraryPreferences,
                     localPreferences = localPreferences,
@@ -105,6 +109,7 @@ class SettingsViewModelTest :
                     permissionsRepository = permissions,
                     appVersion = BUILD_VERSION,
                     errorBus = errorBus,
+                    deviceZoneId = { deviceZoneId },
                 )
         }
 
@@ -148,6 +153,86 @@ class SettingsViewModelTest :
 
         beforeTest { Dispatchers.setMain(testDispatcher) }
         afterTest { Dispatchers.resetMain() }
+
+        // ========== Stats time zone ==========
+
+        test("state carries the stats zone and the device zone's entry") {
+            runTest {
+                val prefs = FakeUserPreferencesRepository()
+                val viewModel = createFixture().build(prefs)
+                advanceUntilIdle()
+
+                val state = viewModel.state.value
+                state.statsTimeZone shouldBe StatsTimeZone.Automatic
+                state.deviceZone?.city shouldBe "London"
+                state.deviceZone?.region shouldBe "Europe"
+            }
+        }
+
+        test("the state follows a stats zone synced from another device") {
+            runTest {
+                val prefs = FakeUserPreferencesRepository()
+                val viewModel = createFixture().build(prefs)
+                advanceUntilIdle()
+                prefs.setStatsTimeZone(StatsTimeZone.Manual("Asia/Tokyo"))
+                advanceUntilIdle()
+
+                viewModel.state.value.statsTimeZone shouldBe StatsTimeZone.Manual("Asia/Tokyo")
+            }
+        }
+
+        test("a device zone outside the picker's catalog still gets a label") {
+            runTest {
+                val viewModel = createFixture().build(FakeUserPreferencesRepository(), deviceZoneId = "UTC")
+                advanceUntilIdle()
+
+                viewModel.state.value.deviceZone
+                    ?.city shouldBe "UTC"
+            }
+        }
+
+        test("setStatsTimeZone writes through the repository") {
+            runTest {
+                val prefs = FakeUserPreferencesRepository()
+                val viewModel = createFixture().build(prefs)
+                advanceUntilIdle()
+
+                viewModel.setStatsTimeZone(StatsTimeZone.Manual("Asia/Tokyo"))
+                advanceUntilIdle()
+
+                prefs.observePreferences().first().statsTimeZone shouldBe StatsTimeZone.Manual("Asia/Tokyo")
+            }
+        }
+
+        test("turning Automatic off pins the device's zone, and on again follows the device") {
+            runTest {
+                val prefs = FakeUserPreferencesRepository()
+                val viewModel = createFixture().build(prefs)
+                advanceUntilIdle()
+
+                viewModel.setStatsTimeZoneAutomatic(false)
+                advanceUntilIdle()
+                prefs.observePreferences().first().statsTimeZone shouldBe StatsTimeZone.Manual("Europe/London")
+
+                viewModel.setStatsTimeZoneAutomatic(true)
+                advanceUntilIdle()
+                prefs.observePreferences().first().statsTimeZone shouldBe StatsTimeZone.Automatic
+            }
+        }
+
+        test("turning Automatic off on a device whose zone is unknown writes nothing") {
+            runTest {
+                val prefs = FakeUserPreferencesRepository()
+                val viewModel = createFixture().build(prefs, deviceZoneId = "Nowhere/Atlantis")
+                advanceUntilIdle()
+
+                viewModel.setStatsTimeZoneAutomatic(false)
+                advanceUntilIdle()
+
+                prefs.observePreferences().first().statsTimeZone shouldBe StatsTimeZone.Automatic
+                viewModel.state.value.deviceZone shouldBe null
+            }
+        }
 
         // ========== Bedtime ==========
 

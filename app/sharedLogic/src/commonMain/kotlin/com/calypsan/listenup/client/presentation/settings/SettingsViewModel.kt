@@ -36,6 +36,10 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import com.calypsan.listenup.client.presentation.WhileSubscribedForUi
+import com.calypsan.listenup.client.domain.stats.TimeZoneCatalog
+import com.calypsan.listenup.client.domain.stats.TimeZoneEntry
+import com.calypsan.listenup.domain.stats.StatsTimeZone
+import kotlinx.datetime.TimeZone
 
 private val logger = KotlinLogging.logger {}
 
@@ -71,6 +75,10 @@ data class SettingsUiState(
     val defaultSkipBackwardSec: Int = 10,
     val defaultSleepTimerMin: Int? = null,
     val bedtime: BedtimeSettings = BedtimeSettings.DEFAULT,
+    // The zone listening days are counted in, and the device's own zone (what Automatic means
+    // here); null only when the device reports a zone the tz database doesn't know.
+    val statsTimeZone: StatsTimeZone = StatsTimeZone.Automatic,
+    val deviceZone: TimeZoneEntry? = null,
     // Local settings (device storage) - populated from StateFlows
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColorsEnabled: Boolean = true,
@@ -109,6 +117,7 @@ class SettingsViewModel(
     permissionsRepository: PermissionsRepository,
     appVersion: String,
     private val errorBus: ErrorBus,
+    private val deviceZoneId: () -> String = { TimeZone.currentSystemDefault().id },
 ) : ViewModel() {
     // Internal mutable state for settings that aren't reactive StateFlows
     private val testNotificationEvents = Channel<SettingsEvent>(Channel.BUFFERED)
@@ -164,6 +173,8 @@ class SettingsViewModel(
                 defaultSkipBackwardSec = synced.defaultSkipBackwardSec,
                 defaultSleepTimerMin = synced.defaultSleepTimerMin,
                 bedtime = synced.bedtime,
+                statsTimeZone = synced.statsTimeZone,
+                deviceZone = TimeZoneCatalog.entry(deviceZoneId()),
                 themeMode = localDisplay.themeMode,
                 dynamicColorsEnabled = localDisplay.dynamicColorsEnabled,
                 autoRewindEnabled = localDisplay.autoRewindEnabled,
@@ -367,6 +378,29 @@ class SettingsViewModel(
                 .setBedtime(bedtime)
                 .onFailure { logger.warn { "Failed to sync bedtime to server: ${it.message}" } }
         }
+    }
+
+    /** Count listening days in [zone]: Automatic (the device) or a manual IANA zone. */
+    fun setStatsTimeZone(zone: StatsTimeZone) {
+        viewModelScope.launch {
+            userPreferencesRepository
+                .setStatsTimeZone(zone)
+                .onFailure { logger.warn { "Failed to sync stats time zone to server: ${it.message}" } }
+        }
+    }
+
+    /**
+     * The "Set automatically" switch. Off pins the device's current zone, so one tap means "where I
+     * am now"; a device zone the tz database doesn't know is never written, since the server would
+     * refuse it.
+     */
+    fun setStatsTimeZoneAutomatic(automatic: Boolean) {
+        val zone = if (automatic) StatsTimeZone.Automatic else StatsTimeZone.Manual(deviceZoneId())
+        if (!zone.isValid()) {
+            logger.warn { "Device time zone ${deviceZoneId()} is unknown; stats time zone left unchanged" }
+            return
+        }
+        setStatsTimeZone(zone)
     }
 
     // endregion
