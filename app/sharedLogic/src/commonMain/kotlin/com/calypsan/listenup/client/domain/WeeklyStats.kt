@@ -81,7 +81,11 @@ data class DayBucket(
     val totalSeconds: Long,
     /** ISO day of week of this bucket's date in the stats zone: 1 = Monday … 7 = Sunday. */
     val isoDayOfWeek: Int,
-)
+) {
+    init {
+        require(isoDayOfWeek in 1..DAYS_IN_WEEK) { "isoDayOfWeek must be 1 (Monday) to 7 (Sunday), was $isoDayOfWeek" }
+    }
+}
 
 /** Genre total within the 7-day window, used for the genre breakdown chart. */
 data class GenreShare(
