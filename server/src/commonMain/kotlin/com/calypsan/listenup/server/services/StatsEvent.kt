@@ -58,4 +58,14 @@ sealed interface StatsEvent {
     data class BulkRecompute(
         override val userId: String,
     ) : StatsEvent
+
+    /**
+     * The zone [userId]'s days are counted in changed (a manual stats zone set, changed or cleared).
+     * Only the day-counted projections move: `user_stats` (streaks, the calendar windows, the last
+     * event day) and the `public_profiles` projection. Book reads and sittings are not day math, and
+     * no milestone is announced — the listening itself is unchanged, only the calendar it is read in.
+     */
+    data class HomeZoneChanged(
+        override val userId: String,
+    ) : StatsEvent
 }

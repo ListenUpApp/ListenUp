@@ -71,6 +71,7 @@ class StatsRecorder(
                 is StatsEvent.BookRestarted -> recordBookRestarted(event)
                 is StatsEvent.ListeningSessionClosed -> recordListeningSessionClosed(event)
                 is StatsEvent.BulkRecompute -> recordBulkRecompute(event)
+                is StatsEvent.HomeZoneChanged -> recordHomeZoneChanged(event)
             }
         }
     }
@@ -181,6 +182,18 @@ class StatsRecorder(
         publicProfileMaintainer.refresh(event.userId)
         runCatchingCancellable { sittings.reconcileUser(event.userId) }
             .onFailure { log.warn(it) { "sittings rebuild failed on bulk recompute user=${event.userId}" } }
+    }
+
+    /**
+     * Re-derive `user_stats` in the new home zone via [deriveUserStats] → `public_profiles.refresh()`, and
+     * nothing else: the zone moves only day-counted values, so book reads, sittings and milestones stay put.
+     */
+    private suspend fun recordHomeZoneChanged(event: StatsEvent.HomeZoneChanged) {
+        val tz = sql.homeTimeZone(event.userId)
+        val derived =
+            deriveUserStats(sql = sql, userId = event.userId, nowMs = clock.now().toEpochMilliseconds(), tz = tz)
+        val _ = userStatsRepo.upsert(derived, clientOpId = null, userId = event.userId)
+        publicProfileMaintainer.refresh(event.userId, tz)
     }
 
     /**

@@ -20,7 +20,7 @@ fun userPreferencesModule(): Module =
                 sql = get<ListenUpDatabase>(),
                 clock = get(),
                 bus = get<ChangeBus>(),
-                onStatsZoneChanged = { userId -> stats.value.record(StatsEvent.BulkRecompute(userId)) },
+                onStatsZoneChanged = { userId -> stats.value.record(StatsEvent.HomeZoneChanged(userId)) },
             )
         }
     }
