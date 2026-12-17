@@ -274,6 +274,23 @@ class UserPreferencesServiceImplTest :
                 }
             }
         }
+        test("a failing recompute still commits the zone and reports success") {
+            withSqlDatabase {
+                sql.seedTestUser("u1")
+                runTest {
+                    val svc =
+                        userPreferencesServiceScopedTo(
+                            createUserPreferencesService(sql, onStatsZoneChanged = { error("recompute failed") }),
+                            member("u1"),
+                        )
+                    val r = svc.updateMyPreferences(UpdateUserPreferencesRequest(statsTimeZone = StatsTimeZone.Manual("Asia/Tokyo")))
+                    r.shouldBeInstanceOf<AppResult.Success<UserPreferencesDto>>().data.statsTimeZone shouldBe
+                        StatsTimeZone.Manual("Asia/Tokyo")
+                    (svc.getMyPreferences() as AppResult.Success).data.statsTimeZone shouldBe
+                        StatsTimeZone.Manual("Asia/Tokyo")
+                }
+            }
+        }
     })
 
 private fun member(id: String) = PrincipalProvider { UserPrincipal(UserId(id), SessionId("s-$id"), UserRole.MEMBER) }

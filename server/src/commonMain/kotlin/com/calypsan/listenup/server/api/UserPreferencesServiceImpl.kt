@@ -15,6 +15,7 @@ import com.calypsan.listenup.server.auth.PrincipalProvider
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.db.sqldelight.User_settings
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
+import com.calypsan.listenup.server.logging.loggerFor
 import com.calypsan.listenup.server.sync.ChangeBus
 import com.calypsan.listenup.server.util.runCatchingCancellable
 import kotlin.coroutines.cancellation.CancellationException
@@ -28,6 +29,8 @@ private val SPEED_RANGE = 0.5f..4.0f
 private val SKIP_RANGE = 5..300
 private val SLEEP_RANGE = 1..720
 private val MINUTE_OF_DAY = 0..1439
+
+private val log = loggerFor<UserPreferencesServiceImpl>()
 
 /**
  * Server-side implementation of [UserPreferencesService].
@@ -103,7 +106,8 @@ internal class UserPreferencesServiceImpl(
             // The leaderboard row and public-profile streak are day math in this zone; re-derive now,
             // not at the next midnight sweep. Best-effort: the preference is already committed, and a
             // failed recompute converges at that sweep.
-            val _ = runCatchingCancellable { onStatsZoneChanged(userId) }
+            runCatchingCancellable { onStatsZoneChanged(userId) }
+                .onFailure { log.warn(it) { "stats recompute after time zone change failed user=$userId" } }
         }
         return AppResult.Success(merged)
     }
