@@ -2693,6 +2693,7 @@ One beautiful library.</string>
     <string name="settings_time_zone">Time zone</string>
     <string name="settings_time_zone_all">All time zones</string>
     <string name="settings_time_zone_auto">Set time zone automatically</string>
+    <string name="settings_time_zone_auto_ios">Set automatically</string>
     <string name="settings_time_zone_auto_support">Use this device’s time zone</string>
     <string name="settings_time_zone_automatic_value">Automatic · %1$s</string>
     <string name="settings_time_zone_away">This device is in %1$s (%2$s). Your listening days start at midnight in %3$s (%4$s).</string>
@@ -2704,6 +2705,7 @@ One beautiful library.</string>
     <string name="settings_time_zone_matches_plural">%1$d matches</string>
     <string name="settings_time_zone_no_match">No time zones match “%1$s”</string>
     <string name="settings_time_zone_search">Search city, region or GMT offset</string>
+    <string name="settings_time_zone_search_ios">City, region or GMT offset</string>
     <string name="settings_timer_off">Off</string>
     <string name="settings_view_and_manage_downloaded_audiobooks">View and manage downloaded audiobooks</string>
     <string name="settings_view_thirdparty_licenses">View third-party licenses</string>

@@ -32,8 +32,11 @@ struct HomeTextTests {
     }
 
     @Test func theChartSummaryReadsOldestToToday() {
-        let days = [DayBar(dayOffset: 0, seconds: 4_800), DayBar(dayOffset: 1, seconds: 0)]
-            + (2...6).map { DayBar(dayOffset: $0, seconds: 600) }
+        let days = [
+            DayBar(dayOffset: 0, isoDayOfWeek: 3, seconds: 4_800),
+            DayBar(dayOffset: 1, isoDayOfWeek: 2, seconds: 0)
+        ]
+            + (2...6).map { DayBar(dayOffset: $0, isoDayOfWeek: 1, seconds: 600) }
         let summary = HomeStatsText.chartSummary(days: days)
         #expect(summary.hasPrefix("Listening per day, oldest to today: "))
         #expect(summary.hasSuffix("today 1 hour, 20 minutes"))

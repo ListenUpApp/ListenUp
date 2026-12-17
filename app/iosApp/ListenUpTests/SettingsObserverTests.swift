@@ -57,6 +57,8 @@ struct SettingsObserverTests {
         SettingsObserver(viewModel: Dependencies.shared.createSettingsViewModel(), stopPlayback: {})
     }
 
+    private let london = TimeZoneEntry(id: "Europe/London", city: "London", region: "Europe", offsetLabel: "GMT+0")
+
     /// Every field the observer reads gets a value no other field shares, so a swapped pair shows.
     private var distinctiveState: SettingsUiState {
         SettingsUiState(
@@ -72,6 +74,8 @@ struct SettingsObserverTests {
                 enabled: true,
                 window: BedtimeWindow(startMinute: 1_380, endMinute: 360),
                 length: SleepTimerModeDuration(minutes: 25)),
+            statsTimeZone: StatsTimeZoneManual(zoneId: "Asia/Tokyo"),
+            deviceZone: london,
             themeMode: .dark,
             dynamicColorsEnabled: true,
             autoRewindEnabled: false,
@@ -100,6 +104,8 @@ struct SettingsObserverTests {
                 enabled: false,
                 window: BedtimeWindow(startMinute: 60, endMinute: 480),
                 length: SleepTimerModeEndOfChapter.shared),
+            statsTimeZone: StatsTimeZoneAutomatic.shared,
+            deviceZone: nil,
             themeMode: .light,
             dynamicColorsEnabled: false,
             autoRewindEnabled: index == 0,
@@ -134,6 +140,9 @@ struct SettingsObserverTests {
         #expect(observer.defaultSleepTimerMin == 20)
         #expect(observer.bedtime
             == BedtimeValue(enabled: true, startMinute: 1_380, endMinute: 360, length: .minutes(25)))
+        #expect(observer.statsTimeZone == .manual("Asia/Tokyo"))
+        #expect(observer.deviceZone
+            == ZoneValue(id: "Europe/London", city: "London", region: "Europe", offsetLabel: "GMT+0"))
         #expect(SettingsFormat.themeKey(observer.themeMode) == "settings.theme_dark")
         #expect(flags(of: observer) == [false, false, false, false, false])
         #expect(observer.serverUrl == "https://books.example")
@@ -162,11 +171,89 @@ struct SettingsObserverTests {
         #expect(observer.defaultSleepTimerMin == nil)
         #expect(observer.bedtime
             == BedtimeValue(enabled: false, startMinute: 60, endMinute: 480, length: .endOfChapter))
+        #expect(observer.statsTimeZone == .automatic)
+        #expect(observer.deviceZone == nil)
         #expect(SettingsFormat.themeKey(observer.themeMode) == "settings.theme_light")
         #expect(flags(of: observer) == [false, true, false, false, false])
         #expect(observer.serverUrl == nil)
         #expect(observer.serverVersion == nil)
         #expect(observer.appVersion == "1.0.0")
+    }
+
+    // MARK: - Listening stats time zone
+
+    /// The observer after a state carrying only the time zone fields that matter here.
+    private func observer(zone: any StatsTimeZone, device: TimeZoneEntry?) -> SettingsObserver {
+        let observer = makeObserver()
+        observer.apply(SettingsUiState(
+            isLoading: false,
+            isSyncing: false,
+            syncError: nil,
+            defaultPlaybackSpeed: 1,
+            defaultVolumeBoostDb: 0,
+            defaultSkipForwardSec: 30,
+            defaultSkipBackwardSec: 10,
+            defaultSleepTimerMin: nil,
+            bedtime: BedtimeSettings.Companion.shared.DEFAULT,
+            statsTimeZone: zone,
+            deviceZone: device,
+            themeMode: .system,
+            dynamicColorsEnabled: true,
+            autoRewindEnabled: true,
+            wifiOnlyDownloads: true,
+            hapticFeedbackEnabled: true,
+            ignoreTitleArticles: true,
+            hideSingleBookSeries: true,
+            serverUrl: nil,
+            serverVersion: nil,
+            appVersion: "1.0.0"
+        ))
+        return observer
+    }
+
+    @Test func automaticNamesTheDevicesCity() {
+        let observer = observer(zone: StatsTimeZoneAutomatic.shared, device: london)
+        #expect(observer.isStatsZoneAutomatic)
+        #expect(observer.chosenZone?.id == "Europe/London")
+        #expect(observer.statsZoneRowValue == "Automatic · London")
+        #expect(observer.statsZoneAwayLine == nil)
+    }
+
+    @Test func automaticOnAnUnknownDeviceZoneNamesNothing() {
+        let observer = observer(zone: StatsTimeZoneAutomatic.shared, device: nil)
+        #expect(observer.chosenZone == nil)
+        #expect(observer.statsZoneRowValue == nil)
+    }
+
+    @Test func manualElsewhereNamesTheChosenCityAndWhereThisDeviceIs() {
+        let observer = observer(zone: StatsTimeZoneManual(zoneId: "Asia/Tokyo"), device: london)
+        #expect(!observer.isStatsZoneAutomatic)
+        #expect(observer.chosenZone?.city == "Tokyo")
+        #expect(observer.statsZoneRowValue == "Manual · Tokyo")
+        #expect(observer.statsZoneAwayLine
+            == "This device is in London (GMT+0). Your listening days start at midnight in Tokyo (GMT+9).")
+    }
+
+    @Test func manualOnTheDevicesOwnZoneHasNoAwayLine() {
+        let observer = observer(zone: StatsTimeZoneManual(zoneId: "Europe/London"), device: london)
+        #expect(observer.statsZoneRowValue == "Manual · London")
+        #expect(observer.statsZoneAwayLine == nil)
+    }
+
+    /// A zone another device chose that this one's tz database lacks is still named, from its id.
+    @Test func anUnknownManualZoneIsNamedFromItsId() {
+        let observer = observer(zone: StatsTimeZoneManual(zoneId: "Mars/Olympus_Mons"), device: london)
+        #expect(observer.chosenZone
+            == ZoneValue(id: "Mars/Olympus_Mons", city: "Olympus Mons", region: "Mars", offsetLabel: nil))
+        #expect(observer.statsZoneRowValue == "Manual · Olympus Mons")
+        #expect(observer.statsZoneAwayLine == nil)
+    }
+
+    @Test func aStatsZoneCrossesTheBoundaryBothWays() {
+        #expect(StatsZoneValue(StatsZoneValue.automatic.shared) == .automatic)
+        #expect(StatsZoneValue(StatsZoneValue.manual("Asia/Tokyo").shared) == .manual("Asia/Tokyo"))
+        #expect(StatsZoneValue.manual("Asia/Tokyo").manualId == "Asia/Tokyo")
+        #expect(StatsZoneValue.automatic.manualId == nil)
     }
 
     // MARK: - Bedtime

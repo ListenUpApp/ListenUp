@@ -21,6 +21,10 @@ final class SettingsObserver {
     private(set) var defaultSkipBackwardSec: Int = 10
     private(set) var defaultSleepTimerMin: Int?
     private(set) var bedtime = BedtimeValue(BedtimeSettings.Companion.shared.DEFAULT)
+    /// The zone listening days are counted in: Automatic (this device's) or a manual zone.
+    private(set) var statsTimeZone = StatsZoneValue.automatic
+    /// This device's zone; nil only when the tz database doesn't know it.
+    private(set) var deviceZone: ZoneValue?
 
     // MARK: - Flattened state (local — device storage)
 
@@ -84,6 +88,8 @@ final class SettingsObserver {
         defaultSkipBackwardSec = Int(state.defaultSkipBackwardSec)
         defaultSleepTimerMin = state.defaultSleepTimerMin.map { Int($0) }
         bedtime = BedtimeValue(state.bedtime)
+        statsTimeZone = StatsZoneValue(state.statsTimeZone)
+        deviceZone = state.deviceZone.map(ZoneValue.init)
         themeMode = state.themeMode
         autoRewindEnabled = state.autoRewindEnabled
         wifiOnlyDownloads = state.wifiOnlyDownloads
@@ -128,6 +134,12 @@ final class SettingsObserver {
     }
 
     func setBedtimeLength(_ length: BedtimeLength) { viewModel.setBedtimeLength(length: length.mode) }
+
+    /// Counts listening days in [zone] from now on.
+    func setStatsTimeZone(_ zone: StatsZoneValue) { viewModel.setStatsTimeZone(zone: zone.shared) }
+
+    /// The Set automatically switch. Off pins this device's current zone, so one tap means "where I am now".
+    func setStatsTimeZoneAutomatic(_ automatic: Bool) { viewModel.setStatsTimeZoneAutomatic(automatic: automatic) }
 
     func setIgnoreTitleArticles(_ ignore: Bool) { viewModel.setIgnoreTitleArticles(ignore: ignore) }
     func setHideSingleBookSeries(_ hide: Bool) { viewModel.setHideSingleBookSeries(hide: hide) }
@@ -239,6 +251,108 @@ enum BedtimeLength: Hashable {
         case .minutes(let minutes): SleepTimerOption.minutes(minutes).title
         case .endOfChapter: SleepTimerOption.endOfChapter.title
         }
+    }
+}
+
+// MARK: - Listening stats time zone
+
+extension SettingsObserver {
+    /// Whether the Set automatically switch is on.
+    var isStatsZoneAutomatic: Bool { statsTimeZone == .automatic }
+
+    /// The zone days are counted in: this device's while automatic, otherwise the chosen one — named from its id
+    /// when this device's tz database doesn't know it.
+    var chosenZone: ZoneValue? {
+        switch statsTimeZone {
+        case .automatic: deviceZone
+        case .manual(let id): ZoneValue(knownId: id) ?? ZoneValue(unknownId: id)
+        }
+    }
+
+    /// The Settings row's value: "Automatic · London", "Manual · Tokyo"; nil while automatic on an unknown device zone.
+    var statsZoneRowValue: String? {
+        switch statsTimeZone {
+        case .automatic:
+            deviceZone.map { String(format: String(localized: "settings.time_zone_automatic_value"), $0.city) }
+        case .manual:
+            chosenZone.map { String(format: String(localized: "settings.time_zone_manual_value"), $0.city) }
+        }
+    }
+
+    /// Where this device is and where listening days start, shown only when a manual zone isn't this device's.
+    var statsZoneAwayLine: String? {
+        guard case .manual = statsTimeZone,
+              let chosen = chosenZone, let chosenOffset = chosen.offsetLabel,
+              let device = deviceZone, let deviceOffset = device.offsetLabel,
+              chosen.id != device.id
+        else { return nil }
+        return String(
+            format: String(localized: "settings.time_zone_away"),
+            device.city, deviceOffset, chosen.city, chosenOffset)
+    }
+}
+
+/// The shared `StatsTimeZone` as a native value, so views and tests never switch across the Kotlin boundary.
+enum StatsZoneValue: Hashable {
+    case automatic
+    case manual(String)
+
+    init(_ zone: any StatsTimeZone) {
+        switch zone.sealedType() {
+        case .automatic: self = .automatic
+        case .manual(let manual): self = .manual(manual.value.zoneId)
+        }
+    }
+
+    /// The shared choice the view model saves.
+    var shared: any StatsTimeZone {
+        switch self {
+        case .automatic: StatsTimeZoneAutomatic.shared
+        case .manual(let id): StatsTimeZoneManual(zoneId: id)
+        }
+    }
+
+    /// The manual zone's id, or nil while automatic.
+    var manualId: String? {
+        if case .manual(let id) = self { id } else { nil }
+    }
+}
+
+/// One time zone as the Settings rows and the zone list show it: the shared `TimeZoneEntry` as native values.
+struct ZoneValue: Identifiable, Hashable {
+    /// The IANA id, e.g. `Asia/Tokyo`.
+    let id: String
+    let city: String
+    let region: String
+    /// The current offset, e.g. `GMT+9`; nil for a zone this device's tz database doesn't know.
+    let offsetLabel: String?
+
+    init(id: String, city: String, region: String, offsetLabel: String?) {
+        self.id = id
+        self.city = city
+        self.region = region
+        self.offsetLabel = offsetLabel
+    }
+
+    init(_ entry: TimeZoneEntry) {
+        self.init(id: entry.id, city: entry.city, region: entry.region, offsetLabel: entry.offsetLabel)
+    }
+
+    /// The shared catalog's entry for [knownId], with its offset as of now; nil when the zone isn't known.
+    init?(knownId: String) {
+        guard let entry = TimeZoneCatalog.shared.entry(id: knownId) else { return nil }
+        self.init(entry)
+    }
+
+    /// A zone this device doesn't know, named from its id as the catalog would: `America/Port_of_Spain` is
+    /// "Port of Spain" in America.
+    init(unknownId: String) {
+        let segments = unknownId.split(separator: "/")
+        self.init(
+            id: unknownId,
+            city: (segments.last.map(String.init) ?? unknownId).replacingOccurrences(of: "_", with: " "),
+            region: segments.first.map(String.init) ?? unknownId,
+            offsetLabel: nil)
     }
 }
 

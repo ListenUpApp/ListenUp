@@ -28,22 +28,28 @@ struct DailyListeningChart: View {
 
     var body: some View {
         Chart(orderedDays) { day in
+            // Plotted by offset, labelled by weekday: very short weekday symbols repeat ("T" for Tuesday and
+            // Thursday), and two bars sharing an x value would stack into one.
             BarMark(
-                x: .value("Day", label(for: day.dayOffset)),
+                x: .value("Day", String(day.dayOffset)),
                 y: .value("Seconds", day.seconds)
             )
             .foregroundStyle(Color.listenUpOrange)
             .cornerRadius(Radius.s)
-            .accessibilityLabel(label(for: day.dayOffset))
+            .accessibilityLabel(Self.label(for: day))
             .accessibilityValue(DurationFormatting.accessibleHoursMinutes(seconds: day.seconds))
         }
         .chartYScale(domain: 0 ... yMax)
         .chartYAxis(.hidden)
         .chartXAxis {
-            AxisMarks { _ in
-                AxisValueLabel()
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+            AxisMarks { value in
+                AxisValueLabel {
+                    if let day = value.as(String.self).flatMap(dayBar(id:)) {
+                        Text(Self.label(for: day))
+                    }
+                }
+                .font(.caption2)
+                .foregroundStyle(.secondary)
             }
         }
         // Give the chart a deterministic footprint (plot + x-axis labels), then clip to it. The
@@ -58,13 +64,20 @@ struct DailyListeningChart: View {
 
     // MARK: - Labels
 
-    /// Short weekday for a day offset (0 = today). "Today" reads clearest for the current day.
-    private func label(for dayOffset: Int) -> String {
-        if dayOffset == 0 {
-            return String(localized: "home.today")
-        }
-        let date = Calendar.current.date(byAdding: .day, value: -dayOffset, to: Date()) ?? Date()
-        return date.formatted(.dateTime.weekday(.narrow))
+    private func dayBar(id: String) -> DayBar? {
+        days.first { String($0.dayOffset) == id }
+    }
+
+    /// "Today" for the current day, which reads clearest; otherwise the bar's own weekday.
+    static func label(for day: DayBar) -> String {
+        day.dayOffset == 0 ? String(localized: "home.today") : label(isoDayOfWeek: day.isoDayOfWeek)
+    }
+
+    /// ISO weekday (1 = Monday … 7 = Sunday) → the calendar's very short standalone symbol. Foundation's symbols
+    /// start at Sunday, so ISO 7 is index 0 and ISO 1 is index 1.
+    static func label(isoDayOfWeek: Int) -> String {
+        let symbols = Calendar.autoupdatingCurrent.veryShortStandaloneWeekdaySymbols
+        return symbols.indices.contains(isoDayOfWeek % 7) ? symbols[isoDayOfWeek % 7] : ""
     }
 }
 
@@ -73,13 +86,13 @@ struct DailyListeningChart: View {
 #Preview("Daily Chart") {
     DailyListeningChart(
         days: [
-            DayBar(dayOffset: 6, seconds: 1_800),
-            DayBar(dayOffset: 5, seconds: 3_600),
-            DayBar(dayOffset: 4, seconds: 0),
-            DayBar(dayOffset: 3, seconds: 5_400),
-            DayBar(dayOffset: 2, seconds: 2_700),
-            DayBar(dayOffset: 1, seconds: 900),
-            DayBar(dayOffset: 0, seconds: 4_200)
+            DayBar(dayOffset: 6, isoDayOfWeek: 4, seconds: 1_800),
+            DayBar(dayOffset: 5, isoDayOfWeek: 5, seconds: 3_600),
+            DayBar(dayOffset: 4, isoDayOfWeek: 6, seconds: 0),
+            DayBar(dayOffset: 3, isoDayOfWeek: 7, seconds: 5_400),
+            DayBar(dayOffset: 2, isoDayOfWeek: 1, seconds: 2_700),
+            DayBar(dayOffset: 1, isoDayOfWeek: 2, seconds: 900),
+            DayBar(dayOffset: 0, isoDayOfWeek: 3, seconds: 4_200)
         ],
         maxDaySeconds: 5_400
     )

@@ -190,13 +190,13 @@ extension HomeStatsData {
     let sample = HomeStatsData(
         listenTimeLabel: "8h 12m",
         days: [
-            DayBar(dayOffset: 6, seconds: 1_800),
-            DayBar(dayOffset: 5, seconds: 3_600),
-            DayBar(dayOffset: 4, seconds: 0),
-            DayBar(dayOffset: 3, seconds: 5_400),
-            DayBar(dayOffset: 2, seconds: 2_700),
-            DayBar(dayOffset: 1, seconds: 900),
-            DayBar(dayOffset: 0, seconds: 4_200)
+            DayBar(dayOffset: 6, isoDayOfWeek: 4, seconds: 1_800),
+            DayBar(dayOffset: 5, isoDayOfWeek: 5, seconds: 3_600),
+            DayBar(dayOffset: 4, isoDayOfWeek: 6, seconds: 0),
+            DayBar(dayOffset: 3, isoDayOfWeek: 7, seconds: 5_400),
+            DayBar(dayOffset: 2, isoDayOfWeek: 1, seconds: 2_700),
+            DayBar(dayOffset: 1, isoDayOfWeek: 2, seconds: 900),
+            DayBar(dayOffset: 0, isoDayOfWeek: 3, seconds: 4_200)
         ],
         maxDaySeconds: 5_400,
         genres: [

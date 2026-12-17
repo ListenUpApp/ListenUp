@@ -115,6 +115,8 @@ struct HomeWrapperTests {
 
         #expect(mapped.days.count == 2)
         #expect(mapped.days[0].dayOffset == 0)
+        #expect(mapped.days[0].isoDayOfWeek == 3)
+        #expect(mapped.days[1].isoDayOfWeek == 2)
         #expect(mapped.days[0].seconds == 1_800)
         #expect(mapped.days[1].seconds == 3_600)
         // maxDaySeconds is the KMP computed scaling helper (max across buckets).
@@ -158,6 +160,23 @@ struct HomeWrapperTests {
 
         #expect(mapped.streakChipDays == nil)
         #expect(mapped.bestStreakDays == 9)
+    }
+
+    // MARK: - Week chart labels
+
+    /// The label is the bucket's own weekday, counted in the stats zone, never this device's clock: ISO numbers
+    /// Monday 1 … Sunday 7, while Foundation's symbols start at Sunday.
+    @Test func aChartBarIsLabelledWithItsBucketsWeekday() {
+        let symbols = Calendar.autoupdatingCurrent.veryShortStandaloneWeekdaySymbols
+        #expect(DailyListeningChart.label(isoDayOfWeek: 1) == symbols[1])
+        #expect(DailyListeningChart.label(isoDayOfWeek: 4) == symbols[4])
+        #expect(DailyListeningChart.label(isoDayOfWeek: 7) == symbols[0])
+        #expect(DailyListeningChart.label(for: DayBar(dayOffset: 3, isoDayOfWeek: 7, seconds: 0)) == symbols[0])
+    }
+
+    @Test func todaysBarSaysToday() {
+        #expect(DailyListeningChart.label(for: DayBar(dayOffset: 0, isoDayOfWeek: 4, seconds: 0))
+            == String(localized: "home.today"))
     }
 
     // MARK: - HomeReady

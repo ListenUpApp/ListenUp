@@ -29613,6 +29613,17 @@
         }
       }
     },
+    "settings.time_zone_auto_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set automatically"
+          }
+        }
+      }
+    },
     "settings.time_zone_auto_support": {
       "extractionState": "manual",
       "localizations": {
@@ -29730,6 +29741,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Search city, region or GMT offset"
+          }
+        }
+      }
+    },
+    "settings.time_zone_search_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "City, region or GMT offset"
           }
         }
       }
