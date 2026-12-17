@@ -44,7 +44,8 @@ class UserTimeZoneTest :
                     val svc = userPreferencesServiceScopedTo(createUserPreferencesService(sql), memberPrincipal("u1"))
                     // Creates the user_settings row so the raw zone below has somewhere to land.
                     svc.updateMyPreferences(UpdateUserPreferencesRequest(defaultPlaybackSpeed = 1.0f))
-                    sql.userSettingsQueries.setStatsTimeZoneForTest(stats_time_zone = "Gone/Zone", user_id = "u1")
+                    // Raw SQL: the zone is one validation would refuse today, so no write path can plant it.
+                    driver.execute(null, "UPDATE user_settings SET stats_time_zone = 'Gone/Zone' WHERE user_id = 'u1'", 0)
                     sql.homeTimeZone("u1") shouldBe TimeZone.of("Europe/London")
                 }
             }
