@@ -784,3 +784,42 @@ internal val MIGRATION_34_35 =
             connection.executeDdl("ALTER TABLE `user_preferences` ADD COLUMN `statsTimeZone` TEXT")
         }
     }
+
+/**
+ * v35 → v36: `reading_order_books` is keyed by its entry id, `syncId`, instead of `(readingOrderId, bookId)`
+ * (#962), so an entry is addressed by its own identity and one book may hold more than one entry in an order.
+ * Non-destructive by construction: every row is copied as it is, so no cursor is rewound.
+ *
+ * SQLite can't change a primary key, so the table is rebuilt the MIGRATION_5_6 way: the old copy is renamed
+ * aside and the new table created under the real name, and the DROP precedes the index creation, because the
+ * indices follow the old table through its rename and would collide on name otherwise.
+ */
+internal val MIGRATION_35_36 =
+    object : Migration(35, 36) {
+        override suspend fun migrate(connection: SQLiteConnection) {
+            connection.executeDdl("ALTER TABLE `reading_order_books` RENAME TO `reading_order_books_old`")
+            connection.executeDdl(
+                "CREATE TABLE IF NOT EXISTS `reading_order_books` (`readingOrderId` TEXT NOT NULL, " +
+                    "`bookId` TEXT NOT NULL, `syncId` TEXT NOT NULL, `position` INTEGER NOT NULL, " +
+                    "`revision` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `deletedAt` INTEGER, " +
+                    "PRIMARY KEY(`syncId`))",
+            )
+            connection.executeDdl(
+                "INSERT INTO `reading_order_books` " +
+                    "(`readingOrderId`, `bookId`, `syncId`, `position`, `revision`, `createdAt`, `deletedAt`) " +
+                    "SELECT `readingOrderId`, `bookId`, `syncId`, `position`, `revision`, `createdAt`, `deletedAt` " +
+                    "FROM `reading_order_books_old`",
+            )
+            connection.executeDdl("DROP TABLE `reading_order_books_old`")
+            connection.executeDdl(
+                "CREATE INDEX IF NOT EXISTS `index_reading_order_books_readingOrderId` " +
+                    "ON `reading_order_books` (`readingOrderId`)",
+            )
+            connection.executeDdl(
+                "CREATE INDEX IF NOT EXISTS `index_reading_order_books_bookId` ON `reading_order_books` (`bookId`)",
+            )
+            connection.executeDdl(
+                "CREATE INDEX IF NOT EXISTS `index_reading_order_books_deletedAt` ON `reading_order_books` (`deletedAt`)",
+            )
+        }
+    }

@@ -13,7 +13,7 @@ import java.nio.file.Paths
 import kotlinx.coroutines.runBlocking
 
 /**
- * Drift guard for the committed Room schema baseline (currently **v35** — the Room 3 baseline plus
+ * Drift guard for the committed Room schema baseline (currently **v36** — the Room 3 baseline plus
  * the v1 → v2 volume-boost migration, the v2 → v3 `books.normalizationGainDb` migration, the
  * v3 → v4 per-user permission flags, the v4 → v5 presence-cache columns, the v5 → v6 numeric
  * `book_series.sequence`, the v6 → v7 `notifications` inbox table, the v7 → v8 two-tier
@@ -29,13 +29,13 @@ import kotlinx.coroutines.runBlocking
  * `pending_image_upload` table, the v25 → v26 photo-frame columns, the v26 → v27 finish-card dismissal,
  * the data-only v27 → v28 frame-cursor rewind, the v28 → v29 `pending_heal` table, the v29 → v30
  * `book_readership` position columns, the v30 → v31 `book_contributors.ordinal` credit order, the
- * v31 → v32 `downloads.pauseReason` column, the v32 → v33 download stop columns and `download_stop_events`, the v33 → v34 bedtime columns on `user_preferences`, and the v34 → v35
- * `user_preferences.statsTimeZone` column).
+ * v31 → v32 `downloads.pauseReason` column, the v32 → v33 download stop columns and `download_stop_events`, the v33 → v34 bedtime columns on `user_preferences`, the v34 → v35
+ * `user_preferences.statsTimeZone` column, and the v35 → v36 re-key of `reading_order_books` on its entry id).
  *
- * The current authoritative baseline is `schemas/…/ListenUpDatabase/35.json`. Nothing else asserts
+ * The current authoritative baseline is `schemas/…/ListenUpDatabase/36.json`. Nothing else asserts
  * that this JSON still matches the compiled `@Entity` set: Room's Gradle plugin *re-exports* the
  * JSON on build instead of failing, so an entity edit that forgets to commit the regenerated
- * `35.json` — or a JSON edit that doesn't match the entities — is invisible to CI.
+ * `36.json` — or a JSON edit that doesn't match the entities — is invisible to CI.
  *
  * This test closes that gap. It creates a database whose schema (and stored identity hash)
  * comes from the committed baseline JSON, then reopens the same file with the real compiled
@@ -50,7 +50,7 @@ import kotlinx.coroutines.runBlocking
  */
 class SchemaBaselineDriftTest :
     FunSpec({
-        test("compiled ListenUpDatabase opens a database created from the committed 35.json baseline") {
+        test("compiled ListenUpDatabase opens a database created from the committed 36.json baseline") {
             // Resolve the exported-schema directory the same way the shared helper does:
             // Gradle runs :app:sharedLogic:jvmTest with the module root as working directory,
             // so `schemas` points at the Room-plugin export folder.
@@ -76,9 +76,9 @@ class SchemaBaselineDriftTest :
                 )
 
             try {
-                // Create the schema in `databasePath` FROM the committed 35.json (this also
+                // Create the schema in `databasePath` FROM the committed 36.json (this also
                 // writes the JSON's identity hash into room_master_table), then release it.
-                helper.createDatabase(version = 35).close()
+                helper.createDatabase(version = 36).close()
 
                 // Reopen the SAME file with the real compiled database — deliberately WITHOUT
                 // fallbackToDestructiveMigration, so Room's identity-hash validation runs
@@ -91,8 +91,8 @@ class SchemaBaselineDriftTest :
 
                 try {
                     withClue(
-                        "committed 35.json no longer matches the compiled @Entity schema — " +
-                            "regenerate app/sharedLogic/schemas/…/ListenUpDatabase/35.json " +
+                        "committed 36.json no longer matches the compiled @Entity schema — " +
+                            "regenerate app/sharedLogic/schemas/…/ListenUpDatabase/36.json " +
                             "(the build re-exports it) and commit the diff",
                     ) {
                         // First connection use forces Room to open and validate the stored

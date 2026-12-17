@@ -22,7 +22,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.test.runTest
 
-/** The three reading-order mirrors (#962): orders, their memberships, and the user's follows. */
+/** The three reading-order mirrors (#962): orders, their entries, and the user's follows. */
 class ReadingOrderDomainsTest :
     FunSpec({
         test("an order upsert mirrors into Room, and a tombstone soft-deletes it") {
@@ -40,22 +40,32 @@ class ReadingOrderDomainsTest :
             }
         }
 
-        test("a membership echo under another wire id replaces the optimistic row for the same pair, never duplicating it") {
+        test("the echo of an optimistic add carries its entry id, so it replaces the row in place") {
             withDb { db ->
                 db.readingOrderBookDao().upsert(
-                    ReadingOrderBookEntity(readingOrderId = "ro", bookId = "b1", syncId = "client-1", position = 0, createdAt = 1),
+                    ReadingOrderBookEntity(readingOrderId = "ro", bookId = "b1", syncId = "e1", position = 0, createdAt = 1),
                 )
                 val handler = readingOrderBooksDomain(db).toHandler(RoomTransactionRunner(db), ClientSyncDomainRegistry())
-                handler.onEvent(created("server-1", member("server-1", "ro", "b1", position = 3, revision = 5)))
+                handler.onEvent(created("e1", member("e1", "ro", "b1", position = 3, revision = 5)))
                 db.readingOrderBookDao().liveForOrder("ro").let { rows ->
                     rows.size shouldBe 1
-                    rows.single().syncId shouldBe "server-1"
+                    rows.single().syncId shouldBe "e1"
                     rows.single().position shouldBe 3
+                    rows.single().revision shouldBe 5
                 }
             }
         }
 
-        test("a junction tombstone from catch-up applies by wire id even though the pair is blanked") {
+        test("two entries for the same book in one order are two rows") {
+            withDb { db ->
+                val handler = readingOrderBooksDomain(db).toHandler(RoomTransactionRunner(db), ClientSyncDomainRegistry())
+                handler.onCatchUpItem(member("e1", "ro", "b1", position = 0, revision = 1), isTombstone = false)
+                handler.onCatchUpItem(member("e2", "ro", "b1", position = 1, revision = 2), isTombstone = false)
+                db.readingOrderBookDao().liveForOrder("ro").map { it.syncId } shouldContainExactly ["e1", "e2"]
+            }
+        }
+
+        test("a junction tombstone from catch-up applies by entry id even though the pair is blanked") {
             withDb { db ->
                 val handler = readingOrderBooksDomain(db).toHandler(RoomTransactionRunner(db), ClientSyncDomainRegistry())
                 handler.onCatchUpItem(member("m1", "ro", "b1", position = 0, revision = 1), isTombstone = false)
@@ -63,9 +73,30 @@ class ReadingOrderDomainsTest :
                     member("m1", readingOrderId = "", bookId = "", position = 0, revision = 2, deletedAt = 700),
                     isTombstone = true,
                 )
-                db.readingOrderBookDao().find("ro", "b1")!!.deletedAt shouldBe 700L
+                db.readingOrderBookDao().findById("m1")!!.let { row ->
+                    row.deletedAt shouldBe 700L
+                    row.readingOrderId shouldBe "ro"
+                }
                 db.readingOrderBookDao().liveForOrder("ro").shouldBeEmpty()
-                db.readingOrderBookDao().find("", "") shouldBe null
+            }
+        }
+
+        test("an optimistic entry the server hasn't acknowledged stays out of the digest") {
+            withDb { db ->
+                db.readingOrderBookDao().upsert(
+                    ReadingOrderBookEntity(readingOrderId = "ro", bookId = "b1", syncId = "e1", position = 0, createdAt = 1),
+                )
+                db.readingOrderBookDao().upsert(
+                    ReadingOrderBookEntity(
+                        readingOrderId = "ro",
+                        bookId = "b2",
+                        syncId = "e2",
+                        position = 1,
+                        revision = 4,
+                        createdAt = 1,
+                    ),
+                )
+                db.readingOrderBookDao().digestRows(Long.MAX_VALUE).map { it.id } shouldContainExactly ["e2"]
             }
         }
 

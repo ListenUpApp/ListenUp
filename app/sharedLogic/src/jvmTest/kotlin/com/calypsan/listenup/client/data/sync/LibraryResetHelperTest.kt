@@ -394,7 +394,7 @@ class LibraryResetHelperTest :
                                     ),
                                 )
                             },
-                            isGone = { db.readingOrderBookDao().find("seed-ro", "b1") == null },
+                            isGone = { db.readingOrderBookDao().findById("seed-member") == null },
                         ),
                         DomainProbe(
                             domainName = "reading_order_follows",

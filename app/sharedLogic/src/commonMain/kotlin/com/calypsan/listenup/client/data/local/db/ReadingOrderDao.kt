@@ -41,7 +41,7 @@ internal interface ReadingOrderDao {
 /** Room DAO for the [ReadingOrderBookEntity] mirror (#962). */
 @Dao
 internal interface ReadingOrderBookDao {
-    /** Insert or replace a membership, keyed by its natural pair. */
+    /** Insert or replace an entry, keyed by its entry id. */
     @Upsert
     suspend fun upsert(member: ReadingOrderBookEntity)
 
@@ -60,12 +60,9 @@ internal interface ReadingOrderBookDao {
     )
     suspend fun liveForOrder(readingOrderId: String): List<ReadingOrderBookEntity>
 
-    /** The row for the pair in any state, or null. */
-    @Query("SELECT * FROM reading_order_books WHERE readingOrderId = :readingOrderId AND bookId = :bookId LIMIT 1")
-    suspend fun find(
-        readingOrderId: String,
-        bookId: String,
-    ): ReadingOrderBookEntity?
+    /** The entry with wire id [syncId] in any state, or null. */
+    @Query("SELECT * FROM reading_order_books WHERE syncId = :syncId")
+    suspend fun findById(syncId: String): ReadingOrderBookEntity?
 
     /** Wire ids of every live membership — the access gate's sweep set. */
     @Query("SELECT syncId FROM reading_order_books WHERE deletedAt IS NULL")
@@ -82,9 +79,21 @@ internal interface ReadingOrderBookDao {
         now: Long,
     )
 
-    /** Live rows with revision <= [max], by wire id, for digest computation. */
-    @Query("SELECT syncId AS id, revision FROM reading_order_books WHERE deletedAt IS NULL AND revision <= :max")
+    /**
+     * Live rows with revision <= [max], by wire id, for digest computation.
+     *
+     * A revision-0 row is an optimistic add the server has not acknowledged; the server cannot
+     * have it, so counting it would make the domain read as drifted until the add drains.
+     */
+    @Query(
+        "SELECT syncId AS id, revision FROM reading_order_books WHERE deletedAt IS NULL AND revision > 0 " +
+            "AND revision <= :max",
+    )
     suspend fun digestRows(max: Long): List<IdRevision>
+
+    /** Removes the optimistic entry [syncId] if the server never acknowledged its add (revision 0). */
+    @Query("DELETE FROM reading_order_books WHERE syncId = :syncId AND revision = 0")
+    suspend fun deleteUnacknowledged(syncId: String)
 
     /** The stored revision of the row with wire id [syncId]; null when never seen. */
     @Query("SELECT revision FROM reading_order_books WHERE syncId = :syncId LIMIT 1")
