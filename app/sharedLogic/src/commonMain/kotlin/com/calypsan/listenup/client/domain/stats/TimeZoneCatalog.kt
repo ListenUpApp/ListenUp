@@ -28,11 +28,14 @@ object TimeZoneCatalog {
     private const val SECONDS_PER_MINUTE = 60
     private const val MINUTES_PER_HOUR = 60
 
-    /** The IANA areas whose `Area/City` ids name a place; `Etc/…`, `UTC` and legacy aliases are left out. */
+    /** The IANA areas whose `Area/City` ids name a place; `Etc/…` and `UTC` are left out. */
     private val areas =
         setOf("Africa", "America", "Antarctica", "Asia", "Atlantic", "Australia", "Europe", "Indian", "Pacific")
 
-    /** All `Area/City` zones, alphabetical by city, offsets as of now. */
+    /**
+     * All `Area/City` zones, alphabetical by city, offsets as of now. An old name for a place ([ianaBackwardLinks])
+     * is left out whenever the platform also knows its current name, so each place is listed once.
+     */
     fun entries(): List<TimeZoneEntry> = entries(TimeZone.availableZoneIds, Clock.System.now())
 
     /** [entries] for the given [ids], offsets as of [now]. */
@@ -42,14 +45,23 @@ object TimeZoneCatalog {
     ): List<TimeZoneEntry> =
         ids
             .filter { '/' in it && it.substringBefore('/') in areas }
-            .mapNotNull { entry(it, now) }
+            .filterNot { ianaBackwardLinks[it] in ids }
+            .mapNotNull { labelled(it, now) }
             .sortedWith(compareBy({ it.city }, { it.region }))
 
-    /** The entry for [id] as of now, or null when the zone isn't known. */
+    /**
+     * The entry for [id] as of now, or null when the zone isn't known. An old name for a place resolves to the
+     * entry under its current name, so a zone stored or reported under the old name still shows, and matches its row.
+     */
     fun entry(id: String): TimeZoneEntry? = entry(id, Clock.System.now())
 
     /** [entry] with its offset as of [now]. */
     internal fun entry(
+        id: String,
+        now: Instant,
+    ): TimeZoneEntry? = ianaBackwardLinks[id]?.let { labelled(it, now) } ?: labelled(id, now)
+
+    private fun labelled(
         id: String,
         now: Instant,
     ): TimeZoneEntry? {

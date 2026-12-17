@@ -57,6 +57,27 @@ class TimeZoneCatalogTest :
             TimeZoneCatalog.search(entries, "Narnia") shouldBe []
         }
 
+        test("a deprecated alias is left out when its current name is listed") {
+            val ids = TimeZoneCatalog.entries(setOf("Asia/Calcutta", "Asia/Kolkata", "Europe/Kiev"), december).map { it.id }
+            ids shouldContainExactly ["Europe/Kiev", "Asia/Kolkata"]
+        }
+
+        test("entry(id) shows a deprecated alias as its current name, so a stored old id still resolves") {
+            val kolkata = TimeZoneCatalog.entry("Asia/Calcutta", december).shouldNotBeNull()
+            kolkata.id shouldBe "Asia/Kolkata"
+            kolkata.city shouldBe "Kolkata"
+            kolkata.offsetLabel shouldBe "GMT+5:30"
+        }
+
+        test("the platform catalog has one row per place: no two share a city and region") {
+            val all = TimeZoneCatalog.entries()
+            val shared = all.groupBy { it.city to it.region }.values.filter { it.size > 1 }.map { rows -> rows.map { it.id } }
+            shared shouldBe []
+            all.any { it.id == "Asia/Kolkata" } shouldBe true
+            all.none { it.id == "Asia/Calcutta" } shouldBe true
+            all.none { it.id == "America/Buenos_Aires" } shouldBe true
+        }
+
         test("search accepts a typed hyphen for the minus sign the labels show") {
             TimeZoneCatalog.search(entries, "gmt-3:30").map { it.id } shouldBe ["America/St_Johns"]
         }
