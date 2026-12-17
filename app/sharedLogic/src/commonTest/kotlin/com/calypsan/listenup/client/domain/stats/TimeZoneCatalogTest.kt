@@ -77,7 +77,12 @@ class TimeZoneCatalogTest :
 
         test("the platform catalog has one row per place: no two share a city and region") {
             val all = TimeZoneCatalog.entries()
-            val shared = all.groupBy { it.city to it.region }.values.filter { it.size > 1 }.map { rows -> rows.map { it.id } }
+            val shared =
+                all
+                    .groupBy { it.city to it.region }
+                    .values
+                    .filter { it.size > 1 }
+                    .map { rows -> rows.map { it.id } }
             shared shouldBe []
             all.any { it.id == "Asia/Kolkata" } shouldBe true
             all.none { it.id == "Asia/Calcutta" } shouldBe true

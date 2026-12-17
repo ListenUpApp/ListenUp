@@ -101,7 +101,9 @@ internal class DrainReconciler(
             registry.lookup(ref.domainName) ?: run {
                 // A client-only channel has no mirrored handler; its heal is the refresh that reads it back.
                 if (!refreshedRouter.healOutboxChannel(ref.domainName)) {
-                    logger.debug { "heal: '${ref.domainName}' has no sync handler or heal; skipping (client-only channel)" }
+                    logger.debug {
+                        "heal: '${ref.domainName}' has no sync handler or heal; skipping (client-only channel)"
+                    }
                 }
                 return HealOutcome.Settled
             }
