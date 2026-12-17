@@ -108,7 +108,14 @@ internal fun TimeZoneSettings(
     onOpenPicker: () -> Unit,
 ) {
     val manual = state.statsTimeZone as? StatsTimeZone.Manual
-    val chosen = rememberZoneEntry(manual?.zoneId) ?: state.deviceZone
+    val chosen = if (manual == null) state.deviceZone else rememberZoneEntry(manual.zoneId)
+    // A manual zone this device doesn't know is still named, by the city in its id, never as the device's zone.
+    val zoneValue =
+        when {
+            chosen != null -> "${chosen.city} · ${chosen.offsetLabel}"
+            manual != null -> cityOf(manual.zoneId)
+            else -> null
+        }
     Column {
         SegmentedGroup {
             SettingToggleRow(
@@ -119,7 +126,7 @@ internal fun TimeZoneSettings(
             )
             SettingRow(
                 title = stringResource(Res.string.settings_time_zone),
-                subtitle = chosen?.let { "${it.city} · ${it.offsetLabel}" },
+                subtitle = zoneValue,
                 onClick = onOpenPicker,
                 enabled = manual != null,
             )
@@ -156,7 +163,7 @@ internal fun ListeningStatsSection(
         if (manual == null) {
             state.deviceZone?.let { stringResource(Res.string.settings_time_zone_automatic_value, it.city) }
         } else {
-            val city = rememberZoneEntry(manual.zoneId)?.city ?: manual.zoneId.substringAfterLast('/').replace('_', ' ')
+            val city = rememberZoneEntry(manual.zoneId)?.city ?: cityOf(manual.zoneId)
             stringResource(Res.string.settings_time_zone_manual_value, city)
         }
     SectionGroup(
@@ -177,6 +184,9 @@ internal fun ListeningStatsSection(
 @Composable
 private fun rememberZoneEntry(zoneId: String?): TimeZoneEntry? =
     remember(zoneId) { zoneId?.let(TimeZoneCatalog::entry) }
+
+/** The city a zone id names, as the catalog labels it: `America/Port_of_Spain` is "Port of Spain". */
+private fun cityOf(zoneId: String): String = zoneId.substringAfterLast('/').replace('_', ' ')
 
 /** A note under a group, in the style of [SectionGroup]'s footer. */
 @Composable

@@ -129,6 +129,13 @@ class TimeZoneScreensTest {
     }
 
     @Test
+    fun `manual on a zone this device doesn't know - named by its id's city, never as the device's`() {
+        settings(StatsTimeZone.Manual("Mars/Olympus_Mons"))
+        composeRule.onNodeWithText("Olympus Mons").assertIsEnabled()
+        composeRule.onNodeWithText("London", substring = true).assertDoesNotExist()
+    }
+
+    @Test
     fun `the list - Current location holds the device's zone, checked when it is the choice, then all zones`() {
         picker(currentId = "Europe/London")
         composeRule.onNodeWithText("Current location").assertExists()
