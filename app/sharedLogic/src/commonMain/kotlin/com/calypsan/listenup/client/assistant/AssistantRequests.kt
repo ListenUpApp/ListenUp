@@ -6,6 +6,7 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.Chapter
 import com.calypsan.listenup.client.playback.PLAYBACK_SPEED_MAX
 import com.calypsan.listenup.client.playback.PLAYBACK_SPEED_MIN
+import com.calypsan.listenup.client.playback.PlaybackPresets
 import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.playback.PlayerSessionState
 import com.calypsan.listenup.client.playback.SleepTimerChoices
@@ -88,8 +89,7 @@ object AssistantRequests {
     ): AppResult<ValidatedSpeed> {
         // NaN fails every comparison, so the range check refuses it along with the infinities.
         if (speed !in PLAYBACK_SPEED_MIN..PLAYBACK_SPEED_MAX) {
-            // Spelled out, not interpolated: a browser prints the float 3.0 as "3".
-            return invalid("The speed must be from 0.5 to 3.0.", field = "speed")
+            return AppResult.Failure(speedOutOfRange(PLAYBACK_SPEED_MIN, PLAYBACK_SPEED_MAX))
         }
         if (loaded == null) return AppResult.Failure(PlaybackError.NothingLoaded())
         if (!loaded.isEngineBound) {
@@ -181,3 +181,16 @@ data class ValidatedChapter(
     /** The chapter's number, counted from 1, as a person says it. */
     val number: Int get() = index + 1
 }
+
+/**
+ * The refusal of a speed outside [min] to [max], with each bound written as every surface writes a speed
+ * ([PlaybackPresets.speedNumber]): a decimal point always, so a browser, which prints the float 3.0 as "3", says "3.0".
+ */
+internal fun speedOutOfRange(
+    min: Float,
+    max: Float,
+): ValidationError =
+    ValidationError(
+        message = "The speed must be from ${PlaybackPresets.speedNumber(min)} to ${PlaybackPresets.speedNumber(max)}.",
+        field = "speed",
+    )

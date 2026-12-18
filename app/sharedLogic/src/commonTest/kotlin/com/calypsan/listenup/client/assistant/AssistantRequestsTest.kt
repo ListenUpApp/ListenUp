@@ -80,6 +80,11 @@ class AssistantRequestsTest :
             PLAYBACK_SPEED_MAX shouldBe 3.0f
         }
 
+        test("the refusal's range is written from the player's own bounds, as every surface spells a speed") {
+            speedOutOfRange(0.25f, 4f) shouldBe
+                ValidationError(message = "The speed must be from 0.25 to 4.0.", field = "speed")
+        }
+
         test("a speed outside 0.5 to 3.0, not a number, or infinite is refused, never clamped") {
             [0.49f, 3.01f, 0f, -1f, Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY].forAll { speed ->
                 AssistantRequests.playbackSpeed(speed, playing).refusal() shouldBe
