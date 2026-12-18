@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.assistant
 
 import com.calypsan.listenup.api.dto.auth.UserId
+import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.getOrElse
 import com.calypsan.listenup.client.domain.WeeklyStats
@@ -11,6 +12,7 @@ import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.domain.repository.SearchRepository
 import com.calypsan.listenup.client.domain.repository.StatsRepository
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Who is signed in, once it is known ([AssistantReadiness] answers it); every assistant request that reads asks.
@@ -22,6 +24,16 @@ interface AssistantSignIn {
     /** The signed-in listener, or why there is none. */
     suspend fun signedIn(): AppResult<UserId>
 }
+
+/**
+ * [AssistantSignIn.signedIn], waiting only for what is left of the call's [deadline]: a sign-in still undecided when
+ * that time is spent answers [AuthError.CredentialsUnavailable], worth retrying, so the call still answers in time.
+ */
+suspend fun AssistantSignIn.signedInWithin(deadline: AssistantDeadline): AppResult<UserId> =
+    withTimeoutOrNull(deadline.left) { signedIn() }
+        ?: AppResult.Failure(
+            AuthError.CredentialsUnavailable(debugInfo = "sign-in undecided when the call's time ran out"),
+        )
 
 /**
  * What every platform's assistant reads from the listener's library: search, Continue Listening and their own stats.

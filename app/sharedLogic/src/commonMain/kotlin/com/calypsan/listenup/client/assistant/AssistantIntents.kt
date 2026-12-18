@@ -1,7 +1,6 @@
 package com.calypsan.listenup.client.assistant
 
 import com.calypsan.listenup.api.error.AppError
-import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.errorOrNull
@@ -46,7 +45,7 @@ class AssistantIntents(
     suspend fun playBook(bookId: String): AssistantStart {
         val deadline = AssistantDeadline(timeSource)
         val book = AssistantRequests.bookId(bookId).getOrElse { return it.refusedStart() }
-        refusedSignIn(deadline)?.let { return it.refusedStart() }
+        signIn.signedInWithin(deadline).errorOrNull()?.let { return it.refusedStart() }
         return starter.playAndReport(book, deadline.left).toStart()
     }
 
@@ -56,7 +55,7 @@ class AssistantIntents(
      */
     suspend fun resume(): AssistantStart {
         val deadline = AssistantDeadline(timeSource)
-        refusedSignIn(deadline)?.let { return it.refusedStart() }
+        signIn.signedInWithin(deadline).errorOrNull()?.let { return it.refusedStart() }
         return starter.resumeAndReport(deadline.left).toStart()
     }
 
@@ -165,14 +164,6 @@ class AssistantIntents(
                 AssistantChapterMove(chapter = move.data.chapter, bookTitle = move.data.book.title, refusal = null)
             }
         }
-
-    /** Why the call can't go on as the listener: no one signed in, or the sign-in undecided when time ran out. */
-    private suspend fun refusedSignIn(deadline: AssistantDeadline): AppError? {
-        val decided =
-            withTimeoutOrNull(deadline.left) { signIn.signedIn() }
-                ?: return AuthError.CredentialsUnavailable(debugInfo = "sign-in undecided when the call's time ran out")
-        return decided.errorOrNull()
-    }
 
     private suspend fun AppResult<StartProgress?>.toStart(): AssistantStart =
         when (this) {

@@ -3,14 +3,13 @@ package com.calypsan.listenup.client.appfunctions
 import android.app.PendingIntent
 import android.os.Handler
 import android.os.Looper
-import com.calypsan.listenup.api.dto.auth.UserId
-import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.assistant.AssistantDeadline
 import com.calypsan.listenup.client.assistant.AssistantPlayerConnection
 import com.calypsan.listenup.client.assistant.AssistantRequests
 import com.calypsan.listenup.client.assistant.AssistantSignIn
 import com.calypsan.listenup.client.assistant.PlayerHold
+import com.calypsan.listenup.client.assistant.signedInWithin
 import com.calypsan.listenup.client.playback.PlaybackStarter
 import com.calypsan.listenup.core.BookId
 import java.util.concurrent.atomic.AtomicReference
@@ -93,7 +92,7 @@ internal class AssistantPlayback(
     ): AudiobookPlayback {
         val deadline = AssistantDeadline(timeSource)
         val book = AssistantRequests.bookId(bookId).valueForAssistant()
-        val _ = signedIn(deadline).valueForAssistant()
+        val _ = signIn.signedInWithin(deadline).valueForAssistant()
         val started = holdingPlayer(deadline) { starter.play(book, deadline.left) }
         return audiobookPlaybackAnswer(bookId, started) { openListenUp(bookId) }
     }
@@ -101,7 +100,7 @@ internal class AssistantPlayback(
     /** Resume the listener's current book, answered as [listeningResumptionAnswer] answers. */
     suspend fun resumeListening(openListenUp: (BookId) -> PendingIntent): ListeningResumption {
         val deadline = AssistantDeadline(timeSource)
-        val _ = signedIn(deadline).valueForAssistant()
+        val _ = signIn.signedInWithin(deadline).valueForAssistant()
         return holdingPlayer(deadline) {
             listeningResumptionAnswer(
                 target = starter.resumeTarget(),
@@ -111,12 +110,6 @@ internal class AssistantPlayback(
             )
         }
     }
-
-    private suspend fun signedIn(deadline: AssistantDeadline): AppResult<UserId> =
-        withTimeoutOrNull(deadline.left) { signIn.signedIn() }
-            ?: AppResult.Failure(
-                AuthError.CredentialsUnavailable(debugInfo = "sign-in undecided when the call's time ran out"),
-            )
 
     /**
      * Run [block] holding the player. A hold not taken before the [deadline] passes is given up, and [block] runs
