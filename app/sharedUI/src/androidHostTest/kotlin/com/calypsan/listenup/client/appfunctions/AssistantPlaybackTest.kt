@@ -8,6 +8,7 @@ import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.assistant.AssistantSignIn
 import com.calypsan.listenup.client.assistant.PlayerHold
 import com.calypsan.listenup.core.BookId
 import io.kotest.assertions.throwables.shouldThrow

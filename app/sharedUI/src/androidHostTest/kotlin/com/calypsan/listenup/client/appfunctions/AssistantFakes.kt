@@ -1,6 +1,9 @@
 package com.calypsan.listenup.client.appfunctions
 
+import com.calypsan.listenup.api.dto.auth.UserId
+import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.assistant.AssistantSignIn
 import com.calypsan.listenup.client.domain.WeeklyStats
 import com.calypsan.listenup.client.domain.model.BookContributor
 import com.calypsan.listenup.client.domain.model.BookDownloadStatus
@@ -23,8 +26,6 @@ import com.calypsan.listenup.core.FolderId
 import com.calypsan.listenup.core.LibraryId
 import com.calypsan.listenup.core.ShelfId
 import com.calypsan.listenup.core.Timestamp
-import com.calypsan.listenup.api.dto.auth.UserId
-import com.calypsan.listenup.api.error.AppError
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow

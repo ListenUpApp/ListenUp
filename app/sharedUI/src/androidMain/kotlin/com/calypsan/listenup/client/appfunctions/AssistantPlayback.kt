@@ -7,8 +7,9 @@ import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.assistant.AssistantDeadline
-import com.calypsan.listenup.client.assistant.AssistantReadiness
+import com.calypsan.listenup.client.assistant.AssistantPlayerConnection
 import com.calypsan.listenup.client.assistant.AssistantRequests
+import com.calypsan.listenup.client.assistant.AssistantSignIn
 import com.calypsan.listenup.client.assistant.PlayerHold
 import com.calypsan.listenup.client.playback.PlaybackStarter
 import com.calypsan.listenup.core.BookId
@@ -19,15 +20,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** Who is signed in, once it is known ([AssistantReadiness.signedIn]); every assistant function that reads asks. */
-internal fun interface AssistantSignIn {
-    /** The signed-in listener, or why there is none. */
-    suspend fun signedIn(): AppResult<UserId>
-}
-
 /** What `playAudiobook` and `resumeListening` start books with. */
 internal interface AssistantStarter {
-    /** Connect the player for one start ([AssistantReadiness.holdPlayer]). */
+    /** Connect the player for one start ([AssistantPlayerConnection.hold]). */
     suspend fun holdPlayer(): PlayerHold
 
     /** Start [bookId] and answer once it plays, waiting at most [within] ([PlaybackStarter.playAndAwait]). */
@@ -43,13 +38,13 @@ internal interface AssistantStarter {
     suspend fun titleOf(bookId: BookId): String?
 }
 
-/** [AssistantStarter] over this device's [PlaybackStarter], with the player held through [readiness]. */
+/** [AssistantStarter] over this device's [PlaybackStarter], with the player held through [connection]. */
 internal class SessionAssistantStarter(
-    private val readiness: AssistantReadiness,
+    private val connection: AssistantPlayerConnection,
     private val starter: PlaybackStarter,
     private val library: AssistantLibrary,
 ) : AssistantStarter {
-    override suspend fun holdPlayer(): PlayerHold = holdOnMainThread(readiness::holdPlayer)
+    override suspend fun holdPlayer(): PlayerHold = holdOnMainThread(connection::hold)
 
     override suspend fun play(
         bookId: BookId,

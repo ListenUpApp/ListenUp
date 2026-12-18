@@ -1,6 +1,8 @@
 package com.calypsan.listenup.client.appfunctions
 
+import com.calypsan.listenup.client.assistant.AssistantQueries
 import com.calypsan.listenup.client.assistant.AssistantRequests
+import com.calypsan.listenup.client.assistant.AssistantSignIn
 import com.calypsan.listenup.client.domain.model.BookDownloadStatus
 import com.calypsan.listenup.client.domain.model.BookListItem
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
@@ -15,32 +17,27 @@ import com.calypsan.listenup.domain.BookProgress
 import kotlinx.coroutines.flow.first
 
 /**
- * What the assistant functions read from the listener's library: search, Continue Listening and their own stats.
- * Only what this device holds for the signed-in listener, and never a book held for review. Each read first waits
- * until it is known who that is ([signIn]): in a process started for the call, nothing else has decided it yet.
+ * What the assistant functions read from the listener's library: search, Continue Listening and their own stats, as
+ * [AssistantQueries] reads them for every platform's assistant, told as an Android assistant is told them.
  */
 internal class AssistantLibrary(
-    private val search: SearchRepository,
+    search: SearchRepository,
     private val books: BookRepository,
     private val positions: PlaybackPositionRepository,
     private val downloads: DownloadRepository,
-    private val home: HomeRepository,
-    private val stats: StatsRepository,
-    private val signIn: AssistantSignIn,
+    home: HomeRepository,
+    stats: StatsRepository,
+    signIn: AssistantSignIn,
 ) {
+    private val queries = AssistantQueries(search, books, home, stats, signIn)
+
     /** The playable books best matching [query], best first, at most [SEARCH_LIMIT]; an empty list when none do. */
     suspend fun searchAudiobooks(query: String): List<AudiobookMatch> {
-        val words = AssistantRequests.searchQuery(query).valueForAssistant()
-        val _ = signIn.signedIn().valueForAssistant()
-        // The playable search leaves held books out inside the index query, so they never take a place in the limit.
-        val hits = search.searchPlayableBooks(words, SEARCH_LIMIT)
-        if (hits.isEmpty()) return []
-        val byId = books.getBookListItems(hits.map { it.id }).associateBy { it.id.value }
+        val found = queries.search(query).valueForAssistant()
+        if (found.isEmpty()) return []
         val saved = positions.observeAll().first()
         val statuses = downloads.observeAllStatuses().first()
-        return hits.mapNotNull { hit ->
-            byId[hit.id]?.let { book -> book.toMatch(saved[book.id], statuses[book.id.value]) }
-        }
+        return found.map { book -> book.toMatch(saved[book.id], statuses[book.id.value]) }
     }
 
     /**
@@ -48,9 +45,7 @@ internal class AssistantLibrary(
      * is [AssistantRequests.continueListeningLimit]'s to accept.
      */
     suspend fun continueListening(limit: Int?): List<AudiobookInProgress> {
-        val count = AssistantRequests.continueListeningLimit(limit).valueForAssistant()
-        val _ = signIn.signedIn().valueForAssistant()
-        val inProgress = home.getContinueListening(count).valueForAssistant()
+        val inProgress = queries.continueListening(limit).valueForAssistant()
         // Each author by name from the library, not split from Home's joined line, where a name with a comma breaks.
         val authors =
             books.getBookListItems(inProgress.map { it.bookId }).associate { item ->
@@ -70,8 +65,7 @@ internal class AssistantLibrary(
 
     /** The listener's own streaks, this week's listening time and top genres, as the stats screen shows them. */
     suspend fun listeningStats(): ListeningStats {
-        val _ = signIn.signedIn().valueForAssistant()
-        val week = stats.observeWeeklyStats().first()
+        val week = queries.weeklyStats().valueForAssistant()
         return ListeningStats(
             currentStreakDays = week.currentStreakDays,
             longestStreakDays = week.longestStreakDays,
@@ -85,7 +79,7 @@ internal class AssistantLibrary(
 
     companion object {
         /** The most books one search answers with. */
-        const val SEARCH_LIMIT = 10
+        const val SEARCH_LIMIT = AssistantQueries.SEARCH_LIMIT
 
         private const val MS_PER_SECOND = 1_000L
     }

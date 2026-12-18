@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.appfunctions
 
 import androidx.appfunctions.AppFunctionInvalidArgumentException
 import androidx.appfunctions.AppFunctionNotSupportedException
+import com.calypsan.listenup.client.assistant.AssistantPlayer
 import com.calypsan.listenup.client.assistant.RestoredPlayer
 import com.calypsan.listenup.client.domain.model.Chapter
 import com.calypsan.listenup.client.playback.PlayerPhase
