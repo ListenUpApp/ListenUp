@@ -1,0 +1,472 @@
+package com.calypsan.listenup.client.assistant
+
+import com.calypsan.listenup.api.dto.auth.UserId
+import com.calypsan.listenup.api.error.AppError
+import com.calypsan.listenup.api.error.AuthError
+import com.calypsan.listenup.api.error.BookError
+import com.calypsan.listenup.api.error.PlaybackError
+import com.calypsan.listenup.api.error.ShelfError
+import com.calypsan.listenup.api.error.ValidationError
+import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.TestData
+import com.calypsan.listenup.client.domain.WeeklyStats
+import com.calypsan.listenup.client.domain.model.ContinueListeningBook
+import com.calypsan.listenup.client.domain.model.SearchHit
+import com.calypsan.listenup.client.domain.model.SearchHitType
+import com.calypsan.listenup.client.domain.model.SearchResult
+import com.calypsan.listenup.client.domain.model.Shelf
+import com.calypsan.listenup.client.domain.model.ShelfDetail
+import com.calypsan.listenup.client.domain.repository.SearchRepository
+import com.calypsan.listenup.client.domain.repository.ShelfRepository
+import com.calypsan.listenup.client.domain.repository.StatsRepository
+import com.calypsan.listenup.client.playback.PlayerPhase
+import com.calypsan.listenup.client.playback.PlayerSessionState
+import com.calypsan.listenup.client.playback.SleepTimerMode
+import com.calypsan.listenup.client.test.fake.FakeBookRepository
+import com.calypsan.listenup.client.test.fake.FakeHomeRepository
+import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.ShelfId
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+
+/**
+ * The assistant's requests as iOS's App Intents make them: each answers what was asked for or the error that refused
+ * it, refusing exactly what Android's assistant functions refuse, through the same shared rules.
+ */
+class AssistantIntentsTest :
+    FunSpec({
+        test("a search answers the playable books in the order the index ranked them") {
+            runTest {
+                val rig = IntentsRig()
+                rig.search.playable = [hit("b2"), hit("b1")]
+
+                val answer = rig.intents.searchBooks("  dune  ")
+
+                answer.refusal.shouldBeNull()
+                answer.books.map { it.id.value } shouldBe ["b2", "b1"]
+                rig.search.queries shouldBe ["dune" to AssistantQueries.SEARCH_LIMIT]
+            }
+        }
+
+        test("a blank search is refused with the shared rule's words, and nothing is searched") {
+            runTest {
+                val rig = IntentsRig()
+
+                val answer = rig.intents.searchBooks("   ")
+
+                answer.refusal.shouldBeInstanceOf<ValidationError>().message shouldBe
+                    "A search needs some words to look for."
+                answer.books.shouldBeEmpty()
+                rig.search.queries.shouldBeEmpty()
+            }
+        }
+
+        test("with no one signed in, every read is refused with the sign-in error") {
+            runTest {
+                val rig = IntentsRig()
+                rig.signIn.answer = AppResult.Failure(AuthError.SessionNotFound())
+
+                rig.intents.searchBooks("dune").refusal.shouldBeInstanceOf<AuthError.SessionNotFound>()
+                rig.intents.continueListening(null).refusal.shouldBeInstanceOf<AuthError.SessionNotFound>()
+                rig.intents.listeningStats().refusal.shouldBeInstanceOf<AuthError.SessionNotFound>()
+                rig.intents.myShelves().refusal.shouldBeInstanceOf<AuthError.SessionNotFound>()
+                rig.intents
+                    .addToShelf("b1", "s1")
+                    .refusal
+                    .shouldBeInstanceOf<AuthError.SessionNotFound>()
+                rig.shelves.writes.shouldBeEmpty()
+            }
+        }
+
+        test("continue listening answers the library's books in Continue Listening's order, five when not told") {
+            runTest {
+                val rig = IntentsRig()
+                rig.home.continueListeningBooks = ["b1", "b2", "b3", "b4", "b5", "b6"].map(::inProgress)
+
+                val answer = rig.intents.continueListening(null)
+
+                answer.refusal.shouldBeNull()
+                answer.books.map { it.id.value } shouldBe ["b1", "b2", "b3", "b4", "b5"]
+            }
+        }
+
+        test("continue listening refuses a limit outside 1 to 20") {
+            runTest {
+                val rig = IntentsRig()
+
+                rig.intents.continueListening(21).refusal.shouldBeInstanceOf<ValidationError>().message shouldBe
+                    "The limit must be from 1 to 20."
+                rig.intents.continueListening(0).refusal.shouldBeInstanceOf<ValidationError>()
+            }
+        }
+
+        test("the listener's week is answered as the stats screen has it") {
+            runTest {
+                val rig = IntentsRig()
+                rig.stats.weekly.value = WeeklyStats.empty().copy(currentStreakDays = 4, longestStreakDays = 9)
+
+                val answer = rig.intents.listeningStats()
+
+                answer.refusal.shouldBeNull()
+                answer.stats?.currentStreakDays shouldBe 4
+                answer.stats?.longestStreakDays shouldBe 9
+            }
+        }
+
+        test("only the listener's own shelves are listed, never another's") {
+            runTest {
+                val rig = IntentsRig()
+                rig.shelves.mine.value = [shelf("s1"), shelf("theirs", ownerId = "someone-else"), shelf("s2")]
+
+                rig.intents.myShelves().shelves.map { it.idString } shouldBe ["s1", "s2"]
+            }
+        }
+
+        test("a book is added to the listener's shelf, and a second add says it was already there") {
+            runTest {
+                val rig = IntentsRig()
+
+                val first = rig.intents.addToShelf(bookId = "b1", shelfId = "s1")
+                first.refusal.shouldBeNull()
+                first.shelf?.name shouldBe "Shelf s1"
+                first.wasAlreadyOnShelf shouldBe false
+
+                rig.intents.addToShelf(bookId = "b1", shelfId = "s1").wasAlreadyOnShelf shouldBe true
+            }
+        }
+
+        test("a shelf that isn't the listener's own is not found, and nothing is written") {
+            runTest {
+                val rig = IntentsRig()
+                rig.shelves.mine.value = [shelf("theirs", ownerId = "someone-else")]
+
+                rig.intents.addToShelf("b1", "theirs").refusal.shouldBeInstanceOf<ShelfError.NotFound>()
+                rig.shelves.writes.shouldBeEmpty()
+            }
+        }
+
+        test("a book this device doesn't have is not found, and a held book is refused by the shelf write") {
+            runTest {
+                val rig = IntentsRig()
+
+                rig.intents.addToShelf("gone", "s1").refusal.shouldBeInstanceOf<BookError.NotFound>()
+
+                rig.shelves.refusal = BookError.HeldForReview()
+                rig.intents.addToShelf("b1", "s1").refusal.shouldBeInstanceOf<BookError.HeldForReview>()
+            }
+        }
+
+        test("blank ids are refused before anything is read") {
+            runTest {
+                val rig = IntentsRig()
+
+                rig.intents.addToShelf(" ", "s1").refusal.shouldBeInstanceOf<ValidationError>().message shouldBe
+                    "An audiobook ID is needed."
+                rig.intents.addToShelf("b1", "").refusal.shouldBeInstanceOf<ValidationError>().message shouldBe
+                    "A shelf ID is needed."
+                rig.signIn.asks shouldBe 0
+            }
+        }
+
+        test("the sleep timer is set to the end of the chapter, or for the minutes asked") {
+            runTest {
+                val rig = IntentsRig()
+
+                rig.intents.setSleepTimer(minutes = null, untilEndOfChapter = true).shouldBeNull()
+                rig.intents.setSleepTimer(minutes = 45, untilEndOfChapter = false).shouldBeNull()
+
+                rig.player.commands shouldBe ["sleep ${SleepTimerMode.EndOfChapter}", "sleep ${SleepTimerMode.Duration(45)}"]
+            }
+        }
+
+        test("a sleep timer outside 1 to 720 minutes is refused, never clamped") {
+            runTest {
+                val rig = IntentsRig()
+
+                rig.intents.setSleepTimer(minutes = 721, untilEndOfChapter = false).shouldBeInstanceOf<ValidationError>()
+                rig.player.commands.shouldBeEmpty()
+            }
+        }
+
+        test("the end of the chapter is refused on a book with no chapters") {
+            runTest {
+                val rig = IntentsRig()
+                rig.player.chapters = []
+
+                rig.intents
+                    .setSleepTimer(minutes = null, untilEndOfChapter = true)
+                    .shouldBeInstanceOf<PlaybackError.NoChapters>()
+            }
+        }
+
+        test("a book resumed a moment ago for the timer is waited for until the player has taken it up") {
+            runTest {
+                val rig = IntentsRig()
+                rig.playerState.value = PlayerSessionState.NothingLoaded
+
+                val answer =
+                    async(start = CoroutineStart.UNDISPATCHED) {
+                        rig.intents.setSleepTimer(minutes = 30, untilEndOfChapter = false)
+                    }
+                runCurrent()
+                answer.isCompleted shouldBe false
+
+                rig.playerState.value = rig.player.loadedBook!!
+                answer.await().shouldBeNull()
+            }
+        }
+
+        test("with nothing loaded once the wait is over, the timer is refused as the player's to explain") {
+            runTest {
+                val rig = IntentsRig()
+                rig.playerState.value = PlayerSessionState.NothingLoaded
+                rig.player.loadedBook = null
+
+                val answer =
+                    async(start = CoroutineStart.UNDISPATCHED) {
+                        rig.intents.setSleepTimer(minutes = 30, untilEndOfChapter = false)
+                    }
+                advanceTimeBy(3.seconds)
+
+                answer.await().shouldBeInstanceOf<PlaybackError.NothingLoaded>()
+                rig.player.commands.shouldBeEmpty()
+            }
+        }
+
+        test("the speed is set within 0.5 to 3.0, and anything outside it is refused in the player's own words") {
+            runTest {
+                val rig = IntentsRig()
+
+                rig.intents.setPlaybackSpeed(1.5f).shouldBeNull()
+                rig.intents.setPlaybackSpeed(3.5f).shouldBeInstanceOf<ValidationError>().message shouldBe
+                    "The speed must be from 0.5 to 3.0."
+
+                rig.player.commands shouldBe ["speed 1.5"]
+            }
+        }
+
+        test("a book not yet playing is told so, not given a speed it would ignore") {
+            runTest {
+                val rig = IntentsRig()
+                rig.player.loadedBook = PlayerSessionState.Loaded(BookId("b1"), PlayerPhase.Paused, isEngineBound = false)
+
+                rig.intents.setPlaybackSpeed(1.25f).shouldBeInstanceOf<PlaybackError.NotStarted>()
+                rig.player.commands.shouldBeEmpty()
+            }
+        }
+
+        test("chapter 2, counted from 1, moves to that chapter's start and answers its title") {
+            runTest {
+                val rig = IntentsRig()
+
+                val move = rig.intents.goToChapter(2)
+
+                move.refusal.shouldBeNull()
+                move.chapter?.number shouldBe 2
+                move.chapter?.chapter?.title shouldBe "One"
+                move.chapter?.chapterCount shouldBe 3
+                rig.player.commands shouldBe ["seek 60000"]
+            }
+        }
+
+        test("a chapter the book doesn't have is refused, and a finished book is not moved") {
+            runTest {
+                val rig = IntentsRig()
+
+                rig.intents.goToChapter(4).refusal.shouldBeInstanceOf<ValidationError>().message shouldBe
+                    "The chapter number must be from 1 to 3."
+
+                rig.player.loadedBook = PlayerSessionState.Loaded(BookId("b1"), PlayerPhase.Finished, isEngineBound = false)
+                rig.intents.goToChapter(1).refusal.shouldBeInstanceOf<PlaybackError.BookFinished>()
+                rig.player.commands.shouldBeEmpty()
+            }
+        }
+    })
+
+/** The facade over its shared cores, each over fakes this spec drives. */
+private class IntentsRig {
+    val search = FakeSearch()
+    val books = FakeBookRepository(["b1", "b2", "b3", "b4", "b5", "b6"].map { TestData.bookListItem(id = it) })
+    val home = FakeHomeRepository()
+    val stats = FakeStats()
+    val shelves = FakeShelves()
+    val signIn = FakeSignIn()
+    val player = FakeAssistantPlayer()
+    val playerState = MutableStateFlow<PlayerSessionState>(player.loadedBook!!)
+    val intents =
+        AssistantIntents(
+            queries = AssistantQueries(search, books, home, stats, signIn),
+            shelving = AssistantShelving(shelves, books, signIn),
+            commands = AssistantPlayerCommands(player),
+            books = books,
+            playerState = playerState,
+        )
+}
+
+private class FakeSignIn : AssistantSignIn {
+    var answer: AppResult<UserId> = AppResult.Success(UserId("me"))
+    var asks = 0
+        private set
+
+    override suspend fun signedIn(): AppResult<UserId> {
+        asks++
+        return answer
+    }
+}
+
+/** The playable search: [playable] is what the index answers, held books already left out. */
+private class FakeSearch : SearchRepository {
+    var playable: List<SearchHit> = []
+    val queries = mutableListOf<Pair<String, Int>>()
+
+    override suspend fun search(
+        query: String,
+        types: List<SearchHitType>?,
+        genres: List<String>?,
+        genrePath: String?,
+        limit: Int,
+    ): SearchResult = error("the assistant searches only playable books")
+
+    override suspend fun searchPlayableBooks(
+        query: String,
+        limit: Int,
+    ): List<SearchHit> {
+        queries += query to limit
+        return playable.take(limit)
+    }
+}
+
+private class FakeStats : StatsRepository {
+    val weekly = MutableStateFlow(WeeklyStats.empty())
+
+    override fun observeWeeklyStats(): Flow<WeeklyStats> = weekly
+}
+
+/** The listener's shelves as Room mirrors them; [addBooksToShelf] answers how many it added, or [refusal]. */
+private class FakeShelves : ShelfRepository {
+    val mine = MutableStateFlow([shelf("s1"), shelf("s2")])
+    private val booksOn = mutableMapOf<ShelfId, MutableSet<BookId>>()
+    var refusal: AppError? = null
+    val writes = mutableListOf<ShelfId>()
+
+    override fun observeMyShelves(userId: String): Flow<List<Shelf>> = mine
+
+    override suspend fun addBooksToShelf(
+        shelfId: ShelfId,
+        bookIds: List<BookId>,
+    ): AppResult<Int> {
+        writes += shelfId
+        refusal?.let { return AppResult.Failure(it) }
+        val on = booksOn.getOrPut(shelfId) { mutableSetOf() }
+        return AppResult.Success(bookIds.count(on::add))
+    }
+
+    override fun observeShelvesContainingBook(bookId: BookId): Flow<List<Shelf>> = unexpected()
+
+    override fun observeById(id: ShelfId): Flow<Shelf?> = unexpected()
+
+    override suspend fun getById(id: ShelfId): Shelf? = unexpected()
+
+    override suspend fun getUserShelves(userId: String): AppResult<List<Shelf>> = unexpected()
+
+    override suspend fun discoverShelves(): AppResult<List<Shelf>> = unexpected()
+
+    override suspend fun getShelfDetail(shelfId: ShelfId): AppResult<ShelfDetail> = unexpected()
+
+    override suspend fun removeBookFromShelf(
+        shelfId: ShelfId,
+        bookId: BookId,
+    ): AppResult<Unit> = unexpected()
+
+    override suspend fun reorderBooks(
+        shelfId: ShelfId,
+        orderedBookIds: List<BookId>,
+    ): AppResult<Unit> = unexpected()
+
+    override suspend fun createShelf(
+        name: String,
+        description: String?,
+        isPrivate: Boolean,
+    ): AppResult<Shelf> = unexpected()
+
+    override suspend fun updateShelf(
+        shelfId: ShelfId,
+        name: String,
+        description: String?,
+        isPrivate: Boolean,
+    ): AppResult<Shelf> = unexpected()
+
+    override suspend fun deleteShelf(shelfId: ShelfId): AppResult<Unit> = unexpected()
+
+    private fun unexpected(): Nothing = error("the assistant only lists and adds to the listener's shelves")
+}
+
+/** The loaded book [loadedBook] with [chapters], as the restored player has them, and the commands it was given. */
+private class FakeAssistantPlayer : AssistantPlayer {
+    var loadedBook: PlayerSessionState.Loaded? =
+        PlayerSessionState.Loaded(BookId("b1"), PlayerPhase.Playing, isEngineBound = true)
+    var chapters =
+        [
+            TestData.chapter(id = "c0", title = "Prologue", startTime = 0L),
+            TestData.chapter(id = "c1", title = "One", startTime = 60_000L),
+            TestData.chapter(id = "c2", title = "Epilogue", startTime = 120_000L),
+        ]
+    val commands = mutableListOf<String>()
+
+    override suspend fun restored(): RestoredPlayer = RestoredPlayer(loadedBook, chapters)
+
+    override fun setSleepTimer(mode: SleepTimerMode) {
+        commands += "sleep $mode"
+    }
+
+    override fun setSpeed(speed: Float) {
+        commands += "speed $speed"
+    }
+
+    override fun seekTo(positionMs: Long) {
+        commands += "seek $positionMs"
+    }
+}
+
+private fun hit(id: String): SearchHit = SearchHit(id = id, type = SearchHitType.BOOK, name = "Book $id")
+
+private fun inProgress(id: String): ContinueListeningBook =
+    ContinueListeningBook(
+        bookId = id,
+        title = "Book $id",
+        authorNames = "Ann Leckie",
+        narratorNames = null,
+        coverPath = null,
+        currentPositionMs = 400_000L,
+        totalDurationMs = 1_000_000L,
+        lastPlayedAtMs = 0L,
+        isDownloaded = false,
+    )
+
+private fun shelf(
+    id: String,
+    ownerId: String = "me",
+): Shelf =
+    Shelf(
+        id = ShelfId(id),
+        name = "Shelf $id",
+        description = null,
+        isPrivate = false,
+        ownerId = ownerId,
+        ownerDisplayName = ownerId,
+        bookCount = 0,
+        totalDurationSeconds = 0L,
+        createdAtMs = 0L,
+        updatedAtMs = 0L,
+    )

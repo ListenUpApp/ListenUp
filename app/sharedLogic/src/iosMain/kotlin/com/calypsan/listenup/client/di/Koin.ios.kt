@@ -32,6 +32,7 @@ import com.calypsan.listenup.client.playback.PlaybackBandwidthCoordinator
 import com.calypsan.listenup.client.playback.PlaybackProgressReporter
 import com.calypsan.listenup.client.playback.NativePlayerEngine
 import com.calypsan.listenup.client.presentation.player.PlayerViewModel
+import com.calypsan.listenup.client.assistant.AssistantIntents
 import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.domain.repository.DocumentRepository
@@ -146,7 +147,7 @@ internal actual fun initializeKoin(additionalModules: List<Module>) {
 
 /** The iOS app's whole graph: the shared modules plus the iOS platform's own. `IosKoinGraphTest` resolves against it. */
 internal val iosModules: List<Module>
-    get() = sharedModules + iosPlaybackModule + iosPushModule + iosCoverThemeModule
+    get() = sharedModules + iosPlaybackModule + iosPushModule + iosCoverThemeModule + assistantIntentsModule
 
 /**
  * iOS push bindings — the mirror of the Android platform module's pair: this build IS the iOS
@@ -535,6 +536,9 @@ object KoinHelper {
 
     /** The player's one view model (a fresh instance per call); Swift's `PlayerObserver` wraps it. */
     fun getPlayerViewModel(): PlayerViewModel = resolve(PlayerViewModel::class)
+
+    /** The assistant's requests as the App Intents make them: Siri, Shortcuts and Apple Intelligence. */
+    fun getAssistantIntents(): AssistantIntents = resolve(AssistantIntents::class)
 
     /** The loaded book's id, or null (App Intents' and Control Center's resume, spec §4.4). Plain-typed for Swift. */
     suspend fun loadedBookIdOrNull(): String? = resolve(LoadedBookRepository::class).loadedBookId()?.value
