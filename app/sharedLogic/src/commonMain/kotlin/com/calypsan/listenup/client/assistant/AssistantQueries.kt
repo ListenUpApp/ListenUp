@@ -16,6 +16,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Who is signed in, once it is known ([AssistantReadiness] answers it); every assistant request that reads asks.
+ * Android's assistant functions answer it through the "Let assistants use ListenUp" switch as well, so a listener who
+ * hasn't let assistants in is refused as one who isn't signed in is.
  *
  * A plain interface, not a `fun interface`: Swift Export bridges a public fun interface's SAM constructor, and for a
  * suspend method returning a generic type (this one's `AppResult<UserId>`) that bridge does not compile (Kotlin 2.4).

@@ -25,7 +25,7 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class AssistantPlayerControlsTest {
     private val player = FakeAssistantPlayer()
-    private val controls = AssistantPlayerControls(AssistantPlayerCommands(player))
+    private val controls = AssistantPlayerControls(AssistantPlayerCommands(player), FakeSignIn())
 
     // The rules themselves are AssistantRequests' (AssistantRequestsTest); these pin what each answer becomes.
 

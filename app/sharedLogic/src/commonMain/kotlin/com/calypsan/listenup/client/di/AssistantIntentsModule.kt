@@ -1,6 +1,8 @@
 package com.calypsan.listenup.client.di
 
 import com.calypsan.listenup.client.assistant.AssistantIntents
+import com.calypsan.listenup.client.assistant.AssistantReadiness
+import com.calypsan.listenup.client.assistant.AssistantSignIn
 import com.calypsan.listenup.client.playback.PlayerSession
 import org.koin.dsl.module
 
@@ -12,6 +14,8 @@ import org.koin.dsl.module
 internal val assistantIntentsModule =
     module {
         includes(assistantCoreModule)
+        // iOS's intents are always available (Siri resolves them on device), so the sign-in is the readiness's alone.
+        single<AssistantSignIn> { get<AssistantReadiness>() }
         single {
             AssistantIntents(
                 queries = get(),

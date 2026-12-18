@@ -92,6 +92,14 @@ class AssistantErrorsTest {
     }
 
     @Test
+    fun `a listener who hasn't let assistants in is told the request was denied, and how to allow it`() {
+        val error = AuthError.AssistantAccessOff(debugInfo = "switch off")
+
+        val told = error.toAppFunctionException().shouldBeInstanceOf<AppFunctionDeniedException>()
+        told.errorMessage shouldBe "Assistants can't use ListenUp. Turn on Let assistants use ListenUp in Settings."
+    }
+
+    @Test
     fun `the assistant is told the error's own message, never its debug detail`() {
         val error = BookError.HeldForReview(debugInfo = "bookId=b1")
 
