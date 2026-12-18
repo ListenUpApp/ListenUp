@@ -80,6 +80,15 @@ class AssistantPlayerControlsTest {
             shouldThrow<AppFunctionNotSupportedException> { controls.setSleepTimer(minutes = 30, untilEndOfChapter = null) }
             player.commands.shouldBeEmpty()
         }
+
+    @Test
+    fun `a finished book restored from the library is not moved, so it does not play again unasked`() =
+        runTest {
+            player.loadedBook = PlayerSessionState.Loaded(BookId("b1"), PlayerPhase.Finished, isEngineBound = false)
+
+            shouldThrow<AppFunctionNotSupportedException> { controls.goToChapter(2) }
+            player.commands.shouldBeEmpty()
+        }
 }
 
 /** The loaded book [loadedBook] with [chapters], as the restored player has them, and the commands it was given. */

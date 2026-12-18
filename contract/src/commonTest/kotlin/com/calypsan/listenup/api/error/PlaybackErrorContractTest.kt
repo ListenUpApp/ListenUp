@@ -59,6 +59,7 @@ class PlaybackErrorContractTest :
                 Triple(PlaybackError.NothingLoaded(debugInfo = "d"), "PLAYBACK_NOTHING_LOADED", false),
                 Triple(PlaybackError.NoChapters(debugInfo = "d"), "PLAYBACK_NO_CHAPTERS", false),
                 Triple(PlaybackError.NotStarted(debugInfo = "d"), "PLAYBACK_NOT_STARTED", false),
+                Triple(PlaybackError.BookFinished(debugInfo = "d"), "PLAYBACK_BOOK_FINISHED", false),
             ]
 
         clientRaised.forEach { [error, code, retryable] ->

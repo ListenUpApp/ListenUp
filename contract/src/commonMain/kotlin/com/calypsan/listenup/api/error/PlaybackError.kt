@@ -241,4 +241,22 @@ sealed interface PlaybackError : AppError {
 
         override fun withCorrelationId(id: String?): AppError = copy(correlationId = id)
     }
+
+    /**
+     * A command that moves within the book (go to a chapter) arrived for a book the listener has finished. Moving a
+     * finished book's playhead plays it again from there, as Listen again does, and only the listener starts that.
+     * Client-raised.
+     */
+    @Serializable
+    @SerialName("PlaybackError.BookFinished")
+    data class BookFinished(
+        override val correlationId: String? = null,
+        override val debugInfo: String? = null,
+    ) : PlaybackError {
+        override val message: String = "This audiobook is finished. Play it again, then choose a chapter."
+        override val code: String = "PLAYBACK_BOOK_FINISHED"
+        override val isRetryable: Boolean = false
+
+        override fun withCorrelationId(id: String?): AppError = copy(correlationId = id)
+    }
 }

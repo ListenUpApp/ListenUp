@@ -6,6 +6,7 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.Chapter
 import com.calypsan.listenup.client.playback.PLAYBACK_SPEED_MAX
 import com.calypsan.listenup.client.playback.PLAYBACK_SPEED_MIN
+import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.playback.PlayerSessionState
 import com.calypsan.listenup.client.playback.SleepTimerChoices
 import com.calypsan.listenup.client.playback.SleepTimerMode
@@ -97,13 +98,20 @@ object AssistantRequests {
         return AppResult.Success(ValidatedSpeed(bookId = loaded.bookId, speed = speed))
     }
 
-    /** Chapter [chapterNumber], counted from 1, of the [loaded] book's [chapters]. */
+    /**
+     * Chapter [chapterNumber], counted from 1, of the [loaded] book's [chapters]. A finished book is refused: moving its
+     * playhead plays it again from there, as the app's Listen again does, and an assistant asked to move it was not
+     * asked to start it.
+     */
     fun chapter(
         chapterNumber: Int,
         loaded: PlayerSessionState.Loaded?,
         chapters: List<Chapter>,
     ): AppResult<ValidatedChapter> {
         if (loaded == null) return AppResult.Failure(PlaybackError.NothingLoaded())
+        if (loaded.phase is PlayerPhase.Finished) {
+            return AppResult.Failure(PlaybackError.BookFinished(debugInfo = "go to chapter, bookId=${loaded.bookId.value}"))
+        }
         if (chapters.isEmpty()) {
             return AppResult
                 .Failure(PlaybackError.NoChapters(debugInfo = "go to chapter, bookId=${loaded.bookId.value}"))

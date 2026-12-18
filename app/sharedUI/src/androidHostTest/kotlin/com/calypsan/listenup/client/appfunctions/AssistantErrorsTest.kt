@@ -60,7 +60,12 @@ class AssistantErrorsTest {
     @Test
     fun `a command the player can't take right now is told as not supported`() {
         val errors: List<AppError> =
-            [PlaybackError.NothingLoaded(), PlaybackError.NoChapters(), PlaybackError.NotStarted()]
+            [
+                PlaybackError.NothingLoaded(),
+                PlaybackError.NoChapters(),
+                PlaybackError.NotStarted(),
+                PlaybackError.BookFinished(),
+            ]
 
         errors.forAll { it.toAppFunctionException().shouldBeInstanceOf<AppFunctionNotSupportedException>() }
     }

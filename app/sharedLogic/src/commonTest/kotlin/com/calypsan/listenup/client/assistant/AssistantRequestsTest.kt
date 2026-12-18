@@ -119,6 +119,15 @@ class AssistantRequestsTest :
             AssistantRequests.chapter(1, null, []).refusal().shouldBeInstanceOf<PlaybackError.NothingLoaded>()
         }
 
+        test("a finished book, restored or held, has no chapter to move to: moving its playhead would play it again") {
+            val finishedRestored = PlayerSessionState.Loaded(BookId("b1"), PlayerPhase.Finished, isEngineBound = false)
+            val finishedHeld = PlayerSessionState.Loaded(BookId("b1"), PlayerPhase.Finished, isEngineBound = true)
+
+            [finishedRestored, finishedHeld].forAll { finished ->
+                AssistantRequests.chapter(2, finished, chapters).refusal().shouldBeInstanceOf<PlaybackError.BookFinished>()
+            }
+        }
+
         // ── continue listening, search and ids ───────────────────────────────────────────────────────
 
         test("no limit lists 5, and a limit from 1 to 20 is taken") {
