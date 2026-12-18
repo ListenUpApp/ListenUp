@@ -16,7 +16,8 @@ import kotlinx.coroutines.flow.first
 
 /**
  * What the assistant functions read from the listener's library: search, Continue Listening and their own stats.
- * Only what this device holds for the signed-in listener, and never a book held for review.
+ * Only what this device holds for the signed-in listener, and never a book held for review. Each read first waits
+ * until it is known who that is ([signIn]): in a process started for the call, nothing else has decided it yet.
  */
 internal class AssistantLibrary(
     private val search: SearchRepository,
@@ -25,10 +26,12 @@ internal class AssistantLibrary(
     private val downloads: DownloadRepository,
     private val home: HomeRepository,
     private val stats: StatsRepository,
+    private val signIn: AssistantSignIn,
 ) {
     /** The playable books best matching [query], best first, at most [SEARCH_LIMIT]; an empty list when none do. */
     suspend fun searchAudiobooks(query: String): List<AudiobookMatch> {
         val words = AssistantRequests.searchQuery(query).valueForAssistant()
+        val _ = signIn.signedIn().valueForAssistant()
         // The playable search leaves held books out inside the index query, so they never take a place in the limit.
         val hits = search.searchPlayableBooks(words, SEARCH_LIMIT)
         if (hits.isEmpty()) return []
@@ -46,6 +49,7 @@ internal class AssistantLibrary(
      */
     suspend fun continueListening(limit: Int?): List<AudiobookInProgress> {
         val count = AssistantRequests.continueListeningLimit(limit).valueForAssistant()
+        val _ = signIn.signedIn().valueForAssistant()
         val inProgress = home.getContinueListening(count).valueForAssistant()
         // Each author by name from the library, not split from Home's joined line, where a name with a comma breaks.
         val authors =
@@ -66,6 +70,7 @@ internal class AssistantLibrary(
 
     /** The listener's own streaks, this week's listening time and top genres, as the stats screen shows them. */
     suspend fun listeningStats(): ListeningStats {
+        val _ = signIn.signedIn().valueForAssistant()
         val week = stats.observeWeeklyStats().first()
         return ListeningStats(
             currentStreakDays = week.currentStreakDays,

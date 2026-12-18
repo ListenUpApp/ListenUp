@@ -8,8 +8,6 @@ import androidx.appfunctions.AppFunctionInvalidArgumentException
 import androidx.appfunctions.AppFunctionSerializable
 import androidx.appfunctions.AppFunctionService
 import androidx.appfunctions.AppFunctionServiceEntryPoint
-import com.calypsan.listenup.client.assistant.AssistantRequests
-import com.calypsan.listenup.client.playback.PlaybackStarter
 import org.koin.android.ext.android.inject
 
 /** What happened when an audiobook was asked to play. */
@@ -29,7 +27,9 @@ data class AudiobookPlayback(
  *
  * Every function is declared disabled: [AssistantAccess] turns them on only while the listener who switched "Let
  * assistants use ListenUp" on is the one signed in. The system binds the service after `ListenUp.onCreate`, so Koin
- * is ready. Each function only declares itself; the work is in the collaborators [assistantFunctionsModule] binds,
+ * is ready, though nothing else may have run: the collaborators wait for the sign-in, the restored player and the
+ * player's connection themselves ([com.calypsan.listenup.client.assistant.AssistantReadiness]). Each function only
+ * declares itself; the work is in the collaborators [assistantFunctionsModule] binds,
  * where it is tested.
  *
  * Each function's KDoc is what an assistant reads to choose and call it (the call order across functions is in
@@ -41,7 +41,7 @@ data class AudiobookPlayback(
     appFunctionXmlFileName = "listenup_app_functions",
 )
 abstract class ListenUpAppFunctionEntryPoint : AppFunctionService() {
-    private val playbackStarter: PlaybackStarter by inject()
+    private val playback: AssistantPlayback by inject()
     private val library: AssistantLibrary by inject()
     private val shelves: AssistantShelves by inject()
     private val player: AssistantPlayerControls by inject()
@@ -56,12 +56,7 @@ abstract class ListenUpAppFunctionEntryPoint : AppFunctionService() {
     @AppFunctionDeclaration(isDescribedByKDoc = true, isEnabled = false)
     suspend fun resumeListening(): ListeningResumption =
         // As with playAudiobook, the answer waits for audio to move while the call holds the window to start it.
-        listeningResumptionAnswer(
-            target = playbackStarter.resumeTarget(),
-            start = { bookId -> playbackStarter.playAndAwait(bookId) },
-            titleOf = library::titleOf,
-            openListenUp = { bookId -> openListenUpToPlay(this, bookId.value) },
-        )
+        playback.resumeListening { bookId -> openListenUpToPlay(this, bookId.value) }
 
     /**
      * Searches the user's ListenUp audiobook library by title, author, narrator or series.
@@ -99,14 +94,10 @@ abstract class ListenUpAppFunctionEntryPoint : AppFunctionService() {
      * @throws AppFunctionInvalidArgumentException The audiobook is waiting in the inbox and can't be played yet.
      */
     @AppFunctionDeclaration(isDescribedByKDoc = true, isEnabled = false)
-    suspend fun playAudiobook(bookId: String): AudiobookPlayback {
-        val book = AssistantRequests.bookId(bookId).valueForAssistant()
+    suspend fun playAudiobook(bookId: String): AudiobookPlayback =
         // The system lets playback start from the background only while this call is in flight, so the answer
         // waits for audio to move; a start refused or too slow opens ListenUp to play it there instead.
-        return audiobookPlaybackAnswer(bookId, playbackStarter.playAndAwait(book)) {
-            openListenUpToPlay(this, bookId)
-        }
-    }
+        playback.playAudiobook(bookId) { openListenUpToPlay(this, it) }
 
     /**
      * Lists the user's own shelves: lists of audiobooks the user keeps, such as "Want to Read".
@@ -140,7 +131,7 @@ abstract class ListenUpAppFunctionEntryPoint : AppFunctionService() {
      * @return The sleep timer as it was set.
      */
     @AppFunctionDeclaration(isDescribedByKDoc = true, isEnabled = false)
-    fun setSleepTimer(
+    suspend fun setSleepTimer(
         minutes: Int? = null,
         untilEndOfChapter: Boolean? = null,
     ): SleepTimerSetting = player.setSleepTimer(minutes, untilEndOfChapter)
@@ -153,7 +144,7 @@ abstract class ListenUpAppFunctionEntryPoint : AppFunctionService() {
      * @return The audiobook and the speed it now plays at.
      */
     @AppFunctionDeclaration(isDescribedByKDoc = true, isEnabled = false)
-    fun setPlaybackSpeed(speed: Float): PlaybackSpeed = player.setPlaybackSpeed(speed)
+    suspend fun setPlaybackSpeed(speed: Float): PlaybackSpeed = player.setPlaybackSpeed(speed)
 
     /**
      * Moves the audiobook loaded in ListenUp to the start of one of its chapters. Fails when no audiobook is loaded.
@@ -162,5 +153,5 @@ abstract class ListenUpAppFunctionEntryPoint : AppFunctionService() {
      * @return The chapter playback moved to, and how many chapters the audiobook has.
      */
     @AppFunctionDeclaration(isDescribedByKDoc = true, isEnabled = false)
-    fun goToChapter(chapterNumber: Int): ChapterPosition = player.goToChapter(chapterNumber)
+    suspend fun goToChapter(chapterNumber: Int): ChapterPosition = player.goToChapter(chapterNumber)
 }

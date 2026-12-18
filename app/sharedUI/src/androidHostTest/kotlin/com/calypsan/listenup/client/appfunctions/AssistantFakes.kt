@@ -11,7 +11,6 @@ import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.model.SearchHit
 import com.calypsan.listenup.client.domain.model.SearchHitType
 import com.calypsan.listenup.client.domain.model.Shelf
-import com.calypsan.listenup.client.domain.model.User
 import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.DownloadRepository
 import com.calypsan.listenup.client.domain.repository.HomeRepository
@@ -19,7 +18,6 @@ import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.repository.SearchRepository
 import com.calypsan.listenup.client.domain.repository.ShelfRepository
 import com.calypsan.listenup.client.domain.repository.StatsRepository
-import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.FolderId
 import com.calypsan.listenup.core.LibraryId
@@ -166,11 +164,17 @@ internal fun inProgress(
         isDownloaded = isDownloaded,
     )
 
-/** The signed-in listener, or null when no one is. */
-internal class FakeUsers(
-    var current: User? = listener("me"),
-) : UserRepository by unexpected() {
-    override suspend fun getCurrentUser(): User? = current
+/** Who is signed in, as `AssistantReadiness.signedIn` answers it: [answer], counted in [asks]. */
+internal class FakeSignIn(
+    var answer: AppResult<UserId> = AppResult.Success(UserId("me")),
+) : AssistantSignIn {
+    var asks = 0
+        private set
+
+    override suspend fun signedIn(): AppResult<UserId> {
+        asks++
+        return answer
+    }
 }
 
 /**
@@ -197,16 +201,6 @@ internal class FakeShelves(
         return AppResult.Success(bookIds.count(on::add))
     }
 }
-
-internal fun listener(id: String): User =
-    User(
-        id = UserId(id),
-        email = "$id@example.com",
-        displayName = id,
-        isAdmin = false,
-        createdAtMs = 0L,
-        updatedAtMs = 0L,
-    )
 
 internal fun shelf(
     id: String,

@@ -1,10 +1,13 @@
 package com.calypsan.listenup.client.appfunctions
 
+import com.calypsan.listenup.client.assistant.AssistantReadiness
 import org.koin.dsl.module
 
 /** What [ListenUpAppFunctionEntryPoint] injects: the work behind each assistant function, kept out of the service. */
 internal val assistantFunctionsModule =
     module {
+        single { AssistantReadiness(auth = get(), session = get(), controller = get(), books = get()) }
+        single<AssistantSignIn> { AssistantSignIn(get<AssistantReadiness>()::signedIn) }
         single {
             AssistantLibrary(
                 search = get(),
@@ -13,9 +16,12 @@ internal val assistantFunctionsModule =
                 downloads = get(),
                 home = get(),
                 stats = get(),
+                signIn = get(),
             )
         }
-        single { AssistantShelves(shelves = get(), books = get(), users = get()) }
-        single<AssistantPlayer> { SessionAssistantPlayer(session = get()) }
+        single { AssistantShelves(shelves = get(), books = get(), signIn = get()) }
+        single<AssistantPlayer> { SessionAssistantPlayer(session = get(), readiness = get()) }
         single { AssistantPlayerControls(player = get()) }
+        single<AssistantStarter> { SessionAssistantStarter(readiness = get(), starter = get(), library = get()) }
+        single { AssistantPlayback(signIn = get(), starter = get()) }
     }

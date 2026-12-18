@@ -1,29 +1,28 @@
 package com.calypsan.listenup.client.appfunctions
 
-import com.calypsan.listenup.api.error.AuthError
+import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.api.error.BookError
 import com.calypsan.listenup.api.error.ShelfError
 import com.calypsan.listenup.client.assistant.AssistantRequests
 import com.calypsan.listenup.client.domain.model.Shelf
-import com.calypsan.listenup.client.domain.model.User
 import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.ShelfRepository
-import com.calypsan.listenup.client.domain.repository.UserRepository
 import kotlinx.coroutines.flow.first
 
 /**
  * The listener's own shelves, for the assistant functions: listed, and added to. Never another listener's shelf, and
  * never a collection (collections are the admin's, and only admins write them); a book held for review is refused
- * by the shelf write itself.
+ * by the shelf write itself. Whose shelves they are is [signIn]'s to answer, waiting in a process started for the
+ * call until that is known.
  */
 internal class AssistantShelves(
     private val shelves: ShelfRepository,
     private val books: BookRepository,
-    private val users: UserRepository,
+    private val signIn: AssistantSignIn,
 ) {
     /** The signed-in listener's own shelves, most recently changed first. */
     suspend fun myShelves(): List<UserShelf> =
-        ownShelves(signedIn()).map { shelf ->
+        ownShelves(signIn.signedIn().valueForAssistant()).map { shelf ->
             UserShelf(
                 shelfId = shelf.id.value,
                 name = shelf.name,
@@ -43,7 +42,7 @@ internal class AssistantShelves(
         val book = AssistantRequests.bookId(bookId).valueForAssistant()
         val shelfToAddTo = AssistantRequests.shelfId(shelfId).valueForAssistant()
         val shelf =
-            ownShelves(signedIn()).firstOrNull { it.id == shelfToAddTo }
+            ownShelves(signIn.signedIn().valueForAssistant()).firstOrNull { it.id == shelfToAddTo }
                 ?: throw ShelfError.NotFound(debugInfo = "shelfId=$shelfId").toAppFunctionException()
         if (books.getBookListItem(book.value) == null) {
             throw BookError.NotFound(debugInfo = "bookId=$bookId").toAppFunctionException()
@@ -57,11 +56,7 @@ internal class AssistantShelves(
         )
     }
 
-    private suspend fun signedIn(): User =
-        users.getCurrentUser()
-            ?: throw AuthError.SessionNotFound(debugInfo = "no current user").toAppFunctionException()
-
-    /** [user]'s shelves, and only theirs: the owner check holds even if the mirror ever carried another's. */
-    private suspend fun ownShelves(user: User): List<Shelf> =
-        shelves.observeMyShelves(user.id.value).first().filter { it.ownerId == user.id.value }
+    /** [listener]'s shelves, and only theirs: the owner check holds even if the mirror ever carried another's. */
+    private suspend fun ownShelves(listener: UserId): List<Shelf> =
+        shelves.observeMyShelves(listener.value).first().filter { it.ownerId == listener.value }
 }

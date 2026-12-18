@@ -9,11 +9,15 @@ import com.calypsan.listenup.client.domain.GenreShare
 import com.calypsan.listenup.client.domain.WeeklyStats
 import com.calypsan.listenup.client.domain.model.BookDownloadStatus
 import com.calypsan.listenup.client.domain.model.BookSeries
+import com.calypsan.listenup.client.domain.repository.StatsRepository
 import com.calypsan.listenup.core.BookId
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,7 +35,8 @@ class AssistantLibraryTest {
     private val downloads = FakeDownloads()
     private val home = FakeHome()
     private val stats = FakeStats()
-    private val library = AssistantLibrary(search, books, positions, downloads, home, stats)
+    private val signIn = FakeSignIn()
+    private val library = AssistantLibrary(search, books, positions, downloads, home, stats, signIn)
 
     // ── searchAudiobooks ──────────────────────────────────────────────────────────────────────────────
 
@@ -123,6 +128,41 @@ class AssistantLibraryTest {
             search.queries.shouldBeEmpty()
         }
 
+    // ── the sign-in ──────────────────────────────────────────────────────────────────────────────────────────
+
+    @Test
+    fun `every read asks who is signed in first, and with no one signed in reads nothing`() =
+        runTest {
+            signIn.answer = AppResult.Failure(AuthError.SessionNotFound())
+
+            shouldThrow<AppFunctionPermissionRequiredException> { library.searchAudiobooks("dune") }
+            shouldThrow<AppFunctionPermissionRequiredException> { library.continueListening(limit = null) }
+            shouldThrow<AppFunctionPermissionRequiredException> { library.listeningStats() }
+            signIn.asks shouldBe 3
+            search.queries.shouldBeEmpty()
+            home.limits.shouldBeEmpty()
+        }
+
+    @Test
+    fun `stats are read only once the sign-in is decided, so a process just started answers the listener's own week`() =
+        runTest {
+            // As StatsRepositoryImpl does, the week waits while it isn't known who is signed in.
+            var decided = false
+            val signIn = FakeSignIn()
+            val week = WeeklyStats.empty().copy(currentStreakDays = 4)
+            val waiting =
+                object : StatsRepository {
+                    override fun observeWeeklyStats(): Flow<WeeklyStats> = flowOf(week).filter { decided }
+                }
+            val library =
+                AssistantLibrary(search, books, positions, downloads, home, waiting) {
+                    decided = true
+                    signIn.signedIn()
+                }
+
+            library.listeningStats().currentStreakDays shouldBe 4
+        }
+
     // ── getContinueListening ──────────────────────────────────────────────────────────────────────────
 
     @Test
@@ -200,7 +240,7 @@ class AssistantLibraryTest {
                     ): AppResult<List<com.calypsan.listenup.client.domain.model.ContinueListeningBook>> =
                         throw CancellationException("caller went away")
                 }
-            val library = AssistantLibrary(search, books, positions, downloads, cancelling, stats)
+            val library = AssistantLibrary(search, books, positions, downloads, cancelling, stats, signIn)
 
             shouldThrow<CancellationException> { library.continueListening(limit = null) }
         }

@@ -3,7 +3,9 @@ package com.calypsan.listenup.client.appfunctions
 import androidx.appfunctions.AppFunctionElementNotFoundException
 import androidx.appfunctions.AppFunctionInvalidArgumentException
 import androidx.appfunctions.AppFunctionPermissionRequiredException
+import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.error.BookError
+import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ShelfId
 import io.kotest.assertions.throwables.shouldThrow
@@ -26,8 +28,8 @@ class AssistantShelvesTest {
             shelf("s2", name = "Comfort Listens", bookCount = 1),
         )
     private val books = FakeBooks(book("b1"))
-    private val users = FakeUsers()
-    private val assistantShelves = AssistantShelves(shelves, books, users)
+    private val signIn = FakeSignIn()
+    private val assistantShelves = AssistantShelves(shelves, books, signIn)
 
     @Test
     fun `the listener's shelves are listed with their names, sizes and privacy`() =
@@ -50,7 +52,7 @@ class AssistantShelvesTest {
     @Test
     fun `with no one signed in, the listener is told to sign in`() =
         runTest {
-            users.current = null
+            signIn.answer = AppResult.Failure(AuthError.SessionNotFound())
 
             shouldThrow<AppFunctionPermissionRequiredException> { assistantShelves.myShelves() }
             shouldThrow<AppFunctionPermissionRequiredException> { assistantShelves.addToShelf("b1", "s1") }
@@ -101,10 +103,9 @@ class AssistantShelvesTest {
     @Test
     fun `a blank book or shelf ID is an invalid argument and nothing is read or written`() =
         runTest {
-            users.current = null
-
             shouldThrow<AppFunctionInvalidArgumentException> { assistantShelves.addToShelf(" ", "s1") }
             shouldThrow<AppFunctionInvalidArgumentException> { assistantShelves.addToShelf("b1", "") }
             shelves.writes.shouldBeEmpty()
+            signIn.asks shouldBe 0
         }
 }

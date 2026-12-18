@@ -1,18 +1,15 @@
 package com.calypsan.listenup.client.appfunctions
 
+import com.calypsan.listenup.client.assistant.AssistantReadiness
 import com.calypsan.listenup.client.assistant.AssistantRequests
-import com.calypsan.listenup.client.domain.model.Chapter
+import com.calypsan.listenup.client.assistant.RestoredPlayer
 import com.calypsan.listenup.client.playback.PlayerSession
-import com.calypsan.listenup.client.playback.PlayerSessionState
 import com.calypsan.listenup.client.playback.SleepTimerMode
 
-/** What the assistant's player functions need of the [PlayerSession]: the loaded book, and three commands. */
+/** The player as the assistant functions act on it, over this device's one [PlayerSession]. */
 internal interface AssistantPlayer {
-    /** The loaded book, or null when nothing is loaded. */
-    val loadedBook: PlayerSessionState.Loaded?
-
-    /** The loaded book's chapters, in order. */
-    val chapters: List<Chapter>
+    /** The loaded book and its chapters, once this process has restored the player ([AssistantReadiness]). */
+    suspend fun restored(): RestoredPlayer
 
     /** Start the sleep timer in [mode]. */
     fun setSleepTimer(mode: SleepTimerMode)
@@ -20,22 +17,22 @@ internal interface AssistantPlayer {
     /** Play the loaded book at [speed]. */
     fun setSpeed(speed: Float)
 
-    /** Move to the start of the chapter at [index], counted from 0. */
-    fun seekToChapter(index: Int)
+    /** Move the loaded book's playhead to [positionMs]. */
+    fun seekTo(positionMs: Long)
 }
 
-/** [AssistantPlayer] over this device's one [PlayerSession]. */
+/** [AssistantPlayer] over this device's one [PlayerSession], read once [readiness] has it restored. */
 internal class SessionAssistantPlayer(
     private val session: PlayerSession,
+    private val readiness: AssistantReadiness,
 ) : AssistantPlayer {
-    override val loadedBook: PlayerSessionState.Loaded? get() = session.state.value as? PlayerSessionState.Loaded
-    override val chapters: List<Chapter> get() = session.chapters.value
+    override suspend fun restored(): RestoredPlayer = readiness.restoredPlayer()
 
     override fun setSleepTimer(mode: SleepTimerMode) = session.setSleepTimer(mode)
 
     override fun setSpeed(speed: Float) = session.setSpeed(speed)
 
-    override fun seekToChapter(index: Int) = session.seekToChapter(index)
+    override fun seekTo(positionMs: Long) = session.seekTo(positionMs)
 }
 
 /**
@@ -47,13 +44,14 @@ internal class AssistantPlayerControls(
     private val player: AssistantPlayer,
 ) {
     /** Start the sleep timer for [minutes] or until the current chapter ends ([untilEndOfChapter]). */
-    fun setSleepTimer(
+    suspend fun setSleepTimer(
         minutes: Int?,
         untilEndOfChapter: Boolean?,
     ): SleepTimerSetting {
+        val [loadedBook, chapters] = player.restored()
         val mode =
             AssistantRequests
-                .sleepTimer(minutes, untilEndOfChapter, player.loadedBook, player.chapters)
+                .sleepTimer(minutes, untilEndOfChapter, loadedBook, chapters)
                 .valueForAssistant()
         player.setSleepTimer(mode)
         return SleepTimerSetting(
@@ -63,16 +61,18 @@ internal class AssistantPlayerControls(
     }
 
     /** Play the loaded book at [speed]. */
-    fun setPlaybackSpeed(speed: Float): PlaybackSpeed {
-        val change = AssistantRequests.playbackSpeed(speed, player.loadedBook).valueForAssistant()
+    suspend fun setPlaybackSpeed(speed: Float): PlaybackSpeed {
+        val change = AssistantRequests.playbackSpeed(speed, player.restored().loadedBook).valueForAssistant()
         player.setSpeed(change.speed)
         return PlaybackSpeed(bookId = change.bookId.value, speed = change.speed)
     }
 
     /** Move to the start of chapter [chapterNumber], counted from 1, of the loaded book. */
-    fun goToChapter(chapterNumber: Int): ChapterPosition {
-        val move = AssistantRequests.chapter(chapterNumber, player.loadedBook, player.chapters).valueForAssistant()
-        player.seekToChapter(move.index)
+    suspend fun goToChapter(chapterNumber: Int): ChapterPosition {
+        val [loadedBook, chapters] = player.restored()
+        val move = AssistantRequests.chapter(chapterNumber, loadedBook, chapters).valueForAssistant()
+        // The chapter's own start, not its index: a restored book's chapters come from the library, not the player.
+        player.seekTo(move.chapter.startTime)
         return ChapterPosition(
             bookId = move.bookId.value,
             chapterNumber = move.number,

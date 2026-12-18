@@ -7,7 +7,9 @@ import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.repository.SearchRepository
 import com.calypsan.listenup.client.domain.repository.ShelfRepository
 import com.calypsan.listenup.client.domain.repository.StatsRepository
-import com.calypsan.listenup.client.domain.repository.UserRepository
+import com.calypsan.listenup.client.domain.repository.AuthSession
+import com.calypsan.listenup.client.playback.PlaybackController
+import com.calypsan.listenup.client.playback.PlaybackStarter
 import com.calypsan.listenup.client.playback.PlayerSession
 import io.kotest.core.spec.style.FunSpec
 import org.koin.core.annotation.KoinExperimentalAPI
@@ -32,9 +34,12 @@ class AssistantFunctionsModuleVerifyTest :
                         HomeRepository::class,
                         StatsRepository::class,
                         ShelfRepository::class,
-                        UserRepository::class,
-                        // sharedLogic's playerModule binds the one session.
+                        AuthSession::class,
+                        // sharedLogic's playerModule binds the one session and its starter; the platform module binds
+                        // the controller.
                         PlayerSession::class,
+                        PlaybackStarter::class,
+                        PlaybackController::class,
                     ],
             )
         }
