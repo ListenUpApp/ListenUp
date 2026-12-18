@@ -362,6 +362,32 @@ class PlaybackStarterTest :
             }
         }
 
+        test("a listener who pauses and plays again while the caller waits owns the start, so the caller's give-up leaves it") {
+            runTest {
+                withRig { rig, starter ->
+                    pausedAfterAListen(rig, "b1")
+                    rig.engine.phaseAfterPlay = EnginePhase.BUFFERING
+
+                    val answer =
+                        async(start = CoroutineStart.UNDISPATCHED) {
+                            starter.playAndAwait(BookId("b1"), within = 10.seconds)
+                        }
+                    runCurrent()
+                    rig.session.playPause()
+                    runCurrent()
+                    rig.session.playPause()
+                    runCurrent()
+                    rig.engine.calls.clear()
+
+                    answer.await().shouldBeInstanceOf<AppResult.Failure>()
+                    runCurrent()
+
+                    rig.engine.calls shouldNotContain "pause"
+                    rig.engine.phase.value shouldBe EnginePhase.BUFFERING
+                }
+            }
+        }
+
         test("the requested book fading out under the sleep timer counts as playing") {
             runTest {
                 val fading = PlayerSessionState.Loaded(BookId("b1"), PlayerPhase.SleepFading, isEngineBound = true)
@@ -422,6 +448,17 @@ class PlaybackStarterTest :
     })
 
 private val xPlaying = PlayerSessionState.Loaded(BookId("x"), PlayerPhase.Playing, isEngineBound = true)
+
+/** [id] loaded, played by the listener and paused, so a later Play resumes it without a load. */
+private fun TestScope.pausedAfterAListen(rig: PlayerSessionRig, id: String) {
+    rig.withBook(id)
+    runCurrent()
+    rig.session.playBook(BookId(id), startAtMs = null)
+    runCurrent()
+    rig.session.playPause()
+    runCurrent()
+    rig.loaded.phase shouldBe PlayerPhase.Paused
+}
 
 /** Runs [body] over a [PlayerSessionRig] and a [PlaybackStarter] on its session, closing the rig after. */
 private suspend fun TestScope.withRig(

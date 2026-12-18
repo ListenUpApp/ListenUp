@@ -313,7 +313,7 @@ class PlayerSession(
         startAtMs: Long?,
     ) {
         onPlayer {
-            // A Play of the book a caller is starting makes that start the listener's, which the caller can't call off.
+            // The listener's Play, of any book, makes whatever a caller began the listener's: the caller can't call it off.
             callerClaim = null
             // A plain repeat tap for the book already preparing is swallowed (a double tap).
             if (startAtMs == null && preparingBookId.value == bookId) return@onPlayer
@@ -483,6 +483,8 @@ class PlayerSession(
      */
     fun playPause() {
         onPlayer {
+            // As with playBook: once the listener pauses or plays, a start a caller began is the listener's.
+            callerClaim = null
             val loaded = loadedOrNull() ?: return@onPlayer
             when (val phase = loaded.phase) {
                 PlayerPhase.Playing, PlayerPhase.SleepFading -> {
