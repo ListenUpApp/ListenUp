@@ -388,6 +388,39 @@ class PlaybackStarterTest :
             }
         }
 
+        test("one caller giving up never calls off a later caller's start of the same book") {
+            runTest {
+                withRig { rig, starter ->
+                    pausedAfterAListen(rig, "b1")
+                    rig.engine.phaseAfterPlay = EnginePhase.BUFFERING
+
+                    val first =
+                        async(start = CoroutineStart.UNDISPATCHED) {
+                            starter.playAndAwait(BookId("b1"), within = 10.seconds)
+                        }
+                    runCurrent()
+                    rig.session.playPause()
+                    runCurrent()
+                    val second =
+                        async(start = CoroutineStart.UNDISPATCHED) {
+                            starter.playAndAwait(BookId("b1"), within = 20.seconds)
+                        }
+                    runCurrent()
+                    rig.engine.calls.clear()
+
+                    first.await().shouldBeInstanceOf<AppResult.Failure>()
+                    runCurrent()
+                    rig.engine.calls shouldNotContain "pause"
+                    rig.engine.phase.value shouldBe EnginePhase.BUFFERING
+
+                    // The second caller's start is still its own to call off.
+                    second.await().shouldBeInstanceOf<AppResult.Failure>()
+                    runCurrent()
+                    rig.engine.phase.value shouldBe EnginePhase.PAUSED
+                }
+            }
+        }
+
         test("the requested book fading out under the sleep timer counts as playing") {
             runTest {
                 val fading = PlayerSessionState.Loaded(BookId("b1"), PlayerPhase.SleepFading, isEngineBound = true)

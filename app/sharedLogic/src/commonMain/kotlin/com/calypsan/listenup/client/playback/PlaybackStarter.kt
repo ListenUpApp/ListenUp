@@ -114,10 +114,11 @@ class PlaybackStarter(
 }
 
 /**
- * One caller's start of [bookId]. The session tells starts apart by identity, not equality, so a caller calls off
- * what it began and never a start the listener or another caller made ([PlayerSession.abandonStart]).
+ * One caller's start of [bookId]. A plain class on purpose: its equality is its identity, so two callers' starts of
+ * the same book are never equal, and a caller calls off only what it began, never a start the listener or another
+ * caller made ([PlayerSession.abandonStart]).
  */
-internal data class CallerStart(
+internal class CallerStart(
     val bookId: BookId,
 )
 

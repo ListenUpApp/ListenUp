@@ -421,7 +421,7 @@ class PlayerSession(
     internal fun abandonStart(start: CallerStart) {
         onPlayer {
             val claim = callerClaim ?: return@onPlayer
-            if (claim.first !== start || claim.second != generation) return@onPlayer
+            if (claim.first != start || claim.second != generation) return@onPlayer
             callerClaim = null
             val bookId = start.bookId
             val phase = loadedOrNull()?.takeIf { it.bookId == bookId }?.phase
