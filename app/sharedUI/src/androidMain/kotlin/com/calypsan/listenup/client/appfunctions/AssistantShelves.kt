@@ -1,15 +1,14 @@
 package com.calypsan.listenup.client.appfunctions
 
-import androidx.appfunctions.AppFunctionInvalidArgumentException
 import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.error.BookError
 import com.calypsan.listenup.api.error.ShelfError
+import com.calypsan.listenup.client.assistant.AssistantRequests
 import com.calypsan.listenup.client.domain.model.Shelf
 import com.calypsan.listenup.client.domain.model.User
 import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.ShelfRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
-import com.calypsan.listenup.core.BookId
 import kotlinx.coroutines.flow.first
 
 /**
@@ -41,20 +40,19 @@ internal class AssistantShelves(
         bookId: String,
         shelfId: String,
     ): ShelfAddition {
-        if (bookId.isBlank() || shelfId.isBlank()) {
-            throw AppFunctionInvalidArgumentException("Both an audiobook ID and a shelf ID are needed.")
-        }
+        val book = AssistantRequests.bookId(bookId).valueForAssistant()
+        val shelfToAddTo = AssistantRequests.shelfId(shelfId).valueForAssistant()
         val shelf =
-            ownShelves(signedIn()).firstOrNull { it.id.value == shelfId }
+            ownShelves(signedIn()).firstOrNull { it.id == shelfToAddTo }
                 ?: throw ShelfError.NotFound(debugInfo = "shelfId=$shelfId").toAppFunctionException()
-        if (books.getBookListItem(bookId) == null) {
+        if (books.getBookListItem(book.value) == null) {
             throw BookError.NotFound(debugInfo = "bookId=$bookId").toAppFunctionException()
         }
-        val added = shelves.addBooksToShelf(shelf.id, [BookId(bookId)]).valueForAssistant()
+        val added = shelves.addBooksToShelf(shelf.id, [book]).valueForAssistant()
         return ShelfAddition(
             shelfId = shelf.id.value,
             shelfName = shelf.name,
-            bookId = bookId,
+            bookId = book.value,
             wasAlreadyOnShelf = added == 0,
         )
     }

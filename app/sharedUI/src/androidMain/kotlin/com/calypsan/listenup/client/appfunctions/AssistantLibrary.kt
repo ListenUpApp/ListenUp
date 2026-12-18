@@ -1,6 +1,6 @@
 package com.calypsan.listenup.client.appfunctions
 
-import androidx.appfunctions.AppFunctionInvalidArgumentException
+import com.calypsan.listenup.client.assistant.AssistantRequests
 import com.calypsan.listenup.client.domain.model.BookDownloadStatus
 import com.calypsan.listenup.client.domain.model.BookListItem
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
@@ -28,9 +28,9 @@ internal class AssistantLibrary(
 ) {
     /** The playable books best matching [query], best first, at most [SEARCH_LIMIT]; an empty list when none do. */
     suspend fun searchAudiobooks(query: String): List<AudiobookMatch> {
-        if (query.isBlank()) throw AppFunctionInvalidArgumentException("A search needs some words to look for.")
+        val words = AssistantRequests.searchQuery(query).valueForAssistant()
         // The playable search leaves held books out inside the index query, so they never take a place in the limit.
-        val hits = search.searchPlayableBooks(query.trim(), SEARCH_LIMIT)
+        val hits = search.searchPlayableBooks(words, SEARCH_LIMIT)
         if (hits.isEmpty()) return []
         val byId = books.getBookListItems(hits.map { it.id }).associateBy { it.id.value }
         val saved = positions.observeAll().first()
@@ -41,14 +41,11 @@ internal class AssistantLibrary(
     }
 
     /**
-     * Up to [limit] books in progress, most recently played first, as Home's Continue Listening lists them;
-     * [DEFAULT_CONTINUE_LIMIT] when [limit] is not given, and an invalid argument outside 1 to [MAX_CONTINUE_LIMIT].
+     * Up to [limit] books in progress, most recently played first, as Home's Continue Listening lists them; the limit
+     * is [AssistantRequests.continueListeningLimit]'s to accept.
      */
     suspend fun continueListening(limit: Int?): List<AudiobookInProgress> {
-        val count = limit ?: DEFAULT_CONTINUE_LIMIT
-        if (count !in 1..MAX_CONTINUE_LIMIT) {
-            throw AppFunctionInvalidArgumentException("The limit must be from 1 to $MAX_CONTINUE_LIMIT.")
-        }
+        val count = AssistantRequests.continueListeningLimit(limit).valueForAssistant()
         return home.getContinueListening(count).valueForAssistant().map { book ->
             AudiobookInProgress(
                 bookId = book.bookId,
@@ -78,12 +75,6 @@ internal class AssistantLibrary(
     companion object {
         /** The most books one search answers with. */
         const val SEARCH_LIMIT = 10
-
-        /** How many books in progress are answered when no limit is given. */
-        const val DEFAULT_CONTINUE_LIMIT = 5
-
-        /** The most books in progress one call answers with. */
-        const val MAX_CONTINUE_LIMIT = 20
 
         private const val MS_PER_SECOND = 1_000L
     }

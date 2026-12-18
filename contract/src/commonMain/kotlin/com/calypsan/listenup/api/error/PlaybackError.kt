@@ -188,4 +188,52 @@ sealed interface PlaybackError : AppError {
 
         override fun withCorrelationId(id: String?): AppError = copy(correlationId = id)
     }
+
+    /**
+     * A command for the loaded book arrived with no book loaded: an assistant asked to set the sleep timer, the
+     * speed or the chapter. Client-raised.
+     */
+    @Serializable
+    @SerialName("PlaybackError.NothingLoaded")
+    data class NothingLoaded(
+        override val correlationId: String? = null,
+        override val debugInfo: String? = null,
+    ) : PlaybackError {
+        override val message: String = "No audiobook is loaded. Start one first."
+        override val code: String = "PLAYBACK_NOTHING_LOADED"
+        override val isRetryable: Boolean = false
+
+        override fun withCorrelationId(id: String?): AppError = copy(correlationId = id)
+    }
+
+    /** A command that needs chapters (go to a chapter) arrived for a book that has none. Client-raised. */
+    @Serializable
+    @SerialName("PlaybackError.NoChapters")
+    data class NoChapters(
+        override val correlationId: String? = null,
+        override val debugInfo: String? = null,
+    ) : PlaybackError {
+        override val message: String = "This audiobook has no chapters."
+        override val code: String = "PLAYBACK_NO_CHAPTERS"
+        override val isRetryable: Boolean = false
+
+        override fun withCorrelationId(id: String?): AppError = copy(correlationId = id)
+    }
+
+    /**
+     * A command only a playing book can take (a new speed) arrived for a book loaded but not started since the app
+     * opened: until the player holds it, there is nothing to apply it to. Client-raised.
+     */
+    @Serializable
+    @SerialName("PlaybackError.NotStarted")
+    data class NotStarted(
+        override val correlationId: String? = null,
+        override val debugInfo: String? = null,
+    ) : PlaybackError {
+        override val message: String = "Start the audiobook first."
+        override val code: String = "PLAYBACK_NOT_STARTED"
+        override val isRetryable: Boolean = false
+
+        override fun withCorrelationId(id: String?): AppError = copy(correlationId = id)
+    }
 }

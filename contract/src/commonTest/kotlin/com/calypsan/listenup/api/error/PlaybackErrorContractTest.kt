@@ -52,6 +52,9 @@ class PlaybackErrorContractTest :
                 Triple(PlaybackError.UnsupportedFormat(debugInfo = "d"), "PLAYBACK_UNSUPPORTED_FORMAT", false),
                 Triple(PlaybackError.AutoplayBlocked(debugInfo = "d"), "PLAYBACK_AUTOPLAY_BLOCKED", false),
                 Triple(PlaybackError.NoLongerAvailable(debugInfo = "d"), "PLAYBACK_NO_LONGER_AVAILABLE", false),
+                Triple(PlaybackError.NothingLoaded(debugInfo = "d"), "PLAYBACK_NOTHING_LOADED", false),
+                Triple(PlaybackError.NoChapters(debugInfo = "d"), "PLAYBACK_NO_CHAPTERS", false),
+                Triple(PlaybackError.NotStarted(debugInfo = "d"), "PLAYBACK_NOT_STARTED", false),
             ]
 
         clientRaised.forEach { [error, code, retryable] ->

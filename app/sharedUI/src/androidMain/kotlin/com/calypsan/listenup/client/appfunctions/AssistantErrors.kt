@@ -5,12 +5,14 @@ import androidx.appfunctions.AppFunctionDeniedException
 import androidx.appfunctions.AppFunctionElementNotFoundException
 import androidx.appfunctions.AppFunctionException
 import androidx.appfunctions.AppFunctionInvalidArgumentException
+import androidx.appfunctions.AppFunctionNotSupportedException
 import androidx.appfunctions.AppFunctionPermissionRequiredException
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.error.BookError
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.error.ShelfError
+import com.calypsan.listenup.api.error.ValidationError
 import com.calypsan.listenup.api.result.AppResult
 
 /**
@@ -18,7 +20,8 @@ import com.calypsan.listenup.api.result.AppResult
  * assistant function may throw (anything else reaches the assistant as an unexplained failure).
  *
  * Something that isn't there (or a loaded book that left the library) is not found; a request ListenUp can't take as
- * asked (a book held for review, a bad value) is an invalid argument; a listener who must sign in again needs a
+ * asked (a book held for review, a bad value) is an invalid argument; a command the player can't take right now (nothing
+ * loaded, no chapters, a book not started) is not supported; a listener who must sign in again needs a
  * permission the app has lost; one the server won't let do this is denied; anything else is an app failure. The message is always the error's own, written for a person; its debug detail stays here.
  */
 internal fun AppError.toAppFunctionException(): AppFunctionException =
@@ -31,7 +34,13 @@ internal fun AppError.toAppFunctionException(): AppFunctionException =
         is BookError.HeldForReview,
         is BookError.InvalidInput,
         is ShelfError.InvalidName,
+        is ValidationError,
         -> AppFunctionInvalidArgumentException(message)
+
+        is PlaybackError.NothingLoaded,
+        is PlaybackError.NoChapters,
+        is PlaybackError.NotStarted,
+        -> AppFunctionNotSupportedException(message)
 
         is AuthError.SessionExpired,
         is AuthError.SessionNotFound,

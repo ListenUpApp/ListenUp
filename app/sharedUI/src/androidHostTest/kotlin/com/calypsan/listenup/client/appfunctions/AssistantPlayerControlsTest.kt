@@ -23,7 +23,7 @@ class AssistantPlayerControlsTest {
     private val player = FakeAssistantPlayer()
     private val controls = AssistantPlayerControls(player)
 
-    // ── setSleepTimer ────────────────────────────────────────────────────────────────────────────────
+    // The rules themselves are AssistantRequests' (AssistantRequestsTest); these pin what each answer becomes.
 
     @Test
     fun `a timer in minutes is started for those minutes`() {
@@ -40,104 +40,36 @@ class AssistantPlayerControlsTest {
     }
 
     @Test
-    fun `minutes from 1 to 720 are taken, the app's own custom range`() {
-        controls.setSleepTimer(minutes = 1, untilEndOfChapter = false).minutes shouldBe 1
-        controls.setSleepTimer(minutes = 720, untilEndOfChapter = null).minutes shouldBe 720
-    }
-
-    @Test
-    fun `minutes outside 1 to 720 are an invalid argument, not clamped, and no timer starts`() {
-        shouldThrow<AppFunctionInvalidArgumentException> { controls.setSleepTimer(minutes = 0, untilEndOfChapter = null) }
-        shouldThrow<AppFunctionInvalidArgumentException> {
-            controls.setSleepTimer(minutes = 721, untilEndOfChapter = null)
-        }
-        shouldThrow<AppFunctionInvalidArgumentException> {
-            controls.setSleepTimer(minutes = -5, untilEndOfChapter = null)
-        }
-        player.commands.shouldBeEmpty()
-    }
-
-    @Test
-    fun `both minutes and end of chapter, or neither, is an invalid argument`() {
-        shouldThrow<AppFunctionInvalidArgumentException> { controls.setSleepTimer(minutes = 30, untilEndOfChapter = true) }
-        shouldThrow<AppFunctionInvalidArgumentException> { controls.setSleepTimer(minutes = null, untilEndOfChapter = null) }
-        shouldThrow<AppFunctionInvalidArgumentException> {
-            controls.setSleepTimer(minutes = null, untilEndOfChapter = false)
-        }
-        player.commands.shouldBeEmpty()
-    }
-
-    @Test
-    fun `with nothing loaded there is no timer to set, and that is said`() {
-        player.loadedBook = null
-
-        shouldThrow<AppFunctionNotSupportedException> { controls.setSleepTimer(minutes = 30, untilEndOfChapter = null) }
-        player.commands.shouldBeEmpty()
-    }
-
-    // ── setPlaybackSpeed ─────────────────────────────────────────────────────────────────────────────
-
-    @Test
-    fun `a speed in range is set on the loaded book`() {
+    fun `a speed accepted is set on the loaded book`() {
         controls.setPlaybackSpeed(1.5f) shouldBe PlaybackSpeed(bookId = "b1", speed = 1.5f)
         player.commands shouldBe ["speed 1.5"]
     }
 
     @Test
-    fun `the range's ends, 0_5 and 3_0, are taken`() {
-        controls.setPlaybackSpeed(0.5f).speed shouldBe 0.5f
-        controls.setPlaybackSpeed(3.0f).speed shouldBe 3.0f
-    }
-
-    @Test
-    fun `a speed outside 0_5 to 3_0, or not a number, is an invalid argument, never clamped`() {
-        shouldThrow<AppFunctionInvalidArgumentException> { controls.setPlaybackSpeed(0.49f) }
-        shouldThrow<AppFunctionInvalidArgumentException> { controls.setPlaybackSpeed(4f) }
-        shouldThrow<AppFunctionInvalidArgumentException> { controls.setPlaybackSpeed(0f) }
-        shouldThrow<AppFunctionInvalidArgumentException> { controls.setPlaybackSpeed(Float.NaN) }
-        player.commands.shouldBeEmpty()
-    }
-
-    @Test
-    fun `with nothing loaded, or a book not started since ListenUp opened, the speed can't change, and that is said`() {
-        player.loadedBook = PlayerSessionState.Loaded(BookId("b1"), PlayerPhase.Restored, isEngineBound = false)
-        shouldThrow<AppFunctionNotSupportedException> { controls.setPlaybackSpeed(1.5f) }
-
-        player.loadedBook = null
-        shouldThrow<AppFunctionNotSupportedException> { controls.setPlaybackSpeed(1.5f) }
-        player.commands.shouldBeEmpty()
-    }
-
-    // ── goToChapter ──────────────────────────────────────────────────────────────────────────────────
-
-    @Test
-    fun `chapter numbers count from 1, so chapter 1 is the first`() {
-        controls.goToChapter(1) shouldBe
-            ChapterPosition(bookId = "b1", chapterNumber = 1, chapterTitle = "Prologue", chapterCount = 3)
-        player.commands shouldBe ["chapter 0"]
-    }
-
-    @Test
-    fun `the last chapter is the chapter count`() {
-        controls.goToChapter(3).chapterTitle shouldBe "Epilogue"
+    fun `a chapter number accepted moves to that chapter's index`() {
+        controls.goToChapter(3) shouldBe
+            ChapterPosition(bookId = "b1", chapterNumber = 3, chapterTitle = "Epilogue", chapterCount = 3)
         player.commands shouldBe ["chapter 2"]
     }
 
     @Test
-    fun `a chapter number below 1 or past the last is an invalid argument and nothing moves`() {
-        shouldThrow<AppFunctionInvalidArgumentException> { controls.goToChapter(0) }
+    fun `a value the rules refuse is an invalid argument, and nothing is done`() {
+        shouldThrow<AppFunctionInvalidArgumentException> { controls.setSleepTimer(minutes = 0, untilEndOfChapter = null) }
+        shouldThrow<AppFunctionInvalidArgumentException> { controls.setPlaybackSpeed(Float.NaN) }
         shouldThrow<AppFunctionInvalidArgumentException> { controls.goToChapter(4) }
-        shouldThrow<AppFunctionInvalidArgumentException> { controls.goToChapter(-1) }
         player.commands.shouldBeEmpty()
     }
 
     @Test
-    fun `a book with no chapters, or nothing loaded, has no chapter to go to, and that is said`() {
+    fun `a player that can't take the command right now is not supported, and nothing is done`() {
+        player.loadedBook = PlayerSessionState.Loaded(BookId("b1"), PlayerPhase.Restored, isEngineBound = false)
+        shouldThrow<AppFunctionNotSupportedException> { controls.setPlaybackSpeed(1.5f) }
+
         player.chapters = []
         shouldThrow<AppFunctionNotSupportedException> { controls.goToChapter(1) }
 
         player.loadedBook = null
-        shouldThrow<AppFunctionNotSupportedException> { controls.goToChapter(1) }
+        shouldThrow<AppFunctionNotSupportedException> { controls.setSleepTimer(minutes = 30, untilEndOfChapter = null) }
         player.commands.shouldBeEmpty()
     }
 }

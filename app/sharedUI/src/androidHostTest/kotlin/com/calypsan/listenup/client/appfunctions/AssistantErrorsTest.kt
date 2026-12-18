@@ -4,6 +4,7 @@ import androidx.appfunctions.AppFunctionAppUnknownException
 import androidx.appfunctions.AppFunctionDeniedException
 import androidx.appfunctions.AppFunctionElementNotFoundException
 import androidx.appfunctions.AppFunctionInvalidArgumentException
+import androidx.appfunctions.AppFunctionNotSupportedException
 import androidx.appfunctions.AppFunctionPermissionRequiredException
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.AuthError
@@ -12,6 +13,7 @@ import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.error.ShelfError
 import com.calypsan.listenup.api.error.SyncError
 import com.calypsan.listenup.api.error.TransportError
+import com.calypsan.listenup.api.error.ValidationError
 import com.calypsan.listenup.api.result.AppResult
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.inspectors.forAll
@@ -44,9 +46,23 @@ class AssistantErrorsTest {
 
     @Test
     fun `a request ListenUp can't take as asked is told as an invalid argument`() {
-        val errors: List<AppError> = [BookError.HeldForReview(), BookError.InvalidInput(), ShelfError.InvalidName()]
+        val errors: List<AppError> =
+            [
+                BookError.HeldForReview(),
+                BookError.InvalidInput(),
+                ShelfError.InvalidName(),
+                ValidationError(message = "The speed must be from 0.5 to 3.0.", field = "speed"),
+            ]
 
         errors.forAll { it.toAppFunctionException().shouldBeInstanceOf<AppFunctionInvalidArgumentException>() }
+    }
+
+    @Test
+    fun `a command the player can't take right now is told as not supported`() {
+        val errors: List<AppError> =
+            [PlaybackError.NothingLoaded(), PlaybackError.NoChapters(), PlaybackError.NotStarted()]
+
+        errors.forAll { it.toAppFunctionException().shouldBeInstanceOf<AppFunctionNotSupportedException>() }
     }
 
     @Test

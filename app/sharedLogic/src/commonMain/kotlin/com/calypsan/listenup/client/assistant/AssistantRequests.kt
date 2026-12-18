@@ -1,0 +1,167 @@
+package com.calypsan.listenup.client.assistant
+
+import com.calypsan.listenup.api.error.PlaybackError
+import com.calypsan.listenup.api.error.ValidationError
+import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.domain.model.Chapter
+import com.calypsan.listenup.client.playback.PLAYBACK_SPEED_MAX
+import com.calypsan.listenup.client.playback.PLAYBACK_SPEED_MIN
+import com.calypsan.listenup.client.playback.PlayerSessionState
+import com.calypsan.listenup.client.playback.SleepTimerChoices
+import com.calypsan.listenup.client.playback.SleepTimerMode
+import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.ShelfId
+
+/**
+ * The rules an assistant's request meets before ListenUp acts on it, one set for every platform's assistant surface
+ * (Android's assistant functions, iOS's App Intents), so each refuses exactly what the app's own controls would.
+ *
+ * A value out of range is refused, never clamped, so an assistant never reports a change that did not happen. Each
+ * rule answers the value to act on, or why it can't: a [ValidationError] for a request the app can't take as asked,
+ * or a [PlaybackError] for a player that can't take it right now. Every message is written for the person listening.
+ */
+object AssistantRequests {
+    /** How many books in progress are answered when no limit is given. */
+    const val DEFAULT_CONTINUE_LIMIT: Int = 5
+
+    /** The most books in progress one request answers with. */
+    const val MAX_CONTINUE_LIMIT: Int = 20
+
+    /**
+     * A sleep timer of [minutes] (from [SleepTimerChoices.CUSTOM_MIN_MINUTES] to
+     * [SleepTimerChoices.CUSTOM_MAX_MINUTES], as the app's custom timer takes) or to the end of the chapter
+     * ([untilEndOfChapter]): exactly one of the two, for the [loaded] book.
+     */
+    fun sleepTimer(
+        minutes: Int?,
+        untilEndOfChapter: Boolean?,
+        loaded: PlayerSessionState.Loaded?,
+    ): AppResult<SleepTimerMode> {
+        val endOfChapter = untilEndOfChapter == true
+        val mode =
+            when {
+                minutes != null && endOfChapter -> {
+                    return invalid("Choose minutes or the end of the chapter, not both.", field = "minutes")
+                }
+
+                endOfChapter -> {
+                    SleepTimerMode.EndOfChapter
+                }
+
+                minutes == null -> {
+                    return invalid("Choose how many minutes, or the end of the chapter.", field = "minutes")
+                }
+
+                minutes !in SleepTimerChoices.CUSTOM_MIN_MINUTES..SleepTimerChoices.CUSTOM_MAX_MINUTES -> {
+                    return invalid(
+                        "The minutes must be from ${SleepTimerChoices.CUSTOM_MIN_MINUTES} to " +
+                            "${SleepTimerChoices.CUSTOM_MAX_MINUTES}.",
+                        field = "minutes",
+                    )
+                }
+
+                else -> {
+                    SleepTimerMode.Duration(minutes)
+                }
+            }
+        if (loaded == null) return AppResult.Failure(PlaybackError.NothingLoaded())
+        return AppResult.Success(mode)
+    }
+
+    /**
+     * [speed] for the [loaded] book, from [PLAYBACK_SPEED_MIN] to [PLAYBACK_SPEED_MAX] inclusive, as the app's speed
+     * control takes; anything else, a value that is not a number or infinite among it, is refused. Only a book the
+     * player holds has a speed to change: one loaded but not started since the app opened is refused, as the player
+     * would ignore it.
+     */
+    fun playbackSpeed(
+        speed: Float,
+        loaded: PlayerSessionState.Loaded?,
+    ): AppResult<ValidatedSpeed> {
+        // NaN fails every comparison, so the range check refuses it along with the infinities.
+        if (speed !in PLAYBACK_SPEED_MIN..PLAYBACK_SPEED_MAX) {
+            // Spelled out, not interpolated: a browser prints the float 3.0 as "3".
+            return invalid("The speed must be from 0.5 to 3.0.", field = "speed")
+        }
+        if (loaded == null) return AppResult.Failure(PlaybackError.NothingLoaded())
+        if (!loaded.isEngineBound) {
+            return AppResult.Failure(PlaybackError.NotStarted(debugInfo = "speed, bookId=${loaded.bookId.value}"))
+        }
+        return AppResult.Success(ValidatedSpeed(bookId = loaded.bookId, speed = speed))
+    }
+
+    /** Chapter [chapterNumber], counted from 1, of the [loaded] book's [chapters]. */
+    fun chapter(
+        chapterNumber: Int,
+        loaded: PlayerSessionState.Loaded?,
+        chapters: List<Chapter>,
+    ): AppResult<ValidatedChapter> {
+        if (loaded == null) return AppResult.Failure(PlaybackError.NothingLoaded())
+        if (chapters.isEmpty()) {
+            return AppResult.Failure(PlaybackError.NoChapters(debugInfo = "go to chapter, bookId=${loaded.bookId.value}"))
+        }
+        val index = chapterNumber - 1
+        val chapter =
+            chapters.getOrNull(index)
+                ?: return invalid("The chapter number must be from 1 to ${chapters.size}.", field = "chapterNumber")
+        return AppResult.Success(
+            ValidatedChapter(bookId = loaded.bookId, index = index, chapter = chapter, chapterCount = chapters.size),
+        )
+    }
+
+    /** How many books in progress to answer: [limit] from 1 to [MAX_CONTINUE_LIMIT], or [DEFAULT_CONTINUE_LIMIT]. */
+    fun continueListeningLimit(limit: Int?): AppResult<Int> {
+        val count = limit ?: DEFAULT_CONTINUE_LIMIT
+        if (count !in 1..MAX_CONTINUE_LIMIT) {
+            return invalid("The limit must be from 1 to $MAX_CONTINUE_LIMIT.", field = "limit")
+        }
+        return AppResult.Success(count)
+    }
+
+    /** The words to search for, trimmed; blank is refused. */
+    fun searchQuery(query: String): AppResult<String> {
+        val words = query.trim()
+        if (words.isEmpty()) return invalid("A search needs some words to look for.", field = "query")
+        return AppResult.Success(words)
+    }
+
+    /** The audiobook [id] names; blank is refused. */
+    fun bookId(id: String): AppResult<BookId> {
+        if (id.isBlank()) return invalid("An audiobook ID is needed.", field = "bookId")
+        return AppResult.Success(BookId(id))
+    }
+
+    /** The shelf [id] names; blank is refused. */
+    fun shelfId(id: String): AppResult<ShelfId> {
+        if (id.isBlank()) return invalid("A shelf ID is needed.", field = "shelfId")
+        return AppResult.Success(ShelfId(id))
+    }
+
+    private fun invalid(
+        message: String,
+        field: String,
+    ): AppResult.Failure = AppResult.Failure(ValidationError(message = message, field = field))
+}
+
+/** A speed [AssistantRequests.playbackSpeed] accepted: [speed] for [bookId], the book the player holds. */
+data class ValidatedSpeed(
+    /** The book the player holds, whose speed changes. */
+    val bookId: BookId,
+    /** The speed to play at, where 1.0 is normal. */
+    val speed: Float,
+)
+
+/** A chapter [AssistantRequests.chapter] accepted: the [chapter] at [index] of [bookId]'s [chapterCount]. */
+data class ValidatedChapter(
+    /** The loaded book. */
+    val bookId: BookId,
+    /** The chapter's place in the book, counted from 0. */
+    val index: Int,
+    /** The chapter itself. */
+    val chapter: Chapter,
+    /** How many chapters the book has. */
+    val chapterCount: Int,
+) {
+    /** The chapter's number, counted from 1, as a person says it. */
+    val number: Int get() = index + 1
+}

@@ -8,8 +8,8 @@ import androidx.appfunctions.AppFunctionInvalidArgumentException
 import androidx.appfunctions.AppFunctionSerializable
 import androidx.appfunctions.AppFunctionService
 import androidx.appfunctions.AppFunctionServiceEntryPoint
+import com.calypsan.listenup.client.assistant.AssistantRequests
 import com.calypsan.listenup.client.playback.PlaybackStarter
-import com.calypsan.listenup.core.BookId
 import org.koin.android.ext.android.inject
 
 /** What happened when an audiobook was asked to play. */
@@ -98,10 +98,10 @@ abstract class ListenUpAppFunctionEntryPoint : AppFunctionService() {
      */
     @AppFunctionDeclaration(isDescribedByKDoc = true, isEnabled = false)
     suspend fun playAudiobook(bookId: String): AudiobookPlayback {
-        if (bookId.isBlank()) throw AppFunctionInvalidArgumentException("An audiobook ID is needed to play it.")
+        val book = AssistantRequests.bookId(bookId).valueForAssistant()
         // The system lets playback start from the background only while this call is in flight, so the answer
         // waits for audio to move; a start refused or too slow opens ListenUp to play it there instead.
-        return audiobookPlaybackAnswer(bookId, playbackStarter.playAndAwait(BookId(bookId))) {
+        return audiobookPlaybackAnswer(bookId, playbackStarter.playAndAwait(book)) {
             openListenUpToPlay(this, bookId)
         }
     }

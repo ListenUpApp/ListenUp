@@ -4,6 +4,7 @@ import androidx.appfunctions.AppFunctionInvalidArgumentException
 import androidx.appfunctions.AppFunctionPermissionRequiredException
 import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.assistant.AssistantRequests
 import com.calypsan.listenup.client.domain.GenreShare
 import com.calypsan.listenup.client.domain.WeeklyStats
 import com.calypsan.listenup.client.domain.model.BookDownloadStatus
@@ -147,16 +148,16 @@ class AssistantLibraryTest {
         runTest {
             val _ = library.continueListening(limit = null)
 
-            home.limits shouldBe [AssistantLibrary.DEFAULT_CONTINUE_LIMIT]
+            home.limits shouldBe [AssistantRequests.DEFAULT_CONTINUE_LIMIT]
         }
 
     @Test
     fun `continue listening takes any limit from 1 to the most`() =
         runTest {
             val _ = library.continueListening(limit = 1)
-            val _ = library.continueListening(limit = AssistantLibrary.MAX_CONTINUE_LIMIT)
+            val _ = library.continueListening(limit = AssistantRequests.MAX_CONTINUE_LIMIT)
 
-            home.limits shouldBe [1, AssistantLibrary.MAX_CONTINUE_LIMIT]
+            home.limits shouldBe [1, AssistantRequests.MAX_CONTINUE_LIMIT]
         }
 
     @Test
@@ -165,7 +166,7 @@ class AssistantLibraryTest {
             shouldThrow<AppFunctionInvalidArgumentException> { library.continueListening(limit = 0) }
             shouldThrow<AppFunctionInvalidArgumentException> { library.continueListening(limit = -3) }
             shouldThrow<AppFunctionInvalidArgumentException> {
-                library.continueListening(limit = AssistantLibrary.MAX_CONTINUE_LIMIT + 1)
+                library.continueListening(limit = AssistantRequests.MAX_CONTINUE_LIMIT + 1)
             }
             home.limits.shouldBeEmpty()
         }
