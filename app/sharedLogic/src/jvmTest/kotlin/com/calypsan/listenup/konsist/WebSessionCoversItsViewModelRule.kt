@@ -228,6 +228,9 @@ private val EXCUSED =
         // Material You sources colours from the Android wallpaper. Web has its own theme switch
         // (ThemeMode), so there is no equivalent knob to wire.
         "SettingsViewModel.setDynamicColorsEnabled",
+        // Assistant functions are an Android 16 platform service; a browser has no assistant that
+        // can call into a tab, so "Let assistants use ListenUp" would switch nothing on.
+        "SettingsViewModel.setAssistantAccessEnabled",
         // ⛔ The Settings three. `SettingsPage`/`SettingsSession` already carry the reasoning in
         // prose — "seven controls, not twelve" — and this rule strips comments, so a carefully
         // made decision read exactly like an oversight. Recorded here so it reads as a decision:

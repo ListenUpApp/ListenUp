@@ -18,9 +18,7 @@ import com.calypsan.listenup.client.domain.repository.ServerReachability
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.currentEpochMilliseconds
 import io.github.oshai.kotlinlogging.KotlinLogging
-import kotlin.coroutines.ContinuationInterceptor
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -72,6 +70,8 @@ class PlayerSession(
     private val restoring = MutableStateFlow(true)
     private var generation = 0
     private var loadJob: Job? = null
+
+    private val callerClaim = CallerClaim()
     private val sleep = PlayerSleep(engine = engine, sleepTimer = sleepTimer, scope = scope)
 
     /** The book a load is in flight for, set synchronously so a double tap is swallowed in the same tick. */
@@ -192,7 +192,7 @@ class PlayerSession(
             persisted == null && current != null && isHeldInMemory(current) -> {
                 // A cleared key that lands under a load in flight or a book the engine plays is stale: the cold
                 // start's first read, or Close's clear arriving after the next Play. Write the book back.
-                scope.launch { rememberLoaded(current.bookId) }
+                scope.launch { loadedBooks.rememberLoaded(current.bookId) }
             }
 
             persisted == null -> {
@@ -224,14 +224,17 @@ class PlayerSession(
             }
 
             current == null || current.bookId != held -> {
+                // The engine started this book itself: the listener's start, which a caller can't call off.
+                callerClaim.release()
                 stage.value = SessionStage.Engine(held)
                 pendingStart.value = PlaybackStart.Resume
-                scope.launch { rememberLoaded(held) }
+                scope.launch { loadedBooks.rememberLoaded(held) }
             }
 
             current is SessionStage.Idle || current is SessionStage.Failed -> {
                 // The engine started this book itself (a headset Play, Media3 resumption): it plays, so a failed
-                // prepare's error no longer stands.
+                // prepare's error no longer stands, and it is the listener's start, not a caller's.
+                callerClaim.release()
                 stage.value = SessionStage.Engine(held)
                 pendingStart.value = PlaybackStart.Resume
             }
@@ -270,7 +273,7 @@ class PlayerSession(
                     loadedBooks.clear()
                     // A book loaded while the clear was being written (Close, then Play at once) is the loaded
                     // book: the clear must not leave the device thinking nothing is loaded.
-                    stage.value?.let { rememberLoaded(it.bookId) }
+                    stage.value?.let { loadedBooks.rememberLoaded(it.bookId) }
                 } finally {
                     closeClearsInFlight--
                 }
@@ -279,6 +282,8 @@ class PlayerSession(
     }
 
     private fun unloadInMemory() {
+        // Whatever a caller began is gone with the book: a later start of it, from anywhere, is not the caller's.
+        callerClaim.release()
         cancelLoad()
         stage.value = null
         pendingStart.value = PlaybackStart.Resume
@@ -312,19 +317,35 @@ class PlayerSession(
         startAtMs: Long?,
     ) {
         onPlayer {
+            // The listener's Play, of any book, makes whatever a caller began the listener's: the caller can't call it off.
+            callerClaim.release()
+            // A plain repeat tap for the book already preparing is swallowed (a double tap).
             if (startAtMs == null && preparingBookId.value == bookId) return@onPlayer
-            val loaded = loadedOrNull()
-            val resumable =
-                loaded != null &&
-                    loaded.bookId == bookId &&
-                    loaded.isEngineBound &&
-                    loaded.phase !is PlayerPhase.Finished &&
-                    loaded.phase !is PlayerPhase.Failed &&
-                    (stage.value as? SessionStage.Engine)?.halted != true
-            if (resumable) {
-                resumeHeldBook(bookId, heldBookResume.plan(bookId, startAtMs, durationMs.value))
-                return@onPlayer
-            }
+            beginPlay(bookId, startAtMs)
+        }
+    }
+
+    /**
+     * [playBook] for a caller that may call off what it began ([abandonStart]). A start already under way for the book
+     * (the listener's, or another caller's) is not this caller's: it began nothing, so it has nothing to call off.
+     */
+    internal fun playBookFor(start: CallerStart) {
+        onPlayer {
+            if (preparingBookId.value == start.bookId) return@onPlayer
+            val underWay = loadedOrNull()?.let { it.bookId == start.bookId && it.phase.isUnderWay } == true
+            beginPlay(start.bookId, startAtMs = null)
+            if (!underWay) callerClaim.claim(start)
+        }
+    }
+
+    /** [playBook]'s body once a repeat tap is ruled out: resume the held book, or start a load. */
+    private fun beginPlay(
+        bookId: BookId,
+        startAtMs: Long?,
+    ) {
+        if (loadedOrNull().resumesOnPlay(bookId, stage.value)) {
+            resumeHeldBook(bookId, heldBookResume.plan(bookId, startAtMs, durationMs.value))
+        } else {
             // A plain Play of the loaded, not-prepared book honours where the listener moved it.
             val pending = pendingStart.value.takeIf { stage.value?.bookId == bookId }
             startLoad(bookId, startAtMs?.let(PlaybackStart::At) ?: pending ?: PlaybackStart.Resume)
@@ -350,11 +371,13 @@ class PlayerSession(
         pendingStart.value = PlaybackStart.Resume
         sleep.onBookChanged(bookId)
         engine.beginLoad(bookId)
+        // A failure an earlier start left on the engine is that start's; left standing it would halt this one.
+        engine.clearError()
         loadJob =
             scope.launch(start = CoroutineStart.UNDISPATCHED) {
                 var handedOver = false
                 try {
-                    rememberLoaded(bookId)
+                    loadedBooks.rememberLoaded(bookId)
                     val result = engine.load(bookId, start)
                     // A failure while the book still has a proactive reason (offline and not downloaded, server
                     // unreachable, session lapsed) is that reason, not a generic one: back to Idle, which shows it
@@ -366,7 +389,7 @@ class PlayerSession(
                         when (result) {
                             is AppResult.Success -> {
                                 handedOver = true
-                                applySeekQueuedWhilePreparing()
+                                pendingStart.value = engine.applySeekQueuedWhilePreparing(pendingStart.value)
                                 SessionStage.Engine(bookId, serverConversion = result.data.serverConversion)
                             }
 
@@ -393,6 +416,22 @@ class PlayerSession(
                     }
                 }
             }
+    }
+
+    /**
+     * Call off [start] for a caller that stopped waiting (an assistant's window to start audio has closed): a load in
+     * flight is cancelled and buffering is paused, so nothing starts late. Only a start [playBookFor] began and the
+     * listener has not made theirs since is touched; anything else is left alone. The book playing before [start]
+     * stays stopped: starting a book stops the one before it.
+     */
+    internal fun abandonStart(start: CallerStart) {
+        onPlayer {
+            if (!callerClaim.takeBack(start)) return@onPlayer
+            val bookId = start.bookId
+            val phase = loadedOrNull()?.takeIf { it.bookId == bookId }?.phase
+            if (phase == PlayerPhase.Preparing) stage.value = SessionStage.Idle(bookId).also { cancelLoad() }
+            if (phase == PlayerPhase.Buffering || phase == PlayerPhase.Reconnecting) playPause()
+        }
     }
 
     // ── Resume of a held book ────────────────────────────────────────────────────────────────────────
@@ -428,39 +467,13 @@ class PlayerSession(
         engine.seekTo(positionMs)
     }
 
-    /** Remember [bookId] as this device's loaded book. Best-effort: a failed write never stops a book playing. */
-    private suspend fun rememberLoaded(bookId: BookId) {
-        try {
-            loadedBooks.setLoaded(bookId)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            logger.warn(e) { "Could not remember ${bookId.value} as the loaded book" }
-        }
-    }
-
-    /** A scrub made while the book prepared ([seekTo]) lands on the engine now that it holds the book. */
-    private fun applySeekQueuedWhilePreparing() {
-        val queued = pendingStart.value as? PlaybackStart.At ?: return
-        pendingStart.value = PlaybackStart.Resume
-        val lastMs = engine.durationMs.value - 1
-        engine.seekTo(if (lastMs > 0) queued.positionMs.coerceIn(0L, lastMs) else queued.positionMs)
-    }
-
     /**
      * Run [command] confined to the player scope: inline when the caller is already on its thread, so a tap's
      * synchronous work (a browser's gesture, a double tap swallowed in the same tick) happens inside the call;
      * otherwise hopped onto the scope. Sign-out, for one, calls Close from a background scope.
      */
     private inline fun onPlayer(crossinline command: () -> Unit) {
-        if (isOnPlayerThread()) command() else scope.launch { command() }
-    }
-
-    private fun isOnPlayerThread(): Boolean {
-        val context = scope.coroutineContext
-        context[PlayerThreadCheck]?.let { return it.isCurrent() }
-        val dispatcher = context[ContinuationInterceptor] as? CoroutineDispatcher ?: return true
-        return !dispatcher.isDispatchNeeded(context)
+        if (scope.isOnPlayerThread()) command() else scope.launch { command() }
     }
 
     private fun loadedOrNull(): PlayerSessionState.Loaded? = state.value as? PlayerSessionState.Loaded
@@ -474,6 +487,8 @@ class PlayerSession(
      */
     fun playPause() {
         onPlayer {
+            // As with playBook: once the listener pauses or plays, a start a caller began is the listener's.
+            callerClaim.release()
             val loaded = loadedOrNull() ?: return@onPlayer
             when (val phase = loaded.phase) {
                 PlayerPhase.Playing, PlayerPhase.SleepFading -> {
@@ -715,20 +730,8 @@ class PlayerSession(
         }
     }
 
-    /**
-     * Where a Retry starts: the place the listener sees, including any move made while the book was failed. A
-     * failed engine does not hold that place itself ([seekTo] records it as the pending start) and the move was
-     * never saved, so a re-prepare at the saved position would throw it away. An engine-bound failure starts at a
-     * move made while failed, else at the engine's position, unless that is 0 (a reset player, never a reason to
-     * lose the saved place); a failed prepare replays its pending start, like Play.
-     */
     private fun retryStart(loaded: PlayerSessionState.Loaded): PlaybackStart =
-        if (loaded.isEngineBound) {
-            pendingStart.value as? PlaybackStart.At ?: positionMs.value.takeIf { it > 0 }?.let(PlaybackStart::At)
-                ?: PlaybackStart.Resume
-        } else {
-            pendingStart.value
-        }
+        retryStartOf(loaded.isEngineBound, pendingStart.value, positionMs.value)
 
     /**
      * Dismiss the error card: the bar never hides. A failed prepare returns to Restored;
@@ -808,8 +811,41 @@ internal data class FinishDates(
 )
 
 /**
+ * Whether Play of [bookId] resumes this loaded book, which the engine holds and which is neither finished nor
+ * stopped by a failure ([stage] halted), rather than loading it again.
+ */
+private fun PlayerSessionState.Loaded?.resumesOnPlay(
+    bookId: BookId,
+    stage: SessionStage?,
+): Boolean =
+    this != null &&
+        this.bookId == bookId &&
+        isEngineBound &&
+        phase !is PlayerPhase.Finished &&
+        phase !is PlayerPhase.Failed &&
+        (stage as? SessionStage.Engine)?.halted != true
+
+/**
  * Whether a failure has stopped this engine-bound book: it shows the failure, or a dismissed one halted it. Nothing
  * playable is behind it, so a seek is where Retry starts rather than an engine seek (#1743).
  */
 private fun PlayerSessionState.Loaded.isStoppedByFailure(stage: SessionStage?): Boolean =
     phase is PlayerPhase.Failed || (stage as? SessionStage.Engine)?.halted == true
+
+/**
+ * Where a Retry starts: the place the listener sees, including any move made while the book was failed. A
+ * failed engine does not hold that place itself ([PlayerSession.seekTo] records it as the [pending] start) and the
+ * move was never saved, so a re-prepare at the saved position would throw it away. An engine-bound failure starts at
+ * a move made while failed, else at the engine's [positionMs], unless that is 0 (a reset player, never a reason to
+ * lose the saved place); a failed prepare replays its pending start, like Play.
+ */
+private fun retryStartOf(
+    isEngineBound: Boolean,
+    pending: PlaybackStart,
+    positionMs: Long,
+): PlaybackStart =
+    if (isEngineBound) {
+        pending as? PlaybackStart.At ?: positionMs.takeIf { it > 0 }?.let(PlaybackStart::At) ?: PlaybackStart.Resume
+    } else {
+        pending
+    }

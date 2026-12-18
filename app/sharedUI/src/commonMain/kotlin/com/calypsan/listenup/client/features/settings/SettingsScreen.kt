@@ -154,6 +154,8 @@ private fun formatSkipSeconds(seconds: Int): String =
  * @param onNavigateToCategories Optional callback to open Categories; the row shows only when the user
  *   may curate the library
  * @param showDynamicColors Whether the dynamic-colors toggle is available on this platform
+ * @param showAssistantAccess Whether this device can host assistant functions, so Account offers the
+ *   "Let assistants use ListenUp" switch (Android 16 and later)
  * @param showSleepTimer Whether the sleep-timer group is shown
  * @param viewModel SettingsViewModel injected via Koin
  */
@@ -169,6 +171,7 @@ fun SettingsScreen(
     onNavigateToHardcover: (() -> Unit)? = null,
     onNavigateToCategories: (() -> Unit)? = null,
     showDynamicColors: Boolean = false,
+    showAssistantAccess: Boolean = false,
     showSleepTimer: Boolean = true,
     viewModel: SettingsViewModel = koinViewModel(),
 ) {
@@ -176,6 +179,7 @@ fun SettingsScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val hardcoverRow by viewModel.hardcoverRow.collectAsStateWithLifecycle()
     val canCurateLibrary by viewModel.canCurateLibrary.collectAsStateWithLifecycle()
+    val assistantAccessEnabled by viewModel.assistantAccessEnabled.collectAsStateWithLifecycle()
     var showSignOutDialog by remember { mutableStateOf(false) }
 
     if (showSignOutDialog) {
@@ -246,6 +250,8 @@ fun SettingsScreen(
             hardcoverRow = hardcoverRow.takeIf { onNavigateToHardcover != null },
             onNavigateToHardcover = { onNavigateToHardcover?.invoke() },
             onNavigateToCategories = onNavigateToCategories.takeIf { canCurateLibrary },
+            assistantAccessEnabled = assistantAccessRowValue(showAssistantAccess, assistantAccessEnabled),
+            onAssistantAccessChange = viewModel::setAssistantAccessEnabled,
             onNavigateToTimeZone = onNavigateToTimeZone,
             modifier = Modifier.padding(padding),
         )
@@ -296,6 +302,8 @@ internal fun SettingsContent(
     hardcoverRow: HardcoverRowState? = null,
     onNavigateToHardcover: () -> Unit = {},
     onNavigateToCategories: (() -> Unit)? = null,
+    assistantAccessEnabled: Boolean? = null,
+    onAssistantAccessChange: (Boolean) -> Unit = {},
     onNavigateToTimeZone: (() -> Unit)? = null,
 ) {
     val isWide =
@@ -316,6 +324,8 @@ internal fun SettingsContent(
             onNavigateToDevices = onNavigateToDevices,
             hardcoverRow = hardcoverRow,
             onNavigateToHardcover = onNavigateToHardcover,
+            assistantAccessEnabled = assistantAccessEnabled,
+            onAssistantAccessChange = onAssistantAccessChange,
             onSignOutClick = onSignOutClick,
             actions = actions,
         )
@@ -583,6 +593,8 @@ private fun AccountSection(
     onNavigateToDevices: (() -> Unit)?,
     hardcoverRow: HardcoverRowState?,
     onNavigateToHardcover: () -> Unit,
+    assistantAccessEnabled: Boolean?,
+    onAssistantAccessChange: (Boolean) -> Unit,
     onSignOutClick: () -> Unit,
     actions: SettingsActions,
 ) {
@@ -608,6 +620,11 @@ private fun AccountSection(
             )
         }
         HardcoverSettingsRow(rowState = hardcoverRow, onClick = onNavigateToHardcover)
+        // Null where the device can't host assistant functions (no switch that would do nothing), or until the
+        // stored choice is known (no off that flicks on).
+        assistantAccessEnabled?.let { enabled ->
+            AssistantAccessRow(checked = enabled, onCheckedChange = onAssistantAccessChange)
+        }
         SettingToggleRow(
             icon = ListenUpIcons.VibrationFilled,
             accent = accent,

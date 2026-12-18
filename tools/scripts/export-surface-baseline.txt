@@ -67,6 +67,23 @@ AppleStoragePaths
 AppliedChange
 AppliedChange_SealedType
 ApplySummary
+AssistantAccessPreference
+AssistantBookList
+AssistantChapterMove
+AssistantDeadline
+AssistantIntents
+AssistantPlayer
+AssistantPlayerChange
+AssistantPlayerCommands
+AssistantQueries
+AssistantReadiness
+AssistantRequests
+AssistantShelfAddition
+AssistantShelfList
+AssistantShelving
+AssistantSignIn
+AssistantStart
+AssistantWeek
 AudioFile
 AudioFileDownloader
 AudioFormatDisplay
@@ -176,6 +193,7 @@ BookSearchState
 BookSeries
 BookSeriesInput
 BookSeriesPath
+BookShelved
 BookStatusCounts
 BookStatusFilter
 BookSummaryFields
@@ -213,6 +231,7 @@ ChapterListFollow
 ChapterListMove
 ChapterListMove_SealedType
 ChapterMarkerTier
+ChapterMoved
 ChapterName
 ChapterName_SealedType
 ChapterNamesUi
@@ -244,6 +263,7 @@ CollectionRepository
 CollectionShare
 CollectionShareItem
 CombinedScore
+CommandedBook
 CommunitySize
 CommunitySize_SealedType
 ConnectionCoordinator
@@ -773,6 +793,7 @@ PlaybackProgressReporter
 PlaybackStart
 PlaybackStartGate
 PlaybackStart_SealedType
+PlaybackStarter
 PlaybackState
 PlaybackStateProvider
 PlaybackStateWriter
@@ -872,6 +893,7 @@ RestoreFromFileUiState
 RestoreFromFileUiState_SealedType
 RestoreFromFileViewModel
 RestoreResult
+RestoredPlayer
 RestrictedBooksViewModel
 ResumePhraseDetector
 ReviewUiState
@@ -1010,6 +1032,7 @@ SleepTimerChoices
 SleepTimerManager
 SleepTimerMode
 SleepTimerMode_SealedType
+SleepTimerSet
 SleepTimerSource
 SleepTimerState
 SleepTimerState_SealedType
@@ -1020,6 +1043,7 @@ SortDirection
 SortState
 SourceStatus
 SourceStatus_SealedType
+SpeedSet
 SpeedStep
 SpringCurve
 SpringParameters
@@ -1110,6 +1134,8 @@ UserProfileViewModel
 UserRepository
 UserRole
 UserStatus
+ValidatedChapter
+ValidatedSpeed
 ValidationError
 ValidationError_SealedType
 VerifiedServer

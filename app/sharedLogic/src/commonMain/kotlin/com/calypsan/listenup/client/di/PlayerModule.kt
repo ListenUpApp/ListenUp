@@ -7,6 +7,7 @@ import com.calypsan.listenup.client.playback.BedtimeDismissalStore
 import com.calypsan.listenup.client.playback.BedtimeSettings
 import com.calypsan.listenup.client.playback.BedtimeSleep
 import com.calypsan.listenup.client.playback.LoadedBookPlayhead
+import com.calypsan.listenup.client.playback.PlaybackStarter
 import com.calypsan.listenup.client.playback.PlayerEngine
 import com.calypsan.listenup.client.playback.PlayerSession
 import com.calypsan.listenup.client.playback.SleepTimerManager
@@ -74,6 +75,16 @@ internal val playerModule =
                 playbackPreferences = get(),
                 offlineCopiesSupported = get(named(OFFLINE_COPIES)),
                 scope = get(named(PLAYER_SCOPE)),
+            )
+        }
+        // Starts a book for an assistant's function, which has no screen, and answers once it plays.
+        single {
+            PlaybackStarter(
+                session = get(),
+                loadedBooks = get(),
+                homeRepository = get(),
+                bookRepository = get(),
+                inboxRepository = get(),
             )
         }
         single { BedtimeDismissalStore(get<SecureStorage>()) }

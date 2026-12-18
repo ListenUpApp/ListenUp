@@ -84,6 +84,31 @@
         </service>
 
         <!--
+            The assistant functions (Android 16+): KSP generates this service from
+            client/appfunctions/ListenUpAppFunctionEntryPoint, and the functions' assets XML beside it.
+            Only the system binds it; every function starts disabled until AssistantAccess turns them on.
+        -->
+        <service
+            android:name="com.calypsan.listenup.client.appfunctions.ListenUpAppFunctionService"
+            android:permission="android.permission.BIND_APP_FUNCTION_SERVICE"
+            android:exported="true"
+            tools:targetApi="36">
+            <property
+                android:name="android.app.appfunctions.schema"
+                android:value="app_functions_schema.xsd" />
+            <property
+                android:name="android.app.appfunctions.v2"
+                android:value="listenup_app_functions.xml" />
+            <intent-filter>
+                <action android:name="android.app.appfunctions.AppFunctionService" />
+            </intent-filter>
+        </service>
+
+        <property
+            android:name="android.app.appfunctions.app_metadata"
+            android:resource="@xml/app_metadata" />
+
+        <!--
             Starts PlaybackService for a media button pressed while the process is dead (a headset
             or car "play"), so ListenUpSessionCallback.onPlaybackResumption can pick the loaded book
             back up. Media3 also keys playback resumption on this receiver being declared: without

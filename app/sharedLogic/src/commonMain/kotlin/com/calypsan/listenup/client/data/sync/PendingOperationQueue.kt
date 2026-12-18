@@ -167,6 +167,7 @@ private fun AuthError.isAboutTheSession(): Boolean =
         is AuthError.ResetCodeIncorrect,
         is AuthError.ResetAttemptsExhausted,
         is AuthError.RootResetUnavailable,
+        is AuthError.AssistantAccessOff,
         -> false
     }
 

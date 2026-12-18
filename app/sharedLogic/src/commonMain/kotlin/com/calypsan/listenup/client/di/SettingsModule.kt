@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.di
 import com.calypsan.listenup.client.data.connection.FallbackTrust
 import com.calypsan.listenup.client.data.repository.SettingsRepositoryImpl
 import com.calypsan.listenup.client.data.repository.SyncedPlaybackPreferences
+import com.calypsan.listenup.client.domain.repository.AssistantAccessPreference
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.LibraryPreferences
 import com.calypsan.listenup.client.domain.repository.LibrarySync
@@ -48,6 +49,7 @@ internal val settingsModule: Module =
         single<LibraryPreferences> { get<SettingsRepositoryImpl>() }
         single<LocalPreferences> { get<SettingsRepositoryImpl>() }
         single<LoadedBookStore> { get<SettingsRepositoryImpl>() }
+        single<AssistantAccessPreference> { get<SettingsRepositoryImpl>() }
 
         // The player's defaults are a read-only projection of the server-synced preferences —
         // one store, so the player can never disagree with what Settings shows.

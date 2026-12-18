@@ -67,7 +67,17 @@ class FakeAuthSession(
 
     override suspend fun isAuthenticated(): Boolean = true
 
-    override suspend fun initializeAuthState() = Unit
+    /** How many times the auth state was asked to be decided. */
+    var initializeCalls: Int = 0
+        private set
+
+    /** What deciding the auth state does; nothing by default, so the state stays as the test set it. */
+    var onInitializeAuthState: suspend () -> Unit = {}
+
+    override suspend fun initializeAuthState() {
+        initializeCalls++
+        onInitializeAuthState()
+    }
 
     override suspend fun checkServerStatus(): AuthState = authState.value
 

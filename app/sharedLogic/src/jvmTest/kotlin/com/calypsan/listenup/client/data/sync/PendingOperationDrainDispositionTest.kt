@@ -52,6 +52,7 @@ private val terminalAuthErrors: List<AuthError> =
         AuthError.ResetCodeIncorrect(attemptsRemaining = 1),
         AuthError.ResetAttemptsExhausted(),
         AuthError.RootResetUnavailable(),
+        AuthError.AssistantAccessOff(),
     ]
 
 /**

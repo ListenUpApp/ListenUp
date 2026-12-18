@@ -199,6 +199,7 @@ object ListenUpIcons {
                     name = "AutoAwesome",
                     autoMirror = false,
                     pathData = PATH_AUTO_AWESOME,
+                    onLegacyGrid = true,
                 ).also { autoAwesome = it }
 
     private var autoAwesomeFilled: ImageVector? = null
@@ -210,6 +211,7 @@ object ListenUpIcons {
                     name = "AutoAwesomeFilled",
                     autoMirror = false,
                     pathData = PATH_AUTO_AWESOME_FILL,
+                    onLegacyGrid = true,
                 ).also { autoAwesomeFilled = it }
 
     private var autoStories: ImageVector? = null
@@ -2932,25 +2934,34 @@ object ListenUpIcons {
 
 private const val SYMBOLS_VIEWPORT = 960f
 
-/** Symbols draw in a `0 -960 960 960` viewBox; the group shifts it into Compose's `0 0 960 960`. */
+/** The 24-unit grid a few older symbols upstream still draw on, with no viewBox: already Compose's `0 0 24 24`. */
+private const val LEGACY_VIEWPORT = 24f
+
+/**
+ * Symbols draw in a `0 -960 960 960` viewBox; the group shifts it into Compose's `0 0 960 960`. A glyph
+ * [onLegacyGrid] draws on the older 24-unit grid instead, which needs no shift.
+ */
 private fun symbol(
     name: String,
     autoMirror: Boolean,
     pathData: String,
-): ImageVector =
-    ImageVector
+    onLegacyGrid: Boolean = false,
+): ImageVector {
+    val viewport = if (onLegacyGrid) LEGACY_VIEWPORT else SYMBOLS_VIEWPORT
+    return ImageVector
         .Builder(
             name = name,
             defaultWidth = 24.dp,
             defaultHeight = 24.dp,
-            viewportWidth = SYMBOLS_VIEWPORT,
-            viewportHeight = SYMBOLS_VIEWPORT,
+            viewportWidth = viewport,
+            viewportHeight = viewport,
             autoMirror = autoMirror,
         ).apply {
-            addGroup(translationY = SYMBOLS_VIEWPORT)
+            addGroup(translationY = if (onLegacyGrid) 0f else SYMBOLS_VIEWPORT)
             addPath(pathData = addPathNodes(pathData), fill = SolidColor(Color.Black))
             clearGroup()
         }.build()
+}
 
 private const val PATH_ACCOUNT_BALANCE_FILL =
     "M200-320v-200q0-17 11.5-28.5T240-560q17 0 28.5 11.5T280-520v200q0 17-11.5 28.5T240-280q-17 0-28.5-11" +

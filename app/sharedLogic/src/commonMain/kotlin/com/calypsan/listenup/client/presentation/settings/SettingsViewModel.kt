@@ -16,6 +16,7 @@ import com.calypsan.listenup.api.result.onFailure
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.calypsan.listenup.client.domain.model.ThemeMode
+import com.calypsan.listenup.client.domain.repository.AssistantAccessPreference
 import com.calypsan.listenup.client.domain.repository.InstanceRepository
 import com.calypsan.listenup.client.domain.repository.LibraryPreferences
 import com.calypsan.listenup.client.domain.repository.LocalPreferences
@@ -106,6 +107,7 @@ data class SettingsUiState(
  * server sync happens in background. Failures are logged but don't
  * revert local state.
  */
+@Suppress("LongParameterList") // DI constructor: each param is a distinct domain responsibility.
 class SettingsViewModel(
     private val libraryPreferences: LibraryPreferences,
     private val localPreferences: LocalPreferences,
@@ -116,6 +118,7 @@ class SettingsViewModel(
     private val pushRepository: PushRepository,
     hardcoverRepository: HardcoverRepository,
     permissionsRepository: PermissionsRepository,
+    private val assistantAccess: AssistantAccessPreference,
     appVersion: String,
     private val errorBus: ErrorBus,
     private val appScope: CoroutineScope,
@@ -202,6 +205,18 @@ class SettingsViewModel(
                 started = SharingStarted.WhileSubscribed(HARDCOVER_ROW_TIMEOUT_MS),
                 initialValue = null,
             )
+
+    /**
+     * This device's "Let assistants use ListenUp" switch, shown on Android; null until the stored choice is known, so
+     * the row can wait rather than show off and then flick on.
+     */
+    val assistantAccessEnabled: StateFlow<Boolean?> =
+        assistantAccess.assistantAccessEnabled.stateIn(viewModelScope, WhileSubscribedForUi, null)
+
+    /** Turn "Let assistants use ListenUp" on or off on this device. */
+    fun setAssistantAccessEnabled(enabled: Boolean) {
+        viewModelScope.launch { assistantAccess.setAssistantAccessEnabled(enabled) }
+    }
 
     init {
         loadSettings()

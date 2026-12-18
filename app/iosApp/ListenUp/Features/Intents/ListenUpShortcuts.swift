@@ -55,6 +55,24 @@ struct ListenUpShortcuts: AppShortcutsProvider {
             systemImageName: "magnifyingglass"
         )
         AppShortcut(
+            intent: ContinueListeningIntent(),
+            phrases: [
+                "What's in progress in \(.applicationName)",
+                "Show my books in progress in \(.applicationName)"
+            ],
+            shortTitle: "intents.continue_listening_title",
+            systemImageName: "books.vertical.fill"
+        )
+        AppShortcut(
+            intent: ListeningStatsIntent(),
+            phrases: [
+                "Show my listening stats in \(.applicationName)",
+                "What's my listening streak in \(.applicationName)"
+            ],
+            shortTitle: "intents.stats_title",
+            systemImageName: "flame.fill"
+        )
+        AppShortcut(
             intent: SleepTimerIntent(),
             phrases: ["Set a sleep timer in \(.applicationName)"],
             shortTitle: "Sleep Timer",

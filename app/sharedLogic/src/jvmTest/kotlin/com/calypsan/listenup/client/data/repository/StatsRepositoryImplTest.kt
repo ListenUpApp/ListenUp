@@ -24,6 +24,7 @@ import com.calypsan.listenup.domain.stats.StatsTimeZone
 import app.cash.turbine.test
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -137,6 +138,40 @@ class StatsRepositoryImplTest :
 
                     val stats = repo.observeWeeklyStats().first()
                     stats shouldBe WeeklyStats.empty()
+                }
+            } finally {
+                db.close()
+            }
+        }
+
+        test("while it isn't yet known who is signed in, nothing is emitted, so a reader waits for the listener's own") {
+            val db = createInMemoryTestDatabase()
+            try {
+                runTest {
+                    db.listeningEventDao().upsert(makeEvent("e1", startedAt = nowMs - 3600_000L, endedAt = nowMs - 1800_000L))
+                    val authFlow = MutableStateFlow<AuthState>(AuthState.Initializing)
+                    val repo = buildRepo(db, authFlow)
+
+                    val stats = async { repo.observeWeeklyStats().first() }
+                    testScheduler.advanceUntilIdle()
+                    stats.isActive shouldBe true
+
+                    authFlow.value = AuthState.Authenticated(UserId("u1"), SessionId("s1"))
+                    stats.await().totalSecondsThisWeek shouldBe 1800L
+                }
+            } finally {
+                db.close()
+            }
+        }
+
+        test("a lapsed session still sees the listener's own week, kept on this device") {
+            val db = createInMemoryTestDatabase()
+            try {
+                runTest {
+                    db.listeningEventDao().upsert(makeEvent("e1", startedAt = nowMs - 3600_000L, endedAt = nowMs - 1800_000L))
+                    val repo = buildRepo(db, MutableStateFlow<AuthState>(AuthState.SessionLapsed(UserId("u1"))))
+
+                    repo.observeWeeklyStats().first().totalSecondsThisWeek shouldBe 1800L
                 }
             } finally {
                 db.close()

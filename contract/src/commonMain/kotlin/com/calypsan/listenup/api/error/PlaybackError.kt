@@ -188,4 +188,93 @@ sealed interface PlaybackError : AppError {
 
         override fun withCorrelationId(id: String?): AppError = copy(correlationId = id)
     }
+
+    /**
+     * A command for the loaded book arrived with no book loaded: an assistant asked to set the sleep timer, the
+     * speed or the chapter. Client-raised.
+     */
+    @Serializable
+    @SerialName("PlaybackError.NothingLoaded")
+    data class NothingLoaded(
+        override val correlationId: String? = null,
+        override val debugInfo: String? = null,
+    ) : PlaybackError {
+        override val message: String = "No audiobook is loaded. Start one first."
+        override val code: String = "PLAYBACK_NOTHING_LOADED"
+        override val isRetryable: Boolean = false
+
+        override fun withCorrelationId(id: String?): AppError = copy(correlationId = id)
+    }
+
+    /**
+     * A command that needs chapters (go to a chapter, a sleep timer to the chapter's end) arrived for a book that has
+     * none. Client-raised.
+     */
+    @Serializable
+    @SerialName("PlaybackError.NoChapters")
+    data class NoChapters(
+        override val correlationId: String? = null,
+        override val debugInfo: String? = null,
+    ) : PlaybackError {
+        override val message: String = "This audiobook has no chapters."
+        override val code: String = "PLAYBACK_NO_CHAPTERS"
+        override val isRetryable: Boolean = false
+
+        override fun withCorrelationId(id: String?): AppError = copy(correlationId = id)
+    }
+
+    /**
+     * A command only a book the player holds can take (a new speed) arrived for a book loaded but not held: restored
+     * and not played since the app opened, still preparing, or let go by the player after sitting idle. Until the
+     * player holds it, there is nothing to apply it to. Only the speed raises it, so its words name the speed.
+     * Client-raised.
+     */
+    @Serializable
+    @SerialName("PlaybackError.NotStarted")
+    data class NotStarted(
+        override val correlationId: String? = null,
+        override val debugInfo: String? = null,
+    ) : PlaybackError {
+        override val message: String = "The audiobook isn't playing yet. Play it, then change the speed."
+        override val code: String = "PLAYBACK_NOT_STARTED"
+        override val isRetryable: Boolean = false
+
+        override fun withCorrelationId(id: String?): AppError = copy(correlationId = id)
+    }
+
+    /**
+     * A command that moves within the book (go to a chapter) arrived for a book the listener has finished. Moving a
+     * finished book's playhead plays it again from there, as Listen again does, and only the listener starts that.
+     * Client-raised.
+     */
+    @Serializable
+    @SerialName("PlaybackError.BookFinished")
+    data class BookFinished(
+        override val correlationId: String? = null,
+        override val debugInfo: String? = null,
+    ) : PlaybackError {
+        override val message: String = "This audiobook is finished. Play it again, then choose a chapter."
+        override val code: String = "PLAYBACK_BOOK_FINISHED"
+        override val isRetryable: Boolean = false
+
+        override fun withCorrelationId(id: String?): AppError = copy(correlationId = id)
+    }
+
+    /**
+     * A command for a book just asked to play (an assistant's sleep timer after resuming) arrived while that book was
+     * still on its way into the player, and the call's time ran out before the player held it. The book goes on
+     * starting; the command, tried again once it plays, lands on it. Client-raised.
+     */
+    @Serializable
+    @SerialName("PlaybackError.StillStarting")
+    data class StillStarting(
+        override val correlationId: String? = null,
+        override val debugInfo: String? = null,
+    ) : PlaybackError {
+        override val message: String = "The audiobook is still starting. Try again in a moment."
+        override val code: String = "PLAYBACK_STILL_STARTING"
+        override val isRetryable: Boolean = true
+
+        override fun withCorrelationId(id: String?): AppError = copy(correlationId = id)
+    }
 }

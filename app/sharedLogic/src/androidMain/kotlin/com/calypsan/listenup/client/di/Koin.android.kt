@@ -45,6 +45,14 @@ fun androidSharedModules(): List<Module> = sharedModules
 fun androidPlaybackPresentationModule(): Module = playbackPresentationModule
 
 /**
+ * Public Android accessor for the cores every platform's assistant shares ([assistantCoreModule]), which Android's
+ * assistant functions (in `:app:sharedUI`) include in their own module.
+ *
+ * Lives in `androidMain` (not `commonMain`) so the `Module` return type never reaches the iOS Swift Export surface.
+ */
+fun androidAssistantCoreModule(): Module = assistantCoreModule
+
+/**
  * Connects this process to the playback service: the first call acquires the `PlaybackController`,
  * and every later call is a no-op, because all it does is resolve the process-lifetime
  * [PlaybackControllerActivator] single.

@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.presentation.settings
 
 import app.cash.turbine.test
 import com.calypsan.listenup.api.dto.auth.Permission
+import com.calypsan.listenup.client.test.fake.FakeAssistantAccessPreference
 import com.calypsan.listenup.client.test.fake.FakePermissionsRepository
 import com.calypsan.listenup.client.test.fake.FakeUserPreferencesRepository
 import com.calypsan.listenup.client.playback.BedtimeSettings
@@ -75,6 +76,7 @@ class SettingsViewModelTest :
             val errorBus = ErrorBus()
             val hardcoverRepository = FakeHardcoverRepository()
             val permissions = FakePermissionsRepository()
+            val assistantAccess = FakeAssistantAccessPreference()
 
             // StateFlows for local preferences (mocked as MutableStateFlow)
             val themeModeFlow = MutableStateFlow(ThemeMode.SYSTEM)
@@ -111,6 +113,7 @@ class SettingsViewModelTest :
                     pushRepository = pushRepository,
                     hardcoverRepository = hardcoverRepository,
                     permissionsRepository = permissions,
+                    assistantAccess = assistantAccess,
                     appVersion = BUILD_VERSION,
                     errorBus = errorBus,
                     appScope = appScope,
@@ -602,6 +605,49 @@ class SettingsViewModelTest :
         // device lingered in the Devices list, so "Sign Out" did not mean signed out.
         // LogoutUseCase (which does the best-effort server revoke *and* the full local
         // teardown) existed, was DI-bound and fully tested — but nothing ever called it.
+        test("the assistants switch shows this device's stored choice") {
+            runTest {
+                val fixture = createFixture()
+                fixture.assistantAccess.enabled.value = true
+                val viewModel = fixture.build()
+
+                viewModel.assistantAccessEnabled.test {
+                    advanceUntilIdle()
+                    expectMostRecentItem() shouldBe true
+                }
+            }
+        }
+
+        test("the assistants switch reads unknown, not off, until the stored choice is known") {
+            runTest {
+                val fixture = createFixture()
+                fixture.assistantAccess.enabled.value = null
+                val viewModel = fixture.build()
+
+                viewModel.assistantAccessEnabled.test {
+                    advanceUntilIdle()
+                    expectMostRecentItem() shouldBe null
+                    fixture.assistantAccess.enabled.value = true
+                    awaitItem() shouldBe true
+                }
+            }
+        }
+
+        test("turning the assistants switch on stores it on this device, and off again") {
+            runTest {
+                val fixture = createFixture()
+                val viewModel = fixture.build()
+
+                viewModel.setAssistantAccessEnabled(true)
+                advanceUntilIdle()
+                fixture.assistantAccess.enabled.value shouldBe true
+
+                viewModel.setAssistantAccessEnabled(false)
+                advanceUntilIdle()
+                fixture.assistantAccess.enabled.value shouldBe false
+            }
+        }
+
         test("signOut revokes the server session, not just local tokens") {
             runTest {
                 // Given

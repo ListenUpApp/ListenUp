@@ -44,6 +44,10 @@ class PlaybackErrorContractTest :
             PlaybackError.CouldNotStart().isRetryable shouldBe false
         }
 
+        test("NotStarted's words hold for every book not yet playing: restored, preparing, or let go while idle") {
+            PlaybackError.NotStarted().message shouldBe "The audiobook isn't playing yet. Play it, then change the speed."
+        }
+
         val clientRaised: List<Triple<AppError, String, Boolean>> =
             [
                 Triple(PlaybackError.ConnectionLost(debugInfo = "d"), "PLAYBACK_CONNECTION_LOST", true),
@@ -52,6 +56,11 @@ class PlaybackErrorContractTest :
                 Triple(PlaybackError.UnsupportedFormat(debugInfo = "d"), "PLAYBACK_UNSUPPORTED_FORMAT", false),
                 Triple(PlaybackError.AutoplayBlocked(debugInfo = "d"), "PLAYBACK_AUTOPLAY_BLOCKED", false),
                 Triple(PlaybackError.NoLongerAvailable(debugInfo = "d"), "PLAYBACK_NO_LONGER_AVAILABLE", false),
+                Triple(PlaybackError.NothingLoaded(debugInfo = "d"), "PLAYBACK_NOTHING_LOADED", false),
+                Triple(PlaybackError.NoChapters(debugInfo = "d"), "PLAYBACK_NO_CHAPTERS", false),
+                Triple(PlaybackError.NotStarted(debugInfo = "d"), "PLAYBACK_NOT_STARTED", false),
+                Triple(PlaybackError.BookFinished(debugInfo = "d"), "PLAYBACK_BOOK_FINISHED", false),
+                Triple(PlaybackError.StillStarting(debugInfo = "d"), "PLAYBACK_STILL_STARTING", true),
             ]
 
         clientRaised.forEach { [error, code, retryable] ->

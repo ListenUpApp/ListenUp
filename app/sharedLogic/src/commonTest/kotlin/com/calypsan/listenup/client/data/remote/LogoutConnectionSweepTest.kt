@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.data.remote
 
 import com.calypsan.listenup.client.playback.EnginePlaybackStateProvider
+import com.calypsan.listenup.client.test.fake.FakeAssistantAccessPreference
 import com.calypsan.listenup.client.test.fake.FakePlayerEngine
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.repository.AuthRepository
@@ -76,6 +77,7 @@ class LogoutConnectionSweepTest :
                                 }
                             },
                         playbackStateProvider = EnginePlaybackStateProvider(FakePlayerEngine()),
+                        assistantAccess = FakeAssistantAccessPreference(),
                     )
 
                 useCase()

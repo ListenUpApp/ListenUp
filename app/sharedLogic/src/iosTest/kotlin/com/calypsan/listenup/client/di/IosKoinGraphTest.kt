@@ -55,6 +55,15 @@ class IosKoinGraphTest :
                 stopIosGraph()
             }
         }
+
+        test("the App Intents' assistant resolves from the iOS graph, which binds no PlaybackController") {
+            startIosGraph()
+            try {
+                KoinHelper.getAssistantIntents()
+            } finally {
+                stopIosGraph()
+            }
+        }
     })
 
 /** The production iOS graph, with only the database swapped for an in-memory one so no file is left behind. */

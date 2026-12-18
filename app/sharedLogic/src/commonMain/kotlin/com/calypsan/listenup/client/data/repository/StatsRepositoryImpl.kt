@@ -8,7 +8,7 @@ import com.calypsan.listenup.client.data.local.db.ListeningEventEntity
 import com.calypsan.listenup.client.data.local.db.PlaybackPositionDao
 import com.calypsan.listenup.client.domain.GenreShare
 import com.calypsan.listenup.client.domain.WeeklyStats
-import com.calypsan.listenup.client.domain.model.AuthState
+import com.calypsan.listenup.client.domain.model.signedInUserId
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.StatsRepository
 import com.calypsan.listenup.client.domain.stats.statsZone
@@ -22,7 +22,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
@@ -78,21 +77,12 @@ internal class StatsRepositoryImpl(
         // Re-evaluate the window whenever the user or the stats-zone choice changes, or the clock ticks
         // past a minute boundary (so day buckets roll over at midnight, and a travelling device on
         // Automatic picks up its new zone).
+        // The listener's id while the shell is up, a lapsed session included (its local listening is intact), and
+        // nothing at all while it isn't yet known who is signed in: an empty week then would read as the listener's
+        // own to anything that takes the first value (an assistant asking in a process just started).
         authSession.authState
-            .map { state ->
-                when (state) {
-                    is AuthState.Authenticated -> state.userId.value
-
-                    is AuthState.Initializing,
-                    is AuthState.NeedsServerUrl,
-                    is AuthState.CheckingServer,
-                    is AuthState.NeedsSetup,
-                    is AuthState.NeedsLogin,
-                    is AuthState.PendingApproval,
-                    is AuthState.SessionLapsed,
-                    -> null
-                }
-            }.combine(ticker) { userId, _ -> userId }
+            .signedInUserId()
+            .combine(ticker) { userId, _ -> userId }
             .combine(statsZone) { userId, resolveZone -> userId to resolveZone }
             .flatMapLatest { [userId, resolveZone] ->
                 if (userId == null) return@flatMapLatest flowOf(WeeklyStats.empty())

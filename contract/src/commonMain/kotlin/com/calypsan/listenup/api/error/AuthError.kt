@@ -350,4 +350,22 @@ sealed interface AuthError : AppError {
 
         override fun withCorrelationId(id: String?): AppError = copy(correlationId = id)
     }
+
+    /**
+     * An assistant asked ListenUp to act for a listener who hasn't let assistants in on this device: the "Let
+     * assistants use ListenUp" switch is off, or it was turned on by another listener. Client-local; the server never
+     * sends it. Only the listener can change it, in Settings, so re-firing the call never helps.
+     */
+    @Serializable
+    @SerialName("AuthError.AssistantAccessOff")
+    data class AssistantAccessOff(
+        override val correlationId: String? = null,
+        override val debugInfo: String? = null,
+    ) : AuthError {
+        override val message: String = "Assistants can't use ListenUp. Turn on Let assistants use ListenUp in Settings."
+        override val code: String = "AUTH_ASSISTANT_ACCESS_OFF"
+        override val isRetryable: Boolean = false
+
+        override fun withCorrelationId(id: String?): AppError = copy(correlationId = id)
+    }
 }
