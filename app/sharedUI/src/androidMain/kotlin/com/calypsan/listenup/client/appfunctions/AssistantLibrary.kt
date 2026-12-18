@@ -36,20 +36,22 @@ internal class AssistantLibrary(
 
     /**
      * Up to [limit] books in progress, most recently played first, as Home's Continue Listening lists them; the limit
-     * is [AssistantRequests.continueListeningLimit]'s to accept.
+     * is [AssistantRequests.continueListeningLimit]'s to accept. A book gone from the library since that list was read
+     * is left out, as iOS's answer and a search leave it out.
      */
     suspend fun continueListening(limit: Int?): List<AudiobookInProgress> {
         val inProgress = queries.continueListening(limit).valueForAssistant()
         // Each author by name from the library, not split from Home's joined line, where a name with a comma breaks.
-        val authors =
+        val authorsById =
             books.getBookListItems(inProgress.map { it.bookId }).associate { item ->
                 item.id.value to item.authors.map { it.name }
             }
-        return inProgress.map { book ->
+        return inProgress.mapNotNull { book ->
+            val credited = authorsById[book.bookId] ?: return@mapNotNull null
             AudiobookInProgress(
                 bookId = book.bookId,
                 title = book.title,
-                authors = authors[book.bookId].orEmpty(),
+                authors = credited,
                 progressPercent = book.progressPercent,
                 remainingSeconds = book.timeRemainingMs / MS_PER_SECOND,
                 isDownloaded = book.isDownloaded,

@@ -201,6 +201,16 @@ class AssistantLibraryTest {
         }
 
     @Test
+    fun `a book gone from the library since Continue Listening was read is left out, as iOS and search leave it out`() =
+        runTest {
+            home.books = ["b1", "gone", "b2"].map { inProgress(it, positionMs = 1L, durationMs = 2L) }
+            books.byId += "b1" to book("b1")
+            books.byId += "b2" to book("b2")
+
+            library.continueListening(limit = null).map { it.bookId } shouldBe ["b1", "b2"]
+        }
+
+    @Test
     fun `continue listening with no limit asks for the default`() =
         runTest {
             val _ = library.continueListening(limit = null)
