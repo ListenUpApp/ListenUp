@@ -10,6 +10,8 @@ import com.calypsan.listenup.client.assistant.AssistantRequests
 import com.calypsan.listenup.client.assistant.PlayerHold
 import com.calypsan.listenup.client.playback.PlaybackStarter
 import com.calypsan.listenup.core.BookId
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -40,21 +42,32 @@ internal class SessionAssistantStarter(
     private val starter: PlaybackStarter,
     private val library: AssistantLibrary,
 ) : AssistantStarter {
-    /**
-     * The hold taken on the main thread and let go there: an assistant's call runs on the function service's worker
-     * thread, and Media3's controller is touched only on the thread it was built for.
-     */
-    override suspend fun holdPlayer(): PlayerHold {
-        val hold = withContext(Dispatchers.Main.immediate) { readiness.holdPlayer() }
-        val main = Handler(Looper.getMainLooper())
-        return PlayerHold { main.post(hold::release) }
-    }
+    override suspend fun holdPlayer(): PlayerHold = holdOnMainThread(readiness::holdPlayer)
 
     override suspend fun play(bookId: BookId): AppResult<BookId> = starter.playAndAwait(bookId)
 
     override suspend fun resumeTarget(): AppResult<BookId?> = starter.resumeTarget()
 
     override suspend fun titleOf(bookId: BookId): String? = library.titleOf(bookId)
+}
+
+/**
+ * A hold [acquire] takes on the main thread, let go there: an assistant's call runs on the function service's worker
+ * thread, and Media3's controller is touched only on the thread it was built for. A call cancelled after the hold is
+ * taken but before it is handed back (`withContext` drops a finished block's result for a cancelled caller) lets go of
+ * it here, so no hold outlives its call.
+ */
+internal suspend fun holdOnMainThread(acquire: suspend () -> PlayerHold): PlayerHold {
+    val main = Handler(Looper.getMainLooper())
+    val taken = AtomicReference<PlayerHold?>(null)
+    val hold =
+        try {
+            withContext(Dispatchers.Main.immediate) { acquire().also(taken::set) }
+        } catch (e: CancellationException) {
+            taken.get()?.let { main.post(it::release) }
+            throw e
+        }
+    return PlayerHold { main.post(hold::release) }
 }
 
 /**
