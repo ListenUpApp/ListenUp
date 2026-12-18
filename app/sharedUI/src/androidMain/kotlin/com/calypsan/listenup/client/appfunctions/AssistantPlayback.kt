@@ -15,7 +15,6 @@ import com.calypsan.listenup.core.BookId
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration
 import kotlin.time.TimeSource
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -71,14 +70,14 @@ internal class SessionAssistantStarter(
 internal suspend fun holdOnMainThread(acquire: suspend () -> PlayerHold): PlayerHold {
     val main = Handler(Looper.getMainLooper())
     val taken = AtomicReference<PlayerHold?>(null)
-    val hold =
-        try {
-            withContext(Dispatchers.Main.immediate) { acquire().also(taken::set) }
-        } catch (e: CancellationException) {
-            taken.get()?.let { main.post(it::release) }
-            throw e
-        }
-    return PlayerHold { main.post(hold::release) }
+    var handedBack = false
+    try {
+        val hold = withContext(Dispatchers.Main.immediate) { acquire().also(taken::set) }
+        handedBack = true
+        return PlayerHold { main.post(hold::release) }
+    } finally {
+        if (!handedBack) taken.get()?.let { main.post(it::release) }
+    }
 }
 
 /**
@@ -120,7 +119,9 @@ internal class AssistantPlayback(
 
     private suspend fun signedIn(deadline: AssistantDeadline): AppResult<UserId> =
         withTimeoutOrNull(deadline.left) { signIn.signedIn() }
-            ?: AppResult.Failure(AuthError.CredentialsUnavailable(debugInfo = "sign-in undecided when the call's time ran out"))
+            ?: AppResult.Failure(
+                AuthError.CredentialsUnavailable(debugInfo = "sign-in undecided when the call's time ran out"),
+            )
 
     /**
      * Run [block] holding the player. A hold not taken before the [deadline] passes is given up, and [block] runs

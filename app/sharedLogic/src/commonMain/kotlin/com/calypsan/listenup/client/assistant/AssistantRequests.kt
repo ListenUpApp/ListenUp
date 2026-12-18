@@ -110,7 +110,8 @@ object AssistantRequests {
     ): AppResult<ValidatedChapter> {
         if (loaded == null) return AppResult.Failure(PlaybackError.NothingLoaded())
         if (loaded.phase is PlayerPhase.Finished) {
-            return AppResult.Failure(PlaybackError.BookFinished(debugInfo = "go to chapter, bookId=${loaded.bookId.value}"))
+            return AppResult
+                .Failure(PlaybackError.BookFinished(debugInfo = "go to chapter, bookId=${loaded.bookId.value}"))
         }
         if (chapters.isEmpty()) {
             return AppResult
