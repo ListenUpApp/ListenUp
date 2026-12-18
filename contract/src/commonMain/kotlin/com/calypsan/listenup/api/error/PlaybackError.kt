@@ -259,4 +259,22 @@ sealed interface PlaybackError : AppError {
 
         override fun withCorrelationId(id: String?): AppError = copy(correlationId = id)
     }
+
+    /**
+     * A command for a book just asked to play (an assistant's sleep timer after resuming) arrived while that book was
+     * still on its way into the player, and the call's time ran out before the player held it. The book goes on
+     * starting; the command, tried again once it plays, lands on it. Client-raised.
+     */
+    @Serializable
+    @SerialName("PlaybackError.StillStarting")
+    data class StillStarting(
+        override val correlationId: String? = null,
+        override val debugInfo: String? = null,
+    ) : PlaybackError {
+        override val message: String = "The audiobook is still starting. Try again in a moment."
+        override val code: String = "PLAYBACK_STILL_STARTING"
+        override val isRetryable: Boolean = true
+
+        override fun withCorrelationId(id: String?): AppError = copy(correlationId = id)
+    }
 }

@@ -123,7 +123,8 @@ class AssistantIntents(
      * ListenUp's player: answered with that book, else why it isn't set. iOS's intent resumes the latest book when
      * none is loaded; [resumedBookId] names that book, and the timer waits until the player holds it, so it never
      * lands on the book the player held before. The wait and the player's restore share one [AssistantDeadline]: once
-     * it passes, the timer is refused as having nothing loaded to time.
+     * it passes, the timer is refused, as still starting ([PlaybackError.StillStarting]) when a book was resumed for
+     * it, else as having nothing loaded to time.
      */
     suspend fun setSleepTimer(
         minutes: Int?,
@@ -139,12 +140,20 @@ class AssistantIntents(
         }
         val set =
             withTimeoutOrNull(deadline.left) { commands.setSleepTimer(minutes, untilEndOfChapter) }
-                ?: AppResult.Failure(PlaybackError.NothingLoaded(debugInfo = "the player wasn't restored in time"))
+                ?: AppResult.Failure(timedOut(resumedBookId))
         return when (set) {
             is AppResult.Failure -> set.error.refusedChange()
             is AppResult.Success -> set.data.book.changed()
         }
     }
+
+    /** Why a sleep timer whose call ran out of time wasn't set: the [resumedBookId] still on its way, or nothing. */
+    private fun timedOut(resumedBookId: String?): PlaybackError =
+        if (resumedBookId != null) {
+            PlaybackError.StillStarting(debugInfo = "book $resumedBookId not taken up by the player in time")
+        } else {
+            PlaybackError.NothingLoaded(debugInfo = "the player wasn't restored in time")
+        }
 
     /** Play the book in ListenUp's player at [speed]: answered with that book, else why it doesn't. */
     suspend fun setPlaybackSpeed(speed: Float): AssistantPlayerChange =

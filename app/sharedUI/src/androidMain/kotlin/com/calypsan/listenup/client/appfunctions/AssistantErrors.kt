@@ -41,6 +41,7 @@ internal fun AppError.toAppFunctionException(): AppFunctionException =
         is PlaybackError.NoChapters,
         is PlaybackError.NotStarted,
         is PlaybackError.BookFinished,
+        is PlaybackError.StillStarting,
         -> AppFunctionNotSupportedException(message)
 
         is AuthError.SessionExpired,

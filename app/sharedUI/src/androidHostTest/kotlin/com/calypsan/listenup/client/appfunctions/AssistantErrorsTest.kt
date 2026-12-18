@@ -65,6 +65,7 @@ class AssistantErrorsTest {
                 PlaybackError.NoChapters(),
                 PlaybackError.NotStarted(),
                 PlaybackError.BookFinished(),
+                PlaybackError.StillStarting(),
             ]
 
         errors.forAll { it.toAppFunctionException().shouldBeInstanceOf<AppFunctionNotSupportedException>() }

@@ -35,6 +35,7 @@ private val kinds: List<Kind> =
         Kind(PlaybackError.NoChapters(), isCurable = false, isOutOfReach = false),
         Kind(PlaybackError.NotStarted(), isCurable = false, isOutOfReach = false),
         Kind(PlaybackError.BookFinished(), isCurable = false, isOutOfReach = false),
+        Kind(PlaybackError.StillStarting(), isCurable = false, isOutOfReach = false),
         Kind(TransportError.NetworkUnavailable(), isCurable = true, isOutOfReach = false),
         Kind(TransportError.Timeout(), isCurable = true, isOutOfReach = false),
         Kind(TransportError.OutcomeUnknown(), isCurable = false, isOutOfReach = false),

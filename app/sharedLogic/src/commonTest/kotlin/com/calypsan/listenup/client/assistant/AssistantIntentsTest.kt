@@ -249,13 +249,29 @@ class AssistantIntentsTest :
             rig.player.commands shouldBe ["sleep ${SleepTimerMode.Duration(30)}"]
         }
 
-        intentsTest("the take-up wait and the player's restore share one deadline, so the call answers in time") { rig ->
+        intentsTest("a resumed book the player hasn't taken up when the call's time is spent is told as still starting") { rig ->
             rig.playerState.value = PlayerSessionState.NothingLoaded
             rig.player.restoreDelay = 10.seconds
 
             val answer =
                 async(start = CoroutineStart.UNDISPATCHED) {
                     rig.intents.setSleepTimer(minutes = 30, untilEndOfChapter = false, resumedBookId = "b1")
+                }
+            advanceTimeBy(13.seconds + 1.milliseconds)
+
+            // The take-up wait and the player's restore share one deadline, so the call answers in time; the book is
+            // on its way, so "nothing is loaded" would be untrue.
+            answer.isCompleted shouldBe true
+            answer.await().refusal.shouldBeInstanceOf<PlaybackError.StillStarting>()
+            rig.player.commands.shouldBeEmpty()
+        }
+
+        intentsTest("with no book resumed, a player still restoring when the call's time is spent has nothing loaded") { rig ->
+            rig.player.restoreDelay = 20.seconds
+
+            val answer =
+                async(start = CoroutineStart.UNDISPATCHED) {
+                    rig.intents.setSleepTimer(minutes = 30, untilEndOfChapter = false, resumedBookId = null)
                 }
             advanceTimeBy(13.seconds + 1.milliseconds)
 
