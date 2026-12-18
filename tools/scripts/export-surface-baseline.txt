@@ -67,6 +67,22 @@ AppleStoragePaths
 AppliedChange
 AppliedChange_SealedType
 ApplySummary
+AssistantAccessPreference
+AssistantBookList
+AssistantChapterMove
+AssistantDeadline
+AssistantIntents
+AssistantPlayer
+AssistantPlayerCommands
+AssistantPlayerConnection
+AssistantQueries
+AssistantReadiness
+AssistantRequests
+AssistantShelfAddition
+AssistantShelfList
+AssistantShelving
+AssistantSignIn
+AssistantWeek
 AudioFile
 AudioFileDownloader
 AudioFormatDisplay
@@ -176,6 +192,7 @@ BookSearchState
 BookSeries
 BookSeriesInput
 BookSeriesPath
+BookShelved
 BookStatusCounts
 BookStatusFilter
 BookSummaryFields
@@ -773,6 +790,7 @@ PlaybackProgressReporter
 PlaybackStart
 PlaybackStartGate
 PlaybackStart_SealedType
+PlaybackStarter
 PlaybackState
 PlaybackStateProvider
 PlaybackStateWriter
@@ -794,6 +812,7 @@ PlayerContributor
 PlayerEngine
 PlayerEvent
 PlayerEvent_SealedType
+PlayerHold
 PlayerMenuGroup
 PlayerMenuItem
 PlayerMenuItem_SealedType
@@ -872,6 +891,7 @@ RestoreFromFileUiState
 RestoreFromFileUiState_SealedType
 RestoreFromFileViewModel
 RestoreResult
+RestoredPlayer
 RestrictedBooksViewModel
 ResumePhraseDetector
 ReviewUiState
@@ -968,6 +988,7 @@ ServerSelectViewModel
 ServerSettings
 ServerUrl
 ServerWithStatus
+SessionAssistantPlayer
 SessionId
 SessionState
 SessionState_SealedType
@@ -1106,6 +1127,8 @@ UserProfileViewModel
 UserRepository
 UserRole
 UserStatus
+ValidatedChapter
+ValidatedSpeed
 ValidationError
 ValidationError_SealedType
 VerifiedServer
