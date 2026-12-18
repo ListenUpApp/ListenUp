@@ -44,6 +44,10 @@ class PlaybackErrorContractTest :
             PlaybackError.CouldNotStart().isRetryable shouldBe false
         }
 
+        test("NotStarted's words hold for every book not yet playing: restored, preparing, or let go while idle") {
+            PlaybackError.NotStarted().message shouldBe "The audiobook isn't playing yet. Play it, then change the speed."
+        }
+
         val clientRaised: List<Triple<AppError, String, Boolean>> =
             [
                 Triple(PlaybackError.ConnectionLost(debugInfo = "d"), "PLAYBACK_CONNECTION_LOST", true),

@@ -224,8 +224,10 @@ sealed interface PlaybackError : AppError {
     }
 
     /**
-     * A command only a playing book can take (a new speed) arrived for a book loaded but not started since the app
-     * opened: until the player holds it, there is nothing to apply it to. Client-raised.
+     * A command only a book the player holds can take (a new speed) arrived for a book loaded but not held: restored
+     * and not played since the app opened, still preparing, or let go by the player after sitting idle. Until the
+     * player holds it, there is nothing to apply it to. Only the speed raises it, so its words name the speed.
+     * Client-raised.
      */
     @Serializable
     @SerialName("PlaybackError.NotStarted")
@@ -233,7 +235,7 @@ sealed interface PlaybackError : AppError {
         override val correlationId: String? = null,
         override val debugInfo: String? = null,
     ) : PlaybackError {
-        override val message: String = "Start the audiobook first."
+        override val message: String = "The audiobook isn't playing yet. Play it, then change the speed."
         override val code: String = "PLAYBACK_NOT_STARTED"
         override val isRetryable: Boolean = false
 

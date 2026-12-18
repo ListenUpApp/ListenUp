@@ -78,8 +78,8 @@ object AssistantRequests {
     /**
      * [speed] for the [loaded] book, from [PLAYBACK_SPEED_MIN] to [PLAYBACK_SPEED_MAX] inclusive, as the app's speed
      * control takes; anything else, a value that is not a number or infinite among it, is refused. Only a book the
-     * player holds has a speed to change: one loaded but not started since the app opened is refused, as the player
-     * would ignore it.
+     * player holds has a speed to change: one restored and not played since the app opened, still preparing, or let go
+     * by the player after sitting idle is refused, as the player would ignore it.
      */
     fun playbackSpeed(
         speed: Float,
