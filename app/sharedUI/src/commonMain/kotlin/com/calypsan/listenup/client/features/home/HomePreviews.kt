@@ -101,13 +101,13 @@ private fun mockStats() =
         longestStreakDays = 14,
         dailyBuckets =
             [
-                DayBucket(0, 4_200L),
-                DayBucket(1, 0L),
-                DayBucket(2, 1_680L),
-                DayBucket(3, 3_720L),
-                DayBucket(4, 2_880L),
-                DayBucket(5, 720L),
-                DayBucket(6, 2_100L),
+                DayBucket(0, 4_200L, isoDayOfWeek = 3),
+                DayBucket(1, 0L, isoDayOfWeek = 2),
+                DayBucket(2, 1_680L, isoDayOfWeek = 1),
+                DayBucket(3, 3_720L, isoDayOfWeek = 7),
+                DayBucket(4, 2_880L, isoDayOfWeek = 6),
+                DayBucket(5, 720L, isoDayOfWeek = 5),
+                DayBucket(6, 2_100L, isoDayOfWeek = 4),
             ],
         topGenres =
             [
@@ -122,7 +122,8 @@ private val zeroStats =
         totalSecondsThisWeek = 0L,
         currentStreakDays = 0,
         longestStreakDays = 0,
-        dailyBuckets = List(7) { DayBucket(it, 0L) },
+        // Today is a Wednesday (ISO 3); each earlier bucket steps back a weekday.
+        dailyBuckets = List(7) { DayBucket(it, 0L, isoDayOfWeek = (2 - it).mod(7) + 1) },
         topGenres = [],
     )
 

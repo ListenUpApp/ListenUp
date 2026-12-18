@@ -4,6 +4,7 @@ package com.calypsan.listenup.client.domain.repository
 
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.playback.BedtimeSettings
+import com.calypsan.listenup.domain.stats.StatsTimeZone
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -18,6 +19,7 @@ data class UserPreferences(
     val defaultSkipBackwardSec: Int,
     val defaultSleepTimerMin: Int?,
     val bedtime: BedtimeSettings = BedtimeSettings.DEFAULT,
+    val statsTimeZone: StatsTimeZone = StatsTimeZone.Automatic,
 )
 
 /**
@@ -98,4 +100,12 @@ interface UserPreferencesRepository {
      * @return Result indicating success or failure
      */
     suspend fun setBedtime(bedtime: BedtimeSettings): AppResult<Unit>
+
+    /**
+     * Set the time zone listening days are counted in: Automatic (the device) or a manual IANA zone.
+     *
+     * @param zone The new choice, applied to the local cache at once and queued for the server
+     * @return Result indicating success or failure
+     */
+    suspend fun setStatsTimeZone(zone: StatsTimeZone): AppResult<Unit>
 }

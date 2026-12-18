@@ -1048,6 +1048,8 @@ SpeedStep
 SpringCurve
 SpringParameters
 StatsRepository
+StatsTimeZone
+StatsTimeZone_SealedType
 StoragePaths
 StorageSpaceProvider
 StorageUiState
@@ -1081,6 +1083,8 @@ TagRepository
 ThemeMode
 TierLabels
 TimeOfDay
+TimeZoneCatalog
+TimeZoneEntry
 TimelineChapter
 TimelineFileBoundary
 TimelineFileInput

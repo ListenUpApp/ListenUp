@@ -75,7 +75,7 @@ class HomeStatsViewModelTest :
             runTest {
                 val stats =
                     WeeklyStats(
-                        dailyBuckets = List(7) { DayBucket(it, 0L) },
+                        dailyBuckets = List(7) { DayBucket(it, 0L, isoDayOfWeek = (2 - it).mod(7) + 1) },
                         currentStreakDays = 0,
                         longestStreakDays = 0,
                         topGenres = [],
@@ -121,7 +121,7 @@ class HomeStatsViewModelTest :
 
         test("Data carries the correct daily buckets and genres") {
             runTest {
-                val buckets = [DayBucket(0, 1_800L), DayBucket(1, 900L)]
+                val buckets = [DayBucket(0, 1_800L, isoDayOfWeek = 3), DayBucket(1, 900L, isoDayOfWeek = 2)]
                 val genres = [GenreShare("Fiction", 1_200L)]
                 val stats =
                     WeeklyStats(
@@ -346,9 +346,9 @@ class HomeStatsViewModelTest :
                         longestStreakDays = 1,
                         dailyBuckets =
                             [
-                                DayBucket(0, 1_800L),
-                                DayBucket(1, 3_600L),
-                                DayBucket(2, 2_400L),
+                                DayBucket(0, 1_800L, isoDayOfWeek = 3),
+                                DayBucket(1, 3_600L, isoDayOfWeek = 2),
+                                DayBucket(2, 2_400L, isoDayOfWeek = 1),
                             ],
                         topGenres = [],
                     )
@@ -388,7 +388,8 @@ private fun nonEmptyStats(
     longestStreak: Int = 1,
 ): WeeklyStats =
     WeeklyStats(
-        dailyBuckets = [DayBucket(0, totalSeconds)] + List(6) { DayBucket(it + 1, 0L) },
+        // Today is a Wednesday (ISO 3); each earlier day steps back one weekday.
+        dailyBuckets = List(7) { DayBucket(it, if (it == 0) totalSeconds else 0L, isoDayOfWeek = (2 - it).mod(7) + 1) },
         currentStreakDays = currentStreak,
         longestStreakDays = longestStreak,
         topGenres = [],

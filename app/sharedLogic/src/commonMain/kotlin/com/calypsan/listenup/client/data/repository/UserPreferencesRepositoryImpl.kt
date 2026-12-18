@@ -11,13 +11,16 @@ import com.calypsan.listenup.client.data.local.db.UserPreferencesDao
 import com.calypsan.listenup.client.data.local.db.UserPreferencesEntity
 import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.data.sync.OfflineEditor
+import com.calypsan.listenup.client.data.sync.domains.NoOutboxInFlight
 import com.calypsan.listenup.client.data.sync.domains.OutboxChannels
+import com.calypsan.listenup.client.data.sync.domains.OutboxInFlightQuery
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.UserPreferences
 import com.calypsan.listenup.client.domain.repository.UserPreferencesRepository
 import com.calypsan.listenup.client.playback.BedtimeSettings
 import com.calypsan.listenup.client.playback.BedtimeWindow
 import com.calypsan.listenup.client.playback.SleepTimerMode
+import com.calypsan.listenup.domain.stats.StatsTimeZone
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -40,7 +43,8 @@ private val DEFAULTS =
  * - [observePreferences] reads the cached row reactively, so the UI works offline and a cross-device
  *   change lands live once a [com.calypsan.listenup.api.sync.SyncControl.PreferencesChanged] nudge
  *   re-pulls it.
- * - [getPreferences] fetches from the server and writes through to Room (authoritative refresh).
+ * - [getPreferences] fetches from the server and writes through to Room (authoritative refresh), unless an edit
+ *   is still queued ([inFlightOutbox]): a read that left before the edit would otherwise revert it until the echo.
  * - The setters write Room optimistically (instant UI) and enqueue the single-field PATCH through
  *   [OfflineEditor] — so a change made offline persists and replays on reconnect rather than being
  *   lost. Re-applying identical values is a no-op, so a firehose echo (via [getPreferences]) never
@@ -54,6 +58,7 @@ internal class UserPreferencesRepositoryImpl(
     private val dao: UserPreferencesDao,
     private val authSession: AuthSession,
     private val offlineEditor: OfflineEditor,
+    private val inFlightOutbox: OutboxInFlightQuery = NoOutboxInFlight,
 ) : UserPreferencesRepository {
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     override fun observePreferences(): Flow<UserPreferences> =
@@ -72,7 +77,7 @@ internal class UserPreferencesRepositoryImpl(
         channel
             .call(idempotent = true) { it.getMyPreferences() }
             .map { it.toDomain() }
-            .also { result -> if (result is AppResult.Success) cache(result.data) }
+            .also { result -> if (result is AppResult.Success) cacheUnlessEditQueued(result.data) }
 
     override suspend fun setDefaultPlaybackSpeed(speed: Float): AppResult<Unit> =
         optimisticUpdate(
@@ -109,6 +114,11 @@ internal class UserPreferencesRepositoryImpl(
             patch = UpdateUserPreferencesRequest(bedtime = bedtime.toDto()),
         ) { it.copy(bedtime = bedtime) }
 
+    override suspend fun setStatsTimeZone(zone: StatsTimeZone): AppResult<Unit> =
+        optimisticUpdate(
+            patch = UpdateUserPreferencesRequest(statsTimeZone = zone),
+        ) { it.copy(statsTimeZone = zone) }
+
     /**
      * Offline-first write: apply [mutate] to the cached row inside the outbox transaction and
      * enqueue [patch] for durable replay on reconnect. The server's authoritative merged result
@@ -134,6 +144,17 @@ internal class UserPreferencesRepositoryImpl(
     }
 
     /**
+     * The anti-flicker shield for a server read: while an edit is still queued, the read may predate it, so the
+     * optimistic value stays and the edit's own echo brings the server's. A dead-lettered edit no longer counts,
+     * so the heal's read lands.
+     */
+    private suspend fun cacheUnlessEditQueued(preferences: UserPreferences) {
+        val userId = authSession.getUserId() ?: return
+        if (inFlightOutbox.isQueued(OutboxChannels.Preferences.name, userId)) return
+        cache(preferences)
+    }
+
+    /**
      * Write [preferences] through to Room, keyed by the signed-in user. Idempotent: Room suppresses a
      * write that leaves the row unchanged, so [observePreferences] does not re-emit on an echo.
      */
@@ -156,6 +177,7 @@ internal class UserPreferencesRepositoryImpl(
                     endMinute = bedtime.endMinute,
                     sleepMinutes = bedtime.sleepMinutes,
                 ),
+            statsTimeZone = statsTimeZone,
         )
 
     private fun UserPreferencesEntity.toDomain(): UserPreferences =
@@ -172,6 +194,7 @@ internal class UserPreferencesRepositoryImpl(
                     endMinute = bedtimeEndMinute,
                     sleepMinutes = bedtimeSleepMinutes,
                 ),
+            statsTimeZone = StatsTimeZone.fromStoredId(statsTimeZone),
         )
 
     private fun UserPreferences.toEntity(userId: String): UserPreferencesEntity =
@@ -186,6 +209,7 @@ internal class UserPreferencesRepositoryImpl(
             bedtimeStartMinute = bedtime.window.startMinute,
             bedtimeEndMinute = bedtime.window.endMinute,
             bedtimeSleepMinutes = (bedtime.length as? SleepTimerMode.Duration)?.minutes,
+            statsTimeZone = statsTimeZone.storedId,
         )
 }
 

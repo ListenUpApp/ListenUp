@@ -61,6 +61,8 @@ private fun SettingsRoute(
         onBedtimeEnabled = session.onBedtimeEnabled,
         onBedtimeWindow = session.onBedtimeWindow,
         onBedtimeLength = session.onBedtimeLength,
+        onStatsTimeZone = session.onStatsTimeZone,
+        onStatsTimeZoneAutomatic = session.onStatsTimeZoneAutomatic,
         onAutoRewind = session.onAutoRewind,
         onHideSingleBookSeries = session.onHideSingleBookSeries,
         onOpenDevices = { router.navigate(Routes.settingsDevices) },

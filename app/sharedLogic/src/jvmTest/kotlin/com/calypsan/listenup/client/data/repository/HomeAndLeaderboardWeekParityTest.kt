@@ -116,7 +116,7 @@ class HomeAndLeaderboardWeekParityTest :
                                 playbackPositionDao = client.playbackPositionDao(),
                                 authSession = FakeAuthSession(userId = "u1"),
                                 clock = fixedAt(now),
-                                timeZone = { tz },
+                                statsZone = flowOf { tz },
                                 ticker = flowOf(Unit),
                             ).observeWeeklyStats().first()
 

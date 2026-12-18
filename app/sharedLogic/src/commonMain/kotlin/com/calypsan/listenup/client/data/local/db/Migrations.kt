@@ -772,3 +772,15 @@ internal val MIGRATION_33_34 =
             connection.executeDdl("ALTER TABLE `user_preferences` ADD COLUMN `bedtimeSleepMinutes` INTEGER DEFAULT 30")
         }
     }
+
+/**
+ * v34 → v35: the stats time zone on `user_preferences`, the zone listening days are counted in. Non-destructive by
+ * construction: every existing row reads null, which is Automatic (the device's zone), and the next
+ * `PreferencesChanged` pull overwrites it with the server's value.
+ */
+internal val MIGRATION_34_35 =
+    object : Migration(34, 35) {
+        override suspend fun migrate(connection: SQLiteConnection) {
+            connection.executeDdl("ALTER TABLE `user_preferences` ADD COLUMN `statsTimeZone` TEXT")
+        }
+    }

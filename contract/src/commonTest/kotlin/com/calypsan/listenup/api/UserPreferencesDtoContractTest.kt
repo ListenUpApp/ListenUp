@@ -3,6 +3,7 @@ package com.calypsan.listenup.api
 import com.calypsan.listenup.api.dto.preferences.BedtimePreferencesDto
 import com.calypsan.listenup.api.dto.preferences.UpdateUserPreferencesRequest
 import com.calypsan.listenup.api.dto.preferences.UserPreferencesDto
+import com.calypsan.listenup.domain.stats.StatsTimeZone
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 
@@ -55,5 +56,18 @@ class UserPreferencesDtoContractTest :
                 UpdateUserPreferencesRequest.serializer(),
                 json.encodeToString(UpdateUserPreferencesRequest.serializer(), req),
             ) shouldBe req
+        }
+
+        test("statsTimeZone defaults to Automatic and round-trips Manual") {
+            val legacy =
+                """{"defaultPlaybackSpeed":1.0,"defaultSkipForwardSec":30,"defaultSkipBackwardSec":10,"shakeToResetSleepTimer":false}"""
+            json.decodeFromString(UserPreferencesDto.serializer(), legacy).statsTimeZone shouldBe StatsTimeZone.Automatic
+
+            val request = UpdateUserPreferencesRequest(statsTimeZone = StatsTimeZone.Manual("Asia/Tokyo"))
+            json.decodeFromString(
+                UpdateUserPreferencesRequest.serializer(),
+                json.encodeToString(UpdateUserPreferencesRequest.serializer(), request),
+            ) shouldBe request
+            UpdateUserPreferencesRequest().statsTimeZone shouldBe null
         }
     })

@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.features.settings
 
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import androidx.compose.runtime.Composable
 import com.calypsan.listenup.client.domain.model.ThemeMode
@@ -11,7 +12,11 @@ import com.calypsan.listenup.web.awaitFrame
 import com.calypsan.listenup.client.presentation.settings.HardcoverRowState
 import com.calypsan.listenup.client.presentation.settings.SettingsUiState
 import com.calypsan.listenup.web.MountRegistry
+import com.calypsan.listenup.client.domain.stats.TimeZoneEntry
+import com.calypsan.listenup.domain.stats.StatsTimeZone
+import com.calypsan.listenup.web.loadTimeZoneDatabase
 import io.kotest.core.spec.style.FunSpec
+import kotlinx.browser.document
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
@@ -72,8 +77,27 @@ private fun HTMLInputElement.enter(value: String) {
     dispatchEvent(Event("input", eventInit()))
 }
 
-/** The Bedtime switch: the one `role=switch` input on the page. */
-private fun HTMLElement.bedtimeSwitch(): HTMLInputElement = querySelector("input[role=switch]") as HTMLInputElement
+/** The `role=switch` input whose label reads [label]. */
+private fun HTMLElement.switchLabelled(label: String): HTMLInputElement =
+    querySelectorAll("label.sw")
+        .asList()
+        .map { it as HTMLElement }
+        .first { it.querySelector(".sw-lb")?.textContent == label }
+        .querySelector("input[role=switch]") as HTMLInputElement
+
+/** The Bedtime switch. */
+private fun HTMLElement.bedtimeSwitch(): HTMLInputElement = switchLabelled("Bedtime")
+
+/** The Set time zone automatically switch. */
+private fun HTMLElement.automaticZoneSwitch(): HTMLInputElement = switchLabelled("Set time zone automatically")
+
+/** The button that opens the zone dialog. */
+private fun HTMLElement.zoneButton(): HTMLButtonElement = querySelector("button[aria-haspopup=dialog]") as HTMLButtonElement
+
+/** This browser's zone in the stats specs, with a fixed offset so the label does not move with the season. */
+private val LONDON = TimeZoneEntry("Europe/London", "London", "Europe", "GMT+0")
+
+private val AUTOMATIC_IN_LONDON = SettingsUiState(isLoading = false, deviceZone = LONDON)
 
 @Composable
 private fun page(
@@ -87,6 +111,8 @@ private fun page(
     onBedtimeEnabled: (Boolean) -> Unit = {},
     onBedtimeWindow: (Int, Int) -> Unit = { _, _ -> },
     onBedtimeLength: (SleepTimerMode) -> Unit = {},
+    onStatsTimeZone: (StatsTimeZone) -> Unit = {},
+    onStatsTimeZoneAutomatic: (Boolean) -> Unit = {},
     onAutoRewind: (Boolean) -> Unit = {},
     onHideSingleBookSeries: (Boolean) -> Unit = {},
     onOpenDevices: () -> Unit = {},
@@ -108,6 +134,8 @@ private fun page(
         onBedtimeEnabled = onBedtimeEnabled,
         onBedtimeWindow = onBedtimeWindow,
         onBedtimeLength = onBedtimeLength,
+        onStatsTimeZone = onStatsTimeZone,
+        onStatsTimeZoneAutomatic = onStatsTimeZoneAutomatic,
         onAutoRewind = onAutoRewind,
         onHideSingleBookSeries = onHideSingleBookSeries,
         onOpenDevices = onOpenDevices,
@@ -148,6 +176,7 @@ class SettingsPageTest :
     FunSpec({
         val mounts = MountRegistry()
         afterTest { mounts.disposeAll() }
+        beforeSpec { loadTimeZoneDatabase() }
 
         test("the four sections a browser can keep are all present") {
             val host = mounts.mount { page() }
@@ -183,6 +212,68 @@ class SettingsPageTest :
             val text = host.textContent.orEmpty()
             text shouldNotContain "ignoring “A”"
             text shouldContain "Hide series that contain only one book"
+        }
+
+        test("Listening stats: Automatic shows this browser's zone, not changeable, and the rule it sets") {
+            val host = mounts.mount { page(state = AUTOMATIC_IN_LONDON) }
+
+            val text = host.textContent.orEmpty()
+            text shouldContain "Listening stats"
+            host.automaticZoneSwitch().checked shouldBe true
+            text shouldContain "Use this browser’s time zone"
+            host.zoneButton().textContent shouldBe "London · GMT+0"
+            host.zoneButton().disabled shouldBe true
+            text shouldContain
+                "Sets where your day starts for streaks and listening stats. Clock times and bedtime follow this " +
+                "browser. Syncs to your other devices."
+            text shouldNotContain "This browser is in"
+        }
+
+        test("the Set time zone automatically switch reports the change to the view model") {
+            val toggled = mutableListOf<Boolean>()
+            val host = mounts.mount { page(state = AUTOMATIC_IN_LONDON, onStatsTimeZoneAutomatic = { toggled += it }) }
+
+            host.automaticZoneSwitch().click()
+
+            toggled shouldBe [false]
+        }
+
+        test("a manual zone away from this browser's names both, and the zone can be changed") {
+            val tokyo = AUTOMATIC_IN_LONDON.copy(statsTimeZone = StatsTimeZone.Manual("Asia/Tokyo"))
+            val host = mounts.mount { page(state = tokyo) }
+
+            host.automaticZoneSwitch().checked shouldBe false
+            host.zoneButton().textContent shouldBe "Tokyo · GMT+9"
+            host.zoneButton().disabled shouldBe false
+            host.textContent.orEmpty() shouldContain
+                "This browser is in London (GMT+0). Your listening days start at midnight in Tokyo (GMT+9)."
+        }
+
+        test("a manual zone that is this browser's own says nothing about being away") {
+            val home = AUTOMATIC_IN_LONDON.copy(statsTimeZone = StatsTimeZone.Manual("Europe/London"))
+            val host = mounts.mount { page(state = home) }
+
+            host.textContent.orEmpty() shouldNotContain "This browser is in"
+        }
+
+        test("the zone button opens the zone dialog, and a pick there becomes the manual zone") {
+            val zones = mutableListOf<StatsTimeZone>()
+            val tokyo = AUTOMATIC_IN_LONDON.copy(statsTimeZone = StatsTimeZone.Manual("Asia/Tokyo"))
+            val host = mounts.mount { page(state = tokyo, onStatsTimeZone = { zones += it }) }
+
+            host.zoneButton().click()
+            awaitFrame()
+            val option =
+                document
+                    .querySelectorAll("dialog [role=option]")
+                    .asList()
+                    .map { it as HTMLElement }
+                    .first { it.querySelector(".tz-city")?.textContent == "Lisbon" }
+            option.click()
+            awaitFrame()
+
+            zones shouldBe [StatsTimeZone.Manual("Europe/Lisbon")]
+            document.querySelector("dialog").shouldBeNull()
         }
 
         test("each section says whether a setting travels or stays") {

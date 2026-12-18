@@ -94,4 +94,5 @@ internal fun RoomDatabase.Builder<ListenUpDatabase>.buildConfigured(
             MIGRATION_31_32,
             MIGRATION_32_33,
             MIGRATION_33_34,
+            MIGRATION_34_35,
         ).build()

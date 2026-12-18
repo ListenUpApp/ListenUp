@@ -5,15 +5,19 @@ import com.calypsan.listenup.api.dto.preferences.BedtimePreferencesDto
 import com.calypsan.listenup.api.dto.preferences.UpdateUserPreferencesRequest
 import com.calypsan.listenup.api.dto.preferences.UserPreferencesDto
 import com.calypsan.listenup.api.error.AuthError
+import com.calypsan.listenup.api.error.ValidationError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.sync.SyncControl
 import com.calypsan.listenup.domain.VolumeBoostLimits
+import com.calypsan.listenup.domain.stats.StatsTimeZone
 import com.calypsan.listenup.server.auth.OpenToAllMembers
 import com.calypsan.listenup.server.auth.PrincipalProvider
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.db.sqldelight.User_settings
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
+import com.calypsan.listenup.server.logging.loggerFor
 import com.calypsan.listenup.server.sync.ChangeBus
+import com.calypsan.listenup.server.util.runCatchingCancellable
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 
@@ -26,6 +30,8 @@ private val SKIP_RANGE = 5..300
 private val SLEEP_RANGE = 1..720
 private val MINUTE_OF_DAY = 0..1439
 
+private val log = loggerFor<UserPreferencesServiceImpl>()
+
 /**
  * Server-side implementation of [UserPreferencesService].
  *
@@ -33,6 +39,10 @@ private val MINUTE_OF_DAY = 0..1439
  * caller's stored row or [defaults] when none exists; `updateMyPreferences` does get-or-create →
  * partial-merge (only non-null request fields) → clamp numeric values into range → persist with a
  * fresh `updated_at`.
+ *
+ * A change to the stats time zone is validated against the zone database first (an unknown id is a
+ * [ValidationError] that writes nothing), and once committed fires [onStatsZoneChanged] so the
+ * caller's day-counted stats are re-derived in the new zone.
  *
  * Route handlers call [copyWith] to bind each request to the authenticated principal; the Koin
  * singleton carries [PrincipalProvider.None] so an un-scoped call is denied rather than running
@@ -43,6 +53,7 @@ internal class UserPreferencesServiceImpl(
     private val clock: Clock = Clock.System,
     private val principal: PrincipalProvider = PrincipalProvider.None,
     private val bus: ChangeBus? = null,
+    private val onStatsZoneChanged: suspend (userId: String) -> Unit = {},
 ) : UserPreferencesService {
     override suspend fun getMyPreferences(): AppResult<UserPreferencesDto> {
         val userId = currentUserId() ?: return AppResult.Failure(AuthError.PermissionDenied())
@@ -52,7 +63,12 @@ internal class UserPreferencesServiceImpl(
     @OpenToAllMembers(reason = "the caller's own preferences")
     override suspend fun updateMyPreferences(request: UpdateUserPreferencesRequest): AppResult<UserPreferencesDto> {
         val userId = currentUserId() ?: return AppResult.Failure(AuthError.PermissionDenied())
-        val merged =
+        if (request.statsTimeZone?.isValid() == false) {
+            return AppResult.Failure(
+                ValidationError(message = "That time zone isn't recognised.", field = "statsTimeZone"),
+            )
+        }
+        val [merged, zoneChanged] =
             suspendTransaction(sql) {
                 val current = readRow(userId) ?: defaults()
                 val next =
@@ -76,15 +92,23 @@ internal class UserPreferencesServiceImpl(
                         bedtime =
                             request.bedtime?.run { clamped().takeIf { it.startMinute != it.endMinute } }
                                 ?: current.bedtime,
+                        statsTimeZone = request.statsTimeZone ?: current.statsTimeZone,
                     )
                 upsert(userId, next)
-                next
+                next to (next.statsTimeZone != current.statsTimeZone)
             }
         // The write is durable (transaction committed); nudge the user's OTHER devices to re-pull.
         // Per-user targeted via [ChangeBus.publishControl] — the firehose delivers it only to this
         // user's subscribers, never another user's. The echo on the originating device re-fetches the
         // same values and writes through idempotently, so it does not flicker.
         publishPreferencesChanged(userId)
+        if (zoneChanged) {
+            // The leaderboard row and public-profile streak are day math in this zone; re-derive now,
+            // not at the next midnight sweep. Best-effort: the preference is already committed, and a
+            // failed recompute converges at that sweep.
+            runCatchingCancellable { onStatsZoneChanged(userId) }
+                .onFailure { log.warn(it) { "stats recompute after time zone change failed user=$userId" } }
+        }
         return AppResult.Success(merged)
     }
 
@@ -125,6 +149,7 @@ internal class UserPreferencesServiceImpl(
                 bedtime_start_min = prefs.bedtime.startMinute.toLong(),
                 bedtime_end_min = prefs.bedtime.endMinute.toLong(),
                 bedtime_sleep_min = prefs.bedtime.sleepMinutes?.toLong(),
+                stats_time_zone = prefs.statsTimeZone.storedId,
                 updated_at = now,
                 user_id = userId,
             )
@@ -142,6 +167,7 @@ internal class UserPreferencesServiceImpl(
                     bedtime_start_min = prefs.bedtime.startMinute.toLong(),
                     bedtime_end_min = prefs.bedtime.endMinute.toLong(),
                     bedtime_sleep_min = prefs.bedtime.sleepMinutes?.toLong(),
+                    stats_time_zone = prefs.statsTimeZone.storedId,
                     updated_at = now,
                 )
         }
@@ -162,6 +188,7 @@ internal class UserPreferencesServiceImpl(
                     endMinute = bedtime_end_min.toInt(),
                     sleepMinutes = bedtime_sleep_min?.toInt(),
                 ),
+            statsTimeZone = StatsTimeZone.fromStoredId(stats_time_zone),
         )
 
     private fun defaults(): UserPreferencesDto =
@@ -173,13 +200,20 @@ internal class UserPreferencesServiceImpl(
             shakeToResetSleepTimer = false,
             defaultVolumeBoostDb = DEFAULT_VOLUME_BOOST,
             bedtime = BedtimePreferencesDto(),
+            statsTimeZone = StatsTimeZone.Automatic,
         )
 
     private fun currentUserId(): String? = principal.current()?.run { userId.value }
 
     /** Returns a copy scoped to the given [principal]. Route handlers call this per-request. */
     fun copyWith(principal: PrincipalProvider): UserPreferencesServiceImpl =
-        UserPreferencesServiceImpl(sql = sql, clock = clock, principal = principal, bus = bus)
+        UserPreferencesServiceImpl(
+            sql = sql,
+            clock = clock,
+            principal = principal,
+            bus = bus,
+            onStatsZoneChanged = onStatsZoneChanged,
+        )
 }
 
 /** Minutes into range; the start = end check happens after, so a clamp can't turn a valid window invalid unnoticed. */
@@ -203,7 +237,8 @@ private fun Boolean.toDbLong(): Long = if (this) 1L else 0L
 fun createUserPreferencesService(
     sql: ListenUpDatabase,
     bus: ChangeBus? = null,
-): UserPreferencesService = UserPreferencesServiceImpl(sql = sql, bus = bus)
+    onStatsZoneChanged: suspend (userId: String) -> Unit = {},
+): UserPreferencesService = UserPreferencesServiceImpl(sql = sql, bus = bus, onStatsZoneChanged = onStatsZoneChanged)
 
 /**
  * Scopes a [UserPreferencesService] built by [createUserPreferencesService] to [principal] for one

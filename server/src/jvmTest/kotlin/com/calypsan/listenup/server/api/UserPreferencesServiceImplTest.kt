@@ -7,8 +7,10 @@ import com.calypsan.listenup.api.dto.preferences.BedtimePreferencesDto
 import com.calypsan.listenup.api.dto.preferences.UpdateUserPreferencesRequest
 import com.calypsan.listenup.api.dto.preferences.UserPreferencesDto
 import com.calypsan.listenup.api.error.AuthError
+import com.calypsan.listenup.api.error.ValidationError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.sync.SyncControl
+import com.calypsan.listenup.domain.stats.StatsTimeZone
 import com.calypsan.listenup.server.auth.PrincipalProvider
 import com.calypsan.listenup.server.auth.UserPrincipal
 import com.calypsan.listenup.server.sync.ChangeBus
@@ -224,4 +226,71 @@ class UserPreferencesServiceImplTest :
                     BedtimePreferencesDto(enabled = true, startMinute = 0, endMinute = 1439, sleepMinutes = 720)
             }
         }
+        test("statsTimeZone defaults to Automatic and persists Manual") {
+            withSqlDatabase {
+                sql.seedTestUser("u1")
+                runTest {
+                    val svc = userPreferencesServiceScopedTo(createUserPreferencesService(sql), member("u1"))
+                    (svc.getMyPreferences() as AppResult.Success).data.statsTimeZone shouldBe StatsTimeZone.Automatic
+                    svc.updateMyPreferences(UpdateUserPreferencesRequest(statsTimeZone = StatsTimeZone.Manual("Asia/Tokyo")))
+                    (svc.getMyPreferences() as AppResult.Success).data.statsTimeZone shouldBe
+                        StatsTimeZone.Manual("Asia/Tokyo")
+                    svc.updateMyPreferences(UpdateUserPreferencesRequest(statsTimeZone = StatsTimeZone.Automatic))
+                    (svc.getMyPreferences() as AppResult.Success).data.statsTimeZone shouldBe StatsTimeZone.Automatic
+                }
+            }
+        }
+
+        test("an unknown zone is a typed validation failure and changes nothing") {
+            withSqlDatabase {
+                sql.seedTestUser("u1")
+                runTest {
+                    val svc = userPreferencesServiceScopedTo(createUserPreferencesService(sql), member("u1"))
+                    val r =
+                        svc.updateMyPreferences(
+                            UpdateUserPreferencesRequest(statsTimeZone = StatsTimeZone.Manual("Narnia/Cair_Paravel")),
+                        )
+                    val failure = r.shouldBeInstanceOf<AppResult.Failure>()
+                    failure.error.shouldBeInstanceOf<ValidationError>().field shouldBe "statsTimeZone"
+                    (svc.getMyPreferences() as AppResult.Success).data.statsTimeZone shouldBe StatsTimeZone.Automatic
+                }
+            }
+        }
+
+        test("a changed zone fires the recompute hook once; the same zone again does not") {
+            withSqlDatabase {
+                sql.seedTestUser("u1")
+                runTest {
+                    val recomputed = mutableListOf<String>()
+                    val svc =
+                        userPreferencesServiceScopedTo(
+                            createUserPreferencesService(sql, onStatsZoneChanged = { recomputed += it }),
+                            member("u1"),
+                        )
+                    svc.updateMyPreferences(UpdateUserPreferencesRequest(statsTimeZone = StatsTimeZone.Manual("Asia/Tokyo")))
+                    svc.updateMyPreferences(UpdateUserPreferencesRequest(statsTimeZone = StatsTimeZone.Manual("Asia/Tokyo")))
+                    svc.updateMyPreferences(UpdateUserPreferencesRequest(defaultPlaybackSpeed = 1.25f))
+                    recomputed shouldBe listOf("u1")
+                }
+            }
+        }
+        test("a failing recompute still commits the zone and reports success") {
+            withSqlDatabase {
+                sql.seedTestUser("u1")
+                runTest {
+                    val svc =
+                        userPreferencesServiceScopedTo(
+                            createUserPreferencesService(sql, onStatsZoneChanged = { error("recompute failed") }),
+                            member("u1"),
+                        )
+                    val r = svc.updateMyPreferences(UpdateUserPreferencesRequest(statsTimeZone = StatsTimeZone.Manual("Asia/Tokyo")))
+                    r.shouldBeInstanceOf<AppResult.Success<UserPreferencesDto>>().data.statsTimeZone shouldBe
+                        StatsTimeZone.Manual("Asia/Tokyo")
+                    (svc.getMyPreferences() as AppResult.Success).data.statsTimeZone shouldBe
+                        StatsTimeZone.Manual("Asia/Tokyo")
+                }
+            }
+        }
     })
+
+private fun member(id: String) = PrincipalProvider { UserPrincipal(UserId(id), SessionId("s-$id"), UserRole.MEMBER) }

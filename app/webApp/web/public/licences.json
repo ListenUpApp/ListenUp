@@ -11,6 +11,16 @@
       ]
     },
     {
+      "uniqueId": "npm:@js-joda/timezone",
+      "artifactVersion": "3.2.1",
+      "name": "@js-joda/timezone",
+      "description": "iana tzdb timezone bindings for js-joda",
+      "website": "https://js-joda.github.io/js-joda",
+      "licenses": [
+        "BSD-3-Clause"
+      ]
+    },
+    {
       "uniqueId": "npm:@sqlite.org/sqlite-wasm",
       "artifactVersion": "3.54.1-build1",
       "name": "@sqlite.org/sqlite-wasm",

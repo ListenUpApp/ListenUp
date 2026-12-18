@@ -153,6 +153,9 @@ struct ABSImportDestination: Hashable, Codable {}
 /// The Devices screen — lists the user's active sessions and lets them revoke devices.
 struct DevicesDestination: Hashable, Codable {}
 
+/// The zone listening days are counted in, reached from Settings › Listening stats.
+struct TimeZoneDestination: Hashable, Codable {}
+
 /// The notifications inbox, reached from the toolbar bell on the Home, Library, and
 /// Discover tab roots (and, once routed, from a system push tap).
 struct NotificationsDestination: Hashable, Codable {}

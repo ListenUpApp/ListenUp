@@ -141,6 +141,7 @@
 .luw .iflow-result:active,
 .luw .cdet-person:active,
 .luw .inbox-book:active,
+dialog.dlg.tz-panel .tz-opt:active,
 .sd-book:active { background: var(--surface-3); }
 
 /* The library card is the one place a press has something to undo rather than add: the cover is

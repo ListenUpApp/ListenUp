@@ -423,6 +423,18 @@ data object Settings : Route
 data object Devices : Route
 
 /**
+ * Settings → Listening stats → Time zone: whether listening days follow this device, and which zone they're counted in.
+ */
+@Serializable
+data object TimeZoneSettings : Route
+
+/**
+ * The zone list behind the Time zone screen, searchable by city, region or GMT offset.
+ */
+@Serializable
+data object TimeZonePicker : Route
+
+/**
  * Licenses screen - open source library acknowledgements.
  */
 @Serializable

@@ -345,6 +345,32 @@ dialog.dlg::backdrop { background: rgba(0,0,0,0.45); }
 .luw .set-switch .sw-lb { font-size: 0.9375rem; font-weight: 700; letter-spacing: normal; text-transform: none; color: var(--ink); }
 .luw .set-switch .sw-in { inset: 0; height: 100%; }
 .luw .set-switch-d { padding-right: 60px; font-size: var(--fs-small); color: var(--ink-2); }
+/* The stats time zone: its name, and the button naming the zone, which opens the zone dialog. Faded with the button
+   while Set automatically is on, as a disabled switch is (`.sw.off`): shown, not changeable. */
+.luw .set-zone { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 26px; }
+.luw .set-zone.off { opacity: .45; }
+.luw .set-zone-k { font-size: 0.9375rem; font-weight: 700; color: var(--ink); }
+.luw .set-zone .btn { gap: 6px; }
+
+/* ---- The zone dialog: a search field over a list that scrolls on its own, so the field and Cancel stay put. */
+dialog.dlg.tz-panel { max-width: 30rem; }
+dialog.dlg.tz-panel .dlg-body { max-height: min(80vh, 600px); }
+dialog.dlg.tz-panel .tz-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 0 -0.6rem; padding: 0 0.6rem; }
+dialog.dlg.tz-panel .tz-h { padding: 0.6rem 0.6rem 0.3rem; font-size: var(--fs-small); font-weight: 700; color: var(--coral-text); }
+dialog.dlg.tz-panel .tz-opt {
+  display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 0.6rem;
+  border-radius: 12px; cursor: pointer;
+}
+@media (hover: hover) { dialog.dlg.tz-panel .tz-opt:hover { background: var(--surface-2); } }
+dialog.dlg.tz-panel .tz-opt.is-current { background: var(--coral-soft); }
+/* Where Enter lands, drawn as the command palette draws its highlighted row (`.search-row.is-highlighted`). */
+dialog.dlg.tz-panel .tz-opt.is-highlighted { outline: 2px solid var(--coral); outline-offset: -2px; }
+dialog.dlg.tz-panel .tz-name { flex: 1; min-width: 0; }
+dialog.dlg.tz-panel .tz-city { font-size: 0.95rem; color: var(--ink); }
+dialog.dlg.tz-panel .tz-region { margin-left: 0.3rem; font-size: var(--fs-small); color: var(--ink-2); }
+dialog.dlg.tz-panel .tz-offset { font-size: var(--fs-small); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+dialog.dlg.tz-panel .tz-check { flex: none; color: var(--coral-text); }
+dialog.dlg.tz-panel .empty-line { padding: 2rem 0; text-align: center; }
 
 /* ---- Shelves — one shelf's books, and the form that makes or changes a shelf. */
 .luw .shelf { display: flex; flex-direction: column; gap: 1.6rem; }

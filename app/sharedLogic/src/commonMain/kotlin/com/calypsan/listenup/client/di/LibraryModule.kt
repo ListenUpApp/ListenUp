@@ -11,6 +11,8 @@ import com.calypsan.listenup.client.data.repository.SyncRepositoryImpl
 import com.calypsan.listenup.client.data.repository.SyncStatusRepositoryImpl
 import com.calypsan.listenup.client.data.repository.UserPreferencesRepositoryImpl
 import com.calypsan.listenup.client.data.sync.LibraryResetHelperImpl
+import com.calypsan.listenup.client.data.sync.PendingOperationQueue
+import com.calypsan.listenup.client.data.sync.domains.OutboxInFlightQuery
 import com.calypsan.listenup.client.domain.repository.LibraryResetHelper
 import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.domain.repository.LibraryRepository
@@ -106,6 +108,7 @@ internal val libraryModule: Module =
                 dao = get(),
                 authSession = get(),
                 offlineEditor = get(),
+                inFlightOutbox = OutboxInFlightQuery(get<PendingOperationQueue>()::hasQueuedOpFor),
             )
         }
 

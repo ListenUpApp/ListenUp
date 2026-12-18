@@ -6,12 +6,13 @@ import com.calypsan.listenup.client.data.local.db.GenreDao
 import com.calypsan.listenup.client.data.local.db.ListeningEventDao
 import com.calypsan.listenup.client.data.local.db.ListeningEventEntity
 import com.calypsan.listenup.client.data.local.db.PlaybackPositionDao
-import com.calypsan.listenup.client.domain.DayBucket
 import com.calypsan.listenup.client.domain.GenreShare
 import com.calypsan.listenup.client.domain.WeeklyStats
 import com.calypsan.listenup.client.domain.model.signedInUserId
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.StatsRepository
+import com.calypsan.listenup.client.domain.stats.statsZone
+import com.calypsan.listenup.client.domain.zeroWeek
 import com.calypsan.listenup.domain.stats.StatsWindow
 import com.calypsan.listenup.domain.stats.StreakReducer
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -38,7 +39,7 @@ private const val MIDNIGHT_PULSE_DELAY_MS = 60_000L
  *
  * Streak counters are computed client-side from the full [ListeningEventDao.observeEndedAt] history
  * unioned with [PlaybackPositionDao.observeListenedDayTimestamps] (each position's last-played and
- * finish day) in the device timezone — real-time, tz-correct, and self-correcting on idle days via
+ * finish day) in the stats zone ([statsZone]) — real-time, tz-correct, and self-correcting on idle days via
  * the [midnightPulse] ticker. Including the playback days is what makes imported listening visible:
  * ABS mediaProgress lands as playback_positions with no matching listening_events session, so an
  * events-only streak shows false gaps (Finding #20). The server's twin derivation unions the same
@@ -56,8 +57,9 @@ private const val MIDNIGHT_PULSE_DELAY_MS = 60_000L
  * @param genreDao DAO for bulk book→genre name resolution.
  * @param authSession Source of the current user's ID via the auth state flow.
  * @param clock Injected for deterministic testing; defaults to [Clock.System].
- * @param timeZone Factory for the user's current timezone; defaults to the
- *   system default. Injected for deterministic timezone testing.
+ * @param statsZone Resolvers for the zone days are counted in, from [statsZone]; each recompute calls
+ *   the latest one, so on Automatic the device's zone is re-read every time. Defaults to the device's
+ *   zone; injected for deterministic timezone testing.
  * @param ticker Per-minute trigger that causes window bounds to be recomputed.
  *   Defaults to [midnightPulse]; injectable for testing so tests can pass
  *   `flowOf(Unit)` and avoid an infinite `delay` loop.
@@ -68,21 +70,23 @@ internal class StatsRepositoryImpl(
     private val playbackPositionDao: PlaybackPositionDao,
     private val authSession: AuthSession,
     private val clock: Clock = Clock.System,
-    private val timeZone: () -> TimeZone = { TimeZone.currentSystemDefault() },
+    private val statsZone: Flow<() -> TimeZone> = flowOf { TimeZone.currentSystemDefault() },
     private val ticker: Flow<Unit> = midnightPulse(),
 ) : StatsRepository {
     override fun observeWeeklyStats(): Flow<WeeklyStats> =
-        // Re-evaluate the window whenever the user changes or the clock ticks
-        // past a minute boundary (so day buckets roll over at local midnight).
+        // Re-evaluate the window whenever the user or the stats-zone choice changes, or the clock ticks
+        // past a minute boundary (so day buckets roll over at midnight, and a travelling device on
+        // Automatic picks up its new zone).
         // The listener's id while the shell is up, a lapsed session included (its local listening is intact), and
         // nothing at all while it isn't yet known who is signed in: an empty week then would read as the listener's
         // own to anything that takes the first value (an assistant asking in a process just started).
         authSession.authState
             .signedInUserId()
             .combine(ticker) { userId, _ -> userId }
-            .flatMapLatest { userId ->
+            .combine(statsZone) { userId, resolveZone -> userId to resolveZone }
+            .flatMapLatest { [userId, resolveZone] ->
                 if (userId == null) return@flatMapLatest flowOf(WeeklyStats.empty())
-                val tz = timeZone()
+                val tz = resolveZone()
                 val now = clock.now()
                 // The shared week (StatsWindow.Week): the server's user_stats and the leaderboard count
                 // the same window with the same whole-span rule, so Home and the Leaderboard agree.
@@ -102,10 +106,10 @@ internal class StatsRepositoryImpl(
         playbackDays: List<Long>,
         tz: TimeZone,
     ): WeeklyStats {
-        if (events.isEmpty() && allEndedAt.isEmpty() && playbackDays.isEmpty()) return WeeklyStats.empty()
-
         val today = clock.now().toLocalDateTime(tz).date
-        val buckets = MutableList(7) { offset -> DayBucket(dayOffsetFromToday = offset, totalSeconds = 0L) }
+        if (events.isEmpty() && allEndedAt.isEmpty() && playbackDays.isEmpty()) return WeeklyStats.empty(today)
+
+        val buckets = zeroWeek(today).toMutableList()
         var totalSeconds = 0L
 
         for (event in events) {

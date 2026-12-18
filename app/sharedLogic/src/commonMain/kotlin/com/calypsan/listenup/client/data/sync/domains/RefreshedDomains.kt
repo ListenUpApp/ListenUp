@@ -30,9 +30,13 @@ internal fun serverInfoDomain(refetch: suspend () -> Unit): RefreshedDomain =
         refresh = RefreshStrategy.Refetch(refetch),
     )
 
-/** Preferences changed on another device: re-fetch getMyPreferences (write-through into Room). */
+/**
+ * Preferences changed on another device: re-fetch getMyPreferences (write-through into Room). The same
+ * re-fetch heals a preferences write the server refused.
+ */
 internal fun preferencesDomain(refetch: suspend () -> Unit): RefreshedDomain =
     RefreshedDomain(
         trigger = SyncControl.PreferencesChanged::class,
         refresh = RefreshStrategy.Refetch(refetch),
+        healsOutboxChannel = OutboxChannels.Preferences,
     )

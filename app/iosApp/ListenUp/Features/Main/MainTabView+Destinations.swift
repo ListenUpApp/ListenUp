@@ -62,6 +62,9 @@ extension View {
             .navigationDestination(for: DevicesDestination.self) { _ in
                 DevicesView()
             }
+            .navigationDestination(for: TimeZoneDestination.self) { _ in
+                TimeZoneView()
+            }
             .navigationDestination(for: NotificationPrefsDestination.self) { _ in
                 NotificationPrefsView()
             }

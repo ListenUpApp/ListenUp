@@ -29778,6 +29778,17 @@
         }
       }
     },
+    "settings.listening_stats": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listening stats"
+          }
+        }
+      }
+    },
     "settings.manage_active_sessions": {
       "extractionState": "manual",
       "localizations": {
@@ -30038,6 +30049,182 @@
           "stringUnit": {
             "state": "translated",
             "value": "Light"
+          }
+        }
+      }
+    },
+    "settings.time_zone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time zone"
+          }
+        }
+      }
+    },
+    "settings.time_zone_all": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All time zones"
+          }
+        }
+      }
+    },
+    "settings.time_zone_auto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set time zone automatically"
+          }
+        }
+      }
+    },
+    "settings.time_zone_auto_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set automatically"
+          }
+        }
+      }
+    },
+    "settings.time_zone_auto_support": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use this device’s time zone"
+          }
+        }
+      }
+    },
+    "settings.time_zone_automatic_value": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic · %1$@"
+          }
+        }
+      }
+    },
+    "settings.time_zone_away": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device is in %1$@ (%2$@). Your listening days start at midnight in %3$@ (%4$@)."
+          }
+        }
+      }
+    },
+    "settings.time_zone_current_location": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current location"
+          }
+        }
+      }
+    },
+    "settings.time_zone_footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sets where your day starts for streaks and listening stats. Clock times and bedtime follow this device. Syncs to your other devices."
+          }
+        }
+      }
+    },
+    "settings.time_zone_group_footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Where your day starts for streaks and listening stats."
+          }
+        }
+      }
+    },
+    "settings.time_zone_manual_value": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manual · %1$@"
+          }
+        }
+      }
+    },
+    "settings.time_zone_matches": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d match"
+          }
+        }
+      }
+    },
+    "settings.time_zone_matches_plural": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d matches"
+          }
+        }
+      }
+    },
+    "settings.time_zone_no_match": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No time zones match “%1$@”"
+          }
+        }
+      }
+    },
+    "settings.time_zone_search": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search city, region or GMT offset"
+          }
+        }
+      }
+    },
+    "settings.time_zone_search_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "City, region or GMT offset"
           }
         }
       }

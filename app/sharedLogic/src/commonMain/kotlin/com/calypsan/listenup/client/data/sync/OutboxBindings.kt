@@ -30,7 +30,9 @@ import com.calypsan.listenup.api.dto.ShelfBookMutation
 import com.calypsan.listenup.api.dto.ShelfMutation
 import com.calypsan.listenup.api.dto.TagMutation
 import com.calypsan.listenup.api.dto.entity.EntityMutation
+import com.calypsan.listenup.api.error.ValidationError
 import com.calypsan.listenup.api.result.map
+import com.calypsan.listenup.api.result.onFailure
 import com.calypsan.listenup.api.result.onSuccess
 import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.data.sync.domains.OutboxChannel
@@ -45,6 +47,7 @@ import com.calypsan.listenup.core.SeriesId
 import com.calypsan.listenup.core.ShelfId
 import com.calypsan.listenup.core.TagId
 import com.calypsan.listenup.core.currentEpochMilliseconds
+import com.calypsan.listenup.core.error.ErrorBus
 import io.github.oshai.kotlinlogging.KotlinLogging
 
 /** Logs position writes the server superseded — see [describeSupersededPositionWrite]. */
@@ -52,12 +55,17 @@ private val positionLogger = KotlinLogging.logger("PositionOutbox")
 
 /**
  * Outbox sender bindings for playback telemetry, user preferences, profile, and notifications.
+ *
+ * A preference the server refuses as invalid (a stats zone its tz database lacks) is reported on [errorBus]
+ * with the server's own message: the op dead-letters and its heal puts the server's value back, so without
+ * the report the setting would quietly snap back.
  */
 internal fun playbackAndAccountOutboxBindings(
     playbackChannel: RpcChannel<PlaybackService>,
     userPreferencesChannel: RpcChannel<UserPreferencesService>,
     profileChannel: RpcChannel<ProfileService>,
     notificationChannel: RpcChannel<NotificationService>,
+    errorBus: ErrorBus,
 ): List<Pair<OutboxChannel<*>, PendingOperationSender>> =
     [
         outboxBinding(OutboxChannels.Positions) { _, request ->
@@ -70,7 +78,9 @@ internal fun playbackAndAccountOutboxBindings(
             playbackChannel.call { it.recordListeningEvent(request) }
         },
         outboxBinding(OutboxChannels.Preferences) { _, patch ->
-            userPreferencesChannel.call { it.updateMyPreferences(patch) }
+            userPreferencesChannel
+                .call { it.updateMyPreferences(patch) }
+                .onFailure { error -> if (error is ValidationError) errorBus.emit(error) }
         },
         outboxBinding(OutboxChannels.Profile) { _, patch ->
             profileChannel.call { it.updateMyProfile(patch) }

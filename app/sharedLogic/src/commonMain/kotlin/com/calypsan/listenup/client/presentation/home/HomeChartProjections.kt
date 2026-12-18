@@ -2,13 +2,7 @@ package com.calypsan.listenup.client.presentation.home
 
 import com.calypsan.listenup.client.domain.DayBucket
 import com.calypsan.listenup.client.domain.GenreShare
-import kotlin.time.Clock
-import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.minus
-import kotlinx.datetime.toLocalDateTime
 
 /**
  * One column of the Home "this week" chart, ready to draw: the label under the bar, the seconds it
@@ -44,40 +38,20 @@ data class GenreShareBar(
  *
  * 1. Buckets arrive **today-first** (`dayOffsetFromToday == 0` is index 0), but a week chart reads
  *    oldest-to-newest, so the list is reversed for display and **today is the rightmost column**.
- * 2. The label comes from the real calendar date, not the index — `today.minus(offset, DAY)` — so
- *    a gap in the buckets cannot silently shift every label by a day.
+ * 2. Each label comes from the bucket's own [DayBucket.isoDayOfWeek], stamped in the stats zone when
+ *    the buckets were counted, so a label can never disagree with the day it labels and no platform
+ *    reads a clock to draw the chart.
  * 3. `isToday` is decided by the bucket's own offset rather than by its position in the output,
  *    so it stays correct even if a caller passes fewer than seven buckets.
- *
- * [today] is a parameter rather than read from a clock in here so the projection stays pure and
- * specs can pin a known week.
  */
-fun weekChartColumns(
-    dailyBuckets: List<DayBucket>,
-    today: LocalDate,
-): List<WeekChartColumn> =
+fun weekChartColumns(dailyBuckets: List<DayBucket>): List<WeekChartColumn> =
     dailyBuckets.reversed().map { bucket ->
         WeekChartColumn(
-            label = today.minus(bucket.dayOffsetFromToday, DateTimeUnit.DAY).dayOfWeek.narrowLabel(),
+            label = DayOfWeek(bucket.isoDayOfWeek).narrowLabel(),
             totalSeconds = bucket.totalSeconds,
             isToday = bucket.dayOffsetFromToday == 0,
         )
     }
-
-/**
- * [weekChartColumns] against today in the device's own timezone.
- *
- * The clock read lives here rather than at each call site so no client has to import date
- * plumbing to draw the chart, and so "what counts as today" cannot drift between platforms.
- */
-fun weekChartColumns(dailyBuckets: List<DayBucket>): List<WeekChartColumn> =
-    weekChartColumns(
-        dailyBuckets,
-        Clock.System
-            .now()
-            .toLocalDateTime(TimeZone.currentSystemDefault())
-            .date,
-    )
 
 /**
  * Projects [GenreShare]s into percentage bars.

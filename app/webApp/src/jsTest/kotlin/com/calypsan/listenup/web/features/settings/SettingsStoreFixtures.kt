@@ -5,6 +5,7 @@ import com.calypsan.listenup.client.domain.model.ThemeMode
 import com.calypsan.listenup.client.playback.SleepTimerMode
 import com.calypsan.listenup.client.presentation.settings.HardcoverRowState
 import com.calypsan.listenup.client.presentation.settings.SettingsUiState
+import com.calypsan.listenup.domain.stats.StatsTimeZone
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Renders [SettingsPage] with no-op callback defaults for specs. */
@@ -21,6 +22,8 @@ internal fun testSettingsPage(
     onBedtimeEnabled: (Boolean) -> Unit = {},
     onBedtimeWindow: (Int, Int) -> Unit = { _, _ -> },
     onBedtimeLength: (SleepTimerMode) -> Unit = {},
+    onStatsTimeZone: (StatsTimeZone) -> Unit = {},
+    onStatsTimeZoneAutomatic: (Boolean) -> Unit = {},
     onAutoRewind: (Boolean) -> Unit = {},
     onHideSingleBookSeries: (Boolean) -> Unit = {},
     onOpenDevices: () -> Unit = {},
@@ -43,6 +46,8 @@ internal fun testSettingsPage(
         onBedtimeEnabled = onBedtimeEnabled,
         onBedtimeWindow = onBedtimeWindow,
         onBedtimeLength = onBedtimeLength,
+        onStatsTimeZone = onStatsTimeZone,
+        onStatsTimeZoneAutomatic = onStatsTimeZoneAutomatic,
         onAutoRewind = onAutoRewind,
         onHideSingleBookSeries = onHideSingleBookSeries,
         onOpenDevices = onOpenDevices,
@@ -68,6 +73,8 @@ fun fixedSettings(
     onBedtimeEnabled: (Boolean) -> Unit = {},
     onBedtimeWindow: (Int, Int) -> Unit = { _, _ -> },
     onBedtimeLength: (SleepTimerMode) -> Unit = {},
+    onStatsTimeZone: (StatsTimeZone) -> Unit = {},
+    onStatsTimeZoneAutomatic: (Boolean) -> Unit = {},
     onAutoRewind: (Boolean) -> Unit = {},
     onHideSingleBookSeries: (Boolean) -> Unit = {},
     hardcoverRow: HardcoverRowState? = null,
@@ -87,6 +94,8 @@ fun fixedSettings(
             onBedtimeEnabled = onBedtimeEnabled,
             onBedtimeWindow = onBedtimeWindow,
             onBedtimeLength = onBedtimeLength,
+            onStatsTimeZone = onStatsTimeZone,
+            onStatsTimeZoneAutomatic = onStatsTimeZoneAutomatic,
             onAutoRewind = onAutoRewind,
             onHideSingleBookSeries = onHideSingleBookSeries,
             close = {},
