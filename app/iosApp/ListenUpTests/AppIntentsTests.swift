@@ -61,8 +61,10 @@ final class FakeListeningAssistant: ListeningAssistant {
     }
 
     func shelve(bookId: String, onShelf shelfId: String) async throws -> ShelfAddition {
-        let shelf = shelves.first { $0.id == shelfId } ?? ShelfEntity(id: shelfId, name: "", bookCount: 0, isPrivate: false)
-        return try answer("shelve \(bookId) \(shelfId)", ShelfAddition(shelf: shelf, wasAlreadyOnShelf: wasAlreadyOnShelf))
+        let shelf = shelves.first { $0.id == shelfId }
+            ?? ShelfEntity(id: shelfId, name: "", bookCount: 0, isPrivate: false)
+        let addition = ShelfAddition(shelf: shelf, wasAlreadyOnShelf: wasAlreadyOnShelf)
+        return try answer("shelve \(bookId) \(shelfId)", addition)
     }
 
     func changeSpeed(to speed: Double) async throws {
