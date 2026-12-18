@@ -18,9 +18,7 @@ import com.calypsan.listenup.client.domain.repository.ServerReachability
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.currentEpochMilliseconds
 import io.github.oshai.kotlinlogging.KotlinLogging
-import kotlin.coroutines.ContinuationInterceptor
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -395,6 +393,18 @@ class PlayerSession(
             }
     }
 
+    /**
+     * Call off [bookId]'s start for a caller that stopped waiting (an assistant's window to start audio has closed):
+     * a load in flight is cancelled and buffering is paused, so nothing starts late. Anything else is left alone.
+     */
+    fun abandonStart(bookId: BookId) {
+        onPlayer {
+            val phase = loadedOrNull()?.takeIf { it.bookId == bookId }?.phase
+            if (phase == PlayerPhase.Preparing) stage.value = SessionStage.Idle(bookId).also { cancelLoad() }
+            if (phase == PlayerPhase.Buffering || phase == PlayerPhase.Reconnecting) playPause()
+        }
+    }
+
     // ── Resume of a held book ────────────────────────────────────────────────────────────────────────
 
     /** Play the book the engine holds, paused, as [HeldBookResume.plan] decided. A load begins inside the tap. */
@@ -453,14 +463,7 @@ class PlayerSession(
      * otherwise hopped onto the scope. Sign-out, for one, calls Close from a background scope.
      */
     private inline fun onPlayer(crossinline command: () -> Unit) {
-        if (isOnPlayerThread()) command() else scope.launch { command() }
-    }
-
-    private fun isOnPlayerThread(): Boolean {
-        val context = scope.coroutineContext
-        context[PlayerThreadCheck]?.let { return it.isCurrent() }
-        val dispatcher = context[ContinuationInterceptor] as? CoroutineDispatcher ?: return true
-        return !dispatcher.isDispatchNeeded(context)
+        if (scope.isOnPlayerThread()) command() else scope.launch { command() }
     }
 
     private fun loadedOrNull(): PlayerSessionState.Loaded? = state.value as? PlayerSessionState.Loaded
@@ -715,20 +718,8 @@ class PlayerSession(
         }
     }
 
-    /**
-     * Where a Retry starts: the place the listener sees, including any move made while the book was failed. A
-     * failed engine does not hold that place itself ([seekTo] records it as the pending start) and the move was
-     * never saved, so a re-prepare at the saved position would throw it away. An engine-bound failure starts at a
-     * move made while failed, else at the engine's position, unless that is 0 (a reset player, never a reason to
-     * lose the saved place); a failed prepare replays its pending start, like Play.
-     */
     private fun retryStart(loaded: PlayerSessionState.Loaded): PlaybackStart =
-        if (loaded.isEngineBound) {
-            pendingStart.value as? PlaybackStart.At ?: positionMs.value.takeIf { it > 0 }?.let(PlaybackStart::At)
-                ?: PlaybackStart.Resume
-        } else {
-            pendingStart.value
-        }
+        retryStartOf(loaded.isEngineBound, pendingStart.value, positionMs.value)
 
     /**
      * Dismiss the error card: the bar never hides. A failed prepare returns to Restored;
@@ -813,3 +804,21 @@ internal data class FinishDates(
  */
 private fun PlayerSessionState.Loaded.isStoppedByFailure(stage: SessionStage?): Boolean =
     phase is PlayerPhase.Failed || (stage as? SessionStage.Engine)?.halted == true
+
+/**
+ * Where a Retry starts: the place the listener sees, including any move made while the book was failed. A
+ * failed engine does not hold that place itself ([PlayerSession.seekTo] records it as the [pending] start) and the
+ * move was never saved, so a re-prepare at the saved position would throw it away. An engine-bound failure starts at
+ * a move made while failed, else at the engine's [positionMs], unless that is 0 (a reset player, never a reason to
+ * lose the saved place); a failed prepare replays its pending start, like Play.
+ */
+private fun retryStartOf(
+    isEngineBound: Boolean,
+    pending: PlaybackStart,
+    positionMs: Long,
+): PlaybackStart =
+    if (isEngineBound) {
+        pending as? PlaybackStart.At ?: positionMs.takeIf { it > 0 }?.let(PlaybackStart::At) ?: PlaybackStart.Resume
+    } else {
+        pending
+    }

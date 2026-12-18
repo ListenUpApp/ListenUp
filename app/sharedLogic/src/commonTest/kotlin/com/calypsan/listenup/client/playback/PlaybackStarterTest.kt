@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.playback
 
+import com.calypsan.listenup.api.error.BookError
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.result.AppResult
@@ -10,7 +11,9 @@ import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.voice.testContinueListeningBook
 import com.calypsan.listenup.core.BookId
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
@@ -18,6 +21,8 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -103,13 +108,167 @@ class PlaybackStarterTest :
                     rig.engine.loadSuspension = { CompletableDeferred<Unit>().await() }
                     runCurrent()
 
-                    val answer = async { starter.playAndAwait(BookId("b1")) }
+                    var answered: AppResult<BookId>? = null
+                    val caller = launch { answered = starter.playAndAwait(BookId("b1")) }
                     runCurrent()
-                    answer.cancel()
+                    caller.cancel()
                     runCurrent()
 
-                    answer.isCancelled shouldBe true
+                    // Swallowed, the cancellation would come back as an answer and be assigned here.
+                    answered shouldBe null
+                    caller.isCancelled shouldBe true
                 }
+            }
+        }
+
+        test("a book this device does not have answers NotFound, and the book playing keeps playing") {
+            runTest {
+                withRig { rig, starter ->
+                    rig.withBook("x")
+                    runCurrent()
+                    starter.playAndAwait(BookId("x"))
+
+                    starter
+                        .playAndAwait(BookId("missing"))
+                        .shouldBeInstanceOf<AppResult.Failure>()
+                        .error
+                        .shouldBeInstanceOf<BookError.NotFound>()
+                    rig.loaded shouldBe xPlaying
+                    rig.engine.loads.map { it.first } shouldBe [BookId("x")]
+                }
+            }
+        }
+
+        test("a book held for review answers HeldForReview, and the book playing keeps playing") {
+            runTest {
+                withRig { rig, starter ->
+                    rig.withBook("x")
+                    rig.withBook("held")
+                    rig.inbox.held.value = setOf(BookId("held"))
+                    runCurrent()
+                    starter.playAndAwait(BookId("x"))
+
+                    starter
+                        .playAndAwait(BookId("held"))
+                        .shouldBeInstanceOf<AppResult.Failure>()
+                        .error
+                        .shouldBeInstanceOf<BookError.HeldForReview>()
+                    rig.loaded shouldBe xPlaying
+                    rig.engine.loads.map { it.first } shouldBe [BookId("x")]
+                }
+            }
+        }
+
+        test("with another book playing, a requested book that fails answers that failure, not the other's playing") {
+            runTest {
+                withRig { rig, starter ->
+                    rig.withBook("x")
+                    rig.withBook("y")
+                    runCurrent()
+                    starter.playAndAwait(BookId("x"))
+                    rig.engine.loadResult = AppResult.Failure(PlaybackError.UnsupportedFormat())
+
+                    starter.playAndAwait(BookId("y")) shouldBe AppResult.Failure(PlaybackError.UnsupportedFormat())
+                }
+            }
+        }
+
+        test("a requested book whose load another book's start supersedes never answers Success") {
+            runTest {
+                withRig { rig, starter ->
+                    rig.withBook("x")
+                    rig.withBook("y")
+                    val gate = CompletableDeferred<Unit>()
+                    rig.engine.loadSuspension = { gate.await() }
+                    runCurrent()
+
+                    val answer =
+                        async(start = CoroutineStart.UNDISPATCHED) {
+                            starter.playAndAwait(BookId("y"), within = 10.seconds)
+                        }
+                    runCurrent()
+                    rig.session.playBook(BookId("x"), startAtMs = null)
+                    gate.complete(Unit)
+                    runCurrent()
+                    rig.loaded.phase shouldBe PlayerPhase.Playing
+
+                    answer
+                        .await()
+                        .shouldBeInstanceOf<AppResult.Failure>()
+                        .error
+                        .shouldBeInstanceOf<PlaybackError.CouldNotStart>()
+                    rig.loaded.bookId shouldBe BookId("x")
+                    rig.loaded.phase shouldBe PlayerPhase.Playing
+                }
+            }
+        }
+
+        test("the loaded book, paused, plays on from where it is without a second load") {
+            runTest {
+                withRig { rig, starter ->
+                    rig.withBook("b1")
+                    runCurrent()
+                    starter.playAndAwait(BookId("b1"))
+                    rig.session.playPause()
+                    runCurrent()
+                    rig.loaded.phase shouldBe PlayerPhase.Paused
+
+                    starter.playAndAwait(BookId("b1")) shouldBe AppResult.Success(BookId("b1"))
+                    rig.engine.loads.size shouldBe 1
+                }
+            }
+        }
+
+        test("a load still in flight when the bound passes is called off, so nothing plays after the answer") {
+            runTest {
+                withRig { rig, starter ->
+                    rig.withBook("b1")
+                    val gate = CompletableDeferred<Unit>()
+                    rig.engine.loadSuspension = { gate.await() }
+                    runCurrent()
+
+                    starter
+                        .playAndAwait(BookId("b1"), within = 10.seconds)
+                        .shouldBeInstanceOf<AppResult.Failure>()
+                        .error
+                        .shouldBeInstanceOf<PlaybackError.CouldNotStart>()
+                    runCurrent()
+                    gate.complete(Unit)
+                    runCurrent()
+
+                    rig.engine.phase.value shouldNotBe EnginePhase.PLAYING
+                    rig.loaded.phase shouldNotBe PlayerPhase.Playing
+                    rig.loaded.phase shouldNotBe PlayerPhase.Preparing
+                }
+            }
+        }
+
+        test("audio still buffering towards play when the bound passes is paused, so it does not start late") {
+            runTest {
+                withRig { rig, starter ->
+                    rig.withBook("b1")
+                    rig.engine.phaseAfterLoad = EnginePhase.BUFFERING
+                    runCurrent()
+
+                    starter
+                        .playAndAwait(BookId("b1"), within = 10.seconds)
+                        .shouldBeInstanceOf<AppResult.Failure>()
+                        .error
+                        .shouldBeInstanceOf<PlaybackError.CouldNotStart>()
+                    runCurrent()
+
+                    rig.engine.calls shouldContain "pause"
+                    rig.engine.phase.value shouldBe EnginePhase.PAUSED
+                }
+            }
+        }
+
+        test("the requested book fading out under the sleep timer counts as playing") {
+            runTest {
+                val fading = PlayerSessionState.Loaded(BookId("b1"), PlayerPhase.SleepFading, isEngineBound = true)
+
+                flowOf(fading).startOutcome(BookId("b1"), before = PlayerSessionState.NothingLoaded) shouldBe
+                    AppResult.Success(BookId("b1"))
             }
         }
 
@@ -163,6 +322,8 @@ class PlaybackStarterTest :
         }
     })
 
+private val xPlaying = PlayerSessionState.Loaded(BookId("x"), PlayerPhase.Playing, isEngineBound = true)
+
 /** Runs [body] over a [PlayerSessionRig] and a [PlaybackStarter] on its session, closing the rig after. */
 private suspend fun TestScope.withRig(
     storedBookId: String? = null,
@@ -171,7 +332,14 @@ private suspend fun TestScope.withRig(
 ) {
     val rig = PlayerSessionRig(this, storedBookId = storedBookId)
     try {
-        val starter = PlaybackStarter(session = rig.session, loadedBooks = rig.loadedBooks, homeRepository = home ?: rig.home)
+        val starter =
+            PlaybackStarter(
+                session = rig.session,
+                loadedBooks = rig.loadedBooks,
+                homeRepository = home ?: rig.home,
+                bookRepository = rig.books,
+                inboxRepository = rig.inbox,
+            )
         body(rig, starter)
     } finally {
         rig.close()
