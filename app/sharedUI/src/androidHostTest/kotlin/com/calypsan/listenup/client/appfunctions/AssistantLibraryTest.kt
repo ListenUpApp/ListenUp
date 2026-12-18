@@ -114,8 +114,8 @@ class AssistantLibraryTest {
             search.playable = ids.map(::hit)
             ids.forEach { books.byId += it to book(it) }
 
-            library.searchAudiobooks("  dune  ").size shouldBe AssistantLibrary.SEARCH_LIMIT
-            search.queries shouldBe ["dune" to AssistantLibrary.SEARCH_LIMIT]
+            library.searchAudiobooks("  dune  ").size shouldBe AssistantQueries.SEARCH_LIMIT
+            search.queries shouldBe ["dune" to AssistantQueries.SEARCH_LIMIT]
         }
 
     @Test

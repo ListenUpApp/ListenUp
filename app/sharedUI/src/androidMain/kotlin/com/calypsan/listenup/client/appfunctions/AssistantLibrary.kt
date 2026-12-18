@@ -22,7 +22,10 @@ internal class AssistantLibrary(
     private val positions: PlaybackPositionRepository,
     private val downloads: DownloadRepository,
 ) {
-    /** The playable books best matching [query], best first, at most [SEARCH_LIMIT]; an empty list when none do. */
+    /**
+     * The playable books best matching [query], best first, at most [AssistantQueries.SEARCH_LIMIT]; an empty list
+     * when none do.
+     */
     suspend fun searchAudiobooks(query: String): List<AudiobookMatch> {
         val found = queries.search(query).valueForAssistant()
         if (found.isEmpty()) return []
@@ -68,11 +71,8 @@ internal class AssistantLibrary(
     /** [bookId]'s title, or null when this device doesn't have the book. */
     suspend fun titleOf(bookId: BookId): String? = books.getBookListItem(bookId.value)?.title
 
-    companion object {
-        /** The most books one search answers with. */
-        const val SEARCH_LIMIT = AssistantQueries.SEARCH_LIMIT
-
-        private const val MS_PER_SECOND = 1_000L
+    private companion object {
+        const val MS_PER_SECOND = 1_000L
     }
 }
 
