@@ -51,8 +51,17 @@ abstract class ListenUpAppFunctionEntryPoint : AppFunctionService() {
         // The system lets playback start from the background only while this call is in flight, so the answer
         // waits for audio to move. A start that fails or runs out of time opens ListenUp to play it there instead.
         return when (playbackStarter.playAndAwait(BookId(bookId))) {
-            is AppResult.Success -> AudiobookPlayback(bookId = bookId, isPlaying = true, openListenUpToPlay = null)
-            is AppResult.Failure -> AudiobookPlayback(bookId = bookId, isPlaying = false, openListenUpToPlay = playInListenUp(bookId))
+            is AppResult.Success -> {
+                AudiobookPlayback(bookId = bookId, isPlaying = true, openListenUpToPlay = null)
+            }
+
+            is AppResult.Failure -> {
+                AudiobookPlayback(
+                    bookId = bookId,
+                    isPlaying = false,
+                    openListenUpToPlay = playInListenUp(bookId),
+                )
+            }
         }
     }
 

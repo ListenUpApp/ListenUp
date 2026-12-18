@@ -1,5 +1,8 @@
 package com.calypsan.listenup.client
 
+import com.calypsan.listenup.client.appfunctions.AssistantAccess
+import com.calypsan.listenup.client.appfunctions.assistantFunctionSwitchOrNull
+import com.calypsan.listenup.client.domain.repository.AssistantAccessPreference
 import android.app.ActivityManager
 import android.app.Application
 import android.app.ApplicationExitInfo
@@ -538,6 +541,16 @@ class ListenUp :
                     // The next account's first Now Playing must not open already expanded.
                     get<PlayerSheetState>().collapse()
                 },
+            ).run()
+        }
+
+        // The assistant functions are on only while someone is signed in and has let assistants in (Settings ›
+        // Account), and off otherwise; nothing changes on a device that can't host them.
+        get<CoroutineScope>().launch {
+            AssistantAccess(
+                authStates = get<AuthSession>().authState,
+                switchedOn = get<AssistantAccessPreference>().assistantAccessEnabled,
+                functions = assistantFunctionSwitchOrNull(this@ListenUp),
             ).run()
         }
 

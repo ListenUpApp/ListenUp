@@ -28865,6 +28865,28 @@
         }
       }
     },
+    "settings.assistant_access": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Let assistants use ListenUp"
+          }
+        }
+      }
+    },
+    "settings.assistant_access_subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assistants like Gemini can play your books and see your library and progress. Their provider may process what they see."
+          }
+        }
+      }
+    },
     "settings.autorewind_on_resume": {
       "extractionState": "manual",
       "localizations": {

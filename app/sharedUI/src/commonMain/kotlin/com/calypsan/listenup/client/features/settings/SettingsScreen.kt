@@ -90,6 +90,8 @@ import listenup.composeapp.generated.resources.settings_devices
 import listenup.composeapp.generated.resources.settings_downloads
 import listenup.composeapp.generated.resources.settings_duration_when_pressing_skip_backward
 import listenup.composeapp.generated.resources.settings_duration_when_pressing_skip_forward
+import listenup.composeapp.generated.resources.settings_assistant_access
+import listenup.composeapp.generated.resources.settings_assistant_access_subtitle
 import listenup.composeapp.generated.resources.settings_haptic_feedback
 import listenup.composeapp.generated.resources.settings_haptic_feedback_subtitle
 import listenup.composeapp.generated.resources.settings_hide_series_with_only_one
@@ -152,6 +154,8 @@ private fun formatSkipSeconds(seconds: Int): String =
  * @param onNavigateToCategories Optional callback to open Categories; the row shows only when the user
  *   may curate the library
  * @param showDynamicColors Whether the dynamic-colors toggle is available on this platform
+ * @param showAssistantAccess Whether this device can host assistant functions, so Account offers the
+ *   "Let assistants use ListenUp" switch (Android 16 and later)
  * @param showSleepTimer Whether the sleep-timer group is shown
  * @param viewModel SettingsViewModel injected via Koin
  */
@@ -166,6 +170,7 @@ fun SettingsScreen(
     onNavigateToHardcover: (() -> Unit)? = null,
     onNavigateToCategories: (() -> Unit)? = null,
     showDynamicColors: Boolean = false,
+    showAssistantAccess: Boolean = false,
     showSleepTimer: Boolean = true,
     viewModel: SettingsViewModel = koinViewModel(),
 ) {
@@ -173,6 +178,7 @@ fun SettingsScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val hardcoverRow by viewModel.hardcoverRow.collectAsStateWithLifecycle()
     val canCurateLibrary by viewModel.canCurateLibrary.collectAsStateWithLifecycle()
+    val assistantAccessEnabled by viewModel.assistantAccessEnabled.collectAsStateWithLifecycle()
     var showSignOutDialog by remember { mutableStateOf(false) }
 
     if (showSignOutDialog) {
@@ -243,6 +249,8 @@ fun SettingsScreen(
             hardcoverRow = hardcoverRow.takeIf { onNavigateToHardcover != null },
             onNavigateToHardcover = { onNavigateToHardcover?.invoke() },
             onNavigateToCategories = onNavigateToCategories.takeIf { canCurateLibrary },
+            assistantAccessEnabled = assistantAccessEnabled.takeIf { showAssistantAccess },
+            onAssistantAccessChange = viewModel::setAssistantAccessEnabled,
             modifier = Modifier.padding(padding),
         )
     }
@@ -292,6 +300,8 @@ internal fun SettingsContent(
     hardcoverRow: HardcoverRowState? = null,
     onNavigateToHardcover: () -> Unit = {},
     onNavigateToCategories: (() -> Unit)? = null,
+    assistantAccessEnabled: Boolean? = null,
+    onAssistantAccessChange: (Boolean) -> Unit = {},
 ) {
     val isWide =
         currentWindowAdaptiveInfoV2().windowSizeClass.isWidthAtLeastBreakpoint(
@@ -311,6 +321,8 @@ internal fun SettingsContent(
             onNavigateToDevices = onNavigateToDevices,
             hardcoverRow = hardcoverRow,
             onNavigateToHardcover = onNavigateToHardcover,
+            assistantAccessEnabled = assistantAccessEnabled,
+            onAssistantAccessChange = onAssistantAccessChange,
             onSignOutClick = onSignOutClick,
             actions = actions,
         )
@@ -576,6 +588,8 @@ private fun AccountSection(
     onNavigateToDevices: (() -> Unit)?,
     hardcoverRow: HardcoverRowState?,
     onNavigateToHardcover: () -> Unit,
+    assistantAccessEnabled: Boolean?,
+    onAssistantAccessChange: (Boolean) -> Unit,
     onSignOutClick: () -> Unit,
     actions: SettingsActions,
 ) {
@@ -601,6 +615,17 @@ private fun AccountSection(
             )
         }
         HardcoverSettingsRow(rowState = hardcoverRow, onClick = onNavigateToHardcover)
+        // Null where the device can't host assistant functions: no switch that would do nothing.
+        assistantAccessEnabled?.let { enabled ->
+            SettingToggleRow(
+                icon = ListenUpIcons.AutoAwesome,
+                accent = accent,
+                title = stringResource(Res.string.settings_assistant_access),
+                subtitle = stringResource(Res.string.settings_assistant_access_subtitle),
+                checked = enabled,
+                onCheckedChange = onAssistantAccessChange,
+            )
+        }
         SettingToggleRow(
             icon = ListenUpIcons.VibrationFilled,
             accent = accent,

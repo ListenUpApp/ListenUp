@@ -2625,6 +2625,8 @@ One beautiful library.</string>
     <string name="settings_app_version">App version</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_are_you_sure_you_want">Are you sure you want to sign out? You'll need to sign in again to access your library.</string>
+    <string name="settings_assistant_access">Let assistants use ListenUp</string>
+    <string name="settings_assistant_access_subtitle">Assistants like Gemini can play your books and see your library and progress. Their provider may process what they see.</string>
     <string name="settings_autorewind_on_resume">Auto-rewind on resume</string>
     <string name="settings_bedtime">Bedtime</string>
     <string name="settings_bedtime_ends">Ends</string>

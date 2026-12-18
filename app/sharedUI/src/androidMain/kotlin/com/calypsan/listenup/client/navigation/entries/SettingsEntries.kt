@@ -7,6 +7,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.ui.platform.LocalContext
+import com.calypsan.listenup.client.appfunctions.supportsAssistantFunctions
 import com.calypsan.listenup.client.design.theme.supportsDynamicColor
 import com.calypsan.listenup.client.features.settings.HardcoverKeptOffScreen
 import com.calypsan.listenup.client.features.settings.HardcoverMatchScreen
@@ -36,6 +37,7 @@ internal fun EntryProviderScope<NavKey>.settingsEntries(
     entry<Settings> {
         SettingsScreen(
             showDynamicColors = LocalContext.current.supportsDynamicColor(),
+            showAssistantAccess = supportsAssistantFunctions(),
             onNavigateToCategories = { backStack.add(AdminCategories) },
             onNavigateBack = {
                 backStack.popFrom(Settings)
