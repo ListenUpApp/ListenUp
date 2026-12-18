@@ -122,13 +122,14 @@ abstract class ListenUpAppFunctionEntryPoint : AppFunctionService() {
     ): ShelfAddition = shelves.addToShelf(bookId, shelfId)
 
     /**
-     * Sets a sleep timer that pauses the audiobook loaded in ListenUp after some minutes or at the chapter's end.
-     * Fails when no audiobook is loaded, and the chapter's end is refused for an audiobook with no chapters.
+     * Sets a sleep timer that pauses the audiobook currently in ListenUp's player after some minutes or at the
+     * chapter's end. After ListenUp restarts, that audiobook is the most recent one in progress. Fails when no
+     * audiobook is loaded, and the chapter's end is refused for an audiobook with no chapters.
      *
      * @param minutes Minutes until playback pauses, from 1 to 720. Null when untilEndOfChapter is true.
      * @param untilEndOfChapter If true, playback pauses when the current chapter ends. Null or false when minutes is
      *   given.
-     * @return The sleep timer as it was set.
+     * @return The sleep timer as it was set, and the audiobook it was set for.
      */
     @AppFunctionDeclaration(isDescribedByKDoc = true, isEnabled = false)
     suspend fun setSleepTimer(
@@ -137,8 +138,9 @@ abstract class ListenUpAppFunctionEntryPoint : AppFunctionService() {
     ): SleepTimerSetting = player.setSleepTimer(minutes, untilEndOfChapter)
 
     /**
-     * Sets how fast the audiobook loaded in ListenUp plays, and keeps that speed for the audiobook.
-     * Fails when no audiobook has been started since ListenUp opened.
+     * Sets how fast the audiobook currently in ListenUp's player plays, and keeps that speed for the audiobook. After
+     * ListenUp restarts, that audiobook is the most recent one in progress. Fails when no audiobook has been started
+     * since ListenUp opened.
      *
      * @param speed The playback speed, from 0.5 to 3.0, where 1.0 is normal speed.
      * @return The audiobook and the speed it now plays at.
@@ -147,10 +149,11 @@ abstract class ListenUpAppFunctionEntryPoint : AppFunctionService() {
     suspend fun setPlaybackSpeed(speed: Float): PlaybackSpeed = player.setPlaybackSpeed(speed)
 
     /**
-     * Moves the audiobook loaded in ListenUp to the start of one of its chapters. Fails when no audiobook is loaded.
+     * Moves the audiobook currently in ListenUp's player to the start of one of its chapters. After ListenUp restarts,
+     * that audiobook is the most recent one in progress. Fails when no audiobook is loaded.
      *
      * @param chapterNumber The chapter's number, counting from 1 for the first chapter.
-     * @return The chapter playback moved to, and how many chapters the audiobook has.
+     * @return The audiobook, the chapter playback moved to, and how many chapters the audiobook has.
      */
     @AppFunctionDeclaration(isDescribedByKDoc = true, isEnabled = false)
     suspend fun goToChapter(chapterNumber: Int): ChapterPosition = player.goToChapter(chapterNumber)

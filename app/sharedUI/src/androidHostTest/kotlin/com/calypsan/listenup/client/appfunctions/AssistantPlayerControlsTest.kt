@@ -33,7 +33,12 @@ class AssistantPlayerControlsTest {
     fun `a timer in minutes is started for those minutes`() =
         runTest {
             controls.setSleepTimer(minutes = 45, untilEndOfChapter = null) shouldBe
-                SleepTimerSetting(minutes = 45, untilEndOfChapter = false)
+                SleepTimerSetting(
+                    bookId = "b1",
+                    bookTitle = "The Girl Who Kicked the Hornet's Nest",
+                    minutes = 45,
+                    untilEndOfChapter = false,
+                )
             player.commands shouldBe ["sleep ${SleepTimerMode.Duration(45)}"]
         }
 
@@ -41,14 +46,20 @@ class AssistantPlayerControlsTest {
     fun `untilEndOfChapter starts the end-of-chapter timer`() =
         runTest {
             controls.setSleepTimer(minutes = null, untilEndOfChapter = true) shouldBe
-                SleepTimerSetting(minutes = null, untilEndOfChapter = true)
+                SleepTimerSetting(
+                    bookId = "b1",
+                    bookTitle = "The Girl Who Kicked the Hornet's Nest",
+                    minutes = null,
+                    untilEndOfChapter = true,
+                )
             player.commands shouldBe ["sleep ${SleepTimerMode.EndOfChapter}"]
         }
 
     @Test
     fun `a speed accepted is set on the loaded book`() =
         runTest {
-            controls.setPlaybackSpeed(1.5f) shouldBe PlaybackSpeed(bookId = "b1", speed = 1.5f)
+            controls.setPlaybackSpeed(1.5f) shouldBe
+                PlaybackSpeed(bookId = "b1", bookTitle = "The Girl Who Kicked the Hornet's Nest", speed = 1.5f)
             player.commands shouldBe ["speed 1.5"]
         }
 
@@ -56,7 +67,13 @@ class AssistantPlayerControlsTest {
     fun `a chapter number accepted moves to that chapter's start`() =
         runTest {
             controls.goToChapter(3) shouldBe
-                ChapterPosition(bookId = "b1", chapterNumber = 3, chapterTitle = "Epilogue", chapterCount = 3)
+                ChapterPosition(
+                    bookId = "b1",
+                    bookTitle = "The Girl Who Kicked the Hornet's Nest",
+                    chapterNumber = 3,
+                    chapterTitle = "Epilogue",
+                    chapterCount = 3,
+                )
             player.commands shouldBe ["seek 120000"]
         }
 
@@ -98,9 +115,10 @@ private class FakeAssistantPlayer : AssistantPlayer {
     var loadedBook: PlayerSessionState.Loaded? =
         PlayerSessionState.Loaded(BookId("b1"), PlayerPhase.Playing, isEngineBound = true)
     var chapters: List<Chapter> = [chapter("Prologue", 0L), chapter("One", 60_000L), chapter("Epilogue", 120_000L)]
+    var title: String? = "The Girl Who Kicked the Hornet's Nest"
     val commands = mutableListOf<String>()
 
-    override suspend fun restored(): RestoredPlayer = RestoredPlayer(loadedBook, chapters)
+    override suspend fun restored(): RestoredPlayer = RestoredPlayer(loadedBook, chapters, title)
 
     override fun setSleepTimer(mode: SleepTimerMode) {
         commands += "sleep $mode"

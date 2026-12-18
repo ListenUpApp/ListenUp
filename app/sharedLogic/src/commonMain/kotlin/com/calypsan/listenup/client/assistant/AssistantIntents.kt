@@ -121,17 +121,17 @@ class AssistantIntents(
         }
 
     /**
-     * Start the sleep timer for [minutes], or until the current chapter ends ([untilEndOfChapter]); null when it is
-     * set, else why it isn't. iOS's intent resumes the latest book when none is loaded; [resumedBookId] names that
-     * book, and the timer waits until the player holds it, so it never lands on the book the player held before. The
-     * wait and the player's restore share one [AssistantDeadline]: once it passes, the timer is refused as having
-     * nothing loaded to time.
+     * Start the sleep timer for [minutes], or until the current chapter ends ([untilEndOfChapter]), on the book in
+     * ListenUp's player: answered with that book, else why it isn't set. iOS's intent resumes the latest book when
+     * none is loaded; [resumedBookId] names that book, and the timer waits until the player holds it, so it never
+     * lands on the book the player held before. The wait and the player's restore share one [AssistantDeadline]: once
+     * it passes, the timer is refused as having nothing loaded to time.
      */
     suspend fun setSleepTimer(
         minutes: Int?,
         untilEndOfChapter: Boolean,
         resumedBookId: String?,
-    ): AppError? {
+    ): AssistantPlayerChange {
         val deadline = AssistantDeadline(timeSource)
         if (resumedBookId != null) {
             val _ =
@@ -141,18 +141,30 @@ class AssistantIntents(
         }
         val set =
             withTimeoutOrNull(deadline.left) { commands.setSleepTimer(minutes, untilEndOfChapter) }
-                ?: return PlaybackError.NothingLoaded(debugInfo = "the player wasn't restored in time")
-        return set.errorOrNull()
+                ?: AppResult.Failure(PlaybackError.NothingLoaded(debugInfo = "the player wasn't restored in time"))
+        return when (set) {
+            is AppResult.Failure -> set.error.refusedChange()
+            is AppResult.Success -> set.data.book.changed()
+        }
     }
 
-    /** Play the loaded book at [speed]; null when it plays at it, else why it doesn't. */
-    suspend fun setPlaybackSpeed(speed: Float): AppError? = commands.setPlaybackSpeed(speed).errorOrNull()
+    /** Play the book in ListenUp's player at [speed]: answered with that book, else why it doesn't. */
+    suspend fun setPlaybackSpeed(speed: Float): AssistantPlayerChange =
+        when (val change = commands.setPlaybackSpeed(speed)) {
+            is AppResult.Failure -> change.error.refusedChange()
+            is AppResult.Success -> change.data.book.changed()
+        }
 
-    /** Move to the start of chapter [chapterNumber], counted from 1, of the loaded book. */
+    /** Move the book in ListenUp's player to the start of chapter [chapterNumber], counted from 1. */
     suspend fun goToChapter(chapterNumber: Int): AssistantChapterMove =
         when (val move = commands.goToChapter(chapterNumber)) {
-            is AppResult.Failure -> AssistantChapterMove(chapter = null, refusal = move.error)
-            is AppResult.Success -> AssistantChapterMove(chapter = move.data, refusal = null)
+            is AppResult.Failure -> {
+                AssistantChapterMove(chapter = null, bookTitle = null, refusal = move.error)
+            }
+
+            is AppResult.Success -> {
+                AssistantChapterMove(chapter = move.data.chapter, bookTitle = move.data.book.title, refusal = null)
+            }
         }
 
     /** Why the call can't go on as the listener: no one signed in, or the sign-in undecided when time ran out. */
@@ -212,10 +224,31 @@ data class AssistantShelfAddition(
     val refusal: AppError?,
 )
 
+/**
+ * A change an assistant made to the book in ListenUp's player ([AssistantIntents.setSleepTimer],
+ * [AssistantIntents.setPlaybackSpeed]), named so the answer says which book it was, or the [refusal].
+ */
+data class AssistantPlayerChange(
+    /** The book changed, or null when refused. */
+    val bookId: String?,
+    /** That book's title, or null when refused or this device has none for it. */
+    val bookTitle: String?,
+    /** Why nothing changed, or null when the book changed. */
+    val refusal: AppError?,
+)
+
+private fun CommandedBook.changed(): AssistantPlayerChange =
+    AssistantPlayerChange(bookId = bookId.value, bookTitle = title, refusal = null)
+
+private fun AppError.refusedChange(): AssistantPlayerChange =
+    AssistantPlayerChange(bookId = null, bookTitle = null, refusal = this)
+
 /** The chapter an assistant moved to ([AssistantIntents.goToChapter]), or the [refusal]. */
 data class AssistantChapterMove(
     /** The chapter moved to, or null when refused. */
     val chapter: ValidatedChapter?,
+    /** The title of the book moved, or null when refused or this device has none for it. */
+    val bookTitle: String?,
     /** Why the request was refused, or null when the playhead moved. */
     val refusal: AppError?,
 )

@@ -69,15 +69,21 @@ class AssistantReadiness(
 
     /**
      * The player as an assistant may act on it: the loaded book once this device's is restored (or whatever the
-     * player holds after [within]), and that book's chapters: the prepared ones while the player holds the book, and
-     * the library's before it is prepared or while the player has yet to publish what it prepared.
+     * player holds after [within]), its title, and its chapters: the prepared ones while the player holds the book,
+     * and the library's before it is prepared or while the player has yet to publish what it prepared. After a
+     * restart the restored book is the latest one in progress, which the listener may not have opened on this device.
      */
     suspend fun restoredPlayer(): RestoredPlayer {
         val state = withTimeoutOrNull(within) { session.state.first { it !is PlayerSessionState.Restoring } }
-        val loaded = (state ?: session.state.value) as? PlayerSessionState.Loaded ?: return RestoredPlayer(null, [])
+        val loaded =
+            (state ?: session.state.value) as? PlayerSessionState.Loaded ?: return RestoredPlayer(null, [], null)
         // The player publishes the chapters it prepared a moment after it takes the book up; until then, the library's.
         val prepared = if (loaded.isEngineBound) session.chapters.value else []
-        return RestoredPlayer(loaded, prepared.ifEmpty { books.getChapters(loaded.bookId.value) })
+        return RestoredPlayer(
+            loadedBook = loaded,
+            chapters = prepared.ifEmpty { books.getChapters(loaded.bookId.value) },
+            loadedTitle = books.getBookListItem(loaded.bookId.value)?.title,
+        )
     }
 }
 
@@ -87,8 +93,12 @@ class AssistantReadiness(
  */
 internal val READINESS_BOUND: Duration = 10.seconds
 
-/** The player as [AssistantReadiness.restoredPlayer] found it: the [loadedBook], if any, and its [chapters]. */
+/**
+ * The player as [AssistantReadiness.restoredPlayer] found it: the [loadedBook], if any, its [chapters], and its
+ * [loadedTitle], null when nothing is loaded or this device has no title for the book.
+ */
 data class RestoredPlayer(
     val loadedBook: PlayerSessionState.Loaded?,
     val chapters: List<Chapter>,
+    val loadedTitle: String?,
 )

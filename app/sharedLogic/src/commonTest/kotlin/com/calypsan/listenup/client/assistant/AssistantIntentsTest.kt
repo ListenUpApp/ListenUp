@@ -192,17 +192,32 @@ class AssistantIntentsTest :
         intentsTest("the sleep timer is set to the end of the chapter, or for the minutes asked") { rig ->
             rig.intents
                 .setSleepTimer(minutes = null, untilEndOfChapter = true, resumedBookId = null)
+                .refusal
                 .shouldBeNull()
             rig.intents
                 .setSleepTimer(minutes = 45, untilEndOfChapter = false, resumedBookId = null)
+                .refusal
                 .shouldBeNull()
 
             rig.player.commands shouldBe ["sleep ${SleepTimerMode.EndOfChapter}", "sleep ${SleepTimerMode.Duration(45)}"]
         }
 
+        intentsTest("each player command names the book it acted on, the one in the player, maybe restored unopened") { rig ->
+            val timer = rig.intents.setSleepTimer(minutes = 20, untilEndOfChapter = false, resumedBookId = null)
+            timer.bookId shouldBe "b1"
+            timer.bookTitle shouldBe "The Girl Who Kicked the Hornet's Nest"
+
+            val speed = rig.intents.setPlaybackSpeed(1.5f)
+            speed.bookId shouldBe "b1"
+            speed.bookTitle shouldBe "The Girl Who Kicked the Hornet's Nest"
+
+            rig.intents.goToChapter(2).bookTitle shouldBe "The Girl Who Kicked the Hornet's Nest"
+        }
+
         intentsTest("a sleep timer outside 1 to 720 minutes is refused, never clamped") { rig ->
             rig.intents
                 .setSleepTimer(minutes = 721, untilEndOfChapter = false, resumedBookId = null)
+                .refusal
                 .shouldBeInstanceOf<ValidationError>()
             rig.player.commands.shouldBeEmpty()
         }
@@ -212,6 +227,7 @@ class AssistantIntentsTest :
 
             rig.intents
                 .setSleepTimer(minutes = null, untilEndOfChapter = true, resumedBookId = null)
+                .refusal
                 .shouldBeInstanceOf<PlaybackError.NoChapters>()
         }
 
@@ -228,7 +244,7 @@ class AssistantIntentsTest :
             rig.player.commands.shouldBeEmpty()
 
             rig.playerState.value = rig.player.loadedBook!!
-            answer.await().shouldBeNull()
+            answer.await().refusal.shouldBeNull()
             rig.player.commands shouldBe ["sleep ${SleepTimerMode.Duration(30)}"]
         }
 
@@ -243,7 +259,7 @@ class AssistantIntentsTest :
             advanceTimeBy(13.seconds + 1.milliseconds)
 
             answer.isCompleted shouldBe true
-            answer.await().shouldBeInstanceOf<PlaybackError.NothingLoaded>()
+            answer.await().refusal.shouldBeInstanceOf<PlaybackError.NothingLoaded>()
             rig.player.commands.shouldBeEmpty()
         }
 
@@ -252,6 +268,7 @@ class AssistantIntentsTest :
 
             rig.intents
                 .setSleepTimer(minutes = 30, untilEndOfChapter = false, resumedBookId = null)
+                .refusal
                 .shouldBeNull()
             rig.player.commands shouldBe ["sleep ${SleepTimerMode.Duration(30)}"]
         }
@@ -315,9 +332,11 @@ class AssistantIntentsTest :
         intentsTest("the speed is set within 0.5 to 3.0, and anything outside it is refused in the player's own words") { rig ->
             rig.intents
                 .setPlaybackSpeed(1.5f)
+                .refusal
                 .shouldBeNull()
             rig.intents
                 .setPlaybackSpeed(3.5f)
+                .refusal
                 .shouldBeInstanceOf<ValidationError>()
                 .message shouldBe
                 "The speed must be from 0.5 to 3.0."
@@ -330,6 +349,7 @@ class AssistantIntentsTest :
 
             rig.intents
                 .setPlaybackSpeed(1.25f)
+                .refusal
                 .shouldBeInstanceOf<PlaybackError.NotStarted>()
             rig.player.commands.shouldBeEmpty()
         }
@@ -528,6 +548,7 @@ private class FakeAssistantPlayer : AssistantPlayer {
             TestData.chapter(id = "c1", title = "One", startTime = 60_000L),
             TestData.chapter(id = "c2", title = "Epilogue", startTime = 120_000L),
         ]
+    var title: String? = "The Girl Who Kicked the Hornet's Nest"
     val commands = mutableListOf<String>()
 
     /** How long the restore takes, as the real one may, up to its own bound. */
@@ -535,7 +556,7 @@ private class FakeAssistantPlayer : AssistantPlayer {
 
     override suspend fun restored(): RestoredPlayer {
         delay(restoreDelay)
-        return RestoredPlayer(loadedBook, chapters)
+        return RestoredPlayer(loadedBook, chapters, title)
     }
 
     override fun setSleepTimer(mode: SleepTimerMode) {

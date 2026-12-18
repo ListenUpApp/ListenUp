@@ -136,6 +136,16 @@ class AssistantReadinessTest :
             }
         }
 
+        test("the restored book is named by its title, so an answer can say which book it acted on") {
+            runTest {
+                withReadiness(storedBookId = "b1") { rig, readiness ->
+                    rig.withBook("b1")
+
+                    readiness.restoredPlayer().loadedTitle shouldBe "The Great Gatsby"
+                }
+            }
+        }
+
         test("a book the player has just taken up, before its prepared chapters arrive, answers the library's") {
             runTest {
                 withReadiness(storedBookId = "b1") { rig, readiness ->
@@ -157,6 +167,7 @@ class AssistantReadinessTest :
                 withReadiness { _, readiness ->
                     val player = readiness.restoredPlayer()
                     player.loadedBook shouldBe null
+                    player.loadedTitle shouldBe null
                     player.chapters.shouldBeEmpty()
                 }
             }

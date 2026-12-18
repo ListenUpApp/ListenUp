@@ -78,29 +78,37 @@ data class ShelfAddition(
     val wasAlreadyOnShelf: Boolean,
 )
 
-/** The sleep timer, as it was just set. */
+/** The sleep timer, as it was just set, and the audiobook it was set for. */
 @AppFunctionSerializable(isDescribedByKDoc = true)
 data class SleepTimerSetting(
+    /** The ID of the audiobook in ListenUp's player, which the timer runs for. */
+    val bookId: String,
+    /** The title of that audiobook, or null when ListenUp has none for it. */
+    val bookTitle: String?,
     /** Minutes until playback stops, or null when it stops at the end of the current chapter instead. */
     val minutes: Int?,
     /** Whether playback stops at the end of the current chapter. */
     val untilEndOfChapter: Boolean,
 )
 
-/** The speed the current audiobook now plays at. */
+/** The speed the audiobook in ListenUp's player now plays at. */
 @AppFunctionSerializable(isDescribedByKDoc = true)
 data class PlaybackSpeed(
-    /** The ID of the current audiobook. */
+    /** The ID of the audiobook in ListenUp's player. */
     val bookId: String,
+    /** The title of that audiobook, or null when ListenUp has none for it. */
+    val bookTitle: String?,
     /** The playback speed, where 1.0 is normal speed. */
     val speed: Float,
 )
 
-/** The chapter of the current audiobook that playback moved to. */
+/** The chapter of the audiobook in ListenUp's player that playback moved to. */
 @AppFunctionSerializable(isDescribedByKDoc = true)
 data class ChapterPosition(
-    /** The ID of the current audiobook. */
+    /** The ID of the audiobook in ListenUp's player. */
     val bookId: String,
+    /** The title of that audiobook, or null when ListenUp has none for it. */
+    val bookTitle: String?,
     /** The chapter's number, counting from 1. */
     val chapterNumber: Int,
     /** The chapter's title. */
