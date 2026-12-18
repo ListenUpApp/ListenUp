@@ -67,7 +67,9 @@ final class Dependencies: Sendable {
 
     /// The shared player's engine seam: `PlayerCoordinator` executes its commands and reports back into it.
     var nativePlayerEngine: NativePlayerEngine { resolve { KoinHelper.shared.getNativePlayerEngine() } }
-    var playbackProgressReporter: PlaybackProgressReporter { resolve { KoinHelper.shared.getPlaybackProgressReporter() } }
+    var playbackProgressReporter: PlaybackProgressReporter {
+        resolve { KoinHelper.shared.getPlaybackProgressReporter() }
+    }
     var playbackPreferences: PlaybackPreferences { resolve { KoinHelper.shared.getPlaybackPreferences() } }
 
     // MARK: - Library services
@@ -177,7 +179,9 @@ final class Dependencies: Sendable {
     func createEditProfileViewModel() -> EditProfileViewModel { KoinHelper.shared.getEditProfileViewModel() }
     func createShelfDetailViewModel() -> ShelfDetailViewModel { KoinHelper.shared.getShelfDetailViewModel() }
     func createMyShelvesViewModel() -> MyShelvesViewModel { KoinHelper.shared.getMyShelvesViewModel() }
-    func createCreateEditShelfViewModel() -> CreateEditShelfViewModel { KoinHelper.shared.getCreateEditShelfViewModel() }
+    func createCreateEditShelfViewModel() -> CreateEditShelfViewModel {
+        KoinHelper.shared.getCreateEditShelfViewModel()
+    }
     func createSettingsViewModel() -> SettingsViewModel { KoinHelper.shared.getSettingsViewModel() }
     func createDevicesViewModel() -> DevicesViewModel { KoinHelper.shared.getDevicesViewModel() }
     func createHardcoverSettingsViewModel() -> HardcoverSettingsViewModel {
@@ -210,7 +214,9 @@ final class Dependencies: Sendable {
     func createAdminViewModel() -> AdminViewModel { KoinHelper.shared.getAdminViewModel() }
     func createAdminInboxViewModel() -> AdminInboxViewModel { KoinHelper.shared.getAdminInboxViewModel() }
     func createAdminSettingsViewModel() -> AdminSettingsViewModel { KoinHelper.shared.getAdminSettingsViewModel() }
-    func createLibrarySettingsViewModel() -> LibrarySettingsViewModel { KoinHelper.shared.getLibrarySettingsViewModel() }
+    func createLibrarySettingsViewModel() -> LibrarySettingsViewModel {
+        KoinHelper.shared.getLibrarySettingsViewModel()
+    }
     func createCreateInviteViewModel() -> CreateInviteViewModel { KoinHelper.shared.getCreateInviteViewModel() }
     func createABSImportHubViewModel() -> ABSImportHubViewModel { KoinHelper.shared.getABSImportHubViewModel() }
     func createImportFlowViewModel() -> ImportFlowViewModel { KoinHelper.shared.getImportFlowViewModel() }
@@ -219,12 +225,18 @@ final class Dependencies: Sendable {
         KoinHelper.shared.getOrganizeSettingsViewModel()
     }
     func createUploadBooksViewModel() -> UploadBooksViewModel { KoinHelper.shared.getUploadBooksViewModel() }
-    func createRestoreFromFileViewModel() -> RestoreFromFileViewModel { KoinHelper.shared.getRestoreFromFileViewModel() }
+    func createRestoreFromFileViewModel() -> RestoreFromFileViewModel {
+        KoinHelper.shared.getRestoreFromFileViewModel()
+    }
     func createRestoreBackupViewModel(backupId: String) -> RestoreBackupViewModel {
         KoinHelper.shared.getRestoreBackupViewModel(backupId: backupId)
     }
-    func createAdminCollectionsViewModel() -> AdminCollectionsViewModel { KoinHelper.shared.getAdminCollectionsViewModel() }
-    func createAdminCategoriesViewModel() -> AdminCategoriesViewModel { KoinHelper.shared.getAdminCategoriesViewModel() }
+    func createAdminCollectionsViewModel() -> AdminCollectionsViewModel {
+        KoinHelper.shared.getAdminCollectionsViewModel()
+    }
+    func createAdminCategoriesViewModel() -> AdminCategoriesViewModel {
+        KoinHelper.shared.getAdminCategoriesViewModel()
+    }
     func createAdminCollectionDetailViewModel(collectionId: String) -> AdminCollectionDetailViewModel {
         KoinHelper.shared.getAdminCollectionDetailViewModel(collectionId: collectionId)
     }
