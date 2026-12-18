@@ -143,6 +143,58 @@ class PlaybackStarterTest :
             }
         }
 
+        test("a listener's Play of the same book while the caller waits makes the load theirs, kept past the bound") {
+            runTest {
+                withRig { rig, starter ->
+                    rig.withBook("b1")
+                    val gate = CompletableDeferred<Unit>()
+                    rig.engine.loadSuspension = { gate.await() }
+                    runCurrent()
+
+                    val answer =
+                        async(start = CoroutineStart.UNDISPATCHED) {
+                            starter.playAndAwait(BookId("b1"), within = 10.seconds)
+                        }
+                    runCurrent()
+                    rig.session.playBook(BookId("b1"), startAtMs = null)
+                    answer
+                        .await()
+                        .shouldBeInstanceOf<AppResult.Failure>()
+                        .error
+                        .shouldBeInstanceOf<PlaybackError.CouldNotStart>()
+                    runCurrent()
+                    gate.complete(Unit)
+                    runCurrent()
+
+                    rig.loaded.phase shouldBe PlayerPhase.Playing
+                }
+            }
+        }
+
+        test("a listener's own load already in flight when the caller asks is left alone when the caller gives up") {
+            runTest {
+                withRig { rig, starter ->
+                    rig.withBook("b1")
+                    val gate = CompletableDeferred<Unit>()
+                    rig.engine.loadSuspension = { gate.await() }
+                    runCurrent()
+                    rig.session.playBook(BookId("b1"), startAtMs = null)
+                    runCurrent()
+
+                    starter
+                        .playAndAwait(BookId("b1"), within = 10.seconds)
+                        .shouldBeInstanceOf<AppResult.Failure>()
+                        .error
+                        .shouldBeInstanceOf<PlaybackError.CouldNotStart>()
+                    runCurrent()
+                    gate.complete(Unit)
+                    runCurrent()
+
+                    rig.loaded.phase shouldBe PlayerPhase.Playing
+                }
+            }
+        }
+
         test("a book this device does not have answers NotFound, and the book playing keeps playing") {
             runTest {
                 withRig { rig, starter ->

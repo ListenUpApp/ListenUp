@@ -70,6 +70,9 @@ class PlayerSession(
     private val restoring = MutableStateFlow(true)
     private var generation = 0
     private var loadJob: Job? = null
+
+    /** The start [playBookFor] began, with its load generation, until it is called off or made the listener's. */
+    private var callerClaim: Pair<CallerStart, Int>? = null
     private val sleep = PlayerSleep(engine = engine, sleepTimer = sleepTimer, scope = scope)
 
     /** The book a load is in flight for, set synchronously so a double tap is swallowed in the same tick. */
@@ -190,7 +193,7 @@ class PlayerSession(
             persisted == null && current != null && isHeldInMemory(current) -> {
                 // A cleared key that lands under a load in flight or a book the engine plays is stale: the cold
                 // start's first read, or Close's clear arriving after the next Play. Write the book back.
-                scope.launch { rememberLoaded(current.bookId) }
+                scope.launch { loadedBooks.rememberLoaded(current.bookId) }
             }
 
             persisted == null -> {
@@ -224,7 +227,7 @@ class PlayerSession(
             current == null || current.bookId != held -> {
                 stage.value = SessionStage.Engine(held)
                 pendingStart.value = PlaybackStart.Resume
-                scope.launch { rememberLoaded(held) }
+                scope.launch { loadedBooks.rememberLoaded(held) }
             }
 
             current is SessionStage.Idle || current is SessionStage.Failed -> {
@@ -268,7 +271,7 @@ class PlayerSession(
                     loadedBooks.clear()
                     // A book loaded while the clear was being written (Close, then Play at once) is the loaded
                     // book: the clear must not leave the device thinking nothing is loaded.
-                    stage.value?.let { rememberLoaded(it.bookId) }
+                    stage.value?.let { loadedBooks.rememberLoaded(it.bookId) }
                 } finally {
                     closeClearsInFlight--
                 }
@@ -310,19 +313,31 @@ class PlayerSession(
         startAtMs: Long?,
     ) {
         onPlayer {
+            // A Play of the book a caller is starting makes that start the listener's, which the caller can't call off.
+            callerClaim = null
+            // A plain repeat tap for the book already preparing is swallowed (a double tap).
             if (startAtMs == null && preparingBookId.value == bookId) return@onPlayer
-            val loaded = loadedOrNull()
-            val resumable =
-                loaded != null &&
-                    loaded.bookId == bookId &&
-                    loaded.isEngineBound &&
-                    loaded.phase !is PlayerPhase.Finished &&
-                    loaded.phase !is PlayerPhase.Failed &&
-                    (stage.value as? SessionStage.Engine)?.halted != true
-            if (resumable) {
-                resumeHeldBook(bookId, heldBookResume.plan(bookId, startAtMs, durationMs.value))
-                return@onPlayer
-            }
+            beginPlay(bookId, startAtMs)
+        }
+    }
+
+    /** [playBook] for a caller that may call off what it began ([abandonStart]); a start it repeats is not its own. */
+    internal fun playBookFor(start: CallerStart) {
+        onPlayer {
+            if (preparingBookId.value == start.bookId) return@onPlayer
+            beginPlay(start.bookId, startAtMs = null)
+            callerClaim = start to generation
+        }
+    }
+
+    /** [playBook]'s body once a repeat tap is ruled out: resume the held book, or start a load. */
+    private fun beginPlay(
+        bookId: BookId,
+        startAtMs: Long?,
+    ) {
+        if (loadedOrNull().resumesOnPlay(bookId, stage.value)) {
+            resumeHeldBook(bookId, heldBookResume.plan(bookId, startAtMs, durationMs.value))
+        } else {
             // A plain Play of the loaded, not-prepared book honours where the listener moved it.
             val pending = pendingStart.value.takeIf { stage.value?.bookId == bookId }
             startLoad(bookId, startAtMs?.let(PlaybackStart::At) ?: pending ?: PlaybackStart.Resume)
@@ -352,7 +367,7 @@ class PlayerSession(
             scope.launch(start = CoroutineStart.UNDISPATCHED) {
                 var handedOver = false
                 try {
-                    rememberLoaded(bookId)
+                    loadedBooks.rememberLoaded(bookId)
                     val result = engine.load(bookId, start)
                     // A failure while the book still has a proactive reason (offline and not downloaded, server
                     // unreachable, session lapsed) is that reason, not a generic one: back to Idle, which shows it
@@ -364,7 +379,7 @@ class PlayerSession(
                         when (result) {
                             is AppResult.Success -> {
                                 handedOver = true
-                                applySeekQueuedWhilePreparing()
+                                engine.applySeekQueuedWhilePreparing(pendingStart)
                                 SessionStage.Engine(bookId, serverConversion = result.data.serverConversion)
                             }
 
@@ -394,11 +409,17 @@ class PlayerSession(
     }
 
     /**
-     * Call off [bookId]'s start for a caller that stopped waiting (an assistant's window to start audio has closed):
-     * a load in flight is cancelled and buffering is paused, so nothing starts late. Anything else is left alone.
+     * Call off [start] for a caller that stopped waiting (an assistant's window to start audio has closed): a load in
+     * flight is cancelled and buffering is paused, so nothing starts late. Only a start [playBookFor] began and the
+     * listener has not made theirs since is touched; anything else is left alone. The book playing before [start]
+     * stays stopped: starting a book stops the one before it.
      */
-    fun abandonStart(bookId: BookId) {
+    internal fun abandonStart(start: CallerStart) {
         onPlayer {
+            val claim = callerClaim ?: return@onPlayer
+            if (claim.first !== start || claim.second != generation) return@onPlayer
+            callerClaim = null
+            val bookId = start.bookId
             val phase = loadedOrNull()?.takeIf { it.bookId == bookId }?.phase
             if (phase == PlayerPhase.Preparing) stage.value = SessionStage.Idle(bookId).also { cancelLoad() }
             if (phase == PlayerPhase.Buffering || phase == PlayerPhase.Reconnecting) playPause()
@@ -436,25 +457,6 @@ class PlayerSession(
     private fun seekEngineTo(positionMs: Long) {
         chapterInfoAt(positionMs, chapters.value, durationMs.value)?.let { landed -> sleep.onUserMovedTo(landed.index) }
         engine.seekTo(positionMs)
-    }
-
-    /** Remember [bookId] as this device's loaded book. Best-effort: a failed write never stops a book playing. */
-    private suspend fun rememberLoaded(bookId: BookId) {
-        try {
-            loadedBooks.setLoaded(bookId)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            logger.warn(e) { "Could not remember ${bookId.value} as the loaded book" }
-        }
-    }
-
-    /** A scrub made while the book prepared ([seekTo]) lands on the engine now that it holds the book. */
-    private fun applySeekQueuedWhilePreparing() {
-        val queued = pendingStart.value as? PlaybackStart.At ?: return
-        pendingStart.value = PlaybackStart.Resume
-        val lastMs = engine.durationMs.value - 1
-        engine.seekTo(if (lastMs > 0) queued.positionMs.coerceIn(0L, lastMs) else queued.positionMs)
     }
 
     /**
@@ -797,6 +799,21 @@ internal data class FinishDates(
     val finishedAtMs: Long?,
     val startedAtMs: Long?,
 )
+
+/**
+ * Whether Play of [bookId] resumes this loaded book, which the engine holds and which is neither finished nor
+ * stopped by a failure ([stage] halted), rather than loading it again.
+ */
+private fun PlayerSessionState.Loaded?.resumesOnPlay(
+    bookId: BookId,
+    stage: SessionStage?,
+): Boolean =
+    this != null &&
+        this.bookId == bookId &&
+        isEngineBound &&
+        phase !is PlayerPhase.Finished &&
+        phase !is PlayerPhase.Failed &&
+        (stage as? SessionStage.Engine)?.halted != true
 
 /**
  * Whether a failure has stopped this engine-bound book: it shows the failure, or a dismissed one halted it. Nothing

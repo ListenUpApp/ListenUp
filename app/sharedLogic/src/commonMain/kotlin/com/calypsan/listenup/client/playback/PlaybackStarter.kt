@@ -57,14 +57,15 @@ class PlaybackStarter(
     ): AppResult<BookId> {
         refusal(bookId)?.let { return AppResult.Failure(it) }
         val before = session.state.value
-        session.playBook(bookId, startAtMs = null)
+        val start = CallerStart(bookId)
+        session.playBookFor(start)
         var outcome: AppResult<BookId>? = null
         try {
             outcome = withTimeoutOrNull(within) { session.state.startOutcome(bookId, before) }
         } finally {
             // The window to start audio closes with this answer, or with the caller giving up first (a cancelled
             // call): a start that went on would begin where it is refused.
-            if (outcome == null) session.abandonStart(bookId)
+            if (outcome == null) session.abandonStart(start)
         }
         return outcome ?: AppResult.Failure(
             PlaybackError.CouldNotStart(debugInfo = "${bookId.value} was not playing $within after the start"),
@@ -107,6 +108,14 @@ class PlaybackStarter(
             }
         }
 }
+
+/**
+ * One caller's start of [bookId]. The session tells starts apart by identity, not equality, so a caller calls off
+ * what it began and never a start the listener or another caller made ([PlayerSession.abandonStart]).
+ */
+internal data class CallerStart(
+    val bookId: BookId,
+)
 
 /**
  * The first answer [bookId]'s start gives: playing (a sleep fade is still playing), or the failure it ended in. A
