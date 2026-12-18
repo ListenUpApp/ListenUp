@@ -107,6 +107,7 @@ data class SettingsUiState(
  * server sync happens in background. Failures are logged but don't
  * revert local state.
  */
+@Suppress("LongParameterList") // DI constructor: each param is a distinct domain responsibility.
 class SettingsViewModel(
     private val libraryPreferences: LibraryPreferences,
     private val localPreferences: LocalPreferences,
