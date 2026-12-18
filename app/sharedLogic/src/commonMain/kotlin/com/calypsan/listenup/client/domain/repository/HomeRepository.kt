@@ -35,15 +35,6 @@ interface HomeRepository {
     suspend fun getContinueListening(limit: Int = 10): AppResult<List<ContinueListeningBook>>
 
     /**
-     * iOS-safe accessor: the most-recent "continue listening" book, or `null`. Use from Swift —
-     * never `await` the `AppResult`-returning [getContinueListening] (Swift Export bridge trap).
-     */
-    suspend fun getResumeBookOrNull(): ContinueListeningBook? =
-        getContinueListening(limit = 1)
-            .valueOrNull { homeRepositoryLogger.warn { "getResumeBookOrNull: ${it.debugInfo ?: it.message}" } }
-            ?.firstOrNull()
-
-    /**
      * iOS-safe accessor: up to [limit] "continue listening" books, most recent first, or an empty
      * list when the read fails (logged). Use from Swift — never `await` the `AppResult`-returning
      * [getContinueListening] (Swift Export bridge trap). Swift Export does not bridge default
