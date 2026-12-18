@@ -32,8 +32,6 @@ class AssistantIntentsModuleVerifyTest :
                         SearchRepository::class,
                         ShelfRepository::class,
                         StatsRepository::class,
-                        // The readiness's sign-in, handed on as a function reference: verify() sees its erased type.
-                        Function1::class,
                         // The player's state, read off the session in the definition: verify() sees only the flow.
                         StateFlow::class,
                     ],

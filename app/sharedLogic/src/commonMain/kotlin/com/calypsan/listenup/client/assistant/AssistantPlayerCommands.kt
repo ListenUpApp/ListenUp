@@ -27,11 +27,17 @@ class SessionAssistantPlayer(
 ) : AssistantPlayer {
     override suspend fun restored(): RestoredPlayer = readiness.restoredPlayer()
 
-    override fun setSleepTimer(mode: SleepTimerMode) = session.setSleepTimer(mode)
+    override fun setSleepTimer(mode: SleepTimerMode) {
+        session.setSleepTimer(mode)
+    }
 
-    override fun setSpeed(speed: Float) = session.setSpeed(speed)
+    override fun setSpeed(speed: Float) {
+        session.setSpeed(speed)
+    }
 
-    override fun seekTo(positionMs: Long) = session.seekTo(positionMs)
+    override fun seekTo(positionMs: Long) {
+        session.seekTo(positionMs)
+    }
 }
 
 /**
@@ -49,7 +55,12 @@ class AssistantPlayerCommands(
         val [loadedBook, chapters] = player.restored()
         val mode =
             AssistantRequests
-                .sleepTimer(minutes, untilEndOfChapter, loadedBook, chapters)
+                .sleepTimer(
+                    minutes = minutes,
+                    untilEndOfChapter = untilEndOfChapter,
+                    loaded = loadedBook,
+                    chapters = chapters,
+                )
                 .getOrElse { return AppResult.Failure(it) }
         player.setSleepTimer(mode)
         return AppResult.Success(mode)

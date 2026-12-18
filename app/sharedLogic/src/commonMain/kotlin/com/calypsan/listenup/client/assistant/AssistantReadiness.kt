@@ -27,7 +27,7 @@ class AssistantReadiness(
     private val session: PlayerSession,
     private val books: BookRepository,
     private val within: Duration = READINESS_BOUND,
-) {
+) : AssistantSignIn {
     private val deciding = Mutex()
 
     /**
@@ -35,7 +35,7 @@ class AssistantReadiness(
      * still the listener's, whose library is on this device. Answers [AuthError.SessionNotFound] when no one is signed
      * in, and [AuthError.CredentialsUnavailable], worth retrying, when the sign-in can't be read within [within].
      */
-    suspend fun signedIn(): AppResult<UserId> {
+    override suspend fun signedIn(): AppResult<UserId> {
         val decided =
             withTimeoutOrNull(within) {
                 deciding.withLock {

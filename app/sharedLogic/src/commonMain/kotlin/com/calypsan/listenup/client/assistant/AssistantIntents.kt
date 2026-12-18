@@ -113,7 +113,7 @@ class AssistantIntents(
 }
 
 /** Books an assistant asked for ([AssistantIntents]), or the [refusal] that stopped the request. */
-class AssistantBookList(
+data class AssistantBookList(
     /** The books, in the order asked for; empty when refused. */
     val books: List<BookListItem>,
     /** Why the request was refused, or null when it was answered. */
@@ -121,7 +121,7 @@ class AssistantBookList(
 )
 
 /** The listener's week an assistant asked for ([AssistantIntents.listeningStats]), or the [refusal]. */
-class AssistantWeek(
+data class AssistantWeek(
     /** The week, or null when refused. */
     val stats: WeeklyStats?,
     /** Why the request was refused, or null when it was answered. */
@@ -129,7 +129,7 @@ class AssistantWeek(
 )
 
 /** The listener's own shelves an assistant asked for ([AssistantIntents.myShelves]), or the [refusal]. */
-class AssistantShelfList(
+data class AssistantShelfList(
     /** The shelves, most recently changed first; empty when refused. */
     val shelves: List<Shelf>,
     /** Why the request was refused, or null when it was answered. */
@@ -137,7 +137,7 @@ class AssistantShelfList(
 )
 
 /** A book an assistant put on a shelf ([AssistantIntents.addToShelf]), or the [refusal]. */
-class AssistantShelfAddition(
+data class AssistantShelfAddition(
     /** The shelf the book is on, or null when refused. */
     val shelf: Shelf?,
     /** Whether the book was already on the shelf, so nothing changed. */
@@ -147,7 +147,7 @@ class AssistantShelfAddition(
 )
 
 /** The chapter an assistant moved to ([AssistantIntents.goToChapter]), or the [refusal]. */
-class AssistantChapterMove(
+data class AssistantChapterMove(
     /** The chapter moved to, or null when refused. */
     val chapter: ValidatedChapter?,
     /** Why the request was refused, or null when the playhead moved. */

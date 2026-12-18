@@ -12,8 +12,13 @@ import com.calypsan.listenup.client.domain.repository.SearchRepository
 import com.calypsan.listenup.client.domain.repository.StatsRepository
 import kotlinx.coroutines.flow.first
 
-/** Who is signed in, once it is known ([AssistantReadiness.signedIn]); every assistant request that reads asks. */
-fun interface AssistantSignIn {
+/**
+ * Who is signed in, once it is known ([AssistantReadiness] answers it); every assistant request that reads asks.
+ *
+ * A plain interface, not a `fun interface`: Swift Export bridges a public fun interface's SAM constructor, and for a
+ * suspend method returning a generic type (this one's `AppResult<UserId>`) that bridge does not compile (Kotlin 2.4).
+ */
+interface AssistantSignIn {
     /** The signed-in listener, or why there is none. */
     suspend fun signedIn(): AppResult<UserId>
 }

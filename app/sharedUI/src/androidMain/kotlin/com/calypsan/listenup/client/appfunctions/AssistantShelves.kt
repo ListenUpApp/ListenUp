@@ -5,7 +5,6 @@ import com.calypsan.listenup.client.assistant.AssistantSignIn
 import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.ShelfRepository
 
-
 /**
  * The listener's own shelves, for the assistant functions: listed and added to as [AssistantShelving] does for every
  * platform's assistant, told as an Android assistant is told them.

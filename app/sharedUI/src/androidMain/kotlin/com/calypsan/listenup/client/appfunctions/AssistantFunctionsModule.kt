@@ -5,14 +5,14 @@ import com.calypsan.listenup.client.assistant.AssistantPlayerConnection
 import com.calypsan.listenup.client.assistant.AssistantReadiness
 import com.calypsan.listenup.client.assistant.AssistantSignIn
 import com.calypsan.listenup.client.assistant.SessionAssistantPlayer
+import org.koin.dsl.bind
 import org.koin.dsl.module
 
 /** What [ListenUpAppFunctionEntryPoint] injects: the work behind each assistant function, kept out of the service. */
 internal val assistantFunctionsModule =
     module {
-        single { AssistantReadiness(auth = get(), session = get(), books = get()) }
+        single { AssistantReadiness(auth = get(), session = get(), books = get()) } bind AssistantSignIn::class
         single { AssistantPlayerConnection(controller = get(), session = get()) }
-        single<AssistantSignIn> { AssistantSignIn(get<AssistantReadiness>()::signedIn) }
         single {
             AssistantLibrary(
                 search = get(),

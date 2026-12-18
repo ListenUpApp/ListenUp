@@ -46,10 +46,12 @@ class AssistantPlaybackTest {
     private val startBounds = mutableListOf<Duration>()
 
     private val signIn =
-        AssistantSignIn {
-            delay(signInTakes)
-            events += "signed in"
-            signedIn
+        object : AssistantSignIn {
+            override suspend fun signedIn(): AppResult<UserId> {
+                delay(signInTakes)
+                events += "signed in"
+                return this@AssistantPlaybackTest.signedIn
+            }
         }
 
     private val starter =

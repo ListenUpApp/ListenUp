@@ -2,9 +2,11 @@ package com.calypsan.listenup.client.appfunctions
 
 import androidx.appfunctions.AppFunctionInvalidArgumentException
 import androidx.appfunctions.AppFunctionPermissionRequiredException
+import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.assistant.AssistantRequests
+import com.calypsan.listenup.client.assistant.AssistantSignIn
 import com.calypsan.listenup.client.domain.GenreShare
 import com.calypsan.listenup.client.domain.WeeklyStats
 import com.calypsan.listenup.client.domain.model.BookDownloadStatus
@@ -154,11 +156,14 @@ class AssistantLibraryTest {
                 object : StatsRepository {
                     override fun observeWeeklyStats(): Flow<WeeklyStats> = flowOf(week).filter { decided }
                 }
-            val library =
-                AssistantLibrary(search, books, positions, downloads, home, waiting) {
-                    decided = true
-                    signIn.signedIn()
+            val deciding =
+                object : AssistantSignIn {
+                    override suspend fun signedIn(): AppResult<UserId> {
+                        decided = true
+                        return signIn.signedIn()
+                    }
                 }
+            val library = AssistantLibrary(search, books, positions, downloads, home, waiting, deciding)
 
             library.listeningStats().currentStreakDays shouldBe 4
         }

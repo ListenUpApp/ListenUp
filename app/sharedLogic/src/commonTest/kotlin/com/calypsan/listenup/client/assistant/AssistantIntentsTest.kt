@@ -77,10 +77,22 @@ class AssistantIntentsTest :
                 val rig = IntentsRig()
                 rig.signIn.answer = AppResult.Failure(AuthError.SessionNotFound())
 
-                rig.intents.searchBooks("dune").refusal.shouldBeInstanceOf<AuthError.SessionNotFound>()
-                rig.intents.continueListening(null).refusal.shouldBeInstanceOf<AuthError.SessionNotFound>()
-                rig.intents.listeningStats().refusal.shouldBeInstanceOf<AuthError.SessionNotFound>()
-                rig.intents.myShelves().refusal.shouldBeInstanceOf<AuthError.SessionNotFound>()
+                rig.intents
+                    .searchBooks("dune")
+                    .refusal
+                    .shouldBeInstanceOf<AuthError.SessionNotFound>()
+                rig.intents
+                    .continueListening(null)
+                    .refusal
+                    .shouldBeInstanceOf<AuthError.SessionNotFound>()
+                rig.intents
+                    .listeningStats()
+                    .refusal
+                    .shouldBeInstanceOf<AuthError.SessionNotFound>()
+                rig.intents
+                    .myShelves()
+                    .refusal
+                    .shouldBeInstanceOf<AuthError.SessionNotFound>()
                 rig.intents
                     .addToShelf("b1", "s1")
                     .refusal
@@ -105,9 +117,16 @@ class AssistantIntentsTest :
             runTest {
                 val rig = IntentsRig()
 
-                rig.intents.continueListening(21).refusal.shouldBeInstanceOf<ValidationError>().message shouldBe
+                rig.intents
+                    .continueListening(21)
+                    .refusal
+                    .shouldBeInstanceOf<ValidationError>()
+                    .message shouldBe
                     "The limit must be from 1 to 20."
-                rig.intents.continueListening(0).refusal.shouldBeInstanceOf<ValidationError>()
+                rig.intents
+                    .continueListening(0)
+                    .refusal
+                    .shouldBeInstanceOf<ValidationError>()
             }
         }
 
@@ -129,7 +148,10 @@ class AssistantIntentsTest :
                 val rig = IntentsRig()
                 rig.shelves.mine.value = [shelf("s1"), shelf("theirs", ownerId = "someone-else"), shelf("s2")]
 
-                rig.intents.myShelves().shelves.map { it.idString } shouldBe ["s1", "s2"]
+                rig.intents
+                    .myShelves()
+                    .shelves
+                    .map { it.idString } shouldBe ["s1", "s2"]
             }
         }
 
@@ -151,7 +173,10 @@ class AssistantIntentsTest :
                 val rig = IntentsRig()
                 rig.shelves.mine.value = [shelf("theirs", ownerId = "someone-else")]
 
-                rig.intents.addToShelf("b1", "theirs").refusal.shouldBeInstanceOf<ShelfError.NotFound>()
+                rig.intents
+                    .addToShelf("b1", "theirs")
+                    .refusal
+                    .shouldBeInstanceOf<ShelfError.NotFound>()
                 rig.shelves.writes.shouldBeEmpty()
             }
         }
@@ -160,10 +185,16 @@ class AssistantIntentsTest :
             runTest {
                 val rig = IntentsRig()
 
-                rig.intents.addToShelf("gone", "s1").refusal.shouldBeInstanceOf<BookError.NotFound>()
+                rig.intents
+                    .addToShelf("gone", "s1")
+                    .refusal
+                    .shouldBeInstanceOf<BookError.NotFound>()
 
                 rig.shelves.refusal = BookError.HeldForReview()
-                rig.intents.addToShelf("b1", "s1").refusal.shouldBeInstanceOf<BookError.HeldForReview>()
+                rig.intents
+                    .addToShelf("b1", "s1")
+                    .refusal
+                    .shouldBeInstanceOf<BookError.HeldForReview>()
             }
         }
 
@@ -171,9 +202,17 @@ class AssistantIntentsTest :
             runTest {
                 val rig = IntentsRig()
 
-                rig.intents.addToShelf(" ", "s1").refusal.shouldBeInstanceOf<ValidationError>().message shouldBe
+                rig.intents
+                    .addToShelf(" ", "s1")
+                    .refusal
+                    .shouldBeInstanceOf<ValidationError>()
+                    .message shouldBe
                     "An audiobook ID is needed."
-                rig.intents.addToShelf("b1", "").refusal.shouldBeInstanceOf<ValidationError>().message shouldBe
+                rig.intents
+                    .addToShelf("b1", "")
+                    .refusal
+                    .shouldBeInstanceOf<ValidationError>()
+                    .message shouldBe
                     "A shelf ID is needed."
                 rig.signIn.asks shouldBe 0
             }
@@ -249,7 +288,10 @@ class AssistantIntentsTest :
                 val rig = IntentsRig()
 
                 rig.intents.setPlaybackSpeed(1.5f).shouldBeNull()
-                rig.intents.setPlaybackSpeed(3.5f).shouldBeInstanceOf<ValidationError>().message shouldBe
+                rig.intents
+                    .setPlaybackSpeed(3.5f)
+                    .shouldBeInstanceOf<ValidationError>()
+                    .message shouldBe
                     "The speed must be from 0.5 to 3.0."
 
                 rig.player.commands shouldBe ["speed 1.5"]
@@ -284,11 +326,18 @@ class AssistantIntentsTest :
             runTest {
                 val rig = IntentsRig()
 
-                rig.intents.goToChapter(4).refusal.shouldBeInstanceOf<ValidationError>().message shouldBe
+                rig.intents
+                    .goToChapter(4)
+                    .refusal
+                    .shouldBeInstanceOf<ValidationError>()
+                    .message shouldBe
                     "The chapter number must be from 1 to 3."
 
                 rig.player.loadedBook = PlayerSessionState.Loaded(BookId("b1"), PlayerPhase.Finished, isEngineBound = false)
-                rig.intents.goToChapter(1).refusal.shouldBeInstanceOf<PlaybackError.BookFinished>()
+                rig.intents
+                    .goToChapter(1)
+                    .refusal
+                    .shouldBeInstanceOf<PlaybackError.BookFinished>()
                 rig.player.commands.shouldBeEmpty()
             }
         }

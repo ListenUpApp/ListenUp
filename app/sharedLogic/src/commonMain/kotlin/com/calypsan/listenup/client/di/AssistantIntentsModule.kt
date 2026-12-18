@@ -9,6 +9,7 @@ import com.calypsan.listenup.client.assistant.AssistantShelving
 import com.calypsan.listenup.client.assistant.AssistantSignIn
 import com.calypsan.listenup.client.assistant.SessionAssistantPlayer
 import com.calypsan.listenup.client.playback.PlayerSession
+import org.koin.dsl.bind
 import org.koin.dsl.module
 
 /**
@@ -18,8 +19,7 @@ import org.koin.dsl.module
  */
 internal val assistantIntentsModule =
     module {
-        single { AssistantReadiness(auth = get(), session = get(), books = get()) }
-        single { AssistantSignIn(get<AssistantReadiness>()::signedIn) }
+        single { AssistantReadiness(auth = get(), session = get(), books = get()) } bind AssistantSignIn::class
         single { AssistantQueries(search = get(), books = get(), home = get(), stats = get(), signIn = get()) }
         single { AssistantShelving(shelves = get(), books = get(), signIn = get()) }
         single<AssistantPlayer> { SessionAssistantPlayer(session = get(), readiness = get()) }
