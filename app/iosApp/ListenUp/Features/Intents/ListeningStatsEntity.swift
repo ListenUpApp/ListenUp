@@ -40,10 +40,15 @@ struct ListeningStatsEntity: TransientAppEntity, Equatable {
             .formatted(.units(allowed: [.hours, .minutes], width: .wide))
     }
 
+    /// The week as Siri says it: the streak, when there is one, and this week's listening.
+    var summary: LocalizedStringResource {
+        currentStreakDays > 0
+            ? .intentsStatsSummary(Int32(clamping: currentStreakDays), listeningThisWeekText)
+            : .intentsStatsSummaryNoStreak(listeningThisWeekText)
+    }
+
     var displayRepresentation: DisplayRepresentation {
-        DisplayRepresentation(stringLiteral: String(
-            localized: .intentsStatsSummary(Int32(clamping: currentStreakDays), listeningThisWeekText)
-        ))
+        DisplayRepresentation(stringLiteral: String(localized: summary))
     }
 
     static func == (lhs: ListeningStatsEntity, rhs: ListeningStatsEntity) -> Bool {

@@ -27,8 +27,6 @@ struct ListenUpApp: App {
         Log.info("ListenUp iOS app initialized")
         // Make the app's player available to the playback App Intents (Siri, Shortcuts, Control Center).
         AppDependencyManager.shared.add(dependency: PlaybackController() as any PlaybackControlling)
-        // Make the "resume my book" read available to ResumePlaybackIntent (Siri / Control Center).
-        AppDependencyManager.shared.add(dependency: LastPlayedBookProvider() as any LastPlayedBookProviding)
         // Make the assistant's requests (search, Continue Listening, stats, shelves, speed, chapter) available
         // to their App Intents, over the shared rules Android's assistant functions use.
         AppDependencyManager.shared.add(dependency: KotlinListeningAssistant() as any ListeningAssistant)

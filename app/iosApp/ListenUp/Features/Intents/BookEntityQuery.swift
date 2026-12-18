@@ -1,6 +1,5 @@
 import AppIntents
 import Foundation
-@preconcurrency import Shared
 
 /// Resolves `BookEntity` values for App Intents / Siri — the "Play <book>" and "Add to Shelf" path.
 ///
@@ -18,21 +17,15 @@ struct BookEntityQuery: EntityStringQuery {
         return try await assistant.searchBooks(matching: string)
     }
 
-    /// Re-hydrate known entity ids (Shortcuts persists the selected book by id).
-    /// Missing ids — a book deleted since the shortcut was built — drop out.
+    /// Re-hydrate known entity ids (Shortcuts persists the selected book by id). Missing ids — a book
+    /// deleted since the shortcut was built — drop out, and so does a book held for review since, which
+    /// can be neither played nor shelved.
     func entities(for identifiers: [String]) async throws -> [BookEntity] {
-        var results: [BookEntity] = []
-        for id in identifiers {
-            if let item = try await Dependencies.shared.bookRepository.getBookListItem(id: id) {
-                results.append(BookEntity.from(item))
-            }
-        }
-        return results
+        try await assistant.playableBooks(ids: identifiers)
     }
 
-    /// Suggestions shown in the Shortcuts editor. The search treats a blank query as "no match", so this is
-    /// intentionally empty rather than a catalog dump — title resolution happens on the spoken phrase.
+    /// Suggestions shown in the Shortcuts editor: the books in progress, as Continue Listening lists them.
     func suggestedEntities() async throws -> [BookEntity] {
-        []
+        try await assistant.booksInProgress(limit: 5)
     }
 }

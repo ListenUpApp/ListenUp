@@ -47,46 +47,47 @@ public struct SkipBackwardIntent: LiveActivityIntent {
 /// Resumes the user's most-recently-played in-progress audiobook — "Resume my book
 /// in ListenUp" (no book name) and the Control Center / Lock Screen resume button.
 ///
-/// Reads the last-played book id from the app's offline-first store (the same
-/// "Continue Listening" source the Home screen renders) via `LastPlayedBookProviding`,
-/// then starts it through the shared `PlaybackControlling` seam — both dependencies
-/// the app registers with `AppDependencyManager` at launch.
+/// Resumes through the shared `PlaybackControlling` seam, which plays the loaded book, else the
+/// latest book in progress (the same "Continue Listening" source the Home screen renders), and
+/// returns once it plays: a book that can't play is refused in the shared error's words, and
+/// with nothing to resume it throws a spoken, user-facing error.
 ///
 /// A `LiveActivityIntent` (not `AudioPlaybackIntent`): like the other package controls,
 /// `perform()` runs in the app's process, so the Control Center button reaches the real
-/// player. `openAppWhenRun` opens the app so cold-start playback can foreground the
-/// player; when there is nothing to resume it throws a spoken, user-facing error.
+/// player. `openAppWhenRun` opens the app so cold-start playback can foreground the player.
 public struct ResumePlaybackIntent: LiveActivityIntent {
     public static let title: LocalizedStringResource = "Resume Audiobook"
     public static let openAppWhenRun = true
 
     @Dependency public var playback: any PlaybackControlling
-    @Dependency public var lastPlayed: any LastPlayedBookProviding
 
     public init() {}
 
     @MainActor
     public func perform() async throws -> some IntentResult {
-        guard let bookId = await lastPlayed.mostRecentBookId() else {
+        guard try await playback.resume() != nil else {
             throw ResumePlaybackError.nothingToResume
         }
-        playback.playBook(id: bookId)
         return .result()
     }
 }
 
 /// "Set a sleep timer in ListenUp" — a countdown of `minutes` (default 30, as on Android), or until the
-/// current chapter ends.
+/// current chapter ends, on the book in ListenUp's player, which after a restart is the most recent book
+/// in progress. The answer names that book.
 ///
-/// With nothing loaded it first resumes the most recent book, as the Android launcher shortcut does.
-/// `PlayerCoordinator.play(bookId:)` retargets the player (and its sleep timer) synchronously on the main
-/// actor, so the timer set right after belongs to the resumed book. With nothing to resume it throws the
-/// same spoken error as `ResumePlaybackIntent` and sets no timer.
+/// With nothing loaded it first resumes the most recent book, as the Android launcher shortcut does, and
+/// the timer waits until the player holds that book (`resumedBookId`), so it never lands on another.
+/// With nothing to resume it throws the same spoken error as `ResumePlaybackIntent` and sets no timer.
 ///
 /// The two parameters are one choice: `untilEndOfChapter` on means the chapter's end, and `minutes`, which
-/// always holds a value here (its default keeps "set a sleep timer" one step, as on Android), is not sent.
-/// So the "minutes or the end of the chapter, not both" refusal Android's assistant can meet has no iOS
-/// form; every other refusal (a chapterless book's chapter end) is the shared rule's (`IntentRefusal`).
+/// always holds a value here (its default keeps "set a sleep timer" one step, as on Android), is not sent —
+/// and the summary hides it (https://developer.apple.com/documentation/appintents/parametersummary). So the
+/// "minutes or the end of the chapter, not both" refusal Android's assistant can meet has no iOS form; every
+/// other refusal (a chapterless book's chapter end) is the shared rule's (`IntentRefusal`).
+///
+/// This package has no string catalog, so its titles, summaries and dialog are English literals, as its
+/// sibling intents' are.
 public struct SleepTimerIntent: LiveActivityIntent {
     public static let title: LocalizedStringResource = "Set Sleep Timer"
     public static let openAppWhenRun = true
@@ -94,27 +95,49 @@ public struct SleepTimerIntent: LiveActivityIntent {
     @Parameter(title: "Minutes", default: 30, inclusiveRange: (1, 720))
     public var minutes: Int
 
-    @Parameter(title: "intents.sleep_timer_end_of_chapter", default: false)
+    @Parameter(title: "Until End of Chapter", default: false)
     public var untilEndOfChapter: Bool
 
     @Dependency public var playback: any PlaybackControlling
-    @Dependency public var lastPlayed: any LastPlayedBookProviding
+
+    public static var parameterSummary: some ParameterSummary {
+        When(\.$untilEndOfChapter, .equalTo, true) {
+            Summary("Sleep at the end of the chapter") {
+                \.$untilEndOfChapter
+            }
+        } otherwise: {
+            Summary("Sleep in \(\.$minutes) minutes") {
+                \.$untilEndOfChapter
+            }
+        }
+    }
 
     public init() {}
 
     @MainActor
-    public func perform() async throws -> some IntentResult {
+    public func perform() async throws -> some IntentResult & ProvidesDialog {
+        var resumedBookId: String?
         if !playback.hasLoadedBook {
-            guard let bookId = await lastPlayed.mostRecentBookId() else {
+            guard let resumed = try await playback.resume() else {
                 throw ResumePlaybackError.nothingToResume
             }
-            playback.playBook(id: bookId)
+            resumedBookId = resumed
         }
-        try await playback.setSleepTimer(
+        let title = try await playback.setSleepTimer(
             minutes: untilEndOfChapter ? nil : minutes,
-            untilEndOfChapter: untilEndOfChapter
+            untilEndOfChapter: untilEndOfChapter,
+            resumedBookId: resumedBookId
         )
-        return .result()
+        return .result(dialog: Self.dialog(minutes: untilEndOfChapter ? nil : minutes, bookTitle: title))
+    }
+
+    /// What Siri says once the timer is set: how long, and on which book.
+    static func dialog(minutes: Int?, bookTitle: String) -> IntentDialog {
+        switch minutes {
+        case nil: IntentDialog("Sleep timer set for the end of the chapter in \(bookTitle).")
+        case 1: IntentDialog("Sleep timer set for 1 minute on \(bookTitle).")
+        case let minutes?: IntentDialog("Sleep timer set for \(minutes) minutes on \(bookTitle).")
+        }
     }
 }
 

@@ -25,7 +25,6 @@ app/iosApp/ListenUp/Features/ChapterEditor/ChapterEditRow.swift 1
 app/iosApp/ListenUp/Features/ChapterEditor/ChapterEditorView.swift 1
 app/iosApp/ListenUp/Features/ChapterEditor/ChapterTimelineModel.swift 2
 app/iosApp/ListenUp/Features/ChapterEditor/ChapterTimelineView.swift 1
-app/iosApp/ListenUp/Features/Intents/LastPlayedBookProvider.swift 1
 app/iosApp/ListenUp/Features/LibrarySetup/ChooseFoldersView.swift 1
 app/iosApp/ListenUp/Features/Main/LibrarySidebarBadges.swift 1
 app/iosApp/ListenUp/Features/Main/MainShellModel.swift 6
@@ -87,7 +86,7 @@ app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/presentation/
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/presentation/connection/ConnectionHealthViewModel.kt 1
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/presentation/imageframe/FrameEditorState.kt 1
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/presentation/shelf/MyShelvesViewModel.kt 1
-app/sharedLogic/src/iosMain/kotlin/com/calypsan/listenup/client/di/Koin.ios.kt 2
+app/sharedLogic/src/iosMain/kotlin/com/calypsan/listenup/client/di/Koin.ios.kt 1
 app/sharedLogic/src/jsMain/kotlin/com/calypsan/listenup/client/data/covertheme/BrowserCoverPixelReader.kt 1
 app/sharedUI/src/androidMain/kotlin/com/calypsan/listenup/client/ListenUp.kt 2
 app/sharedUI/src/androidMain/kotlin/com/calypsan/listenup/client/automotive/BrowseTreeProvider.kt 2

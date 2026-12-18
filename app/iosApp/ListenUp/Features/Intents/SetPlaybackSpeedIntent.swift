@@ -1,7 +1,8 @@
 import AppIntents
 @preconcurrency import Shared
 
-/// "Set Playback Speed" — plays the current audiobook at a speed from 0.5× to 3.0×. The counterpart of
+/// "Set Playback Speed" — plays the audiobook in ListenUp's player (after a restart, the most recent one in
+/// progress) at a speed from 0.5× to 3.0×. The counterpart of
 /// Android's `setPlaybackSpeed`, refusing what it refuses through the shared rule: a speed outside the range
 /// (refused, never clamped, so Siri never reports a change that didn't happen), nothing loaded, or a book not
 /// playing yet.
@@ -17,9 +18,16 @@ struct SetPlaybackSpeedIntent: AppIntent {
 
     @Dependency var assistant: any ListeningAssistant
 
+    /// How the intent reads in the Shortcuts editor (https://developer.apple.com/documentation/appintents/parametersummary).
+    static var parameterSummary: some ParameterSummary {
+        Summary("Set playback speed to \(\.$speed)")
+    }
+
+    /// Answers with the book it changed, so the listener hears which one that was.
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        try await assistant.changeSpeed(to: speed)
-        return .result(dialog: IntentDialog(.intentsSpeedSet(PlaybackPresets.shared.speedLabel(speed: Float(speed)))))
+        let bookTitle = try await assistant.changeSpeed(to: speed)
+        let label = PlaybackPresets.shared.speedLabel(speed: Float(speed))
+        return .result(dialog: IntentDialog(.intentsSpeedSet(bookTitle, label)))
     }
 }

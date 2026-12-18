@@ -42,7 +42,6 @@ import com.calypsan.listenup.client.domain.repository.CoverThemeRepository
 import com.calypsan.listenup.client.data.repository.CoverThemeRepositoryImpl
 import com.calypsan.listenup.client.data.covertheme.AppleCoverPixelReader
 import com.calypsan.listenup.client.domain.repository.InstanceRepository
-import com.calypsan.listenup.client.domain.repository.LoadedBookRepository
 import com.calypsan.listenup.client.domain.repository.LocalPreferences
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.client.domain.repository.AuthSession
@@ -539,9 +538,6 @@ object KoinHelper {
 
     /** The assistant's requests as the App Intents make them: Siri, Shortcuts and Apple Intelligence. */
     fun getAssistantIntents(): AssistantIntents = resolve(AssistantIntents::class)
-
-    /** The loaded book's id, or null (App Intents' and Control Center's resume, spec §4.4). Plain-typed for Swift. */
-    suspend fun loadedBookIdOrNull(): String? = resolve(LoadedBookRepository::class).loadedBookId()?.value
 }
 
 /**

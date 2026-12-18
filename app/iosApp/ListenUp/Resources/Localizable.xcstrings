@@ -19097,6 +19097,17 @@
         }
       }
     },
+    "intents.add_to_shelf_added_untitled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Added the audiobook to %1$@."
+          }
+        }
+      }
+    },
     "intents.add_to_shelf_already": {
       "extractionState": "manual",
       "localizations": {
@@ -19104,6 +19115,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ is already on %2$@."
+          }
+        }
+      }
+    },
+    "intents.add_to_shelf_already_untitled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The audiobook is already on %1$@."
           }
         }
       }
@@ -19169,7 +19191,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chapter %1$d: %2$@."
+            "value": "Chapter %1$d of %2$@: %3$@."
           }
         }
       }
@@ -19273,6 +19295,17 @@
         }
       }
     },
+    "intents.search_found_more": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Found %1$@, and %2$d more."
+          }
+        }
+      }
+    },
     "intents.search_none": {
       "extractionState": "manual",
       "localizations": {
@@ -19361,17 +19394,6 @@
         }
       }
     },
-    "intents.sleep_timer_end_of_chapter": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Until End of Chapter"
-          }
-        }
-      }
-    },
     "intents.speed_description": {
       "extractionState": "manual",
       "localizations": {
@@ -19400,7 +19422,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Playing at %1$@."
+            "value": "Playing %1$@ at %2$@."
           }
         }
       }
@@ -19460,6 +19482,17 @@
         }
       }
     },
+    "intents.stats_summary_no_streak": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You listened %1$@ this week."
+          }
+        }
+      }
+    },
     "intents.stats_this_week": {
       "extractionState": "manual",
       "localizations": {
@@ -19489,6 +19522,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Top Genres"
+          }
+        }
+      }
+    },
+    "intents.the_audiobook": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the audiobook"
           }
         }
       }

@@ -57,7 +57,7 @@ struct ListenUpShortcuts: AppShortcutsProvider {
         AppShortcut(
             intent: ContinueListeningIntent(),
             phrases: [
-                "What am I listening to in \(.applicationName)",
+                "What's in progress in \(.applicationName)",
                 "Show my books in progress in \(.applicationName)"
             ],
             shortTitle: "intents.continue_listening_title",

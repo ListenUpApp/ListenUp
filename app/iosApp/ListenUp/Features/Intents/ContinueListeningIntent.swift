@@ -13,6 +13,11 @@ struct ContinueListeningIntent: AppIntent {
 
     @Dependency var assistant: any ListeningAssistant
 
+    /// How the intent reads in the Shortcuts editor (https://developer.apple.com/documentation/appintents/parametersummary).
+    static var parameterSummary: some ParameterSummary {
+        Summary("List up to \(\.$limit) books in progress")
+    }
+
     @MainActor
     func perform() async throws -> some ReturnsValue<[BookEntity]> & ProvidesDialog {
         let books = try await assistant.booksInProgress(limit: limit)

@@ -1,93 +1,8 @@
 import AppIntents
+import Foundation
 import Testing
 @testable import ListenUp
 @testable import ListenUpActivityKit
-
-/// Records which control method the intent invoked.
-final class FakePlaybackController: PlaybackControlling {
-    var toggled = false
-    var skippedForward = false
-    var skippedBackward = false
-    var playedBookId: String?
-    var sleepTimerMinutes: Int?
-    var sleepTimerUntilEndOfChapter: Bool?
-    /// When set, the shared rules refused the timer: thrown, and nothing is set.
-    var sleepTimerRefusal: IntentRefusal?
-    /// Every control call in the order it happened, so a sequence ("resume, then set the timer") is assertable.
-    private(set) var calls: [String] = []
-    var hasLoadedBook = false
-
-    func togglePlayPause() { toggled = true }
-    func skipForward() { skippedForward = true }
-    func skipBackward() { skippedBackward = true }
-    func playBook(id: String) {
-        playedBookId = id
-        hasLoadedBook = true
-        calls.append("playBook")
-    }
-    func setSleepTimer(minutes: Int?, untilEndOfChapter: Bool) async throws {
-        if let sleepTimerRefusal { throw sleepTimerRefusal }
-        sleepTimerMinutes = minutes
-        sleepTimerUntilEndOfChapter = untilEndOfChapter
-        calls.append("setSleepTimer")
-    }
-}
-
-/// The assistant's requests, answered from canned values (or `refusal`, thrown by every request), with each
-/// request recorded so a test can assert what the intent asked for.
-final class FakeListeningAssistant: ListeningAssistant {
-    var books: [BookEntity] = []
-    var week = ListeningStatsEntity()
-    var shelves: [ShelfEntity] = []
-    var wasAlreadyOnShelf = false
-    var chapterMove = ChapterMove(number: 1, title: "Chapter", count: 1)
-    var refusal: IntentRefusal?
-    private(set) var requests: [String] = []
-
-    func searchBooks(matching query: String) async throws -> [BookEntity] {
-        try answer("search \(query)", books)
-    }
-
-    func booksInProgress(limit: Int?) async throws -> [BookEntity] {
-        try answer("inProgress \(limit.map(String.init) ?? "nil")", books)
-    }
-
-    func listeningWeek() async throws -> ListeningStatsEntity {
-        try answer("week", week)
-    }
-
-    func ownShelves() async throws -> [ShelfEntity] {
-        try answer("shelves", shelves)
-    }
-
-    func shelve(bookId: String, onShelf shelfId: String) async throws -> ShelfAddition {
-        let shelf = shelves.first { $0.id == shelfId }
-            ?? ShelfEntity(id: shelfId, name: "", bookCount: 0, isPrivate: false)
-        let addition = ShelfAddition(shelf: shelf, wasAlreadyOnShelf: wasAlreadyOnShelf)
-        return try answer("shelve \(bookId) \(shelfId)", addition)
-    }
-
-    func changeSpeed(to speed: Double) async throws {
-        try answer("speed \(speed)", ())
-    }
-
-    func moveToChapter(_ number: Int) async throws -> ChapterMove {
-        try answer("chapter \(number)", chapterMove)
-    }
-
-    private func answer<T>(_ request: String, _ value: T) throws -> T {
-        requests.append(request)
-        if let refusal { throw refusal }
-        return value
-    }
-}
-
-/// Supplies a canned "last-played book id" for `ResumePlaybackIntent` routing tests.
-final class FakeLastPlayedBookProvider: LastPlayedBookProviding {
-    var bookId: String?
-    init(bookId: String?) { self.bookId = bookId }
-    func mostRecentBookId() async -> String? { bookId }
-}
 
 /// The whole App Intents surface, in **one** serialized suite — and it has to be one.
 ///
@@ -192,25 +107,54 @@ struct AppIntentsTests {
 
         _ = try await intent.perform()
 
+        #expect(fake.calls == ["play"])
         #expect(fake.playedBookId == "book-42")
+    }
+
+    /// A held book is refused by the shared starter; Siri says so rather than reporting it played.
+    @Test func playBookIntentSpeaksTheSharedRefusal() async throws {
+        let fake = FakePlaybackController()
+        let refusal = IntentRefusal(message: "This book is held for review.")
+        fake.startRefusal = refusal
+        let intent = PlayBookIntent()
+        intent.target = BookEntity(id: "held", title: "Held", author: nil)
+        intent.playback = fake
+
+        await #expect(throws: refusal) {
+            _ = try await intent.perform()
+        }
+        #expect(fake.playedBookId == nil)
     }
 
     @Test func resumeIntentPlaysTheMostRecentBook() async throws {
         let playback = FakePlaybackController()
+        playback.resumableBookId = "book-99"
         let intent = ResumePlaybackIntent()
         intent.playback = playback
-        intent.lastPlayed = FakeLastPlayedBookProvider(bookId: "book-99")
 
         _ = try await intent.perform()
 
+        #expect(playback.calls == ["resume"])
         #expect(playback.playedBookId == "book-99")
+    }
+
+    @Test func resumeIntentSpeaksTheSharedRefusal() async throws {
+        let playback = FakePlaybackController()
+        playback.resumableBookId = "book-99"
+        let refusal = IntentRefusal(message: "This book couldn't be started.")
+        playback.startRefusal = refusal
+        let intent = ResumePlaybackIntent()
+        intent.playback = playback
+
+        await #expect(throws: refusal) {
+            _ = try await intent.perform()
+        }
     }
 
     @Test func resumeIntentThrowsWhenNothingToResume() async throws {
         let playback = FakePlaybackController()
         let intent = ResumePlaybackIntent()
         intent.playback = playback
-        intent.lastPlayed = FakeLastPlayedBookProvider(bookId: nil)
 
         await #expect(throws: ResumePlaybackError.nothingToResume) {
             _ = try await intent.perform()
@@ -224,31 +168,34 @@ struct AppIntentsTests {
     @Test func sleepTimerWithNothingLoadedResumesTheMostRecentBookThenSetsTheTimer() async throws {
         let playback = FakePlaybackController()
         playback.hasLoadedBook = false
+        playback.resumableBookId = "book-7"
         let intent = SleepTimerIntent()
         intent.minutes = 45
         intent.playback = playback
-        intent.lastPlayed = FakeLastPlayedBookProvider(bookId: "book-7")
 
         _ = try await intent.perform()
 
-        #expect(playback.calls == ["playBook", "setSleepTimer"])
+        #expect(playback.calls == ["resume", "setSleepTimer"])
         #expect(playback.playedBookId == "book-7")
         #expect(playback.sleepTimerMinutes == 45)
+        // The timer waits for the resumed book, never landing on the one the player held before.
+        #expect(playback.sleepTimerResumedBookId == "book-7")
     }
 
     @Test func sleepTimerWithABookLoadedOnlySetsTheTimer() async throws {
         let playback = FakePlaybackController()
         playback.hasLoadedBook = true
+        playback.resumableBookId = "book-7"
         let intent = SleepTimerIntent()
         intent.minutes = 15
         intent.playback = playback
-        intent.lastPlayed = FakeLastPlayedBookProvider(bookId: "book-7")
 
         _ = try await intent.perform()
 
         #expect(playback.calls == ["setSleepTimer"])
         #expect(playback.playedBookId == nil)
         #expect(playback.sleepTimerMinutes == 15)
+        #expect(playback.sleepTimerResumedBookId == nil)
     }
 
     @Test func sleepTimerWithNothingToPlaySetsNothingAndSaysSo() async throws {
@@ -256,7 +203,6 @@ struct AppIntentsTests {
         playback.hasLoadedBook = false
         let intent = SleepTimerIntent()
         intent.playback = playback
-        intent.lastPlayed = FakeLastPlayedBookProvider(bookId: nil)
 
         await #expect(throws: ResumePlaybackError.nothingToResume) {
             _ = try await intent.perform()
@@ -272,7 +218,6 @@ struct AppIntentsTests {
         playback.hasLoadedBook = true
         let intent = SleepTimerIntent()
         intent.playback = playback
-        intent.lastPlayed = FakeLastPlayedBookProvider(bookId: nil)
 
         _ = try await intent.perform()
 
@@ -286,7 +231,6 @@ struct AppIntentsTests {
         intent.minutes = 30
         intent.untilEndOfChapter = true
         intent.playback = playback
-        intent.lastPlayed = FakeLastPlayedBookProvider(bookId: nil)
 
         _ = try await intent.perform()
 
@@ -303,7 +247,6 @@ struct AppIntentsTests {
         let intent = SleepTimerIntent()
         intent.untilEndOfChapter = true
         intent.playback = playback
-        intent.lastPlayed = FakeLastPlayedBookProvider(bookId: nil)
 
         await #expect(throws: refusal) {
             _ = try await intent.perform()
@@ -414,7 +357,7 @@ struct AppIntentsTests {
 
     @Test func goToChapterAsksForTheChapterCountedFromOne() async throws {
         let assistant = FakeListeningAssistant()
-        assistant.chapterMove = ChapterMove(number: 2, title: "One", count: 3)
+        assistant.chapterMove = ChapterMove(number: 2, title: "One", count: 3, bookTitle: "Dune")
         let intent = GoToChapterIntent()
         intent.chapterNumber = 2
         intent.assistant = assistant
@@ -508,8 +451,58 @@ struct AppIntentsTests {
 
     // MARK: - Shortcuts surface
 
-    /// Siri, Spotlight and Shortcuts offer these nine; Search and Sleep timer are the Android launcher's other two.
+    /// Siri, Spotlight and Shortcuts offer these nine: play, resume, play/pause, skip forward and back, search,
+    /// Continue Listening, listening stats and the sleep timer.
     @Test func theShortcutsProviderOffersNineShortcuts() {
         #expect(ListenUpShortcuts.appShortcuts.count == 9)
+    }
+}
+
+// The same serialized suite, continued: Swift Testing runs an extension's tests as the suite's own.
+extension AppIntentsTests {
+
+    // MARK: - Book resolution and what Siri says
+
+    /// A shortcut keeps a book by id; finding it again goes through the shared playable lookup, so a book
+    /// held for review since is never handed back.
+    @Test func theBookQueryFindsKeptBooksThroughThePlayableLookupAndSuggestsBooksInProgress() async throws {
+        let assistant = FakeListeningAssistant()
+        assistant.books = [BookEntity(id: "b1", title: "Dune", author: "Frank Herbert")]
+        let query = BookEntityQuery()
+        query.assistant = assistant
+
+        #expect(try await query.entities(for: ["b1", "held"]).map(\.id) == ["b1"])
+        #expect(try await query.suggestedEntities().map(\.id) == ["b1"])
+        #expect(assistant.requests == ["playable b1,held", "inProgress 5"])
+    }
+
+    /// Siri reads the first three titles and counts the rest; the returned value still carries all of them.
+    @Test func aSearchSpeaksThreeTitlesAndCountsTheRest() async throws {
+        let titles = (1...10).map { "Book \($0)" }
+
+        #expect(String(localized: SearchAudiobooksIntent.found(titles)) == "Found Book 1, Book 2, Book 3, and 7 more.")
+        #expect(String(localized: SearchAudiobooksIntent.found(["Dune", "Emma"])) == "Found Dune and Emma.")
+
+        let assistant = FakeListeningAssistant()
+        assistant.books = titles.map { BookEntity(id: $0, title: $0, author: nil) }
+        let intent = SearchAudiobooksIntent()
+        intent.query = "book"
+        intent.assistant = assistant
+        #expect(try await intent.perform().value?.count == 10)
+    }
+
+    @Test func aWeekWithNoStreakIsToldWithoutOne() {
+        let week = ListeningStatsEntity(currentStreakDays: 0, longestStreakDays: 3, secondsThisWeek: 0, topGenres: [])
+
+        #expect(!String(localized: week.summary).contains("streak"))
+        #expect(String(localized: week.summary).hasPrefix("You listened"))
+    }
+
+    @Test func anUntitledBookIsAddedToAShelfAsTheAudiobook() {
+        let added = AddToShelfIntent.dialog(bookTitle: nil, shelfName: "Want to Read", wasAlreadyOn: false)
+        let already = AddToShelfIntent.dialog(bookTitle: nil, shelfName: "Want to Read", wasAlreadyOn: true)
+
+        #expect(String(localized: added) == "Added the audiobook to Want to Read.")
+        #expect(String(localized: already) == "The audiobook is already on Want to Read.")
     }
 }

@@ -11,8 +11,6 @@ struct ListeningStatsIntent: AppIntent {
     @MainActor
     func perform() async throws -> some ReturnsValue<ListeningStatsEntity> & ProvidesDialog {
         let week = try await assistant.listeningWeek()
-        let streak = Int32(clamping: week.currentStreakDays)
-        let dialog = IntentDialog(.intentsStatsSummary(streak, week.listeningThisWeekText))
-        return .result(value: week, dialog: dialog)
+        return .result(value: week, dialog: IntentDialog(week.summary))
     }
 }
