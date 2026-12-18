@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.appfunctions
 
 import androidx.appfunctions.AppFunctionAppUnknownException
+import androidx.appfunctions.AppFunctionDeniedException
 import androidx.appfunctions.AppFunctionElementNotFoundException
 import androidx.appfunctions.AppFunctionInvalidArgumentException
 import androidx.appfunctions.AppFunctionPermissionRequiredException
@@ -9,6 +10,7 @@ import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.error.BookError
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.error.ShelfError
+import com.calypsan.listenup.api.error.SyncError
 import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.result.AppResult
 import io.kotest.assertions.throwables.shouldThrow
@@ -28,14 +30,14 @@ class AssistantErrorsTest {
     @Test
     fun `an error the caller can do nothing about but report is told as an unknown app failure`() {
         val errors: List<AppError> =
-            [TransportError.NetworkUnavailable(), PlaybackError.UnsupportedFormat(), ShelfError.Forbidden()]
+            [TransportError.NetworkUnavailable(), PlaybackError.UnsupportedFormat(), SyncError.SyncFailed()]
 
         errors.forAll { it.toAppFunctionException().shouldBeInstanceOf<AppFunctionAppUnknownException>() }
     }
 
     @Test
     fun `something that isn't there is told as not found`() {
-        val errors: List<AppError> = [BookError.NotFound(), ShelfError.NotFound()]
+        val errors: List<AppError> = [BookError.NotFound(), ShelfError.NotFound(), PlaybackError.NoLongerAvailable()]
 
         errors.forAll { it.toAppFunctionException().shouldBeInstanceOf<AppFunctionElementNotFoundException>() }
     }
@@ -58,6 +60,13 @@ class AssistantErrorsTest {
             ]
 
         errors.forAll { it.toAppFunctionException().shouldBeInstanceOf<AppFunctionPermissionRequiredException>() }
+    }
+
+    @Test
+    fun `a listener the server won't let do this is told the request was denied`() {
+        val errors: List<AppError> = [ShelfError.Forbidden(), AuthError.PermissionDenied()]
+
+        errors.forAll { it.toAppFunctionException().shouldBeInstanceOf<AppFunctionDeniedException>() }
     }
 
     @Test
