@@ -333,6 +333,7 @@ tasks
 // with a real task edge after KSP, so a clean build packages it; remove once either side packages it itself.
 abstract class SyncAppFunctionAssets : DefaultTask() {
     @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val kspResources: ConfigurableFileCollection
 
     @get:OutputDirectory
@@ -351,8 +352,8 @@ abstract class SyncAppFunctionAssets : DefaultTask() {
 
 val syncAppFunctionAssets =
     tasks.register<SyncAppFunctionAssets>("syncAppFunctionAssets") {
-        kspResources.from(layout.buildDirectory.dir("generated/ksp/android/androidMain/resources"))
-        dependsOn("kspAndroidMain")
+        val ksp = tasks.named<com.google.devtools.ksp.gradle.KspAATask>("kspAndroidMain")
+        kspResources.from(ksp.flatMap { it.kspConfig.resourceOutputDir })
     }
 
 androidComponents {
