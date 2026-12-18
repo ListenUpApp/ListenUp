@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client
 
 import com.calypsan.listenup.client.appfunctions.AssistantAccess
+import com.calypsan.listenup.client.appfunctions.assistantFunctionsModule
 import com.calypsan.listenup.client.appfunctions.assistantFunctionSwitchOrNull
 import com.calypsan.listenup.client.domain.repository.AssistantAccessPreference
 import android.app.ActivityManager
@@ -484,7 +485,8 @@ class ListenUp :
             // Load all shared and Android-specific modules
             modules(
                 androidSharedModules() + androidModule + playbackModule + androidPlaybackModule +
-                    androidPlaybackPresentationModule() + androidDownloadModule + downloadModule,
+                    androidPlaybackPresentationModule() + androidDownloadModule + downloadModule +
+                    assistantFunctionsModule,
             )
         }
 

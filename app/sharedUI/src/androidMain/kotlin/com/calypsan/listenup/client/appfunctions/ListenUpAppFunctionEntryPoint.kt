@@ -38,6 +38,33 @@ data class AudiobookPlayback(
 )
 abstract class ListenUpAppFunctionEntryPoint : AppFunctionService() {
     private val playbackStarter: PlaybackStarter by inject()
+    private val library: AssistantLibrary by inject()
+
+    /**
+     * Searches the user's ListenUp audiobook library by title, author, narrator or series.
+     *
+     * @param query The words to look for, such as a title, an author's name or a series name.
+     * @return Up to 10 matching audiobooks, best match first, with the user's progress in each. Empty when none match.
+     */
+    @AppFunctionDeclaration(isDescribedByKDoc = true, isEnabled = false)
+    suspend fun searchAudiobooks(query: String): List<AudiobookMatch> = library.searchAudiobooks(query)
+
+    /**
+     * Lists the audiobooks the user has started and not finished, most recently played first.
+     *
+     * @param limit How many audiobooks to list, from 1 to 20. If null, lists up to 5.
+     * @return The audiobooks in progress, with how far through each the user is and how long is left.
+     */
+    @AppFunctionDeclaration(isDescribedByKDoc = true, isEnabled = false)
+    suspend fun getContinueListening(limit: Int? = null): List<AudiobookInProgress> = library.continueListening(limit)
+
+    /**
+     * Gets the user's listening streaks and how much they listened over the last seven days.
+     *
+     * @return The current and longest listening streaks in days, this week's listening time and top genres.
+     */
+    @AppFunctionDeclaration(isDescribedByKDoc = true, isEnabled = false)
+    suspend fun getListeningStats(): ListeningStats = library.listeningStats()
 
     /**
      * Plays an audiobook from the user's ListenUp library, from where they left off.

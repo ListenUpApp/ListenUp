@@ -1,0 +1,52 @@
+package com.calypsan.listenup.client.appfunctions
+
+import androidx.appfunctions.AppFunctionSerializable
+
+/** An audiobook in the user's ListenUp library that matches a search. */
+@AppFunctionSerializable(isDescribedByKDoc = true)
+data class AudiobookMatch(
+    /** The audiobook's ID. */
+    val bookId: String,
+    /** The audiobook's title. */
+    val title: String,
+    /** The audiobook's authors, in credit order. Empty when it credits none. */
+    val authors: List<String>,
+    /** The name of the series the audiobook belongs to, or null when it belongs to none. */
+    val series: String?,
+    /** The audiobook's number within its series, such as "3" or "1.5", or null when it has none. */
+    val seriesPosition: String?,
+    /** How much of the audiobook the user has listened to, from 0 (not started) to 100 (finished). */
+    val progressPercent: Int,
+    /** Whether the whole audiobook is downloaded to this device, so it plays without a connection. */
+    val isDownloaded: Boolean,
+)
+
+/** An audiobook the user has started and not finished. */
+@AppFunctionSerializable(isDescribedByKDoc = true)
+data class AudiobookInProgress(
+    /** The audiobook's ID. */
+    val bookId: String,
+    /** The audiobook's title. */
+    val title: String,
+    /** The audiobook's authors, separated by commas. */
+    val authors: String,
+    /** How much of the audiobook the user has listened to, from 1 to 99. 0 when its length isn't known yet. */
+    val progressPercent: Int,
+    /** How much listening is left at normal speed, in seconds. 0 when its length isn't known yet. */
+    val remainingSeconds: Long,
+    /** Whether the whole audiobook is downloaded to this device, so it plays without a connection. */
+    val isDownloaded: Boolean,
+)
+
+/** The user's own listening over the last seven days, and their listening streaks. */
+@AppFunctionSerializable(isDescribedByKDoc = true)
+data class ListeningStats(
+    /** How many days in a row, up to today, the user has listened. */
+    val currentStreakDays: Int,
+    /** The most days in a row the user has ever listened. */
+    val longestStreakDays: Int,
+    /** How long the user listened over the last seven days, today included, in seconds. */
+    val totalSecondsThisWeek: Long,
+    /** Up to three genres the user listened to most over the last seven days, most listened first. */
+    val topGenres: List<String>,
+)
