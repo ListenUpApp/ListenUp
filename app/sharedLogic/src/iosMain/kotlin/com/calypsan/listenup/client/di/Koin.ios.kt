@@ -33,7 +33,6 @@ import com.calypsan.listenup.client.playback.PlaybackProgressReporter
 import com.calypsan.listenup.client.playback.NativePlayerEngine
 import com.calypsan.listenup.client.presentation.player.PlayerViewModel
 import com.calypsan.listenup.client.assistant.AssistantIntents
-import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.domain.repository.DocumentRepository
 import com.calypsan.listenup.client.domain.repository.ImageRepository
@@ -483,8 +482,6 @@ object KoinHelper {
         resolveWithParams(MatchReceiptViewModel::class, [subjectId])
 
     fun getPlaybackProgressReporter(): PlaybackProgressReporter = resolve(PlaybackProgressReporter::class)
-
-    fun getBookRepository(): BookRepository = resolve(BookRepository::class)
 
     fun getHomeRepository(): HomeRepository = resolve(HomeRepository::class)
 
