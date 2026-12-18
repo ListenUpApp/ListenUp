@@ -175,7 +175,7 @@ class AssistantPlaybackTest {
             val answer = playback.resumeListening { openListenUpToPlay(context, it.value) }
 
             answer.bookId shouldBe "b1"
-            answer.title shouldBe "Title b1"
+            answer.bookTitle shouldBe "Title b1"
             events shouldBe ["signed in", "hold", "resume target", "play b1", "release"]
         }
 

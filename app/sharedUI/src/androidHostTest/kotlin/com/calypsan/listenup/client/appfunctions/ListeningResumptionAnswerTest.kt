@@ -31,7 +31,7 @@ class ListeningResumptionAnswerTest {
     fun `the book resuming plays answers playing, with its title and nothing to open`() =
         runTest {
             answer(target = AppResult.Success(BookId("b1")), start = AppResult.Success(BookId("b1"))) shouldBe
-                ListeningResumption(bookId = "b1", title = "Dune", isPlaying = true, openListenUpToPlay = null)
+                ListeningResumption(bookId = "b1", bookTitle = "Dune", isPlaying = true, openListenUpToPlay = null)
             started shouldBe [BookId("b1")]
         }
 
@@ -39,7 +39,7 @@ class ListeningResumptionAnswerTest {
     fun `nothing to resume is an answer that says so, and nothing is started`() =
         runTest {
             answer(target = AppResult.Success(null)) shouldBe
-                ListeningResumption(bookId = null, title = null, isPlaying = false, openListenUpToPlay = null)
+                ListeningResumption(bookId = null, bookTitle = null, isPlaying = false, openListenUpToPlay = null)
             started.shouldBeEmpty()
         }
 

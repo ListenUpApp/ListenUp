@@ -1,25 +1,12 @@
 package com.calypsan.listenup.client.appfunctions
 
-import android.app.PendingIntent
 import androidx.annotation.RequiresApi
 import androidx.appfunctions.AppFunctionDeclaration
 import androidx.appfunctions.AppFunctionElementNotFoundException
 import androidx.appfunctions.AppFunctionInvalidArgumentException
-import androidx.appfunctions.AppFunctionSerializable
 import androidx.appfunctions.AppFunctionService
 import androidx.appfunctions.AppFunctionServiceEntryPoint
 import org.koin.android.ext.android.inject
-
-/** What happened when an audiobook was asked to play. */
-@AppFunctionSerializable(isDescribedByKDoc = true)
-data class AudiobookPlayback(
-    /** The ID of the audiobook that was asked to play. */
-    val bookId: String,
-    /** Whether the audiobook is playing now. */
-    val isPlaying: Boolean,
-    /** Opens ListenUp and plays the audiobook there; present only when it is not playing yet. */
-    val openListenUpToPlay: PendingIntent?,
-)
 
 /**
  * ListenUp's assistant functions. KSP generates `ListenUpAppFunctionService` from this class, the service the

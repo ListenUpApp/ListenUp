@@ -117,13 +117,24 @@ data class ChapterPosition(
     val chapterCount: Int,
 )
 
+/** What happened when an audiobook was asked to play. */
+@AppFunctionSerializable(isDescribedByKDoc = true)
+data class AudiobookPlayback(
+    /** The ID of the audiobook that was asked to play. */
+    val bookId: String,
+    /** Whether the audiobook is playing now. */
+    val isPlaying: Boolean,
+    /** Opens ListenUp and plays the audiobook there; present only when it is not playing yet. */
+    val openListenUpToPlay: PendingIntent?,
+)
+
 /** What happened when the user's listening was asked to resume. */
 @AppFunctionSerializable(isDescribedByKDoc = true)
 data class ListeningResumption(
     /** The ID of the audiobook that was resumed, or null when the user has nothing to resume. */
     val bookId: String?,
-    /** The title of the audiobook that was resumed, or null when the user has nothing to resume. */
-    val title: String?,
+    /** The title of the audiobook that was resumed, or null when there is nothing to resume or ListenUp has none. */
+    val bookTitle: String?,
     /** Whether the audiobook is playing now. */
     val isPlaying: Boolean,
     /** Opens ListenUp and plays the audiobook there; present only when it is not playing yet. */

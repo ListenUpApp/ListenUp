@@ -66,11 +66,11 @@ internal suspend fun listeningResumptionAnswer(
 ): ListeningResumption {
     val bookId =
         target.valueForAssistant()
-            ?: return ListeningResumption(bookId = null, title = null, isPlaying = false, openListenUpToPlay = null)
+            ?: return ListeningResumption(bookId = null, bookTitle = null, isPlaying = false, openListenUpToPlay = null)
     val playback = audiobookPlaybackAnswer(bookId.value, start(bookId)) { openListenUp(bookId) }
     return ListeningResumption(
         bookId = bookId.value,
-        title = titleOf(bookId),
+        bookTitle = titleOf(bookId),
         isPlaying = playback.isPlaying,
         openListenUpToPlay = playback.openListenUpToPlay,
     )
