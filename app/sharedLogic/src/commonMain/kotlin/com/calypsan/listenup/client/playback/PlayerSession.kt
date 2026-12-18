@@ -382,7 +382,7 @@ class PlayerSession(
                         when (result) {
                             is AppResult.Success -> {
                                 handedOver = true
-                                engine.applySeekQueuedWhilePreparing(pendingStart)
+                                pendingStart.value = engine.applySeekQueuedWhilePreparing(pendingStart.value)
                                 SessionStage.Engine(bookId, serverConversion = result.data.serverConversion)
                             }
 

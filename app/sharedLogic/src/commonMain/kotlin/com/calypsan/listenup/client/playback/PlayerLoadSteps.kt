@@ -4,7 +4,6 @@ import com.calypsan.listenup.client.domain.repository.LoadedBookRepository
 import com.calypsan.listenup.core.BookId
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.MutableStateFlow
 
 private val logger = KotlinLogging.logger {}
 
@@ -19,10 +18,13 @@ internal suspend fun LoadedBookRepository.rememberLoaded(bookId: BookId) {
     }
 }
 
-/** A scrub made while the book prepared ([PlayerSession.seekTo]) lands on the engine now that it holds the book. */
-internal fun PlayerEngine.applySeekQueuedWhilePreparing(pendingStart: MutableStateFlow<PlaybackStart>) {
-    val queued = pendingStart.value as? PlaybackStart.At ?: return
-    pendingStart.value = PlaybackStart.Resume
+/**
+ * A scrub made while the book prepared ([PlayerSession.seekTo]) lands on the engine now that it holds the book.
+ * Answers the pending start left after: spent ([PlaybackStart.Resume]) once its seek is made, else [pending] as it was.
+ */
+internal fun PlayerEngine.applySeekQueuedWhilePreparing(pending: PlaybackStart): PlaybackStart {
+    val queued = pending as? PlaybackStart.At ?: return pending
     val lastMs = durationMs.value - 1
     seekTo(if (lastMs > 0) queued.positionMs.coerceIn(0L, lastMs) else queued.positionMs)
+    return PlaybackStart.Resume
 }
