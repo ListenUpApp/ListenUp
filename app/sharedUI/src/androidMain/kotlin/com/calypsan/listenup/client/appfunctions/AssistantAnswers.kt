@@ -29,8 +29,8 @@ data class AudiobookInProgress(
     val bookId: String,
     /** The audiobook's title. */
     val title: String,
-    /** The audiobook's authors, separated by commas. */
-    val authors: String,
+    /** The audiobook's authors, in credit order. */
+    val authors: List<String>,
     /** How much of the audiobook the user has listened to, from 1 to 99. 0 when its length isn't known yet. */
     val progressPercent: Int,
     /** How much listening is left at normal speed, in seconds. 0 when its length isn't known yet. */

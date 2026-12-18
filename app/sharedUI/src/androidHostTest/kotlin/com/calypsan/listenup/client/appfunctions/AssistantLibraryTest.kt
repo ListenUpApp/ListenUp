@@ -129,18 +129,29 @@ class AssistantLibraryTest {
     fun `continue listening answers the books in progress with how far along and how long is left`() =
         runTest {
             home.books = [inProgress("b1", positionMs = 400_000L, durationMs = 1_000_000L, isDownloaded = true)]
+            books.byId += "b1" to book("b1", authors = ["Ann Leckie", "Becky Chambers"])
 
             library.continueListening(limit = null) shouldBe
                 [
                     AudiobookInProgress(
                         bookId = "b1",
                         title = "Book b1",
-                        authors = "Ann Leckie, Becky Chambers",
+                        authors = ["Ann Leckie", "Becky Chambers"],
                         progressPercent = 40,
                         remainingSeconds = 600L,
                         isDownloaded = true,
                     ),
                 ]
+        }
+
+    @Test
+    fun `an author whose name holds a comma stays one author`() =
+        runTest {
+            home.books = [inProgress("b1", positionMs = 1L, durationMs = 2L)]
+            books.byId += "b1" to book("b1", authors = ["Tolkien, J. R. R.", "Christopher Tolkien"])
+
+            library.continueListening(limit = null).single().authors shouldBe
+                ["Tolkien, J. R. R.", "Christopher Tolkien"]
         }
 
     @Test

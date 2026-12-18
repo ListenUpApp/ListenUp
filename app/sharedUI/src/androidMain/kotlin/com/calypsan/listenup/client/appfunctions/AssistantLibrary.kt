@@ -46,11 +46,17 @@ internal class AssistantLibrary(
      */
     suspend fun continueListening(limit: Int?): List<AudiobookInProgress> {
         val count = AssistantRequests.continueListeningLimit(limit).valueForAssistant()
-        return home.getContinueListening(count).valueForAssistant().map { book ->
+        val inProgress = home.getContinueListening(count).valueForAssistant()
+        // Each author by name from the library, not split from Home's joined line, where a name with a comma breaks.
+        val authors =
+            books.getBookListItems(inProgress.map { it.bookId }).associate { item ->
+                item.id.value to item.authors.map { it.name }
+            }
+        return inProgress.map { book ->
             AudiobookInProgress(
                 bookId = book.bookId,
                 title = book.title,
-                authors = book.authorNames,
+                authors = authors[book.bookId].orEmpty(),
                 progressPercent = book.progressPercent,
                 remainingSeconds = book.timeRemainingMs / MS_PER_SECOND,
                 isDownloaded = book.isDownloaded,
