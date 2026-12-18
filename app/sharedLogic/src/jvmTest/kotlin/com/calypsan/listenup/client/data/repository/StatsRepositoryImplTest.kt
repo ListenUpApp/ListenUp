@@ -128,17 +128,29 @@ class StatsRepositoryImplTest :
             try {
                 runTest {
                     db.listeningEventDao().upsert(makeEvent("e1", startedAt = nowMs - 3600_000L, endedAt = nowMs - 1800_000L))
-                    for (undecided in listOf(AuthState.Initializing, AuthState.CheckingServer)) {
-                        val authFlow = MutableStateFlow<AuthState>(undecided)
-                        val repo = buildRepo(db, authFlow)
+                    val authFlow = MutableStateFlow<AuthState>(AuthState.Initializing)
+                    val repo = buildRepo(db, authFlow)
 
-                        val stats = async { repo.observeWeeklyStats().first() }
-                        testScheduler.advanceUntilIdle()
-                        stats.isActive shouldBe true
+                    val stats = async { repo.observeWeeklyStats().first() }
+                    testScheduler.advanceUntilIdle()
+                    stats.isActive shouldBe true
 
-                        authFlow.value = AuthState.Authenticated(UserId("u1"), SessionId("s1"))
-                        stats.await().totalSecondsThisWeek shouldBe 1800L
-                    }
+                    authFlow.value = AuthState.Authenticated(UserId("u1"), SessionId("s1"))
+                    stats.await().totalSecondsThisWeek shouldBe 1800L
+                }
+            } finally {
+                db.close()
+            }
+        }
+
+        test("a lapsed session still sees the listener's own week, kept on this device") {
+            val db = createInMemoryTestDatabase()
+            try {
+                runTest {
+                    db.listeningEventDao().upsert(makeEvent("e1", startedAt = nowMs - 3600_000L, endedAt = nowMs - 1800_000L))
+                    val repo = buildRepo(db, MutableStateFlow<AuthState>(AuthState.SessionLapsed(UserId("u1"))))
+
+                    repo.observeWeeklyStats().first().totalSecondsThisWeek shouldBe 1800L
                 }
             } finally {
                 db.close()
