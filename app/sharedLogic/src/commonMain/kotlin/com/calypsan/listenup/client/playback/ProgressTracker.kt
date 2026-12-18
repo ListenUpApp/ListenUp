@@ -69,6 +69,39 @@ open class ProgressTracker(
     /** Consecutive periodic-tick failures since the last success — see [POSITION_SAVE_FAILURES_TO_SURFACE]. */
     private val consecutivePeriodicFailures = atomic(0)
 
+    /** The last prepared start and the saved position it was rewound from — see [noteStartOffset]. */
+    private val preparedStart = atomic<PreparedStart?>(null)
+
+    /**
+     * The preparer is starting [bookId] at [startMs], [resumedFromMs] being the saved position it backed up
+     * from by auto-rewind (equal to [startMs] when no rewind applied). The rewind is a start offset, never a
+     * saved position, so the start save that follows stores [resumedFromMs]. Without this, the start save
+     * stored the rewound value beside the row's unchanged lastPlayedAt, and every process death before the
+     * next save rewound the book again from it on the next start.
+     */
+    internal fun noteStartOffset(
+        bookId: BookId,
+        startMs: Long,
+        resumedFromMs: Long,
+    ) {
+        preparedStart.value = PreparedStart(bookId = bookId, startMs = startMs, resumedFromMs = resumedFromMs)
+    }
+
+    /**
+     * Where a start at [positionMs] leaves the listener: the position the rewind backed up from when playback
+     * began inside the replayed stretch of the start [noteStartOffset] described, else [positionMs] itself.
+     * A start anywhere else is a place the listener chose (a chapter, a skip, Start over) and is saved as it
+     * is. The note is spent by the first start, whichever book it is for.
+     */
+    private fun positionToSave(
+        bookId: BookId,
+        positionMs: Long,
+    ): Long {
+        val prepared = preparedStart.getAndSet(null) ?: return positionMs
+        val replayed = prepared.bookId == bookId && positionMs in prepared.startMs..<prepared.resumedFromMs
+        return if (replayed) prepared.resumedFromMs else positionMs
+    }
+
     /**
      * Called when playback starts/resumes. When a finished book plays again outside the end credits
      * of [durationMs], a re-listen has begun (see [startRelistenIfPlayingAgain]).
@@ -88,6 +121,10 @@ open class ProgressTracker(
                 speed = speed,
             )
         logger.info { "🎧 LISTENING SESSION STARTED: book=${bookId.value}, position=$positionMs, speed=$speed" }
+        val savedPositionMs = positionToSave(bookId, positionMs)
+        if (savedPositionMs != positionMs) {
+            logger.info { "Start is an auto-rewind of $savedPositionMs: saving that, not the start" }
+        }
 
         // Save position immediately so the book appears in Continue Listening right away
         // This ensures even brief playback sessions are tracked.
@@ -99,7 +136,7 @@ open class ProgressTracker(
                 val r =
                     positionRepository.savePlaybackState(
                         bookId = bookId,
-                        update = PlaybackUpdate.PlaybackStarted(positionMs = positionMs, speed = speed),
+                        update = PlaybackUpdate.PlaybackStarted(positionMs = savedPositionMs, speed = speed),
                     )
             ) {
                 is AppResult.Success -> {
@@ -629,3 +666,10 @@ open class ProgressTracker(
             SessionState.Idle -> 1.0f
         }
 }
+
+/** A start the preparer handed out: [startMs] in [bookId], auto-rewound back from [resumedFromMs]. */
+private data class PreparedStart(
+    val bookId: BookId,
+    val startMs: Long,
+    val resumedFromMs: Long,
+)

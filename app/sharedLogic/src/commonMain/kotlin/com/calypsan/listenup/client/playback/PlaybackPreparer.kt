@@ -257,6 +257,13 @@ class PlaybackPreparer internal constructor(
                 chapters = chapters,
                 totalDurationMs = timeline.totalDurationMs,
             )
+        // The saved position a Resume starts back from. Any other start is exactly where it begins.
+        val resumedFromMs =
+            resolved
+                ?.takeIf { start == PlaybackStart.Resume && !it.isFinished }
+                ?.positionMs
+                ?: resumePositionMs
+        progressTracker.noteStartOffset(bookId, startMs = resumePositionMs, resumedFromMs = resumedFromMs)
         // Starting a finished book over is a new listen-through: clear the flag now, or every later
         // open would take the re-read branch again and throw away how far the listener got.
         // The flag alone is right here: ProgressTracker.isInEndCredits sets it for a book left in its credits.
