@@ -155,6 +155,28 @@ class ProgressTrackerStartOffsetTest :
             }
         }
 
+        test("a save-now at the rewound start keeps the note for the first play") {
+            runTest {
+                // The web saves now on every hidden tab, even with the book still paused at its start.
+                val rig = rewoundRig()
+                rig.tracker.savePositionNow(BOOK, positionMs = REWOUND_START_MS, durationMs = DURATION_MS)
+                rig.stored() shouldBe SAVED_MS
+                rig.start(positionMs = REWOUND_START_MS)
+                rig.stored() shouldBe SAVED_MS
+            }
+        }
+
+        test("a tick at the rewound start keeps the note for the first play") {
+            runTest {
+                val rig = rewoundRig()
+                rig.tracker.onPositionUpdate(BOOK, positionMs = REWOUND_START_MS, speed = 1.0f)
+                advanceUntilIdle()
+                rig.stored() shouldBe SAVED_MS
+                rig.start(positionMs = REWOUND_START_MS)
+                rig.stored() shouldBe SAVED_MS
+            }
+        }
+
         test("a seek away from the rewound start spends the note") {
             runTest {
                 val rig = rewoundRig()

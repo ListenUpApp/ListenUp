@@ -299,6 +299,27 @@ class ManagedPlayerEngineTest :
             }
         }
 
+        test("Close at the rewound start saves the saved place") {
+            runTest {
+                val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
+                try {
+                    val rig = Rig(scope)
+                    rig.manager.onClearPlayback = { rig.tracker.forgetStartOffsets() }
+                    rig.tracker.noteStartOffset(BookId("b1"), startMs = 7_185_000, resumedFromMs = 7_200_000)
+                    rig.manager.currentBookIdFlow.value = BookId("b1")
+                    rig.manager.currentPositionMsFlow.value = 7_185_000
+                    rig.engine.stop()
+                    runCurrent()
+                    rig.positions
+                        .observe(BookId("b1"))
+                        .first()
+                        ?.positionMs shouldBe 7_200_000
+                } finally {
+                    scope.cancel()
+                }
+            }
+        }
+
         test("stop while paused still records the place: a move made while paused is never lost") {
             runTest {
                 val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
