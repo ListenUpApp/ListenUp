@@ -1,0 +1,190 @@
+package com.calypsan.listenup.client.playback
+
+import com.calypsan.listenup.api.error.PlaybackError
+import com.calypsan.listenup.api.error.TransportError
+import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.domain.model.ContinueListeningBook
+import com.calypsan.listenup.client.domain.model.ContinueListeningItem
+import com.calypsan.listenup.client.domain.model.LibraryShowcase
+import com.calypsan.listenup.client.domain.repository.HomeRepository
+import com.calypsan.listenup.client.voice.testContinueListeningBook
+import com.calypsan.listenup.core.BookId
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+
+class PlaybackStarterTest :
+    FunSpec({
+        test("a book that starts playing answers Success with its id") {
+            runTest {
+                withRig { rig, starter ->
+                    rig.withBook("b1")
+                    runCurrent()
+
+                    starter.playAndAwait(BookId("b1")) shouldBe AppResult.Success(BookId("b1"))
+                    rig.loaded.phase shouldBe PlayerPhase.Playing
+                }
+            }
+        }
+
+        test("it answers only once audio moves, not when the command is sent") {
+            runTest {
+                withRig { rig, starter ->
+                    rig.withBook("b1")
+                    val gate = CompletableDeferred<Unit>()
+                    rig.engine.loadSuspension = { gate.await() }
+                    runCurrent()
+
+                    val answer = async(start = CoroutineStart.UNDISPATCHED) { starter.playAndAwait(BookId("b1")) }
+                    runCurrent()
+                    answer.isCompleted shouldBe false
+
+                    gate.complete(Unit)
+                    answer.await() shouldBe AppResult.Success(BookId("b1"))
+                }
+            }
+        }
+
+        test("a load the engine fails answers that failure") {
+            runTest {
+                withRig { rig, starter ->
+                    rig.withBook("b1")
+                    rig.engine.loadResult = AppResult.Failure(PlaybackError.UnsupportedFormat())
+                    runCurrent()
+
+                    starter.playAndAwait(BookId("b1")) shouldBe AppResult.Failure(PlaybackError.UnsupportedFormat())
+                }
+            }
+        }
+
+        test("a book that never starts playing answers CouldNotStart once the bound passes") {
+            runTest {
+                withRig { rig, starter ->
+                    rig.withBook("b1")
+                    rig.engine.phaseAfterLoad = EnginePhase.BUFFERING
+                    runCurrent()
+
+                    val result = starter.playAndAwait(BookId("b1"), within = 10.seconds)
+
+                    result.shouldBeInstanceOf<AppResult.Failure>().error.shouldBeInstanceOf<PlaybackError.CouldNotStart>()
+                    testScheduler.currentTime shouldBe 10_000L
+                }
+            }
+        }
+
+        test("a failure left over from an earlier start is not taken for this start's answer") {
+            runTest {
+                withRig { rig, starter ->
+                    rig.withBook("b1")
+                    rig.engine.loadResult = AppResult.Failure(PlaybackError.UnsupportedFormat())
+                    runCurrent()
+                    starter.playAndAwait(BookId("b1"))
+                    rig.loaded.phase shouldBe PlayerPhase.Failed(PlaybackError.UnsupportedFormat())
+
+                    rig.engine.loadResult = AppResult.Success(EngineLoad(ServerConversion.COVERED))
+                    starter.playAndAwait(BookId("b1")) shouldBe AppResult.Success(BookId("b1"))
+                }
+            }
+        }
+
+        test("cancelling the caller cancels the wait instead of answering a failure") {
+            runTest {
+                withRig { rig, starter ->
+                    rig.withBook("b1")
+                    rig.engine.loadSuspension = { CompletableDeferred<Unit>().await() }
+                    runCurrent()
+
+                    val answer = async { starter.playAndAwait(BookId("b1")) }
+                    runCurrent()
+                    answer.cancel()
+                    runCurrent()
+
+                    answer.isCancelled shouldBe true
+                }
+            }
+        }
+
+        test("resume plays the loaded book, ahead of Continue Listening") {
+            runTest {
+                withRig(storedBookId = "loaded") { rig, starter ->
+                    rig.withBook("loaded")
+                    rig.withBook("recent")
+                    rig.home.continueListeningBooks = [testContinueListeningBook(bookId = "recent")]
+                    runCurrent()
+
+                    starter.resumeAndAwait() shouldBe AppResult.Success(BookId("loaded"))
+                    rig.loaded.bookId shouldBe BookId("loaded")
+                }
+            }
+        }
+
+        test("with nothing loaded, resume plays the first Continue Listening book") {
+            runTest {
+                withRig { rig, starter ->
+                    rig.withBook("recent")
+                    rig.home.continueListeningBooks = [testContinueListeningBook(bookId = "recent")]
+                    runCurrent()
+
+                    starter.resumeAndAwait() shouldBe AppResult.Success(BookId("recent"))
+                    rig.loaded.phase shouldBe PlayerPhase.Playing
+                }
+            }
+        }
+
+        test("with nothing loaded and nothing in progress, resume answers Success with no book and plays nothing") {
+            runTest {
+                withRig { rig, starter ->
+                    runCurrent()
+
+                    starter.resumeAndAwait() shouldBe AppResult.Success(null)
+                    rig.engine.loads shouldBe emptyList()
+                }
+            }
+        }
+
+        test("a Continue Listening read that fails is resume's answer") {
+            runTest {
+                val failing = FailingHomeRepository(TransportError.NetworkUnavailable())
+                withRig(home = failing) { _, starter ->
+                    runCurrent()
+
+                    starter.resumeAndAwait() shouldBe AppResult.Failure(TransportError.NetworkUnavailable())
+                }
+            }
+        }
+    })
+
+/** Runs [body] over a [PlayerSessionRig] and a [PlaybackStarter] on its session, closing the rig after. */
+private suspend fun TestScope.withRig(
+    storedBookId: String? = null,
+    home: HomeRepository? = null,
+    body: suspend TestScope.(PlayerSessionRig, PlaybackStarter) -> Unit,
+) {
+    val rig = PlayerSessionRig(this, storedBookId = storedBookId)
+    try {
+        val starter = PlaybackStarter(session = rig.session, loadedBooks = rig.loadedBooks, homeRepository = home ?: rig.home)
+        body(rig, starter)
+    } finally {
+        rig.close()
+    }
+}
+
+/** A [HomeRepository] whose Continue Listening read always fails with [error]. */
+private class FailingHomeRepository(
+    private val error: TransportError,
+) : HomeRepository {
+    override suspend fun getContinueListening(limit: Int): AppResult<List<ContinueListeningBook>> = AppResult.Failure(error)
+
+    override fun observeContinueListening(limit: Int): Flow<List<ContinueListeningItem>> = emptyFlow()
+
+    override fun observeLibraryShowcase(coverLimit: Int): Flow<LibraryShowcase> = emptyFlow()
+}

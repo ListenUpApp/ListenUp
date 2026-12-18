@@ -7,6 +7,7 @@ import com.calypsan.listenup.client.playback.BedtimeDismissalStore
 import com.calypsan.listenup.client.playback.BedtimeSettings
 import com.calypsan.listenup.client.playback.BedtimeSleep
 import com.calypsan.listenup.client.playback.LoadedBookPlayhead
+import com.calypsan.listenup.client.playback.PlaybackStarter
 import com.calypsan.listenup.client.playback.PlayerEngine
 import com.calypsan.listenup.client.playback.PlayerSession
 import com.calypsan.listenup.client.playback.SleepTimerManager
@@ -76,6 +77,8 @@ internal val playerModule =
                 scope = get(named(PLAYER_SCOPE)),
             )
         }
+        // Starts a book for a caller with no screen and answers once it plays (assistant functions, App Intents).
+        single { PlaybackStarter(session = get(), loadedBooks = get(), homeRepository = get()) }
         single { BedtimeDismissalStore(get<SecureStorage>()) }
         // Bedtime starts with the player, like the session: it must already be watching when playback begins with no UI.
         // It is the only collector of the sleep timer's user cancellations, a single-consumer channel.

@@ -1,0 +1,96 @@
+package com.calypsan.listenup.client.playback
+
+import com.calypsan.listenup.api.error.PlaybackError
+import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.api.result.map
+import com.calypsan.listenup.client.domain.repository.HomeRepository
+import com.calypsan.listenup.client.domain.repository.LoadedBookRepository
+import com.calypsan.listenup.core.BookId
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.withTimeoutOrNull
+
+/**
+ * How long [PlaybackStarter] waits for audio to move before it answers that the book could not start.
+ *
+ * An assistant waits on the answer, and a fallback (opening ListenUp to play there) is only worth anything if it
+ * arrives while the assistant still listens: `cmd app_function` gives up after 30 s, so the bound sits well inside
+ * that. A start that is still on its way when the bound passes carries on; only the answer gives up.
+ */
+val HEADLESS_START_BOUND: Duration = 15.seconds
+
+/**
+ * Starts a book for a caller that has no screen (an assistant's function, an App Intent) and answers only once audio
+ * is moving.
+ *
+ * Such a call is the one window in which a platform lets playback start from the background: Android exempts the
+ * media foreground-service start only while the system holds the calling service bound. A command that returned
+ * before the engine played would start the audio after that window closed, where it is refused. So [playAndAwait]
+ * and [resumeAndAwait] suspend until [PlayerSession] says the book is playing, its start fails, or the bound passes.
+ */
+class PlaybackStarter(
+    private val session: PlayerSession,
+    private val loadedBooks: LoadedBookRepository,
+    private val homeRepository: HomeRepository,
+) {
+    /**
+     * Play [bookId] from where the listener left it, and answer when it is playing: its id, or why it did not start.
+     * A start still not playing after [within] answers [PlaybackError.CouldNotStart].
+     */
+    suspend fun playAndAwait(
+        bookId: BookId,
+        within: Duration = HEADLESS_START_BOUND,
+    ): AppResult<BookId> {
+        val before = session.state.value
+        session.playBook(bookId, startAtMs = null)
+        return withTimeoutOrNull(within) { session.state.startOutcome(bookId, before) }
+            ?: AppResult.Failure(
+                PlaybackError.CouldNotStart(debugInfo = "${bookId.value} was not playing $within after the start"),
+            )
+    }
+
+    /**
+     * Resume listening, as the system's resume entries do: the loaded book, else the first book on Continue
+     * Listening. Answers that book's id once it plays, `null` when there is nothing to resume, or why it failed.
+     */
+    suspend fun resumeAndAwait(within: Duration = HEADLESS_START_BOUND): AppResult<BookId?> {
+        val target =
+            when (val resolved = resumeTarget()) {
+                is AppResult.Failure -> return resolved
+                is AppResult.Success -> resolved.data ?: return AppResult.Success(null)
+            }
+        return playAndAwait(target, within)
+    }
+
+    private suspend fun resumeTarget(): AppResult<BookId?> {
+        loadedBooks.loadedBookId()?.let { return AppResult.Success(it) }
+        return homeRepository
+            .getContinueListening(limit = 1)
+            .map { books -> books.firstOrNull()?.let { BookId(it.bookId) } }
+    }
+}
+
+/**
+ * The first answer [bookId]'s start gives: playing, or the failure it ended in. A failure the session already showed
+ * before the start ([before]) is the last start's, so one counts only after the state has moved on from it.
+ */
+private suspend fun Flow<PlayerSessionState>.startOutcome(
+    bookId: BookId,
+    before: PlayerSessionState,
+): AppResult<BookId> {
+    var movedOn = false
+    return mapNotNull { state ->
+        if (state != before) movedOn = true
+        val phase = (state as? PlayerSessionState.Loaded)?.takeIf { it.bookId == bookId }?.phase
+        when {
+            phase == PlayerPhase.Playing -> AppResult.Success(bookId)
+            !movedOn -> null
+            phase is PlayerPhase.Failed -> AppResult.Failure(phase.error)
+            phase is PlayerPhase.Unavailable -> AppResult.Failure(phase.reason)
+            else -> null
+        }
+    }.first()
+}
