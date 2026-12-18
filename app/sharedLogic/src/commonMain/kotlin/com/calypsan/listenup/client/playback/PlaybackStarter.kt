@@ -33,7 +33,8 @@ internal val HEADLESS_START_BOUND: Duration = 15.seconds
  * foreground-service start only while the system holds the calling service bound. A command that returned before the
  * engine played would start the audio after that window closed, where it is refused. So [playAndAwait] and
  * [resumeAndAwait] suspend until [PlayerSession] says the book is playing, its start fails, or the bound passes, and
- * a start the bound outlasts is called off rather than left to begin where it would be refused.
+ * a start the bound outlasts, or whose caller is cancelled first, is called off rather than left to begin where it
+ * would be refused.
  */
 class PlaybackStarter(
     private val session: PlayerSession,
@@ -47,7 +48,8 @@ class PlaybackStarter(
      *
      * A book this device does not have answers [BookError.NotFound], and one held for review
      * [BookError.HeldForReview]; neither touches the player, so whatever is playing goes on. A start still not
-     * playing after [within] is called off and answers [PlaybackError.CouldNotStart].
+     * playing after [within] is called off and answers [PlaybackError.CouldNotStart]; one whose caller is cancelled
+     * first is called off too.
      */
     suspend fun playAndAwait(
         bookId: BookId,
@@ -56,10 +58,15 @@ class PlaybackStarter(
         refusal(bookId)?.let { return AppResult.Failure(it) }
         val before = session.state.value
         session.playBook(bookId, startAtMs = null)
-        withTimeoutOrNull(within) { session.state.startOutcome(bookId, before) }?.let { return it }
-        // The window to start audio closes with this answer: a start that went on would begin where it is refused.
-        session.abandonStart(bookId)
-        return AppResult.Failure(
+        var outcome: AppResult<BookId>? = null
+        try {
+            outcome = withTimeoutOrNull(within) { session.state.startOutcome(bookId, before) }
+        } finally {
+            // The window to start audio closes with this answer, or with the caller giving up first (a cancelled
+            // call): a start that went on would begin where it is refused.
+            if (outcome == null) session.abandonStart(bookId)
+        }
+        return outcome ?: AppResult.Failure(
             PlaybackError.CouldNotStart(debugInfo = "${bookId.value} was not playing $within after the start"),
         )
     }

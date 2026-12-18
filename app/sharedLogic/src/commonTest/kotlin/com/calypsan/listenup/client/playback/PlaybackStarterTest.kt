@@ -121,6 +121,28 @@ class PlaybackStarterTest :
             }
         }
 
+        test("a caller cancelled while the load is in flight calls the load off, so nothing plays after it") {
+            runTest {
+                withRig { rig, starter ->
+                    rig.withBook("b1")
+                    val gate = CompletableDeferred<Unit>()
+                    rig.engine.loadSuspension = { gate.await() }
+                    runCurrent()
+
+                    val caller = async { starter.playAndAwait(BookId("b1")) }
+                    runCurrent()
+                    caller.cancel()
+                    runCurrent()
+                    gate.complete(Unit)
+                    runCurrent()
+
+                    rig.engine.phase.value shouldNotBe EnginePhase.PLAYING
+                    rig.loaded.phase shouldNotBe PlayerPhase.Playing
+                    rig.loaded.phase shouldNotBe PlayerPhase.Preparing
+                }
+            }
+        }
+
         test("a book this device does not have answers NotFound, and the book playing keeps playing") {
             runTest {
                 withRig { rig, starter ->
