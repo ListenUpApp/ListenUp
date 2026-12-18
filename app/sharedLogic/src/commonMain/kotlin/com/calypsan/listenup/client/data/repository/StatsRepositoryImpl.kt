@@ -18,6 +18,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNot
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -75,7 +76,10 @@ internal class StatsRepositoryImpl(
     override fun observeWeeklyStats(): Flow<WeeklyStats> =
         // Re-evaluate the window whenever the user changes or the clock ticks
         // past a minute boundary (so day buckets roll over at local midnight).
+        // While it isn't yet known who is signed in, nothing is emitted: an empty week then would read as the
+        // listener's own to anything that takes the first value (an assistant asking in a process just started).
         authSession.authState
+            .filterNot { it is AuthState.Initializing || it is AuthState.CheckingServer }
             .map { state ->
                 when (state) {
                     is AuthState.Authenticated -> state.userId.value
