@@ -3,10 +3,6 @@ package com.calypsan.listenup.client.appfunctions
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import androidx.appfunctions.AppFunctionAppUnknownException
-import androidx.appfunctions.AppFunctionElementNotFoundException
-import androidx.appfunctions.AppFunctionInvalidArgumentException
-import com.calypsan.listenup.api.error.BookError
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.shortcuts.playBookIntent
@@ -17,7 +13,8 @@ import com.calypsan.listenup.core.BookId
  *
  * Only a start the system refused from the background, or one too slow to answer in time, opens ListenUp to play it
  * there ([openListenUp]): in the app the same start can succeed. A book that isn't there or is held for review is
- * the caller's mistake to report, and any other failure would fail in the app too, so those throw with the reason.
+ * the caller's mistake to report, and any other failure would fail in the app too, so those throw with the reason
+ * ([toAppFunctionException]).
  */
 internal fun audiobookPlaybackAnswer(
     bookId: String,
@@ -35,11 +32,7 @@ internal fun audiobookPlaybackAnswer(
                 is PlaybackError.BlockedInBackground,
                 -> AudiobookPlayback(bookId = bookId, isPlaying = false, openListenUpToPlay = openListenUp())
 
-                is BookError.NotFound -> throw AppFunctionElementNotFoundException("No audiobook has the ID $bookId.")
-
-                is BookError.HeldForReview -> throw AppFunctionInvalidArgumentException(error.message)
-
-                else -> throw AppFunctionAppUnknownException(error.message)
+                else -> throw error.toAppFunctionException()
             }
         }
     }
