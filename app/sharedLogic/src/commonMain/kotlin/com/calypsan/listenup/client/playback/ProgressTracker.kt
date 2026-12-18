@@ -22,7 +22,7 @@ private val logger = KotlinLogging.logger {}
 /**
  * Consecutive periodic-tick position-save failures before the listener is told.
  *
- * The 10-30s periodic tick ([ProgressTracker.onPositionUpdate]) must never surface a snackbar on
+ * The 5-10s periodic tick ([ProgressTracker.onPositionUpdate]) must never surface a snackbar on
  * a single transient failure — that would be noisier than the silence it replaces. Three in a row
  * is a genuinely persistent problem (disk full, corruption) rather than one blip, and is surfaced
  * exactly once per streak (see [ProgressTracker.savePosition]) rather than on every failure past
@@ -242,7 +242,7 @@ open class ProgressTracker(
     }
 
     /**
-     * Called periodically during playback (every 30 seconds).
+     * Called periodically during playback (every 5-10 seconds, by platform).
      * Updates local position so the user's place is never lost.
      */
     fun onPositionUpdate(
@@ -251,7 +251,7 @@ open class ProgressTracker(
         speed: Float,
     ) {
         scope.launch {
-            // Save position locally. Periodic (fires every 10-30s) — gated so a persistent
+            // Save position locally. Periodic (fires every 5-10s) — gated so a persistent
             // failure is surfaced once, not spammed every tick.
             savePosition(bookId = bookId, positionMs = positionMs, speed = speed, isPeriodicTick = true)
         }
@@ -296,7 +296,7 @@ open class ProgressTracker(
      * - **Explicit pause/seek** (`isPeriodicTick = false`, the default — [savePositionNow] and
      *   [onPlaybackPaused] both land here): a low-frequency, user-triggered event, so every
      *   failure is surfaced immediately via [errorBus].
-     * - **Periodic tick** (`isPeriodicTick = true`, [onPositionUpdate] only): fires every 10-30s
+     * - **Periodic tick** (`isPeriodicTick = true`, [onPositionUpdate] only): fires every 5-10s
      *   during ordinary playback, so surfacing every failure would be worse than the silence it
      *   replaces. Gated on [POSITION_SAVE_FAILURES_TO_SURFACE] consecutive failures, and only at
      *   the moment the streak crosses that threshold — not on every failure after — so a
@@ -305,7 +305,7 @@ open class ProgressTracker(
      * @param bookId The book to save position for
      * @param positionMs Current position in milliseconds
      * @param speed Current playback speed
-     * @param isPeriodicTick true when called from the 10-30s [onPositionUpdate] poll
+     * @param isPeriodicTick true when called from the 5-10s [onPositionUpdate] poll
      */
     private suspend fun savePosition(
         bookId: BookId,
@@ -617,7 +617,7 @@ open class ProgressTracker(
 
         // Mark book as complete. Routes through BookFinished (not markComplete) so the
         // stored row lands on the true final position — handleBookFinished sets positionMs,
-        // markComplete never does, leaving the position up to one 30s heartbeat behind the
+        // markComplete never does, leaving the position up to one heartbeat behind the
         // end.
         when (
             val r =

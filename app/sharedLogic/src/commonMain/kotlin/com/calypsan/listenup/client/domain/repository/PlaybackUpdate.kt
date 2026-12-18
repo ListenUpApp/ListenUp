@@ -68,7 +68,7 @@ sealed interface PlaybackUpdate {
         val speed: Float,
     ) : PlaybackUpdate
 
-    /** 30s periodic flush during active playback. */
+    /** Periodic flush during active playback (every 5-10 s, by platform). */
     data class PeriodicUpdate(
         val positionMs: Long,
         val speed: Float,

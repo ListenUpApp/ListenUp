@@ -391,8 +391,11 @@ internal class PlaybackBookkeeper(
         internal val IDLE_TIMEOUT_LONG = 2.hours // After book completion
         internal val IDLE_TIMEOUT_SLEEP = 5.minutes // After sleep timer fires
 
-        // Position update interval
-        private const val POSITION_UPDATE_INTERVAL = 30_000L // 30 seconds
+        // How often a playing book saves its position and extends its listening span. A process that dies
+        // without a callback (a crash, an OEM kill, a reboot, a flat battery) keeps only what the last tick
+        // wrote, so this bounds that loss, and a listen shorter than one tick is never recorded as an event.
+        // 10 s matches the shared player's persist interval (PlaybackManagerImpl); iOS saves every 5 s.
+        private const val POSITION_UPDATE_INTERVAL = 10_000L
 
         // UI-rate position poll interval — matches MediaControllerHolder's former poll cadence
         // (see startPositionUpdates' KDoc for why this now lives here instead).

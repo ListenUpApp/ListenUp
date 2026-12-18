@@ -597,7 +597,7 @@ internal class PlaybackPositionRepositoryImpl(
                 // newest truth about where the listener is" — and starting playback is not that.
                 // Stamping here made a locally-stale row instantly outrank newer progress from
                 // another device that catch-up had not yet delivered. The claim belongs to the
-                // writes that follow from real listening (periodic at 30s, and pause).
+                // writes that follow from real listening (the periodic save, and pause).
                 lastPlayedAt = existing.lastPlayedAt,
                 updatedAt = now,
                 syncedAt = null,
