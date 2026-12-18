@@ -90,8 +90,6 @@ import listenup.composeapp.generated.resources.settings_devices
 import listenup.composeapp.generated.resources.settings_downloads
 import listenup.composeapp.generated.resources.settings_duration_when_pressing_skip_backward
 import listenup.composeapp.generated.resources.settings_duration_when_pressing_skip_forward
-import listenup.composeapp.generated.resources.settings_assistant_access
-import listenup.composeapp.generated.resources.settings_assistant_access_subtitle
 import listenup.composeapp.generated.resources.settings_haptic_feedback
 import listenup.composeapp.generated.resources.settings_haptic_feedback_subtitle
 import listenup.composeapp.generated.resources.settings_hide_series_with_only_one
@@ -249,7 +247,7 @@ fun SettingsScreen(
             hardcoverRow = hardcoverRow.takeIf { onNavigateToHardcover != null },
             onNavigateToHardcover = { onNavigateToHardcover?.invoke() },
             onNavigateToCategories = onNavigateToCategories.takeIf { canCurateLibrary },
-            assistantAccessEnabled = assistantAccessEnabled.takeIf { showAssistantAccess },
+            assistantAccessEnabled = assistantAccessRowValue(showAssistantAccess, assistantAccessEnabled),
             onAssistantAccessChange = viewModel::setAssistantAccessEnabled,
             modifier = Modifier.padding(padding),
         )
@@ -615,16 +613,10 @@ private fun AccountSection(
             )
         }
         HardcoverSettingsRow(rowState = hardcoverRow, onClick = onNavigateToHardcover)
-        // Null where the device can't host assistant functions: no switch that would do nothing.
+        // Null where the device can't host assistant functions (no switch that would do nothing), or until the
+        // stored choice is known (no off that flicks on).
         assistantAccessEnabled?.let { enabled ->
-            SettingToggleRow(
-                icon = ListenUpIcons.AutoAwesome,
-                accent = accent,
-                title = stringResource(Res.string.settings_assistant_access),
-                subtitle = stringResource(Res.string.settings_assistant_access_subtitle),
-                checked = enabled,
-                onCheckedChange = onAssistantAccessChange,
-            )
+            AssistantAccessRow(checked = enabled, onCheckedChange = onAssistantAccessChange)
         }
         SettingToggleRow(
             icon = ListenUpIcons.VibrationFilled,

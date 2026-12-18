@@ -1,56 +1,44 @@
 package com.calypsan.listenup.client.appfunctions
 
-import com.calypsan.listenup.api.dto.auth.SessionId
-import com.calypsan.listenup.api.dto.auth.UserId
-import com.calypsan.listenup.client.domain.model.AuthState
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
 class AssistantAccessTest :
     FunSpec({
-        test("signed in with the switch on, every function is turned on") {
+        test("with the switch on, every function is turned on") {
             runTest {
-                val rig = Rig(this, auth = signedIn(), switchedOn = true)
+                val rig = Rig(this, switchedOn = true)
 
                 rig.switch.calls shouldBe [true]
                 rig.stop()
             }
         }
 
-        test("signed in with the switch off, the functions are turned off") {
+        test("with the switch off, the functions are turned off") {
             runTest {
-                val rig = Rig(this, auth = signedIn(), switchedOn = false)
+                val rig = Rig(this, switchedOn = false)
 
                 rig.switch.calls shouldBe [false]
                 rig.stop()
             }
         }
 
-        test("turning the switch off turns the functions off") {
+        test("the functions follow the switch off and back on") {
             runTest {
-                val rig = Rig(this, auth = signedIn(), switchedOn = true)
+                val rig = Rig(this, switchedOn = true)
 
                 rig.switchedOn.value = false
                 runCurrent()
-
-                rig.switch.calls shouldBe [true, false]
-                rig.stop()
-            }
-        }
-
-        test("signing out turns the functions off, and signing back in with the switch on turns them on") {
-            runTest {
-                val rig = Rig(this, auth = signedIn(), switchedOn = true)
-
-                rig.auth.value = AuthState.NeedsLogin()
-                runCurrent()
-                rig.auth.value = signedIn()
+                rig.switchedOn.value = true
                 runCurrent()
 
                 rig.switch.calls shouldBe [true, false, true]
@@ -58,24 +46,12 @@ class AssistantAccessTest :
             }
         }
 
-        test("a lapsed session keeps its listener, so the functions stay on") {
+        test("nothing is set while the switch has no answer yet") {
             runTest {
-                val rig = Rig(this, auth = signedIn(), switchedOn = true)
-
-                rig.auth.value = AuthState.SessionLapsed(UserId("u1"))
-                runCurrent()
-
-                rig.switch.calls shouldBe [true]
-                rig.stop()
-            }
-        }
-
-        test("nothing is decided while startup has not settled who is signed in") {
-            runTest {
-                val rig = Rig(this, auth = AuthState.Initializing, switchedOn = true)
+                val rig = Rig(this, switchedOn = null)
 
                 rig.switch.calls shouldBe []
-                rig.auth.value = signedIn()
+                rig.switchedOn.value = true
                 runCurrent()
 
                 rig.switch.calls shouldBe [true]
@@ -85,16 +61,46 @@ class AssistantAccessTest :
 
         test("on a device that can't host the functions, nothing is ever set") {
             runTest {
-                val switchedOn = MutableStateFlow(true)
-                AssistantAccess(MutableStateFlow(signedIn()), switchedOn, functions = null).run()
+                AssistantAccess(switchedOn = MutableStateFlow(true), functions = null).run()
             }
         }
 
-        test("a switch the system refuses does not end the following") {
+        test("a change the system refuses is tried again, further apart each time, until it takes") {
             runTest {
-                val rig = Rig(this, auth = signedIn(), switchedOn = true, failFirst = true)
+                val rig = Rig(this, switchedOn = true, refusals = 2)
+
+                rig.switch.callTimes shouldBe [0L]
+                advanceTimeBy(2.seconds)
+                runCurrent()
+                rig.switch.callTimes shouldBe [0L, 2_000L]
+                advanceTimeBy(4.seconds)
+                runCurrent()
+
+                rig.switch.callTimes shouldBe [0L, 2_000L, 6_000L]
+                rig.switch.calls shouldBe [true, true, true]
+                rig.stop()
+            }
+        }
+
+        test("a change the system keeps refusing is given up after four tries") {
+            runTest {
+                val rig = Rig(this, switchedOn = true, refusals = Int.MAX_VALUE)
+
+                advanceTimeBy(60.seconds)
+                runCurrent()
+
+                rig.switch.callTimes shouldBe [0L, 2_000L, 6_000L, 14_000L]
+                rig.stop()
+            }
+        }
+
+        test("a newer value calls off the retries of an older one") {
+            runTest {
+                val rig = Rig(this, switchedOn = true, refusals = 1)
 
                 rig.switchedOn.value = false
+                runCurrent()
+                advanceTimeBy(60.seconds)
                 runCurrent()
 
                 rig.switch.calls shouldBe [true, false]
@@ -103,36 +109,35 @@ class AssistantAccessTest :
         }
     })
 
-private fun signedIn() = AuthState.Authenticated(userId = UserId("u1"), sessionId = SessionId("s1"))
-
-/** Records every [setAllEnabled]; with [failFirst], the first call throws after it is recorded. */
+/** Records every [setAllEnabled] and when it came; the first [refusals] calls throw after they are recorded. */
 private class RecordingSwitch(
-    private var failFirst: Boolean,
+    private val testScope: TestScope,
+    private var refusals: Int,
 ) : AssistantFunctionSwitch {
     val calls = mutableListOf<Boolean>()
+    val callTimes = mutableListOf<Long>()
 
     override suspend fun setAllEnabled(enabled: Boolean) {
         calls += enabled
-        if (failFirst) {
-            failFirst = false
+        callTimes += testScope.testScheduler.currentTime
+        if (refusals > 0) {
+            refusals--
             error("the system refused")
         }
     }
 }
 
-/** Runs an [AssistantAccess] over controllable inputs on the test scheduler. */
+/** Runs an [AssistantAccess] over a controllable switch on the test scheduler; null is a switch not yet known. */
 private class Rig(
     testScope: TestScope,
-    auth: AuthState,
-    switchedOn: Boolean,
-    failFirst: Boolean = false,
+    switchedOn: Boolean?,
+    refusals: Int = 0,
 ) {
-    val auth = MutableStateFlow(auth)
     val switchedOn = MutableStateFlow(switchedOn)
-    val switch = RecordingSwitch(failFirst)
+    val switch = RecordingSwitch(testScope, refusals)
     private val job =
         CoroutineScope(testScope.coroutineContext).launch {
-            AssistantAccess(authStates = this@Rig.auth, switchedOn = this@Rig.switchedOn, functions = switch).run()
+            AssistantAccess(switchedOn = this@Rig.switchedOn.filterNotNull(), functions = switch).run()
         }
 
     init {

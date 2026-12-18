@@ -37,7 +37,7 @@ internal fun EntryProviderScope<NavKey>.settingsEntries(
     entry<Settings> {
         SettingsScreen(
             showDynamicColors = LocalContext.current.supportsDynamicColor(),
-            showAssistantAccess = supportsAssistantFunctions(),
+            showAssistantAccess = supportsAssistantFunctions(LocalContext.current),
             onNavigateToCategories = { backStack.add(AdminCategories) },
             onNavigateBack = {
                 backStack.popFrom(Settings)

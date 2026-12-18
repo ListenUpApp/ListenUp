@@ -544,11 +544,10 @@ class ListenUp :
             ).run()
         }
 
-        // The assistant functions are on only while someone is signed in and has let assistants in (Settings ›
-        // Account), and off otherwise; nothing changes on a device that can't host them.
+        // The assistant functions are on only while the listener who let assistants in (Settings › Account) is the one
+        // signed in, and off otherwise; nothing changes on a device that can't host them.
         get<CoroutineScope>().launch {
             AssistantAccess(
-                authStates = get<AuthSession>().authState,
                 switchedOn = get<AssistantAccessPreference>().assistantAccessEnabled,
                 functions = assistantFunctionSwitchOrNull(this@ListenUp),
             ).run()
