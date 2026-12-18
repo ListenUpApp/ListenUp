@@ -327,7 +327,7 @@ class PlayerSession(
     internal fun playBookFor(start: CallerStart) {
         onPlayer {
             if (preparingBookId.value == start.bookId) return@onPlayer
-            val underWay = loadedOrNull()?.takeIf { it.bookId == start.bookId }?.phase?.isUnderWay == true
+            val underWay = loadedOrNull()?.let { it.bookId == start.bookId && it.phase.isUnderWay } == true
             beginPlay(start.bookId, startAtMs = null)
             if (!underWay) callerClaim.claim(start)
         }

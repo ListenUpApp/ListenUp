@@ -50,9 +50,23 @@ class AssistantReadiness(
                 AuthError.CredentialsUnavailable(debugInfo = "sign-in still undecided after $within"),
             )
         return when (decided) {
-            is AuthState.Authenticated -> AppResult.Success(decided.userId)
-            is AuthState.SessionLapsed -> AppResult.Success(decided.userId)
-            else -> AppResult.Failure(AuthError.SessionNotFound(debugInfo = "auth state $decided"))
+            is AuthState.Authenticated -> {
+                AppResult.Success(decided.userId)
+            }
+
+            is AuthState.SessionLapsed -> {
+                AppResult.Success(decided.userId)
+            }
+
+            is AuthState.Initializing,
+            is AuthState.CheckingServer,
+            is AuthState.NeedsServerUrl,
+            is AuthState.NeedsSetup,
+            is AuthState.NeedsLogin,
+            is AuthState.PendingApproval,
+            -> {
+                AppResult.Failure(AuthError.SessionNotFound(debugInfo = "auth state $decided"))
+            }
         }
     }
 

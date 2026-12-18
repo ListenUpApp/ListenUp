@@ -118,6 +118,7 @@ class PlaybackStarter(
  * the same book are never equal, and a caller calls off only what it began, never a start the listener or another
  * caller made ([PlayerSession.abandonStart]).
  */
+@Suppress("UseDataClass") // Identity is the point: two callers' starts of one book must never compare equal.
 internal class CallerStart(
     val bookId: BookId,
 )

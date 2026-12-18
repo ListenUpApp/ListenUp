@@ -76,7 +76,7 @@ class ListenUpIconsTest {
         val blank =
             everyIcon.withIndex().filter { [index, _] ->
                 val pixels = composeRule.onNodeWithTag("icon-$index").captureToImage().toPixelMap()
-                (0 until pixels.width).none { x -> (0 until pixels.height).any { y -> pixels[x, y] != Color.White } }
+                (0 until pixels.width).all { x -> (0 until pixels.height).all { y -> pixels[x, y] == Color.White } }
             }
         withClue("${everyIcon.size} glyphs drawn") { blank.map { it.value.name } shouldBe emptyList() }
     }

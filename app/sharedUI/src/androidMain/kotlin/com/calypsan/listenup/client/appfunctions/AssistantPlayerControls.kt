@@ -51,8 +51,12 @@ internal class AssistantPlayerControls(
         val [loadedBook, chapters] = player.restored()
         val mode =
             AssistantRequests
-                .sleepTimer(minutes, untilEndOfChapter, loadedBook, chapters)
-                .valueForAssistant()
+                .sleepTimer(
+                    minutes = minutes,
+                    untilEndOfChapter = untilEndOfChapter,
+                    loaded = loadedBook,
+                    chapters = chapters,
+                ).valueForAssistant()
         player.setSleepTimer(mode)
         return SleepTimerSetting(
             minutes = (mode as? SleepTimerMode.Duration)?.minutes,
