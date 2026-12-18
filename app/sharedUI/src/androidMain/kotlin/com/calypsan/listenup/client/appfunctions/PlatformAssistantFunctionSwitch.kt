@@ -10,6 +10,7 @@ import kotlinx.coroutines.CancellationException
 internal val ASSISTANT_FUNCTION_IDS: List<String> =
     [
         ListenUpAppFunctionService.FUNCTION_ID_PLAY_AUDIOBOOK,
+        ListenUpAppFunctionService.FUNCTION_ID_RESUME_LISTENING,
         ListenUpAppFunctionService.FUNCTION_ID_SEARCH_AUDIOBOOKS,
         ListenUpAppFunctionService.FUNCTION_ID_GET_CONTINUE_LISTENING,
         ListenUpAppFunctionService.FUNCTION_ID_GET_LISTENING_STATS,

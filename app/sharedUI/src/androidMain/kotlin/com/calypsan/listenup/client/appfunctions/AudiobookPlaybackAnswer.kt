@@ -52,3 +52,26 @@ internal fun openListenUpToPlay(
         playBookIntent(context, bookId).setIdentifier("play-book:$bookId"),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
+
+/**
+ * The answer `resumeListening` gives: [target], the book resuming plays (null when there is nothing to resume, which
+ * is an answer, not an error), started by [start] and answered as `playAudiobook` answers ([audiobookPlaybackAnswer]),
+ * with its title from [titleOf]. A failure to find the target is told through [toAppFunctionException].
+ */
+internal suspend fun listeningResumptionAnswer(
+    target: AppResult<BookId?>,
+    start: suspend (BookId) -> AppResult<BookId>,
+    titleOf: suspend (BookId) -> String?,
+    openListenUp: (BookId) -> PendingIntent,
+): ListeningResumption {
+    val bookId =
+        target.valueForAssistant()
+            ?: return ListeningResumption(bookId = null, title = null, isPlaying = false, openListenUpToPlay = null)
+    val playback = audiobookPlaybackAnswer(bookId.value, start(bookId)) { openListenUp(bookId) }
+    return ListeningResumption(
+        bookId = bookId.value,
+        title = titleOf(bookId),
+        isPlaying = playback.isPlaying,
+        openListenUpToPlay = playback.openListenUpToPlay,
+    )
+}

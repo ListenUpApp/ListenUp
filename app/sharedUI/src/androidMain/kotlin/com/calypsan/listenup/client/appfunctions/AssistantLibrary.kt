@@ -10,6 +10,7 @@ import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.repository.SearchRepository
 import com.calypsan.listenup.client.domain.repository.StatsRepository
+import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.domain.BookProgress
 import kotlinx.coroutines.flow.first
 
@@ -70,6 +71,9 @@ internal class AssistantLibrary(
             topGenres = week.topGenres.map { it.genreName },
         )
     }
+
+    /** [bookId]'s title, or null when this device doesn't have the book. */
+    suspend fun titleOf(bookId: BookId): String? = books.getBookListItem(bookId.value)?.title
 
     companion object {
         /** The most books one search answers with. */

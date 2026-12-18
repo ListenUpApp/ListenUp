@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.appfunctions
 
+import android.app.PendingIntent
 import androidx.appfunctions.AppFunctionSerializable
 
 /** An audiobook in the user's ListenUp library that matches a search. */
@@ -106,4 +107,17 @@ data class ChapterPosition(
     val chapterTitle: String,
     /** How many chapters the audiobook has. */
     val chapterCount: Int,
+)
+
+/** What happened when the user's listening was asked to resume. */
+@AppFunctionSerializable(isDescribedByKDoc = true)
+data class ListeningResumption(
+    /** The ID of the audiobook that was resumed, or null when the user has nothing to resume. */
+    val bookId: String?,
+    /** The title of the audiobook that was resumed, or null when the user has nothing to resume. */
+    val title: String?,
+    /** Whether the audiobook is playing now. */
+    val isPlaying: Boolean,
+    /** Opens ListenUp and plays the audiobook there; present only when it is not playing yet. */
+    val openListenUpToPlay: PendingIntent?,
 )

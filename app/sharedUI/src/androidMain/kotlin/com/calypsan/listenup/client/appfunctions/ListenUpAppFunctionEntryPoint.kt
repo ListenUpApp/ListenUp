@@ -43,6 +43,22 @@ abstract class ListenUpAppFunctionEntryPoint : AppFunctionService() {
     private val player: AssistantPlayerControls by inject()
 
     /**
+     * Resumes the audiobook the user was listening to most recently, from where they left off.
+     *
+     * @return The audiobook that was resumed and whether it is playing, or an intent that opens ListenUp to play it.
+     *   The audiobook's ID and title are null when the user has nothing to resume.
+     */
+    @AppFunctionDeclaration(isDescribedByKDoc = true, isEnabled = false)
+    suspend fun resumeListening(): ListeningResumption =
+        // As with playAudiobook, the answer waits for audio to move while the call holds the window to start it.
+        listeningResumptionAnswer(
+            target = playbackStarter.resumeTarget(),
+            start = { bookId -> playbackStarter.playAndAwait(bookId) },
+            titleOf = library::titleOf,
+            openListenUp = { bookId -> openListenUpToPlay(this, bookId.value) },
+        )
+
+    /**
      * Searches the user's ListenUp audiobook library by title, author, narrator or series.
      *
      * @param query The words to look for, such as a title, an author's name or a series name.

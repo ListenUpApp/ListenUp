@@ -214,4 +214,15 @@ class AssistantLibraryTest {
                     topGenres = ["Science Fiction", "Mystery"],
                 )
         }
+
+    // ── titles ───────────────────────────────────────────────────────────────────────────────────────
+
+    @Test
+    fun `a book's title is its own, and a book this device doesn't have has none`() =
+        runTest {
+            books.byId += "b1" to book("b1", title = "Dune")
+
+            library.titleOf(BookId("b1")) shouldBe "Dune"
+            library.titleOf(BookId("missing")) shouldBe null
+        }
 }

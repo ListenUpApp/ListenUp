@@ -85,7 +85,11 @@ class PlaybackStarter(
         return playAndAwait(target, within)
     }
 
-    private suspend fun resumeTarget(): AppResult<BookId?> {
+    /**
+     * The book resuming would play, without touching the player: the loaded book, else the first book on Continue
+     * Listening, or `null` when there is nothing to resume.
+     */
+    suspend fun resumeTarget(): AppResult<BookId?> {
         loadedBooks.loadedBookId()?.let { return AppResult.Success(it) }
         return homeRepository
             .getContinueListening(limit = 1)
