@@ -29,7 +29,11 @@ data class AudiobookPlayback(
  *
  * Every function is declared disabled: [AssistantAccess] turns them on only while the listener who switched "Let
  * assistants use ListenUp" on is the one signed in. The system binds the service after `ListenUp.onCreate`, so Koin
- * is ready.
+ * is ready. Each function only declares itself; the work is in the collaborators [assistantFunctionsModule] binds,
+ * where it is tested.
+ *
+ * Each function's KDoc is what an assistant reads to choose and call it (the call order across functions is in
+ * `res/xml/app_metadata.xml`): it says what the function does and answers, never how an assistant should behave.
  */
 @RequiresApi(36)
 @AppFunctionServiceEntryPoint(
@@ -43,7 +47,7 @@ abstract class ListenUpAppFunctionEntryPoint : AppFunctionService() {
     private val player: AssistantPlayerControls by inject()
 
     /**
-     * Resumes the audiobook the user was listening to most recently, from where they left off.
+     * Resumes the user's audiobook from where they left off: the one loaded in ListenUp, else the last one played.
      *
      * @return The audiobook that was resumed and whether it is playing, or an intent that opens ListenUp to play it.
      *   The audiobook's ID and title are null when the user has nothing to resume.
@@ -111,8 +115,8 @@ abstract class ListenUpAppFunctionEntryPoint : AppFunctionService() {
     suspend fun listMyShelves(): List<UserShelf> = shelves.myShelves()
 
     /**
-     * Adds an audiobook to one of the user's own shelves. Adding an audiobook that is already on the shelf changes
-     * nothing.
+     * Adds an audiobook to one of the user's own shelves.
+     * Adding an audiobook that is already on the shelf changes nothing.
      *
      * @param bookId The ID of the audiobook to add.
      * @param shelfId The ID of one of the user's own shelves.
@@ -125,8 +129,8 @@ abstract class ListenUpAppFunctionEntryPoint : AppFunctionService() {
     ): ShelfAddition = shelves.addToShelf(bookId, shelfId)
 
     /**
-     * Sets a sleep timer that pauses the current audiobook after a number of minutes or at the end of the current
-     * chapter.
+     * Sets a sleep timer that pauses the audiobook loaded in ListenUp after some minutes or at the chapter's end.
+     * Fails when no audiobook is loaded.
      *
      * @param minutes Minutes until playback pauses, from 1 to 720. Null when untilEndOfChapter is true.
      * @param untilEndOfChapter If true, playback pauses when the current chapter ends. Null or false when minutes is
@@ -140,7 +144,8 @@ abstract class ListenUpAppFunctionEntryPoint : AppFunctionService() {
     ): SleepTimerSetting = player.setSleepTimer(minutes, untilEndOfChapter)
 
     /**
-     * Sets how fast the current audiobook plays. The speed is kept for that audiobook.
+     * Sets how fast the audiobook loaded in ListenUp plays, and keeps that speed for the audiobook.
+     * Fails when no audiobook has been started since ListenUp opened.
      *
      * @param speed The playback speed, from 0.5 to 3.0, where 1.0 is normal speed.
      * @return The audiobook and the speed it now plays at.
@@ -149,7 +154,7 @@ abstract class ListenUpAppFunctionEntryPoint : AppFunctionService() {
     fun setPlaybackSpeed(speed: Float): PlaybackSpeed = player.setPlaybackSpeed(speed)
 
     /**
-     * Moves the current audiobook to the start of a chapter.
+     * Moves the audiobook loaded in ListenUp to the start of one of its chapters. Fails when no audiobook is loaded.
      *
      * @param chapterNumber The chapter's number, counting from 1 for the first chapter.
      * @return The chapter playback moved to, and how many chapters the audiobook has.
