@@ -123,6 +123,28 @@ internal class CallerStart(
 )
 
 /**
+ * The one start a caller may still call off ([PlayerSession.abandonStart]): the last one [PlayerSession.playBookFor]
+ * began, until the listener plays or pauses, which makes it theirs, or the caller calls it off. Touched only on the
+ * player scope.
+ */
+internal class CallerClaim {
+    private var held: CallerStart? = null
+
+    /** [start] began a book's start, so its caller may call it off. */
+    fun claim(start: CallerStart) {
+        held = start
+    }
+
+    /** The listener acted on the player: whatever a caller began is the listener's now. */
+    fun release() {
+        held = null
+    }
+
+    /** Whether [start] is still its caller's to call off; answering true hands it back, so it is called off once. */
+    fun takeBack(start: CallerStart): Boolean = (held == start).also { mine -> if (mine) held = null }
+}
+
+/**
  * Whether a book in this phase is already on its way to audio, or there: a Play of it begins nothing new, so a caller's
  * Play of it claims nothing to call off ([PlayerSession.playBookFor]).
  */

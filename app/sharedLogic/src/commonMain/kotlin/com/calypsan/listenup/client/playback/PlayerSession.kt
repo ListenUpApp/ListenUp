@@ -71,8 +71,7 @@ class PlayerSession(
     private var generation = 0
     private var loadJob: Job? = null
 
-    /** The start [playBookFor] began, with its load generation, until it is called off or made the listener's. */
-    private var callerClaim: Pair<CallerStart, Int>? = null
+    private val callerClaim = CallerClaim()
     private val sleep = PlayerSleep(engine = engine, sleepTimer = sleepTimer, scope = scope)
 
     /** The book a load is in flight for, set synchronously so a double tap is swallowed in the same tick. */
@@ -314,7 +313,7 @@ class PlayerSession(
     ) {
         onPlayer {
             // The listener's Play, of any book, makes whatever a caller began the listener's: the caller can't call it off.
-            callerClaim = null
+            callerClaim.release()
             // A plain repeat tap for the book already preparing is swallowed (a double tap).
             if (startAtMs == null && preparingBookId.value == bookId) return@onPlayer
             beginPlay(bookId, startAtMs)
@@ -330,7 +329,7 @@ class PlayerSession(
             if (preparingBookId.value == start.bookId) return@onPlayer
             val underWay = loadedOrNull()?.takeIf { it.bookId == start.bookId }?.phase?.isUnderWay == true
             beginPlay(start.bookId, startAtMs = null)
-            if (!underWay) callerClaim = start to generation
+            if (!underWay) callerClaim.claim(start)
         }
     }
 
@@ -420,9 +419,7 @@ class PlayerSession(
      */
     internal fun abandonStart(start: CallerStart) {
         onPlayer {
-            val claim = callerClaim ?: return@onPlayer
-            if (claim.first != start || claim.second != generation) return@onPlayer
-            callerClaim = null
+            if (!callerClaim.takeBack(start)) return@onPlayer
             val bookId = start.bookId
             val phase = loadedOrNull()?.takeIf { it.bookId == bookId }?.phase
             if (phase == PlayerPhase.Preparing) stage.value = SessionStage.Idle(bookId).also { cancelLoad() }
@@ -484,7 +481,7 @@ class PlayerSession(
     fun playPause() {
         onPlayer {
             // As with playBook: once the listener pauses or plays, a start a caller began is the listener's.
-            callerClaim = null
+            callerClaim.release()
             val loaded = loadedOrNull() ?: return@onPlayer
             when (val phase = loaded.phase) {
                 PlayerPhase.Playing, PlayerPhase.SleepFading -> {
