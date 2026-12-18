@@ -11,11 +11,13 @@ import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.voice.testContinueListeningBook
 import com.calypsan.listenup.core.BookId
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
@@ -192,6 +194,25 @@ class PlaybackStarterTest :
                     runCurrent()
 
                     rig.loaded.phase shouldBe PlayerPhase.Playing
+                }
+            }
+        }
+
+        test("with no time left to wait, nothing is started and the answer is CouldNotStart at once") {
+            runTest {
+                withRig { rig, starter ->
+                    rig.withBook("b1")
+                    runCurrent()
+
+                    starter
+                        .playAndAwait(BookId("b1"), within = Duration.ZERO)
+                        .shouldBeInstanceOf<AppResult.Failure>()
+                        .error
+                        .shouldBeInstanceOf<PlaybackError.CouldNotStart>()
+                    runCurrent()
+
+                    rig.engine.loads.shouldBeEmpty()
+                    rig.engine.calls shouldNotContain "beginLoad:b1"
                 }
             }
         }

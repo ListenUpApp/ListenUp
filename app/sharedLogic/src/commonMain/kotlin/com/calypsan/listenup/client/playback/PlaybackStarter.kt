@@ -18,7 +18,8 @@ import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * How long [PlaybackStarter] waits for audio to move before it answers that the book could not start.
+ * How long [PlaybackStarter] waits for audio to move before it answers that the book could not start, and how long an
+ * assistant's whole call takes at most ([com.calypsan.listenup.client.assistant.AssistantDeadline]).
  *
  * An assistant waits on the answer, and a fallback (opening ListenUp to play there) is only worth anything if it
  * arrives while the assistant still listens: `cmd app_function` gives up after 30 s, so the bound sits well inside
@@ -49,13 +50,17 @@ class PlaybackStarter(
      * A book this device does not have answers [BookError.NotFound], and one held for review
      * [BookError.HeldForReview]; neither touches the player, so whatever is playing goes on. A start still not
      * playing after [within] is called off and answers [PlaybackError.CouldNotStart]; one whose caller is cancelled
-     * first is called off too.
+     * first is called off too. With no time at all to wait ([within] not positive), nothing is started and the answer
+     * is [PlaybackError.CouldNotStart] at once.
      */
     suspend fun playAndAwait(
         bookId: BookId,
         within: Duration = HEADLESS_START_BOUND,
     ): AppResult<BookId> {
         refusal(bookId)?.let { return AppResult.Failure(it) }
+        if (!within.isPositive()) {
+            return AppResult.Failure(PlaybackError.CouldNotStart(debugInfo = "no time left to start ${bookId.value}"))
+        }
         val before = session.state.value
         val start = CallerStart(bookId)
         session.playBookFor(start)
