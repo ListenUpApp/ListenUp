@@ -222,6 +222,7 @@ internal val clientAuthModule: Module
                     libraryResetHelper = get(),
                     // Bound by every platform's playback module; iOS reads it off its engine.
                     playbackStateProvider = get(),
+                    assistantAccess = get(),
                     playerSession = getOrNull<PlayerSession>(),
                 )
             }

@@ -96,6 +96,7 @@ internal val settingsPresentationModule =
                 pushRepository = get(),
                 hardcoverRepository = get(),
                 permissionsRepository = get(),
+                assistantAccess = get(),
                 appVersion = get(named("clientVersion")),
                 errorBus = get(),
             )

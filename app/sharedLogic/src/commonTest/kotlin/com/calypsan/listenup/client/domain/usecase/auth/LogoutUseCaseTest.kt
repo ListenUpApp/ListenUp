@@ -12,6 +12,7 @@ import com.calypsan.listenup.client.playback.EnginePlaybackStateProvider
 import com.calypsan.listenup.client.playback.PlayerSession
 import com.calypsan.listenup.client.playback.PlayerSessionRig
 import com.calypsan.listenup.client.playback.PlayerSessionState
+import com.calypsan.listenup.client.test.fake.FakeAssistantAccessPreference
 import com.calypsan.listenup.client.test.fake.FakePlayerEngine
 import com.calypsan.listenup.core.BookId
 import dev.mokkery.answering.returns
@@ -34,6 +35,7 @@ private class LogoutFixture {
     val rpcCacheInvalidator: RpcCacheInvalidator = mock()
     val libraryResetHelper: LibraryResetHelper = mock()
     val engine = FakePlayerEngine()
+    val assistantAccess = FakeAssistantAccessPreference(initial = true)
 
     fun build(playerSession: PlayerSession? = null): LogoutUseCase =
         LogoutUseCase(
@@ -44,6 +46,7 @@ private class LogoutFixture {
             rpcCacheInvalidator = rpcCacheInvalidator,
             libraryResetHelper = libraryResetHelper,
             playbackStateProvider = EnginePlaybackStateProvider(engine),
+            assistantAccess = assistantAccess,
             playerSession = playerSession,
         )
 }
@@ -116,6 +119,28 @@ class LogoutUseCaseTest :
 
                 verifySuspend { fixture.authSession.clearAuthTokens() }
                 verifySuspend { fixture.userRepository.clearUsers() }
+            }
+        }
+
+        test("sign-out turns assistants off, so whoever signs in next starts with them shut out") {
+            runTest {
+                val fixture = createFixture()
+                val useCase = fixture.build()
+
+                useCase()
+
+                fixture.assistantAccess.enabled.value shouldBe false
+            }
+        }
+
+        test("a local-only sign-out turns assistants off too") {
+            runTest {
+                val fixture = createFixture()
+                val useCase = fixture.build()
+
+                useCase.logoutLocally()
+
+                fixture.assistantAccess.enabled.value shouldBe false
             }
         }
 

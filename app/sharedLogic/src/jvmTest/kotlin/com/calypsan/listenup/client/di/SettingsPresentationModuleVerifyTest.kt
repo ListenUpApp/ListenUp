@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.di
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import com.calypsan.listenup.client.data.connection.ConnectionHealthStore
 import com.calypsan.listenup.client.domain.repository.PermissionsRepository
+import com.calypsan.listenup.client.domain.repository.AssistantAccessPreference
 import com.calypsan.listenup.client.domain.repository.AuthRepository
 import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.DownloadRepository
@@ -57,6 +58,7 @@ import org.koin.test.verify.verify
  *    wraps it to satisfy `StorageSpaceProvider`.
  *  - [PlaybackStateProvider] — owned by each platform's playback module (iOS reads it off its engine).
  *  - [InboxRepository] — owned by `collectionModule` (marks a downloaded book held).
+ *  - [AssistantAccessPreference] — owned by `settingsModule` (the "Let assistants use ListenUp" switch).
  */
 @OptIn(KoinExperimentalAPI::class)
 class SettingsPresentationModuleVerifyTest :
@@ -90,6 +92,7 @@ class SettingsPresentationModuleVerifyTest :
                         InboxRepository::class,
                         LocalPreferences::class,
                         NetworkMonitor::class,
+                        AssistantAccessPreference::class,
                     ],
             )
         }

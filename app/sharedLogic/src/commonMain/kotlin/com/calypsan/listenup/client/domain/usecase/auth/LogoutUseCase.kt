@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.domain.usecase.auth
 
 import com.calypsan.listenup.api.result.onFailure
 import com.calypsan.listenup.client.data.remote.RpcCacheInvalidator
+import com.calypsan.listenup.client.domain.repository.AssistantAccessPreference
 import com.calypsan.listenup.client.domain.repository.AuthRepository
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.LibraryResetHelper
@@ -10,6 +11,7 @@ import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.playback.PlaybackStateProvider
 import com.calypsan.listenup.client.playback.PlayerSession
 import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.CancellationException
 
 private val logger = KotlinLogging.logger {}
 
@@ -33,6 +35,7 @@ open class LogoutUseCase(
     private val rpcCacheInvalidator: RpcCacheInvalidator,
     private val libraryResetHelper: LibraryResetHelper,
     private val playbackStateProvider: PlaybackStateProvider,
+    private val assistantAccess: AssistantAccessPreference,
     private val playerSession: PlayerSession? = null,
 ) {
     open suspend operator fun invoke() {
@@ -70,6 +73,7 @@ open class LogoutUseCase(
         // Close the loaded book: it stops the engine, cancels a sleep timer so none outlives the session, and
         // clears the device-local key.
         playerSession?.closeBook()
+        turnAssistantsOff()
         // 3. Clear library data, including any still-queued pending operations — a
         // signed-out user's unsent edits are deliberately discarded, not carried into
         // the next login (same or different user starts with a clean slate).
@@ -84,5 +88,19 @@ open class LogoutUseCase(
         rpcCacheInvalidator.invalidateAll()
         // 6. Finally drop the cached user rows themselves.
         userRepository.clearUsers()
+    }
+
+    /**
+     * The listener signing out let assistants in, not whoever signs in next, so the switch goes off. A
+     * write that fails is logged rather than stopping the sign-out: the functions are off anyway with nobody signed in.
+     */
+    private suspend fun turnAssistantsOff() {
+        try {
+            assistantAccess.setAssistantAccessEnabled(false)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.warn(e) { "Could not turn assistant access off at sign-out" }
+        }
     }
 }

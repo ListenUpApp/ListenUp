@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.di
 
+import com.calypsan.listenup.client.domain.repository.AssistantAccessPreference
 import com.calypsan.listenup.core.SecureStorage
 import com.calypsan.listenup.client.data.remote.ApiClientFactory
 import com.calypsan.listenup.client.device.DeviceInfoProvider
@@ -34,6 +35,8 @@ import org.koin.test.verify.verify
  *    (login/register/setup/claim send the device's structured metadata).
  *  - [kotlinx.coroutines.CoroutineScope] — the `appScope` owned by `appCoreModule`;
  *    AuthSessionStore observes the registration-policy stream on it.
+ *  - [AssistantAccessPreference] — owned by `settingsModule` (LogoutUseCase turns
+ *    assistants off on sign-out).
  */
 @OptIn(KoinExperimentalAPI::class)
 class AuthModuleVerifyTest :
@@ -60,6 +63,7 @@ class AuthModuleVerifyTest :
                         LibraryResetHelper::class,
                         com.calypsan.listenup.client.data.remote.RpcCacheInvalidator::class,
                         kotlinx.coroutines.CoroutineScope::class,
+                        AssistantAccessPreference::class,
                     ] + RPC_CHANNEL_INLINE_ARGUMENTS,
             )
         }

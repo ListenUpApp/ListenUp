@@ -16,6 +16,7 @@ import com.calypsan.listenup.api.result.onFailure
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.calypsan.listenup.client.domain.model.ThemeMode
+import com.calypsan.listenup.client.domain.repository.AssistantAccessPreference
 import com.calypsan.listenup.client.domain.repository.InstanceRepository
 import com.calypsan.listenup.client.domain.repository.LibraryPreferences
 import com.calypsan.listenup.client.domain.repository.LocalPreferences
@@ -107,6 +108,7 @@ class SettingsViewModel(
     private val pushRepository: PushRepository,
     hardcoverRepository: HardcoverRepository,
     permissionsRepository: PermissionsRepository,
+    private val assistantAccess: AssistantAccessPreference,
     appVersion: String,
     private val errorBus: ErrorBus,
 ) : ViewModel() {
@@ -189,6 +191,15 @@ class SettingsViewModel(
                 started = SharingStarted.WhileSubscribed(HARDCOVER_ROW_TIMEOUT_MS),
                 initialValue = null,
             )
+
+    /** This device's "Let assistants use ListenUp" switch, shown on Android; off until the stored choice is read. */
+    val assistantAccessEnabled: StateFlow<Boolean> =
+        assistantAccess.assistantAccessEnabled.stateIn(viewModelScope, WhileSubscribedForUi, false)
+
+    /** Turn "Let assistants use ListenUp" on or off on this device. */
+    fun setAssistantAccessEnabled(enabled: Boolean) {
+        viewModelScope.launch { assistantAccess.setAssistantAccessEnabled(enabled) }
+    }
 
     init {
         loadSettings()
