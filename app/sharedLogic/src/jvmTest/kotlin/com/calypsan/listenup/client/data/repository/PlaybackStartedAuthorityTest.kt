@@ -120,4 +120,20 @@ class PlaybackStartedAuthorityTest :
                 row.lastPlayedAt.shouldNotBeNull() shouldBeGreaterThan 1_000L
             }
         }
+
+        test("a never-played book gets its row at the position playback started from") {
+            runTest {
+                val db = createInMemoryTestDatabase()
+
+                repoAgainst(db).savePlaybackState(
+                    bookId = bookId,
+                    update = PlaybackUpdate.PlaybackStarted(positionMs = 42_000L, speed = 1.5f),
+                )
+
+                val row = db.playbackPositionDao().get(bookId).shouldNotBeNull()
+                row.positionMs shouldBe 42_000L
+                row.playbackSpeed shouldBe 1.5f
+                singleQueuedRequest(db).positionMs shouldBe 42_000L
+            }
+        }
     })

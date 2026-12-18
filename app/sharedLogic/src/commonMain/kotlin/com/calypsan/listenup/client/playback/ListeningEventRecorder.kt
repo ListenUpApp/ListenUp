@@ -308,7 +308,7 @@ class ListeningEventRecorder internal constructor(
     /**
      * Detects every orphan [TentativeSpanEntity] on app start — the span left open, and any set
      * aside — and finalizes each using [TentativeSpanEntity.lastHeartbeatAt] as the end timestamp.
-     * Loss is bounded to one heartbeat interval (30 s in normal operation). No-op if no orphan exists.
+     * Loss is bounded to one heartbeat interval (10 s on Android, 5 s on iOS). No-op if no orphan exists.
      *
      * **Never finalizes the current process's live span.** A span whose [TentativeSpanEntity.processId]
      * equals this process's [processId] belongs to the running session — finalizing it would truncate

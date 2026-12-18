@@ -22,6 +22,10 @@ import com.calypsan.listenup.client.data.local.db.BookEntity
 import com.calypsan.listenup.client.data.local.db.CollectionBookEntity
 import com.calypsan.listenup.client.data.local.db.CollectionEntity
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
+import com.calypsan.listenup.client.data.local.db.PlaybackPositionEntity
+import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
+import com.calypsan.listenup.client.data.repository.PlaybackPositionRepositoryImpl
+import com.calypsan.listenup.client.data.sync.PendingOperationQueue
 import com.calypsan.listenup.api.BookService
 import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.data.remote.forTest
@@ -38,6 +42,7 @@ import com.calypsan.listenup.client.domain.repository.PlaybackPrepareRepository
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.download.DownloadService
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
+import com.calypsan.listenup.client.test.fake.FakeAuthSession
 import com.calypsan.listenup.client.test.fake.FakePlaybackPositionRepository
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.FolderId
@@ -557,6 +562,181 @@ class PlaybackPreparerTest :
                 second.shouldNotBeNull()
                 first.resumePositionMs shouldBe pos600 - 30_000L
                 second.resumePositionMs shouldBe pos600 - 30_000L
+            }
+        }
+
+        // ── what a play the process dies inside leaves behind ───────────────────────────
+        //
+        // Starting playback saves at once (so a never-played book reaches Continue Listening). On Android
+        // the next save is the periodic tick or a pause; a force-stop, crash or OEM kill before either
+        // leaves only that start save behind. These run the real repository on Room, two hours after the
+        // last listen (the 15 s rung), in a six-hour book saved at the two-hour mark.
+
+        val hour = 3_600_000L
+
+        /** A [ProgressTracker] and [PlaybackPreparer] over the real position repository, for a death after a start. */
+        class DeathAfterStart(
+            val tracker: ProgressTracker,
+            val trackerJob: Job,
+            val preparer: PlaybackPreparer,
+        ) {
+            suspend fun prepare(start: PlaybackStart): PreparedPlayback =
+                preparer.prepare(bookId, start = start).getOrNull().shouldNotBeNull()
+
+            /** Playback starts where [prepared] says, and the start save lands; then the process dies. */
+            suspend fun startThenDie(prepared: PreparedPlayback) {
+                tracker.onPlaybackStarted(bookId, prepared.resumePositionMs, speed = 1.0f, durationMs = 0L)
+                trackerJob.children.forEach { it.join() }
+            }
+
+            suspend fun storedPositionMs(): Long =
+                db
+                    .playbackPositionDao()
+                    .get(bookId)
+                    .shouldNotBeNull()
+                    .positionMs
+        }
+
+        suspend fun deathAfterStart(): DeathAfterStart {
+            db.audioFileDao().upsertAll(
+                [
+                    AudioFileEntity(
+                        bookId = bookId,
+                        index = 0,
+                        id = audioFile1,
+                        filename = "01.mp3",
+                        format = "mp3",
+                        codec = "mp3",
+                        duration = 3 * hour,
+                        size = 1_000L,
+                    ),
+                    AudioFileEntity(
+                        bookId = bookId,
+                        index = 1,
+                        id = audioFile2,
+                        filename = "02.mp3",
+                        format = "mp3",
+                        codec = "mp3",
+                        duration = 3 * hour,
+                        size = 2_000L,
+                    ),
+                ],
+            )
+            db.playbackPositionDao().delete(bookId)
+            db.playbackPositionDao().save(
+                PlaybackPositionEntity(
+                    bookId = bookId,
+                    positionMs = 2 * hour,
+                    playbackSpeed = 1.0f,
+                    hasCustomSpeed = false,
+                    updatedAt = baseTime,
+                    syncedAt = baseTime,
+                    lastPlayedAt = baseTime,
+                    isFinished = false,
+                    finishedAt = null,
+                    startedAt = baseTime,
+                ),
+            )
+            val repository =
+                PlaybackPositionRepositoryImpl(
+                    dao = db.playbackPositionDao(),
+                    transactionRunner = RoomTransactionRunner(db),
+                    pendingQueue =
+                        PendingOperationQueue(
+                            dao = db.pendingOperationV2Dao(),
+                            sender = { AppResult.Success(Unit) },
+                        ),
+                    authSession = FakeAuthSession(userId = "u1"),
+                )
+            val trackerJob = Job()
+            val tracker = buildProgressTracker(scope = CoroutineScope(trackerJob), positionRepository = repository)
+            val sixHours =
+                FakePlaybackPrepareRepository(
+                    FakePlaybackService(
+                        prepareResult =
+                            AppResult.Success(
+                                ContractPreparedPlayback(
+                                    bookId = bookId.value,
+                                    audioFiles =
+                                        [
+                                            PreparedAudioFile(audioFile1, 0, "/api/v1/audio/x/$audioFile1?sig=a", "mp3", 3 * hour, 1_000L),
+                                            PreparedAudioFile(audioFile2, 1, "/api/v1/audio/x/$audioFile2?sig=b", "mp3", 3 * hour, 2_000L),
+                                        ],
+                                    resumePosition = null,
+                                ),
+                            ),
+                    ),
+                )
+            val preparer =
+                buildPreparer(
+                    downloadService = streamingDownloadService(),
+                    prepareRepository = sixHours,
+                    progressTracker = tracker,
+                    autoRewindEnabled = true,
+                    nowMillis = { baseTime + 2 * hour },
+                )
+            return DeathAfterStart(tracker, trackerJob, preparer)
+        }
+
+        test("a resume the process dies inside does not walk the next resume backwards") {
+            runTest {
+                val rig = deathAfterStart()
+
+                val first = rig.prepare(PlaybackStart.Resume)
+                rig.startThenDie(first)
+                val second = rig.prepare(PlaybackStart.Resume)
+
+                // The rewind is a start offset: the saved place stays where the listener got to.
+                first.resumePositionMs shouldBe 2 * hour - 15_000L
+                rig.storedPositionMs() shouldBe 2 * hour
+                second.resumePositionMs shouldBe first.resumePositionMs
+            }
+        }
+
+        test("an earlier chapter the listener picked is saved at the start, so a death does not lose it") {
+            runTest {
+                val rig = deathAfterStart()
+
+                rig.startThenDie(rig.prepare(PlaybackStart.At(hour)))
+
+                rig.storedPositionMs() shouldBe hour
+                rig.prepare(PlaybackStart.Resume).resumePositionMs shouldBe hour - 15_000L
+            }
+        }
+
+        test("a chapter picked after a rewound resume has loaded, before Play, is saved at the start") {
+            runTest {
+                val rig = deathAfterStart()
+                val resumed = rig.prepare(PlaybackStart.Resume)
+
+                // The book is loaded at its rewound start; the listener taps an earlier chapter, the
+                // player seeks there with no prepare, and then plays.
+                rig.startThenDie(resumed.copy(resumePositionMs = hour))
+
+                rig.storedPositionMs() shouldBe hour
+            }
+        }
+
+        test("a skip back before Play is saved at the start, so a death does not lose it") {
+            runTest {
+                val rig = deathAfterStart()
+
+                rig.startThenDie(rig.prepare(PlaybackStart.Moved([PlaybackMove.Skip(-30_000L)])))
+
+                rig.storedPositionMs() shouldBe 2 * hour - 30_000L
+            }
+        }
+
+        test("Start over on a book in progress, then a death, starts from the beginning with no rewind") {
+            runTest {
+                val rig = deathAfterStart()
+                // Book detail's Start over: the row goes to 0 and the listener presses Play.
+                rig.tracker.startRelisten(bookId)
+
+                rig.startThenDie(rig.prepare(PlaybackStart.Resume))
+
+                rig.storedPositionMs() shouldBe 0L
+                rig.prepare(PlaybackStart.Resume).resumePositionMs shouldBe 0L
             }
         }
 

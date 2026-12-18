@@ -312,4 +312,47 @@ class PlaybackManagerAutoRewindOnResumeTest :
                 db.close()
             }
         }
+
+        test("an in-session resume saves its start before the rewind seek moves the player") {
+            // The resume's start save must record where the listener paused, not the rewound start: the player
+            // state reaches setPlaybackState (which saves) before setPlaying (which applies the rewind).
+            val db = createInMemoryTestDatabase()
+            try {
+                runTest {
+                    seedBook(db)
+                    val scope = CoroutineScope(coroutineContext + Job())
+                    var now = 0L
+                    val tracker = buildFakeProgressTracker(scope = scope)
+                    val localPreferences: LocalPreferences = mock()
+                    every { localPreferences.autoRewindEnabled } returns MutableStateFlow(true)
+                    val reporter =
+                        PlaybackProgressReporter(
+                            progressTracker = tracker,
+                            recorder = null,
+                            scope = scope,
+                            localPreferences = localPreferences,
+                            nowMillis = { now },
+                        )
+                    val manager = createManager(db, scope, reporter)
+                    val prepared = manager.prepareForPlayback(BookId("book-1"), start = PlaybackStart.Resume).getOrNull()
+                    checkNotNull(prepared) { "prepareForPlayback must succeed" }
+                    manager.activateBook(BookId("book-1"))
+                    val player = FakePlayer()
+                    manager.startPlayback(player = player, resumePositionMs = 100_000L, resumeSpeed = 1.0f)
+                    advanceUntilIdle()
+
+                    player.emitState(PlaybackState.Paused)
+                    advanceUntilIdle()
+                    now += 2 * 3_600_000L
+                    player.emitState(PlaybackState.Playing)
+                    advanceUntilIdle()
+
+                    tracker.onPlaybackStartedCalls.last().second shouldBe 100_000L
+                    manager.currentPositionMs.value shouldBe 85_000L
+                    scope.coroutineContext.job.cancelAndJoin()
+                }
+            } finally {
+                db.close()
+            }
+        }
     })

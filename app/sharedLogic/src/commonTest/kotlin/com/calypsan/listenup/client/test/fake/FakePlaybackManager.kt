@@ -102,6 +102,9 @@ class FakePlaybackManager : PlaybackManager {
     val startPlaybackCalls: MutableList<StartPlaybackCall> = []
     val reportedErrors: MutableList<AppError> = []
     var clearPlaybackCalls: Int = 0
+
+    /** Test hook: what [clearPlayback] also tears down, as the real manager forgets the tracker's start offsets. */
+    var onClearPlayback: () -> Unit = {}
     var clearErrorCalls: Int = 0
     val setPlayingCalls: MutableList<Boolean> = []
     val setBufferingCalls: MutableList<Boolean> = []
@@ -201,6 +204,7 @@ class FakePlaybackManager : PlaybackManager {
 
     override fun clearPlayback() {
         clearPlaybackCalls += 1
+        onClearPlayback()
         currentBookIdFlow.value = null
         playingFlow.value = false
     }

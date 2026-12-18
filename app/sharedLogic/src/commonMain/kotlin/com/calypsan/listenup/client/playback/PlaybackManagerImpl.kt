@@ -22,7 +22,7 @@ private val logger = KotlinLogging.logger {}
  * continuously while playing, so persisting every time the position has moved this far
  * bounds crash loss to ~this much content and keeps the listening-span heartbeat alive
  * (without it `recoverOrphan` would finalize the span at `endedAt == startedAt` and drop
- * it). 10 s sits between iOS's 5 s and Android's 30 s. Measured in content-position rather
+ * it). 10 s matches Android's `PlaybackBookkeeper`; iOS saves every 5 s. Measured in content-position rather
  * than wall-clock so it is deterministic under virtual-time tests and adds no scheduled
  * timer task that would trap `advanceUntilIdle()`.
  */
@@ -265,7 +265,7 @@ internal class PlaybackManagerImpl(
             scope.launch {
                 launch {
                     // Desktop's built-in-player path has no external periodic persister — Android's
-                    // is `PlaybackService` (30 s), iOS's is `PlayerCoordinator` (5 s), and both reach
+                    // is `PlaybackBookkeeper` (10 s), iOS's is `PlayerCoordinator` (5 s), and both reach
                     // this class through their own seams, NOT through this observation job (which runs
                     // ONLY on the built-in-player/Desktop path). Without a periodic writer here a
                     // desktop crash mid-session would lose everything since `onPlaybackStarted`, and
@@ -590,6 +590,7 @@ internal class PlaybackManagerImpl(
         playbackBandwidthCoordinator.setStreamingBuffering(false)
         playbackState.value = PlaybackState.Idle
         reporter.resetAutoRewindWindow()
+        reporter.forgetStartOffsets()
     }
 
     /**

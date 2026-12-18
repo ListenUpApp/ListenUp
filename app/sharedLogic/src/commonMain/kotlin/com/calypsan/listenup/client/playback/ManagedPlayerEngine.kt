@@ -139,10 +139,14 @@ internal class ManagedPlayerEngine(
      * the manager's own observation persists a pause, and [PlaybackManager.clearPlayback] cancels it (the old
      * web `closeBook` rule). On Android that flag is off and the service's own listener hears the stop only
      * after the manager has forgotten the book, so without the exact save below a Close lost everything since
-     * the last 30 s periodic save.
+     * the last periodic save. The place is resolved before [PlaybackManager.clearPlayback], which forgets the
+     * book's rewound start (see [ProgressTracker.placeOnClose]).
      */
     override fun stop() {
-        val place = placeBeingDropped()
+        val place =
+            placeBeingDropped()?.let { held ->
+                held.copy(positionMs = progressTracker.placeOnClose(held.bookId, held.positionMs))
+            }
         if (playbackManager.playing.value) playbackManager.setPlaybackState(PlaybackState.Paused)
         playbackController.stop()
         startGate.release()
