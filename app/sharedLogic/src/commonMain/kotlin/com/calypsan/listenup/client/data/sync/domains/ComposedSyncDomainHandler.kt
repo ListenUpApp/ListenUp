@@ -40,7 +40,7 @@ internal open class ComposedSyncDomainHandler<T : SyncPayload>(
 
     override fun syncId(item: T): String = domain.syncIdOf(item)
 
-    override fun refetchForOutboxKey(outboxKey: String): TargetedFetch? =
+    override suspend fun refetchForOutboxKey(outboxKey: String): TargetedFetch? =
         when (val keying = domain.outboxKeying) {
             null -> TargetedFetch.ByIds([outboxKey])
             else -> keying.refetchFor(outboxKey)

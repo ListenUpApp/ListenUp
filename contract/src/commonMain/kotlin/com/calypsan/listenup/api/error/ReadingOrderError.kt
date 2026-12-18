@@ -13,7 +13,7 @@ import kotlinx.serialization.Serializable
  * HTTP status mapping (wired in `AppErrorStatusPages.kt`):
  * - [NotFound] → 404
  * - [Forbidden] → 403
- * - [NameAlreadyExists] → 409
+ * - [NameAlreadyExists], [AlreadyInOrder] → 409
  * - [InvalidName], [BookOutsideSeries], [ChoiceUnavailable], [InvalidInput] → 400
  */
 @Serializable
@@ -128,6 +128,23 @@ sealed interface ReadingOrderError : AppError {
     ) : ReadingOrderError {
         override val message: String = "That change couldn't be made to the reading order."
         override val code: String = "READING_ORDER_INVALID_INPUT"
+        override val isRetryable: Boolean = false
+
+        override fun withCorrelationId(id: String?): AppError = copy(correlationId = id)
+    }
+
+    /**
+     * The book is already in the order as a whole book under another entry. A second whole-book entry is
+     * refused deliberately, so a replayed add can never leave a phantom duplicate behind.
+     */
+    @Serializable
+    @SerialName("ReadingOrderError.AlreadyInOrder")
+    data class AlreadyInOrder(
+        override val correlationId: String? = null,
+        override val debugInfo: String? = null,
+    ) : ReadingOrderError {
+        override val message: String = "That book is already in this reading order."
+        override val code: String = "READING_ORDER_BOOK_ALREADY_IN_ORDER"
         override val isRetryable: Boolean = false
 
         override fun withCorrelationId(id: String?): AppError = copy(correlationId = id)

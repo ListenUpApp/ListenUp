@@ -2,23 +2,23 @@ package com.calypsan.listenup.server.api
 
 import com.calypsan.listenup.api.error.ReadingOrderError
 import com.calypsan.listenup.api.result.AppResult
-import com.calypsan.listenup.api.result.map
-import com.calypsan.listenup.api.sync.ReadingOrderBookSyncPayload
 import com.calypsan.listenup.api.sync.ReadingOrderSyncPayload
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.server.auth.UserPrincipal
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
 import com.calypsan.listenup.server.services.SeriesRepository
-import com.calypsan.listenup.server.sync.ReadingOrderBookKey
+import com.calypsan.listenup.server.sync.EntryAppend
 import com.calypsan.listenup.server.sync.ReadingOrderBookRepository
 
-/** Most book ids one reorder may name — a bound on the RPC frame. */
-internal const val MAX_BOOKS_PER_READING_ORDER_REORDER = 5_000
+/** Most entry ids one reorder may name — a bound on the RPC frame. */
+internal const val MAX_ENTRIES_PER_READING_ORDER_REORDER = 5_000
 
 /**
- * The membership half of [ReadingOrderServiceImpl] (#962): subtree-only adds, idempotent removes and the
- * tolerant reorder. Callers have already passed the edit gate, so nothing here checks who may edit.
+ * The entries half of [ReadingOrderServiceImpl] (#962): subtree-only adds, idempotent removes and the
+ * tolerant reorder, each addressing an entry by its own [ReadingOrderEntryId]. Callers have already passed
+ * the edit gate, so nothing here checks who may edit.
  */
 internal class ReadingOrderMembership(
     private val members: ReadingOrderBookRepository,
@@ -27,15 +27,18 @@ internal class ReadingOrderMembership(
     private val accessPolicy: BookAccessPolicy,
 ) {
     /**
-     * Appends [bookId] to [order] under [membershipId]. The book must be one [caller] can see (else
-     * NotFound, so its existence never leaks) and must sit in a series of the order's subtree. A book
-     * already in the order keeps its place; a removed one comes back at the end.
+     * Appends [bookId] to [order] as the entry [entryId]. The book must be one [caller] can see (else
+     * NotFound, so its existence never leaks) and must sit in a series of the order's subtree. Replaying the
+     * same entry, live or removed, changes nothing; an [entryId] taken by another order's or book's entry is
+     * `InvalidInput`; a book already live in the order under another entry is `AlreadyInOrder` — a Success
+     * there would leave the caller's optimistic entry under an id the server never stores. A removed book
+     * comes back as a new entry, at the end.
      */
     suspend fun add(
         order: ReadingOrderSyncPayload,
         caller: UserPrincipal,
         bookId: BookId,
-        membershipId: String,
+        entryId: ReadingOrderEntryId,
     ): AppResult<Unit> {
         if (!accessPolicy.canAccess(caller.userId.value, caller.role, bookId.value)) {
             return AppResult.Failure(ReadingOrderError.NotFound(debugInfo = "book=${bookId.value}"))
@@ -48,49 +51,53 @@ internal class ReadingOrderMembership(
         if (bookSeries.none { it in subtree }) {
             return AppResult.Failure(ReadingOrderError.BookOutsideSeries(debugInfo = "book=${bookId.value}"))
         }
-        if (members.liveMembers(order.id).any { it.bookId == bookId.value }) return AppResult.Success(Unit)
-        return members
-            .upsert(
-                ReadingOrderBookSyncPayload(
-                    id = membershipId,
-                    readingOrderId = order.id,
-                    bookId = bookId.value,
-                    position = members.nextPosition(order.id),
-                    revision = 0,
-                    updatedAt = 0,
-                    createdAt = 0,
-                    deletedAt = null,
-                ),
-            ).map { }
+        return when (members.appendEntry(order.id, bookId.value, entryId)) {
+            EntryAppend.APPENDED, EntryAppend.REPLAYED -> {
+                AppResult.Success(Unit)
+            }
+
+            EntryAppend.ALREADY_IN_ORDER -> {
+                AppResult.Failure(ReadingOrderError.AlreadyInOrder(debugInfo = "book=${bookId.value}"))
+            }
+
+            EntryAppend.ID_TAKEN -> {
+                AppResult.Failure(
+                    ReadingOrderError.InvalidInput(debugInfo = "entry=${entryId.value} names another order or book"),
+                )
+            }
+        }
     }
 
-    /** Takes [bookId] out of [order]. A book that isn't in it is already where the caller wants it. */
+    /**
+     * Takes the entry [entryId] out of [order]. An entry that isn't live in this order — unknown, already
+     * removed, or another order's — is already where the caller wants it.
+     */
     suspend fun remove(
         order: ReadingOrderSyncPayload,
-        bookId: BookId,
+        entryId: ReadingOrderEntryId,
     ): AppResult<Unit> {
-        if (members.liveMembers(order.id).none { it.bookId == bookId.value }) return AppResult.Success(Unit)
-        return members.softDelete(ReadingOrderBookKey(order.id, bookId.value))
+        val _ = members.removeEntry(order.id, entryId)
+        return AppResult.Success(Unit)
     }
 
-    /** Rearranges [order] by [tolerantOrder]; only rows whose position changes are rewritten. */
+    /** Rearranges [order]'s entries by [tolerantOrder]; only rows whose position changes are rewritten. */
     suspend fun reorder(
         order: ReadingOrderSyncPayload,
-        orderedBookIds: List<BookId>,
+        orderedEntryIds: List<ReadingOrderEntryId>,
     ): AppResult<Unit> {
-        if (orderedBookIds.size > MAX_BOOKS_PER_READING_ORDER_REORDER) {
+        if (orderedEntryIds.size > MAX_ENTRIES_PER_READING_ORDER_REORDER) {
             return AppResult.Failure(
-                ReadingOrderError.InvalidInput(debugInfo = "reorder of ${orderedBookIds.size} ids"),
+                ReadingOrderError.InvalidInput(debugInfo = "reorder of ${orderedEntryIds.size} ids"),
             )
         }
-        val requested = orderedBookIds.map { it.value }
+        val requested = orderedEntryIds.map { it.value }
         members.rewritePositions(order.id) { current -> tolerantOrder(current, requested) }
         return AppResult.Success(Unit)
     }
 }
 
 /**
- * The [requested] ids that are [current] members, in the requested order, then every unlisted member in
+ * The [requested] ids that are [current] entries, in the requested order, then every unlisted entry in
  * its current order. Unknown ids and repeats are ignored, so a reorder queued offline still applies after
  * another device added or removed a book — a strict permutation would dead-letter it.
  */

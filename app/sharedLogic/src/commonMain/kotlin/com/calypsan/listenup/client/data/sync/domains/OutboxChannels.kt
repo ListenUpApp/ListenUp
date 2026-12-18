@@ -184,8 +184,8 @@ internal object OutboxChannels {
             idempotent = true,
         )
 
-    // Reading-order membership: add (Create) and remove (Delete) are idempotent server-side and keyed by
-    // junction; reorder rides Update keyed by the ORDER id, so it coalesces, and the server merges it
+    // Reading-order entries: add (Create) and remove (Delete) are idempotent server-side and keyed by the
+    // entry id; reorder rides Update keyed by the ORDER id, so it coalesces, and the server merges it
     // tolerantly, so it may land either side of an add or a remove.
     val ReadingOrderBooks =
         OutboxChannel(

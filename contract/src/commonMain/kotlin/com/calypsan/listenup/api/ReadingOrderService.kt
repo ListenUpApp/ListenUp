@@ -3,6 +3,7 @@ package com.calypsan.listenup.api
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.ReadingOrderId
 import com.calypsan.listenup.core.SeriesId
 import kotlinx.rpc.annotations.Rpc
@@ -12,7 +13,7 @@ import kotlinx.rpc.annotations.Rpc
  * series at any level of the hierarchy, and each user's choice of order per series.
  *
  * Every mutation is idempotent on replay, because every client write goes through the outbox. There
- * are no read methods: orders, their books and the caller's choices
+ * are no read methods: orders, their entries and the caller's choices
  * reach clients through the `reading_orders`, `reading_order_books` and `reading_order_follows` sync
  * domains, and the cursored pull is the correctness path.
  *
@@ -52,30 +53,32 @@ interface ReadingOrderService {
     suspend fun deleteReadingOrder(id: ReadingOrderId): AppResult<Unit>
 
     /**
-     * Appends [bookId] to the order under the client-minted, opaque [membershipId] (SERVER-SYNC-04).
-     * Re-adding a member is Success and keeps its place. Fails with `BookOutsideSeries` when the book is
-     * in no series of the order's subtree, and `NotFound` when the caller can't see the book.
+     * Appends [bookId] to the order as a new entry under the client-minted, opaque [entryId]
+     * (SERVER-SYNC-04). Replaying the same entry, live or removed, is Success and changes nothing; an
+     * [entryId] already taken by an entry for another order or book is `InvalidInput`. Fails with
+     * `AlreadyInOrder` when the book is already in the order under another entry, `BookOutsideSeries` when the book is in no series of the order's subtree, and `NotFound`
+     * when the caller can't see the book.
      */
     suspend fun addBookToReadingOrder(
         id: ReadingOrderId,
         bookId: BookId,
-        membershipId: String,
+        entryId: ReadingOrderEntryId,
     ): AppResult<Unit>
 
-    /** Takes [bookId] out of the order. Removing a non-member is Success. */
-    suspend fun removeBookFromReadingOrder(
+    /** Takes the entry [entryId] out of the order. Removing an unknown or already-removed entry is Success. */
+    suspend fun removeReadingOrderEntry(
         id: ReadingOrderId,
-        bookId: BookId,
+        entryId: ReadingOrderEntryId,
     ): AppResult<Unit>
 
     /**
-     * Rearranges the order, tolerantly: the listed live members first, in the given order, then every
-     * unlisted member in its previous order. Unknown and non-member ids are ignored, so a reorder queued
+     * Rearranges the order's entries, tolerantly: the listed live entries first, in the given order, then
+     * every unlisted entry in its previous order. Unknown and removed ids are ignored, so a reorder queued
      * offline still applies after another device added a book. More than 5,000 ids is `InvalidInput`.
      */
     suspend fun reorderReadingOrder(
         id: ReadingOrderId,
-        orderedBookIds: List<BookId>,
+        orderedEntryIds: List<ReadingOrderEntryId>,
     ): AppResult<Unit>
 
     /**

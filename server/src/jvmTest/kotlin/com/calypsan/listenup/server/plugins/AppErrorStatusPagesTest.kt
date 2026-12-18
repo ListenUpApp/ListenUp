@@ -176,6 +176,7 @@ class AppErrorStatusPagesTest :
                     ReadingOrderError.BookOutsideSeries() to HttpStatusCode.BadRequest,
                     ReadingOrderError.ChoiceUnavailable() to HttpStatusCode.BadRequest,
                     ReadingOrderError.InvalidInput() to HttpStatusCode.BadRequest,
+                    ReadingOrderError.AlreadyInOrder() to HttpStatusCode.Conflict,
                 ]
             cases.forEach { [error, status] -> error.toHttpStatus() shouldBe status }
         }

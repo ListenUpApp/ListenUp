@@ -1,9 +1,10 @@
--- reading_order_books (#962): one book's place in one reading order. Global junction, per-row
--- access-gated on book_id. Natural PK (reading_order_id, book_id) like book_tags; `id` is the opaque wire
--- identity (SERVER-SYNC-04). Column set matches V96__reading_orders.sql exactly; the FK to reading_orders
--- lives in the migration only (SQLDelight resolves FK targets within one .sq file).
+-- reading_order_books (#962): one entry in one reading order, a book's place in it. Global, per-row
+-- access-gated on book_id. Keyed by the entry's own opaque `id` (SERVER-SYNC-04), so one book may hold
+-- more than one entry in an order; a second whole-book entry is refused by the add rule, not the key.
+-- Column set matches V106__reading_order_entry_ids.sql exactly; the FK to reading_orders lives in the
+-- migration only (SQLDelight resolves FK targets within one .sq file).
 CREATE TABLE reading_order_books (
-    id               TEXT    NOT NULL,
+    id               TEXT    NOT NULL PRIMARY KEY,
     reading_order_id TEXT    NOT NULL,
     book_id          TEXT    NOT NULL,
     position         INTEGER NOT NULL,
@@ -11,13 +12,12 @@ CREATE TABLE reading_order_books (
     updated_at       INTEGER NOT NULL,
     revision         INTEGER NOT NULL,
     deleted_at       INTEGER,
-    client_op_id     TEXT,
-    PRIMARY KEY (reading_order_id, book_id)
+    client_op_id     TEXT
 );
 
-CREATE UNIQUE INDEX idx_reading_order_books_id ON reading_order_books(id);
 CREATE INDEX idx_reading_order_books_book ON reading_order_books(book_id) WHERE deleted_at IS NULL;
 CREATE INDEX idx_reading_order_books_revision ON reading_order_books(revision);
+CREATE INDEX idx_reading_order_books_order ON reading_order_books(reading_order_id);
 
 -- Substrate queries keyed on the opaque `id` column.
 
@@ -38,10 +38,12 @@ SELECT id, revision FROM reading_order_books WHERE deleted_at IS NULL AND revisi
 
 -- Domain queries.
 
--- The REAL stored opaque id for the natural pair (live or tombstoned), or null — so a re-add or a revive
--- reuses the same id instead of minting a new one ("the existing row's id wins", SERVER-SYNC-04).
-selectIdByNaturalPair:
-SELECT id FROM reading_order_books WHERE reading_order_id = :reading_order_id AND book_id = :book_id;
+-- Whether the book already has a live entry in the order — the whole-book duplicate rule.
+existsLiveForOrderAndBook:
+SELECT EXISTS(
+    SELECT 1 FROM reading_order_books
+    WHERE reading_order_id = :reading_order_id AND book_id = :book_id AND deleted_at IS NULL
+);
 
 selectById:
 SELECT * FROM reading_order_books WHERE id = :id;
@@ -64,9 +66,9 @@ insert:
 INSERT INTO reading_order_books (id, reading_order_id, book_id, position, created_at, updated_at, revision, deleted_at, client_op_id)
 VALUES (:id, :reading_order_id, :book_id, :position, :created_at, :updated_at, :revision, :deleted_at, :client_op_id);
 
--- A write to an existing pair (re-add revives it, reorder moves it).
+-- A write to an existing entry (a reorder moves it). The order and book of an entry never change.
 update:
 UPDATE reading_order_books
 SET position = :position, revision = :revision, updated_at = :updated_at,
     deleted_at = :deleted_at, client_op_id = :client_op_id
-WHERE reading_order_id = :reading_order_id AND book_id = :book_id;
+WHERE id = :id;

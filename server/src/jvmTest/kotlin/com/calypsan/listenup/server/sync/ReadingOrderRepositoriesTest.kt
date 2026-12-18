@@ -7,11 +7,13 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.sync.ReadingOrderBookSyncPayload
 import com.calypsan.listenup.api.sync.ReadingOrderFollowSyncPayload
 import com.calypsan.listenup.api.sync.ReadingOrderSyncPayload
+import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.test.runTest
 
@@ -48,26 +50,22 @@ class ReadingOrderRepositoriesTest :
             }
         }
 
-        test("a membership resolves to the stored id of its natural pair, so a re-add reuses it") {
+        test("an entry is keyed by its own id: two entries for one book are two rows, and a write by id updates that row") {
             withSqlDatabase {
                 val members = ReadingOrderBookRepository(sql, ChangeBus(), SyncRegistry(), driver)
                 runTest {
                     ReadingOrderRepository(sql, ChangeBus(), SyncRegistry()).upsert(order("ro", "s", "A", "u"))
-                    members.upsert(member("m1", "ro", "b1", 0)).shouldBeInstanceOf<AppResult.Success<*>>()
+                    members.upsert(member("e1", "ro", "b1", 0)).shouldBeInstanceOf<AppResult.Success<*>>()
+                    members.upsert(member("e2", "ro", "b1", 1)).shouldBeInstanceOf<AppResult.Success<*>>()
+                    members.liveMembers("ro").map { it.id } shouldContainExactly ["e1", "e2"]
                     members
-                        .upsert(member("m2", "ro", "b1", 5))
-                        .shouldBeInstanceOf<AppResult.Success<ReadingOrderBookSyncPayload>>()
-                        .data.id shouldBe "m1"
-                    members.softDelete(ReadingOrderBookKey("ro", "b1")).shouldBeInstanceOf<AppResult.Success<Unit>>()
-                    members.liveMembers("ro").shouldBeEmpty()
-                    members
-                        .upsert(member("m3", "ro", "b1", 0))
+                        .upsert(member("e1", "ro", "b1", 5))
                         .shouldBeInstanceOf<AppResult.Success<ReadingOrderBookSyncPayload>>()
                         .data
-                        .let { member ->
-                            member.id shouldBe "m1"
-                            member.deletedAt shouldBe null
-                        }
+                        .position shouldBe 5
+                    members.softDelete(ReadingOrderEntryId("e1")).shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    members.liveMembers("ro").map { it.id } shouldContainExactly ["e2"]
+                    members.findAny(ReadingOrderEntryId("e1"))!!.deletedAt shouldNotBe null
                 }
             }
         }
@@ -78,7 +76,7 @@ class ReadingOrderRepositoriesTest :
                 runTest {
                     ReadingOrderRepository(sql, ChangeBus(), SyncRegistry()).upsert(order("ro", "s", "A", "u"))
                     members.upsert(member("m1", "ro", "b1", 0))
-                    members.softDelete(ReadingOrderBookKey("ro", "b1"))
+                    members.softDelete(ReadingOrderEntryId("m1"))
                     members.pullSince(userId = null, cursor = 0, limit = 50).items.single().let { member ->
                         member.id shouldBe "m1"
                         member.readingOrderId shouldBe ""

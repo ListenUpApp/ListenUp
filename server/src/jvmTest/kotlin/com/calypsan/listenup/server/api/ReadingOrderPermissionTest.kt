@@ -8,6 +8,7 @@ import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.error.ReadingOrderError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.ReadingOrderId
 import com.calypsan.listenup.server.testing.makeBookAccessible
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
@@ -86,11 +87,11 @@ class ReadingOrderPermissionTest :
                     val priya = deps.serviceAs("priya")
                     val ro = ReadingOrderId("ro")
                     jess.createReadingOrder(ro, ids.cosmere, "Jess's order").shouldBeInstanceOf<AppResult.Success<Unit>>()
-                    jess.addBookToReadingOrder(ro, BookId("tfe"), "m1").shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    jess.addBookToReadingOrder(ro, BookId("tfe"), ReadingOrderEntryId("e1")).shouldBeInstanceOf<AppResult.Success<Unit>>()
                     jess.renameReadingOrder(ro, "Jess's URO").shouldBeInstanceOf<AppResult.Success<Unit>>()
                     priya.renameReadingOrder(ro, "Mine now").shouldFailWith<ReadingOrderError.Forbidden>()
-                    priya.addBookToReadingOrder(ro, BookId("woa"), "m2").shouldFailWith<ReadingOrderError.Forbidden>()
-                    priya.removeBookFromReadingOrder(ro, BookId("tfe")).shouldFailWith<ReadingOrderError.Forbidden>()
+                    priya.addBookToReadingOrder(ro, BookId("woa"), ReadingOrderEntryId("e2")).shouldFailWith<ReadingOrderError.Forbidden>()
+                    priya.removeReadingOrderEntry(ro, ReadingOrderEntryId("e1")).shouldFailWith<ReadingOrderError.Forbidden>()
                     priya.reorderReadingOrder(ro, []).shouldFailWith<ReadingOrderError.Forbidden>()
                     priya.deleteReadingOrder(ro).shouldFailWith<ReadingOrderError.Forbidden>()
                     deps.orders.findLive("ro")!!.name shouldBe "Jess's URO"

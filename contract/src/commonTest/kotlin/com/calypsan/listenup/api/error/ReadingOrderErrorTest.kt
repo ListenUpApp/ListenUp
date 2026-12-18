@@ -16,6 +16,7 @@ class ReadingOrderErrorTest :
                 ReadingOrderError.BookOutsideSeries(),
                 ReadingOrderError.ChoiceUnavailable(),
                 ReadingOrderError.InvalidInput(),
+                ReadingOrderError.AlreadyInOrder(),
             ]
 
         test("every subtype round-trips as an AppError, is not retryable, and reads as a sentence") {

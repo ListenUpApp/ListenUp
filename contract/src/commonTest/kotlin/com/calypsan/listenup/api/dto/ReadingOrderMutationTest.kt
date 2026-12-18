@@ -19,14 +19,23 @@ class ReadingOrderMutationTest :
 
         test("every membership mutation round-trips") {
             [
-                ReadingOrderBookMutation.Add("m1", "ro", "b1"),
-                ReadingOrderBookMutation.Remove("ro", "b1"),
-                ReadingOrderBookMutation.Reorder("ro", ["b2", "b1"]),
+                ReadingOrderBookMutation.Add(entryId = "e1", readingOrderId = "ro", bookId = "b1"),
+                ReadingOrderBookMutation.Remove(entryId = "e1", readingOrderId = "ro"),
+                ReadingOrderBookMutation.Reorder(readingOrderId = "ro", orderedEntryIds = ["e2", "e1"]),
             ].forEach { mutation ->
                 contractJson.decodeFromString<ReadingOrderBookMutation>(
                     contractJson.encodeToString<ReadingOrderBookMutation>(mutation),
                 ) shouldBe mutation
             }
+        }
+
+        test("membership mutations name entries by their entry id on the wire") {
+            contractJson.encodeToString<ReadingOrderBookMutation>(
+                ReadingOrderBookMutation.Remove(entryId = "e1", readingOrderId = "ro"),
+            ) shouldBe """{"type":"ReadingOrderBookMutation.Remove","entryId":"e1","readingOrderId":"ro"}"""
+            contractJson.encodeToString<ReadingOrderBookMutation>(
+                ReadingOrderBookMutation.Reorder(readingOrderId = "ro", orderedEntryIds = ["e2", "e1"]),
+            ) shouldBe """{"type":"ReadingOrderBookMutation.Reorder","readingOrderId":"ro","orderedEntryIds":["e2","e1"]}"""
         }
 
         test("every follow mutation round-trips, and an unknown kind coerces to SERIES") {

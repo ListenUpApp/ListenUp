@@ -21,10 +21,11 @@ internal data class OutboxKeying<in T>(
     /** Every outbox key a queued local edit to the entity [T] describes could be filed under. */
     val keysOf: suspend (payload: T) -> Set<String>,
     /** The targeted fetch that re-reads the entity behind an op keyed `outboxKey`; null when none can. */
-    val refetchFor: (outboxKey: String) -> TargetedFetch?,
+    val refetchFor: suspend (outboxKey: String) -> TargetedFetch?,
     /**
      * Undoes the optimistic local write for `outboxKey` when its op is dead-lettered or dismissed and
-     * no targeted fetch can re-read the entity. Null for a domain whose heal is a re-fetch.
+     * no targeted fetch can re-read the entity — [refetchFor] is null, or its re-read by id came back
+     * without the key. Null for a domain whose heal is a re-fetch alone.
      */
     val discardUnacknowledged: (suspend (outboxKey: String) -> Unit)? = null,
 )

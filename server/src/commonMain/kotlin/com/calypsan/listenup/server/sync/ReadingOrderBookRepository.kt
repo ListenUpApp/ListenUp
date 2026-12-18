@@ -4,32 +4,36 @@ import app.cash.sqldelight.TransactionWithReturn
 import app.cash.sqldelight.db.SqlDriver
 import com.calypsan.listenup.api.sync.ReadingOrderBookSyncPayload
 import com.calypsan.listenup.api.sync.SyncDomains
+import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.db.sqldelight.Reading_order_books
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
 import kotlin.time.Clock
 import kotlinx.coroutines.currentCoroutineContext
 
-/**
- * Natural-pair identity for a `reading_order_books` row. [candidateWireId] carries the client-minted
- * opaque id through to [ReadingOrderBookRepository.idAsString] for a pair that has no row yet; when a
- * row exists (live or tombstoned) its stored id wins (SERVER-SYNC-04), so re-adding a removed book
- * revives the same row under the same id.
- */
-data class ReadingOrderBookKey(
-    val readingOrderId: String,
-    val bookId: String,
-    val candidateWireId: String = "",
-)
+/** What [ReadingOrderBookRepository.appendEntry] did. */
+internal enum class EntryAppend {
+    /** The entry is new and now sits at the end of the order. */
+    APPENDED,
+
+    /** The same entry already exists, live or removed: this add is a replay, and nothing changed. */
+    REPLAYED,
+
+    /** The entry id is already taken by an entry for another order or book; nothing changed. */
+    ID_TAKEN,
+
+    /** The book already has a live entry in the order under another id; nothing changed. */
+    ALREADY_IN_ORDER,
+}
 
 /**
- * SQLDelight syncable repository for reading-order membership (#962) — the `book_tags` junction
- * template: natural PK `(reading_order_id, book_id)`, an opaque wire id, per-row access-gated on
- * `book_id` through the injected [driver], and tombstones minimized so a member never learns which
- * order held a book they can't see.
+ * SQLDelight syncable repository for reading-order entries (#962): each row is keyed by its own opaque
+ * entry id, the wire id the client minted, so one book may hold more than one entry in an order. Per-row
+ * access-gated on `book_id` through the injected [driver], with tombstones minimized so a member never
+ * learns which order held a book they can't see.
  *
  * Multi-row writes ([rewritePositions], [tombstoneAllForOrder]) run in ONE transaction, each row with
- * its own revision and after-commit event.
+ * its own revision and after-commit event, and [appendEntry] checks and writes in one.
  */
 class ReadingOrderBookRepository(
     db: ListenUpDatabase,
@@ -38,26 +42,16 @@ class ReadingOrderBookRepository(
     /** Required for the access-filtered read path: rows are visible iff their book is. */
     override val driver: SqlDriver,
     clock: Clock = Clock.System,
-) : SqlSyncableRepository<ReadingOrderBookSyncPayload, ReadingOrderBookKey>(
+) : SqlSyncableRepository<ReadingOrderBookSyncPayload, ReadingOrderEntryId>(
         db = db,
         bus = bus,
         registry = registry,
         key = SyncDomains.READING_ORDER_BOOKS,
         clock = clock,
     ) {
-    override val ReadingOrderBookSyncPayload.id: ReadingOrderBookKey
-        get() = ReadingOrderBookKey(readingOrderId, bookId, id)
+    override val ReadingOrderBookSyncPayload.id: ReadingOrderEntryId get() = ReadingOrderEntryId(this.id)
 
-    /**
-     * The REAL stored id for the pair, or the candidate when no row exists yet. Never mints: [upsert]
-     * resolves this twice in one transaction (existence, then insert), and both must agree — see
-     * [BookTagRepository.idAsString].
-     */
-    override fun idAsString(id: ReadingOrderBookKey): String =
-        db.readingOrderBooksQueries
-            .selectIdByNaturalPair(reading_order_id = id.readingOrderId, book_id = id.bookId)
-            .executeAsOneOrNull()
-            ?: id.candidateWireId
+    override fun idAsString(id: ReadingOrderEntryId): String = id.value
 
     override val substrate: SyncableSubstrateQueries =
         object : SyncableSubstrateQueries {
@@ -129,14 +123,12 @@ class ReadingOrderBookRepository(
                     updated_at = now,
                     deleted_at = null,
                     client_op_id = clientOpId,
-                    reading_order_id = value.readingOrderId,
-                    book_id = value.bookId,
+                    id = value.id,
                 )
         } else {
             val _ =
                 db.readingOrderBooksQueries.insert(
-                    // The same resolution upsert() already made for this write, in the same transaction.
-                    id = idAsString(ReadingOrderBookKey(value.readingOrderId, value.bookId, value.id)),
+                    id = value.id,
                     reading_order_id = value.readingOrderId,
                     book_id = value.bookId,
                     position = value.position.toLong(),
@@ -158,18 +150,89 @@ class ReadingOrderBookRepository(
                 .map { it.toPayload() }
         }
 
-    /** One past the highest live position in [orderId], or 0 when it has no live members. */
-    suspend fun nextPosition(orderId: String): Int =
-        suspendTransaction(db) {
-            db.readingOrderBooksQueries
-                .nextPosition(orderId)
-                .executeAsOne()
-                .toInt()
-        }
+    /** The entry [id] in any state, removed included, or null when there is none. */
+    suspend fun findAny(id: ReadingOrderEntryId): ReadingOrderBookSyncPayload? =
+        suspendTransaction(db) { readPayload(id.value) }
 
     /**
-     * Rearranges [orderId]'s live members into [arrangement] (a function of the current members, first to
-     * last, returning the new sequence of their book ids), and rewrites — with a fresh revision and event
+     * Appends [bookId] to [orderId] as the entry [entryId], at the end — unless that entry already exists,
+     * live or removed (a replay: nothing changes, and a removed entry stays removed), its id is taken by an
+     * entry for another order or book, or the book already has a live entry in the order (a second
+     * whole-book entry is refused). The checks and the write
+     * share one transaction that takes its revision first, so it holds the write lock before it reads, and
+     * two concurrent adds of one book can't both pass.
+     */
+    internal suspend fun appendEntry(
+        orderId: String,
+        bookId: String,
+        entryId: ReadingOrderEntryId,
+    ): EntryAppend {
+        val suppressed = currentCoroutineContext()[FirehoseSuppressed.Key] != null
+        val capture = currentCoroutineContext()[FrameCapture.Key]
+        return suspendTransaction(db) {
+            val revision = nextRevision()
+            val queries = db.readingOrderBooksQueries
+            val existing = queries.selectById(entryId.value).executeAsOneOrNull()
+            when {
+                existing != null -> {
+                    if (existing.reading_order_id == orderId && existing.book_id == bookId) {
+                        EntryAppend.REPLAYED
+                    } else {
+                        EntryAppend.ID_TAKEN
+                    }
+                }
+
+                queries.existsLiveForOrderAndBook(orderId, bookId).executeAsOne() -> {
+                    EntryAppend.ALREADY_IN_ORDER
+                }
+
+                else -> {
+                    val entry =
+                        ReadingOrderBookSyncPayload(
+                            id = entryId.value,
+                            readingOrderId = orderId,
+                            bookId = bookId,
+                            position = queries.nextPosition(orderId).executeAsOne().toInt(),
+                            revision = revision,
+                            updatedAt = 0,
+                            createdAt = 0,
+                            deletedAt = null,
+                        )
+                    val [_, event] = upsertEventInOpenTransaction(entry, suppressed, revision = revision)
+                    if (!suppressed) captureAfterCommit(capture, event)
+                    EntryAppend.APPENDED
+                }
+            }
+        }
+    }
+
+    /**
+     * Removes the entry [entryId] from [orderId], when it is live there. Returns false, writing nothing, for
+     * an entry that is unknown, already removed, or another order's. The check and the tombstone share one
+     * transaction that takes its revision first, so concurrent removes tombstone the entry exactly once.
+     */
+    internal suspend fun removeEntry(
+        orderId: String,
+        entryId: ReadingOrderEntryId,
+    ): Boolean {
+        val suppressed = currentCoroutineContext()[FirehoseSuppressed.Key] != null
+        val capture = currentCoroutineContext()[FrameCapture.Key]
+        return suspendTransaction(db) {
+            val revision = nextRevision()
+            val entry = db.readingOrderBooksQueries.selectById(entryId.value).executeAsOneOrNull()
+            if (entry == null || entry.deleted_at != null || entry.reading_order_id != orderId) {
+                false
+            } else {
+                val event = softDeleteInOpenTransaction(entryId, suppressed, revision = revision)
+                if (event != null && !suppressed) captureAfterCommit(capture, event)
+                event != null
+            }
+        }
+    }
+
+    /**
+     * Rearranges [orderId]'s live entries into [arrangement] (a function of the current entry ids, first to
+     * last, returning their new sequence), and rewrites — with a fresh revision and event
      * each — only the rows whose position changes. One transaction, so a concurrent add can't interleave.
      */
     suspend fun rewritePositions(
@@ -184,9 +247,9 @@ class ReadingOrderBookRepository(
                     .selectLiveForOrder(orderId)
                     .executeAsList()
                     .map { it.toPayload() }
-            val byBook = live.associateBy { it.bookId }
-            arrangement(live.map { it.bookId }).forEachIndexed { position, bookId ->
-                val member = byBook[bookId] ?: return@forEachIndexed
+            val byId = live.associateBy { it.id }
+            arrangement(live.map { it.id }).forEachIndexed { position, entryId ->
+                val member = byId[entryId] ?: return@forEachIndexed
                 if (member.position == position) return@forEachIndexed
                 val [_, event] = upsertEventInOpenTransaction(member.copy(position = position), suppressed)
                 if (!suppressed) captureAfterCommit(capture, event)
@@ -206,7 +269,7 @@ class ReadingOrderBookRepository(
         val live = db.readingOrderBooksQueries.selectLiveForOrder(orderId).executeAsList()
         for (row in live) {
             val _ =
-                softDeleteInOpenTransaction(ReadingOrderBookKey(row.reading_order_id, row.book_id, row.id), suppressed)
+                softDeleteInOpenTransaction(ReadingOrderEntryId(row.id), suppressed)
         }
     }
 

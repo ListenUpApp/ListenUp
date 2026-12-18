@@ -4,15 +4,15 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * One book's place in one reading order (#962). [id] is an opaque client-minted wire id
- * (SERVER-SYNC-04), never the natural pair. Per-row access-gated on [bookId]; tombstones ship with
- * [readingOrderId] and [bookId] blanked, so a member never learns an association for a book they can't
- * see. [position] orders the members, lowest first; gaps are allowed (clients number by rank).
+ * One entry in one reading order (#962): a book's place in it. [id] is the entry's own identity, an
+ * opaque client-minted wire id (SERVER-SYNC-04) and the row's key, never the natural pair. Per-row
+ * access-gated on [bookId]; tombstones ship with [readingOrderId] and [bookId] blanked, so a member never
+ * learns an association for a book they can't see. [position] orders the members, lowest first; gaps are allowed (clients number by rank).
  */
 @Serializable
 @SerialName("ReadingOrderBookSyncPayload")
 data class ReadingOrderBookSyncPayload(
-    /** Opaque per-row sync identity — encodes neither [readingOrderId] nor [bookId]. */
+    /** The entry id: opaque per-row sync identity — encodes neither [readingOrderId] nor [bookId]. */
     @SerialName("id") override val id: String,
     /** The order this row places [bookId] in. */
     @SerialName("readingOrderId") val readingOrderId: String,

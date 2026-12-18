@@ -5,6 +5,8 @@ package com.calypsan.listenup.server.api
 import com.calypsan.listenup.api.dto.auth.UserRole
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.ReadingOrderId
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
 import com.calypsan.listenup.server.testing.seedTestUser
@@ -30,6 +32,7 @@ class ReadingOrderSeriesMergeTest :
                     simon.createReadingOrder(ReadingOrderId("era"), ids.mistborn, "Era One")
                     simon.createReadingOrder(ReadingOrderId("saga-era"), saga, "era one")
                     deps.serviceAs("jess").chooseReadingOrder(ids.mistborn, ReadingOrderChoice.UserMade(ReadingOrderId("uro")))
+                    simon.addBookToReadingOrder(ReadingOrderId("uro"), BookId("tfe"), ReadingOrderEntryId("e1"))
 
                     deps.hierarchy.service
                         .mergeSeries(ids.mistborn, saga)
@@ -46,6 +49,15 @@ class ReadingOrderSeriesMergeTest :
                     deps.orders.findLive("saga-era")!!.name shouldBe "era one"
                     // Moved orders are live and editable on the target.
                     simon.renameReadingOrder(ReadingOrderId("uro"), "URO+").shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    // Its entries moved with it, still addressed by their own ids.
+                    deps.members.liveMembers("uro").map { it.id } shouldBe ["e1"]
+                    simon
+                        .addBookToReadingOrder(ReadingOrderId("uro"), BookId("woa"), ReadingOrderEntryId("e2"))
+                        .shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    simon
+                        .removeReadingOrderEntry(ReadingOrderId("uro"), ReadingOrderEntryId("e1"))
+                        .shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    deps.bookIdsOf("uro") shouldBe ["woa"]
                     // The follow on the merged-away series is left where it is, dormant with its series.
                     deps.follows.findLive("jess:${ids.mistborn.value}")!!.readingOrderId shouldBe "uro"
 

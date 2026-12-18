@@ -36,33 +36,31 @@ internal data class ReadingOrderEntity(
 )
 
 /**
- * One book's place in one reading order (#962), mirrored from `reading_order_books`. The natural pair is
- * the primary key, like `book_tags`, so the server's echo of an optimistic add replaces the row in place
- * whatever wire id it carries; [syncId] is that opaque wire id (SERVER-SYNC-04) — client-minted for an
- * offline add, kept by the server — and is what tombstones (which ship with the pair blanked) match on.
- * No foreign keys: sync owns integrity.
+ * One entry in one reading order (#962), mirrored from `reading_order_books`: a book's place in it. Keyed by
+ * the entry's own opaque wire id, [syncId] — client-minted for an offline add and kept by the server — so the
+ * server's echo of an optimistic add replaces the row in place, tombstones (which ship with the pair blanked)
+ * match on it, and one book may hold more than one entry in an order. No foreign keys: sync owns integrity.
  *
  * @property readingOrderId the order.
  * @property bookId the book.
- * @property syncId opaque wire identity; never parsed.
+ * @property syncId the entry id: opaque wire identity and primary key; never parsed.
  * @property position place in the order, lowest first; sparse (clients number by rank).
- * @property revision monotonic server revision.
+ * @property revision monotonic server revision; 0 for an optimistic entry the server hasn't acknowledged.
  * @property createdAt epoch ms the book was added.
  * @property deletedAt epoch ms tombstone; null while live.
  */
 @Entity(
     tableName = "reading_order_books",
-    primaryKeys = ["readingOrderId", "bookId"],
     indices = [
+        Index(value = ["readingOrderId"]),
         Index(value = ["bookId"]),
         Index(value = ["deletedAt"]),
-        Index(value = ["syncId"], unique = true),
     ],
 )
 internal data class ReadingOrderBookEntity(
     val readingOrderId: String,
     val bookId: String,
-    val syncId: String,
+    @PrimaryKey val syncId: String,
     val position: Int,
     val revision: Long = 0,
     val createdAt: Long,

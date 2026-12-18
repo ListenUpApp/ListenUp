@@ -9,6 +9,7 @@ import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.data.sync.domains.OutboxChannel
 import com.calypsan.listenup.client.data.sync.domains.OutboxChannels
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.ReadingOrderId
 import com.calypsan.listenup.core.SeriesId
 
@@ -43,7 +44,7 @@ internal fun readingOrderOutboxBindings(
                 }
             }
         },
-        // Add and remove are keyed by the junction, reorder by the order; the payload carries the ids.
+        // Add and remove are keyed by the entry id, reorder by the order; the payload carries the ids.
         outboxBinding(OutboxChannels.ReadingOrderBooks) { _, mutation ->
             when (mutation) {
                 is ReadingOrderBookMutation.Add -> {
@@ -51,16 +52,16 @@ internal fun readingOrderOutboxBindings(
                         service.addBookToReadingOrder(
                             ReadingOrderId(mutation.readingOrderId),
                             BookId(mutation.bookId),
-                            mutation.membershipId,
+                            ReadingOrderEntryId(mutation.entryId),
                         )
                     }
                 }
 
                 is ReadingOrderBookMutation.Remove -> {
                     channel.call { service ->
-                        service.removeBookFromReadingOrder(
+                        service.removeReadingOrderEntry(
                             ReadingOrderId(mutation.readingOrderId),
-                            BookId(mutation.bookId),
+                            ReadingOrderEntryId(mutation.entryId),
                         )
                     }
                 }
@@ -69,7 +70,7 @@ internal fun readingOrderOutboxBindings(
                     channel.call { service ->
                         service.reorderReadingOrder(
                             ReadingOrderId(mutation.readingOrderId),
-                            mutation.orderedBookIds.map(::BookId),
+                            mutation.orderedEntryIds.map(::ReadingOrderEntryId),
                         )
                     }
                 }
