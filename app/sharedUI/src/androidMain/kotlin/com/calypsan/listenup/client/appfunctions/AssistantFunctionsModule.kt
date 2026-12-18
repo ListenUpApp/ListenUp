@@ -1,32 +1,22 @@
 package com.calypsan.listenup.client.appfunctions
 
-import com.calypsan.listenup.client.assistant.AssistantPlayer
 import com.calypsan.listenup.client.assistant.AssistantPlayerConnection
-import com.calypsan.listenup.client.assistant.AssistantReadiness
-import com.calypsan.listenup.client.assistant.AssistantSignIn
-import com.calypsan.listenup.client.assistant.SessionAssistantPlayer
-import org.koin.dsl.bind
+import com.calypsan.listenup.client.di.androidAssistantCoreModule
 import org.koin.dsl.module
 
-/** What [ListenUpAppFunctionEntryPoint] injects: the work behind each assistant function, kept out of the service. */
+/**
+ * What [ListenUpAppFunctionEntryPoint] injects: the work behind each assistant function, kept out of the service, over
+ * the cores every platform's assistant shares (`androidAssistantCoreModule()`).
+ */
 internal val assistantFunctionsModule =
     module {
-        single { AssistantReadiness(auth = get(), session = get(), books = get()) } bind AssistantSignIn::class
+        includes(androidAssistantCoreModule())
         single { AssistantPlayerConnection(controller = get(), session = get()) }
         single {
-            AssistantLibrary(
-                search = get(),
-                books = get(),
-                positions = get(),
-                downloads = get(),
-                home = get(),
-                stats = get(),
-                signIn = get(),
-            )
+            AssistantLibrary(queries = get(), books = get(), positions = get(), downloads = get())
         }
-        single { AssistantShelves(shelves = get(), books = get(), signIn = get()) }
-        single<AssistantPlayer> { SessionAssistantPlayer(session = get(), readiness = get()) }
-        single { AssistantPlayerControls(player = get()) }
+        single { AssistantShelves(shelving = get()) }
+        single { AssistantPlayerControls(commands = get()) }
         single<AssistantStarter> { SessionAssistantStarter(connection = get(), starter = get(), library = get()) }
         single { AssistantPlayback(signIn = get(), starter = get()) }
     }

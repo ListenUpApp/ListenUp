@@ -2,16 +2,12 @@ package com.calypsan.listenup.client.appfunctions
 
 import com.calypsan.listenup.client.assistant.AssistantQueries
 import com.calypsan.listenup.client.assistant.AssistantRequests
-import com.calypsan.listenup.client.assistant.AssistantSignIn
 import com.calypsan.listenup.client.domain.model.BookDownloadStatus
 import com.calypsan.listenup.client.domain.model.BookListItem
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.DownloadRepository
-import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
-import com.calypsan.listenup.client.domain.repository.SearchRepository
-import com.calypsan.listenup.client.domain.repository.StatsRepository
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.domain.BookProgress
 import kotlinx.coroutines.flow.first
@@ -21,17 +17,11 @@ import kotlinx.coroutines.flow.first
  * [AssistantQueries] reads them for every platform's assistant, told as an Android assistant is told them.
  */
 internal class AssistantLibrary(
-    search: SearchRepository,
+    private val queries: AssistantQueries,
     private val books: BookRepository,
     private val positions: PlaybackPositionRepository,
     private val downloads: DownloadRepository,
-    home: HomeRepository,
-    stats: StatsRepository,
-    signIn: AssistantSignIn,
 ) {
-    private val queries =
-        AssistantQueries(search = search, books = books, home = home, stats = stats, signIn = signIn)
-
     /** The playable books best matching [query], best first, at most [SEARCH_LIMIT]; an empty list when none do. */
     suspend fun searchAudiobooks(query: String): List<AudiobookMatch> {
         val found = queries.search(query).valueForAssistant()

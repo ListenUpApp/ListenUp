@@ -21,7 +21,7 @@ interface AssistantPlayer {
 }
 
 /** [AssistantPlayer] over this device's one [PlayerSession], read once [readiness] has it restored. */
-class SessionAssistantPlayer(
+internal class SessionAssistantPlayer(
     private val session: PlayerSession,
     private val readiness: AssistantReadiness,
 ) : AssistantPlayer {

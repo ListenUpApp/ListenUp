@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.appfunctions
 
+import com.calypsan.listenup.client.assistant.AssistantShelving
 import androidx.appfunctions.AppFunctionElementNotFoundException
 import androidx.appfunctions.AppFunctionInvalidArgumentException
 import androidx.appfunctions.AppFunctionPermissionRequiredException
@@ -29,7 +30,7 @@ class AssistantShelvesTest {
         )
     private val books = FakeBooks(book("b1"))
     private val signIn = FakeSignIn()
-    private val assistantShelves = AssistantShelves(shelves, books, signIn)
+    private val assistantShelves = AssistantShelves(AssistantShelving(shelves, books, signIn))
 
     @Test
     fun `the listener's shelves are listed with their names, sizes and privacy`() =

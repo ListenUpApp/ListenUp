@@ -1,6 +1,5 @@
 package com.calypsan.listenup.client.appfunctions
 
-import com.calypsan.listenup.client.assistant.AssistantPlayer
 import com.calypsan.listenup.client.assistant.AssistantPlayerCommands
 import com.calypsan.listenup.client.playback.SleepTimerMode
 
@@ -10,10 +9,8 @@ import com.calypsan.listenup.client.playback.SleepTimerMode
  * them ([valueForAssistant]).
  */
 internal class AssistantPlayerControls(
-    player: AssistantPlayer,
+    private val commands: AssistantPlayerCommands,
 ) {
-    private val commands = AssistantPlayerCommands(player)
-
     /** Start the sleep timer for [minutes] or until the current chapter ends ([untilEndOfChapter]). */
     suspend fun setSleepTimer(
         minutes: Int?,

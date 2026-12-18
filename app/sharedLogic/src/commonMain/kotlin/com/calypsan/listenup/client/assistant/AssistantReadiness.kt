@@ -20,7 +20,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  * What an assistant's call waits for before it is answered, in a process that may have started for that call alone,
  * with no screen ever shown: the sign-in decided and the book this device had loaded restored. The app's own screens
  * do each of these at launch; an assistant's call may be the only thing running when it arrives, so it asks for them
- * itself, each bounded by [within]. Connecting the player for a call that plays is [AssistantPlayerConnection]'s.
+ * itself, each bounded by [within]. Connecting the player for a call that plays is the platform's: Android's
+ * assistant functions connect it for the call, while iOS's app connects its own.
  */
 class AssistantReadiness(
     private val auth: AuthSession,

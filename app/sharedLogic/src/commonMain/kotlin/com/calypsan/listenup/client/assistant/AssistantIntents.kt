@@ -1,15 +1,19 @@
 package com.calypsan.listenup.client.assistant
 
 import com.calypsan.listenup.api.error.AppError
+import com.calypsan.listenup.api.error.AuthError
+import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.errorOrNull
+import com.calypsan.listenup.api.result.getOrElse
 import com.calypsan.listenup.client.domain.WeeklyStats
 import com.calypsan.listenup.client.domain.model.BookListItem
 import com.calypsan.listenup.client.domain.model.Shelf
 import com.calypsan.listenup.client.domain.repository.BookRepository
+import com.calypsan.listenup.client.domain.repository.InboxRepository
+import com.calypsan.listenup.client.playback.PlaybackStarter
 import com.calypsan.listenup.client.playback.PlayerSessionState
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -17,17 +21,56 @@ import kotlinx.coroutines.withTimeoutOrNull
 /**
  * The assistant's requests for a caller that reads plain values: iOS's App Intents, across Swift Export, where an
  * [AppResult] can't be awaited. Each request is the one every platform's assistant makes ([AssistantQueries],
- * [AssistantShelving], [AssistantPlayerCommands]), so iOS refuses exactly what Android refuses; each answer carries
- * what was asked for, or the [AppError] that refused it, whose message is written for the person listening.
+ * [AssistantShelving], [AssistantPlayerCommands], and [PlaybackStarter] for a book's start), so iOS refuses exactly what
+ * Android refuses; each answer carries what was asked for, or the [AppError] that refused it, whose message is written
+ * for the person listening. A call that waits (a book's start, the player's restore) waits at most one
+ * [AssistantDeadline], as Android's do.
  */
 class AssistantIntents(
     private val queries: AssistantQueries,
     private val shelving: AssistantShelving,
     private val commands: AssistantPlayerCommands,
+    private val starter: PlaybackStarter,
+    private val signIn: AssistantSignIn,
     private val books: BookRepository,
+    private val inbox: InboxRepository,
     private val playerState: StateFlow<PlayerSessionState>,
-    private val takeUpBound: Duration = TAKE_UP_BOUND,
+    private val timeSource: TimeSource = TimeSource.Monotonic,
 ) {
+    /**
+     * Play [bookId] from where the listener left it; null once it plays, else why it doesn't: a book this device
+     * doesn't have, one held for review, or a start that didn't play before the call's time ran out.
+     */
+    suspend fun playBook(bookId: String): AppError? {
+        val deadline = AssistantDeadline(timeSource)
+        val book = AssistantRequests.bookId(bookId).getOrElse { return it }
+        refusedSignIn(deadline)?.let { return it }
+        return starter.playAndAwait(book, deadline.left).errorOrNull()
+    }
+
+    /**
+     * Resume listening: the loaded book, else the latest book in progress. Answers the book once it plays, no book
+     * when there is nothing to resume, or why it didn't play.
+     */
+    suspend fun resume(): AssistantResumption {
+        val deadline = AssistantDeadline(timeSource)
+        refusedSignIn(deadline)?.let { return AssistantResumption(bookId = null, refusal = it) }
+        return when (val resumed = starter.resumeAndAwait(deadline.left)) {
+            is AppResult.Failure -> AssistantResumption(bookId = null, refusal = resumed.error)
+            is AppResult.Success -> AssistantResumption(bookId = resumed.data?.value, refusal = null)
+        }
+    }
+
+    /**
+     * The books [bookIds] name that this device has and may play, in that order: one held for review, or gone since
+     * it was chosen, is left out. What a shortcut kept by id is found again as.
+     */
+    suspend fun playableBooks(bookIds: List<String>): List<BookListItem> {
+        val held = inbox.observeHeldBookIds().first()
+        val byId = books.getBookListItems(bookIds).associateBy { it.id.value }
+        return bookIds.mapNotNull(byId::get).filterNot { it.id in held }
+    }
+
     /** The playable books best matching [query], best first. */
     suspend fun searchBooks(query: String): AssistantBookList = queries.search(query).toBookList()
 
@@ -79,15 +122,27 @@ class AssistantIntents(
 
     /**
      * Start the sleep timer for [minutes], or until the current chapter ends ([untilEndOfChapter]); null when it is
-     * set, else why it isn't. A book a moment ago resumed for the timer (iOS's intent resumes the latest book when none
-     * is loaded) is waited for, at most [takeUpBound], until the player has taken it up.
+     * set, else why it isn't. iOS's intent resumes the latest book when none is loaded; [resumedBookId] names that
+     * book, and the timer waits until the player holds it, so it never lands on the book the player held before. The
+     * wait and the player's restore share one [AssistantDeadline]: once it passes, the timer is refused as having
+     * nothing loaded to time.
      */
     suspend fun setSleepTimer(
         minutes: Int?,
         untilEndOfChapter: Boolean,
+        resumedBookId: String?,
     ): AppError? {
-        val _ = withTimeoutOrNull(takeUpBound) { playerState.first { it is PlayerSessionState.Loaded } }
-        return commands.setSleepTimer(minutes, untilEndOfChapter).errorOrNull()
+        val deadline = AssistantDeadline(timeSource)
+        if (resumedBookId != null) {
+            val _ =
+                withTimeoutOrNull(deadline.left) {
+                    playerState.first { it is PlayerSessionState.Loaded && it.bookId.value == resumedBookId }
+                }
+        }
+        val set =
+            withTimeoutOrNull(deadline.left) { commands.setSleepTimer(minutes, untilEndOfChapter) }
+                ?: return PlaybackError.NothingLoaded(debugInfo = "the player wasn't restored in time")
+        return set.errorOrNull()
     }
 
     /** Play the loaded book at [speed]; null when it plays at it, else why it doesn't. */
@@ -100,17 +155,28 @@ class AssistantIntents(
             is AppResult.Success -> AssistantChapterMove(chapter = move.data, refusal = null)
         }
 
+    /** Why the call can't go on as the listener: no one signed in, or the sign-in undecided when time ran out. */
+    private suspend fun refusedSignIn(deadline: AssistantDeadline): AppError? {
+        val decided =
+            withTimeoutOrNull(deadline.left) { signIn.signedIn() }
+                ?: return AuthError.CredentialsUnavailable(debugInfo = "sign-in undecided when the call's time ran out")
+        return decided.errorOrNull()
+    }
+
     private fun AppResult<List<BookListItem>>.toBookList(): AssistantBookList =
         when (this) {
             is AppResult.Failure -> AssistantBookList(books = [], refusal = error)
             is AppResult.Success -> AssistantBookList(books = data, refusal = null)
         }
-
-    private companion object {
-        /** How long a just-resumed book takes to be the player's: one pass of the player's own state. */
-        val TAKE_UP_BOUND = 2.seconds
-    }
 }
+
+/** The book an assistant resumed ([AssistantIntents.resume]), none when there was nothing to resume, or the [refusal]. */
+data class AssistantResumption(
+    /** The book now playing, or null when there was nothing to resume or it was refused. */
+    val bookId: String?,
+    /** Why the book didn't play, or null when it plays or there was nothing to resume. */
+    val refusal: AppError?,
+)
 
 /** Books an assistant asked for ([AssistantIntents]), or the [refusal] that stopped the request. */
 data class AssistantBookList(

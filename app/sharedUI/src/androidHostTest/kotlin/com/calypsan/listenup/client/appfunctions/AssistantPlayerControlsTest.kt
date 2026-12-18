@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.appfunctions
 
+import com.calypsan.listenup.client.assistant.AssistantPlayerCommands
 import androidx.appfunctions.AppFunctionInvalidArgumentException
 import androidx.appfunctions.AppFunctionNotSupportedException
 import com.calypsan.listenup.client.assistant.AssistantPlayer
@@ -24,7 +25,7 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class AssistantPlayerControlsTest {
     private val player = FakeAssistantPlayer()
-    private val controls = AssistantPlayerControls(player)
+    private val controls = AssistantPlayerControls(AssistantPlayerCommands(player))
 
     // The rules themselves are AssistantRequests' (AssistantRequestsTest); these pin what each answer becomes.
 

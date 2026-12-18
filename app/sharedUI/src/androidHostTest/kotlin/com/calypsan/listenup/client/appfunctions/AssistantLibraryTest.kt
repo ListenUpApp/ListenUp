@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.appfunctions
 
+import com.calypsan.listenup.client.assistant.AssistantQueries
 import androidx.appfunctions.AppFunctionInvalidArgumentException
 import androidx.appfunctions.AppFunctionPermissionRequiredException
 import com.calypsan.listenup.api.dto.auth.UserId
@@ -38,7 +39,7 @@ class AssistantLibraryTest {
     private val home = FakeHome()
     private val stats = FakeStats()
     private val signIn = FakeSignIn()
-    private val library = AssistantLibrary(search, books, positions, downloads, home, stats, signIn)
+    private val library = AssistantLibrary(AssistantQueries(search, books, home, stats, signIn), books, positions, downloads)
 
     // ── searchAudiobooks ──────────────────────────────────────────────────────────────────────────────
 
@@ -163,7 +164,7 @@ class AssistantLibraryTest {
                         return signIn.signedIn()
                     }
                 }
-            val library = AssistantLibrary(search, books, positions, downloads, home, waiting, deciding)
+            val library = AssistantLibrary(AssistantQueries(search, books, home, waiting, deciding), books, positions, downloads)
 
             library.listeningStats().currentStreakDays shouldBe 4
         }
@@ -245,7 +246,7 @@ class AssistantLibraryTest {
                     ): AppResult<List<com.calypsan.listenup.client.domain.model.ContinueListeningBook>> =
                         throw CancellationException("caller went away")
                 }
-            val library = AssistantLibrary(search, books, positions, downloads, cancelling, stats, signIn)
+            val library = AssistantLibrary(AssistantQueries(search, books, cancelling, stats, signIn), books, positions, downloads)
 
             shouldThrow<CancellationException> { library.continueListening(limit = null) }
         }
