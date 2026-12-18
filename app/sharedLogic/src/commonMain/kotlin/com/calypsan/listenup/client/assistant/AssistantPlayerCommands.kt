@@ -60,8 +60,7 @@ class AssistantPlayerCommands(
                     untilEndOfChapter = untilEndOfChapter,
                     loaded = loadedBook,
                     chapters = chapters,
-                )
-                .getOrElse { return AppResult.Failure(it) }
+                ).getOrElse { return AppResult.Failure(it) }
         player.setSleepTimer(mode)
         return AppResult.Success(mode)
     }

@@ -1,4 +1,6 @@
+import Foundation
 import ListenUpActivityKit
+import ListenupContract
 @preconcurrency import Shared
 
 /// The app's `ListeningAssistant`: the shared `AssistantIntents`, whose every answer is a plain value or the

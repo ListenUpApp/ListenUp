@@ -42,7 +42,7 @@ struct ListeningStatsEntity: TransientAppEntity, Equatable {
 
     var displayRepresentation: DisplayRepresentation {
         DisplayRepresentation(stringLiteral: String(
-            localized: .intentsStatsSummary(currentStreakDays, listeningThisWeekText)
+            localized: .intentsStatsSummary(Int32(clamping: currentStreakDays), listeningThisWeekText)
         ))
     }
 

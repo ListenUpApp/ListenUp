@@ -29,6 +29,7 @@ import com.calypsan.listenup.core.ShelfId
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlin.time.Duration.Companion.seconds
@@ -315,9 +316,10 @@ class AssistantIntentsTest :
                 val move = rig.intents.goToChapter(2)
 
                 move.refusal.shouldBeNull()
-                move.chapter?.number shouldBe 2
-                move.chapter?.chapter?.title shouldBe "One"
-                move.chapter?.chapterCount shouldBe 3
+                val chapter = move.chapter.shouldNotBeNull()
+                chapter.number shouldBe 2
+                chapter.chapter.title shouldBe "One"
+                chapter.chapterCount shouldBe 3
                 rig.player.commands shouldBe ["seek 60000"]
             }
         }

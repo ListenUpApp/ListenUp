@@ -29,7 +29,8 @@ internal class AssistantLibrary(
     stats: StatsRepository,
     signIn: AssistantSignIn,
 ) {
-    private val queries = AssistantQueries(search, books, home, stats, signIn)
+    private val queries =
+        AssistantQueries(search = search, books = books, home = home, stats = stats, signIn = signIn)
 
     /** The playable books best matching [query], best first, at most [SEARCH_LIMIT]; an empty list when none do. */
     suspend fun searchAudiobooks(query: String): List<AudiobookMatch> {

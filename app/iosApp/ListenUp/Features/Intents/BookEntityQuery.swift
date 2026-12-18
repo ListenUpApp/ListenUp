@@ -1,4 +1,5 @@
 import AppIntents
+import Foundation
 @preconcurrency import Shared
 
 /// Resolves `BookEntity` values for App Intents / Siri — the "Play <book>" and "Add to Shelf" path.

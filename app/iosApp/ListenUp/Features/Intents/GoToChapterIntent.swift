@@ -16,6 +16,6 @@ struct GoToChapterIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let move = try await assistant.moveToChapter(chapterNumber)
-        return .result(dialog: IntentDialog(.intentsChapterMoved(move.number, move.title)))
+        return .result(dialog: IntentDialog(.intentsChapterMoved(Int32(clamping: move.number), move.title)))
     }
 }

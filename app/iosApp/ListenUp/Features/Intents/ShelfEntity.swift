@@ -1,4 +1,5 @@
 import AppIntents
+import Foundation
 @preconcurrency import Shared
 
 /// One of the listener's own shelves, as App Intents, Siri and Shortcuts see it: what "Add to Shelf" puts
@@ -16,7 +17,7 @@ struct ShelfEntity: AppEntity, Equatable {
     var displayRepresentation: DisplayRepresentation {
         DisplayRepresentation(
             title: "\(name)",
-            subtitle: bookCount == 1 ? .commonBookCount(bookCount) : .commonBooksCount(bookCount)
+            subtitle: bookCount == 1 ? .commonBookCount(1) : .commonBooksCount(Int32(clamping: bookCount))
         )
     }
 }

@@ -1,4 +1,5 @@
 import ListenUpActivityKit
+import ListenupContract
 @preconcurrency import Shared
 
 /// The app's `PlaybackControlling` implementation — forwards playback App Intent
