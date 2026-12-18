@@ -23,7 +23,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  *
  * An assistant waits on the answer, and a fallback (opening ListenUp to play there) is only worth anything if it
  * arrives while the assistant still listens: `cmd app_function` gives up after 30 s, so the bound sits well inside
- * that. A start still on its way when the bound passes is called off with the answer.
+ * that. When the bound passes with the start still on its way, [PlaybackStarter.playAndAwait] calls it off with the
+ * answer, while [PlaybackStarter.playAndReport] answers that it is still starting and leaves it running.
  */
 internal val HEADLESS_START_BOUND: Duration = 15.seconds
 

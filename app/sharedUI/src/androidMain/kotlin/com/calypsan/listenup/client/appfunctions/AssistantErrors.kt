@@ -20,9 +20,11 @@ import com.calypsan.listenup.api.result.AppResult
  * assistant function may throw (anything else reaches the assistant as an unexplained failure).
  *
  * Something that isn't there (or a loaded book that left the library) is not found; a request ListenUp can't take as
- * asked (a book held for review, a bad value) is an invalid argument; a command the player can't take right now (nothing
- * loaded, no chapters, a book not started, a finished book) is not supported; a listener who must sign in again needs a
- * permission the app has lost; one the server won't let do this is denied; anything else is an app failure. The message is always the error's own, written for a person; its debug detail stays here.
+ * asked (a book held for review, a bad value) is an invalid argument; a command the player can't take right now
+ * (nothing loaded, no chapters, a book not started or still starting, a finished book) is not supported; a listener
+ * who must sign in again needs a permission the app has lost; one the server won't let do this, or who hasn't let
+ * assistants in, is denied; anything else is an app failure. The message is always the error's own, written for a
+ * person; its debug detail stays here.
  */
 internal fun AppError.toAppFunctionException(): AppFunctionException =
     when (this) {
