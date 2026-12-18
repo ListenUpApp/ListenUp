@@ -14,7 +14,7 @@ The SOUL's principles are not separate from the technical rules. They ARE the te
 - **"Honest over silent"** → the Error Model rule: re-throw `CancellationException`, never swallow exceptions, surface errors with `AppResult<T>` — because software that lies by omission is the deepest failure.
 - **"Never stranded"** → the Single Source of Truth rule: Room is the only read path, writes always flow through Room — because the user must never be left with stale state and no path forward.
 - **"Seamless over clever"** → the `stateIn(WhileSubscribed)` + sealed UiState rules: no illegal state combinations, no subscription-lifetime races, no cross-book contamination — because the moment the user notices a glitch, the story is broken.
-- **"Adaptive, not ported"** → the shared presentation layer: ViewModels in `sharedLogic/.../presentation/`, one set of UI state types, window-size-class-driven layouts — because desktop work IS Android work.
+- **"Adaptive, not ported"** → the shared presentation layer: ViewModels in `sharedLogic/.../presentation/`, one set of UI state types, window-size-class-driven layouts — because a tablet or a wide window is the same app, laid out for its size.
 
 ---
 
@@ -172,7 +172,7 @@ This codebase targets the latest stable versions. Kotlin 2.5, Compose Multiplatf
 | DI | Koin 4.2 |
 | Networking | Ktor 3.6 |
 | Persistence | Room 3.0 + SQLite (BundledSQLiteDriver) |
-| Playback | Media3 / ExoPlayer (Android), platform-specific (iOS, web, Desktop) |
+| Playback | Media3 / ExoPlayer (Android), platform-specific (iOS, web) |
 | Serialization | kotlinx.serialization |
 | Image Loading | Coil 3 |
 | Testing | **Kotest** (canonical), Mokkery, kotlinx-coroutines-test, Turbine |
@@ -238,7 +238,7 @@ JS export is opt-in (`@JsExport`) — never blanket-export. The macOS CI `Test (
 ## Commits
 
 - **Gitmoji prefix, always.** Every commit starts with a gitmoji (e.g., `✨`, `🐛`, `♻️`, `📦`, `🚨`, `👷`, `🎨`, `📝`, `✅`). See [gitmoji.dev](https://gitmoji.dev) for the full list.
-- **Conventional `type(scope):` for domain clarity.** When the change is in a clear domain, follow the gitmoji with a Conventional Commits prefix: `<gitmoji> <type>(<scope>): <subject>`. The repo has multiple domains — `server`, `shared`, `sharedUI`, `contract`, `androidApp`, `iosApp`, `webApp`, `desktopApp`, `ci`, `quality`, `docs` — and the scope makes it obvious at a glance which one a commit touches.
+- **Conventional `type(scope):` for domain clarity.** When the change is in a clear domain, follow the gitmoji with a Conventional Commits prefix: `<gitmoji> <type>(<scope>): <subject>`. The repo has multiple domains — `server`, `shared`, `sharedUI`, `contract`, `androidApp`, `iosApp`, `webApp`, `ci`, `quality`, `docs` — and the scope makes it obvious at a glance which one a commit touches.
   - Examples: `📦 chore(server): include :server module in settings.gradle.kts` · `✨ feat(server): GET /healthz endpoint with Kotest contract test` · `🐛 fix(shared): re-enqueue position events on WAITING_FOR_SERVER` · `🚨 chore(quality): extend Detekt source.setFrom to :server` · `👷 ci(server): build and test :server module on every PR`.
   - Common types: `feat`, `fix`, `chore`, `refactor`, `test`, `docs`, `ci`, `perf`, `style`. Pick the one that matches the dominant intent.
 - **Bare gitmoji is fine for cross-cutting trivia** that doesn't belong to a single domain — formatting sweeps, dependency bumps, gitignore tweaks. Example: `🎨 ktlint format across repo`.
@@ -374,7 +374,7 @@ fails.
 
 ## Platform Parity Is a Stop, Not a Ticket
 
-ListenUp ships on Android (Compose), iOS (SwiftUI over Swift Export) and web (Compose HTML); desktop is frozen. Every feature works on every platform unless it is genuinely not applicable there, and "not applicable" is a justification written into the PR, not a shrug.
+ListenUp ships on Android (Compose), iOS (SwiftUI over Swift Export) and web (Compose HTML); the desktop client was retired in #1798. Every feature works on every platform unless it is genuinely not applicable there, and "not applicable" is a justification written into the PR, not a shrug.
 
 - If, while working on anything, you find a platform that lacks what you are touching — the screen, the row, the action, the setting — **stop**. Say so. Implement it on that platform first, in the same branch and the same PR. Then continue.
 - A PR body that says "not in this PR", "booked separately", "follow-up" or "parity gap" about another platform is a failure signal, and a reviewer sends it back. If a platform is truly out of scope, the PR says why in one sentence a maintainer would accept.
