@@ -9,6 +9,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emitAll
+import com.calypsan.listenup.client.domain.model.signedInUserId
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flow
 import kotlin.time.TimeSource
@@ -111,7 +115,7 @@ internal class SettingsRepositoryImpl(
         private const val KEY_AUTO_REWIND = "auto_rewind"
         private const val KEY_WIFI_ONLY_DOWNLOADS = "wifi_only_downloads"
         private const val KEY_HAPTIC_FEEDBACK = "haptic_feedback"
-        private const val KEY_ASSISTANT_ACCESS = "assistant_access"
+        private const val KEY_ASSISTANT_ACCESS_OWNER = "assistant_access_owner"
         private const val KEY_LOADED_BOOK = "loaded_book_id"
         private const val KEY_LOADED_BOOK_MIGRATED = "loaded_book_migrated"
 
@@ -428,24 +432,41 @@ internal class SettingsRepositoryImpl(
         outdatedDismissedFor.value = pair
     }
 
-    // The assistants switch (device-local, NOT synced): null until storage has been read.
+    // The assistants switch (device-local, NOT synced): who turned it on, as stored. Null until storage has been read.
 
-    private val assistantAccess = MutableStateFlow<Boolean?>(null)
+    private val assistantAccessOwner = MutableStateFlow<StoredOwner?>(null)
 
-    // Read on first collection rather than in initializeLocalPreferences: the system can start the process for an
-    // assistant's call with no screen, and a default standing in for the stored choice would switch it off.
+    // Storage is read on first collection rather than in initializeLocalPreferences: the system can start the process
+    // for an assistant's call with no screen, and a default standing in for the stored choice would switch it off.
+    // The switch belongs to whoever turned it on, so it reads on only while they are the one signed in: credentials
+    // cleared by a path that never touches it (changing server from the login screens) leave it off for anyone else.
     override val assistantAccessEnabled: Flow<Boolean> =
         flow {
-            if (assistantAccess.value == null) {
-                // A choice set while storage was being read is newer than what was read, so it wins.
-                assistantAccess
-                    .compareAndSet(null, secureStorage.read(KEY_ASSISTANT_ACCESS)?.toBooleanStrictOrNull() == true)
+            if (assistantAccessOwner.value == null) {
+                // A choice made while storage was being read is newer than what was read, so it wins.
+                assistantAccessOwner.compareAndSet(null, StoredOwner(secureStorage.read(KEY_ASSISTANT_ACCESS_OWNER)))
             }
-            emitAll(assistantAccess.filterNotNull())
+            // `this@` reaches the lazily resolved session, not the constructor's Lazy of the same name.
+            val signedIn = this@SettingsRepositoryImpl.authSession.authState.signedInUserId()
+            emitAll(
+                combine(assistantAccessOwner.filterNotNull(), signedIn) { owner, me ->
+                    me != null && owner.userId == me
+                }.distinctUntilChanged(),
+            )
         }
 
     override suspend fun setAssistantAccessEnabled(enabled: Boolean) {
-        secureStorage.save(KEY_ASSISTANT_ACCESS, enabled.toString())
-        assistantAccess.value = enabled
+        val owner = if (enabled) authSession.authState.signedInUserId().first() else null
+        if (owner == null) {
+            secureStorage.delete(KEY_ASSISTANT_ACCESS_OWNER)
+        } else {
+            secureStorage.save(KEY_ASSISTANT_ACCESS_OWNER, owner)
+        }
+        assistantAccessOwner.value = StoredOwner(owner)
     }
+
+    /** The listener who turned the assistants switch on, or null userId while it is off; read from storage. */
+    private data class StoredOwner(
+        val userId: String?,
+    )
 }

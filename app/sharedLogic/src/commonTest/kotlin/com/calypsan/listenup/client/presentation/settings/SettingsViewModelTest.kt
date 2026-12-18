@@ -500,6 +500,21 @@ class SettingsViewModelTest :
             }
         }
 
+        test("the assistants switch reads unknown, not off, until the stored choice is known") {
+            runTest {
+                val fixture = createFixture()
+                fixture.assistantAccess.enabled.value = null
+                val viewModel = fixture.build()
+
+                viewModel.assistantAccessEnabled.test {
+                    advanceUntilIdle()
+                    expectMostRecentItem() shouldBe null
+                    fixture.assistantAccess.enabled.value = true
+                    awaitItem() shouldBe true
+                }
+            }
+        }
+
         test("turning the assistants switch on stores it on this device, and off again") {
             runTest {
                 val fixture = createFixture()

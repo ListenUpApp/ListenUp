@@ -192,9 +192,12 @@ class SettingsViewModel(
                 initialValue = null,
             )
 
-    /** This device's "Let assistants use ListenUp" switch, shown on Android; off until the stored choice is read. */
-    val assistantAccessEnabled: StateFlow<Boolean> =
-        assistantAccess.assistantAccessEnabled.stateIn(viewModelScope, WhileSubscribedForUi, false)
+    /**
+     * This device's "Let assistants use ListenUp" switch, shown on Android; null until the stored choice is known, so
+     * the row can wait rather than show off and then flick on.
+     */
+    val assistantAccessEnabled: StateFlow<Boolean?> =
+        assistantAccess.assistantAccessEnabled.stateIn(viewModelScope, WhileSubscribedForUi, null)
 
     /** Turn "Let assistants use ListenUp" on or off on this device. */
     fun setAssistantAccessEnabled(enabled: Boolean) {

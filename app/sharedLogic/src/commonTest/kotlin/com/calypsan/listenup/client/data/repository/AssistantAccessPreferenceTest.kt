@@ -1,7 +1,9 @@
 package com.calypsan.listenup.client.data.repository
 
 import app.cash.turbine.test
-import com.calypsan.listenup.client.domain.repository.AuthSession
+import com.calypsan.listenup.api.dto.auth.SessionId
+import com.calypsan.listenup.api.dto.auth.UserId
+import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
 import com.calypsan.listenup.client.test.fake.InMemorySecureStorage
 import com.calypsan.listenup.core.SecureStorage
@@ -10,13 +12,16 @@ import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 
-/** The "Let assistants use ListenUp" switch as [SettingsRepositoryImpl] keeps it, over real (in-memory) storage. */
+/**
+ * The "Let assistants use ListenUp" switch as [SettingsRepositoryImpl] keeps it, over real (in-memory) storage. It
+ * belongs to the listener who turned it on: it reads on only while that listener is the one signed in.
+ */
 class AssistantAccessPreferenceTest :
     FunSpec({
         fun repository(
             storage: SecureStorage,
-            authSession: AuthSession = FakeAuthSession(),
-        ) = SettingsRepositoryImpl(storage, lazyOf(authSession), allowsFallback = { _, _ -> true })
+            auth: FakeAuthSession = FakeAuthSession(authState = signedIn("u1")),
+        ) = SettingsRepositoryImpl(storage, lazyOf(auth), allowsFallback = { _, _ -> true })
 
         test("the switch is off until the listener turns it on") {
             runTest {
@@ -54,4 +59,68 @@ class AssistantAccessPreferenceTest :
                 repository(storage).assistantAccessEnabled.first() shouldBe false
             }
         }
+
+        test("signed out by a path that never touches the switch, then someone else signs in: it stays off for them") {
+            runTest {
+                val auth = FakeAuthSession(authState = signedIn("u1"))
+                val settings = repository(InMemorySecureStorage(), auth)
+                settings.assistantAccessEnabled.test {
+                    awaitItem() shouldBe false
+                    settings.setAssistantAccessEnabled(true)
+                    awaitItem() shouldBe true
+
+                    // Change server from the login screens clears credentials without a sign-out.
+                    auth.authState.value = AuthState.NeedsLogin()
+                    awaitItem() shouldBe false
+                    auth.authState.value = signedIn("u2")
+                    expectNoEvents()
+                }
+            }
+        }
+
+        test("someone else signing back in over a lapsed session does not inherit it") {
+            runTest {
+                val auth = FakeAuthSession(authState = signedIn("u1"))
+                val settings = repository(InMemorySecureStorage(), auth)
+                settings.setAssistantAccessEnabled(true)
+                auth.authState.value = AuthState.SessionLapsed(UserId("u1"))
+                auth.authState.value = signedIn("u2")
+
+                settings.assistantAccessEnabled.first() shouldBe false
+            }
+        }
+
+        test("the same listener signing back in after a lapse keeps it on throughout") {
+            runTest {
+                val auth = FakeAuthSession(authState = signedIn("u1"))
+                val settings = repository(InMemorySecureStorage(), auth)
+                settings.setAssistantAccessEnabled(true)
+                settings.assistantAccessEnabled.test {
+                    awaitItem() shouldBe true
+                    auth.authState.value = AuthState.SessionLapsed(UserId("u1"))
+                    auth.authState.value = signedIn("u1", session = "s2")
+                    expectNoEvents()
+                }
+            }
+        }
+
+        test("nothing is answered while startup has not settled who is signed in") {
+            runTest {
+                val auth = FakeAuthSession(authState = signedIn("u1"))
+                val storage = InMemorySecureStorage()
+                repository(storage, auth).setAssistantAccessEnabled(true)
+                auth.authState.value = AuthState.Initializing
+
+                repository(storage, auth).assistantAccessEnabled.test {
+                    expectNoEvents()
+                    auth.authState.value = signedIn("u1")
+                    awaitItem() shouldBe true
+                }
+            }
+        }
     })
+
+private fun signedIn(
+    userId: String,
+    session: String = "s1",
+) = AuthState.Authenticated(UserId(userId), SessionId(session))
