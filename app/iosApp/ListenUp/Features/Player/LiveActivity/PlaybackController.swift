@@ -1,4 +1,5 @@
 import ListenUpActivityKit
+@preconcurrency import Shared
 
 /// The app's `PlaybackControlling` implementation — forwards playback App Intent
 /// runs (Siri, Shortcuts, Control Center) to the shared player, through the app-wide `PlayerObserver`.
@@ -18,5 +19,13 @@ final class PlaybackController: PlaybackControlling {
     /// counts down against; with nothing loaded there is nothing to time.
     var hasLoadedBook: Bool { player.isVisible }
 
-    func setSleepTimer(minutes: Int) { player.setSleepTimer(minutes: minutes) }
+    /// Through the shared assistant rules, so a request Android's assistant would refuse (a chapterless book's
+    /// chapter end) is refused here in the same words.
+    func setSleepTimer(minutes: Int?, untilEndOfChapter: Bool) async throws {
+        let refusal = try await KoinHelper.shared.getAssistantIntents().setSleepTimer(
+            minutes: minutes.map { Int32(clamping: $0) },
+            untilEndOfChapter: untilEndOfChapter
+        )
+        if let refusal { throw IntentRefusal(message: refusal.message) }
+    }
 }

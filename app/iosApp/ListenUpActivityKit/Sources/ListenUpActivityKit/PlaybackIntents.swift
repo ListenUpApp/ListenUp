@@ -75,19 +75,27 @@ public struct ResumePlaybackIntent: LiveActivityIntent {
     }
 }
 
-/// "Set a sleep timer in ListenUp" — a countdown of `minutes` (default 30, as on Android).
+/// "Set a sleep timer in ListenUp" — a countdown of `minutes` (default 30, as on Android), or until the
+/// current chapter ends.
 ///
-/// With nothing loaded it first resumes the most recent book, as the Android launcher shortcut
-/// does. No waiting is needed: `PlayerCoordinator.play(bookId:)` retargets the player (and its
-/// sleep timer) synchronously on the main actor, so the timer set right after belongs to the
-/// resumed book. With nothing to resume it throws the same spoken error as `ResumePlaybackIntent`
-/// and sets no timer.
+/// With nothing loaded it first resumes the most recent book, as the Android launcher shortcut does.
+/// `PlayerCoordinator.play(bookId:)` retargets the player (and its sleep timer) synchronously on the main
+/// actor, so the timer set right after belongs to the resumed book. With nothing to resume it throws the
+/// same spoken error as `ResumePlaybackIntent` and sets no timer.
+///
+/// The two parameters are one choice: `untilEndOfChapter` on means the chapter's end, and `minutes`, which
+/// always holds a value here (its default keeps "set a sleep timer" one step, as on Android), is not sent.
+/// So the "minutes or the end of the chapter, not both" refusal Android's assistant can meet has no iOS
+/// form; every other refusal (a chapterless book's chapter end) is the shared rule's (`IntentRefusal`).
 public struct SleepTimerIntent: LiveActivityIntent {
     public static let title: LocalizedStringResource = "Set Sleep Timer"
     public static let openAppWhenRun = true
 
     @Parameter(title: "Minutes", default: 30, inclusiveRange: (1, 720))
     public var minutes: Int
+
+    @Parameter(title: "intents.sleep_timer_end_of_chapter", default: false)
+    public var untilEndOfChapter: Bool
 
     @Dependency public var playback: any PlaybackControlling
     @Dependency public var lastPlayed: any LastPlayedBookProviding
@@ -102,7 +110,10 @@ public struct SleepTimerIntent: LiveActivityIntent {
             }
             playback.playBook(id: bookId)
         }
-        playback.setSleepTimer(minutes: minutes)
+        try await playback.setSleepTimer(
+            minutes: untilEndOfChapter ? nil : minutes,
+            untilEndOfChapter: untilEndOfChapter
+        )
         return .result()
     }
 }

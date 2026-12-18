@@ -25,10 +25,11 @@ if [ ! -d "$TESTS_DIR" ]; then
   exit 1
 fi
 
-# What an installation looks like: `intent.playback = fake` / `intent.lastPlayed = fake`. Matching
+# What an installation looks like: `intent.playback = fake` / `intent.lastPlayed = fake` /
+# `intent.assistant = fake` (a query's `assistant` too: it resolves the same slot). Matching
 # the assignment rather than the protocol name is deliberate — a file may legitimately *mention*
 # PlaybackControlling without ever writing the shared slot, and it is the write that races.
-INSTALL_RE='\.(playback|lastPlayed)[[:space:]]*='
+INSTALL_RE='\.(playback|lastPlayed|assistant)[[:space:]]*='
 
 # Anchor: the home file must exist and must itself install a dependency, or this check is vacuous.
 if ! grep -qE "$INSTALL_RE" "$TESTS_DIR/$HOME_FILE" 2>/dev/null; then

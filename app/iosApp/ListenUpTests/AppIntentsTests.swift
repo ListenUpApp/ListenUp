@@ -10,6 +10,9 @@ final class FakePlaybackController: PlaybackControlling {
     var skippedBackward = false
     var playedBookId: String?
     var sleepTimerMinutes: Int?
+    var sleepTimerUntilEndOfChapter: Bool?
+    /// When set, the shared rules refused the timer: thrown, and nothing is set.
+    var sleepTimerRefusal: IntentRefusal?
     /// Every control call in the order it happened, so a sequence ("resume, then set the timer") is assertable.
     private(set) var calls: [String] = []
     var hasLoadedBook = false
@@ -22,9 +25,58 @@ final class FakePlaybackController: PlaybackControlling {
         hasLoadedBook = true
         calls.append("playBook")
     }
-    func setSleepTimer(minutes: Int) {
+    func setSleepTimer(minutes: Int?, untilEndOfChapter: Bool) async throws {
+        if let sleepTimerRefusal { throw sleepTimerRefusal }
         sleepTimerMinutes = minutes
+        sleepTimerUntilEndOfChapter = untilEndOfChapter
         calls.append("setSleepTimer")
+    }
+}
+
+/// The assistant's requests, answered from canned values (or `refusal`, thrown by every request), with each
+/// request recorded so a test can assert what the intent asked for.
+final class FakeListeningAssistant: ListeningAssistant {
+    var books: [BookEntity] = []
+    var week = ListeningStatsEntity()
+    var shelves: [ShelfEntity] = []
+    var wasAlreadyOnShelf = false
+    var chapterMove = ChapterMove(number: 1, title: "Chapter", count: 1)
+    var refusal: IntentRefusal?
+    private(set) var requests: [String] = []
+
+    func searchBooks(matching query: String) async throws -> [BookEntity] {
+        try answer("search \(query)", books)
+    }
+
+    func booksInProgress(limit: Int?) async throws -> [BookEntity] {
+        try answer("inProgress \(limit.map(String.init) ?? "nil")", books)
+    }
+
+    func listeningWeek() async throws -> ListeningStatsEntity {
+        try answer("week", week)
+    }
+
+    func ownShelves() async throws -> [ShelfEntity] {
+        try answer("shelves", shelves)
+    }
+
+    func shelve(bookId: String, onShelf shelfId: String) async throws -> ShelfAddition {
+        let shelf = shelves.first { $0.id == shelfId } ?? ShelfEntity(id: shelfId, name: "", bookCount: 0, isPrivate: false)
+        return try answer("shelve \(bookId) \(shelfId)", ShelfAddition(shelf: shelf, wasAlreadyOnShelf: wasAlreadyOnShelf))
+    }
+
+    func changeSpeed(to speed: Double) async throws {
+        try answer("speed \(speed)", ())
+    }
+
+    func moveToChapter(_ number: Int) async throws -> ChapterMove {
+        try answer("chapter \(number)", chapterMove)
+    }
+
+    private func answer<T>(_ request: String, _ value: T) throws -> T {
+        requests.append(request)
+        if let refusal { throw refusal }
+        return value
     }
 }
 
@@ -225,10 +277,237 @@ struct AppIntentsTests {
         #expect(playback.sleepTimerMinutes == 30)
     }
 
+    @Test func sleepTimerUntilTheEndOfTheChapterSendsNoMinutes() async throws {
+        let playback = FakePlaybackController()
+        playback.hasLoadedBook = true
+        let intent = SleepTimerIntent()
+        intent.minutes = 30
+        intent.untilEndOfChapter = true
+        intent.playback = playback
+        intent.lastPlayed = FakeLastPlayedBookProvider(bookId: nil)
+
+        _ = try await intent.perform()
+
+        #expect(playback.sleepTimerUntilEndOfChapter == true)
+        #expect(playback.sleepTimerMinutes == nil)
+    }
+
+    /// A chapterless book has no chapter end: the shared rule's refusal reaches Siri in its own words.
+    @Test func sleepTimerRefusedByTheSharedRulesSaysWhy() async throws {
+        let playback = FakePlaybackController()
+        playback.hasLoadedBook = true
+        let refusal = IntentRefusal(message: "This audiobook has no chapters.")
+        playback.sleepTimerRefusal = refusal
+        let intent = SleepTimerIntent()
+        intent.untilEndOfChapter = true
+        intent.playback = playback
+        intent.lastPlayed = FakeLastPlayedBookProvider(bookId: nil)
+
+        await #expect(throws: refusal) {
+            _ = try await intent.perform()
+        }
+
+        #expect(playback.calls.isEmpty)
+    }
+
+    // MARK: - Assistant intents
+
+    @Test func aRefusalIsToldInTheSharedErrorsOwnWords() {
+        let refusal = IntentRefusal(message: "The speed must be from 0.5 to 3.0.")
+
+        #expect(refusal.errorDescription == "The speed must be from 0.5 to 3.0.")
+        #expect(String(localized: refusal.localizedStringResource) == "The speed must be from 0.5 to 3.0.")
+    }
+
+    @Test func searchAudiobooksAsksForThePhraseAndReturnsTheBooks() async throws {
+        let assistant = FakeListeningAssistant()
+        assistant.books = [BookEntity(id: "b1", title: "Dune", author: "Frank Herbert")]
+        let intent = SearchAudiobooksIntent()
+        intent.query = "dune"
+        intent.assistant = assistant
+
+        let result = try await intent.perform()
+
+        #expect(assistant.requests == ["search dune"])
+        #expect(result.value?.map(\.id) == ["b1"])
+    }
+
+    @Test func searchAudiobooksSurfacesTheSharedRefusal() async throws {
+        let assistant = FakeListeningAssistant()
+        let refusal = IntentRefusal(message: "A search needs some words to look for.")
+        assistant.refusal = refusal
+        let intent = SearchAudiobooksIntent()
+        intent.query = "  "
+        intent.assistant = assistant
+
+        await #expect(throws: refusal) {
+            _ = try await intent.perform()
+        }
+    }
+
+    /// No limit given is the shared default's to fill (five), not the intent's.
+    @Test func continueListeningLeavesTheLimitToTheSharedDefault() async throws {
+        let assistant = FakeListeningAssistant()
+        assistant.books = [BookEntity(id: "b2", title: "Ancillary Justice", author: "Ann Leckie")]
+        let intent = ContinueListeningIntent()
+        intent.assistant = assistant
+
+        let result = try await intent.perform()
+
+        #expect(assistant.requests == ["inProgress nil"])
+        #expect(result.value?.map(\.id) == ["b2"])
+    }
+
+    @Test func continueListeningPassesAGivenLimit() async throws {
+        let assistant = FakeListeningAssistant()
+        let intent = ContinueListeningIntent()
+        intent.limit = 3
+        intent.assistant = assistant
+
+        _ = try await intent.perform()
+
+        #expect(assistant.requests == ["inProgress 3"])
+    }
+
+    @Test func listeningStatsReturnsTheListenersWeek() async throws {
+        let assistant = FakeListeningAssistant()
+        assistant.week = ListeningStatsEntity(
+            currentStreakDays: 4, longestStreakDays: 9, secondsThisWeek: 7_200, topGenres: ["Science Fiction"]
+        )
+        let intent = ListeningStatsIntent()
+        intent.assistant = assistant
+
+        let result = try await intent.perform()
+
+        #expect(result.value?.currentStreakDays == 4)
+        #expect(result.value?.topGenres == ["Science Fiction"])
+        #expect(result.value?.listeningThisWeek == Measurement(value: 7_200, unit: UnitDuration.seconds))
+    }
+
+    @Test func setPlaybackSpeedAsksForTheSpeedAsGiven() async throws {
+        let assistant = FakeListeningAssistant()
+        let intent = SetPlaybackSpeedIntent()
+        intent.speed = 1.5
+        intent.assistant = assistant
+
+        _ = try await intent.perform()
+
+        #expect(assistant.requests == ["speed 1.5"])
+    }
+
+    /// Out of range is refused by the shared rule, never clamped by the intent.
+    @Test func setPlaybackSpeedOutOfRangeIsRefusedNotClamped() async throws {
+        let assistant = FakeListeningAssistant()
+        let refusal = IntentRefusal(message: "The speed must be from 0.5 to 3.0.")
+        assistant.refusal = refusal
+        let intent = SetPlaybackSpeedIntent()
+        intent.speed = 4
+        intent.assistant = assistant
+
+        await #expect(throws: refusal) {
+            _ = try await intent.perform()
+        }
+        #expect(assistant.requests == ["speed 4.0"])
+    }
+
+    @Test func goToChapterAsksForTheChapterCountedFromOne() async throws {
+        let assistant = FakeListeningAssistant()
+        assistant.chapterMove = ChapterMove(number: 2, title: "One", count: 3)
+        let intent = GoToChapterIntent()
+        intent.chapterNumber = 2
+        intent.assistant = assistant
+
+        _ = try await intent.perform()
+
+        #expect(assistant.requests == ["chapter 2"])
+    }
+
+    @Test func goToChapterOnAFinishedBookSaysWhy() async throws {
+        let assistant = FakeListeningAssistant()
+        let refusal = IntentRefusal(message: "This audiobook is finished. Play it again, then choose a chapter.")
+        assistant.refusal = refusal
+        let intent = GoToChapterIntent()
+        intent.chapterNumber = 1
+        intent.assistant = assistant
+
+        await #expect(throws: refusal) {
+            _ = try await intent.perform()
+        }
+    }
+
+    @Test func listShelvesReturnsTheListenersOwnShelves() async throws {
+        let assistant = FakeListeningAssistant()
+        assistant.shelves = [ShelfEntity(id: "s1", name: "Want to Read", bookCount: 3, isPrivate: true)]
+        let intent = ListShelvesIntent()
+        intent.assistant = assistant
+
+        let result = try await intent.perform()
+
+        #expect(result.value?.map(\.id) == ["s1"])
+    }
+
+    @Test func addToShelfPutsTheBookOnTheChosenShelf() async throws {
+        let assistant = FakeListeningAssistant()
+        let shelf = ShelfEntity(id: "s1", name: "Want to Read", bookCount: 3, isPrivate: true)
+        assistant.shelves = [shelf]
+        let intent = AddToShelfIntent()
+        intent.book = BookEntity(id: "b1", title: "Dune", author: "Frank Herbert")
+        intent.shelf = shelf
+        intent.assistant = assistant
+
+        let result = try await intent.perform()
+
+        #expect(assistant.requests == ["shelve b1 s1"])
+        #expect(result.value == shelf)
+    }
+
+    /// A held book is refused by the shared shelf write; Siri says so rather than claiming it was added.
+    @Test func addToShelfOfAHeldBookSaysWhy() async throws {
+        let assistant = FakeListeningAssistant()
+        let refusal = IntentRefusal(message: "This book is held for review.")
+        assistant.refusal = refusal
+        let intent = AddToShelfIntent()
+        intent.book = BookEntity(id: "held", title: "Held", author: nil)
+        intent.shelf = ShelfEntity(id: "s1", name: "Want to Read", bookCount: 0, isPrivate: false)
+        intent.assistant = assistant
+
+        await #expect(throws: refusal) {
+            _ = try await intent.perform()
+        }
+    }
+
+    @Test func theShelfQueryOffersOnlyTheListenersOwnShelvesByIdAndByName() async throws {
+        let assistant = FakeListeningAssistant()
+        assistant.shelves = [
+            ShelfEntity(id: "s1", name: "Want to Read", bookCount: 3, isPrivate: true),
+            ShelfEntity(id: "s2", name: "Comfort Listens", bookCount: 1, isPrivate: false)
+        ]
+        let query = ShelfEntityQuery()
+        query.assistant = assistant
+
+        #expect(try await query.entities(for: ["s2", "theirs"]).map(\.id) == ["s2"])
+        #expect(try await query.entities(matching: "comfort").map(\.id) == ["s2"])
+        #expect(try await query.suggestedEntities().map(\.id) == ["s1", "s2"])
+    }
+
+    /// Siri's "Play <book>" resolves through the playable search, so a held book is never a candidate; a blank
+    /// phrase has no candidates and asks nothing.
+    @Test func theBookQueryMatchesThroughTheAssistantsPlayableSearch() async throws {
+        let assistant = FakeListeningAssistant()
+        assistant.books = [BookEntity(id: "b1", title: "Dune", author: "Frank Herbert")]
+        let query = BookEntityQuery()
+        query.assistant = assistant
+
+        #expect(try await query.entities(matching: "  ").isEmpty)
+        #expect(assistant.requests.isEmpty)
+        #expect(try await query.entities(matching: "dune").map(\.id) == ["b1"])
+        #expect(assistant.requests == ["search dune"])
+    }
+
     // MARK: - Shortcuts surface
 
-    /// Siri, Spotlight and Shortcuts offer these seven; Search and Sleep timer are the Android launcher's other two.
-    @Test func theShortcutsProviderOffersSevenShortcuts() {
-        #expect(ListenUpShortcuts.appShortcuts.count == 7)
+    /// Siri, Spotlight and Shortcuts offer these nine; Search and Sleep timer are the Android launcher's other two.
+    @Test func theShortcutsProviderOffersNineShortcuts() {
+        #expect(ListenUpShortcuts.appShortcuts.count == 9)
     }
 }

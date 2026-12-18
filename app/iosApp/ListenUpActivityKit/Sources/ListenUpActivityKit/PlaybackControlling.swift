@@ -16,9 +16,11 @@ public protocol PlaybackControlling: Sendable {
     /// the most recent book first, because a timer has nothing to count down against otherwise.
     var hasLoadedBook: Bool { get }
 
-    /// Start a sleep timer of `minutes`. Takes effect for the book `playBook(id:)` just retargeted:
-    /// a change of book cancels a running timer, so the timer is always set *after* any resume.
-    func setSleepTimer(minutes: Int)
+    /// Start a sleep timer of `minutes`, or until the current chapter ends (`untilEndOfChapter`, with
+    /// `minutes` nil), refused as the shared rules refuse it (`IntentRefusal`) — a chapterless book has no
+    /// chapter end. Takes effect for the book `playBook(id:)` just retargeted: a change of book cancels a
+    /// running timer, so the timer is always set *after* any resume.
+    func setSleepTimer(minutes: Int?, untilEndOfChapter: Bool) async throws
 }
 
 /// Resolves "the book to resume" — the most-recently-played in-progress audiobook —
