@@ -12,6 +12,7 @@ import com.calypsan.listenup.client.domain.model.Shelf
 import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.InboxRepository
 import com.calypsan.listenup.client.playback.PlaybackStarter
+import com.calypsan.listenup.client.playback.StartProgress
 import com.calypsan.listenup.client.playback.PlayerSessionState
 import kotlin.time.TimeSource
 import kotlinx.coroutines.flow.StateFlow
@@ -38,27 +39,25 @@ class AssistantIntents(
     private val timeSource: TimeSource = TimeSource.Monotonic,
 ) {
     /**
-     * Play [bookId] from where the listener left it; null once it plays, else why it doesn't: a book this device
-     * doesn't have, one held for review, or a start that didn't play before the call's time ran out.
+     * Play [bookId] from where the listener left it, answered once it plays or when the call's time runs out with it
+     * still on its way, which plays once ready ([AssistantStart.isStillStarting]); else why it can't: a book this
+     * device doesn't have, one held for review, or no one signed in.
      */
-    suspend fun playBook(bookId: String): AppError? {
+    suspend fun playBook(bookId: String): AssistantStart {
         val deadline = AssistantDeadline(timeSource)
-        val book = AssistantRequests.bookId(bookId).getOrElse { return it }
-        refusedSignIn(deadline)?.let { return it }
-        return starter.playAndAwait(book, deadline.left).errorOrNull()
+        val book = AssistantRequests.bookId(bookId).getOrElse { return it.refusedStart() }
+        refusedSignIn(deadline)?.let { return it.refusedStart() }
+        return starter.playAndReport(book, deadline.left).toStart()
     }
 
     /**
-     * Resume listening: the loaded book, else the latest book in progress. Answers the book once it plays, no book
-     * when there is nothing to resume, or why it didn't play.
+     * Resume listening: the loaded book, else the latest book in progress, started and answered as [playBook] answers;
+     * no book when there is nothing to resume.
      */
-    suspend fun resume(): AssistantResumption {
+    suspend fun resume(): AssistantStart {
         val deadline = AssistantDeadline(timeSource)
-        refusedSignIn(deadline)?.let { return AssistantResumption(bookId = null, refusal = it) }
-        return when (val resumed = starter.resumeAndAwait(deadline.left)) {
-            is AppResult.Failure -> AssistantResumption(bookId = null, refusal = resumed.error)
-            is AppResult.Success -> AssistantResumption(bookId = resumed.data?.value, refusal = null)
-        }
+        refusedSignIn(deadline)?.let { return it.refusedStart() }
+        return starter.resumeAndReport(deadline.left).toStart()
     }
 
     /**
@@ -175,6 +174,26 @@ class AssistantIntents(
         return decided.errorOrNull()
     }
 
+    private suspend fun AppResult<StartProgress?>.toStart(): AssistantStart =
+        when (this) {
+            is AppResult.Failure -> {
+                error.refusedStart()
+            }
+
+            is AppResult.Success -> {
+                val book = data?.bookId
+                AssistantStart(
+                    bookId = book?.value,
+                    bookTitle = book?.let { books.getBookListItem(it.value)?.title },
+                    isStillStarting = data is StartProgress.StillStarting,
+                    refusal = null,
+                )
+            }
+        }
+
+    private fun AppError.refusedStart() =
+        AssistantStart(bookId = null, bookTitle = null, isStillStarting = false, refusal = this)
+
     private fun AppResult<List<BookListItem>>.toBookList(): AssistantBookList =
         when (this) {
             is AppResult.Failure -> AssistantBookList(books = [], refusal = error)
@@ -182,11 +201,18 @@ class AssistantIntents(
         }
 }
 
-/** The book an assistant resumed ([AssistantIntents.resume]), none when there was nothing to resume, or the [refusal]. */
-data class AssistantResumption(
-    /** The book now playing, or null when there was nothing to resume or it was refused. */
+/**
+ * The book an assistant started ([AssistantIntents.playBook], [AssistantIntents.resume]), none when there was nothing
+ * to resume, or the [refusal].
+ */
+data class AssistantStart(
+    /** The book started, or null when there was nothing to resume or it was refused. */
     val bookId: String?,
-    /** Why the book didn't play, or null when it plays or there was nothing to resume. */
+    /** That book's title, or null when there is no book or it has no title. */
+    val bookTitle: String?,
+    /** Whether the book was still loading when the call's time ran out: it plays once ready, and nothing called it off. */
+    val isStillStarting: Boolean,
+    /** Why no book started, or null when one did or there was nothing to resume. */
     val refusal: AppError?,
 )
 

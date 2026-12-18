@@ -39,6 +39,7 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -273,11 +274,39 @@ class AssistantIntentsTest :
             rig.player.commands shouldBe ["sleep ${SleepTimerMode.Duration(30)}"]
         }
 
-        intentsTest("playing a book answers once it plays") { rig ->
+        intentsTest("playing a book answers once it plays, naming it") { rig ->
             rig.engine.withBook("b1")
             runCurrent()
 
-            rig.intents.playBook("b1").shouldBeNull()
+            rig.intents.playBook("b1") shouldBe AssistantStart("b1", rig.titleOf("b1"), isStillStarting = false, null)
+            rig.engine.loaded.phase shouldBe PlayerPhase.Playing
+        }
+
+        intentsTest("a start still preparing when the deadline passes is answered as starting, and plays once ready") { rig ->
+            rig.engine.withBook("b1")
+            val ready = CompletableDeferred<Unit>()
+            rig.engine.engine.loadSuspension = { ready.await() }
+            runCurrent()
+
+            rig.intents.playBook("b1") shouldBe AssistantStart("b1", rig.titleOf("b1"), isStillStarting = true, null)
+            rig.engine.loaded.phase shouldBe PlayerPhase.Preparing
+            ready.complete(Unit)
+            runCurrent()
+
+            rig.engine.loaded.phase shouldBe PlayerPhase.Playing
+        }
+
+        intentsTest("a resume still preparing when the deadline passes is answered as starting, and plays once ready") { rig ->
+            rig.engine.withBook("b1")
+            rig.engine.home.continueListeningBooks = [testContinueListeningBook("b1")]
+            val ready = CompletableDeferred<Unit>()
+            rig.engine.engine.loadSuspension = { ready.await() }
+            runCurrent()
+
+            rig.intents.resume() shouldBe AssistantStart("b1", rig.titleOf("b1"), isStillStarting = true, null)
+            ready.complete(Unit)
+            runCurrent()
+
             rig.engine.loaded.phase shouldBe PlayerPhase.Playing
         }
 
@@ -286,7 +315,10 @@ class AssistantIntentsTest :
             rig.engine.inbox.held.value = setOf(BookId("held"))
             runCurrent()
 
-            rig.intents.playBook("held").shouldBeInstanceOf<BookError.HeldForReview>()
+            rig.intents
+                .playBook("held")
+                .refusal
+                .shouldBeInstanceOf<BookError.HeldForReview>()
             rig.engine.session.state.value shouldBe PlayerSessionState.NothingLoaded
         }
 
@@ -295,7 +327,10 @@ class AssistantIntentsTest :
             rig.signIn.answer = AppResult.Failure(AuthError.SessionNotFound())
             runCurrent()
 
-            rig.intents.playBook("b1").shouldBeInstanceOf<AuthError.SessionNotFound>()
+            rig.intents
+                .playBook("b1")
+                .refusal
+                .shouldBeInstanceOf<AuthError.SessionNotFound>()
             rig.intents
                 .resume()
                 .refusal
@@ -308,17 +343,14 @@ class AssistantIntentsTest :
             rig.engine.home.continueListeningBooks = [testContinueListeningBook("b1")]
             runCurrent()
 
-            val resumed = rig.intents.resume()
-
-            resumed.refusal.shouldBeNull()
-            resumed.bookId shouldBe "b1"
+            rig.intents.resume() shouldBe AssistantStart("b1", rig.titleOf("b1"), isStillStarting = false, null)
             rig.engine.loaded.phase shouldBe PlayerPhase.Playing
         }
 
         intentsTest("with nothing to resume, the answer names no book and no refusal") { rig ->
             runCurrent()
 
-            rig.intents.resume() shouldBe AssistantResumption(bookId = null, refusal = null)
+            rig.intents.resume() shouldBe AssistantStart(bookId = null, bookTitle = null, isStillStarting = false, null)
         }
 
         intentsTest("the books a shortcut kept are found again, never a held one and never one that's gone") { rig ->
@@ -436,6 +468,9 @@ private class IntentsRig(
             playerState = playerState,
             timeSource = scope.testScheduler.timeSource,
         )
+
+    /** [bookId]'s title in the library the facade reads. */
+    suspend fun titleOf(bookId: String): String? = books.getBookListItem(bookId)?.title
 
     fun close() = engine.close()
 }

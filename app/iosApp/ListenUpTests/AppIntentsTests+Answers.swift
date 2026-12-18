@@ -98,12 +98,12 @@ extension AppIntentsTests {
 
     @Test func thePlayersPlayAndResumeThrowTheSharedRefusal() async throws {
         let answers = FakeAssistantAnswers()
-        answers.playRefusal = sharedRefusal
-        answers.resumption = AssistantResumption(bookId: nil, refusal: sharedRefusal)
+        answers.started = AssistantStart(bookId: nil, bookTitle: nil, isStillStarting: false, refusal: sharedRefusal)
+        answers.resumption = answers.started
         let controller = PlaybackController { answers }
         let refused = IntentRefusal(message: sharedRefusal.message)
 
-        await #expect(throws: refused) { try await controller.play(bookId: "held") }
+        await #expect(throws: refused) { _ = try await controller.play(bookId: "held") }
         await #expect(throws: refused) { _ = try await controller.resume() }
     }
 
@@ -111,10 +111,14 @@ extension AppIntentsTests {
         let answers = FakeAssistantAnswers()
         let controller = PlaybackController { answers }
 
-        try await controller.play(bookId: "b1")
+        #expect(try await controller.play(bookId: "b1") == StartedBook(
+            bookId: "b1", spokenTitle: "Dune", isStillStarting: false
+        ))
         #expect(try await controller.resume() == nil)
-        answers.resumption = AssistantResumption(bookId: "b2", refusal: nil)
-        #expect(try await controller.resume() == "b2")
+        answers.resumption = AssistantStart(bookId: "b2", bookTitle: nil, isStillStarting: true, refusal: nil)
+        #expect(try await controller.resume() == StartedBook(
+            bookId: "b2", spokenTitle: String(localized: "intents.the_audiobook"), isStillStarting: true
+        ))
         #expect(answers.requests == ["play b1", "resume", "resume"])
     }
 

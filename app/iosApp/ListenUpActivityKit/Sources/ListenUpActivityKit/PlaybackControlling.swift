@@ -11,16 +11,16 @@ public protocol PlaybackControlling: Sendable {
     /// action's path. Forwards to the app's `PlayerCoordinator`.
     func playBook(id: String)
 
-    /// Play a book by id and return once it plays — the "Play <book> in ListenUp" App Intent's path,
-    /// through the shared starter every platform's assistant uses. A book this device doesn't have,
-    /// one held for review, or one that doesn't start in time is refused in the shared error's own
+    /// Play a book by id — the "Play <book> in ListenUp" App Intent's path, through the shared starter
+    /// every platform's assistant uses — and return once it plays, or once the call's time runs out
+    /// with it still loading (`StartedBook.isStillStarting`), which goes on to play when ready. A
+    /// book this device doesn't have, or one held for review, is refused in the shared error's own
     /// words (`IntentRefusal`), so Siri never reports a start that didn't happen.
-    func play(bookId: String) async throws
+    func play(bookId: String) async throws -> StartedBook
 
-    /// Resume listening — the loaded book, else the most recent book in progress — and return the
-    /// resumed book's id once it plays, or nil when there is nothing to resume. A book that can't
-    /// play is refused as `play(bookId:)` refuses it.
-    func resume() async throws -> String?
+    /// Resume listening — the loaded book, else the most recent book in progress — started and
+    /// answered as `play(bookId:)` answers, or nil when there is nothing to resume.
+    func resume() async throws -> StartedBook?
 
     /// Whether a book is loaded or loading in the player (playing, paused, buffering or preparing).
     /// `false` when the player is idle or its last load failed — the sleep-timer intent then resumes
@@ -33,4 +33,20 @@ public protocol PlaybackControlling: Sendable {
     /// timer waits until the player holds that book, never landing on the one it held before. Refused
     /// as the shared rules refuse it (`IntentRefusal`) — a chapterless book has no chapter end.
     func setSleepTimer(minutes: Int?, untilEndOfChapter: Bool, resumedBookId: String?) async throws -> String
+}
+
+/// A book an App Intent started, and how far it had got when the intent answered.
+public struct StartedBook: Equatable, Sendable {
+    /// The book started.
+    public let bookId: String
+    /// Its title as Siri says it.
+    public let spokenTitle: String
+    /// Still loading when the intent answered: it plays once ready, and nothing called it off.
+    public let isStillStarting: Bool
+
+    public init(bookId: String, spokenTitle: String, isStillStarting: Bool) {
+        self.bookId = bookId
+        self.spokenTitle = spokenTitle
+        self.isStillStarting = isStillStarting
+    }
 }

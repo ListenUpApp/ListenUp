@@ -49,8 +49,9 @@ public struct SkipBackwardIntent: LiveActivityIntent {
 ///
 /// Resumes through the shared `PlaybackControlling` seam, which plays the loaded book, else the
 /// latest book in progress (the same "Continue Listening" source the Home screen renders), and
-/// returns once it plays: a book that can't play is refused in the shared error's words, and
-/// with nothing to resume it throws a spoken, user-facing error.
+/// says which book it is playing, or still starting when it is slow to load: a book that can't play
+/// is refused in the shared error's words, and with nothing to resume it throws a spoken,
+/// user-facing error.
 ///
 /// A `LiveActivityIntent` (not `AudioPlaybackIntent`): like the other package controls,
 /// `perform()` runs in the app's process, so the Control Center button reaches the real
@@ -64,12 +65,23 @@ public struct ResumePlaybackIntent: LiveActivityIntent {
     public init() {}
 
     @MainActor
-    public func perform() async throws -> some IntentResult {
-        guard try await playback.resume() != nil else {
+    public func perform() async throws -> some IntentResult & ProvidesDialog {
+        guard let start = try await playback.resume() else {
             throw ResumePlaybackError.nothingToResume
         }
-        return .result()
+        return .result(dialog: start.dialog)
     }
+}
+
+extension StartedBook {
+    /// What Siri says once a book is started: that it's playing, or, when it's still loading, that
+    /// it's starting — true either way, since a slow start goes on to play when ready.
+    public var spokenAnswer: LocalizedStringResource {
+        isStillStarting ? "Starting \(spokenTitle)…" : "Playing \(spokenTitle)."
+    }
+
+    /// `spokenAnswer`, as the intent's dialog.
+    public var dialog: IntentDialog { IntentDialog(spokenAnswer) }
 }
 
 /// "Set a sleep timer in ListenUp" — a countdown of `minutes` (default 30, as on Android), or until the
@@ -121,7 +133,7 @@ public struct SleepTimerIntent: LiveActivityIntent {
             guard let resumed = try await playback.resume() else {
                 throw ResumePlaybackError.nothingToResume
             }
-            resumedBookId = resumed
+            resumedBookId = resumed.bookId
         }
         let title = try await playback.setSleepTimer(
             minutes: untilEndOfChapter ? nil : minutes,

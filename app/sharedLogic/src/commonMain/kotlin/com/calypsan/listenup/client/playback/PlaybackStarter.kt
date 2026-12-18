@@ -36,6 +36,10 @@ internal val HEADLESS_START_BOUND: Duration = 15.seconds
  * [resumeAndAwait] suspend until [PlayerSession] says the book is playing, its start fails, or the bound passes, and
  * a start the bound outlasts, or whose caller is cancelled first, is called off rather than left to begin where it
  * would be refused.
+ *
+ * iOS has no such window: its App Intents play inside the app, with its own audio session, so a start that outlasts the
+ * bound may still begin. [playAndReport] and [resumeAndReport] answer within the bound just the same, but report a
+ * start still on its way ([StartProgress.StillStarting]) and leave it to play when ready.
  */
 class PlaybackStarter(
     private val session: PlayerSession,
@@ -61,12 +65,10 @@ class PlaybackStarter(
         if (!within.isPositive()) {
             return AppResult.Failure(PlaybackError.CouldNotStart(debugInfo = "no time left to start ${bookId.value}"))
         }
-        val before = session.state.value
         val start = CallerStart(bookId)
-        session.playBookFor(start)
         var outcome: AppResult<BookId>? = null
         try {
-            outcome = withTimeoutOrNull(within) { session.state.startOutcome(bookId, before) }
+            outcome = outcomeWithin(bookId, within) { session.playBookFor(start) }
         } finally {
             // The window to start audio closes with this answer, or with the caller giving up first (a cancelled
             // call): a start that went on would begin where it is refused.
@@ -81,14 +83,26 @@ class PlaybackStarter(
      * Resume listening, as the system's resume entries do: the loaded book, else the first book on Continue
      * Listening. Answers that book's id once it plays, `null` when there is nothing to resume, or why it failed.
      */
-    suspend fun resumeAndAwait(within: Duration = HEADLESS_START_BOUND): AppResult<BookId?> {
-        val target =
-            when (val resolved = resumeTarget()) {
-                is AppResult.Failure -> return resolved
-                is AppResult.Success -> resolved.data ?: return AppResult.Success(null)
-            }
-        return playAndAwait(target, within)
+    suspend fun resumeAndAwait(within: Duration = HEADLESS_START_BOUND): AppResult<BookId?> =
+        resumeWith { playAndAwait(it, within) }
+
+    /**
+     * Play [bookId] as the listener's own Play, and answer within [within] how far it got: playing, or still on its
+     * way ([StartProgress.StillStarting]), which is never called off and plays once ready; or why it can't start,
+     * refused as [playAndAwait] refuses it, before the player is touched.
+     */
+    internal suspend fun playAndReport(
+        bookId: BookId,
+        within: Duration = HEADLESS_START_BOUND,
+    ): AppResult<StartProgress> {
+        refusal(bookId)?.let { return AppResult.Failure(it) }
+        val outcome = outcomeWithin(bookId, within) { session.playBook(bookId, startAtMs = null) }
+        return outcome?.map { StartProgress.Playing(it) } ?: AppResult.Success(StartProgress.StillStarting(bookId))
     }
+
+    /** [resumeAndAwait]'s book, started as [playAndReport] starts one: `null` when there is nothing to resume. */
+    internal suspend fun resumeAndReport(within: Duration = HEADLESS_START_BOUND): AppResult<StartProgress?> =
+        resumeWith { playAndReport(it, within) }
 
     /**
      * The book resuming would play, without touching the player: the loaded book, else the first book on Continue
@@ -99,6 +113,27 @@ class PlaybackStarter(
         return homeRepository
             .getContinueListening(limit = 1)
             .map { books -> books.firstOrNull()?.let { BookId(it.bookId) } }
+    }
+
+    /** [play] the book resuming would play, or answer `null` when there is nothing to resume. */
+    private suspend fun <T : Any> resumeWith(play: suspend (BookId) -> AppResult<T>): AppResult<T?> {
+        val target =
+            when (val resolved = resumeTarget()) {
+                is AppResult.Failure -> return resolved
+                is AppResult.Success -> resolved.data ?: return AppResult.Success(null)
+            }
+        return play(target)
+    }
+
+    /** [play] [bookId], and answer its start's outcome, or `null` when it has none by the end of [within]. */
+    private suspend fun outcomeWithin(
+        bookId: BookId,
+        within: Duration,
+        play: () -> Unit,
+    ): AppResult<BookId>? {
+        val before = session.state.value
+        play()
+        return withTimeoutOrNull(within) { session.state.startOutcome(bookId, before) }
     }
 
     /** Why [bookId] can't be started at all, asked before the player is touched, or null. */
@@ -116,6 +151,22 @@ class PlaybackStarter(
                 null
             }
         }
+}
+
+/** How far a book [PlaybackStarter.playAndReport] started had got when its caller was answered. */
+internal sealed interface StartProgress {
+    /** The book started. */
+    val bookId: BookId
+
+    /** Audio is moving. */
+    data class Playing(
+        override val bookId: BookId,
+    ) : StartProgress
+
+    /** Still loading or buffering when the caller was answered; it plays once ready. */
+    data class StillStarting(
+        override val bookId: BookId,
+    ) : StartProgress
 }
 
 /**

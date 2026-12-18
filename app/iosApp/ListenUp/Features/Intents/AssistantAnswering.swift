@@ -19,8 +19,8 @@ protocol AssistantAnswering {
     func goToChapter(chapterNumber: Int32) async throws -> AssistantChapterMove
     func setSleepTimer(minutes: Int32?, untilEndOfChapter: Bool, resumedBookId: String?) async throws
         -> AssistantPlayerChange
-    func playBook(bookId: String) async throws -> (any AppError)?
-    func resume() async throws -> AssistantResumption
+    func playBook(bookId: String) async throws -> AssistantStart
+    func resume() async throws -> AssistantStart
 }
 
 extension AssistantIntents: AssistantAnswering {}

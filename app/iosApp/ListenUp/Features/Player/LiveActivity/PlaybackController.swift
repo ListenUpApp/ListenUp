@@ -27,15 +27,26 @@ final class PlaybackController: PlaybackControlling {
     /// The Home Screen quick action's play: started, not waited for.
     func playBook(id: String) { player.play(bookId: id) }
 
-    /// "Play <book> in ListenUp": answered once the book plays, through the shared starter.
-    func play(bookId: String) async throws {
-        try refuse(try await answers().playBook(bookId: bookId))
+    /// "Play <book> in ListenUp": answered once the book plays, or still starting, through the shared starter.
+    func play(bookId: String) async throws -> StartedBook {
+        let answer = try await answers().playBook(bookId: bookId)
+        try refuse(answer.refusal)
+        return started(answer, bookId: bookId)
     }
 
-    func resume() async throws -> String? {
+    func resume() async throws -> StartedBook? {
         let answer = try await answers().resume()
         try refuse(answer.refusal)
-        return answer.bookId
+        return answer.bookId.map { started(answer, bookId: $0) }
+    }
+
+    /// The shared starter's answer for `bookId`, as Siri tells it.
+    private func started(_ answer: AssistantStart, bookId: String) -> StartedBook {
+        StartedBook(
+            bookId: bookId,
+            spokenTitle: spokenTitle(answer.bookTitle),
+            isStillStarting: answer.isStillStarting
+        )
     }
 
     /// A loaded book — restored, playing, paused, or one that can't play yet — is what a sleep timer

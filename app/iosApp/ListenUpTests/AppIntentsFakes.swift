@@ -22,6 +22,8 @@ final class FakePlaybackController: PlaybackControlling {
     var resumableBookId: String?
     /// When set, the shared starter refused the play or resume: thrown, and nothing plays.
     var startRefusal: IntentRefusal?
+    /// Whether a play or resume is answered while its book is still loading.
+    var startsSlowly = false
     /// Every control call in the order it happened, so a sequence ("resume, then set the timer") is assertable.
     private(set) var calls: [String] = []
     var hasLoadedBook = false
@@ -34,19 +36,20 @@ final class FakePlaybackController: PlaybackControlling {
         hasLoadedBook = true
         calls.append("playBook")
     }
-    func play(bookId: String) async throws {
+    func play(bookId: String) async throws -> StartedBook {
         if let startRefusal { throw startRefusal }
         playedBookId = bookId
         hasLoadedBook = true
         calls.append("play")
+        return StartedBook(bookId: bookId, spokenTitle: "Dune", isStillStarting: startsSlowly)
     }
-    func resume() async throws -> String? {
+    func resume() async throws -> StartedBook? {
         if let startRefusal { throw startRefusal }
         guard let resumableBookId else { return nil }
         playedBookId = resumableBookId
         hasLoadedBook = true
         calls.append("resume")
-        return resumableBookId
+        return StartedBook(bookId: resumableBookId, spokenTitle: "Dune", isStillStarting: startsSlowly)
     }
     func setSleepTimer(minutes: Int?, untilEndOfChapter: Bool, resumedBookId: String?) async throws -> String {
         if let sleepTimerRefusal { throw sleepTimerRefusal }
@@ -121,8 +124,8 @@ final class FakeAssistantAnswers: AssistantAnswering {
     var addition = AssistantShelfAddition(shelf: nil, wasAlreadyOnShelf: false, refusal: nil)
     var change = AssistantPlayerChange(bookId: nil, bookTitle: nil, refusal: nil)
     var chapterMove = AssistantChapterMove(chapter: nil, bookTitle: nil, refusal: nil)
-    var playRefusal: (any AppError)?
-    var resumption = AssistantResumption(bookId: nil, refusal: nil)
+    var started = AssistantStart(bookId: "b1", bookTitle: "Dune", isStillStarting: false, refusal: nil)
+    var resumption = AssistantStart(bookId: nil, bookTitle: nil, isStillStarting: false, refusal: nil)
     private(set) var requests: [String] = []
 
     func searchBooks(query: String) async throws -> AssistantBookList {
@@ -157,11 +160,11 @@ final class FakeAssistantAnswers: AssistantAnswering {
         requests.append("sleep \(minutes.map(String.init) ?? "nil") \(untilEndOfChapter) \(resumedBookId ?? "nil")")
         return change
     }
-    func playBook(bookId: String) async throws -> (any AppError)? {
+    func playBook(bookId: String) async throws -> AssistantStart {
         requests.append("play \(bookId)")
-        return playRefusal
+        return started
     }
-    func resume() async throws -> AssistantResumption {
+    func resume() async throws -> AssistantStart {
         requests.append("resume")
         return resumption
     }

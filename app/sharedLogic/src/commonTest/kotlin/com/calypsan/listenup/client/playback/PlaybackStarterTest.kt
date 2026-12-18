@@ -339,6 +339,47 @@ class PlaybackStarterTest :
             }
         }
 
+        test("a start reported on is never called off: past the bound it is still starting, and plays once ready") {
+            runTest {
+                withRig { rig, starter ->
+                    rig.withBook("b1")
+                    val ready = CompletableDeferred<Unit>()
+                    rig.engine.loadSuspension = { ready.await() }
+                    runCurrent()
+
+                    starter.playAndReport(BookId("b1"), within = 10.seconds) shouldBe
+                        AppResult.Success(StartProgress.StillStarting(BookId("b1")))
+                    ready.complete(Unit)
+                    runCurrent()
+
+                    rig.loaded.phase shouldBe PlayerPhase.Playing
+                }
+            }
+        }
+
+        test("a start reported on answers playing once it plays, and refuses what playAndAwait refuses") {
+            runTest {
+                withRig { rig, starter ->
+                    rig.withBook("b1")
+                    rig.withBook("held")
+                    rig.inbox.held.value = setOf(BookId("held"))
+                    runCurrent()
+
+                    starter.playAndReport(BookId("b1")) shouldBe AppResult.Success(StartProgress.Playing(BookId("b1")))
+                    starter
+                        .playAndReport(BookId("held"))
+                        .shouldBeInstanceOf<AppResult.Failure>()
+                        .error
+                        .shouldBeInstanceOf<BookError.HeldForReview>()
+                    starter
+                        .playAndReport(BookId("missing"))
+                        .shouldBeInstanceOf<AppResult.Failure>()
+                        .error
+                        .shouldBeInstanceOf<BookError.NotFound>()
+                }
+            }
+        }
+
         test("audio still buffering towards play when the bound passes is paused, so it does not start late") {
             runTest {
                 withRig { rig, starter ->

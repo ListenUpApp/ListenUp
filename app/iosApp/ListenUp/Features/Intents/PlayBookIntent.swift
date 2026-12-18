@@ -11,9 +11,10 @@ import ListenUpActivityKit
 ///
 /// Opens the app (playback needs the player foreground) and starts the resolved
 /// book via the shared `PlaybackControlling` seam — the same dependency the Live
-/// Activity intents resolve in the app's process — answering once it plays. A book
-/// held for review, gone, or slow to start is refused in the shared error's words, as
-/// Android's assistant is told, rather than reported as played.
+/// Activity intents resolve in the app's process — answering once it plays, or that
+/// it's starting when it's slow to load (it plays when ready; nothing calls it off).
+/// A book held for review or gone is refused in the shared error's words, as Android's
+/// assistant is told, rather than reported as played.
 @AppIntent(schema: .books.playAudiobook)
 struct PlayBookIntent: AudioPlaybackIntent {
     static let openAppWhenRun = true
@@ -24,8 +25,8 @@ struct PlayBookIntent: AudioPlaybackIntent {
     @Dependency var playback: any PlaybackControlling
 
     @MainActor
-    func perform() async throws -> some IntentResult {
-        try await playback.play(bookId: target.id)
-        return .result()
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let start = try await playback.play(bookId: target.id)
+        return .result(dialog: start.dialog)
     }
 }

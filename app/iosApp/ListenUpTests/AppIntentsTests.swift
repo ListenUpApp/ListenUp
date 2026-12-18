@@ -126,6 +126,23 @@ struct AppIntentsTests {
         #expect(fake.playedBookId == nil)
     }
 
+    /// A slow stream Siri started keeps loading and plays when ready, so Siri says it's starting, not that it failed.
+    @Test func aSlowStartIsToldAsStartingAndAQuickOneAsPlaying() async throws {
+        let playback = FakePlaybackController()
+        playback.startsSlowly = true
+        let intent = PlayBookIntent()
+        intent.target = BookEntity(id: "book-42", title: "Mistborn", author: nil)
+        intent.playback = playback
+
+        _ = try await intent.perform()
+
+        #expect(playback.calls == ["play"])
+        let slow = StartedBook(bookId: "book-42", spokenTitle: "Dune", isStillStarting: true)
+        let quick = StartedBook(bookId: "book-42", spokenTitle: "Dune", isStillStarting: false)
+        #expect(String(localized: slow.spokenAnswer) == "Starting Dune…")
+        #expect(String(localized: quick.spokenAnswer) == "Playing Dune.")
+    }
+
     @Test func resumeIntentPlaysTheMostRecentBook() async throws {
         let playback = FakePlaybackController()
         playback.resumableBookId = "book-99"
