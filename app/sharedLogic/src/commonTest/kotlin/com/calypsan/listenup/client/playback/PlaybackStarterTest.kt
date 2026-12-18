@@ -12,6 +12,7 @@ import com.calypsan.listenup.client.voice.testContinueListeningBook
 import com.calypsan.listenup.core.BookId
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -333,6 +334,30 @@ class PlaybackStarterTest :
 
                     rig.engine.calls shouldContain "pause"
                     rig.engine.phase.value shouldBe EnginePhase.PAUSED
+                }
+            }
+        }
+
+        test("a listener's own start still buffering when the caller asks is not paused when the caller gives up") {
+            runTest {
+                withRig { rig, starter ->
+                    rig.withBook("b1")
+                    rig.engine.phaseAfterLoad = EnginePhase.BUFFERING
+                    rig.engine.phaseAfterPlay = EnginePhase.BUFFERING
+                    runCurrent()
+                    rig.session.playBook(BookId("b1"), startAtMs = null)
+                    runCurrent()
+                    rig.loaded.phase shouldBe PlayerPhase.Buffering
+
+                    starter
+                        .playAndAwait(BookId("b1"), within = 10.seconds)
+                        .shouldBeInstanceOf<AppResult.Failure>()
+                        .error
+                        .shouldBeInstanceOf<PlaybackError.CouldNotStart>()
+                    runCurrent()
+
+                    rig.engine.calls shouldNotContain "pause"
+                    rig.engine.phase.value shouldBe EnginePhase.BUFFERING
                 }
             }
         }

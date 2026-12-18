@@ -122,6 +122,18 @@ internal data class CallerStart(
 )
 
 /**
+ * Whether a book in this phase is already on its way to audio, or there: a Play of it begins nothing new, so a caller's
+ * Play of it claims nothing to call off ([PlayerSession.playBookFor]).
+ */
+internal val PlayerPhase.isUnderWay: Boolean
+    get() =
+        this == PlayerPhase.Preparing ||
+            this == PlayerPhase.Buffering ||
+            this == PlayerPhase.Reconnecting ||
+            this == PlayerPhase.Playing ||
+            this == PlayerPhase.SleepFading
+
+/**
  * The first answer [bookId]'s start gives: playing (a sleep fade is still playing), or the failure it ended in. A
  * failure the session already showed before the start ([before]) is the last start's, so one counts only after the
  * state has moved on from it.

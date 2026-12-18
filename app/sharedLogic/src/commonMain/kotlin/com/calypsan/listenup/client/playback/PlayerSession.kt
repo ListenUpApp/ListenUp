@@ -321,12 +321,16 @@ class PlayerSession(
         }
     }
 
-    /** [playBook] for a caller that may call off what it began ([abandonStart]); a start it repeats is not its own. */
+    /**
+     * [playBook] for a caller that may call off what it began ([abandonStart]). A start already under way for the book
+     * (the listener's, or another caller's) is not this caller's: it began nothing, so it has nothing to call off.
+     */
     internal fun playBookFor(start: CallerStart) {
         onPlayer {
             if (preparingBookId.value == start.bookId) return@onPlayer
+            val underWay = loadedOrNull()?.takeIf { it.bookId == start.bookId }?.phase?.isUnderWay == true
             beginPlay(start.bookId, startAtMs = null)
-            callerClaim = start to generation
+            if (!underWay) callerClaim = start to generation
         }
     }
 

@@ -40,6 +40,9 @@ class FakePlayerEngine : PlayerEngine {
     /** The phase a successful [load] leaves the engine in: playing at once, unless a spec wants a stalled start. */
     var phaseAfterLoad: EnginePhase = EnginePhase.PLAYING
 
+    /** The phase [play] leaves a held book in: playing at once, unless a spec wants a resume that stays buffering. */
+    var phaseAfterPlay: EnginePhase = EnginePhase.PLAYING
+
     /** Chapters and duration a successful [load] installs (what a prepare would return). */
     var preparedChapters: List<Chapter> = []
     var preparedDurationMs: Long = 0L
@@ -94,7 +97,7 @@ class FakePlayerEngine : PlayerEngine {
 
     override fun play() {
         record("play")
-        if (loadedBookId.value != null) phase.value = EnginePhase.PLAYING
+        if (loadedBookId.value != null) phase.value = phaseAfterPlay
     }
 
     override fun pause() {
