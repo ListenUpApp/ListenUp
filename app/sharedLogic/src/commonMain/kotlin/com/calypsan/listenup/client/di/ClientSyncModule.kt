@@ -157,6 +157,7 @@ internal val clientSyncModule =
                     userPreferencesChannel = rpcChannel(),
                     profileChannel = rpcChannel(),
                     notificationChannel = rpcChannel(),
+                    errorBus = get(),
                 ) +
                     catalogOutboxBindings(
                         bookChannel = rpcChannel(),

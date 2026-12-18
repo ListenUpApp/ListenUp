@@ -18,10 +18,13 @@ import com.calypsan.listenup.client.data.remote.forTest
 import com.calypsan.listenup.client.data.sync.OfflineEditor
 import com.calypsan.listenup.client.data.sync.PendingOperationQueue
 import com.calypsan.listenup.client.data.sync.PendingOperationSender
+import com.calypsan.listenup.client.data.sync.domains.OutboxInFlightQuery
 import com.calypsan.listenup.client.playback.BedtimeSettings
 import com.calypsan.listenup.client.playback.BedtimeWindow
 import com.calypsan.listenup.client.playback.SleepTimerMode
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
+import com.calypsan.listenup.domain.stats.StatsTimeZone
+import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
 import dev.mokkery.everySuspend
@@ -230,13 +233,14 @@ class UserPreferencesRepositoryImplTest :
             dao: UserPreferencesDao = FakeUserPreferencesDao(),
             pendingOperationDao: PendingOperationV2Dao = FakePendingOperationV2Dao(),
         ): UserPreferencesRepositoryImpl {
+            val queue =
+                PendingOperationQueue(
+                    dao = pendingOperationDao,
+                    sender = PendingOperationSender { AppResult.Success(Unit) },
+                )
             val offlineEditor =
                 OfflineEditor(
-                    pendingQueue =
-                        PendingOperationQueue(
-                            dao = pendingOperationDao,
-                            sender = PendingOperationSender { AppResult.Success(Unit) },
-                        ),
+                    pendingQueue = queue,
                     transactionRunner = passthroughTransactionRunner,
                     authSession = FakeAuthSession(userId = "u1"),
                 )
@@ -245,6 +249,7 @@ class UserPreferencesRepositoryImplTest :
                 dao,
                 FakeAuthSession(userId = "u1"),
                 offlineEditor,
+                inFlightOutbox = OutboxInFlightQuery(queue::hasQueuedOpFor),
             )
         }
 
@@ -282,6 +287,24 @@ class UserPreferencesRepositoryImplTest :
                         defaultSkipBackwardSec = 15,
                         defaultSleepTimerMin = 20,
                     )
+            }
+        }
+
+        test("a server read while a preference edit is still queued leaves the edit in place") {
+            runTest {
+                val dao = FakeUserPreferencesDao()
+                val service =
+                    mock<UserPreferencesService> {
+                        everySuspend { getMyPreferences() } returns
+                            AppResult.Success(UserPreferencesDto(1.0f, 30, 10, null, false))
+                    }
+                val repo = fixture(service, dao)
+
+                repo.setStatsTimeZone(StatsTimeZone.Manual("Asia/Tokyo"))
+                // A read that left the server before the edit did, landing after it.
+                repo.getPreferences()
+
+                dao.get("u1")?.statsTimeZone shouldBe "Asia/Tokyo"
             }
         }
 
@@ -386,6 +409,47 @@ class UserPreferencesRepositoryImplTest :
                     UpdateUserPreferencesRequest(
                         bedtime = BedtimePreferencesDto(enabled = true, startMinute = 1320, endMinute = 420, sleepMinutes = 30),
                     )
+            }
+        }
+
+        test("setStatsTimeZone writes the cache at once and enqueues the PATCH") {
+            runTest {
+                val pendingOperationDao = FakePendingOperationV2Dao()
+                val repo = fixture(mock<UserPreferencesService>(), pendingOperationDao = pendingOperationDao)
+
+                repo.setStatsTimeZone(StatsTimeZone.Manual("Asia/Tokyo")) shouldBe AppResult.Success(Unit)
+
+                repo.observePreferences().first().statsTimeZone shouldBe StatsTimeZone.Manual("Asia/Tokyo")
+                pendingOperationDao.queuedPatch() shouldBe
+                    UpdateUserPreferencesRequest(statsTimeZone = StatsTimeZone.Manual("Asia/Tokyo"))
+            }
+        }
+
+        test("a server DTO's stats zone lands in the cache, Automatic as null") {
+            runTest {
+                val dao = FakeUserPreferencesDao()
+                val served =
+                    MutableStateFlow(
+                        UserPreferencesDto(1.0f, 30, 10, null, false, statsTimeZone = StatsTimeZone.Manual("Europe/Paris")),
+                    )
+                val service =
+                    mock<UserPreferencesService> {
+                        everySuspend { getMyPreferences() } calls { AppResult.Success(served.value) }
+                    }
+                val repo = fixture(service, dao)
+
+                repo.observePreferences().test {
+                    awaitItem().statsTimeZone shouldBe StatsTimeZone.Automatic // defaults, nothing cached yet
+                    repo.getPreferences()
+                    awaitItem().statsTimeZone shouldBe StatsTimeZone.Manual("Europe/Paris")
+                    dao.get("u1")?.statsTimeZone shouldBe "Europe/Paris"
+
+                    served.value = served.value.copy(statsTimeZone = StatsTimeZone.Automatic)
+                    repo.getPreferences()
+                    awaitItem().statsTimeZone shouldBe StatsTimeZone.Automatic
+                    dao.get("u1")?.statsTimeZone shouldBe null
+                    cancelAndIgnoreRemainingEvents()
+                }
             }
         }
 

@@ -119,7 +119,13 @@ internal class SyncEngine(
     // so its by-id fetches serialize with every other cursor-advancing pull; both its passes run only
     // after queue.drain() returns, never under the drain mutex (no lock-order inversion).
     private val drainReconciler =
-        DrainReconciler(queue = queue, registry = registry, catchUp = catchUp, catchUpMutex = catchUpMutex)
+        DrainReconciler(
+            queue = queue,
+            registry = registry,
+            catchUp = catchUp,
+            catchUpMutex = catchUpMutex,
+            refreshedRouter = refreshedRouter,
+        )
 
     // Re-pulls the digest-less domains after each connect, so a row written mid-pass is not stepped over.
     private val unbackedTopUp = UnbackedDomainTopUp(registry, catchUp, dispatcher::holdCursorUntilCatchUp)

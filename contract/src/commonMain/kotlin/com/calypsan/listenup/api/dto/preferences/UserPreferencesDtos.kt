@@ -1,5 +1,6 @@
 package com.calypsan.listenup.api.dto.preferences
 
+import com.calypsan.listenup.domain.stats.StatsTimeZone
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -22,6 +23,7 @@ data class UserPreferencesDto(
     val shakeToResetSleepTimer: Boolean,
     @SerialName("defaultVolumeBoostDb") val defaultVolumeBoostDb: Float = 0f,
     @SerialName("bedtime") val bedtime: BedtimePreferencesDto = BedtimePreferencesDto(),
+    @SerialName("statsTimeZone") val statsTimeZone: StatsTimeZone = StatsTimeZone.Automatic,
 )
 
 /**
@@ -41,6 +43,8 @@ data class UpdateUserPreferencesRequest(
     @SerialName("clearDefaultSleepTimer") val clearDefaultSleepTimer: Boolean? = null,
     /** A whole new bedtime block, or null to leave bedtime unchanged. */
     @SerialName("bedtime") val bedtime: BedtimePreferencesDto? = null,
+    /** A new stats time zone, or null to leave it unchanged. Automatic is an explicit value, never null. */
+    @SerialName("statsTimeZone") val statsTimeZone: StatsTimeZone? = null,
 )
 
 /**

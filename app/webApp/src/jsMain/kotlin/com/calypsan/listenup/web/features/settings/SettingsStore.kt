@@ -10,6 +10,7 @@ import com.calypsan.listenup.client.presentation.settings.SettingsViewModel
 import kotlinx.coroutines.flow.StateFlow
 import com.calypsan.listenup.web.logging.RecentLogBuffer
 import com.calypsan.listenup.web.logging.downloadRecentLogs
+import com.calypsan.listenup.domain.stats.StatsTimeZone
 import org.koin.core.Koin
 
 /**
@@ -29,6 +30,7 @@ import org.koin.core.Koin
  * browser cannot honour any of the three. Each omission is named at its section in [SettingsPage].
  *
  * The default sleep timer joined once the sleep sheet started from it, and bedtime beside it.
+ * The stats time zone joined beside them: a chosen zone, or the Set automatically switch.
  *
  * Default boost joined the list once the browser could act on it — see
  * [com.calypsan.listenup.web.playback.WebGainStage]. It was omitted while web had no gain stage,
@@ -47,6 +49,8 @@ class SettingsSession(
     val onBedtimeEnabled: (Boolean) -> Unit,
     val onBedtimeWindow: (startMinute: Int, endMinute: Int) -> Unit,
     val onBedtimeLength: (SleepTimerMode) -> Unit,
+    val onStatsTimeZone: (StatsTimeZone) -> Unit,
+    val onStatsTimeZoneAutomatic: (Boolean) -> Unit,
     val onAutoRewind: (Boolean) -> Unit,
     val onHideSingleBookSeries: (Boolean) -> Unit,
     override val close: () -> Unit,
@@ -74,6 +78,8 @@ fun graphSettings(koin: Koin): OpenSettings =
             onBedtimeEnabled = viewModel::setBedtimeEnabled,
             onBedtimeWindow = viewModel::setBedtimeWindow,
             onBedtimeLength = viewModel::setBedtimeLength,
+            onStatsTimeZone = viewModel::setStatsTimeZone,
+            onStatsTimeZoneAutomatic = viewModel::setStatsTimeZoneAutomatic,
             onAutoRewind = viewModel::setAutoRewindEnabled,
             onHideSingleBookSeries = viewModel::setHideSingleBookSeries,
             close = store::clear,

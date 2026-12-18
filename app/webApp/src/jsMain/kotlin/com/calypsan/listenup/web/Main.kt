@@ -83,6 +83,7 @@ import com.calypsan.listenup.core.SecureStorage
  * either, since the specs boot their own isolated graphs.
  */
 fun main() {
+    loadTimeZoneDatabase()
     val mount = document.getElementById(MOUNT_ID) ?: return
     bootGuarded(mount)
 }

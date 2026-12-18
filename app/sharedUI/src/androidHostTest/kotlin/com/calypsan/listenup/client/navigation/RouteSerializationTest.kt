@@ -101,6 +101,8 @@ internal fun sampleRoutes(): List<Route> =
         // Settings / misc
         add(Settings)
         add(Devices)
+        add(TimeZoneSettings)
+        add(TimeZonePicker)
         add(Notifications)
         add(NotificationSettings)
         add(Licenses)

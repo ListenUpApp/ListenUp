@@ -194,6 +194,9 @@ importers:
       '@js-joda/core':
         specifier: ^6.3.2
         version: 6.3.2
+      '@js-joda/timezone':
+        specifier: ^3.2.1
+        version: 3.2.1(@js-joda/core@6.3.2)
       '@sqlite.org/sqlite-wasm':
         specifier: 3.54.1-build1
         version: 3.54.1-build1
@@ -218,6 +221,11 @@ packages:
 
   '@js-joda/core@6.3.2':
     resolution: {integrity: sha512-BVsYu84Gut8YTNR1v5/PnifmqXv4SVcfA/hVIM/mXADZfIocip/DfNppBtv+4am5hGH1XuH6FSoU8OHkBvZMeA==}
+
+  '@js-joda/timezone@3.2.1':
+    resolution: {integrity: sha512-0a0y7kcaIrbEGyOozsbqO25ac64PEDQNezXnOmmmrWww93LgKQrHERoey0Kt85LbEkjyLTfChOWM1pJ1fAVSfQ==}
+    peerDependencies:
+      '@js-joda/core': '>=5.7.0'
 
   '@oxc-project/types@0.161.0':
     resolution: {integrity: sha512-9vJdwWhmlmA/bqykS4fdREI7aDvCjoYucXAB8ARsIZWFLx/1NeNXhTPgQab6ZuDp99exJXBlY1mY/oJf7rXYqg==}
@@ -653,6 +661,10 @@ packages:
 snapshots:
 
   '@js-joda/core@6.3.2': {}
+
+  '@js-joda/timezone@3.2.1(@js-joda/core@6.3.2)':
+    dependencies:
+      '@js-joda/core': 6.3.2
 
   '@oxc-project/types@0.161.0': {}
 

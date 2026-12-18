@@ -139,11 +139,13 @@ private fun formatSkipSeconds(seconds: Int): String =
  * - Playback: Speed, skip intervals, auto-rewind
  * - Sleep Timer: Default duration
  * - Library: Sorting and display options
+ * - Listening stats: The time zone listening days are counted in
  * - Account: Server info, devices, sign out
  * - About: Version information, licenses
  *
  * @param onNavigateBack Callback to navigate back
  * @param onNavigateToDevices Optional callback to navigate to the devices screen
+ * @param onNavigateToTimeZone Optional callback to open the stats time zone screen; null hides the Listening stats group
  * @param onNavigateToStorage Optional callback to navigate to the storage screen
  * @param onNavigateToLicenses Optional callback to navigate to licenses screen
  * @param onNavigateToNotificationSettings Optional callback to navigate to notification settings
@@ -160,6 +162,7 @@ private fun formatSkipSeconds(seconds: Int): String =
 fun SettingsScreen(
     onNavigateBack: () -> Unit,
     onNavigateToDevices: (() -> Unit)? = null,
+    onNavigateToTimeZone: (() -> Unit)? = null,
     onNavigateToStorage: (() -> Unit)? = null,
     onNavigateToLicenses: (() -> Unit)? = null,
     onNavigateToNotificationSettings: (() -> Unit)? = null,
@@ -243,6 +246,7 @@ fun SettingsScreen(
             hardcoverRow = hardcoverRow.takeIf { onNavigateToHardcover != null },
             onNavigateToHardcover = { onNavigateToHardcover?.invoke() },
             onNavigateToCategories = onNavigateToCategories.takeIf { canCurateLibrary },
+            onNavigateToTimeZone = onNavigateToTimeZone,
             modifier = Modifier.padding(padding),
         )
     }
@@ -292,6 +296,7 @@ internal fun SettingsContent(
     hardcoverRow: HardcoverRowState? = null,
     onNavigateToHardcover: () -> Unit = {},
     onNavigateToCategories: (() -> Unit)? = null,
+    onNavigateToTimeZone: (() -> Unit)? = null,
 ) {
     val isWide =
         currentWindowAdaptiveInfoV2().windowSizeClass.isWidthAtLeastBreakpoint(
@@ -338,6 +343,7 @@ internal fun SettingsContent(
             section(playback)
             if (showSleepTimer) section(sleepTimer)
             section(library)
+            onNavigateToTimeZone?.let { section { ListeningStatsSection(state = state, onOpenTimeZone = it) } }
             // The sign-out tile belongs to its account group; one section keeps them together.
             section { Column(verticalArrangement = Arrangement.spacedBy(Spacing.sectionGap)) { account() } }
             section(downloads)
@@ -357,6 +363,7 @@ internal fun SettingsContent(
             playback()
             if (showSleepTimer) sleepTimer()
             library()
+            onNavigateToTimeZone?.let { ListeningStatsSection(state = state, onOpenTimeZone = it) }
             account()
             downloads()
             onNavigateToStorage?.let { StorageSection(onNavigateToStorage = it) }

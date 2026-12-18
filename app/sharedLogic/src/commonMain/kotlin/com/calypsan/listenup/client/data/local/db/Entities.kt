@@ -508,6 +508,8 @@ internal data class UserPreferencesEntity(
     @ColumnInfo(defaultValue = "420") val bedtimeEndMinute: Int = 420,
     /** Bedtime sleep length in minutes; null means end of chapter. */
     @ColumnInfo(defaultValue = "30") val bedtimeSleepMinutes: Int? = 30,
+    /** The stats time zone's IANA id; null means Automatic (the device's zone). */
+    val statsTimeZone: String? = null,
 )
 
 /**

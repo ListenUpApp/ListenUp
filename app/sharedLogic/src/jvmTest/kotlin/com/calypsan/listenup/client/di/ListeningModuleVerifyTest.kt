@@ -9,6 +9,7 @@ import com.calypsan.listenup.client.data.remote.ApiClientFactory
 import com.calypsan.listenup.client.data.sync.PendingOperationQueue
 import com.calypsan.listenup.client.device.DeviceInfoProvider
 import com.calypsan.listenup.client.domain.repository.AuthSession
+import com.calypsan.listenup.client.domain.repository.UserPreferencesRepository
 import io.kotest.core.spec.style.FunSpec
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.test.verify.verify
@@ -28,6 +29,7 @@ import org.koin.test.verify.verify
  *  - [PendingOperationQueue] — owned by `clientSyncModule`.
  *  - [TentativeSpanDao] — owned by `persistenceModule` (pulled in by the recorder binding).
  *  - [DeviceInfoProvider] — owned by the platform playback modules (recorder binding).
+ *  - [UserPreferencesRepository] — owned by `libraryModule` (the stats zone the stats repository counts days in).
  *
  * The recorder binding also injects suspend lambdas (`enqueue` / `currentUserId`);
  * `verify()` sees their erased function types, hence the [Function0]/[Function1]/[Function6] entries.
@@ -46,6 +48,7 @@ class ListeningModuleVerifyTest :
                         PlaybackPositionDao::class,
                         TransactionRunner::class,
                         AuthSession::class,
+                        UserPreferencesRepository::class,
                         DeviceInfoProvider::class,
                         String::class,
                         PendingOperationQueue::class,

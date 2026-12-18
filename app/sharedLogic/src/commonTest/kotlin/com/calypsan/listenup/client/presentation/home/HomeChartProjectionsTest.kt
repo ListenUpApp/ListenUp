@@ -4,7 +4,6 @@ import com.calypsan.listenup.client.domain.DayBucket
 import com.calypsan.listenup.client.domain.GenreShare
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
-import kotlinx.datetime.LocalDate
 
 /**
  * The Home chart projections, pinned because every failure mode here is silent: the bars still
@@ -13,21 +12,26 @@ import kotlinx.datetime.LocalDate
 class HomeChartProjectionsTest :
     FunSpec({
 
-        // Wednesday. Chosen so the expected labels are not palindromic and a reversal shows up.
-        val wednesday = LocalDate(2026, 8, 19)
+        // Today is Wednesday (ISO 3). Chosen so the expected labels are not palindromic and a reversal shows up.
+        fun weekdayAt(offset: Int) = (2 - offset).mod(7) + 1
 
-        fun week(vararg seconds: Long) = seconds.mapIndexed { offset, s -> DayBucket(offset, s) }
+        fun bucket(
+            offset: Int,
+            seconds: Long,
+        ) = DayBucket(offset, seconds, isoDayOfWeek = weekdayAt(offset))
+
+        fun week(vararg seconds: Long) = seconds.mapIndexed { offset, s -> bucket(offset, s) }
 
         test("today is the LAST column, not the first") {
-            val columns = weekChartColumns(week(10, 20, 30, 40, 50, 60, 70), wednesday)
+            val columns = weekChartColumns(week(10, 20, 30, 40, 50, 60, 70))
 
             columns.last().isToday shouldBe true
             columns.first().isToday shouldBe false
             columns.last().totalSeconds shouldBe 10
         }
 
-        test("labels run oldest to newest, ending on today's weekday") {
-            val columns = weekChartColumns(week(1, 1, 1, 1, 1, 1, 1), wednesday)
+        test("labels come from each bucket's own weekday, oldest first, ending on today's") {
+            val columns = weekChartColumns(week(1, 1, 1, 1, 1, 1, 1))
 
             // Six days before Wednesday is Thursday; the week reads T F S S M T W.
             columns.map { it.label } shouldBe ["T", "F", "S", "S", "M", "T", "W"]
@@ -35,13 +39,16 @@ class HomeChartProjectionsTest :
 
         test("a day's own offset decides isToday, so a short week still marks the right column") {
             // Only three buckets, and today is not at either end of the input order.
-            val columns =
-                weekChartColumns(
-                    [DayBucket(2, 5), DayBucket(0, 9), DayBucket(1, 7)],
-                    wednesday,
-                )
+            val columns = weekChartColumns([bucket(2, 5), bucket(0, 9), bucket(1, 7)])
 
             columns.single { it.isToday }.totalSeconds shouldBe 9
+        }
+
+        test("a label is the bucket's stamped weekday, not one re-derived from a clock") {
+            // Stamped as if counted in a zone already past midnight: today is Thursday there.
+            val columns = weekChartColumns([DayBucket(0, 1, isoDayOfWeek = 4), DayBucket(1, 1, isoDayOfWeek = 3)])
+
+            columns.map { it.label } shouldBe ["W", "T"]
         }
 
         test("genre percentages are a share of the genres SHOWN, so they sum to about 100") {

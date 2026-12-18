@@ -93,6 +93,8 @@ private fun accountShapes1(): Map<String, @Composable () -> Unit> =
                 {},
                 {},
                 {},
+                {},
+                {},
                 onOpenHardcover = {},
                 onOpenCategories = {},
             )
@@ -112,6 +114,8 @@ private fun accountShapes1(): Map<String, @Composable () -> Unit> =
                 {},
                 {},
                 { _, _ -> },
+                {},
+                {},
                 {},
                 {},
                 {},

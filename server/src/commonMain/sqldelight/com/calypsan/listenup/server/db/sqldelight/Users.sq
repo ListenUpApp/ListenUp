@@ -116,9 +116,16 @@ UPDATE users
 SET can_contribute_story_world = :can_contribute_story_world, can_curate_story_world = :can_curate_story_world
 WHERE id = :id;
 
--- IANA timezone name for stats day-boundary math (homeTimeZone). Absent row → caller defaults UTC.
+-- The device-reported IANA timezone name (login + live events). Absent row → null.
 selectTimezoneById:
 SELECT timezone FROM users WHERE id = :id;
+
+-- The zones stats day math may use (homeTimeZone): the listener's manual stats zone, if any, and the
+-- device-reported zone. Absent user → no row → caller defaults UTC.
+selectHomeTimezones:
+SELECT u.timezone, s.stats_time_zone
+FROM users u LEFT JOIN user_settings s ON s.user_id = u.id
+WHERE u.id = :id;
 
 -- Display identity for a LIVE (non-tombstoned) user — drives the public_profiles projection
 -- (PublicProfileMaintainer). A tombstoned or absent user yields no row → the projection no-ops.

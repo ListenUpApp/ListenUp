@@ -34,6 +34,21 @@ internal class RefreshedDomainRouter(
         return true
     }
 
+    private val byHealedChannel: Map<String, RefreshStrategy> =
+        refreshed.mapNotNull { domain -> domain.healsOutboxChannel?.let { it.name to domain.refresh } }.toMap()
+
+    /**
+     * Heal a dead-lettered op on the client-only outbox channel [channelName] by running the refresh of the
+     * domain that reads that channel's writes back ([RefreshedDomain.healsOutboxChannel]). Returns `false`
+     * when no domain does. Best-effort like every refresh: a failed re-fetch is logged, and the next
+     * lifecycle edge's [refreshAll] runs it again.
+     */
+    suspend fun healOutboxChannel(channelName: String): Boolean {
+        val strategy = byHealedChannel[channelName] ?: return false
+        runStrategy(strategy)
+        return true
+    }
+
     /**
      * Re-run every declared refresh — the lifecycle-edge recovery for the whole refreshed tier.
      * A refresh trigger is lossy, so the engine funnels every foreground/reconnect edge here to

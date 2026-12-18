@@ -5,7 +5,7 @@ import Shared
 ///
 /// A grouped `Form` of tinted SF-icon rows backed by the shared `SettingsViewModel`
 /// (via `SettingsObserver`): an account header, then Appearance / Playback / Sleep
-/// Timer / Library / Downloads / Account / About sections, each row bound to a VM
+/// Timer / Library / Listening stats / Downloads / Account / About sections, each row bound to a VM
 /// field so changes reflect and persist through the shared store. Sign Out is a
 /// destructive action behind a confirmation.
 ///
@@ -39,6 +39,7 @@ struct SettingsView: View {
                 playbackSection(observer)
                 sleepTimerSection(observer)
                 librarySection(observer)
+                ListeningStatsSection(observer: observer)
                 downloadsSection(observer)
                 accountInfoSection(observer)
                 aboutSection(observer)

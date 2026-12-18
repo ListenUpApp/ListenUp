@@ -11,6 +11,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -61,6 +62,8 @@ import com.calypsan.listenup.client.design.util.isLargeFontScale
  * @param leading Optional custom leading slot; when set it replaces the [icon] tile (e.g. an avatar).
  * @param error Optional line under the subtitle, in the error colour, saying why the row refused a value; it is
  *   a polite live region, so TalkBack reads it when it appears.
+ * @param enabled When false, the row's content is drawn at Material's disabled emphasis (38%) and an [onClick]
+ *   row is announced as disabled and cannot be tapped — a value shown but governed by another setting.
  * @param trailing Optional trailing control (pill, switch, value text) — never a disclosure chevron.
  */
 @Composable
@@ -75,6 +78,7 @@ fun SettingRow(
     onClickLabel: String? = null,
     leading: @Composable (() -> Unit)? = null,
     error: String? = null,
+    enabled: Boolean = true,
     trailing: @Composable (() -> Unit)? = null,
 ) {
     val haptics = LocalHaptics.current
@@ -85,7 +89,7 @@ fun SettingRow(
             .background(segmentColor)
             .then(
                 if (onClick != null) {
-                    Modifier.clickable(onClickLabel = onClickLabel, role = Role.Button) {
+                    Modifier.clickable(enabled = enabled, onClickLabel = onClickLabel, role = Role.Button) {
                         haptics.press()
                         onClick()
                     }
@@ -108,7 +112,10 @@ fun SettingRow(
             }
         }
     SettingRowLayout(
-        modifier = rowModifier.padding(horizontal = Spacing.lg, vertical = 14.dp),
+        modifier =
+            rowModifier
+                .padding(horizontal = Spacing.lg, vertical = 14.dp)
+                .alpha(if (enabled) 1f else DISABLED_CONTENT_ALPHA),
         trailingShare = if (isLargeFontScale()) LARGE_TEXT_TRAILING_SHARE else 1f,
         leading = leadingSlot,
         trailing = trailing,
@@ -142,6 +149,9 @@ fun SettingRow(
         }
     }
 }
+
+/** Material's emphasis for disabled content (m3.material.io/foundations/interaction/states). */
+private const val DISABLED_CONTENT_ALPHA = 0.38f
 
 /** The gap between a row's leading tile, its text and its trailing control. */
 private val ROW_GAP = 14.dp

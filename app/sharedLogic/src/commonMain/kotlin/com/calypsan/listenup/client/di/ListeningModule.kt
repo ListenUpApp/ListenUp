@@ -8,6 +8,8 @@ import com.calypsan.listenup.client.data.sync.domains.OutboxChannels
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.repository.StatsRepository
+import com.calypsan.listenup.client.domain.repository.UserPreferencesRepository
+import com.calypsan.listenup.client.domain.stats.statsZone
 import com.calypsan.listenup.client.playback.ListeningEventRecorder
 import org.koin.core.module.Module
 import org.koin.dsl.module
@@ -24,6 +26,7 @@ import org.koin.dsl.module
  *  - [com.calypsan.listenup.client.data.local.db.TransactionRunner] — `persistenceModule`
  *  - [com.calypsan.listenup.client.domain.repository.AuthSession] — `clientAuthModule`
  *  - [com.calypsan.listenup.client.data.sync.PendingOperationQueue] — `clientSyncModule`
+ *  - [com.calypsan.listenup.client.domain.repository.UserPreferencesRepository] — `libraryModule`
  */
 internal val listeningModule: Module =
     module {
@@ -34,6 +37,7 @@ internal val listeningModule: Module =
                 genreDao = get(),
                 playbackPositionDao = get(),
                 authSession = get(),
+                statsZone = statsZone(get<UserPreferencesRepository>().observePreferences()),
             )
         }
 

@@ -74,7 +74,10 @@ struct HomeStatsData: Equatable {
     init(from data: HomeStatsUiStateData) {
         self.listenTimeLabel = data.formattedListenTime
         self.days = data.dailyBuckets.map {
-            DayBar(dayOffset: Int($0.dayOffsetFromToday), seconds: Int($0.totalSeconds))
+            DayBar(
+                dayOffset: Int($0.dayOffsetFromToday),
+                isoDayOfWeek: Int($0.isoDayOfWeek),
+                seconds: Int($0.totalSeconds))
         }
         self.maxDaySeconds = Int(data.maxDailySeconds)
         let genreTotal = data.topGenres.reduce(0) { $0 + Int($1.totalSeconds) }
@@ -87,10 +90,13 @@ struct HomeStatsData: Equatable {
     }
 }
 
-/// One bar in the 7-day listening chart. `dayOffset` 0 = today, up to 6 = six days ago.
+/// One bar in the 7-day listening chart. `dayOffset` 0 = today, up to 6 = six days ago; `isoDayOfWeek` is that day's
+/// weekday in the zone listening days are counted in (1 = Monday … 7 = Sunday), so its label never reads this
+/// device's clock.
 struct DayBar: Identifiable, Equatable {
     var id: Int { dayOffset }
     let dayOffset: Int
+    let isoDayOfWeek: Int
     let seconds: Int
 }
 
