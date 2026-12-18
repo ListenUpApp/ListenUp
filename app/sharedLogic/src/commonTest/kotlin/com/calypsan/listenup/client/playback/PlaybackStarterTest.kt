@@ -421,6 +421,61 @@ class PlaybackStarterTest :
             }
         }
 
+        test("a listener who closes the book voids the caller's start, so the caller's give-up leaves the engine's own restart") {
+            runTest {
+                withRig { rig, starter ->
+                    rig.withBook("b1")
+                    rig.engine.phaseAfterLoad = EnginePhase.BUFFERING
+                    runCurrent()
+
+                    val answer =
+                        async(start = CoroutineStart.UNDISPATCHED) {
+                            starter.playAndAwait(BookId("b1"), within = 10.seconds)
+                        }
+                    runCurrent()
+                    rig.session.closeBook()
+                    runCurrent()
+                    engineStartsItself(rig, "b1")
+                    rig.engine.calls.clear()
+
+                    answer.await().shouldBeInstanceOf<AppResult.Failure>()
+                    runCurrent()
+
+                    rig.engine.calls shouldNotContain "pause"
+                    rig.engine.phase.value shouldBe EnginePhase.BUFFERING
+                }
+            }
+        }
+
+        test("a book the engine let go of and started again itself is the listener's, so the caller's give-up leaves it") {
+            runTest {
+                withRig { rig, starter ->
+                    rig.withBook("b1")
+                    rig.engine.phaseAfterLoad = EnginePhase.BUFFERING
+                    runCurrent()
+
+                    val answer =
+                        async(start = CoroutineStart.UNDISPATCHED) {
+                            starter.playAndAwait(BookId("b1"), within = 10.seconds)
+                        }
+                    runCurrent()
+                    // The player's service let the book go, then a headset Play or Media3's resumption started it again.
+                    rig.engine.loadedBookId.value = null
+                    rig.engine.phase.value = EnginePhase.IDLE
+                    runCurrent()
+                    rig.loaded.isEngineBound shouldBe false
+                    engineStartsItself(rig, "b1")
+                    rig.engine.calls.clear()
+
+                    answer.await().shouldBeInstanceOf<AppResult.Failure>()
+                    runCurrent()
+
+                    rig.engine.calls shouldNotContain "pause"
+                    rig.engine.phase.value shouldBe EnginePhase.BUFFERING
+                }
+            }
+        }
+
         test("a start the player never connected for leaves nothing that stops the listener's next Play of the book") {
             runTest {
                 withRig { rig, starter ->
@@ -516,6 +571,17 @@ private fun TestScope.pausedAfterAListen(
     rig.session.playPause()
     runCurrent()
     rig.loaded.phase shouldBe PlayerPhase.Paused
+}
+
+/** The engine takes [id] up and buffers it on its own, as a headset Play or Media3's playback resumption does. */
+private fun TestScope.engineStartsItself(
+    rig: PlayerSessionRig,
+    id: String,
+) {
+    rig.engine.loadedBookId.value = BookId(id)
+    rig.engine.phase.value = EnginePhase.BUFFERING
+    runCurrent()
+    rig.loaded.phase shouldBe PlayerPhase.Buffering
 }
 
 /** Runs [body] over a [PlayerSessionRig] and a [PlaybackStarter] on its session, closing the rig after. */

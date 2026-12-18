@@ -224,6 +224,8 @@ class PlayerSession(
             }
 
             current == null || current.bookId != held -> {
+                // The engine started this book itself: the listener's start, which a caller can't call off.
+                callerClaim.release()
                 stage.value = SessionStage.Engine(held)
                 pendingStart.value = PlaybackStart.Resume
                 scope.launch { loadedBooks.rememberLoaded(held) }
@@ -231,7 +233,8 @@ class PlayerSession(
 
             current is SessionStage.Idle || current is SessionStage.Failed -> {
                 // The engine started this book itself (a headset Play, Media3 resumption): it plays, so a failed
-                // prepare's error no longer stands.
+                // prepare's error no longer stands, and it is the listener's start, not a caller's.
+                callerClaim.release()
                 stage.value = SessionStage.Engine(held)
                 pendingStart.value = PlaybackStart.Resume
             }
@@ -279,6 +282,8 @@ class PlayerSession(
     }
 
     private fun unloadInMemory() {
+        // Whatever a caller began is gone with the book: a later start of it, from anywhere, is not the caller's.
+        callerClaim.release()
         cancelLoad()
         stage.value = null
         pendingStart.value = PlaybackStart.Resume

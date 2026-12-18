@@ -125,8 +125,9 @@ internal class CallerStart(
 
 /**
  * The one start a caller may still call off ([PlayerSession.abandonStart]): the last one [PlayerSession.playBookFor]
- * began, until the listener plays or pauses, which makes it theirs, or the caller calls it off. Touched only on the
- * player scope.
+ * began, until the listener plays or pauses, which makes it theirs; the book is closed or unloaded, or the engine starts
+ * a book itself, which leaves the caller nothing of its own; or the caller calls it off. Touched only on the player
+ * scope.
  */
 internal class CallerClaim {
     private var held: CallerStart? = null
@@ -136,7 +137,7 @@ internal class CallerClaim {
         held = start
     }
 
-    /** The listener acted on the player: whatever a caller began is the listener's now. */
+    /** The listener acted on the player, or the book went: whatever a caller began is not the caller's any more. */
     fun release() {
         held = null
     }
