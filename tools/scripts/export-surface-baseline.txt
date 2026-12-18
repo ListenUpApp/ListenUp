@@ -73,11 +73,12 @@ AssistantChapterMove
 AssistantDeadline
 AssistantIntents
 AssistantPlayer
+AssistantPlayerChange
 AssistantPlayerCommands
-AssistantPlayerConnection
 AssistantQueries
 AssistantReadiness
 AssistantRequests
+AssistantResumption
 AssistantShelfAddition
 AssistantShelfList
 AssistantShelving
@@ -230,6 +231,7 @@ ChapterListFollow
 ChapterListMove
 ChapterListMove_SealedType
 ChapterMarkerTier
+ChapterMoved
 ChapterName
 ChapterName_SealedType
 ChapterNamesUi
@@ -261,6 +263,7 @@ CollectionRepository
 CollectionShare
 CollectionShareItem
 CombinedScore
+CommandedBook
 CommunitySize
 CommunitySize_SealedType
 ConnectionCoordinator
@@ -812,7 +815,6 @@ PlayerContributor
 PlayerEngine
 PlayerEvent
 PlayerEvent_SealedType
-PlayerHold
 PlayerMenuGroup
 PlayerMenuItem
 PlayerMenuItem_SealedType
@@ -988,7 +990,6 @@ ServerSelectViewModel
 ServerSettings
 ServerUrl
 ServerWithStatus
-SessionAssistantPlayer
 SessionId
 SessionState
 SessionState_SealedType
@@ -1031,6 +1032,7 @@ SleepTimerChoices
 SleepTimerManager
 SleepTimerMode
 SleepTimerMode_SealedType
+SleepTimerSet
 SleepTimerSource
 SleepTimerState
 SleepTimerState_SealedType
@@ -1041,6 +1043,7 @@ SortDirection
 SortState
 SourceStatus
 SourceStatus_SealedType
+SpeedSet
 SpeedStep
 SpringCurve
 SpringParameters
