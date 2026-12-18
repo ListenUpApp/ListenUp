@@ -26,36 +26,41 @@ class AssistantRequestsTest :
         // ── sleep timer ──────────────────────────────────────────────────────────────────────────────
 
         test("a timer in minutes is that many minutes") {
-            AssistantRequests.sleepTimer(45, null, playing) shouldBe
+            AssistantRequests.sleepTimer(45, null, playing, chapters) shouldBe
                 AppResult.Success(SleepTimerMode.Duration(45))
         }
 
         test("until the end of the chapter is the end-of-chapter timer") {
-            AssistantRequests.sleepTimer(null, true, playing) shouldBe
+            AssistantRequests.sleepTimer(null, true, playing, chapters) shouldBe
                 AppResult.Success(SleepTimerMode.EndOfChapter)
         }
 
         test("minutes from 1 to 720 are taken, the app's own custom range") {
-            AssistantRequests.sleepTimer(1, false, playing) shouldBe AppResult.Success(SleepTimerMode.Duration(1))
-            AssistantRequests.sleepTimer(720, null, playing) shouldBe
+            AssistantRequests.sleepTimer(1, false, playing, chapters) shouldBe AppResult.Success(SleepTimerMode.Duration(1))
+            AssistantRequests.sleepTimer(720, null, playing, chapters) shouldBe
                 AppResult.Success(SleepTimerMode.Duration(720))
         }
 
         test("minutes outside 1 to 720 are refused, not clamped") {
             [0, 721, -5].forAll { minutes ->
-                AssistantRequests.sleepTimer(minutes, null, playing).refusal() shouldBe
+                AssistantRequests.sleepTimer(minutes, null, playing, chapters).refusal() shouldBe
                     ValidationError(message = "The minutes must be from 1 to 720.", field = "minutes")
             }
         }
 
         test("both minutes and the end of the chapter, or neither, is refused") {
-            AssistantRequests.sleepTimer(30, true, playing).refusal().shouldBeInstanceOf<ValidationError>()
-            AssistantRequests.sleepTimer(null, null, playing).refusal().shouldBeInstanceOf<ValidationError>()
-            AssistantRequests.sleepTimer(null, false, playing).refusal().shouldBeInstanceOf<ValidationError>()
+            AssistantRequests.sleepTimer(30, true, playing, chapters).refusal().shouldBeInstanceOf<ValidationError>()
+            AssistantRequests.sleepTimer(null, null, playing, chapters).refusal().shouldBeInstanceOf<ValidationError>()
+            AssistantRequests.sleepTimer(null, false, playing, chapters).refusal().shouldBeInstanceOf<ValidationError>()
+        }
+
+        test("the end of the chapter is refused on a book with no chapters, where it would never come; minutes are not") {
+            AssistantRequests.sleepTimer(null, true, playing, []).refusal().shouldBeInstanceOf<PlaybackError.NoChapters>()
+            AssistantRequests.sleepTimer(30, null, playing, []) shouldBe AppResult.Success(SleepTimerMode.Duration(30))
         }
 
         test("with nothing loaded there is no timer to set") {
-            AssistantRequests.sleepTimer(30, null, null).refusal().shouldBeInstanceOf<PlaybackError.NothingLoaded>()
+            AssistantRequests.sleepTimer(30, null, null, chapters).refusal().shouldBeInstanceOf<PlaybackError.NothingLoaded>()
         }
 
         // ── speed ────────────────────────────────────────────────────────────────────────────────────
@@ -143,7 +148,7 @@ class AssistantRequestsTest :
 
         test("every refusal says why in a sentence a person can read") {
             [
-                AssistantRequests.sleepTimer(0, null, playing),
+                AssistantRequests.sleepTimer(0, null, playing, chapters),
                 AssistantRequests.playbackSpeed(9f, playing),
                 AssistantRequests.playbackSpeed(1f, restored),
                 AssistantRequests.chapter(1, null, []),

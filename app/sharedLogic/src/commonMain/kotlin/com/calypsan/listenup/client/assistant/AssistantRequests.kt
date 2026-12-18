@@ -30,12 +30,15 @@ object AssistantRequests {
     /**
      * A sleep timer of [minutes] (from [SleepTimerChoices.CUSTOM_MIN_MINUTES] to
      * [SleepTimerChoices.CUSTOM_MAX_MINUTES], as the app's custom timer takes) or to the end of the chapter
-     * ([untilEndOfChapter]): exactly one of the two, for the [loaded] book.
+     * ([untilEndOfChapter]): exactly one of the two, for the [loaded] book. The end of the chapter is refused on a book with no
+     * [chapters], as the app's sleep sheet does not offer it there: a chapterless book's one chapter is the whole
+     * book, and the timer, which fires when playback crosses into the next chapter, would never fire.
      */
     fun sleepTimer(
         minutes: Int?,
         untilEndOfChapter: Boolean?,
         loaded: PlayerSessionState.Loaded?,
+        chapters: List<Chapter>,
     ): AppResult<SleepTimerMode> {
         val endOfChapter = untilEndOfChapter == true
         val mode =
@@ -65,6 +68,9 @@ object AssistantRequests {
                 }
             }
         if (loaded == null) return AppResult.Failure(PlaybackError.NothingLoaded())
+        if (mode is SleepTimerMode.EndOfChapter && chapters.isEmpty()) {
+            return AppResult.Failure(PlaybackError.NoChapters(debugInfo = "end of chapter, bookId=${loaded.bookId.value}"))
+        }
         return AppResult.Success(mode)
     }
 

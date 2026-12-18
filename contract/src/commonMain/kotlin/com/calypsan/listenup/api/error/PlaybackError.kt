@@ -206,7 +206,10 @@ sealed interface PlaybackError : AppError {
         override fun withCorrelationId(id: String?): AppError = copy(correlationId = id)
     }
 
-    /** A command that needs chapters (go to a chapter) arrived for a book that has none. Client-raised. */
+    /**
+     * A command that needs chapters (go to a chapter, a sleep timer to the chapter's end) arrived for a book that has
+     * none. Client-raised.
+     */
     @Serializable
     @SerialName("PlaybackError.NoChapters")
     data class NoChapters(

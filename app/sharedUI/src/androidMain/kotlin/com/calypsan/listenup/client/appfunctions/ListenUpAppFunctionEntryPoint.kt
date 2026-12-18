@@ -47,7 +47,8 @@ abstract class ListenUpAppFunctionEntryPoint : AppFunctionService() {
     private val player: AssistantPlayerControls by inject()
 
     /**
-     * Resumes the user's audiobook from where they left off: the one loaded in ListenUp, else the last one played.
+     * Plays the user's current audiobook: the one loaded in ListenUp, else the one they played most recently. It goes
+     * on from where they stopped; a finished audiobook starts again from the beginning.
      *
      * @return The audiobook that was resumed and whether it is playing, or an intent that opens ListenUp to play it.
      *   The audiobook's ID and title are null when the user has nothing to resume.
@@ -89,7 +90,8 @@ abstract class ListenUpAppFunctionEntryPoint : AppFunctionService() {
     suspend fun getListeningStats(): ListeningStats = library.listeningStats()
 
     /**
-     * Plays an audiobook from the user's ListenUp library, from where they left off.
+     * Plays an audiobook from the user's ListenUp library, from where they stopped; a finished audiobook starts again
+     * from the beginning.
      *
      * @param bookId The ID of the audiobook to play.
      * @return Whether the audiobook is playing, or an intent that opens ListenUp to play it.
@@ -130,7 +132,7 @@ abstract class ListenUpAppFunctionEntryPoint : AppFunctionService() {
 
     /**
      * Sets a sleep timer that pauses the audiobook loaded in ListenUp after some minutes or at the chapter's end.
-     * Fails when no audiobook is loaded.
+     * Fails when no audiobook is loaded, and the chapter's end is refused for an audiobook with no chapters.
      *
      * @param minutes Minutes until playback pauses, from 1 to 720. Null when untilEndOfChapter is true.
      * @param untilEndOfChapter If true, playback pauses when the current chapter ends. Null or false when minutes is
