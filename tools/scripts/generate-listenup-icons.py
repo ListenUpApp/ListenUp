@@ -11,6 +11,9 @@ at that commit into a directory of their own (flat: <name>.svg, <name>_fill1.svg
 Pinned upstream commit: 10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7
 Bumping it is a deliberate visual change. Stdlib only. A mapped name with no SVG, or an SVG with more
 than one plain <path>, fails the run; nothing is guessed.
+
+Most symbols at the pin draw on the 960-unit grid (viewBox "0 -960 960 960"); a few older ones (auto_awesome)
+still draw on the 24-unit grid with no viewBox at all. Each glyph keeps its own grid; any other viewBox fails the run.
 """
 
 import re
@@ -23,6 +26,8 @@ DEFAULT_OUTPUT = (
     REPO / "app/sharedUI/src/commonMain/kotlin/com/calypsan/listenup/client/design/icons/ListenUpIcons.kt"
 )
 PATH_RE = re.compile(r'<path\s+d="([^"]+)"\s*/>')
+SVG_RE = re.compile(r"<svg\b[^>]*>")
+SYMBOLS_GRID = 'viewBox="0 -960 960 960"'
 WRAP = 100
 
 HEADER = """\
@@ -49,25 +54,34 @@ FOOTER = """\
 
 private const val SYMBOLS_VIEWPORT = 960f
 
-/** Symbols draw in a `0 -960 960 960` viewBox; the group shifts it into Compose's `0 0 960 960`. */
+/** The 24-unit grid a few older symbols upstream still draw on, with no viewBox: already Compose's `0 0 24 24`. */
+private const val LEGACY_VIEWPORT = 24f
+
+/**
+ * Symbols draw in a `0 -960 960 960` viewBox; the group shifts it into Compose's `0 0 960 960`. A glyph
+ * [onLegacyGrid] draws on the older 24-unit grid instead, which needs no shift.
+ */
 private fun symbol(
     name: String,
     autoMirror: Boolean,
     pathData: String,
-): ImageVector =
-    ImageVector
+    onLegacyGrid: Boolean = false,
+): ImageVector {
+    val viewport = if (onLegacyGrid) LEGACY_VIEWPORT else SYMBOLS_VIEWPORT
+    return ImageVector
         .Builder(
             name = name,
             defaultWidth = 24.dp,
             defaultHeight = 24.dp,
-            viewportWidth = SYMBOLS_VIEWPORT,
-            viewportHeight = SYMBOLS_VIEWPORT,
+            viewportWidth = viewport,
+            viewportHeight = viewport,
             autoMirror = autoMirror,
         ).apply {
-            addGroup(translationY = SYMBOLS_VIEWPORT)
+            addGroup(translationY = if (onLegacyGrid) 0f else SYMBOLS_VIEWPORT)
             addPath(pathData = addPathNodes(pathData), fill = SolidColor(Color.Black))
             clearGroup()
         }.build()
+}
 """
 
 
@@ -103,6 +117,18 @@ def read_mapping(path: Path) -> list[tuple[str, str, int, bool]]:
     return rows
 
 
+def on_legacy_grid(name: str, text: str) -> bool:
+    """Whether the SVG draws on the older 24-unit grid; any grid but that and the 960-unit one fails the run."""
+    tag = SVG_RE.search(text)
+    if tag is None:
+        sys.exit(f"{name}: no <svg> element")
+    if SYMBOLS_GRID in tag.group(0):
+        return False
+    if "viewBox" not in tag.group(0) and 'width="24"' in tag.group(0) and 'height="24"' in tag.group(0):
+        return True
+    sys.exit(f"{name}: unexpected grid {tag.group(0)!r}")
+
+
 def cache_field_name(kotlin_name: str) -> str:
     """Derive a lowerCamelCase backing-field identifier for `kotlin_name`."""
     return kotlin_name[0].lower() + kotlin_name[1:]
@@ -125,6 +151,7 @@ def main() -> None:
         paths = PATH_RE.findall(text)
         if len(paths) != 1 or "transform" in text:
             sys.exit(f"{svg.name}: expected exactly one plain <path>, found {len(paths)}")
+        legacy = on_legacy_grid(svg.name, text)
         field = cache_field_name(kotlin)
         if field in cache_fields:
             sys.exit(f"duplicate cache field {field!r} for {kotlin!r}")
@@ -140,13 +167,15 @@ def main() -> None:
             f'                    name = "{kotlin}",\n'
             f"                    autoMirror = {str(mirror).lower()},\n"
             f"                    pathData = {const},\n"
-            f"                ).also {{ {field} = it }}\n"
+            + ("                    onLegacyGrid = true,\n" if legacy else "")
+            + f"                ).also {{ {field} = it }}\n"
         )
     if unmapped:
         sys.exit("unmapped:\n  " + "\n  ".join(unmapped))
     pieces, seen = [], set()
     for const, d in constants.items():
-        literal = " +\n".join(f'    "{c}"' for c in wrap(d, seen)).lstrip()
+        # Continuation pieces indent twice, as the Kotlin formatter leaves them, so the output needs no format pass.
+        literal = " +\n        ".join(f'"{c}"' for c in wrap(d, seen))
         pieces.append(f"private const val {const} =\n    {literal}\n")
     output.write_text(HEADER + "\n".join(body) + FOOTER + "\n" + "\n".join(pieces))
     print(f"wrote {len(body)} icons to {output}")

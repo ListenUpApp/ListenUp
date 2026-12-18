@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -23,7 +24,7 @@ import com.calypsan.listenup.client.domain.model.Chapter
 import com.calypsan.listenup.client.features.chaptereditor.ChapterEditRow
 import com.calypsan.listenup.client.features.chaptereditor.ChapterRowMenuActions
 import io.kotest.assertions.withClue
-import io.kotest.matchers.ints.shouldBeGreaterThan
+import io.kotest.matchers.shouldBe
 import java.io.File
 import org.junit.Rule
 import org.junit.Test
@@ -34,7 +35,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Every glyph in [ListenUpIcons] must put ink on the canvas inside its 24 dp bounds -- a wrong viewBox transform in
- * the generator draws nothing (or draws off-canvas), and this is where that shows.
+ * the generator draws nothing (or draws off-canvas), and this is where that shows. Every glyph, not a sample: the
+ * sparkle drawn on upstream's older 24-unit grid sat outside a hand-picked list and shipped as an empty tile.
  *
  * Set `LISTENUP_ICON_SHOTS_DIR` (and optionally `LISTENUP_SHOT_LABEL`) to also write PNGs of the icon strip and of a
  * chapter row there, for eyeballing a change.
@@ -46,48 +48,37 @@ class ListenUpIconsTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private val everyIcon =
-        with(ListenUpIcons) {
-            [
-                Add,
-                AddFilled,
-                ArrowBack,
-                ArrowBackFilled,
-                Check,
-                CheckFilled,
-                Close,
-                CloseFilled,
-                Delete,
-                Edit,
-                EditFilled,
-                Info,
-                Lock,
-                LockFilled,
-                Person,
-                PersonFilled,
-                Search,
-                SearchFilled,
-            ]
-        }
+    /** Every glyph the object offers, read off its getters so a glyph added later is covered without a list to keep. */
+    private val everyIcon: List<ImageVector> =
+        ListenUpIcons::class.java.methods
+            .filter { it.name.startsWith("get") && it.returnType == ImageVector::class.java && it.parameterCount == 0 }
+            .sortedBy { it.name }
+            .map { it.invoke(ListenUpIcons) as ImageVector }
 
     @Test
     fun `every glyph draws ink inside its 24dp bounds`() {
         composeRule.setContent {
             MaterialTheme {
-                Row {
-                    everyIcon.forEachIndexed { index, icon ->
-                        Box(Modifier.testTag("icon-$index").background(Color.White)) {
-                            Icon(icon, contentDescription = null, tint = Color.Black)
+                // Rows the screen's width holds, so every glyph is laid out on screen where a capture can see it.
+                Column {
+                    everyIcon.withIndex().chunked(INK_COLUMNS).forEach { rowOfIcons ->
+                        Row {
+                            rowOfIcons.forEach { [index, icon] ->
+                                Box(Modifier.testTag("icon-$index").background(Color.White)) {
+                                    Icon(icon, contentDescription = null, tint = Color.Black)
+                                }
+                            }
                         }
                     }
                 }
             }
         }
-        everyIcon.forEachIndexed { index, icon ->
-            val pixels = composeRule.onNodeWithTag("icon-$index").captureToImage().toPixelMap()
-            val ink = (0 until pixels.width).sumOf { x -> (0 until pixels.height).count { y -> pixels[x, y] != Color.White } }
-            withClue("${icon.name} drew no ink") { ink shouldBeGreaterThan 0 }
-        }
+        val blank =
+            everyIcon.withIndex().filter { [index, _] ->
+                val pixels = composeRule.onNodeWithTag("icon-$index").captureToImage().toPixelMap()
+                (0 until pixels.width).none { x -> (0 until pixels.height).any { y -> pixels[x, y] != Color.White } }
+            }
+        withClue("${everyIcon.size} glyphs drawn") { blank.map { it.value.name } shouldBe emptyList() }
     }
 
     @Test
@@ -142,6 +133,9 @@ class ListenUpIconsTest {
 
     private companion object {
         const val STRIP_COLUMNS = 9
+
+        /** 16 glyphs of 24 dp fit the 412 dp test screen. */
+        const val INK_COLUMNS = 16
     }
 
     private fun ImageBitmap.writePng(file: File) {

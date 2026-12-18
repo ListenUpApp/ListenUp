@@ -13,19 +13,29 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.design.components.SettingToggleRow
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
+import io.kotest.matchers.ints.shouldBeGreaterThan
+import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
  * The row's look, as the approved design has it: the AutoAwesome glyph in a primary-accent tile. A decorative icon
  * leaves no semantics node to assert on, so the row is drawn beside reference rows that differ only in the glyph,
  * and compared pixel for pixel. Native graphics, because legacy mode draws no vectors.
+ *
+ * The same row drawn twice can differ by a handful of antialiased pixels at the tile's edge, so the match allows
+ * [EDGE_DRIFT] of them, far fewer than a different glyph changes. That the glyph draws properly at all is
+ * [com.calypsan.listenup.client.design.icons.ListenUpIconsTest]'s to check: this compares the row against the same
+ * glyph, so it passed while the sparkle drew as an empty tile. The screen is tall enough for all three rows: on
+ * Robolectric's default screen the third was cut off, so the control compared captures of different sizes.
  */
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w412dp-h915dp")
 @RunWith(RobolectricTestRunner::class)
 class AssistantAccessRowLookTest {
     @get:Rule
@@ -60,9 +70,17 @@ class AssistantAccessRowLookTest {
         }
 
         val row = pixels(ROW)
-        row shouldBe pixels(EXPECTED)
-        // The control: another glyph changes the pixels, so the match above is the glyph's, not a blank tile's.
-        (row == pixels(OTHER_GLYPH)) shouldBe false
+        differing(row, pixels(EXPECTED)) shouldBeLessThanOrEqual EDGE_DRIFT
+        // The control: another glyph changes far more pixels, so the match above is the glyph's, not a blank tile's.
+        differing(row, pixels(OTHER_GLYPH)) shouldBeGreaterThan EDGE_DRIFT * GLYPH_MARGIN
+    }
+
+    private fun differing(
+        one: List<Int>,
+        other: List<Int>,
+    ): Int {
+        one.size shouldBe other.size
+        return one.zip(other).count { [a, b] -> a != b }
     }
 
     private fun row(tag: String) = Modifier.width(360.dp).testTag(tag)
@@ -74,6 +92,8 @@ class AssistantAccessRowLookTest {
     }
 
     private companion object {
+        const val EDGE_DRIFT = 16
+        const val GLYPH_MARGIN = 10
         const val ROW = "assistant-access"
         const val EXPECTED = "expected"
         const val OTHER_GLYPH = "other-glyph"
