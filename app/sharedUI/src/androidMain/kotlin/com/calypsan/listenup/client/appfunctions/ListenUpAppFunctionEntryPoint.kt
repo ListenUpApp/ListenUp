@@ -40,6 +40,7 @@ abstract class ListenUpAppFunctionEntryPoint : AppFunctionService() {
     private val playbackStarter: PlaybackStarter by inject()
     private val library: AssistantLibrary by inject()
     private val shelves: AssistantShelves by inject()
+    private val player: AssistantPlayerControls by inject()
 
     /**
      * Searches the user's ListenUp audiobook library by title, author, narrator or series.
@@ -106,4 +107,37 @@ abstract class ListenUpAppFunctionEntryPoint : AppFunctionService() {
         bookId: String,
         shelfId: String,
     ): ShelfAddition = shelves.addToShelf(bookId, shelfId)
+
+    /**
+     * Sets a sleep timer that pauses the current audiobook after a number of minutes or at the end of the current
+     * chapter.
+     *
+     * @param minutes Minutes until playback pauses, from 1 to 720. Null when untilEndOfChapter is true.
+     * @param untilEndOfChapter If true, playback pauses when the current chapter ends. Null or false when minutes is
+     *   given.
+     * @return The sleep timer as it was set.
+     */
+    @AppFunctionDeclaration(isDescribedByKDoc = true, isEnabled = false)
+    fun setSleepTimer(
+        minutes: Int? = null,
+        untilEndOfChapter: Boolean? = null,
+    ): SleepTimerSetting = player.setSleepTimer(minutes, untilEndOfChapter)
+
+    /**
+     * Sets how fast the current audiobook plays. The speed is kept for that audiobook.
+     *
+     * @param speed The playback speed, from 0.5 to 3.0, where 1.0 is normal speed.
+     * @return The audiobook and the speed it now plays at.
+     */
+    @AppFunctionDeclaration(isDescribedByKDoc = true, isEnabled = false)
+    fun setPlaybackSpeed(speed: Float): PlaybackSpeed = player.setPlaybackSpeed(speed)
+
+    /**
+     * Moves the current audiobook to the start of a chapter.
+     *
+     * @param chapterNumber The chapter's number, counting from 1 for the first chapter.
+     * @return The chapter playback moved to, and how many chapters the audiobook has.
+     */
+    @AppFunctionDeclaration(isDescribedByKDoc = true, isEnabled = false)
+    fun goToChapter(chapterNumber: Int): ChapterPosition = player.goToChapter(chapterNumber)
 }

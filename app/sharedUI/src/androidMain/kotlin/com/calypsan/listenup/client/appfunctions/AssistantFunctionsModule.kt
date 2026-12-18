@@ -16,4 +16,6 @@ internal val assistantFunctionsModule =
             )
         }
         single { AssistantShelves(shelves = get(), books = get(), users = get()) }
+        single<AssistantPlayer> { SessionAssistantPlayer(session = get()) }
+        single { AssistantPlayerControls(player = get()) }
     }

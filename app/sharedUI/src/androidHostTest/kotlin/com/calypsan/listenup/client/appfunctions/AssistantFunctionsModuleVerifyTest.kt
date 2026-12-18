@@ -8,6 +8,7 @@ import com.calypsan.listenup.client.domain.repository.SearchRepository
 import com.calypsan.listenup.client.domain.repository.ShelfRepository
 import com.calypsan.listenup.client.domain.repository.StatsRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
+import com.calypsan.listenup.client.playback.PlayerSession
 import io.kotest.core.spec.style.FunSpec
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.test.verify.verify
@@ -32,6 +33,8 @@ class AssistantFunctionsModuleVerifyTest :
                         StatsRepository::class,
                         ShelfRepository::class,
                         UserRepository::class,
+                        // sharedLogic's playerModule binds the one session.
+                        PlayerSession::class,
                     ],
             )
         }
