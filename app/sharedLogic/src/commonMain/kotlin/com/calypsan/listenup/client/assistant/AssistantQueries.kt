@@ -19,8 +19,10 @@ import kotlinx.coroutines.withTimeoutOrNull
  * Android's assistant functions answer it through the "Let assistants use ListenUp" switch as well, so a listener who
  * hasn't let assistants in is refused as one who isn't signed in is.
  *
- * A plain interface, not a `fun interface`: Swift Export bridges a public fun interface's SAM constructor, and for a
- * suspend method returning a generic type (this one's `AppResult<UserId>`) that bridge does not compile (Kotlin 2.4).
+ * A plain interface, not a `fun interface`: Swift Export bridges a public fun interface's SAM constructor, and when the
+ * method returns a generic class (this one's `AppResult<UserId>`) the bridge erases the type argument and does not
+ * compile (Kotlin 2.5.0, https://youtrack.jetbrains.com/issue/KT-90498). A plain interface is safe here only because
+ * [AppResult] is covariant; return it to a `fun interface` once that issue's fix ships.
  */
 interface AssistantSignIn {
     /** The signed-in listener, or why there is none. */
