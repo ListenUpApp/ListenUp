@@ -72,14 +72,15 @@ class AssistantReadiness(
 
     /**
      * The player as an assistant may act on it: the loaded book once this device's is restored (or whatever the
-     * player holds after [within]), and that book's chapters, the prepared ones while the player holds the book and
-     * the library's before it is prepared.
+     * player holds after [within]), and that book's chapters: the prepared ones while the player holds the book, and
+     * the library's before it is prepared or while the player has yet to publish what it prepared.
      */
     suspend fun restoredPlayer(): RestoredPlayer {
         val state = withTimeoutOrNull(within) { session.state.first { it !is PlayerSessionState.Restoring } }
         val loaded = (state ?: session.state.value) as? PlayerSessionState.Loaded ?: return RestoredPlayer(null, [])
-        val chapters = if (loaded.isEngineBound) session.chapters.value else books.getChapters(loaded.bookId.value)
-        return RestoredPlayer(loaded, chapters)
+        // The player publishes the chapters it prepared a moment after it takes the book up; until then, the library's.
+        val prepared = if (loaded.isEngineBound) session.chapters.value else []
+        return RestoredPlayer(loaded, prepared.ifEmpty { books.getChapters(loaded.bookId.value) })
     }
 
     /**

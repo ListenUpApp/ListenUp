@@ -138,6 +138,22 @@ class AssistantReadinessTest :
             }
         }
 
+        test("a book the player has just taken up, before its prepared chapters arrive, answers the library's") {
+            runTest {
+                withReadiness(storedBookId = "b1") { rig, _, readiness ->
+                    rig.withBook("b1")
+                    runCurrent()
+                    // The engine holds the book a tick before it publishes the chapters it prepared.
+                    rig.engine.loadedBookId.value = BookId("b1")
+                    runCurrent()
+
+                    val player = readiness.restoredPlayer()
+                    player.loadedBook?.isEngineBound shouldBe true
+                    player.chapters shouldBe threeChapters
+                }
+            }
+        }
+
         test("with nothing loaded the player answers no book and no chapters") {
             runTest {
                 withReadiness { _, _, readiness ->
