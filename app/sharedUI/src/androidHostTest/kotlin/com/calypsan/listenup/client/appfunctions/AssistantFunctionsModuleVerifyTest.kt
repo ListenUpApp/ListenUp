@@ -5,7 +5,9 @@ import com.calypsan.listenup.client.domain.repository.DownloadRepository
 import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.repository.SearchRepository
+import com.calypsan.listenup.client.domain.repository.ShelfRepository
 import com.calypsan.listenup.client.domain.repository.StatsRepository
+import com.calypsan.listenup.client.domain.repository.UserRepository
 import io.kotest.core.spec.style.FunSpec
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.test.verify.verify
@@ -28,6 +30,8 @@ class AssistantFunctionsModuleVerifyTest :
                         DownloadRepository::class,
                         HomeRepository::class,
                         StatsRepository::class,
+                        ShelfRepository::class,
+                        UserRepository::class,
                     ],
             )
         }

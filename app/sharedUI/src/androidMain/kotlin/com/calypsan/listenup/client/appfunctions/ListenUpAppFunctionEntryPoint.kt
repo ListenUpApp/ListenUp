@@ -39,6 +39,7 @@ data class AudiobookPlayback(
 abstract class ListenUpAppFunctionEntryPoint : AppFunctionService() {
     private val playbackStarter: PlaybackStarter by inject()
     private val library: AssistantLibrary by inject()
+    private val shelves: AssistantShelves by inject()
 
     /**
      * Searches the user's ListenUp audiobook library by title, author, narrator or series.
@@ -83,4 +84,26 @@ abstract class ListenUpAppFunctionEntryPoint : AppFunctionService() {
             openListenUpToPlay(this, bookId)
         }
     }
+
+    /**
+     * Lists the user's own shelves: lists of audiobooks the user keeps, such as "Want to Read".
+     *
+     * @return The user's shelves, most recently changed first. Empty when the user has none.
+     */
+    @AppFunctionDeclaration(isDescribedByKDoc = true, isEnabled = false)
+    suspend fun listMyShelves(): List<UserShelf> = shelves.myShelves()
+
+    /**
+     * Adds an audiobook to one of the user's own shelves. Adding an audiobook that is already on the shelf changes
+     * nothing.
+     *
+     * @param bookId The ID of the audiobook to add.
+     * @param shelfId The ID of one of the user's own shelves.
+     * @return The shelf and audiobook, and whether the audiobook was already on the shelf.
+     */
+    @AppFunctionDeclaration(isDescribedByKDoc = true, isEnabled = false)
+    suspend fun addToShelf(
+        bookId: String,
+        shelfId: String,
+    ): ShelfAddition = shelves.addToShelf(bookId, shelfId)
 }

@@ -10,16 +10,23 @@ import com.calypsan.listenup.client.domain.model.ContinueListeningBook
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.model.SearchHit
 import com.calypsan.listenup.client.domain.model.SearchHitType
+import com.calypsan.listenup.client.domain.model.Shelf
+import com.calypsan.listenup.client.domain.model.User
 import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.DownloadRepository
 import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.repository.SearchRepository
+import com.calypsan.listenup.client.domain.repository.ShelfRepository
 import com.calypsan.listenup.client.domain.repository.StatsRepository
+import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.FolderId
 import com.calypsan.listenup.core.LibraryId
+import com.calypsan.listenup.core.ShelfId
 import com.calypsan.listenup.core.Timestamp
+import com.calypsan.listenup.api.dto.auth.UserId
+import com.calypsan.listenup.api.error.AppError
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -157,4 +164,66 @@ internal fun inProgress(
         totalDurationMs = durationMs,
         lastPlayedAtMs = 0L,
         isDownloaded = isDownloaded,
+    )
+
+/** The signed-in listener, or null when no one is. */
+internal class FakeUsers(
+    var current: User? = listener("me"),
+) : UserRepository by unexpected() {
+    override suspend fun getCurrentUser(): User? = current
+}
+
+/**
+ * The listener's shelves as Room mirrors them, with their books. [addBooksToShelf] adds what isn't there yet and
+ * answers how many it added, or [refusal] when set, as the real write does for a held book.
+ */
+internal class FakeShelves(
+    vararg shelves: Shelf,
+) : ShelfRepository by unexpected() {
+    val mine = MutableStateFlow(shelves.toList())
+    val booksOn = mutableMapOf<ShelfId, MutableSet<BookId>>()
+    var refusal: AppError? = null
+    val writes = mutableListOf<Pair<ShelfId, List<BookId>>>()
+
+    override fun observeMyShelves(userId: String): Flow<List<Shelf>> = mine
+
+    override suspend fun addBooksToShelf(
+        shelfId: ShelfId,
+        bookIds: List<BookId>,
+    ): AppResult<Int> {
+        writes += shelfId to bookIds
+        refusal?.let { return AppResult.Failure(it) }
+        val on = booksOn.getOrPut(shelfId) { mutableSetOf() }
+        return AppResult.Success(bookIds.count(on::add))
+    }
+}
+
+internal fun listener(id: String): User =
+    User(
+        id = UserId(id),
+        email = "$id@example.com",
+        displayName = id,
+        isAdmin = false,
+        createdAtMs = 0L,
+        updatedAtMs = 0L,
+    )
+
+internal fun shelf(
+    id: String,
+    name: String = "Shelf $id",
+    ownerId: String = "me",
+    bookCount: Int = 0,
+    isPrivate: Boolean = false,
+): Shelf =
+    Shelf(
+        id = ShelfId(id),
+        name = name,
+        description = null,
+        isPrivate = isPrivate,
+        ownerId = ownerId,
+        ownerDisplayName = ownerId,
+        bookCount = bookCount,
+        totalDurationSeconds = 0L,
+        createdAtMs = 0L,
+        updatedAtMs = 0L,
     )

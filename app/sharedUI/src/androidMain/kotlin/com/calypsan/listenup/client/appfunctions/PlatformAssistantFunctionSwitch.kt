@@ -13,6 +13,8 @@ internal val ASSISTANT_FUNCTION_IDS: List<String> =
         ListenUpAppFunctionService.FUNCTION_ID_SEARCH_AUDIOBOOKS,
         ListenUpAppFunctionService.FUNCTION_ID_GET_CONTINUE_LISTENING,
         ListenUpAppFunctionService.FUNCTION_ID_GET_LISTENING_STATS,
+        ListenUpAppFunctionService.FUNCTION_ID_LIST_MY_SHELVES,
+        ListenUpAppFunctionService.FUNCTION_ID_ADD_TO_SHELF,
     ]
 
 /** [AssistantFunctionSwitch] over the platform's [AppFunctionManager]. */

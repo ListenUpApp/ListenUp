@@ -15,4 +15,5 @@ internal val assistantFunctionsModule =
                 stats = get(),
             )
         }
+        single { AssistantShelves(shelves = get(), books = get(), users = get()) }
     }

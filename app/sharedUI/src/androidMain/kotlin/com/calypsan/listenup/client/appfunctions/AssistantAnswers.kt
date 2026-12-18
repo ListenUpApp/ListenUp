@@ -50,3 +50,29 @@ data class ListeningStats(
     /** Up to three genres the user listened to most over the last seven days, most listened first. */
     val topGenres: List<String>,
 )
+
+/** One of the user's own shelves: a list of audiobooks they keep. */
+@AppFunctionSerializable(isDescribedByKDoc = true)
+data class UserShelf(
+    /** The shelf's ID. */
+    val shelfId: String,
+    /** The shelf's name. */
+    val name: String,
+    /** How many audiobooks are on the shelf. */
+    val bookCount: Int,
+    /** Whether only the user can see the shelf. When false, other listeners on the server can see it too. */
+    val isPrivate: Boolean,
+)
+
+/** An audiobook on one of the user's shelves, after it was asked to be added. */
+@AppFunctionSerializable(isDescribedByKDoc = true)
+data class ShelfAddition(
+    /** The ID of the shelf the audiobook is on. */
+    val shelfId: String,
+    /** The name of the shelf the audiobook is on. */
+    val shelfName: String,
+    /** The ID of the audiobook. */
+    val bookId: String,
+    /** Whether the audiobook was already on the shelf, so nothing changed. */
+    val wasAlreadyOnShelf: Boolean,
+)
