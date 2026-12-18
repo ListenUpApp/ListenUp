@@ -78,11 +78,11 @@ AssistantPlayerCommands
 AssistantQueries
 AssistantReadiness
 AssistantRequests
-AssistantResumption
 AssistantShelfAddition
 AssistantShelfList
 AssistantShelving
 AssistantSignIn
+AssistantStart
 AssistantWeek
 AudioFile
 AudioFileDownloader
