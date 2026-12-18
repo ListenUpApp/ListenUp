@@ -176,6 +176,81 @@
             ]
         },
         {
+            "uniqueId": "androidx.appfunctions:appfunctions",
+            "artifactVersion": "1.0.0",
+            "name": "androidx.appfunctions:appfunctions",
+            "description": "Provides the core functionality to use AppFunctions.",
+            "website": "https://developer.android.com/jetpack/androidx/releases/appfunctions#1.0.0",
+            "developers": [
+                {
+                    "name": "The Android Open Source Project"
+                }
+            ],
+            "organization": {
+                "name": "The Android Open Source Project"
+            },
+            "scm": {
+                "connection": "scm:git:https://android.googlesource.com/platform/frameworks/support",
+                "url": "https://cs.android.com/androidx/platform/frameworks/support"
+            },
+            "licenses": [
+                "Apache-2.0"
+            ],
+            "funding": [
+                
+            ]
+        },
+        {
+            "uniqueId": "androidx.appsearch:appsearch",
+            "artifactVersion": "1.1.0",
+            "name": "AppSearch",
+            "description": "AndroidX AppSearch - App Indexing",
+            "website": "https://developer.android.com/jetpack/androidx/releases/appsearch#1.1.0",
+            "developers": [
+                {
+                    "name": "The Android Open Source Project"
+                }
+            ],
+            "organization": {
+                "name": "The Android Open Source Project"
+            },
+            "scm": {
+                "connection": "scm:git:https://android.googlesource.com/platform/frameworks/support",
+                "url": "https://cs.android.com/androidx/platform/frameworks/support"
+            },
+            "licenses": [
+                "Apache-2.0"
+            ],
+            "funding": [
+                
+            ]
+        },
+        {
+            "uniqueId": "androidx.appsearch:appsearch-platform-storage",
+            "artifactVersion": "1.1.0",
+            "name": "AppSearch Platform Storage",
+            "description": "An implementation of AppSearchSession which uses the AppSearch service on Android S+",
+            "website": "https://developer.android.com/jetpack/androidx/releases/appsearch#1.1.0",
+            "developers": [
+                {
+                    "name": "The Android Open Source Project"
+                }
+            ],
+            "organization": {
+                "name": "The Android Open Source Project"
+            },
+            "scm": {
+                "connection": "scm:git:https://android.googlesource.com/platform/frameworks/support",
+                "url": "https://cs.android.com/androidx/platform/frameworks/support"
+            },
+            "licenses": [
+                "Apache-2.0"
+            ],
+            "funding": [
+                
+            ]
+        },
+        {
             "uniqueId": "androidx.arch.core:core-common",
             "artifactVersion": "2.2.0",
             "name": "Android Arch-Common",
@@ -3384,8 +3459,33 @@
             ]
         },
         {
+            "uniqueId": "com.google.auto.service:auto-service-annotations",
+            "artifactVersion": "1.0-rc6",
+            "name": "AutoService",
+            "description": "Provider-configuration files for ServiceLoader.",
+            "website": "https://github.com/google/auto/tree/master/service",
+            "developers": [
+                
+            ],
+            "organization": {
+                "name": "Google LLC",
+                "url": "http://www.google.com"
+            },
+            "scm": {
+                "connection": "scm:git:git://github.com/google/auto.git",
+                "developerConnection": "scm:git:ssh://git@github.com/google/auto.git",
+                "url": "http://github.com/google/auto"
+            },
+            "licenses": [
+                "Apache-2.0"
+            ],
+            "funding": [
+                
+            ]
+        },
+        {
             "uniqueId": "com.google.errorprone:error_prone_annotations",
-            "artifactVersion": "2.26.0",
+            "artifactVersion": "2.50.0",
             "name": "error-prone annotations",
             "description": "Error Prone is a static analysis tool for Java that catches common programming mistakes at compile-time.",
             "website": "https://errorprone.info/error_prone_annotations",
@@ -3396,7 +3496,7 @@
             ],
             "organization": {
                 "name": "Google LLC",
-                "url": "http://www.google.com"
+                "url": "https://www.google.com"
             },
             "scm": {
                 "connection": "scm:git:https://github.com/google/error-prone.git/error_prone_annotations",
@@ -3656,7 +3756,7 @@
         },
         {
             "uniqueId": "com.google.guava:guava",
-            "artifactVersion": "33.7.2-android",
+            "artifactVersion": "33.7.2-jre",
             "name": "Guava: Google Core Libraries for Java",
             "description": "Guava is a suite of core and expanded libraries that include\n    utility classes, Google's collections, I/O classes, and\n    much more.",
             "website": "https://github.com/google/guava",
@@ -3693,6 +3793,30 @@
                 "connection": "scm:git:https://github.com/google/guava.git/listenablefuture",
                 "developerConnection": "scm:git:git@github.com:google/guava.git/listenablefuture",
                 "url": "https://github.com/google/guava/listenablefuture"
+            },
+            "licenses": [
+                "Apache-2.0"
+            ],
+            "funding": [
+                
+            ]
+        },
+        {
+            "uniqueId": "com.google.j2objc:j2objc-annotations",
+            "artifactVersion": "3.1",
+            "name": "J2ObjC Annotations",
+            "description": "A set of annotations that provide additional information to the J2ObjC\n    translator to modify the result of translation.",
+            "website": "https://github.com/google/j2objc/",
+            "developers": [
+                {
+                    "name": "Tom Ball",
+                    "organisationUrl": "https://www.google.com"
+                }
+            ],
+            "scm": {
+                "connection": "scm:git:git://github.com/google/j2objc.git",
+                "developerConnection": "scm:git:ssh://git@github.com/google/j2objc.git",
+                "url": "http://github.com/google/j2objc"
             },
             "licenses": [
                 "Apache-2.0"
@@ -5911,6 +6035,28 @@
             "uniqueId": "org.jetbrains.kotlinx:kotlinx-coroutines-core",
             "artifactVersion": "1.11.0",
             "name": "kotlinx-coroutines-core",
+            "description": "Coroutines support libraries for Kotlin",
+            "website": "https://github.com/Kotlin/kotlinx.coroutines",
+            "developers": [
+                {
+                    "name": "JetBrains Team",
+                    "organisationUrl": "https://www.jetbrains.com"
+                }
+            ],
+            "scm": {
+                "url": "https://github.com/Kotlin/kotlinx.coroutines"
+            },
+            "licenses": [
+                "Apache-2.0"
+            ],
+            "funding": [
+                
+            ]
+        },
+        {
+            "uniqueId": "org.jetbrains.kotlinx:kotlinx-coroutines-guava",
+            "artifactVersion": "1.11.0",
+            "name": "kotlinx-coroutines-guava",
             "description": "Coroutines support libraries for Kotlin",
             "website": "https://github.com/Kotlin/kotlinx.coroutines",
             "developers": [

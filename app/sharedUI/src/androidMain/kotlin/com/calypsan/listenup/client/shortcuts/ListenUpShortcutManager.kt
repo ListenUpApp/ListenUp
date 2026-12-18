@@ -1,13 +1,11 @@
 package com.calypsan.listenup.client.shortcuts
 
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
-import com.calypsan.listenup.client.MainActivity
 import com.calypsan.listenup.client.composeapp.R
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.ContinueListeningBook
@@ -117,13 +115,7 @@ class ListenUpShortcutManager(
         try {
             val shortcutId = "${ShortcutActions.SHORTCUT_ID_BOOK_PREFIX}${book.bookId}"
 
-            // Create intent with book ID
-            val intent =
-                Intent(context, MainActivity::class.java).apply {
-                    action = ShortcutActions.PLAY_BOOK
-                    putExtra(ShortcutActions.EXTRA_BOOK_ID, book.bookId)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                }
+            val intent = playBookIntent(context, book.bookId)
 
             // Load cover art icon or use default
             val icon = loadCoverIcon(book.coverPath) ?: createDefaultIcon()

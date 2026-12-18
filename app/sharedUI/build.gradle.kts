@@ -10,6 +10,7 @@ plugins {
     alias(libs.plugins.mokkery)
     alias(libs.plugins.aboutlibraries)
     alias(libs.plugins.kover)
+    alias(libs.plugins.ksp)
 }
 
 // Mokkery is used in androidHostTest (BrowseTreeProviderTest).
@@ -192,6 +193,9 @@ kotlin {
             // (foreground/background observation for registration timing)
             implementation(libs.firebase.messaging)
             implementation(libs.androidx.lifecycle.process)
+
+            // AppFunctions: the assistant functions in client/appfunctions (Android 16+)
+            implementation(libs.androidx.appfunctions)
         }
         commonMain.dependencies {
             implementation(libs.compose.runtime)
@@ -300,6 +304,8 @@ failBelowDiscoveredTestCount(
 // Compose UI tooling for Android preview support
 dependencies {
     "androidRuntimeClasspath"(libs.compose.ui.tooling)
+    // Generates the AppFunctions service, its function ids and the assets XML the system indexes.
+    add("kspAndroid", libs.androidx.appfunctions.compiler)
 }
 
 // The `generateStrings` / `verifyStrings` tasks come from the `listenup.localization` convention
@@ -320,3 +326,37 @@ tasks
         // producer→consumer validation passes, without forcing the export into every build.
         mustRunAfter("exportLibraryDefinitions")
     }
+
+// TEMPORARY: a KMP Android library never packages KSP resource outputs, and the AppFunctions compiler writes its
+// `assets/<name>.xml` as one (its `appFunctionsXmlLocation` option races the asset merge on a clean build) — an
+// upstream gap in AGP's KMP library plugin and the AppFunctions compiler. Copy the XML into a generated asset source
+// with a real task edge after KSP, so a clean build packages it; remove once either side packages it itself.
+abstract class SyncAppFunctionAssets : DefaultTask() {
+    @get:InputFiles
+    abstract val kspResources: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun sync() {
+        val out = outputDir.get().asFile
+        out.deleteRecursively()
+        out.mkdirs()
+        kspResources.asFileTree
+            .matching { include("assets/*.xml") }
+            .forEach { it.copyTo(out.resolve(it.name)) }
+    }
+}
+
+val syncAppFunctionAssets =
+    tasks.register<SyncAppFunctionAssets>("syncAppFunctionAssets") {
+        kspResources.from(layout.buildDirectory.dir("generated/ksp/android/androidMain/resources"))
+        dependsOn("kspAndroidMain")
+    }
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(syncAppFunctionAssets, SyncAppFunctionAssets::outputDir)
+    }
+}
