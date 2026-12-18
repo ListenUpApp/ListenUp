@@ -7,6 +7,7 @@ import com.calypsan.listenup.client.domain.playback.PlaybackTimeline
 import com.calypsan.listenup.core.BookId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -139,15 +140,20 @@ internal class ManagedPlayerEngine(
      * the manager's own observation persists a pause, and [PlaybackManager.clearPlayback] cancels it (the old
      * web `closeBook` rule). On Android that flag is off and the service's own listener hears the stop only
      * after the manager has forgotten the book, so without the exact save below a Close lost everything since
-     * the last 30 s periodic save.
+     * the last periodic save. The save starts undispatched, before [PlaybackManager.clearPlayback]: it reads
+     * the book's rewound start (see [ProgressTracker.noteStartOffset]), which the teardown forgets.
      */
     override fun stop() {
         val place = placeBeingDropped()
         if (playbackManager.playing.value) playbackManager.setPlaybackState(PlaybackState.Paused)
         playbackController.stop()
         startGate.release()
+        place?.let { dropped ->
+            scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                progressTracker.savePositionNow(dropped.bookId, dropped.positionMs, dropped.durationMs)
+            }
+        }
         playbackManager.clearPlayback()
-        place?.let { scope.launch { progressTracker.savePositionNow(it.bookId, it.positionMs, it.durationMs) } }
     }
 
     /**

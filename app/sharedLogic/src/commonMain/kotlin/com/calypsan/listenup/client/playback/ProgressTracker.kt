@@ -10,11 +10,13 @@ import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
 import com.calypsan.listenup.domain.FinishedPolicy
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.atomicfu.atomic
+import kotlinx.atomicfu.update
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.time.Clock
 
 private val logger = KotlinLogging.logger {}
@@ -69,38 +71,51 @@ open class ProgressTracker(
     /** Consecutive periodic-tick failures since the last success — see [POSITION_SAVE_FAILURES_TO_SURFACE]. */
     private val consecutivePeriodicFailures = atomic(0)
 
-    /** The last prepared start and the saved position it was rewound from — see [noteStartOffset]. */
-    private val preparedStart = atomic<PreparedStart?>(null)
+    /** Per book, the auto-rewound start the preparer last handed out — see [noteStartOffset]. */
+    private val rewoundStarts = atomic(emptyMap<BookId, RewoundStart>())
 
     /**
-     * The preparer is starting [bookId] at [startMs], [resumedFromMs] being the saved position it backed up
-     * from by auto-rewind (equal to [startMs] when no rewind applied). The rewind is a start offset, never a
-     * saved position, so the start save that follows stores [resumedFromMs]. Without this, the start save
-     * stored the rewound value beside the row's unchanged lastPlayedAt, and every process death before the
-     * next save rewound the book again from it on the next start.
+     * The preparer is starting [bookId] at [startMs], backed up by auto-rewind from the saved [resumedFromMs]
+     * (equal to [startMs] when no rewind applied, which forgets any earlier note for the book). The rewind is
+     * a start offset, never a saved position: a save made while the player still sits at [startMs] stores
+     * [resumedFromMs] instead (see [placeToSave]). Without this, the start save stored the rewound value beside
+     * the row's unchanged lastPlayedAt, and every process death before the next save rewound the book again
+     * from it on the next start.
      */
     internal fun noteStartOffset(
         bookId: BookId,
         startMs: Long,
         resumedFromMs: Long,
     ) {
-        preparedStart.value = PreparedStart(bookId = bookId, startMs = startMs, resumedFromMs = resumedFromMs)
+        rewoundStarts.update { notes ->
+            if (resumedFromMs == startMs) notes - bookId else notes + (bookId to RewoundStart(startMs, resumedFromMs))
+        }
+    }
+
+    /** Forgets every rewound start: playback was torn down, so no start is pending. */
+    internal fun forgetStartOffsets() {
+        rewoundStarts.value = emptyMap()
+    }
+
+    /** Removes [bookId]'s rewound start and returns it, if there was one. */
+    private fun spendStartOffset(bookId: BookId): RewoundStart? {
+        var spent: RewoundStart? = null
+        rewoundStarts.update { notes ->
+            spent = notes[bookId]
+            notes - bookId
+        }
+        return spent
     }
 
     /**
-     * Where a start at [positionMs] leaves the listener: the position the rewind backed up from when playback
-     * began inside the replayed stretch of the start [noteStartOffset] described, else [positionMs] itself.
-     * A start anywhere else is a place the listener chose (a chapter, a skip, Start over) and is saved as it
-     * is. The note is spent by the first start, whichever book it is for.
+     * The position to save for [bookId] at [positionMs], spending the book's rewound start: the position the
+     * rewind backed up from while the player still sits at the rewound start, else [positionMs] as it is. Only
+     * [bookId]'s own note is read or spent, so another book's start, pause or tick never touches it.
      */
-    private fun positionToSave(
+    private fun placeToSave(
         bookId: BookId,
         positionMs: Long,
-    ): Long {
-        val prepared = preparedStart.getAndSet(null) ?: return positionMs
-        val replayed = prepared.bookId == bookId && positionMs in prepared.startMs..<prepared.resumedFromMs
-        return if (replayed) prepared.resumedFromMs else positionMs
-    }
+    ): Long = spendStartOffset(bookId)?.placeOf(positionMs) ?: positionMs
 
     /**
      * Called when playback starts/resumes. When a finished book plays again outside the end credits
@@ -121,7 +136,7 @@ open class ProgressTracker(
                 speed = speed,
             )
         logger.info { "🎧 LISTENING SESSION STARTED: book=${bookId.value}, position=$positionMs, speed=$speed" }
-        val savedPositionMs = positionToSave(bookId, positionMs)
+        val savedPositionMs = placeToSave(bookId, positionMs)
         if (savedPositionMs != positionMs) {
             logger.info { "Start is an auto-rewind of $savedPositionMs: saving that, not the start" }
         }
@@ -191,9 +206,14 @@ open class ProgressTracker(
             markFinished(bookId, finalPositionMs = durationMs)
             return
         }
+        // A pause at the rewound start keeps the note: a book loaded paused there (web and desktop report the
+        // load as a pause) has not been heard yet, and its first play is still the rewound start.
+        val note = rewoundStarts.value[bookId]
+        val placeMs =
+            if (note != null && note.isAt(positionMs)) note.resumedFromMs else placeToSave(bookId, positionMs)
         scope.launch {
             // Save position immediately
-            savePosition(bookId, positionMs, speed)
+            savePosition(bookId, placeMs, speed)
         }
     }
 
@@ -250,10 +270,11 @@ open class ProgressTracker(
         positionMs: Long,
         speed: Float,
     ) {
+        val placeMs = placeToSave(bookId, positionMs)
         scope.launch {
             // Save position locally. Periodic (fires every 5-10s) — gated so a persistent
             // failure is surfaced once, not spammed every tick.
-            savePosition(bookId = bookId, positionMs = positionMs, speed = speed, isPeriodicTick = true)
+            savePosition(bookId = bookId, positionMs = placeMs, speed = speed, isPeriodicTick = true)
         }
     }
 
@@ -517,6 +538,7 @@ open class ProgressTracker(
         positionMs: Long,
         durationMs: Long,
     ) {
+        val placeMs = placeToSave(bookId, positionMs)
         if (isInEndCredits(positionMs, durationMs)) {
             sessionState.update { _ -> SessionState.Idle }
             finishBook(bookId, finalPositionMs = durationMs)
@@ -528,7 +550,7 @@ open class ProgressTracker(
                 is SessionState.Paused -> s.speed
                 SessionState.Idle -> 1.0f
             }
-        savePosition(bookId, positionMs, speed)
+        savePosition(bookId, placeMs, speed)
     }
 
     /**
@@ -667,9 +689,21 @@ open class ProgressTracker(
         }
 }
 
-/** A start the preparer handed out: [startMs] in [bookId], auto-rewound back from [resumedFromMs]. */
-private data class PreparedStart(
-    val bookId: BookId,
+/**
+ * How far a reported position may sit from a rewound start and still be that start. Every caller reports at the
+ * moment play begins, so the gap is only reporting jitter: a few ms on Android and iOS, and the web player
+ * truncates to whole milliseconds. A deliberate move before Play (a skip, a chapter) lands seconds away.
+ */
+private const val START_MATCH_TOLERANCE_MS = 1_000L
+
+/** An auto-rewound start: playback begins at [startMs], backed up from the saved [resumedFromMs]. */
+private data class RewoundStart(
     val startMs: Long,
     val resumedFromMs: Long,
-)
+) {
+    /** Whether a player reporting [positionMs] still sits at this start. */
+    fun isAt(positionMs: Long): Boolean = abs(positionMs - startMs) <= START_MATCH_TOLERANCE_MS
+
+    /** The place a player at [positionMs] leaves the listener: [resumedFromMs] while still at the start. */
+    fun placeOf(positionMs: Long): Long = if (isAt(positionMs)) resumedFromMs else positionMs
+}

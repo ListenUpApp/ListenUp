@@ -297,6 +297,9 @@ class PlaybackProgressReporter(
         pausedAtMs = null
     }
 
+    /** Playback was torn down: no prepared start is pending any more (see [ProgressTracker.noteStartOffset]). */
+    internal fun forgetStartOffsets() = progressTracker.forgetStartOffsets()
+
     /** Resume position read at prepare time — pure position concern, no recording. */
     suspend fun getResumePosition(bookId: BookId): PlaybackPosition? = progressTracker.getResumePosition(bookId)
 

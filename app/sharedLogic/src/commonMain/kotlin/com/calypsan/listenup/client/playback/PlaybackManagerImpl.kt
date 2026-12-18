@@ -590,6 +590,7 @@ internal class PlaybackManagerImpl(
         playbackBandwidthCoordinator.setStreamingBuffering(false)
         playbackState.value = PlaybackState.Idle
         reporter.resetAutoRewindWindow()
+        reporter.forgetStartOffsets()
     }
 
     /**
