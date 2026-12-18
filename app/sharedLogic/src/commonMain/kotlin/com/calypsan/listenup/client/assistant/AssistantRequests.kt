@@ -69,7 +69,8 @@ object AssistantRequests {
             }
         if (loaded == null) return AppResult.Failure(PlaybackError.NothingLoaded())
         if (mode is SleepTimerMode.EndOfChapter && chapters.isEmpty()) {
-            return AppResult.Failure(PlaybackError.NoChapters(debugInfo = "end of chapter, bookId=${loaded.bookId.value}"))
+            return AppResult
+                .Failure(PlaybackError.NoChapters(debugInfo = "end of chapter, bookId=${loaded.bookId.value}"))
         }
         return AppResult.Success(mode)
     }
@@ -104,7 +105,8 @@ object AssistantRequests {
     ): AppResult<ValidatedChapter> {
         if (loaded == null) return AppResult.Failure(PlaybackError.NothingLoaded())
         if (chapters.isEmpty()) {
-            return AppResult.Failure(PlaybackError.NoChapters(debugInfo = "go to chapter, bookId=${loaded.bookId.value}"))
+            return AppResult
+                .Failure(PlaybackError.NoChapters(debugInfo = "go to chapter, bookId=${loaded.bookId.value}"))
         }
         val index = chapterNumber - 1
         val chapter =

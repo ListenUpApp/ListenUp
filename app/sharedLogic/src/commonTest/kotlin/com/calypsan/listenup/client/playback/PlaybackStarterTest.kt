@@ -505,7 +505,10 @@ class PlaybackStarterTest :
 private val xPlaying = PlayerSessionState.Loaded(BookId("x"), PlayerPhase.Playing, isEngineBound = true)
 
 /** [id] loaded, played by the listener and paused, so a later Play resumes it without a load. */
-private fun TestScope.pausedAfterAListen(rig: PlayerSessionRig, id: String) {
+private fun TestScope.pausedAfterAListen(
+    rig: PlayerSessionRig,
+    id: String,
+) {
     rig.withBook(id)
     runCurrent()
     rig.session.playBook(BookId(id), startAtMs = null)
