@@ -366,6 +366,8 @@ class PlayerSession(
         pendingStart.value = PlaybackStart.Resume
         sleep.onBookChanged(bookId)
         engine.beginLoad(bookId)
+        // A failure an earlier start left on the engine is that start's; left standing it would halt this one.
+        engine.clearError()
         loadJob =
             scope.launch(start = CoroutineStart.UNDISPATCHED) {
                 var handedOver = false

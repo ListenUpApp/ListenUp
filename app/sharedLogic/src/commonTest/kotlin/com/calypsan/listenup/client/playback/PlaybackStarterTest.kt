@@ -421,6 +421,28 @@ class PlaybackStarterTest :
             }
         }
 
+        test("a start the player never connected for leaves nothing that stops the listener's next Play of the book") {
+            runTest {
+                withRig { rig, starter ->
+                    rig.withBook("b1")
+                    // As Android's controller does when the playback service never connects: the load fails, and the
+                    // engine reports the same failure as its own error.
+                    rig.engine.loadResult = AppResult.Failure(PlaybackError.CouldNotStart())
+                    rig.engine.loadSuspension = { rig.engine.error.value = PlaybackError.CouldNotStart() }
+                    runCurrent()
+                    starter.playAndAwait(BookId("b1")).shouldBeInstanceOf<AppResult.Failure>()
+
+                    rig.engine.loadResult = AppResult.Success(EngineLoad(ServerConversion.COVERED))
+                    rig.engine.loadSuspension = {}
+                    rig.session.playBook(BookId("b1"), startAtMs = null)
+                    runCurrent()
+
+                    rig.loaded.phase shouldBe PlayerPhase.Playing
+                    rig.engine.phase.value shouldBe EnginePhase.PLAYING
+                }
+            }
+        }
+
         test("the requested book fading out under the sleep timer counts as playing") {
             runTest {
                 val fading = PlayerSessionState.Loaded(BookId("b1"), PlayerPhase.SleepFading, isEngineBound = true)
