@@ -7,11 +7,8 @@ import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.model.Chapter
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.BookRepository
-import com.calypsan.listenup.client.playback.PlaybackController
 import com.calypsan.listenup.client.playback.PlayerSession
 import com.calypsan.listenup.client.playback.PlayerSessionState
-import kotlin.concurrent.atomics.AtomicBoolean
-import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.first
@@ -21,14 +18,13 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * What an assistant's call waits for before it is answered, in a process that may have started for that call alone,
- * with no screen ever shown: the sign-in decided, the book this device had loaded restored, and the player connected.
- * The app's own screens do each of these at launch; an assistant's call is the only thing running when it arrives, so
- * it asks for them itself, each bounded by [within].
+ * with no screen ever shown: the sign-in decided and the book this device had loaded restored. The app's own screens
+ * do each of these at launch; an assistant's call may be the only thing running when it arrives, so it asks for them
+ * itself, each bounded by [within]. Connecting the player for a call that plays is [AssistantPlayerConnection]'s.
  */
 class AssistantReadiness(
     private val auth: AuthSession,
     private val session: PlayerSession,
-    private val controller: PlaybackController,
     private val books: BookRepository,
     private val within: Duration = READINESS_BOUND,
 ) {
@@ -82,50 +78,16 @@ class AssistantReadiness(
         val prepared = if (loaded.isEngineBound) session.chapters.value else []
         return RestoredPlayer(loaded, prepared.ifEmpty { books.getChapters(loaded.bookId.value) })
     }
-
-    /**
-     * Connect the player for one call that plays, and wait for the restore it plays on: nothing else connects it in a
-     * process started for the call. The caller releases the hold when its call is answered; a call cancelled while
-     * the player restores releases it here.
-     */
-    suspend fun holdPlayer(): PlayerHold {
-        controller.acquire()
-        val hold = ControllerHold(controller)
-        var restored = false
-        try {
-            withTimeoutOrNull(within) { session.state.first { it !is PlayerSessionState.Restoring } }
-            restored = true
-        } finally {
-            if (!restored) hold.release()
-        }
-        return hold
-    }
-
-    private companion object {
-        /** Long enough for a sign-in read through every secure-storage retry (about 5 s at worst). */
-        val READINESS_BOUND = 10.seconds
-    }
 }
+
+/**
+ * How long an assistant's call waits for each thing it needs: long enough for a sign-in read through every
+ * secure-storage retry (about 5 s at worst).
+ */
+internal val READINESS_BOUND: Duration = 10.seconds
 
 /** The player as [AssistantReadiness.restoredPlayer] found it: the [loadedBook], if any, and its [chapters]. */
 data class RestoredPlayer(
     val loadedBook: PlayerSessionState.Loaded?,
     val chapters: List<Chapter>,
 )
-
-/** One call's hold on the connected player ([AssistantReadiness.holdPlayer]). */
-fun interface PlayerHold {
-    /** Let go of the player. Only the first release counts. */
-    fun release()
-}
-
-@OptIn(ExperimentalAtomicApi::class)
-private class ControllerHold(
-    private val controller: PlaybackController,
-) : PlayerHold {
-    private val released = AtomicBoolean(false)
-
-    override fun release() {
-        if (released.compareAndSet(expectedValue = false, newValue = true)) controller.releasePlayer()
-    }
-}
