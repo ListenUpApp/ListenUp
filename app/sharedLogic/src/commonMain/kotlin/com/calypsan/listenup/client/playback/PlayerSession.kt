@@ -1,8 +1,5 @@
 package com.calypsan.listenup.client.playback
 
-import com.calypsan.listenup.api.error.AppError
-import com.calypsan.listenup.api.error.AuthError
-import com.calypsan.listenup.api.error.BookError
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.Chapter
@@ -170,6 +167,7 @@ class PlayerSession(
         scope.launch { engine.loadedBookId.collect(::onEngineBook) }
         scope.launch { watchLiveness() }
         scope.launch { haltSurfacedFailures() }
+        scope.launch { stage.forgetRefusedPlaysOnceReachable(derivation::unavailableReason) }
         scope.launch {
             reportStartsThatNeverSettle(
                 state,
@@ -396,11 +394,8 @@ class PlayerSession(
                             }
 
                             is AppResult.Failure -> {
-                                if (failedForAKnownReason) {
-                                    SessionStage.Idle(bookId)
-                                } else {
-                                    SessionStage.Failed(bookId, result.error)
-                                }
+                                if (failedForAKnownReason) pendingStart.update { it.orRefused(start) }
+                                stageOfUnstartedPlay(bookId, result.error, refused = failedForAKnownReason)
                             }
                         }
                 } catch (e: CancellationException) {
@@ -432,6 +427,8 @@ class PlayerSession(
             val bookId = start.bookId
             val phase = loadedOrNull()?.takeIf { it.bookId == bookId }?.phase
             if (phase == PlayerPhase.Preparing) stage.value = SessionStage.Idle(bookId).also { cancelLoad() }
+            // A start already refused is called off too: a Retry from the book's page must not bring it back.
+            if (phase is PlayerPhase.Unavailable) stage.update { it.withoutRefusedPlay() }
             if (phase == PlayerPhase.Buffering || phase == PlayerPhase.Reconnecting) playPause()
         }
     }
@@ -507,8 +504,7 @@ class PlayerSession(
 
                 PlayerPhase.Paused -> {
                     if ((stage.value as? SessionStage.Engine)?.halted == true) {
-                        engine.clearError()
-                        startLoad(loaded.bookId, retryStart(loaded))
+                        restartLoad(loaded)
                     } else {
                         resumeHeldBook(loaded.bookId, heldBookResume.plan(loaded.bookId, null, durationMs.value))
                     }
@@ -710,7 +706,7 @@ class PlayerSession(
 
     /**
      * Retry a failed or unavailable book: re-probe the server when the cause is transport, then
-     * re-prepare and play from where the listener sees the book ([retryStart]). Held, revoked and session-expired
+     * re-prepare and play from where the listener sees the book ([retryStartOf]). Held, revoked and session-expired
      * books are not retried here: their primary control leads elsewhere (Open Inbox, Close, Sign in).
      */
     fun retry() {
@@ -718,24 +714,24 @@ class PlayerSession(
             val loaded = loadedOrNull() ?: return@onPlayer
             val cause = loaded.retryableCause() ?: return@onPlayer
             if (cause.isCurableByNetwork()) scope.launch { serverReachability.retry() }
-            val start = retryStart(loaded)
-            engine.clearError()
-            startLoad(loaded.bookId, start)
+            restartLoad(loaded)
         }
     }
 
-    /**
-     * Book Detail's Retry for [bookId]: [retry], when [bookId] is the loaded book and a failure [retry] acts on has
-     * stopped it. Returns whether it was.
-     */
-    override fun retryLoadedBook(bookId: BookId): Boolean {
-        val stopped = loadedOrNull()?.let { it.bookId == bookId && it.retryableCause() != null } == true
-        if (stopped) retry()
-        return stopped
+    /** Book Detail's Retry: see [LoadedBookRetry.retryServerFor]. Decided on the player's thread, like [retry]. */
+    override fun retryServerFor(bookId: BookId) {
+        onPlayer {
+            scope.launch { serverReachability.retry() }
+            loadedOrNull()?.takeIf { it.bookId == bookId && it.isStoppedPlay(stage.value) }?.let(::restartLoad)
+        }
     }
 
-    private fun retryStart(loaded: PlayerSessionState.Loaded): PlaybackStart =
-        retryStartOf(loaded.isEngineBound, pendingStart.value, positionMs.value)
+    /** Prepare [loaded] again and play it from where the listener sees it ([retryStartOf]). */
+    private fun restartLoad(loaded: PlayerSessionState.Loaded) {
+        val start = retryStartOf(loaded.isEngineBound, pendingStart.value, positionMs.value)
+        engine.clearError()
+        startLoad(loaded.bookId, start)
+    }
 
     /**
      * Dismiss the error card: the bar never hides. A failed prepare returns to Restored;
@@ -745,7 +741,7 @@ class PlayerSession(
         onPlayer {
             val current = stage.value ?: return@onPlayer
             when {
-                current is SessionStage.Failed -> {
+                current is SessionStage.Failed || current is SessionStage.Idle -> {
                     stage.value = SessionStage.Idle(current.bookId)
                 }
 
@@ -835,17 +831,6 @@ private fun PlayerSessionState.Loaded?.resumesOnPlay(
  */
 private fun PlayerSessionState.Loaded.isStoppedByFailure(stage: SessionStage?): Boolean =
     phase is PlayerPhase.Failed || (stage as? SessionStage.Engine)?.halted == true
-
-/**
- * The failure or reason Retry acts on for this book, or null. Held, revoked and session-expired books are not retried:
- * their primary control leads elsewhere (Open Inbox, Close, Sign in).
- */
-private fun PlayerSessionState.Loaded.retryableCause(): AppError? {
-    val cause = (phase as? PlayerPhase.Failed)?.error ?: (phase as? PlayerPhase.Unavailable)?.reason
-    return cause?.takeUnless {
-        it is BookError.HeldForReview || it is PlaybackError.NoLongerAvailable || it is AuthError.SessionExpired
-    }
-}
 
 /**
  * Where a Retry starts: the place the listener sees, including any move made while the book was failed. A

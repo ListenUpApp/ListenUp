@@ -435,17 +435,17 @@ class BookDetailViewModel(
     }
 
     /**
-     * Book Detail's offline reason and error "Retry". For the book the player holds, stopped by a failure, it is the
-     * player's own Retry ([LoadedBookRetry]): a Play the server's absence stopped plays once the server answers, where a
-     * bare reconnect would clear the error and leave the book silently paused. Otherwise it forces a fresh
-     * server-reachability check, tearing down and re-opening the sync firehose so the reachability indicator recovers
-     * without waiting on the automatic backoff loop.
+     * Book Detail's offline reason and error "Retry": ask the server again, tearing down and re-opening the sync
+     * firehose so the reachability indicator recovers without waiting on the automatic backoff loop. For the page's
+     * book the player answers ([LoadedBookRetry]), so a Play of it the server's absence stopped plays once the server
+     * answers, where a bare reconnect would clear the error and leave the book silently paused.
      */
     fun retryConnection() {
         val bookId = bookIdFlow.value?.let(::BookId)
-        if (bookId != null && loadedBookRetry.retryLoadedBook(bookId)) return
-        viewModelScope.launch {
-            serverReachability.retry()
+        if (bookId != null) {
+            loadedBookRetry.retryServerFor(bookId)
+        } else {
+            viewModelScope.launch { serverReachability.retry() }
         }
     }
 

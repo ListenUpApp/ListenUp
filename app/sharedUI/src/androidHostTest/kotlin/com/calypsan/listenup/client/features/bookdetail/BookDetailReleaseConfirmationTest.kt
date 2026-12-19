@@ -263,7 +263,7 @@ class BookDetailReleaseConfirmationTest {
                 },
             loadedBookRetry =
                 object : LoadedBookRetry {
-                    override fun retryLoadedBook(bookId: BookId): Boolean = false
+                    override fun retryServerFor(bookId: BookId) = Unit
                 },
         )
     }

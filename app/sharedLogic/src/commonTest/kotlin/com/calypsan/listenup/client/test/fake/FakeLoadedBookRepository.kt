@@ -37,15 +37,12 @@ internal class FakeLoadedBookPlayhead(
     override val playhead: MutableStateFlow<BookPlayhead?> = MutableStateFlow(null),
 ) : LoadedBookPlayhead
 
-/** The player's Retry for Book Detail specs: retries the book in [stoppedBookId] only, recording each it was offered. */
-internal class FakeLoadedBookRetry(
-    var stoppedBookId: BookId? = null,
-) : LoadedBookRetry {
-    /** Every book Book Detail offered to the player's Retry, in order. */
-    val offered = mutableListOf<BookId>()
+/** The player's answer to Book Detail's Retry, for Book Detail specs: records each book it was asked about. */
+internal class FakeLoadedBookRetry : LoadedBookRetry {
+    /** Every book Book Detail handed to the player, in order. */
+    val retried = mutableListOf<BookId>()
 
-    override fun retryLoadedBook(bookId: BookId): Boolean {
-        offered += bookId
-        return bookId == stoppedBookId
+    override fun retryServerFor(bookId: BookId) {
+        retried += bookId
     }
 }

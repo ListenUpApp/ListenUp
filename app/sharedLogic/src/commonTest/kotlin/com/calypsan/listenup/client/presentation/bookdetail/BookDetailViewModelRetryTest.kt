@@ -12,8 +12,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 
 /**
- * Book Detail's "Can't reach your server" Retry. For the book the player holds, stopped by a failure, it is the
- * player's Retry, which probes the server and plays the book; for any other book it only probes the server again.
+ * Book Detail's "Can't reach your server" Retry is the player's to answer: it asks the server again, and plays the page's
+ * book only when a Play of it was stopped (`PlayerSessionRetryLoadedBookTest`).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class BookDetailViewModelRetryTest :
@@ -22,35 +22,31 @@ class BookDetailViewModelRetryTest :
         beforeTest { Dispatchers.setMain(dispatcher) }
         afterTest { Dispatchers.resetMain() }
 
-        test("Retry on the page of the player's stopped book is the player's Retry, which plays it") {
+        test("Retry hands the page's book to the player, inside the tap, and leaves the server probe to it") {
             runTest {
                 val f = BookDetailFixture()
-                f.loadedBookRetry.stoppedBookId = BookId("book-1")
                 val vm = watch(f.build())
                 vm.loadBook("book-1")
                 advanceUntilIdle()
 
                 vm.retryConnection()
-                advanceUntilIdle()
 
-                f.loadedBookRetry.offered shouldBe [BookId("book-1")]
-                // The player's Retry probes the server itself; a second probe here would only race it.
+                // Nothing has been dispatched since the call: a browser only plays sound inside the tap.
+                f.loadedBookRetry.retried shouldBe [BookId("book-1")]
+                advanceUntilIdle()
                 f.reachabilityRetries shouldBe 0
             }
         }
 
-        test("Retry on the page of a book the player is not stopped on only probes the server again") {
+        test("Retry before the page has a book asks the server itself") {
             runTest {
                 val f = BookDetailFixture()
-                f.loadedBookRetry.stoppedBookId = BookId("another-book")
                 val vm = watch(f.build())
-                vm.loadBook("book-1")
-                advanceUntilIdle()
 
                 vm.retryConnection()
                 advanceUntilIdle()
 
-                f.loadedBookRetry.offered shouldBe [BookId("book-1")]
+                f.loadedBookRetry.retried shouldBe []
                 f.reachabilityRetries shouldBe 1
             }
         }

@@ -100,7 +100,7 @@ internal class BookDetailFixture {
     /** The book's chapters as Room holds them. */
     val chapters = MutableStateFlow<List<Chapter>>([])
 
-    /** The player's Retry; no book is stopped by default, so Book Detail's Retry is only a reconnect. */
+    /** The player's answer to Book Detail's Retry. */
     val loadedBookRetry = FakeLoadedBookRetry()
 
     /** How many times Book Detail asked the server to be probed again. */
