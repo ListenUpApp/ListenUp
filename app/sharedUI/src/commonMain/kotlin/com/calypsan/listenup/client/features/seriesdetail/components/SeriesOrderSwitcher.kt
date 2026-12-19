@@ -55,10 +55,7 @@ internal fun SeriesOrderSwitcher(
         OrderButtonGroup(
             order = state.order,
             onChoose = choose,
-            onOpenSheet = {
-                haptics.press()
-                isSheetOpen = true
-            },
+            onOpenSheet = { isSheetOpen = true },
         )
         SeriesOrderSource(state = state, onSeriesClick = onSeriesClick)
     }
@@ -81,6 +78,12 @@ private fun OrderButtonGroup(
     onChoose: (SeriesOrderChoiceUi) -> Unit,
     onOpenSheet: () -> Unit,
 ) {
+    val haptics = LocalHaptics.current
+    // The menu's two ways in make no feedback of their own; the full-width button below does.
+    val openFromMenu = {
+        haptics.press()
+        onOpenSheet()
+    }
     val builtIn =
         [
             ButtonGroupChoice<SeriesOrderChoiceUi>(
@@ -95,7 +98,7 @@ private fun OrderButtonGroup(
             ),
         ]
     ConnectedSelectButtonGroup(
-        choices = builtIn + listOfNotNull(order.featured?.toChoice(onOpenSheet)),
+        choices = builtIn + listOfNotNull(order.featured?.toChoice(openFromMenu)),
         selected = order.selected,
         onSelect = onChoose,
         groupLabel = stringResource(Res.string.series_order_switcher_label),

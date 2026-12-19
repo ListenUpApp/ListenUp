@@ -1,7 +1,11 @@
 package com.calypsan.listenup.client.features.seriesdetail
 
 import android.view.View
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -26,6 +30,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import com.calypsan.listenup.client.design.haptics.Haptics
+import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.theme.ListenUpTheme
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesCrumb
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
@@ -66,7 +72,12 @@ class SeriesOrderSwitcherTest {
     private val chosen = mutableListOf<SeriesOrderChoiceUi>()
     private val opened = mutableListOf<String>()
 
-    private val longNamed =
+    private val haptics = CountingHaptics()
+
+    private val longNamed = named(LONG_NAME)
+
+    /** Cosmere in an order called [name]. */
+    private fun named(name: String) =
         CosmereOrders.ultimate.copy(
             order =
                 CosmereOrders.ultimate.order.copy(
@@ -76,7 +87,7 @@ class SeriesOrderSwitcherTest {
                                 seriesId = "cosmere",
                                 seriesName = "Cosmere",
                                 isOwn = true,
-                                options = [CosmereOrders.option("ultimate", LONG_NAME, isSelected = true)],
+                                options = [CosmereOrders.option("ultimate", name, isSelected = true)],
                             ),
                         ],
                 ),
@@ -85,6 +96,11 @@ class SeriesOrderSwitcherTest {
     private fun render(
         state: SeriesDetailUiState.Ready,
         fontScale: Float = 1f,
+    ) = render(fontScale) { state }
+
+    private fun render(
+        fontScale: Float = 1f,
+        state: () -> SeriesDetailUiState.Ready,
     ) {
         composeRule.setContent {
             val view = LocalView.current
@@ -92,19 +108,21 @@ class SeriesOrderSwitcherTest {
             // The app's own type: what fits a row depends on it.
             ListenUpTheme(dynamicColor = false) {
                 AtFontScale(fontScale) {
-                    NarrowSeriesDetailContent(
-                        state = state,
-                        onBackClick = {},
-                        onBookClick = {},
-                        onContributorClick = {},
-                        onShowAuthors = {},
-                        onEditClick = {},
-                        hierarchy =
-                            SeriesPageHierarchyActions(
-                                onSeriesClick = { opened += it },
-                                onChooseOrder = { chosen += it },
-                            ),
-                    )
+                    CompositionLocalProvider(LocalHaptics provides haptics) {
+                        NarrowSeriesDetailContent(
+                            state = state(),
+                            onBackClick = {},
+                            onBookClick = {},
+                            onContributorClick = {},
+                            onShowAuthors = {},
+                            onEditClick = {},
+                            hierarchy =
+                                SeriesPageHierarchyActions(
+                                    onSeriesClick = { opened += it },
+                                    onChooseOrder = { chosen += it },
+                                ),
+                        )
+                    }
                 }
             }
         }
@@ -268,6 +286,19 @@ class SeriesOrderSwitcherTest {
     }
 
     @Test
+    fun `a book the order holds twice is one of the books that are here`() {
+        val page = CosmereOrders.eraOne()
+        val list = page.order.list as SeriesOrderList.Numbered
+        val twice = list.copy(rows = list.rows + list.rows.first().copy(entryId = "again", number = 7))
+        render(page.copy(order = page.order.copy(list = twice)))
+
+        composeRule
+            .onNodeWithText(
+                "2 of its 12 books are in Mistborn Era 1. Numbers are their places in the full order.",
+            ).assertExists()
+    }
+
+    @Test
     fun `a choice made in between names the series that chose beside the one the order is from`() {
         render(CosmereOrders.eraOne(inheritedFrom = SeriesCrumb("mistborn", "Mistborn")))
 
@@ -317,6 +348,56 @@ class SeriesOrderSwitcherTest {
         third.right shouldBeLessThanOrEqualTo 360.dp
         composeRule.onNodeWithContentDescription("All reading orders").assertTouchTargetAtLeast()
         segment("Series order").assertTouchTargetAtLeast()
+    }
+
+    @Test
+    @Config(qualifiers = "w393dp-h3000dp-440dpi")
+    fun `at 440 dpi a name of any length keeps the three buttons`() = everyLengthKeepsTheButtons()
+
+    @Test
+    @Config(qualifiers = "w412dp-h3000dp-420dpi")
+    fun `at 420 dpi a name of any length keeps the three buttons`() = everyLengthKeepsTheButtons()
+
+    private fun everyLengthKeepsTheButtons() {
+        var name by mutableStateOf("")
+        render { named(name) }
+
+        val lost =
+            NAMES_OF_EVERY_LENGTH.filter { candidate ->
+                name = candidate
+                composeRule.waitForIdle()
+                composeRule.onAllNodes(isToggleable()).fetchSemanticsNodes().size != 3
+            }
+
+        lost shouldBe []
+    }
+
+    @Test
+    fun `opening the sheet from the arrow is felt once`() {
+        render(CosmereOrders.ultimate)
+
+        openSheet()
+
+        haptics.presses shouldBe 1
+    }
+
+    @Test
+    fun `opening the sheet from the order already showing is felt once`() {
+        render(CosmereOrders.ultimate)
+
+        segment(CosmereOrders.ULTIMATE).performClick()
+
+        haptics.presses shouldBe 1
+    }
+
+    @Test
+    fun `opening the sheet from the full-width button is felt once`() {
+        render(longNamed, fontScale = 2f)
+
+        composeRule.onNodeWithText("Order: $LONG_NAME").performClick()
+
+        composeRule.onNodeWithText("Reading orders").assertExists()
+        haptics.presses shouldBe 1
     }
 
     @Test
@@ -400,8 +481,30 @@ class SeriesOrderSwitcherTest {
                 ),
         )
 
+    private class CountingHaptics : Haptics {
+        var presses = 0
+
+        override fun selectionTick() = Unit
+
+        override fun press() {
+            presses++
+        }
+
+        override fun toggle(on: Boolean) = Unit
+
+        override fun longPress() = Unit
+
+        override fun thresholdActivate() = Unit
+
+        override fun commit() = Unit
+    }
+
     private companion object {
         const val LONG_NAME = "The Complete Cosmere Reading Order, Including Every Novella and Arcanum Unbounded"
+
+        /** [LONG_NAME] cut at every letter, then again behind a narrow one, for twice as many widths. */
+        val NAMES_OF_EVERY_LENGTH =
+            LONG_NAME.indices.map { LONG_NAME.take(it + 1).trim() }.flatMap { name -> [name, "i$name"] }
         val radioButton = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
         val selectedNode = SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)
     }

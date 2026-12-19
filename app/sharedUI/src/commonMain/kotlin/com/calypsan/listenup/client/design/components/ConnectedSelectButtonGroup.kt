@@ -272,7 +272,7 @@ private fun rowsFor(
     val everyRowFits =
         rows.all { row ->
             row.fold(0.dp) { width, index -> width + contentWidths[index] } + spacing * (row.size - 1) <=
-                rowWidth
+                rowWidth + ROUNDING_SLACK
         }
     return if (everyRowFits) rows else contentWidths.indices.chunked(PAIR)
 }
@@ -299,6 +299,12 @@ private val DEFAULT_MAX_WIDTH = 480.dp
 
 /** The least of a label worth showing beside its ▾, in ems: a word or so. */
 private const val SHORTEST_LABEL_EMS = 5
+
+/**
+ * How far past the row its widths may add up and still fit. A label shortened to exactly the room left comes out a
+ * hair over when the widths are added up again. Far less than a pixel on any screen.
+ */
+private val ROUNDING_SLACK = 0.01.dp
 
 /** The ▾'s glyph, inside its full-size target. */
 private val MENU_ICON_SIZE = 20.dp
