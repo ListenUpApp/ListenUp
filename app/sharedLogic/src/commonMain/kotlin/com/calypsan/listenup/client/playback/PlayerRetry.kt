@@ -177,14 +177,16 @@ internal class PlayerRetry(
                     // With no outage known, only the probe's end says the server was asked again.
                     if (failure != null) probing.join()
                     unavailableReason(asked.bookId).first { it == null }
-                    if (stage.value.isStopped()) load(asked.bookId, asked.start)
+                    val isStillLoaded = stage.value?.bookId == asked.bookId
+                    if (isStillLoaded && stage.value.isStopped()) load(asked.bookId, asked.start)
                 }
             }
     }
 
     /**
-     * Forget an unanswered ask once its book can be reached again: the player offers Play itself then, and a later outage
-     * is a new one. A Retry still waiting on its probe answers it instead.
+     * Forget a refused ask once its book can be reached again: the player offers Play itself then, and a later outage is a
+     * new one. A book that failed or halted goes on showing its error and Retry, so its ask stands. A Retry still waiting
+     * on its probe answers the ask instead.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     private suspend fun forgetOnceReachable() {
@@ -194,7 +196,7 @@ internal class PlayerRetry(
             .flatMapLatest { id -> if (id == null) emptyFlow() else unavailableReason(id).dropWhile { it == null } }
             .filter { it == null }
             .resubscribeOnFailure("retry.forgetOnceReachable")
-            .collect { if (stage.value.isStopped() && healing?.isActive != true) ask = null }
+            .collect { if (stage.value is SessionStage.Idle && healing?.isActive != true) ask = null }
     }
 
     private fun askFor(bookId: BookId): ListenerAsk? = ask?.takeIf { it.bookId == bookId }

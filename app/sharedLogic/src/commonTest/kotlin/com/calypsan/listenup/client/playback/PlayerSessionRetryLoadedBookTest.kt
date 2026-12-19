@@ -292,6 +292,19 @@ class PlayerSessionRetryLoadedBookTest :
                 }
             }
 
+            test("halted mid-listen, though the server came back and dropped again since: its error still stood") {
+                withPlayer { rig ->
+                    rig.session.playBook(book, startAtMs = null)
+                    runCurrent()
+                    loseTheStream(rig)
+                    listOf(false, true, false).forEach { reachable ->
+                        rig.serverKnownReachable(reachable)
+                        runCurrent()
+                    }
+                    retryFromThePage(rig, expectedLoads = 1)
+                }
+            }
+
             test("an assistant's start that played, then halted mid-listen: the listener was listening") {
                 withPlayer { rig ->
                     rig.session.playBookFor(CallerStart(book))
@@ -638,6 +651,22 @@ class PlayerSessionRetryLoadedBookTest :
                 }
             }
 
+            test("is called off when another book became the loaded one meanwhile") {
+                withPlayer { rig ->
+                    rig.withBook("b2")
+                    refusePlay(rig)
+                    rig.session.retryServerFor(book)
+                    runCurrent()
+                    rig.loadedBooks.rememberLoaded(BookId("b2"))
+                    runCurrent()
+                    rig.loaded.bookId shouldBe BookId("b2")
+                    rig.serverKnownReachable(true)
+                    runCurrent()
+                    rig.engine.loads.size shouldBe 2
+                    rig.loaded.bookId shouldBe BookId("b2")
+                }
+            }
+
             test("is called off by a pause before any audio: the stream dying after it loads nothing more") {
                 withPlayer { rig ->
                     refusePlay(rig)
@@ -784,6 +813,38 @@ class PlayerSessionRetryLoadedBookTest :
                     rig.serverKnownReachable(true)
                     runCurrent()
                     rig.engine.loads.drop(1) shouldBe [book to PlaybackStart.At(150_000), book to PlaybackStart.Resume]
+                }
+            }
+
+            test("its second load keeps a place the listener picked while the book was failed") {
+                withPlayer { rig ->
+                    rig.session.playBook(book, startAtMs = null)
+                    runCurrent()
+                    loseTheStream(rig)
+                    rig.session.seekTo(100_000)
+                    rig.serverKnownReachable(false)
+                    rig.failLoads(successfulLoad = 3)
+                    rig.session.retry()
+                    runCurrent()
+                    rig.serverKnownReachable(true)
+                    runCurrent()
+                    rig.engine.loads.drop(1) shouldBe
+                        [book to PlaybackStart.At(100_000), book to PlaybackStart.At(100_000)]
+                }
+            }
+
+            test("it starts a failed chapter tap from that chapter, though the server came back since") {
+                withPlayer { rig ->
+                    rig.failLoads()
+                    rig.session.playBook(book, startAtMs = 150_000)
+                    runCurrent()
+                    listOf(false, true).forEach { reachable ->
+                        rig.serverKnownReachable(reachable)
+                        runCurrent()
+                    }
+                    rig.session.retry()
+                    runCurrent()
+                    rig.engine.loads.last() shouldBe (book to PlaybackStart.At(150_000))
                 }
             }
 
