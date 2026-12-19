@@ -334,13 +334,19 @@ internal class SyncCatchUpClient(
         handler: SyncDomainHandler<T>,
         fetch: TargetedFetch,
     ): AppResult<Set<String>> =
+        when (fetch) {
+            is TargetedFetch.ByIds -> fetchMatching(handler, TargetedMatch.ID, fetch.ids)
+            is TargetedFetch.ByCollectionIds -> fetchMatching(handler, TargetedMatch.COLLECTION_ID, fetch.collectionIds)
+            is TargetedFetch.ByBookIds -> fetchMatching(handler, TargetedMatch.BOOK_ID, fetch.bookIds)
+            is TargetedFetch.WholeDomain -> catchUpTransient(handler)
+        }
+
+    private suspend fun <T : Any> fetchMatching(
+        handler: SyncDomainHandler<T>,
+        match: TargetedMatch,
+        values: List<String>,
+    ): AppResult<Set<String>> =
         pullCatching {
-            val [match, values] =
-                when (fetch) {
-                    is TargetedFetch.ByIds -> TargetedMatch.ID to fetch.ids
-                    is TargetedFetch.ByCollectionIds -> TargetedMatch.COLLECTION_ID to fetch.collectionIds
-                    is TargetedFetch.ByBookIds -> TargetedMatch.BOOK_ID to fetch.bookIds
-                }
             val returnedIds = mutableSetOf<String>()
             for (chunk in values.distinct().chunked(TARGETED_FETCH_LIMIT)) {
                 val page: DecodedPage<T> =

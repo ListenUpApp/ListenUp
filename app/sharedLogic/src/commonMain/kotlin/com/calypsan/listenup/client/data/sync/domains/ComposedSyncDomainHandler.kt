@@ -47,7 +47,11 @@ internal open class ComposedSyncDomainHandler<T : SyncPayload>(
         }
 
     override suspend fun discardUnacknowledged(outboxKey: String) {
-        domain.outboxKeying?.discardUnacknowledged?.invoke(outboxKey)
+        val discard = domain.outboxKeying?.discardUnacknowledged ?: return
+        // One transaction, so an edit queued since the heal began can't slip between the check and the discard.
+        transactionRunner.atomically {
+            if (!inFlightOutbox.isQueued(domainName, outboxKey)) discard(outboxKey)
+        }
     }
 
     init {
@@ -70,6 +74,7 @@ internal open class ComposedSyncDomainHandler<T : SyncPayload>(
                 }
 
                 is SyncEvent.Deleted -> {
+                    if (shieldsTombstone(event.id)) return@applyEventAtomically
                     when (val deletes = domain.deletes) {
                         is DeleteSemantics.SoftDelete -> {
                             deletes.tombstoneById(event.id, event.occurredAt, event.revision)
@@ -95,7 +100,7 @@ internal open class ComposedSyncDomainHandler<T : SyncPayload>(
                 return@applyEventAtomically
             }
             if (isTombstone) {
-                domain.apply.tombstoneFromItem(item)
+                if (!shieldsTombstone(syncId(item))) domain.apply.tombstoneFromItem(item)
             } else {
                 applyInbound(syncId(item), item)
             }
@@ -150,6 +155,12 @@ internal open class ComposedSyncDomainHandler<T : SyncPayload>(
         }
         applyConflictGuarded(payload)
     }
+
+    /** The shield for a tombstone, in a domain that asked for it: see [OutboxKeying.shieldsTombstones]. */
+    private suspend fun shieldsTombstone(id: String): Boolean =
+        (domain.outboxKeying?.shieldsTombstones == true && inFlightOutbox.isQueued(domainName, id)).also { isShielded ->
+            if (isShielded) logger.debug { "[$domainName] holding back the tombstone for $id — local edit in flight" }
+        }
 
     private suspend fun applyConflictGuarded(payload: T) {
         when (val conflict = domain.conflict) {

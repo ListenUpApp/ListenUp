@@ -159,9 +159,19 @@ internal interface ReadingOrderFollowDao {
     @Query("SELECT * FROM reading_order_follows WHERE id = :id LIMIT 1")
     suspend fun findById(id: String): ReadingOrderFollowEntity?
 
-    /** Live rows with revision <= [max], for digest computation. */
-    @Query("SELECT id AS id, revision FROM reading_order_follows WHERE deletedAt IS NULL AND revision <= :max")
+    /**
+     * Live rows with revision <= [max], for digest computation. A choice the server has not acknowledged
+     * (revision 0) is left out: its digest can't cover it.
+     */
+    @Query(
+        "SELECT id AS id, revision FROM reading_order_follows WHERE deletedAt IS NULL AND revision > 0 " +
+            "AND revision <= :max",
+    )
     suspend fun digestRows(max: Long): List<IdRevision>
+
+    /** Removes the choice [id] if the server never acknowledged it (revision 0). */
+    @Query("DELETE FROM reading_order_follows WHERE id = :id AND revision = 0")
+    suspend fun deleteUnacknowledged(id: String)
 
     /** The stored revision of [id], tombstones included; null when never seen. */
     @Query("SELECT revision FROM reading_order_follows WHERE id = :id LIMIT 1")

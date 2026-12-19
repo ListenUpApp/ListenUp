@@ -221,6 +221,7 @@ private class FakeEntryServer(
                     is TargetedFetch.ByIds -> row.id in fetch.ids
                     is TargetedFetch.ByBookIds -> row.bookId in fetch.bookIds
                     is TargetedFetch.ByCollectionIds -> false
+                    is TargetedFetch.WholeDomain -> true
                 }
             }
         matching.forEach { row ->

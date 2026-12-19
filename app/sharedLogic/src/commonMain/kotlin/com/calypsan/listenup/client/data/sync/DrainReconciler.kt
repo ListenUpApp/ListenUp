@@ -82,8 +82,8 @@ internal class DrainReconciler(
      * `(id, revision)` is unchanged, so no digest reconcile, `?since=` catch-up, or firehose echo repairs
      * a content-only divergence — only a targeted re-fetch does, translated from the op's key through
      * [SyncDomainHandler.refetchForOutboxKey] (skipped when the domain declares none can serve it). A re-read
-     * by id that comes back without the entity hands it to [SyncDomainHandler.discardUnacknowledged]: the
-     * server never stored what the op wrote, so no fetched row will replace it.
+     * by id, or of the whole domain, that comes back without the entity hands it to
+     * [SyncDomainHandler.discardUnacknowledged]: the server never stored what the op wrote, so no fetched row will replace it.
      * The equal-revision re-fetch applies through the normal `ServerWins` strict-`>` guard (equal
      * revisions are not stale), so no force override is needed.
      *
@@ -121,9 +121,9 @@ internal class DrainReconciler(
         val typed = handler as SyncDomainHandler<Any>
         return when (val result = catchUpMutex.withLock { catchUp.fetchTransient(typed, fetch) }) {
             is AppResult.Success -> {
-                // A re-read by id that came back without the entity: the server never stored what the op
+                // A re-read that covers the entity came back without it: the server never stored what the op
                 // wrote (a refused create under a client-minted id), so no fetched row can replace it.
-                if (fetch is TargetedFetch.ByIds && ref.entityId in fetch.ids && ref.entityId !in result.data) {
+                if (fetch.covers(ref.entityId) && ref.entityId !in result.data) {
                     handler.discardUnacknowledged(ref.entityId)
                 }
                 HealOutcome.Settled
@@ -153,6 +153,7 @@ internal class DrainReconciler(
      *  - A non-[AccessFilteredSyncHandler] domain (userScoped/global — positions, tags, series, …)
      *    can't be served by the server's access-filtered `pullByIds` (no wired driver), so a fetch
      *    would 500 and buy nothing; its echo converges via `?since=` catch-up / newer-wins instead.
+     *    One that declares [TargetedFetch.WholeDomain] is not skipped: that fetch needs no driver.
      *
      * Runs under the shared [catchUpMutex] so it serializes with catch-up/reconcile paging (never
      * concurrent), and NOT under [PendingOperationQueue.drain]'s own mutex (already released by the
@@ -177,14 +178,14 @@ internal class DrainReconciler(
             // 500 (and buy nothing — those echoes self-heal via `?since=` catch-up / newer-wins).
             // Skip them: reconcile-on-drain is a promptness optimization, and the digest reconcile is
             // the convergence backstop.
-            if (handler !is AccessFilteredSyncHandler) {
+            val fetches = refs.mapNotNull { handler.refetchForOutboxKey(it.entityId) }.merged()
+            if (handler !is AccessFilteredSyncHandler && TargetedFetch.WholeDomain !in fetches) {
                 logger.debug {
                     "reconcile-on-drain: '$domainName' is not access-gated; skipping targeted fetch " +
                         "(its echo converges via catch-up / newer-wins)"
                 }
                 continue
             }
-            val fetches = refs.mapNotNull { handler.refetchForOutboxKey(it.entityId) }.merged()
 
             @Suppress("UNCHECKED_CAST")
             val typed = handler as SyncDomainHandler<Any>
@@ -201,10 +202,18 @@ internal class DrainReconciler(
     }
 }
 
+/** Whether this fetch would return the entity with wire id [entityId], if the server had it. */
+private fun TargetedFetch.covers(entityId: String): Boolean =
+    when (this) {
+        is TargetedFetch.ByIds -> entityId in ids
+        is TargetedFetch.WholeDomain -> true
+        is TargetedFetch.ByCollectionIds, is TargetedFetch.ByBookIds -> false
+    }
+
 /**
  * One fetch per kind, its values de-duplicated — so a wave's refs cost one fetch per match column.
  * The `when` is exhaustive, so a new [TargetedFetch] variant fails to compile here rather than being
- * silently dropped.
+ * silently dropped. A whole-domain fetch covers all the others.
  */
 private fun List<TargetedFetch>.merged(): List<TargetedFetch> {
     val ids = mutableListOf<String>()
@@ -215,6 +224,7 @@ private fun List<TargetedFetch>.merged(): List<TargetedFetch> {
             is TargetedFetch.ByIds -> ids += fetch.ids
             is TargetedFetch.ByCollectionIds -> collectionIds += fetch.collectionIds
             is TargetedFetch.ByBookIds -> bookIds += fetch.bookIds
+            is TargetedFetch.WholeDomain -> return [fetch]
         }
     }
     return listOfNotNull(

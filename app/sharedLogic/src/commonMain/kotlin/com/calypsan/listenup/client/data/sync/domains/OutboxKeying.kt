@@ -28,6 +28,13 @@ internal data class OutboxKeying<in T>(
      * without the key. Null for a domain whose heal is a re-fetch alone.
      */
     val discardUnacknowledged: (suspend (outboxKey: String) -> Unit)? = null,
+    /**
+     * Whether a queued op also holds back the server's tombstone for its row, as it always does a live row.
+     * For a domain where the op after a delete can bring the same row back: the delete's own frame would
+     * otherwise undo it. Needs ops keyed by the wire id, since a tombstone names nothing else, and a
+     * [refetchFor] that returns tombstones, so one held back lands when the op drains.
+     */
+    val shieldsTombstones: Boolean = false,
 )
 
 /** The outbox key of a junction row: its `"parent:child"` pair, e.g. `"$bookId:$moodId"`. */

@@ -77,8 +77,8 @@ internal sealed interface FromZeroPull {
 }
 
 /**
- * A targeted, cursor-agnostic fetch of a subset of an access-gated domain — names WHICH rows to
- * pull for the scoped `AccessChanged` delta. The server access-filters the result regardless, so a
+ * A targeted, cursor-agnostic fetch — names WHICH rows to pull, for the scoped `AccessChanged` delta and for
+ * re-reading the entity behind an outbox op. The server access-filters the result regardless, so a
  * returned row is one the caller may still see.
  */
 internal sealed interface TargetedFetch {
@@ -102,4 +102,10 @@ internal sealed interface TargetedFetch {
     data class ByBookIds(
         val bookIds: List<String>,
     ) : TargetedFetch
+
+    /**
+     * Every row of the domain, tombstones included. For a user-scoped domain, which the server never serves by
+     * id, and only a small one: it pages from zero every time.
+     */
+    data object WholeDomain : TargetedFetch
 }

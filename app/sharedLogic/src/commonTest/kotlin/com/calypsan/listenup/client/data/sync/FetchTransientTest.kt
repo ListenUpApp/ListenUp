@@ -13,6 +13,7 @@ import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.data.remote.forTest
 import com.calypsan.listenup.client.test.db.passThroughTransactionRunner
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
@@ -36,6 +37,26 @@ class FetchTransientTest :
 
         fun fakeService(record: MutableList<RecordedCall>): FakeSyncStreamService =
             object : FakeSyncStreamService() {
+                override suspend fun pullDomain(
+                    domain: String,
+                    since: Long,
+                    limit: Int,
+                ): AppResult<SyncPage> =
+                    AppResult.Success(
+                        syncPageOf(
+                            domain = domain,
+                            serializer = Tag.serializer(),
+                            items =
+                                if (since == 0L) {
+                                    [Tag("a", "a", "a", 1L, 10L)]
+                                } else {
+                                    [Tag("b", "b", "b", 2L, 10L), Tag("gone", "gone", "gone", 3L, 10L, deletedAt = 10L)]
+                                },
+                            nextCursor = if (since == 0L) 1L else 3L,
+                            hasMore = since == 0L,
+                        ),
+                    )
+
                 override suspend fun pullByIds(
                     domain: String,
                     match: TargetedMatch,
@@ -117,6 +138,22 @@ class FetchTransientTest :
                 calls.single().domain shouldBe "tags"
                 calls.single().match shouldBe TargetedMatch.COLLECTION_ID
                 calls.single().ids shouldBe ["c1"]
+            }
+        }
+
+        test("WholeDomain reads every page from zero, returns the live ids, and leaves the cursor alone") {
+            runTest {
+                val calls = mutableListOf<RecordedCall>()
+                val seen = mutableListOf<Tag>()
+                val dao = InMemoryCursorDao()
+                dao.setCursor(SyncCursorEntity("tags", 99L))
+
+                val result = client(fakeService(calls), dao).fetchTransient(tagHandler(seen), TargetedFetch.WholeDomain)
+
+                result shouldBe AppResult.Success(setOf("a", "b"))
+                seen.map { it.id } shouldContainExactly ["a", "b", "gone"]
+                calls.shouldBeEmpty()
+                dao.getCursor("tags") shouldBe 99L
             }
         }
 
