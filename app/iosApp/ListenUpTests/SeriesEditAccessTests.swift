@@ -24,6 +24,7 @@ struct SeriesEditAccessTests {
             childSeries: [],
             bookSections: [],
             resumeBook: nil,
+            order: .builtIn(),
             canEditMetadata: canEditMetadata,
             isOnline: isOnline
         )

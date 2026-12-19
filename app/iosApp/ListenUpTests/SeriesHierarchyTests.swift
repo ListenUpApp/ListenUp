@@ -108,7 +108,7 @@ struct SeriesGroupedContinueTests {
 
     @Test func startedNamesTheBook() {
         #expect(
-            SeriesDetailObserver.groupedContinueLabel(resume("The Hero of Ages", hasStarted: true))
+            SeriesDetailObserver.namedContinueLabel(resume("The Hero of Ages", hasStarted: true))
                 == "Continue The Hero of Ages"
         )
     }
@@ -117,13 +117,13 @@ struct SeriesGroupedContinueTests {
     /// web do; the line underneath says where.
     @Test func neverStartedStartsTheBook() {
         #expect(
-            SeriesDetailObserver.groupedContinueLabel(resume("The Final Empire", hasStarted: false))
+            SeriesDetailObserver.namedContinueLabel(resume("The Final Empire", hasStarted: false))
                 == "Start The Final Empire"
         )
     }
 
     @Test func allFinishedListensAgain() {
-        #expect(SeriesDetailObserver.groupedContinueLabel(nil) == "Listen again")
+        #expect(SeriesDetailObserver.namedContinueLabel(nil) == "Listen again")
     }
 }
 

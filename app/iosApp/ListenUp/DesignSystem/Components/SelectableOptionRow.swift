@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// One option in a single-choice `List`/`Form` section: a leading ``IconTile``, a title / subtitle,
-/// and a trailing checkmark on the chosen row. Several in one `Section` make the choice — the
+/// One option in a single-choice `List`/`Form` section: a leading ``IconTile`` when it has one, a title
+/// and subtitle, and a trailing checkmark on the chosen row. Several in one `Section` make the choice — the
 /// iOS list idiom for picking one of a few options, with the system row highlight on tap.
 /// HIG, Lists and tables: "a table that lists options often highlights a row only briefly before
 /// adding an image — such as a checkmark — indicating that the item is selected."
@@ -9,7 +9,7 @@ import SwiftUI
 /// Generic by intent — used for the Member / Admin access-level choice, but it carries no Admin
 /// vocabulary in its API.
 struct SelectableOptionRow: View {
-    let systemImage: String
+    var systemImage: String?
     let title: String
     var subtitle: String?
     let isSelected: Bool
@@ -18,8 +18,10 @@ struct SelectableOptionRow: View {
     var body: some View {
         Button(action: onSelect) {
             HStack(spacing: 13) {
-                IconTile(systemImage: systemImage)
-                    .accessibilityHidden(true)
+                if let systemImage {
+                    IconTile(systemImage: systemImage)
+                        .accessibilityHidden(true)
+                }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title)
                         .font(.body)

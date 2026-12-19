@@ -1,12 +1,12 @@
 import SwiftUI
 
 /// One book in the Series-detail "Books in Series" list. Cover + completion badge,
-/// sequence eyebrow, title, an in-progress bar or metadata line, and a play/pause
+/// eyebrow ("Book 3", or the year in Publication order), title, an in-progress bar or metadata line, and a play/pause
 /// button. The whole row navigates to the book; the button toggles playback. A `List` row: the list
 /// supplies its insets and separator.
 struct SeriesBookRow: View {
     let book: BookRow
-    let sequence: String?
+    let eyebrow: String?
     let progress: ListeningProgress?
     let isFinished: Bool
     let isPlaying: Bool
@@ -16,10 +16,10 @@ struct SeriesBookRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            cover
+            SeriesBookCover(book: book, isFinished: isFinished)
             VStack(alignment: .leading, spacing: 2) {
-                if let sequence, !sequence.isEmpty {
-                    Text(String(localized: .seriesBookNumber(sequence)))
+                if let eyebrow {
+                    Text(eyebrow)
                         .font(.caption2.weight(.bold))
                         .kerning(0.4)
                         .textCase(.uppercase)
@@ -42,32 +42,14 @@ struct SeriesBookRow: View {
         .contentShape(Rectangle())
     }
 
-    private var cover: some View {
-        BookCoverImage(book: book)
-            .accessibilityHidden(true)
-            .frame(width: 54, height: 54)
-            .clipShape(RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
-            .restrictedMarker(bookId: book.id, compact: true)
-            .accessibilityHidden(true)
-            .overlay(alignment: .bottomTrailing) {
-                if isFinished {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 11, weight: .bold)) // decorative fixed size
-                        .foregroundStyle(Color.luOnTint)
-                        .frame(width: 22, height: 22)
-                        .background(Circle().fill(Color.luTint))
-                        .overlay(Circle().stroke(Color.luSurface2, lineWidth: 2))
-                        .offset(x: 4, y: 4)
-                }
-            }
-    }
-
     @ViewBuilder private var detail: some View {
         if let progress, !isFinished {
             HStack(spacing: 9) {
                 ProgressBar(progress: progress.fraction)
-                    .frame(width: 150, height: 4)
+                    .frame(maxWidth: 150)
+                    .frame(height: 4)
                 Text("\(progress.percent)%")
+                    .fixedSize()
                     .font(.caption).monospacedDigit()
                     .foregroundStyle(.secondary)
             }
@@ -98,5 +80,31 @@ struct SeriesBookRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(String(localized: isPlaying ? "player.pause" : "player.play"))
+    }
+}
+
+/// A book's cover in the series page's rows, with the lock on a restricted book and a check on a finished one.
+struct SeriesBookCover: View {
+    let book: BookRow
+    let isFinished: Bool
+
+    var body: some View {
+        BookCoverImage(book: book)
+            .accessibilityHidden(true)
+            .frame(width: 54, height: 54)
+            .clipShape(RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+            .restrictedMarker(bookId: book.id, compact: true)
+            .accessibilityHidden(true)
+            .overlay(alignment: .bottomTrailing) {
+                if isFinished {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 11, weight: .bold)) // decorative fixed size
+                        .foregroundStyle(Color.luOnTint)
+                        .frame(width: 22, height: 22)
+                        .background(Circle().fill(Color.luTint))
+                        .overlay(Circle().stroke(Color.luSurface2, lineWidth: 2))
+                        .offset(x: 4, y: 4)
+                }
+            }
     }
 }

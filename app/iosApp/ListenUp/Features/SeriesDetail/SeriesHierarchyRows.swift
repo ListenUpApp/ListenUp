@@ -67,17 +67,7 @@ struct SeriesGroupHeader: View {
             Text(group.countLabel)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-            if group.isCollapsible {
-                Button(action: onToggle) {
-                    Image(systemName: "chevron.down")
-                        .font(.subheadline.weight(.semibold))
-                        .rotationEffect(.degrees(group.isCollapsed ? -90 : 0))
-                        .foregroundStyle(Color.luTint)
-                        .minimumTapTarget(visualSize: 20)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(String(localized: group.isCollapsed ? "common.expand" : "common.collapse"))
-            }
+            if group.isCollapsible { SeriesFoldButton(isCollapsed: group.isCollapsed, onToggle: onToggle) }
         }
         .textCase(nil)
     }
@@ -88,6 +78,24 @@ struct SeriesGroupHeader: View {
             .foregroundStyle(group.depth >= 2 ? .secondary : .primary)
             .multilineTextAlignment(.leading)
             .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// The chevron that folds or unfolds a group of the series page's books.
+struct SeriesFoldButton: View {
+    let isCollapsed: Bool
+    let onToggle: () -> Void
+
+    var body: some View {
+        Button(action: onToggle) {
+            Image(systemName: "chevron.down")
+                .font(.subheadline.weight(.semibold))
+                .rotationEffect(.degrees(isCollapsed ? -90 : 0))
+                .foregroundStyle(Color.luTint)
+                .minimumTapTarget(visualSize: 20)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(String(localized: isCollapsed ? "common.expand" : "common.collapse"))
     }
 }
 

@@ -124,7 +124,13 @@ extension SeriesBookGroup {
     }
 }
 
-/// The book a grouped page's Continue resumes, and where it sits.
+/// The book's place in the user-made order the page shows.
+struct ResumeOrderPlace: Hashable {
+    let name: String
+    let number: Int
+}
+
+/// The book a page's Continue resumes, and where it sits.
 struct SeriesResumeInfo: Hashable {
     let bookId: String
     let title: String
@@ -132,6 +138,8 @@ struct SeriesResumeInfo: Hashable {
     let sequence: String?
     /// The ViewModel's word on Start vs Continue, shared with Android and web so the three can't drift.
     let hasStarted: Bool
+    /// Set while a user-made order shows and the book is in it: Continue then names the book on every page.
+    var order: ResumeOrderPlace?
 }
 
 extension SeriesResumeInfo {
@@ -141,7 +149,8 @@ extension SeriesResumeInfo {
             title: resume.title,
             seriesName: resume.seriesName,
             sequence: resume.sequence,
-            hasStarted: resume.hasStarted
+            hasStarted: resume.hasStarted,
+            order: resume.order.map { ResumeOrderPlace(name: $0.name, number: Int($0.number)) }
         )
     }
 }

@@ -1,0 +1,158 @@
+import KotlinStdlib
+import ListenupContract
+import Shared
+@testable import ListenUp
+
+/// The series page's reading orders over a small Cosmere, as the shared ViewModel states them.
+enum SeriesOrderFixture {
+    static let ultimate = "Ultimate Read Order"
+    static let ultimatePick = SeriesOrderPick.userMade("ultimate")
+    static let cosmere = SeriesCrumb(id: "cosmere", name: "Cosmere")
+    static let mistborn = SeriesCrumb(id: "mistborn", name: "Mistborn")
+
+    static let elantris = libraryBook("el", title: "Elantris")
+    static let finalEmpire = libraryBook("fe", title: "The Final Empire")
+    static let heroOfAges = libraryBook("hoa", title: "The Hero of Ages")
+    static let warbreaker = libraryBook("wb", title: "Warbreaker")
+    static let books = [elantris, finalEmpire, heroOfAges, warbreaker]
+
+    static func option(
+        _ id: String, _ name: String, maker: String? = "Simon", booksHere: Int32 = 12, total: Int32 = 12,
+        isSelected: Bool = false
+    ) -> SeriesOrderOptionUi {
+        SeriesOrderOptionUi(
+            orderId: id, name: name, makerName: maker, booksHere: booksHere, total: total, isSelected: isSelected
+        )
+    }
+
+    static func group(_ series: SeriesCrumb, isOwn: Bool, _ options: [SeriesOrderOptionUi]) -> SeriesOrderGroupUi {
+        SeriesOrderGroupUi(seriesId: series.id, seriesName: series.name, isOwn: isOwn, options: options)
+    }
+
+    static func row(
+        _ number: Int32, _ book: BookListItem, series: String = "Mistborn Era 1", isAlsoIn: Bool = false,
+        sequence: String? = nil, entryId: String? = nil
+    ) -> OrderedBookRow {
+        OrderedBookRow(
+            entryId: entryId ?? "entry-\(number)",
+            number: number,
+            book: book,
+            place: BookPlaceUi(seriesName: series, isAlsoIn: isAlsoIn, sequence: sequence)
+        )
+    }
+
+    static let ultimateRows = [
+        row(1, elantris, series: "Elantris"),
+        row(2, finalEmpire, sequence: "1"),
+        row(3, heroOfAges, sequence: "3")
+    ]
+
+    static func numbered(
+        rows: [OrderedBookRow] = ultimateRows, total: Int32 = 3, fullOrderOn: SeriesCrumb? = nil,
+        notInOrder: [BookListItem] = [warbreaker], isCollapsed: Bool = true
+    ) -> SeriesOrderListNumbered {
+        SeriesOrderListNumbered(
+            name: ultimate, rows: rows, total: total, fullOrderOn: fullOrderOn, notInOrder: notInOrder,
+            isNotInOrderCollapsed: isCollapsed
+        )
+    }
+
+    /// Cosmere in the Ultimate Read Order, made for it by Simon.
+    static func following(_ list: SeriesOrderListNumbered = numbered()) -> SeriesOrderUi {
+        SeriesOrderUi(
+            selected: SeriesOrderChoiceUiUserMade(orderId: "ultimate"),
+            inheritedFrom: nil,
+            groups: [group(cosmere, isOwn: true, [
+                option("in-world", "In-world chronology", maker: "Jess", booksHere: 18, total: 18),
+                option("ultimate", ultimate, isSelected: true)
+            ])],
+            list: list
+        )
+    }
+
+    /// A sub-series' page showing Cosmere's order, because `inheritedFrom` follows it.
+    static func inherited(
+        from inheritedFrom: SeriesCrumb? = cosmere,
+        rows: [OrderedBookRow] = [row(2, finalEmpire, sequence: "1"), row(4, heroOfAges, sequence: "3")],
+        total: Int32 = 12,
+        notInOrder: [BookListItem] = []
+    ) -> SeriesOrderUi {
+        let here = Int32(rows.count)
+        return SeriesOrderUi(
+            selected: SeriesOrderChoiceUiUserMade(orderId: "ultimate"),
+            inheritedFrom: inheritedFrom,
+            groups: [group(cosmere, isOwn: false, [
+                option("ultimate", ultimate, booksHere: here, total: total, isSelected: true)
+            ])],
+            list: numbered(rows: rows, total: total, fullOrderOn: cosmere, notInOrder: notInOrder)
+        )
+    }
+
+    static func publication() -> SeriesOrderUi {
+        SeriesOrderUi(
+            selected: SeriesOrderChoiceUiPublication.shared,
+            inheritedFrom: nil,
+            groups: [],
+            list: SeriesOrderListByPublication(rows: [
+                DatedBookRow(book: elantris, year: 2005),
+                DatedBookRow(book: warbreaker, year: nil)
+            ])
+        )
+    }
+
+    /// A ten-hour book, `percent` of the way through.
+    static func progress(percent: Int64) -> BookProgressInProgress {
+        let book: Int64 = 36_000_000
+        guard let progress = BookProgress.Companion.shared.of(
+            positionMs: book * percent / 100, durationMs: book, finishedFlag: false
+        ) as? BookProgressInProgress else { preconditionFailure("\(percent)% is not in progress") }
+        return progress
+    }
+
+    static func ready(
+        name: String = "Cosmere", books: [BookListItem] = books, order: SeriesOrderUi = .builtIn(),
+        childSeries: [ChildSeriesUi] = [], bookSections: [SeriesBookSection] = [], resume: SeriesResumeUi? = nil,
+        progress: [BookId: BookProgressInProgress] = [:], finished: Set<BookId> = []
+    ) -> SeriesDetailUiStateReady {
+        SeriesDetailUiStateReady(
+            seriesId: "page", seriesName: name, seriesDescription: nil, seriesAuthors: [], seriesNarrator: nil,
+            coverPath: nil, featuredBookId: nil,
+            totalDuration: ExportedKotlinPackages.kotlin.time.Duration.Companion.shared.ZERO,
+            books: books, bookProgress: progress, finishedBookIds: finished,
+            resumeTarget: resume.map { BookId(value: $0.bookId) },
+            ancestors: [], childSeries: childSeries, bookSections: bookSections, resumeBook: resume, order: order,
+            canEditMetadata: false, isOnline: true
+        )
+    }
+
+    /// Continue at `heroOfAges`, at place `number` of the order showing.
+    static func resume(at number: Int32?) -> SeriesResumeUi {
+        SeriesResumeUi(
+            bookId: "hoa", title: "The Hero of Ages", seriesName: "Mistborn Era 1", sequence: "3", hasStarted: true,
+            order: number.map { ResumeOrderUi(name: ultimate, number: $0) }
+        )
+    }
+
+    /// An observer showing `state`, over a ViewModel with no series open.
+    static func observer(
+        _ state: SeriesDetailUiStateReady, announce: @escaping @MainActor (String) -> Void = { _ in }
+    ) -> SeriesDetailObserver {
+        let observer = SeriesDetailObserver(
+            viewModel: Dependencies.shared.createSeriesDetailViewModel(),
+            playerObserver: .detached(PlayerUiStateNothingLoaded.shared),
+            announce: announce
+        )
+        observer.apply(state)
+        return observer
+    }
+}
+
+extension SeriesOrderUi {
+    /// A page nobody has made an order for, in Series order.
+    static func builtIn(inheritedFrom: SeriesCrumb? = nil) -> SeriesOrderUi {
+        SeriesOrderUi(
+            selected: SeriesOrderChoiceUiSeries.shared, inheritedFrom: inheritedFrom, groups: [],
+            list: SeriesOrderListSections.shared
+        )
+    }
+}

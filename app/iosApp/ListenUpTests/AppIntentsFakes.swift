@@ -192,6 +192,7 @@ func libraryBook(_ id: String, title: String) -> BookListItem {
         description: nil,
         series: [],
         publishYear: nil,
+        releaseDate: nil,
         publisher: nil,
         language: nil,
         isbn: nil,

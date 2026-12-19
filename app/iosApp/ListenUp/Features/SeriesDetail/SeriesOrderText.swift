@@ -1,0 +1,112 @@
+import Foundation
+
+/// Every sentence the series page's reading orders speak. Pure over native values, so each is unit-tested.
+enum SeriesOrderText {
+    /// Between the facts of one line: "By Simon · 12 books".
+    private static let separator = " · "
+
+    /// "Series Order", "Publication Order", or the name its maker gave it.
+    static func name(of pick: SeriesOrderPick, userMadeName: String? = nil) -> String {
+        switch pick {
+        case .series: String(localized: "series.order_series_ios")
+        case .publication: String(localized: "series.order_publication_ios")
+        case .userMade: userMadeName ?? ""
+        }
+    }
+
+    // MARK: - The menu
+
+    /// "From Cosmere"
+    static func from(_ seriesName: String) -> String { String(localized: .seriesOrderFrom(seriesName)) }
+
+    /// "By Simon · 12 books", or "6 of 12 books here" for one that reaches beyond this page.
+    static func optionDetail(makerName: String?, booksHere: Int, total: Int) -> String {
+        let count = booksHere == total
+            ? SeriesHierarchyText.books(total)
+            : String(format: String(localized: "series.order_books_here_ios"), Int32(booksHere), Int32(total))
+        return joined(makerName.map(by), count)
+    }
+
+    /// "Search 11 orders"
+    static func search(_ count: Int) -> String {
+        String(format: String(localized: "series.order_search"), Int32(count))
+    }
+
+    /// "Choosing an order here changes Mistborn, not the series above it."
+    static func scopeNote(_ seriesName: String) -> String { String(localized: .seriesOrderScopeNote(seriesName)) }
+
+    // MARK: - Where the order comes from
+
+    /// "Following on Cosmere"
+    static func followingOn(_ seriesName: String) -> String { String(localized: .seriesOrderFollowingOn(seriesName)) }
+
+    /// "By Simon · 12 of 23 books", "By Simon · 12 books" when it holds them all, or that it holds none yet.
+    static func ownOrderLine(makerName: String?, booksInOrder: Int, booksOnPage: Int) -> String {
+        let coverage = switch booksInOrder {
+        case 0: String(localized: "series.order_empty")
+        case booksOnPage: SeriesHierarchyText.books(booksInOrder)
+        default:
+            String(format: String(localized: "series.order_books_on_page"), Int32(booksInOrder), Int32(booksOnPage))
+        }
+        return joined(makerName.map(by), coverage)
+    }
+
+    /// How much of an order made for a series above is on this page.
+    static func share(here: Int, total: Int, pageName: String) -> String {
+        if total == 0 { return String(localized: "series.order_empty") }
+        if here == total { return String(localized: .seriesOrderAllInHere(pageName)) }
+        if here == 1 {
+            return String(format: String(localized: "series.order_in_here_one"), Int32(total), pageName)
+        }
+        return String(format: String(localized: "series.order_in_here"), Int32(here), Int32(total), pageName)
+    }
+
+    /// "See Full Order on Cosmere"
+    static func seeFullOrder(on seriesName: String) -> String {
+        String(localized: .seriesOrderSeeFullIos(seriesName))
+    }
+
+    // MARK: - Rows
+
+    /// "2006", or "No date".
+    static func year(_ year: Int?) -> String { year.map(String.init) ?? String(localized: "series.order_undated") }
+
+    /// "Mistborn Era 1 · Book 2", "Also in Cosmere", or the series' name alone.
+    static func place(seriesName: String, isAlsoIn: Bool, sequence: String?) -> String {
+        if let sequence { return SeriesHierarchyText.continueWhere(seriesName: seriesName, sequence: sequence) }
+        return isAlsoIn ? SeriesHierarchyText.alsoIn(seriesName) : seriesName
+    }
+
+    /// "Finished", "42%", "Up next", or nil for a book not begun.
+    static func status(percent: Int?, isFinished: Bool, isNext: Bool) -> String? {
+        if isFinished { return String(localized: "series.book_finished") }
+        if let percent { return String(format: String(localized: "common.percent"), Int32(percent)) }
+        return isNext ? String(localized: "series.order_up_next") : nil
+    }
+
+    /// The line under a row's title: "Mistborn Era 1 · Book 3 · 42%".
+    static func rowDetail(_ place: String, status: String?) -> String {
+        // Breaks only after a dot, so no line starts with one and "Book 3" is never split.
+        let parts = place.components(separatedBy: separator) + [status].compactMap(\.self)
+        return ([parts[0]] + parts.dropFirst().map { $0.replacing(" ", with: "\u{00A0}") })
+            .joined(separator: "\u{00A0}· ")
+    }
+
+    /// A row as one VoiceOver element: "4, The Hero of Ages, Mistborn Era 1 · Book 3, 42%".
+    static func rowLabel(number: Int?, title: String, place: String, status: String?) -> String {
+        [number.map(String.init), title, place, status].compactMap(\.self).joined(separator: ", ")
+    }
+
+    // MARK: - The announcement
+
+    /// What VoiceOver hears when a pick takes effect: "Following Ultimate Read Order".
+    static func following(_ orderName: String) -> String {
+        String(localized: .seriesOrderFollowedA11Y(orderName))
+    }
+
+    private static func by(_ makerName: String) -> String { String(localized: .seriesOrderBy(makerName)) }
+
+    private static func joined(_ parts: String?...) -> String {
+        parts.compactMap(\.self).joined(separator: separator)
+    }
+}
