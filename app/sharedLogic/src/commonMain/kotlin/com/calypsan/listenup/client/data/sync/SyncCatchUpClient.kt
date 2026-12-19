@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.data.sync
 
 import com.calypsan.listenup.api.error.AppError
+import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.sync.SyncPayload
 import com.calypsan.listenup.api.sync.Tombstoned
 import com.calypsan.listenup.client.data.local.db.TransactionRunner
@@ -316,8 +317,10 @@ internal class SyncCatchUpClient(
                     }
                 }
                 val next = page.nextCursor
-                if (next != null) since = next
                 if (!page.hasMore) break
+                // More pages promised but no cursor to reach them: asking again would fetch this page forever,
+                // holding catchUpMutex. A failure, not a stop: callers remove the rows the returned ids leave out.
+                since = next ?: throw TypedAppErrorException(endlessPaging(handler.domainName, since))
             }
             accessibleIds
         }
@@ -402,3 +405,9 @@ internal class SyncCatchUpClient(
     /** Server-side domain discovery — the live repository registry, over RPC. */
     override suspend fun domains(): AppResult<List<String>> = channel.call(idempotent = true) { it.listDomains() }
 }
+
+private fun endlessPaging(
+    domainName: String,
+    since: Long,
+): AppError =
+    TransportError.DataMalformed(detail = "pullDomain($domainName) returned hasMore with no nextCursor at since=$since")

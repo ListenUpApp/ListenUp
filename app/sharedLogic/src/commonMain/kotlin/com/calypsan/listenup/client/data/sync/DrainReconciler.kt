@@ -65,9 +65,10 @@ internal class DrainReconciler(
                 logger.warn(e) { "reading the owed heals failed; they stay owed for the next sweep" }
                 return
             }
+        val domainReads = mutableMapOf<String, AppResult<Set<String>>>()
         for (heal in owed) {
             try {
-                if (healEntity(heal.entity) == HealOutcome.Settled) queue.settleHeal(heal)
+                if (healEntity(heal.entity, domainReads) == HealOutcome.Settled) queue.settleHeal(heal)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -83,7 +84,8 @@ internal class DrainReconciler(
      * a content-only divergence — only a targeted re-fetch does, translated from the op's key through
      * [SyncDomainHandler.refetchForOutboxKey] (skipped when the domain declares none can serve it). A re-read
      * by id, or of the whole domain, that comes back without the entity hands it to
-     * [SyncDomainHandler.discardUnacknowledged]: the server never stored what the op wrote, so no fetched row will replace it.
+     * [SyncDomainHandler.discardUnacknowledged]: the server never stored what the op wrote, so no fetched row will
+     * replace it.
      * The equal-revision re-fetch applies through the normal `ServerWins` strict-`>` guard (equal
      * revisions are not stale), so no force override is needed.
      *
@@ -95,9 +97,14 @@ internal class DrainReconciler(
      * [reconcileSentEntities], this does NOT skip ungated (userScoped/global) domains: the server's
      * by-id read now serves the curation domains, which is exactly where this heal is needed.
      *
+     * @param domainReads the [TargetedFetch.WholeDomain] reads this sweep has made, by domain, so that several
+     *   heals in one domain share one. Each heal was owed before the sweep's first read, so none needs a later one.
      * @return [HealOutcome.StillOwed] only when the fetch failed, so the heal must run again.
      */
-    suspend fun healEntity(ref: SentEntityRef): HealOutcome {
+    suspend fun healEntity(
+        ref: SentEntityRef,
+        domainReads: MutableMap<String, AppResult<Set<String>>> = mutableMapOf(),
+    ): HealOutcome {
         if (queue.hasQueuedOpFor(ref.domainName, ref.entityId)) return HealOutcome.Settled
         val handler =
             registry.lookup(ref.domainName) ?: run {
@@ -119,7 +126,13 @@ internal class DrainReconciler(
 
         @Suppress("UNCHECKED_CAST")
         val typed = handler as SyncDomainHandler<Any>
-        return when (val result = catchUpMutex.withLock { catchUp.fetchTransient(typed, fetch) }) {
+        val result =
+            if (fetch is TargetedFetch.WholeDomain) {
+                domainReads.getOrPut(ref.domainName) { catchUpMutex.withLock { catchUp.fetchTransient(typed, fetch) } }
+            } else {
+                catchUpMutex.withLock { catchUp.fetchTransient(typed, fetch) }
+            }
+        return when (result) {
             is AppResult.Success -> {
                 // A re-read that covers the entity came back without it: the server never stored what the op
                 // wrote (a refused create under a client-minted id), so no fetched row can replace it.

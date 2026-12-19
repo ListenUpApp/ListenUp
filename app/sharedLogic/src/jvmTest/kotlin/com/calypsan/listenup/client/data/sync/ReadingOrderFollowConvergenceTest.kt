@@ -105,6 +105,24 @@ class ReadingOrderFollowConvergenceTest :
             }
         }
 
+        test("choices refused together are healed by one read of the domain") {
+            withRig { rig ->
+                rig.send = { refused() }
+                rig.repository.choose(COSMERE, ReadingOrderChoice.PublicationOrder)
+                rig.repository.choose(SeriesId("mistborn"), ReadingOrderChoice.PublicationOrder)
+
+                rig.drain()
+
+                rig.repository
+                    .observeReadingOrders()
+                    .first()
+                    .choices
+                    .isEmpty() shouldBe true
+                rig.queue.pendingHeals().shouldBeEmpty()
+                rig.server.fetches shouldContainExactly [TargetedFetch.WholeDomain]
+            }
+        }
+
         test("a refused choice doesn't take a newer one, still queued, with it") {
             withRig { rig ->
                 rig.send = { refused() }
