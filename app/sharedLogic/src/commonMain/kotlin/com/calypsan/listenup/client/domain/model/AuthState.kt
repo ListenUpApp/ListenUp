@@ -85,9 +85,10 @@ sealed interface AuthState {
  * Written as an exhaustive `when` deliberately: a new [AuthState] variant must fail this build and
  * be classified explicitly, rather than defaulting to "not in the shell" wherever it is read.
  *
- * Note this is NOT the inverse of the Android Auto browse gate (`browseNeedsSignIn`): browse
- * deliberately serves the Room mirror during [AuthState.Initializing] / [AuthState.CheckingServer]
- * rather than flashing a sign-in prompt, whereas those states are emphatically not "in the shell".
+ * Note this is NOT the plain inverse of the Android Auto browse gate (`browseNeedsSignIn`): that
+ * gate walls a decided sign-in outside the shell, and serves the Room mirror during
+ * [AuthState.Initializing] / [AuthState.CheckingServer] rather than flashing a sign-in prompt,
+ * whereas those states are emphatically not "in the shell".
  */
 val AuthState.isInShell: Boolean
     get() =

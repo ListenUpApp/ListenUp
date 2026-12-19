@@ -4,6 +4,7 @@ import com.calypsan.listenup.api.AuthServiceAuthed
 import com.calypsan.listenup.api.AuthServicePublic
 import com.calypsan.listenup.api.InviteService
 import com.calypsan.listenup.api.InviteServicePublic
+import com.calypsan.listenup.client.data.auth.SignInDecision
 import com.calypsan.listenup.client.data.remote.RotatedTokenPresenter
 import com.calypsan.listenup.client.data.remote.RpcPolicy
 import com.calypsan.listenup.client.data.remote.rpcChannel
@@ -47,6 +48,7 @@ private val authModuleLogger = KotlinLogging.logger {}
  *
  * What lives here:
  *  - [AuthSession] / [AuthSessionStore] — token storage + auth-state flow.
+ *  - [SignInDecision] — the process's one, single-flight decision of who is signed in.
  *  - The four auth/invite `rpcChannel` singles — the split AuthService + InviteService contracts.
  *  - [AuthRepository] / [AuthRepositoryImpl] — the typed `AppResult` surface.
  *  - [RegistrationStatusStream] / [RegistrationPolicyStream] — the pre-auth RPC watches
@@ -92,6 +94,11 @@ internal val clientAuthModule: Module
                     scope = scope.get(qualifier = named(APP_SCOPE)),
                 )
             } bind AuthSession::class
+
+            // The process's one sign-in decision: started at launch on each platform, joined by a car's browse and an
+            // assistant's call in a process no screen has run in. Its scope outlives any caller, so a caller's wait
+            // running out never cancels the decision.
+            single { SignInDecision(auth = get(), scope = get(qualifier = named(APP_SCOPE))) }
 
             // The four auth/invite RPC channels — one line per service, no factory, no
             // repository-side result fold. Each `rpcChannel` single joins the RpcCacheInvalidator

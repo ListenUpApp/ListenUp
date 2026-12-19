@@ -10,14 +10,13 @@ import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
-import com.calypsan.listenup.api.error.AuthError
-import com.calypsan.listenup.api.result.AppResult
-import com.calypsan.listenup.client.assistant.AssistantSignIn
 import com.calypsan.listenup.client.automotive.AutoBrowseErrors
 import com.calypsan.listenup.client.automotive.BrowseTreeProvider
 import com.calypsan.listenup.client.automotive.CoverUri
 import com.calypsan.listenup.client.automotive.CustomActions
+import com.calypsan.listenup.client.automotive.browseNeedsSignIn
 import com.calypsan.listenup.client.automotive.isLastPage
+import com.calypsan.listenup.client.data.auth.SignInDecision
 import com.calypsan.listenup.client.automotive.paginate
 import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.domain.repository.LoadedBookRepository
@@ -50,7 +49,7 @@ internal class ListenUpSessionCallback(
     browseTreeProvider: BrowseTreeProvider,
     voiceIntentResolver: VoiceIntentResolver,
     homeRepository: HomeRepository,
-    private val signIn: AssistantSignIn,
+    private val signIn: SignInDecision,
     loadedBookRepository: LoadedBookRepository,
     private val serviceScope: CoroutineScope,
     transport: PlaybackTransport,
@@ -179,7 +178,7 @@ internal class ListenUpSessionCallback(
         return CallbackToFutureAdapter.getFuture { completer ->
             serviceScope.launch {
                 try {
-                    if (browseNeedsSignIn()) {
+                    if (shouldWallBrowse()) {
                         completer.set(LibraryResult.ofError(AutoBrowseErrors.signedOutError(context, copy)))
                         return@launch
                     }
@@ -211,7 +210,7 @@ internal class ListenUpSessionCallback(
         return CallbackToFutureAdapter.getFuture { completer ->
             serviceScope.launch {
                 try {
-                    if (browseNeedsSignIn()) {
+                    if (shouldWallBrowse()) {
                         logger.debug { "onGetItem: signed out — returning auth error" }
                         completer.set(LibraryResult.ofError(AutoBrowseErrors.signedOutError(context, copy)))
                         return@launch
@@ -279,7 +278,7 @@ internal class ListenUpSessionCallback(
         return CallbackToFutureAdapter.getFuture { completer ->
             serviceScope.launch {
                 try {
-                    if (browseNeedsSignIn()) {
+                    if (shouldWallBrowse()) {
                         logger.debug { "onSearch: signed out — returning auth error" }
                         completer.set(LibraryResult.ofError(AutoBrowseErrors.signedOutError(context, copy)))
                         return@launch
@@ -336,7 +335,7 @@ internal class ListenUpSessionCallback(
         return CallbackToFutureAdapter.getFuture { completer ->
             serviceScope.launch {
                 try {
-                    if (browseNeedsSignIn()) {
+                    if (shouldWallBrowse()) {
                         logger.debug { "onGetSearchResult: signed out — returning auth error" }
                         completer.set(LibraryResult.ofError(AutoBrowseErrors.signedOutError(context, copy)))
                         return@launch
@@ -369,17 +368,15 @@ internal class ListenUpSessionCallback(
     }
 
     /**
-     * Whether a browse call answers with the sign-in wall rather than the library: only when no one is signed in.
+     * Whether a browse call answers with the sign-in wall rather than the library.
      *
-     * The sign-in is decided first, through [signIn]: a car can start this service in a process no screen has run in,
-     * where nothing else decides it, and an undecided sign-in never walls, so a signed-out listener's car used to show
-     * an empty library instead of the prompt to sign in. [signIn] decides it and gives up after its bound, so the car is
-     * always answered. It answers [AuthError.SessionNotFound] for exactly the states `browseNeedsSignIn` walls, the
-     * predicate the sign-in refresh edge is derived from; a lapsed session, and a sign-in still undecided after the
-     * bound, serve the library this device holds.
+     * Waits for the process's sign-in decision first: a car can start this service before anything else has decided
+     * it, and an undecided sign-in never walls, so a signed-out listener's car used to show an empty library instead
+     * of the prompt to sign in. The wait is bounded, so the car is always answered; a sign-in still undecided when it
+     * runs out serves the library this device holds. The decided state is read through [browseNeedsSignIn], the
+     * predicate the wall's refresh is derived from, so the two never disagree.
      */
-    private suspend fun browseNeedsSignIn(): Boolean =
-        (signIn.signedIn() as? AppResult.Failure)?.error is AuthError.SessionNotFound
+    private suspend fun shouldWallBrowse(): Boolean = browseNeedsSignIn(signIn.awaitDecided())
 
     // ========== Playback Preparation ==========
 

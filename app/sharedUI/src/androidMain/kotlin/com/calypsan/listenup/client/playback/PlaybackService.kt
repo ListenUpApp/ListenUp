@@ -11,10 +11,10 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
-import com.calypsan.listenup.client.assistant.AssistantReadiness
 import com.calypsan.listenup.client.automotive.BrowseTree
 import com.calypsan.listenup.client.automotive.BrowseTreeProvider
-import com.calypsan.listenup.client.automotive.browseSignInEdges
+import com.calypsan.listenup.client.automotive.browseWallChanges
+import com.calypsan.listenup.client.data.auth.SignInDecision
 import com.calypsan.listenup.client.di.activatePlaybackController
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.HomeRepository
@@ -106,12 +106,7 @@ class PlaybackService :
     private val browseTreeProvider: BrowseTreeProvider by inject()
     private val authSession: AuthSession by inject()
 
-    /**
-     * Decides the sign-in for a car's browse calls, in a process the car may have started with no screen ever shown,
-     * where nothing else decides it. The readiness itself, never the `AssistantSignIn` Koin binds for assistants:
-     * that one also refuses while assistants are switched off, which has nothing to do with the car.
-     */
-    private val readiness: AssistantReadiness by inject()
+    private val signInDecision: SignInDecision by inject()
     private val voiceIntentResolver: VoiceIntentResolver by inject()
     private val homeRepository: HomeRepository by inject()
     private val castPreparer: CastPreparer by inject()
@@ -210,7 +205,7 @@ class PlaybackService :
         initializeCast()
         initializeNotificationProvider()
         bookkeeper.observeGain()
-        observeSignInForBrowseRefresh()
+        observeWallForBrowseRefresh()
 
         // Register callback for chapter changes to update notification
         playbackManager.onChapterChanged = { chapterInfo ->
@@ -320,7 +315,7 @@ class PlaybackService :
                     browseTreeProvider = browseTreeProvider,
                     voiceIntentResolver = voiceIntentResolver,
                     homeRepository = homeRepository,
-                    signIn = readiness,
+                    signIn = signInDecision,
                     loadedBookRepository = loadedBookRepository,
                     serviceScope = serviceScope,
                     transport = this,
@@ -447,22 +442,24 @@ class PlaybackService :
     }
 
     /**
-     * Re-query the Auto browse tree when the listener signs back in (#1245).
+     * Re-query the Auto browse tree whenever the sign-in wall goes up or comes down (#1245).
      *
-     * A head unit that was handed the signed-out browse error caches it and has no reason of its
-     * own to ask again — so signing in on the phone left the car showing a sign-in wall over a
-     * library that was, by then, perfectly readable. `notifyChildrenChanged` is the signal that
-     * closes that loop, and every statically-known node gets it: refreshing only the root would
-     * leave a unit parked on By Series still staring at the stale error.
+     * A head unit caches what it was last handed and has no reason of its own to ask again: signing
+     * in on the phone left the car showing a sign-in wall over a readable library, signing out left
+     * it showing a library the listener had left, and a tree served while the sign-in was still
+     * undecided stayed as it was once the sign-in turned out to be signed out.
+     * `notifyChildrenChanged` is the signal that closes that loop, and every statically-known node
+     * gets it: refreshing only the root would leave a unit parked on By Series still staring at the
+     * stale answer.
      *
-     * The edge itself comes from [browseSignInEdges], which derives it from the same predicate the
-     * browse callbacks gate on, so the refresh cannot disagree with the wall it is clearing.
+     * The change itself comes from [browseWallChanges], which derives it from the same predicate the
+     * browse callbacks gate on, so the refresh cannot disagree with the wall it puts up or clears.
      */
-    private fun observeSignInForBrowseRefresh() {
+    private fun observeWallForBrowseRefresh() {
         serviceScope.launch {
-            authSession.authState.browseSignInEdges().collect {
+            authSession.authState.browseWallChanges().collect {
                 val session = mediaLibrarySession ?: return@collect
-                logger.info { "Signed back in — refreshing the Auto browse tree" }
+                logger.info { "Sign-in wall changed — refreshing the Auto browse tree" }
                 BrowseTree.BROWSABLE_NODES.forEach { node ->
                     // Int.MAX_VALUE is Media3's documented "child count unknown" — the head unit
                     // re-queries onGetChildren for the real list, which is the whole point.

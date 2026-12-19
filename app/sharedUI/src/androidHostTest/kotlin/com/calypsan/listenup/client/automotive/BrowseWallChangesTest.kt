@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 
 /**
- * Pins the signed-out → signed-in edge that refreshes the Auto browse tree (#1245).
+ * Pins the changes in the sign-in wall, either way, that refresh the Auto browse tree (#1245).
  *
  * Pure Flow logic with no Android surface, so this is a plain Kotest [FunSpec] rather than the
  * Robolectric-runner shape [AutoBrowseErrorsTest] needs for its `PendingIntent` assertions. The
@@ -21,7 +21,7 @@ import kotlinx.coroutines.test.runTest
  * head unit to throw away what it has and ask again, so an edge that fired on every auth emission
  * would churn the browse tree of a car that is doing nothing wrong.
  */
-class BrowseSignInEdgesTest :
+class BrowseWallChangesTest :
     FunSpec({
 
         val user = UserId("u1")
@@ -29,7 +29,7 @@ class BrowseSignInEdgesTest :
 
         fun authenticated(session: String) = AuthState.Authenticated(user, SessionId(session))
 
-        suspend fun edgesOf(vararg states: AuthState): List<Unit> = flowOf(*states).browseSignInEdges().toList()
+        suspend fun edgesOf(vararg states: AuthState): List<Unit> = flowOf(*states).browseWallChanges().toList()
 
         test("fires once when a signed-out session becomes authenticated") {
             runTest {
@@ -47,7 +47,7 @@ class BrowseSignInEdgesTest :
 
         test("stays silent across the startup states that never gate browse") {
             // Initializing/CheckingServer resolve into Authenticated without ever showing a wall.
-            // Treating that as an edge would refresh the tree on every cold start.
+            // Treating that as a change would refresh the tree on every cold start.
             runTest {
                 edgesOf(AuthState.Initializing, AuthState.CheckingServer, authenticated("s1"))
                     .shouldBeEmpty()
@@ -63,16 +63,26 @@ class BrowseSignInEdgesTest :
             }
         }
 
-        test("does not fire on the signed-in to signed-out leg") {
+        // Signing out on the phone must reach the car too: a tree left showing the library has no
+        // reason of its own to ask again, and the next tap meets a library the listener has left.
+        test("fires once when the listener signs out") {
             runTest {
-                edgesOf(authenticated("s1"), signedOut).shouldBeEmpty()
+                edgesOf(authenticated("s1"), signedOut) shouldBe [Unit]
             }
         }
 
-        test("fires again on a second sign-out and sign-in") {
+        // A tree a car fetched while the sign-in was still undecided was served from Room, and must
+        // turn into the wall once the sign-in turns out to be signed out.
+        test("fires once when an undecided sign-in turns out to be signed out") {
+            runTest {
+                edgesOf(AuthState.Initializing, AuthState.CheckingServer, signedOut) shouldBe [Unit]
+            }
+        }
+
+        test("fires on every leg of a sign-out and a sign-in") {
             runTest {
                 edgesOf(signedOut, authenticated("s1"), signedOut, authenticated("s2")) shouldBe
-                    [Unit, Unit]
+                    [Unit, Unit, Unit]
             }
         }
     })

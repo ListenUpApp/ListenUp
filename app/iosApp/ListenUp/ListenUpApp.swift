@@ -13,6 +13,10 @@ struct ListenUpApp: App {
     init() {
         // Koin must be initialised before any UI (or observer) accesses it.
         ExportedKotlinPackages.com.calypsan.listenup.client.di.startDependencyInjection()
+        // Decide who is signed in now. This runs for every launch, a CarPlay-only one with no window
+        // included, and the car, the assistant's App Intents and the app's screens all read the one
+        // decision it starts; asking again joins it rather than deciding a second time.
+        KoinHelper.shared.getSignInDecision().start()
         // Device-local preferences — haptics, auto-rewind, Wi-Fi-only downloads — sit behind a
         // suspend read, so they arrive as a boot step or not at all: the shared StateFlows start on
         // hard-coded defaults and nothing else ever replaces them. Started here rather than awaited

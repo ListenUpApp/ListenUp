@@ -21,18 +21,9 @@ final class AuthStateObserver {
 
     // MARK: - Init
 
+    /// Observes only: the sign-in is decided once per process, by the decision `ListenUpApp.init` starts.
     init(authSession: any AuthSession = KoinHelper.shared.getAuthSession()) {
         self.authSession = authSession
-        Task {
-            do {
-                try await authSession.initializeAuthState()
-            } catch is CancellationError {
-            } catch {
-                // Don't silently swallow: a failed init leaves auth state stuck at
-                // `.initializing` (launch screen). Log it so the stall is diagnosable.
-                Log.error("Failed to initialize auth state", error: error)
-            }
-        }
         bridge.bind(authSession.authState) { [weak self] authState in
             self?.apply(authState)
         }

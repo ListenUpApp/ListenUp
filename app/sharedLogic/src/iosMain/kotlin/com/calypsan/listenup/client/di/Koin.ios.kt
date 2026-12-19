@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.di
 import androidx.lifecycle.ViewModel
 import com.calypsan.listenup.client.presentation.close
 import com.calypsan.listenup.client.domain.repository.LocalNetworkAccess
+import com.calypsan.listenup.client.data.auth.SignInDecision
 import com.calypsan.listenup.client.data.repository.AppleLocalNetworkAccess
 import com.calypsan.listenup.core.configureLogging
 import com.calypsan.listenup.client.core.logging.LogSinkRegistry
@@ -259,6 +260,12 @@ object KoinHelper {
     fun getAppStartupViewModel(): AppStartupViewModel = resolve(AppStartupViewModel::class)
 
     fun getAuthSession(): AuthSession = resolve(AuthSession::class)
+
+    /**
+     * The process's one sign-in decision. The app starts it at launch, which runs for a CarPlay-only launch too, so the
+     * car, the assistant's App Intents and the app's own screens all read one decided sign-in.
+     */
+    fun getSignInDecision(): SignInDecision = resolve(SignInDecision::class)
 
     /**
      * The app-wide error bus.

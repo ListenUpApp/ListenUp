@@ -6,60 +6,48 @@ import android.os.Bundle
 import androidx.media3.session.MediaConstants
 import androidx.media3.session.SessionError
 import com.calypsan.listenup.client.domain.model.AuthState
+import com.calypsan.listenup.client.domain.model.isInShell
 import com.calypsan.listenup.client.localization.SystemStrings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 
 /**
  * Whether the Auto browse surface should answer with the typed signed-out error instead of
- * content (#1239). Only genuinely signed-out states gate: transient startup states
- * ([AuthState.Initializing], [AuthState.CheckingServer]) must NOT flash a sign-in prompt —
- * browse reads Room and works offline while a stored session is being restored.
+ * content (#1239): a decided sign-in outside the shell ([isInShell]). The transient startup states
+ * ([AuthState.Initializing], [AuthState.CheckingServer]) must NOT flash a sign-in prompt — browse
+ * reads Room and works offline while a stored session is being restored — and a lapsed session is
+ * in the shell: credentials are dead but local data is intact (never stranded), so browse serves the
+ * Room mirror, exactly like the in-app shell's non-blocking "sign in to sync" affordance.
  *
- * The browse callbacks first have the sign-in decided, and wall when `AssistantReadiness.signedIn` answers
- * `SessionNotFound`, which it does for exactly the states this walls; [browseSignInEdges] reads this predicate.
+ * Read through [isInShell] so the mapping exists once: `AssistantReadiness.signedIn` tells an
+ * assistant no one is signed in for exactly these states.
  */
 internal fun browseNeedsSignIn(state: AuthState): Boolean =
-    when (state) {
-        is AuthState.NeedsServerUrl,
-        is AuthState.NeedsSetup,
-        is AuthState.NeedsLogin,
-        is AuthState.PendingApproval,
-        -> true
-
-        // SessionLapsed deliberately does NOT gate: credentials are dead but local data is
-        // intact (never stranded) — browse serves the Room mirror offline, exactly like the
-        // in-app shell, which shows a non-blocking "sign in to sync" affordance instead of a wall.
-        is AuthState.Initializing,
-        is AuthState.CheckingServer,
-        is AuthState.Authenticated,
-        is AuthState.SessionLapsed,
-        -> false
-    }
+    !state.isInShell && state !is AuthState.Initializing && state !is AuthState.CheckingServer
 
 /**
- * Emits once for every signed-out → signed-in edge in [this] auth state stream (#1245).
+ * Emits once for every change in whether [browseNeedsSignIn] walls the browse tree, either way, in
+ * [this] auth state stream (#1245).
  *
- * A head unit that was told to sign in has cached that error and has no reason of its own to ask
- * again — the listener signs in on the phone and the car keeps showing the wall until they back
- * out of the app and re-enter. This is the signal that closes that gap; the caller answers it with
+ * A head unit caches what it was last told and has no reason of its own to ask again. Signed in on
+ * the phone, the car kept showing the wall; signed out on the phone, it kept showing the library;
+ * and a tree served while the sign-in was still undecided stayed as it was once the sign-in turned
+ * out to be signed out. This is the signal that closes all three; the caller answers it with
  * `notifyChildrenChanged` so the browse tree re-queries in place.
  *
- * Derived from [browseNeedsSignIn] rather than matching [AuthState.Authenticated] directly, so the
- * edge can never disagree with the gate that produced the error — notably `SessionLapsed`, which
- * does not gate browse and so is not an edge worth refreshing for.
+ * Derived from [browseNeedsSignIn] rather than matching states directly, so the change can never
+ * disagree with the gate that produced the error — notably `SessionLapsed`, which does not gate
+ * browse and so is not a change worth refreshing for.
  *
- * The current state is dropped before filtering: a service that starts up already signed in has
- * nothing to refresh, and only a genuine transition is an edge.
+ * The current state is dropped: a service that starts up has nothing to refresh, and only a
+ * genuine transition is a change.
  */
-internal fun Flow<AuthState>.browseSignInEdges(): Flow<Unit> =
+internal fun Flow<AuthState>.browseWallChanges(): Flow<Unit> =
     map { browseNeedsSignIn(it) }
         .distinctUntilChanged()
         .drop(1)
-        .filter { needsSignIn -> !needsSignIn }
         .map { }
 
 /**

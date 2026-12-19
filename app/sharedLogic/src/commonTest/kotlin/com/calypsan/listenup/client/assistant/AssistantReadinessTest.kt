@@ -4,7 +4,9 @@ import com.calypsan.listenup.api.dto.auth.SessionId
 import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.data.auth.SignInDecision
 import com.calypsan.listenup.client.domain.model.AuthState
+import com.calypsan.listenup.client.domain.model.isInShell
 import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.playback.PlayerSessionRig
 import com.calypsan.listenup.client.playback.threeChapters
@@ -105,6 +107,30 @@ class AssistantReadinessTest :
             }
         }
 
+        // The car's sign-in wall (`browseNeedsSignIn`) and this answer both read `isInShell`: a decided sign-in outside
+        // the shell is the one a car walls and an assistant is told to sign in to, so the two can never disagree.
+        test("every decided sign-in outside the shell, and only those, is answered as no one signed in") {
+            val decided =
+                listOf(
+                    AuthState.NeedsServerUrl,
+                    AuthState.NeedsSetup,
+                    AuthState.NeedsLogin(),
+                    AuthState.PendingApproval(UserId("u1"), "u@example.com"),
+                    listener,
+                    AuthState.SessionLapsed(UserId("u1")),
+                )
+            decided.forEach { state ->
+                runTest {
+                    withReadiness { rig, readiness ->
+                        rig.auth.authState.value = state
+
+                        val noOneSignedIn = (readiness.signedIn() as? AppResult.Failure)?.error is AuthError.SessionNotFound
+                        noOneSignedIn shouldBe !state.isInShell
+                    }
+                }
+            }
+        }
+
         // ── restoredPlayer ────────────────────────────────────────────────────────────────────────────────
 
         test("the player is read once the book this device had loaded is restored, not before") {
@@ -184,7 +210,8 @@ private suspend fun TestScope.withReadiness(
 ) {
     val rig = PlayerSessionRig(this, storedBookId = storedBookId)
     try {
-        val readiness = AssistantReadiness(auth = rig.auth, session = rig.session, books = rig.books, within = BOUND)
+        val signIn = SignInDecision(rig.auth, backgroundScope, within = BOUND)
+        val readiness = AssistantReadiness(signIn = signIn, session = rig.session, books = rig.books, within = BOUND)
         body(rig, readiness)
     } finally {
         rig.close()
