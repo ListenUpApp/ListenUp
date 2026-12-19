@@ -89,7 +89,12 @@ interface AuthSession {
     /** Check if user has stored authentication tokens. */
     suspend fun isAuthenticated(): Boolean
 
-    /** Initialize authentication state on app startup. */
+    /**
+     * Decides [authState] from what this device has stored, asking the server only when nobody is signed in here.
+     *
+     * Leaves the state as it was when storage holds a sign-in it can't read right now: that is neither signed in nor
+     * signed out, and nothing stored is touched. At launch the state is then still [AuthState.Initializing].
+     */
     suspend fun initializeAuthState()
 
     /**

@@ -1,5 +1,6 @@
 import CarPlay
 import UIKit
+@preconcurrency import Shared
 
 /// Hosts the CarPlay scene.
 ///
@@ -90,6 +91,9 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     ) {
         self.interfaceController = interfaceController
 
+        // A car that connects asks for the sign-in, as Android Auto's browse does: one that couldn't be read at launch
+        // is tried again. Until it is decided the car shows the library this phone holds, never the wall.
+        KoinHelper.shared.getSignInDecision().start()
         let signIn = CarPlaySignInWrapper()
         self.signIn = signIn
 

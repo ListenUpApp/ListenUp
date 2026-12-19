@@ -79,7 +79,18 @@ class FakeAuthSession(
         onInitializeAuthState()
     }
 
-    override suspend fun checkServerStatus(): AuthState = authState.value
+    /** How many times the server was asked what a device with nobody signed in needs. */
+    var serverChecks: Int = 0
+        private set
+
+    /** What asking the server does; nothing by default, so the state stays as the test set it. */
+    var onCheckServerStatus: suspend () -> Unit = {}
+
+    override suspend fun checkServerStatus(): AuthState {
+        serverChecks++
+        onCheckServerStatus()
+        return authState.value
+    }
 
     override suspend fun refreshOpenRegistration() = Unit
 

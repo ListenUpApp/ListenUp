@@ -19,6 +19,9 @@ import kotlin.time.TimeSource
 
 private val logger = KotlinLogging.logger {}
 
+/** Where the server's address is stored; [AuthSessionStore] reads it too, to tell "none" from "unreadable". */
+internal const val KEY_SERVER_URL = "server_url"
+
 /**
  * Single source of truth for everything *non-auth* in app configuration:
  * server URL plumbing (local/remote/active), library identity, library display
@@ -84,7 +87,6 @@ internal class SettingsRepositoryImpl(
         field = MutableStateFlow(null)
 
     companion object {
-        private const val KEY_SERVER_URL = "server_url"
         private const val KEY_REMOTE_URL = "server_remote_url"
         private const val KEY_ACTIVE_URL = "active_url"
 

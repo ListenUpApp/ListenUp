@@ -16,6 +16,7 @@ import com.calypsan.listenup.client.domain.repository.InstanceRepository
 import com.calypsan.listenup.client.domain.repository.RegistrationPolicyStream
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import app.cash.turbine.test
+import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.sequentiallyReturns
 import dev.mokkery.everySuspend
@@ -27,6 +28,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +36,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.runCurrent
 
@@ -113,6 +117,8 @@ private class BlippingStorage(
     private val unreadableReads: MutableMap<String, Int>,
     /** Android folds a fault into null on plain [read]; Apple's Keychain read throws instead. */
     private val readFolds: Boolean = true,
+    /** False for a store that can't be written either: a Keystore whose key is broken for good. */
+    private val saves: Boolean = true,
 ) : SecureStorage {
     val data =
         mutableMapOf(
@@ -127,6 +133,7 @@ private class BlippingStorage(
         key: String,
         value: String,
     ) {
+        check(saves) { "The Keystore key is broken" }
         data[key] = value
     }
 
@@ -157,6 +164,19 @@ private class BlippingStorage(
 
     override suspend fun clear() = data.clear()
 }
+
+/** Every key the launch reads, unreadable however often it is tried. */
+private fun everythingUnreadable(): MutableMap<String, Int> =
+    [
+        "server_url",
+        "access_token",
+        "refresh_token",
+        "user_id",
+        "session_id",
+        "open_registration",
+        "pending_user_id",
+        "pending_email",
+    ].associateWithTo(mutableMapOf()) { Int.MAX_VALUE }
 
 private fun createMockServerConfig(): ServerConfig = mock<ServerConfig>()
 
@@ -474,7 +494,7 @@ class AuthSessionStoreTest :
             runTest {
                 val serverConfig = createMockServerConfig()
                 everySuspend { serverConfig.getServerUrl() } returns null
-                val store = createStore(serverConfig = serverConfig)
+                val store = createStore(storage = signedOutStorage(), serverConfig = serverConfig)
 
                 store.initializeAuthState()
 
@@ -508,7 +528,7 @@ class AuthSessionStoreTest :
                 everySuspend { storage.readCredential("access_token") } returns null
                 everySuspend { storage.readCredential("user_id") } returns null
                 everySuspend { storage.readCredential("session_id") } returns null
-                everySuspend { storage.read("pending_user_id") } returns null
+                everySuspend { storage.readCredential("pending_user_id") } returns null
                 everySuspend { storage.read("open_registration") } returns null
                 everySuspend { storage.save(any(), any()) } returns Unit
                 val store =
@@ -731,7 +751,7 @@ class AuthSessionStoreTest :
                 everySuspend { storage.readCredential("access_token") } returns "access123"
                 everySuspend { storage.readCredential("user_id") } returns null
                 everySuspend { storage.readCredential("session_id") } returns "session789"
-                everySuspend { storage.read("pending_user_id") } returns null
+                everySuspend { storage.readCredential("pending_user_id") } returns null
                 everySuspend { storage.read("open_registration") } returns null
                 everySuspend { storage.delete(any()) } returns Unit
                 val store = createStore(storage = storage, serverConfig = serverConfig)
@@ -750,7 +770,7 @@ class AuthSessionStoreTest :
                 everySuspend { storage.readCredential("access_token") } returns "access123"
                 everySuspend { storage.readCredential("user_id") } returns "user001"
                 everySuspend { storage.readCredential("session_id") } returns null
-                everySuspend { storage.read("pending_user_id") } returns null
+                everySuspend { storage.readCredential("pending_user_id") } returns null
                 everySuspend { storage.read("open_registration") } returns null
                 everySuspend { storage.delete(any()) } returns Unit
                 val store = createStore(storage = storage, serverConfig = serverConfig)
@@ -769,7 +789,7 @@ class AuthSessionStoreTest :
                 everySuspend { storage.readCredential("access_token") } returns "access123"
                 everySuspend { storage.readCredential("user_id") } returns null
                 everySuspend { storage.readCredential("session_id") } returns null
-                everySuspend { storage.read("pending_user_id") } returns null
+                everySuspend { storage.readCredential("pending_user_id") } returns null
                 everySuspend { storage.read("open_registration") } returns null
                 everySuspend { storage.delete(any()) } returns Unit
                 val store = createStore(storage = storage, serverConfig = serverConfig)
@@ -912,59 +932,157 @@ class AuthSessionStoreTest :
             }
         }
 
-        // An unreadable identity is not a corrupt one. Wiping here destroyed a session whose every
-        // byte was still on disk; this launch shows sign-in instead, and the next launch — Keystore
-        // back — finds the session intact.
-        test("a user_id that stays unreadable past every retry signs this launch out without deleting anything") {
+        // An unreadable sign-in is not a signed-out one. Deciding NeedsLogin here walled a signed-in listener out of
+        // their own library, cancelled their background sync and cleared their shortcuts over a Keystore outage, or
+        // a car plugged in before an iPhone's first unlock. It stays undecided, and the next ask reads it again.
+        test("a user_id that stays unreadable past every retry leaves the sign-in undecided and deletes nothing") {
             runTest {
                 val storage = BlippingStorage(mutableMapOf("user_id" to Int.MAX_VALUE))
                 val store = createStore(storage = storage, serverConfig = configuredServer())
 
                 store.initializeAuthState()
 
-                store.authState.value.shouldBeInstanceOf<AuthState.NeedsLogin>()
+                store.authState.value shouldBe AuthState.Initializing
                 storage.deleted shouldBe []
             }
         }
 
-        test("a Keystore outage across every credential at cold start deletes nothing") {
+        test("a sign-in unreadable at launch is found intact once storage can be read again") {
             runTest {
-                val storage =
-                    BlippingStorage(
-                        mutableMapOf("access_token" to Int.MAX_VALUE, "user_id" to Int.MAX_VALUE, "session_id" to Int.MAX_VALUE),
-                    )
+                val unreadable = mutableMapOf("access_token" to Int.MAX_VALUE, "user_id" to Int.MAX_VALUE, "session_id" to Int.MAX_VALUE)
+                val storage = BlippingStorage(unreadable)
                 val store = createStore(storage = storage, serverConfig = configuredServer())
 
                 store.initializeAuthState()
+                store.authState.value shouldBe AuthState.Initializing
+                unreadable.clear()
+                store.initializeAuthState()
 
-                store.authState.value.shouldBeInstanceOf<AuthState.NeedsLogin>()
+                store.authState.value shouldBe AuthState.Authenticated(UserId("user001"), SessionId("session789"))
                 storage.deleted shouldBe []
-                storage.data.keys shouldBe setOf("access_token", "refresh_token", "user_id", "session_id")
             }
         }
 
-        test("a locked Keychain whose every read throws never throws out of cold start and deletes nothing") {
+        test("a locked Keychain whose every read throws leaves the sign-in undecided and deletes nothing") {
             runTest {
-                val everything = Int.MAX_VALUE
-                val storage =
-                    BlippingStorage(
-                        mutableMapOf(
-                            "access_token" to everything,
-                            "refresh_token" to everything,
-                            "user_id" to everything,
-                            "session_id" to everything,
-                            "open_registration" to everything,
-                            "pending_user_id" to everything,
-                            "pending_email" to everything,
-                        ),
-                        readFolds = false,
-                    )
-                val store = createStore(storage = storage, serverConfig = configuredServer())
+                val storage = BlippingStorage(everythingUnreadable(), readFolds = false)
+                val serverConfig = createMockServerConfig()
+                everySuspend { serverConfig.getServerUrl() } calls { storage.read("server_url")?.let(::ServerUrl) }
+                val store = createStore(storage = storage, serverConfig = serverConfig)
 
                 store.initializeAuthState()
 
-                store.authState.value.shouldBeInstanceOf<AuthState.NeedsLogin>()
+                store.authState.value shouldBe AuthState.Initializing
                 storage.deleted shouldBe []
+            }
+        }
+
+        // Android's plain read folds an unreadable server address into "none", which sent a signed-in listener
+        // to the connect-a-server screen.
+        test("a server address that can't be read is not a device with no server") {
+            runTest {
+                val storage = BlippingStorage(mutableMapOf("server_url" to Int.MAX_VALUE))
+                val serverConfig = createMockServerConfig()
+                everySuspend { serverConfig.getServerUrl() } returns null
+                val store = createStore(storage = storage, serverConfig = serverConfig)
+
+                store.initializeAuthState()
+
+                store.authState.value shouldBe AuthState.Initializing
+            }
+        }
+
+        test("a pending registration that can't be read is not a device nobody registered on") {
+            runTest {
+                val storage = BlippingStorage(mutableMapOf("pending_user_id" to Int.MAX_VALUE))
+                storage.data.clear()
+                val store =
+                    createStore(
+                        storage = storage,
+                        serverConfig = configuredServer(),
+                        instanceRepository = serverSaying(setupRequired = false),
+                    )
+
+                store.initializeAuthState()
+
+                store.authState.value shouldBe AuthState.Initializing
+            }
+        }
+
+        // The way out for a store that will never be readable again (a Keystore key that stays broken): asking the
+        // server lands on sign-in even when storage can be neither read nor written.
+        test("checking the server reaches sign-in on a store that can be neither read nor written") {
+            runTest {
+                val storage = BlippingStorage(everythingUnreadable(), readFolds = false, saves = false)
+                val instanceRepository = createMockInstanceRepository()
+                everySuspend { instanceRepository.getServerInfo(forceRefresh = true) } calls {
+                    throw SecureStorageUnavailableException("server_url")
+                }
+                val store = createStore(storage = storage, instanceRepository = instanceRepository)
+
+                store.checkServerStatus() shouldBe AuthState.NeedsLogin()
+
+                store.authState.value shouldBe AuthState.NeedsLogin()
+                storage.deleted shouldBe []
+            }
+        }
+
+        test("a server's answer that can't be cached still counts") {
+            runTest {
+                val store =
+                    createStore(
+                        storage = BlippingStorage(mutableMapOf(), saves = false),
+                        instanceRepository = serverSaying(setupRequired = true),
+                    )
+
+                store.checkServerStatus() shouldBe AuthState.NeedsSetup
+                store.authState.value shouldBe AuthState.NeedsSetup
+            }
+        }
+
+        // ── A sign-in that lands while the launch is still deciding ──
+
+        test("a sign-in that lands while the server is being asked is not overwritten by its answer") {
+            runTest {
+                val answer = CompletableDeferred<AppResult<ServerInfo>>()
+                val instanceRepository = createMockInstanceRepository()
+                everySuspend { instanceRepository.getServerInfo(forceRefresh = true) } calls { answer.await() }
+                val store =
+                    createStore(
+                        storage = signedOutStorage(),
+                        serverConfig = configuredServer(),
+                        instanceRepository = instanceRepository,
+                    )
+
+                val launch = launch { store.initializeAuthState() }
+                runCurrent()
+                store.authState.value shouldBe AuthState.CheckingServer
+                store.saveAuthTokens(AccessToken("a"), RefreshToken("r"), "s", "u")
+                answer.complete(AppResult.Success(createTestServerInfo(setupRequired = false)))
+                launch.join()
+
+                store.authState.value shouldBe AuthState.Authenticated(UserId("u"), SessionId("s"))
+            }
+        }
+
+        test("a sign-in that lands while storage is still being read is not overwritten by what was read") {
+            runTest {
+                val storage = BlippingStorage(mutableMapOf("pending_user_id" to 1))
+                storage.data.clear()
+                val store =
+                    createStore(
+                        storage = storage,
+                        serverConfig = configuredServer(),
+                        instanceRepository = serverSaying(setupRequired = false),
+                    )
+
+                val launch = launch { store.initializeAuthState() }
+                runCurrent()
+                store.authState.value shouldBe AuthState.Initializing
+                store.saveAuthTokens(AccessToken("a"), RefreshToken("r"), "s", "u")
+                launch.join()
+
+                store.authState.value shouldBe AuthState.Authenticated(UserId("u"), SessionId("s"))
             }
         }
 

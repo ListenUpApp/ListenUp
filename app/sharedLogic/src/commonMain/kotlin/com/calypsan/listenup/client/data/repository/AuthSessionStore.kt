@@ -219,39 +219,56 @@ internal class AuthSessionStore(
      * and trigger re-auth, rather than being probed for here. The one branch that reaches the
      * network is the terminal one, where no session exists at all and only the server can say
      * whether the reader should be setting the instance up or signing in to it. See
-     * [deriveAuthState].
+     * [readStoredSignIn].
+     *
+     * Storage that holds a sign-in it can't read right now (Apple's Keychain before first unlock, a
+     * Keystore outage) decides nothing: the state stays as it was and every credential stays where it
+     * is, for a later call to read. A launch deciding for the first time also gives way to a sign-in
+     * that landed while it was reading.
      */
     override suspend fun initializeAuthState() {
-        authState.value =
+        val before = authState.value
+        val stored =
             try {
-                deriveAuthState()
+                readStoredSignIn()
             } catch (e: SecureStorageUnavailableException) {
-                // A storage that throws on a plain read (Apple's Keychain before first unlock) must
-                // not take cold start down with it, nor decide anything destructive: sign-in for this
-                // launch, every credential left where it is.
                 logger.warn {
-                    "Cold start couldn't read '${e.key}'; showing sign-in without touching stored credentials"
+                    "'${e.key}' is stored but still unreadable after every retry; the sign-in stays as it was"
                 }
-                DomainAuthState.NeedsLogin(openRegistration = false)
+                return
             }
+        if (before is DomainAuthState.Initializing && authState.value != before) return
+
+        // Nobody is signed in on this device, so "set this server up, or sign in to it?" is a
+        // question only the server can answer — and it is the one boot where the reader's very next
+        // action needs the network anyway. Every signed-in boot was answered from storage, so this
+        // costs nothing in the common case.
+        //
+        // This used to be answered from a cached flag, which stranded the reader in both
+        // directions. A stale "true" — cached on a first boot against an empty server, outliving an
+        // admin created anywhere else — offered to create an admin the server already had;
+        // `SetupViewModel` has no init that re-checks, only a `handleFailure` branch for
+        // `SetupAlreadyComplete`, so the reader discovered it by filling in the whole form and
+        // being told it was pointless. A stale "false" hid setup on a server whose users had been
+        // wiped, pinning them to a sign-in screen no account could satisfy. There is no cached
+        // answer to go stale now.
+        //
+        // [checkServerStatus] falls back to sign-in when the server cannot be reached, which is the
+        // safe direction: with no answer available a sign-in screen is merely useless, where a
+        // setup form would be actively wrong.
+        if (stored == null) checkServerStatus() else authState.value = stored
     }
 
-    private suspend fun deriveAuthState(): DomainAuthState {
-        val serverUrl = serverConfig.getServerUrl()
-        if (serverUrl == null) {
-            return DomainAuthState.NeedsServerUrl
-        }
+    /**
+     * The sign-in this device's storage holds, or null when it holds none and only the server can say
+     * what comes next.
+     *
+     * @throws SecureStorageUnavailableException when something stored stays unreadable past every retry.
+     */
+    private suspend fun readStoredSignIn(): DomainAuthState? {
+        if (!retryingUnreadable { serverIsConfigured() }) return DomainAuthState.NeedsServerUrl
 
-        val credentials = readSessionCredentials()
-        if (credentials == null) {
-            // Still unreadable after every retry. Nothing here is corrupt — the Keystore is out —
-            // so nothing is deleted: this launch signs in, and the next launch finds it all intact.
-            logger.warn {
-                "Session credentials still unreadable after every retry; sign-in for this launch, nothing deleted"
-            }
-            return DomainAuthState.NeedsLogin(openRegistration = getCachedOpenRegistration())
-        }
-        val (hasToken = hasAccessToken, userId, sessionId) = credentials
+        val (hasToken = hasAccessToken, userId, sessionId) = retryingUnreadable { readSessionCredentials() }
 
         if (hasToken && userId != null && sessionId != null) {
             return DomainAuthState.Authenticated(UserId(userId), SessionId(sessionId))
@@ -272,33 +289,17 @@ internal class AuthSessionStore(
             return DomainAuthState.SessionLapsed(UserId(userId))
         }
 
-        val pendingRegistration = getPendingRegistration()
-        if (pendingRegistration != null) {
-            return DomainAuthState.PendingApproval(
-                userId = UserId(pendingRegistration.userId),
-                email = pendingRegistration.email,
-            )
+        return retryingUnreadable { getPendingRegistration() }?.let { pending ->
+            DomainAuthState.PendingApproval(userId = UserId(pending.userId), email = pending.email)
         }
-
-        // Nobody is signed in on this device, so "set this server up, or sign in to it?" is a
-        // question only the server can answer — and it is the one boot where the reader's very next
-        // action needs the network anyway. Every signed-in boot has already returned above, so this
-        // costs nothing in the common case.
-        //
-        // This used to be answered from a cached flag, which stranded the reader in both
-        // directions. A stale "true" — cached on a first boot against an empty server, outliving an
-        // admin created anywhere else — offered to create an admin the server already had;
-        // `SetupViewModel` has no init that re-checks, only a `handleFailure` branch for
-        // `SetupAlreadyComplete`, so the reader discovered it by filling in the whole form and
-        // being told it was pointless. A stale "false" hid setup on a server whose users had been
-        // wiped, pinning them to a sign-in screen no account could satisfy. There is no cached
-        // answer to go stale now.
-        //
-        // [checkServerStatus] falls back to sign-in when the server cannot be reached, which is the
-        // safe direction: with no answer available a sign-in screen is merely useless, where a
-        // setup form would be actively wrong.
-        return checkServerStatus()
     }
+
+    /**
+     * Whether this device has a server. [ServerConfig.getServerUrl] may fold an address it can't read
+     * into null (Android does), so a null is confirmed against storage before it counts as "none".
+     */
+    private suspend fun serverIsConfigured(): Boolean =
+        serverConfig.getServerUrl() != null || secureStorage.readCredential(KEY_SERVER_URL) != null
 
     /** What cold start knows about the held session: whether an access token is stored, and whose. */
     private data class SessionCredentials(
@@ -308,39 +309,34 @@ internal class AuthSessionStore(
     )
 
     /**
-     * Reads the session's credentials for [deriveAuthState] without mistaking "unreadable right now"
+     * Reads the session's credentials for [readStoredSignIn] without mistaking "unreadable right now"
      * for "absent" — the difference between a Keystore blip and a wipe. Through the folding `read()`,
      * a blip on `user_id` beside a readable access token looked like the corruption branch and
      * cleared every credential; a blip on the access token looked like a lapsed session.
      *
-     * An unreadable credential is retried on [CREDENTIAL_READ_RETRY_DELAYS]. An access token that
-     * stays unreadable is still a stored one: its bytes are on disk, so the session is held and the
-     * next authenticated call decides. An identity that stays unreadable past every retry returns
-     * null — never "absent": the corruption self-heal (`clearAuthTokens`) is only for data that is
-     * genuinely missing, because wiping on an outage destroys a session whose bytes are all intact.
+     * An access token that can't be read is still a stored one: its bytes are on disk, so the session
+     * is held and the next authenticated call decides. An identity that can't be read throws — never
+     * "absent": the corruption self-heal (`clearAuthTokens`) is only for data that is genuinely
+     * missing, because wiping on an outage destroys a session whose bytes are all intact.
      */
-    private suspend fun readSessionCredentials(): SessionCredentials? {
-        for (wait in CREDENTIAL_READ_RETRY_DELAYS) {
+    private suspend fun readSessionCredentials(): SessionCredentials =
+        SessionCredentials(
+            hasAccessToken = accessTokenIsStored(),
+            userId = secureStorage.readCredential(KEY_USER_ID),
+            sessionId = secureStorage.readCredential(KEY_SESSION_ID),
+        )
+
+    /** [read], tried again on [UNREADABLE_RETRY_DELAYS] while storage is unreadable; the last try's failure stands. */
+    private suspend fun <T> retryingUnreadable(read: suspend () -> T): T {
+        for (wait in UNREADABLE_RETRY_DELAYS) {
             try {
-                return SessionCredentials(
-                    hasAccessToken = accessTokenIsStored(),
-                    userId = secureStorage.readCredential(KEY_USER_ID),
-                    sessionId = secureStorage.readCredential(KEY_SESSION_ID),
-                )
+                return read()
             } catch (e: SecureStorageUnavailableException) {
-                logger.warn { "Cold start couldn't read '${e.key}' yet; retrying in $wait" }
+                logger.warn { "Couldn't read '${e.key}' yet; retrying in $wait" }
                 delay(wait)
             }
         }
-        return try {
-            SessionCredentials(
-                hasAccessToken = accessTokenIsStored(),
-                userId = secureStorage.readCredential(KEY_USER_ID),
-                sessionId = secureStorage.readCredential(KEY_SESSION_ID),
-            )
-        } catch (_: SecureStorageUnavailableException) {
-            null
-        }
+        return read()
     }
 
     private suspend fun accessTokenIsStored(): Boolean =
@@ -355,37 +351,49 @@ internal class AuthSessionStore(
      *
      * `setupRequired` is used and discarded, never persisted: it is true only of the instant it was
      * read, and a remembered copy strands the reader the moment the server stops agreeing with it
-     * (see [deriveAuthState]). `openRegistration` IS cached, because it only decides whether to
+     * (see [initializeAuthState]). `openRegistration` IS cached, because it only decides whether to
      * show a "Create account" link — being wrong about it costs a dead link, not a dead end.
      *
-     * On network failure we stay in NeedsLogin — never blow away the URL automatically.
+     * On network failure we stay in NeedsLogin — never blow away the URL automatically. The same goes
+     * for a storage fault on the way to the answer: this is where a device whose storage can't be read
+     * ends up, so it must land somewhere the listener can act.
+     *
+     * The answer applies only while the check is still what the state says: a sign-in that lands while
+     * the server is being asked is newer than anything the server has to say about signing in.
      */
     override suspend fun checkServerStatus(): DomainAuthState {
+        authState.value = DomainAuthState.CheckingServer
+        authState.compareAndSet(DomainAuthState.CheckingServer, askServerWhatIsNeeded())
+        return authState.value
+    }
+
+    private suspend fun askServerWhatIsNeeded(): DomainAuthState {
         logger.info { "checkServerStatus: Starting" }
         val startMark = TimeSource.Monotonic.markNow()
-        authState.value = DomainAuthState.CheckingServer
-
-        return when (val result = instanceRepository.getServerInfo(forceRefresh = true)) {
+        val result =
+            try {
+                instanceRepository.getServerInfo(forceRefresh = true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.warn(e) { "checkServerStatus: couldn't ask the server (${startMark.elapsedNow()})" }
+                return DomainAuthState.NeedsLogin(openRegistration = getCachedOpenRegistration())
+            }
+        return when (result) {
             is AppResult.Success -> {
                 logger.info { "checkServerStatus: getServerInfo succeeded (${startMark.elapsedNow()})" }
                 val openRegistration = result.data.registrationPolicy != RegistrationPolicy.CLOSED
                 cacheOpenRegistration(openRegistration)
-
-                val newState =
-                    if (result.data.setupRequired) {
-                        DomainAuthState.NeedsSetup
-                    } else {
-                        DomainAuthState.NeedsLogin(openRegistration = openRegistration)
-                    }
-                authState.value = newState
-                newState
+                if (result.data.setupRequired) {
+                    DomainAuthState.NeedsSetup
+                } else {
+                    DomainAuthState.NeedsLogin(openRegistration = openRegistration)
+                }
             }
 
             is AppResult.Failure -> {
                 logger.info { "checkServerStatus: getServerInfo failed (${startMark.elapsedNow()}): ${result.message}" }
-                val cachedOpenRegistration = getCachedOpenRegistration()
-                authState.value = DomainAuthState.NeedsLogin(openRegistration = cachedOpenRegistration)
-                DomainAuthState.NeedsLogin(openRegistration = cachedOpenRegistration)
+                DomainAuthState.NeedsLogin(openRegistration = getCachedOpenRegistration())
             }
         }
     }
@@ -415,7 +423,10 @@ internal class AuthSessionStore(
         when (val result = instanceRepository.getServerInfo(forceRefresh = true)) {
             is AppResult.Success -> {
                 val openRegistration = result.data.registrationPolicy != RegistrationPolicy.CLOSED
-                applyOpenRegistration(openRegistration)
+                cacheOpenRegistration(openRegistration)
+                if (authState.value is DomainAuthState.NeedsLogin) {
+                    authState.value = DomainAuthState.NeedsLogin(openRegistration = openRegistration)
+                }
             }
 
             is AppResult.Failure -> {
@@ -439,8 +450,8 @@ internal class AuthSessionStore(
     }
 
     override suspend fun getPendingRegistration(): PendingRegistration? {
-        val userId = secureStorage.read(KEY_PENDING_USER_ID) ?: return null
-        val email = secureStorage.read(KEY_PENDING_EMAIL) ?: return null
+        val userId = secureStorage.readCredential(KEY_PENDING_USER_ID) ?: return null
+        val email = secureStorage.readCredential(KEY_PENDING_EMAIL) ?: return null
         return PendingRegistration(userId, email)
     }
 
@@ -455,8 +466,8 @@ internal class AuthSessionStore(
     }
 
     private companion object {
-        /** Waits between cold-start credential reads while the Keystore is unavailable: ~5 s in all. */
-        val CREDENTIAL_READ_RETRY_DELAYS = [250.milliseconds, 1.seconds, 4.seconds]
+        /** Waits between cold-start reads while secure storage is unreadable: ~5 s in all. */
+        val UNREADABLE_RETRY_DELAYS = [250.milliseconds, 1.seconds, 4.seconds]
 
         const val KEY_ACCESS_TOKEN = "access_token"
         const val KEY_REFRESH_TOKEN = "refresh_token"

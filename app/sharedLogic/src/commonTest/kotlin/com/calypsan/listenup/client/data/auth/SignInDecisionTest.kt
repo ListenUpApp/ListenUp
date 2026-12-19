@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
@@ -98,6 +99,99 @@ class SignInDecisionTest :
                 auth.authState.value shouldBe AuthState.NeedsLogin()
             }
         }
+
+        // ── A sign-in storage holds but can't read yet: initializeAuthState leaves it Initializing ──
+
+        test("an unreadable sign-in stays undecided with no screen, and the next ask decides it") {
+            runTest {
+                var readable = false
+                val auth = FakeAuthSession(authState = AuthState.Initializing)
+                auth.onInitializeAuthState = { if (readable) auth.authState.value = listener }
+                val decision = SignInDecision(auth, backgroundScope, within = BOUND)
+
+                decision.start()
+                runCurrent()
+                auth.authState.value shouldBe AuthState.Initializing
+                auth.serverChecks shouldBe 0
+
+                readable = true
+                decision.awaitDecided() shouldBe listener
+                auth.initializeCalls shouldBe 2
+            }
+        }
+
+        test("a car waits for the reading to end, not for its whole bound, when the sign-in is unreadable") {
+            runTest {
+                val auth = FakeAuthSession(authState = AuthState.Initializing)
+                auth.onInitializeAuthState = { delay(READING) }
+                val decision = SignInDecision(auth, backgroundScope, within = BOUND)
+
+                decision.awaitDecided() shouldBe AuthState.Initializing
+
+                currentTime shouldBe READING.inWholeMilliseconds
+            }
+        }
+
+        test("a screen joins the reading already running and decides from it") {
+            runTest {
+                val auth = FakeAuthSession(authState = AuthState.Initializing)
+                auth.onInitializeAuthState = {
+                    delay(READING)
+                    auth.authState.value = listener
+                }
+                val decision = SignInDecision(auth, backgroundScope, within = BOUND)
+
+                decision.start()
+                decision.startOnScreen()
+                advanceTimeBy(READING)
+                runCurrent()
+
+                auth.authState.value shouldBe listener
+                auth.initializeCalls shouldBe 1
+                auth.serverChecks shouldBe 0
+            }
+        }
+
+        // A Keystore key that stays broken must not leave the listener on a blank screen for good.
+        test("a screen settles a sign-in that still can't be read by asking the server, once") {
+            runTest {
+                val auth = FakeAuthSession(authState = AuthState.Initializing)
+                auth.onCheckServerStatus = {
+                    auth.authState.value = AuthState.CheckingServer
+                    delay(READING)
+                    auth.authState.value = AuthState.NeedsLogin()
+                }
+                val decision = SignInDecision(auth, backgroundScope, within = BOUND)
+
+                decision.startOnScreen()
+                decision.startOnScreen()
+                advanceTimeBy(READING * 3)
+                runCurrent()
+
+                auth.authState.value shouldBe AuthState.NeedsLogin()
+                auth.serverChecks shouldBe 1
+            }
+        }
+
+        test("once decided, no ask from a car, a screen or an unlock decides again") {
+            runTest {
+                val auth = FakeAuthSession(authState = AuthState.Initializing)
+                auth.onInitializeAuthState = { auth.authState.value = AuthState.NeedsLogin() }
+                val decision = SignInDecision(auth, backgroundScope, within = BOUND)
+
+                decision.awaitDecided() shouldBe AuthState.NeedsLogin()
+                decision.start()
+                decision.startOnScreen()
+                runCurrent()
+                decision.awaitDecided() shouldBe AuthState.NeedsLogin()
+
+                auth.initializeCalls shouldBe 1
+                auth.serverChecks shouldBe 0
+            }
+        }
     })
 
 private val BOUND = 10.seconds
+
+/** How long a reading of unreadable storage takes: its retries, well inside [BOUND]. */
+private val READING = 5.seconds

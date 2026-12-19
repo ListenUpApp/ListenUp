@@ -742,6 +742,22 @@ class ListenUpSessionCallbackTest {
         rig.decisions shouldBe 1
     }
 
+    @Test
+    fun `a sign-in that can't be read yet serves the library, and each later browse tries to read it again`() {
+        val rig = DecisionRig(AuthState.Initializing, decidesTo = null)
+        val callback = browseCallback(rig.decision)
+        val browse = {
+            callback.onLibrarySession { session, browser ->
+                callback.onGetItem(session, browser, BrowseTree.ROOT)
+            }
+        }
+
+        browse().resultCode shouldBe LibraryResult.RESULT_SUCCESS
+        browse().resultCode shouldBe LibraryResult.RESULT_SUCCESS
+
+        rig.decisions shouldBe 2
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     /**

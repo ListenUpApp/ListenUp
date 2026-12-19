@@ -151,6 +151,11 @@ private struct RootView: View {
             .onChange(of: quickActions.pendingBookId) { _, _ in
                 quickActions.resolve(authState: auth.state, playback: PlaybackController())
             }
+            // With the app on screen, a sign-in no one could read in the background (a launch before the phone's
+            // first unlock) is tried again, and one that still can't be read is settled rather than left blank.
+            .task(id: scenePhase) {
+                if scenePhase == .active { KoinHelper.shared.getSignInDecision().startOnScreen() }
+            }
             .onChange(of: scenePhase) { _, newPhase in
                 if newPhase == .active {
                     frontRoot.became(windowID)

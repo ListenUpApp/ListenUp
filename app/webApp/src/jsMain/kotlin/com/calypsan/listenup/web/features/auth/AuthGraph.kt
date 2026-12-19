@@ -146,7 +146,7 @@ fun graphAuth(koin: Koin): AuthGraph =
 
         override val authState: StateFlow<AuthState> get() = authSession.authState
 
-        override suspend fun initialize() = koin.get<SignInDecision>().start()
+        override suspend fun initialize() = koin.get<SignInDecision>().startOnScreen()
 
         override suspend fun refreshOpenRegistration() = authSession.refreshOpenRegistration()
 
