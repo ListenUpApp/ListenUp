@@ -11,7 +11,10 @@ import com.calypsan.listenup.client.domain.repository.ImageStorage
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import com.calypsan.listenup.client.download.excludeFromBackup
 import org.koin.core.module.Module
+import org.koin.core.qualifier.named
 import org.koin.dsl.module
+
+private const val APP_SCOPE = "appScope"
 
 /**
  * Apple (iOS/macOS) storage module.
@@ -20,7 +23,7 @@ import org.koin.dsl.module
 internal actual val platformStorageModule: Module =
     module {
         single<SecureStorage> {
-            CachingSecureStorage(AppleSecureStorage())
+            CachingSecureStorage(AppleSecureStorage(), retryScope = get(named(APP_SCOPE)))
         }
 
         single<StoragePaths> {

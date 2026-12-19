@@ -19,6 +19,9 @@ import com.calypsan.listenup.client.data.remote.RpcPolicy
 import com.calypsan.listenup.client.data.remote.forTest
 import com.calypsan.listenup.client.domain.repository.AuthSession as ClientAuthSession
 import com.calypsan.listenup.client.test.SimulatedFailure
+import com.calypsan.listenup.client.test.fake.InMemorySecureStorage
+import com.calypsan.listenup.core.CachingSecureStorage
+import com.calypsan.listenup.core.SecureStorage
 import com.calypsan.listenup.core.SecureStorageUnavailableException
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
@@ -247,6 +250,60 @@ class AuthRepositoryImplTest :
                 repo.refreshAccessToken()
 
                 presented.size shouldBe 2
+            }
+        }
+
+        test("a rotated token survives a save the storage refuses, and the next refresh presents it") {
+            runTest {
+                var out = false
+                val disk = InMemorySecureStorage()
+                val delegate =
+                    object : SecureStorage by disk {
+                        override suspend fun save(
+                            key: String,
+                            value: String,
+                        ) {
+                            if (out) throw SecureStorageUnavailableException(key)
+                            disk.save(key, value)
+                        }
+                    }
+                disk.save("refresh_token", "rt-0")
+                val store =
+                    AuthSessionStore(
+                        secureStorage = CachingSecureStorage(delegate, backgroundScope),
+                        serverConfig = mock(),
+                        instanceRepository = mock(),
+                        policyStream = lazy { mock() },
+                        scope = backgroundScope,
+                    )
+                val presented = mutableListOf<RefreshToken>()
+                val public = mock<AuthServicePublic>()
+                everySuspend { public.refreshSession(any()) } calls { [request: com.calypsan.listenup.api.dto.auth.RefreshRequest] ->
+                    presented += request.refreshToken
+                    AppResult.Success(rotated("rt-${presented.size}"))
+                }
+                val clock = kotlin.time.TestTimeSource()
+                val repo =
+                    AuthRepositoryImpl(
+                        authPublicChannel = RpcChannel.forTest(public, RpcPolicy.Public),
+                        authedChannel = RpcChannel.forTest(mock<AuthServiceAuthed>()),
+                        authSession = store,
+                        scope = backgroundScope,
+                        clientVersion = "test",
+                        timeSource = clock,
+                    )
+
+                out = true
+                repo.refreshAccessToken().shouldBeInstanceOf<AppResult.Success<ContractAuthSession>>()
+                clock += kotlin.time.Duration.parse("1h")
+                repo.refreshAccessToken().shouldBeInstanceOf<AppResult.Success<ContractAuthSession>>()
+                presented shouldBe [RefreshToken("rt-0"), RefreshToken("rt-1")]
+                disk.read("refresh_token") shouldBe "rt-0"
+
+                out = false
+                kotlinx.coroutines.delay(kotlin.time.Duration.parse("1m"))
+                disk.read("refresh_token") shouldBe "rt-2"
+                disk.read("access_token") shouldBe "access-for-rt-2"
             }
         }
 
