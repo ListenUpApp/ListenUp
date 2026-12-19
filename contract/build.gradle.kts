@@ -123,6 +123,12 @@ failBelowDiscoveredTestCount(
 // 940. CI is the first real run of this lane — correct the number from it. No lane-only source set
 // exists (there is no src/linuxX64Test), so there is no anchor to name.
 failBelowDiscoveredTestCount("linuxX64Test", floor = 940)
+// The Apple lane: commonTest again, plus appleTest, which only this lane compiles.
+failBelowDiscoveredTestCount(
+    "iosSimulatorArm64Test",
+    floor = 940,
+    anchorSpecs = listOf("com.calypsan.listenup.core.AppleSecureStorageTest"),
+)
 
 dependencies {
     // :tools:rpc-guard-ksp scans the @Rpc interfaces in this module's commonMain and

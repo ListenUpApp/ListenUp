@@ -852,7 +852,7 @@ jobs:
             ${{ runner.os }}-konan-
 
       - name: Run shared Kotlin tests on the iOS simulator
-        run: ./gradlew :app:sharedLogic:iosSimulatorArm64Test
+        run: ./gradlew :contract:iosSimulatorArm64Test :app:sharedLogic:iosSimulatorArm64Test
 
   # ── Build ────────────────────────────────────────────────────────────────────
   build-server-native:
