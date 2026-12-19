@@ -215,15 +215,16 @@ struct SeriesOrderAnnouncementTests {
     /// Through the flow the observer listens to, so an observer that stopped listening fails here.
     @Test func aPickThatTookEffectIsAnnouncedByItsOrdersName() async throws {
         var spoken: [String] = []
-        let (events, sink) = AsyncStream<any SeriesDetailEvent>.makeStream()
+        let events = ListedEvents(events: [
+            Fixture.followed(SeriesOrderChoiceUiUserMade(orderId: "ultimate"), orderName: Fixture.ultimate),
+            Fixture.followed(SeriesOrderChoiceUiPublication.shared, orderName: nil)
+        ])
         let observer = SeriesDetailObserver(
             viewModel: Dependencies.shared.createSeriesDetailViewModel(),
             events: events,
             playerObserver: .detached(PlayerUiStateNothingLoaded.shared),
             announce: { spoken.append($0) }
         )
-        sink.yield(Fixture.followed(SeriesOrderChoiceUiUserMade(orderId: "ultimate"), orderName: Fixture.ultimate))
-        sink.yield(Fixture.followed(SeriesOrderChoiceUiPublication.shared, orderName: nil))
         for _ in 0..<200 where spoken.count < 2 {
             try await Task.sleep(for: .milliseconds(10))
         }
@@ -238,6 +239,19 @@ struct SeriesOrderAnnouncementTests {
         let observer = Fixture.observer(Fixture.ready(order: Fixture.following()), announce: { spoken.append($0) })
         observer.chooseOrder(.publication)
         #expect(spoken.isEmpty)
+    }
+}
+
+/// Plays back `events` in order. An `AsyncStream` needs its elements to be `Sendable`, and Kotlin's events are not.
+private struct ListedEvents: AsyncSequence {
+    let events: [any SeriesDetailEvent]
+
+    func makeAsyncIterator() -> Iterator { Iterator(rest: events.makeIterator()) }
+
+    struct Iterator: AsyncIteratorProtocol {
+        var rest: IndexingIterator<[any SeriesDetailEvent]>
+
+        mutating func next() async -> (any SeriesDetailEvent)? { rest.next() }
     }
 }
 
