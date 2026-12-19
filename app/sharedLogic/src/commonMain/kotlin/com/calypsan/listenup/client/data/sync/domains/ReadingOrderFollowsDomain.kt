@@ -18,7 +18,8 @@ import com.calypsan.listenup.client.data.sync.TargetedFetch
  * server to put back, so the heal deletes it, only while its revision is 0, which also keeps it out of the digest.
  *
  * **Tombstones.** Choosing again after a clear brings the same row back, so a queued choice holds back the
- * clear's tombstone; the re-read on drain delivers any that still stands.
+ * clear's tombstone; the re-read on drain delivers any that still stands, or failing that the next digest reconcile, which sees the
+ * revision the held-back tombstone left on the row.
  */
 internal fun readingOrderFollowsDomain(database: ListenUpDatabase): MirroredDomain<ReadingOrderFollowSyncPayload> {
     val apply = ReadingOrderFollowMirrorApply(database)
@@ -35,7 +36,7 @@ internal fun readingOrderFollowsDomain(database: ListenUpDatabase): MirroredDoma
                 keysOf = { setOf(it.id) },
                 refetchFor = { TargetedFetch.WholeDomain },
                 discardUnacknowledged = database.readingOrderFollowDao()::deleteUnacknowledged,
-                shieldsTombstones = true,
+                holdBackTombstone = database.readingOrderFollowDao()::raiseRevision,
             ),
     )
 }

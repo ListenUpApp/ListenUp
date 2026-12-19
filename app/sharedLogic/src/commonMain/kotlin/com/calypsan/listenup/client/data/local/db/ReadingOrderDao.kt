@@ -155,6 +155,13 @@ internal interface ReadingOrderFollowDao {
         revision: Long,
     )
 
+    /** Note that the server's row for [id] has reached [revision], leaving the choice as it is. Never lowers it. */
+    @Query("UPDATE reading_order_follows SET revision = :revision WHERE id = :id AND revision < :revision")
+    suspend fun raiseRevision(
+        id: String,
+        revision: Long,
+    )
+
     /** The choice with [id] in any state, or null. */
     @Query("SELECT * FROM reading_order_follows WHERE id = :id LIMIT 1")
     suspend fun findById(id: String): ReadingOrderFollowEntity?
