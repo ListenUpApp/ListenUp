@@ -524,8 +524,12 @@ class PlayerSession(
                     if (phase.error is PlaybackError.AutoplayBlocked ||
                         phase.error is PlaybackError.BlockedInBackground
                     ) {
-                        engine.clearError()
-                        engine.play()
+                        val picked = pendingStart.value as? PlaybackStart.At
+                        pendingStart.value = PlaybackStart.Resume
+                        resumeHeldBook(
+                            loaded.bookId,
+                            heldBookResume.plan(loaded.bookId, picked?.positionMs, durationMs.value),
+                        )
                     } else {
                         retry()
                     }
@@ -710,7 +714,7 @@ class PlayerSession(
 
     /**
      * Retry a failed or unavailable book: re-probe the server when the cause is transport, then
-     * re-prepare and play from where the listener sees the book ([retryStart]). Held, revoked and session-expired
+     * re-prepare and play from where the listener left the book ([retryStart]). Held, revoked and session-expired
      * books are not retried here: their primary control leads elsewhere (Open Inbox, Close, Sign in).
      */
     fun retry() {
@@ -724,7 +728,7 @@ class PlayerSession(
     }
 
     private fun retryStart(loaded: PlayerSessionState.Loaded): PlaybackStart =
-        retryStartOf(loaded.isEngineBound, pendingStart.value, positionMs.value)
+        heldBookResume.restart(loaded, pendingStart.value)
 
     /**
      * Dismiss the error card: the bar never hides. A failed prepare returns to Restored;
@@ -833,21 +837,3 @@ private fun PlayerSessionState.Loaded?.resumesOnPlay(
  */
 private fun PlayerSessionState.Loaded.isStoppedByFailure(stage: SessionStage?): Boolean =
     phase is PlayerPhase.Failed || (stage as? SessionStage.Engine)?.halted == true
-
-/**
- * Where a Retry starts: the place the listener sees, including any move made while the book was failed. A
- * failed engine does not hold that place itself ([PlayerSession.seekTo] records it as the [pending] start) and the
- * move was never saved, so a re-prepare at the saved position would throw it away. An engine-bound failure starts at
- * a move made while failed, else at the engine's [positionMs], unless that is 0 (a reset player, never a reason to
- * lose the saved place); a failed prepare replays its pending start, like Play.
- */
-private fun retryStartOf(
-    isEngineBound: Boolean,
-    pending: PlaybackStart,
-    positionMs: Long,
-): PlaybackStart =
-    if (isEngineBound) {
-        pending as? PlaybackStart.At ?: positionMs.takeIf { it > 0 }?.let(PlaybackStart::At) ?: PlaybackStart.Resume
-    } else {
-        pending
-    }

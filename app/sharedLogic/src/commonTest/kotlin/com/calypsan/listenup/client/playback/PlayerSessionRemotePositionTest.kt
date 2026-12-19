@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.playback
 
+import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.test.fake.FakeDownloadRepository
 import com.calypsan.listenup.client.test.fake.positionFor
@@ -10,6 +11,7 @@ import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
@@ -39,6 +41,48 @@ private fun TestScope.pausedAtOneHour(rig: PlayerSessionRig) {
     runCurrent()
     rig.engine.pause()
     runCurrent()
+}
+
+/** Play "b1" from 1 h, lose its stream past the grace, and leave the error standing. */
+private fun TestScope.haltedAtOneHour(rig: PlayerSessionRig) {
+    rig.withBook("b1", chapters = [], durationMs = BOOK_MS)
+    rig.engine.preparedPositionMs = HOUR
+    rig.positions.setPosition(rowAt(HOUR, OWN_STAMP))
+    runCurrent()
+    rig.session.playBook(BookId("b1"), startAtMs = null)
+    runCurrent()
+    rig.engine.phase.value = EnginePhase.BUFFERING
+    rig.engine.error.value = PlaybackError.ConnectionLost()
+    runCurrent()
+    advanceTimeBy(PLAYBACK_DROP_GRACE)
+    runCurrent()
+    rig.loaded.phase shouldBe PlayerPhase.Failed(PlaybackError.ConnectionLost())
+}
+
+/** The ways the listener starts a halted book again from the bar. */
+private enum class BarRestart(
+    val label: String,
+) {
+    Retry("the bar's Retry"),
+    DismissThenPlay("Dismiss, then Play"),
+}
+
+private fun TestScope.restart(
+    rig: PlayerSessionRig,
+    how: BarRestart,
+) {
+    when (how) {
+        BarRestart.Retry -> {
+            rig.session.retry()
+        }
+
+        BarRestart.DismissThenPlay -> {
+            rig.session.dismissError()
+            runCurrent()
+            (rig.loaded.phase is PlayerPhase.Failed) shouldBe false
+            rig.session.playPause()
+        }
+    }
 }
 
 class PlayerSessionRemotePositionTest :
@@ -120,6 +164,132 @@ class PlayerSessionRemotePositionTest :
                     rig.engine.calls shouldNotContain "seekTo:$HOUR"
                     rig.engine.loads.map { it.second } shouldContainExactly
                         [PlaybackStart.Resume, PlaybackStart.Resume]
+                } finally {
+                    rig.close()
+                }
+            }
+        }
+
+        BarRestart.entries.forEach { how ->
+            listOf(false, true).forEach { isFinished ->
+                test("${how.label} on a halted book starts from a newer row another device ${if (isFinished) "finished at" else "saved"}") {
+                    runTest {
+                        val rig = PlayerSessionRig(this)
+                        try {
+                            haltedAtOneHour(rig)
+                            rig.positions.setPosition(rowAt(3 * HOUR, LATER_STAMP, isFinished))
+                            runCurrent()
+                            restart(rig, how)
+                            runCurrent()
+                            rig.engine.loads.map { it.second } shouldContainExactly
+                                [PlaybackStart.Resume, PlaybackStart.Resume]
+                        } finally {
+                            rig.close()
+                        }
+                    }
+                }
+            }
+
+            test("${how.label} on a halted book starts where it stopped when the newer row is this device's own save") {
+                runTest {
+                    val rig = PlayerSessionRig(this)
+                    try {
+                        haltedAtOneHour(rig)
+                        rig.positions.setPosition(rowAt(HOUR - 4_000, LATER_STAMP))
+                        runCurrent()
+                        restart(rig, how)
+                        runCurrent()
+                        rig.engine.loads
+                            .last()
+                            .second shouldBe PlaybackStart.At(HOUR)
+                    } finally {
+                        rig.close()
+                    }
+                }
+            }
+
+            test("${how.label} on a halted book starts at a place the listener picked, even over a newer row") {
+                runTest {
+                    val rig = PlayerSessionRig(this)
+                    try {
+                        haltedAtOneHour(rig)
+                        rig.positions.setPosition(rowAt(3 * HOUR, LATER_STAMP))
+                        runCurrent()
+                        rig.session.seekTo(2 * HOUR)
+                        restart(rig, how)
+                        runCurrent()
+                        rig.engine.loads
+                            .last()
+                            .second shouldBe PlaybackStart.At(2 * HOUR)
+                    } finally {
+                        rig.close()
+                    }
+                }
+            }
+        }
+
+        test("a chapter tap that never reached audio wins over a newer row") {
+            runTest {
+                val rig = PlayerSessionRig(this)
+                try {
+                    pausedAtOneHour(rig)
+                    rig.session.closeBook()
+                    runCurrent()
+                    rig.engine.phaseAfterLoad = EnginePhase.BUFFERING
+                    rig.session.playBook(BookId("b1"), startAtMs = 2 * HOUR)
+                    runCurrent()
+                    rig.engine.error.value = PlaybackError.ConnectionLost()
+                    rig.engine.phase.value = EnginePhase.PAUSED
+                    runCurrent()
+                    rig.positions.setPosition(rowAt(3 * HOUR, LATER_STAMP))
+                    runCurrent()
+                    rig.session.retry()
+                    runCurrent()
+                    rig.engine.loads
+                        .last()
+                        .second shouldBe PlaybackStart.At(2 * HOUR)
+                } finally {
+                    rig.close()
+                }
+            }
+        }
+
+        listOf(PlaybackError.AutoplayBlocked(), PlaybackError.BlockedInBackground()).forEach { blocked ->
+            test("Play on a start that was blocked (${blocked.code}) adopts the newer row, then plays") {
+                runTest {
+                    val rig = PlayerSessionRig(this)
+                    try {
+                        pausedAtOneHour(rig)
+                        rig.engine.error.value = blocked
+                        runCurrent()
+                        rig.positions.setPosition(rowAt(3 * HOUR, LATER_STAMP))
+                        runCurrent()
+                        rig.session.playPause()
+                        rig.engine.loads.size shouldBe 1
+                        rig.engine.calls.takeLast(3) shouldContainExactly ["seekTo:${3 * HOUR}", "clearError", "play"]
+                    } finally {
+                        rig.close()
+                    }
+                }
+            }
+        }
+
+        test("a place the listener picked on a blocked start wins over a newer row, and plays from there") {
+            runTest {
+                val rig = PlayerSessionRig(this)
+                try {
+                    pausedAtOneHour(rig)
+                    rig.engine.error.value = PlaybackError.BlockedInBackground()
+                    runCurrent()
+                    rig.positions.setPosition(rowAt(3 * HOUR, LATER_STAMP))
+                    runCurrent()
+                    rig.session.seekTo(2 * HOUR)
+                    rig.session.playPause()
+                    runCurrent()
+                    rig.engine.calls.takeLast(3) shouldContainExactly ["seekTo:${2 * HOUR}", "clearError", "play"]
+                    rig.engine.setPosition(2 * HOUR + 1_000)
+                    runCurrent()
+                    rig.session.positionMs.value shouldBe 2 * HOUR + 1_000
                 } finally {
                     rig.close()
                 }
