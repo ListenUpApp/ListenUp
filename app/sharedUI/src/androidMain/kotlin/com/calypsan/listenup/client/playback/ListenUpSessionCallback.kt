@@ -10,14 +10,15 @@ import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
+import com.calypsan.listenup.api.error.AuthError
+import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.assistant.AssistantSignIn
 import com.calypsan.listenup.client.automotive.AutoBrowseErrors
 import com.calypsan.listenup.client.automotive.BrowseTreeProvider
 import com.calypsan.listenup.client.automotive.CoverUri
 import com.calypsan.listenup.client.automotive.CustomActions
-import com.calypsan.listenup.client.automotive.browseNeedsSignIn
 import com.calypsan.listenup.client.automotive.isLastPage
 import com.calypsan.listenup.client.automotive.paginate
-import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.domain.repository.LoadedBookRepository
 import com.calypsan.listenup.client.localization.SystemStrings
@@ -49,7 +50,7 @@ internal class ListenUpSessionCallback(
     browseTreeProvider: BrowseTreeProvider,
     voiceIntentResolver: VoiceIntentResolver,
     homeRepository: HomeRepository,
-    private val authSession: AuthSession,
+    private val signIn: AssistantSignIn,
     loadedBookRepository: LoadedBookRepository,
     private val serviceScope: CoroutineScope,
     transport: PlaybackTransport,
@@ -175,15 +176,13 @@ internal class ListenUpSessionCallback(
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
         logger.debug { "onGetChildren: parentId=$parentId, page=$page, pageSize=$pageSize" }
 
-        if (browseNeedsSignIn(authSession.authState.value)) {
-            return Futures.immediateFuture(
-                LibraryResult.ofError(AutoBrowseErrors.signedOutError(context, copy)),
-            )
-        }
-
         return CallbackToFutureAdapter.getFuture { completer ->
             serviceScope.launch {
                 try {
+                    if (browseNeedsSignIn()) {
+                        completer.set(LibraryResult.ofError(AutoBrowseErrors.signedOutError(context, copy)))
+                        return@launch
+                    }
                     val children = browseTree.getChildren(parentId)
                     val pageItems = paginate(children, page, pageSize)
                     completer.set(LibraryResult.ofItemList(ImmutableList.copyOf(pageItems), params))
@@ -209,16 +208,14 @@ internal class ListenUpSessionCallback(
         // another way into the library, and one that a head unit can reach from a cached mediaId
         // without walking the tree at all. Room is usually empty when genuinely signed out, so
         // this used to fail soft as "no such item" — an honest wall beats a silent dead end.
-        if (browseNeedsSignIn(authSession.authState.value)) {
-            logger.debug { "onGetItem: signed out — returning auth error" }
-            return Futures.immediateFuture(
-                LibraryResult.ofError(AutoBrowseErrors.signedOutError(context, copy)),
-            )
-        }
-
         return CallbackToFutureAdapter.getFuture { completer ->
             serviceScope.launch {
                 try {
+                    if (browseNeedsSignIn()) {
+                        logger.debug { "onGetItem: signed out — returning auth error" }
+                        completer.set(LibraryResult.ofError(AutoBrowseErrors.signedOutError(context, copy)))
+                        return@launch
+                    }
                     val item = browseTree.getItem(mediaId)
                     if (item != null) {
                         completer.set(LibraryResult.ofItem(item, null))
@@ -279,35 +276,42 @@ internal class ListenUpSessionCallback(
         // Voice search is a third door into the library, so it carries the same gate (#1245).
         // Returning the typed error rather than zero results is what makes the refusal legible:
         // "no results for The Hobbit" reads as a missing book, not as a missing session.
-        if (browseNeedsSignIn(authSession.authState.value)) {
-            logger.debug { "onSearch: signed out — returning auth error" }
-            return Futures.immediateFuture(
-                LibraryResult.ofError(AutoBrowseErrors.signedOutError(context, copy)),
-            )
-        }
+        return CallbackToFutureAdapter.getFuture { completer ->
+            serviceScope.launch {
+                try {
+                    if (browseNeedsSignIn()) {
+                        logger.debug { "onSearch: signed out — returning auth error" }
+                        completer.set(LibraryResult.ofError(AutoBrowseErrors.signedOutError(context, copy)))
+                        return@launch
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    logger.error(e) { "Could not decide the sign-in for search: $query" }
+                    completer.set(LibraryResult.ofError(LibraryResult.RESULT_ERROR_UNKNOWN))
+                    return@launch
+                }
+                // Accept the query now; its results come via onGetSearchResult once ready.
+                completer.set(LibraryResult.ofVoid())
+                try {
+                    val items = mediaResolver.search(query, params?.extras)
+                    logger.info { "Search found ${items.size} items for query: $query" }
 
-        // Perform search asynchronously
-        serviceScope.launch {
-            try {
-                val items = mediaResolver.search(query, params?.extras)
-                logger.info { "Search found ${items.size} items for query: $query" }
+                    // Cache results for onGetSearchResult
+                    searchResultsCache[query] = items
 
-                // Cache results for onGetSearchResult
-                searchResultsCache[query] = items
-
-                // Notify that search results are ready
-                session.notifySearchResultChanged(browser, query, items.size, params)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                logger.error(e) { "Search failed for query: $query" }
-                // Still notify with 0 results on error
-                session.notifySearchResultChanged(browser, query, 0, params)
+                    // Notify that search results are ready
+                    session.notifySearchResultChanged(browser, query, items.size, params)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    logger.error(e) { "Search failed for query: $query" }
+                    // Still notify with 0 results on error
+                    session.notifySearchResultChanged(browser, query, 0, params)
+                }
             }
+            "Search:$query"
         }
-
-        // Return immediately - results come via onGetSearchResult
-        return Futures.immediateFuture(LibraryResult.ofVoid())
     }
 
     /**
@@ -329,27 +333,53 @@ internal class ListenUpSessionCallback(
         // Gated alongside onSearch (#1245): the session can lapse between accepting a query and
         // the head unit collecting its results, and a stale cache entry must not outlive the
         // session that produced it.
-        if (browseNeedsSignIn(authSession.authState.value)) {
-            logger.debug { "onGetSearchResult: signed out — returning auth error" }
-            return Futures.immediateFuture(
-                LibraryResult.ofError(AutoBrowseErrors.signedOutError(context, copy)),
-            )
+        return CallbackToFutureAdapter.getFuture { completer ->
+            serviceScope.launch {
+                try {
+                    if (browseNeedsSignIn()) {
+                        logger.debug { "onGetSearchResult: signed out — returning auth error" }
+                        completer.set(LibraryResult.ofError(AutoBrowseErrors.signedOutError(context, copy)))
+                        return@launch
+                    }
+                    val pageItems = takeSearchPage(query, page, pageSize)
+                    completer.set(LibraryResult.ofItemList(ImmutableList.copyOf(pageItems), params))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    logger.error(e) { "Failed to get search results for $query" }
+                    completer.set(LibraryResult.ofError(LibraryResult.RESULT_ERROR_UNKNOWN))
+                }
+            }
+            "GetSearchResult:$query"
         }
+    }
 
+    /** One page of [query]'s cached results, dropping the cache entry once its last page is taken. */
+    private fun takeSearchPage(
+        query: String,
+        page: Int,
+        pageSize: Int,
+    ): List<MediaItem> {
         val items = searchResultsCache[query].orEmpty()
-        val pageItems = paginate(items, page, pageSize)
-
-        // Clean up cache after the last page is retrieved
-        val lastPage = isLastPage(items, page, pageSize)
-        if (lastPage) {
+        if (isLastPage(items, page, pageSize)) {
             searchResultsCache.remove(query)
             logger.debug { "Search cache cleared for query: $query" }
         }
-
-        return Futures.immediateFuture(
-            LibraryResult.ofItemList(ImmutableList.copyOf(pageItems), params),
-        )
+        return paginate(items, page, pageSize)
     }
+
+    /**
+     * Whether a browse call answers with the sign-in wall rather than the library: only when no one is signed in.
+     *
+     * The sign-in is decided first, through [signIn]: a car can start this service in a process no screen has run in,
+     * where nothing else decides it, and an undecided sign-in never walls, so a signed-out listener's car used to show
+     * an empty library instead of the prompt to sign in. [signIn] decides it and gives up after its bound, so the car is
+     * always answered. It answers [AuthError.SessionNotFound] for exactly the states `browseNeedsSignIn` walls, the
+     * predicate the sign-in refresh edge is derived from; a lapsed session, and a sign-in still undecided after the
+     * bound, serve the library this device holds.
+     */
+    private suspend fun browseNeedsSignIn(): Boolean =
+        (signIn.signedIn() as? AppResult.Failure)?.error is AuthError.SessionNotFound
 
     // ========== Playback Preparation ==========
 

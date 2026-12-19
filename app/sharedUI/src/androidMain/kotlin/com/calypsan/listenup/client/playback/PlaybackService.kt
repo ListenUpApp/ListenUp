@@ -11,6 +11,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
+import com.calypsan.listenup.client.assistant.AssistantReadiness
 import com.calypsan.listenup.client.automotive.BrowseTree
 import com.calypsan.listenup.client.automotive.BrowseTreeProvider
 import com.calypsan.listenup.client.automotive.browseSignInEdges
@@ -104,6 +105,13 @@ class PlaybackService :
     private val sleepTimerManager: SleepTimerManager by inject()
     private val browseTreeProvider: BrowseTreeProvider by inject()
     private val authSession: AuthSession by inject()
+
+    /**
+     * Decides the sign-in for a car's browse calls, in a process the car may have started with no screen ever shown,
+     * where nothing else decides it. The readiness itself, never the `AssistantSignIn` Koin binds for assistants:
+     * that one also refuses while assistants are switched off, which has nothing to do with the car.
+     */
+    private val readiness: AssistantReadiness by inject()
     private val voiceIntentResolver: VoiceIntentResolver by inject()
     private val homeRepository: HomeRepository by inject()
     private val castPreparer: CastPreparer by inject()
@@ -312,7 +320,7 @@ class PlaybackService :
                     browseTreeProvider = browseTreeProvider,
                     voiceIntentResolver = voiceIntentResolver,
                     homeRepository = homeRepository,
-                    authSession = authSession,
+                    signIn = readiness,
                     loadedBookRepository = loadedBookRepository,
                     serviceScope = serviceScope,
                     transport = this,

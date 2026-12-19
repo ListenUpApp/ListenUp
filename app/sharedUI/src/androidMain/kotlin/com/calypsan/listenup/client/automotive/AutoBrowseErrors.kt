@@ -18,6 +18,9 @@ import kotlinx.coroutines.flow.map
  * content (#1239). Only genuinely signed-out states gate: transient startup states
  * ([AuthState.Initializing], [AuthState.CheckingServer]) must NOT flash a sign-in prompt —
  * browse reads Room and works offline while a stored session is being restored.
+ *
+ * The browse callbacks first have the sign-in decided, and wall when `AssistantReadiness.signedIn` answers
+ * `SessionNotFound`, which it does for exactly the states this walls; [browseSignInEdges] reads this predicate.
  */
 internal fun browseNeedsSignIn(state: AuthState): Boolean =
     when (state) {
