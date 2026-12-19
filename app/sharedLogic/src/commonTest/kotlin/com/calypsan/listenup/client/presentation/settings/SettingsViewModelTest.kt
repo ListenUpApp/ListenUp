@@ -29,6 +29,8 @@ import com.calypsan.listenup.client.domain.usecase.auth.LogoutUseCase
 import com.calypsan.listenup.client.domain.repository.UserPreferencesRepository
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
+import io.kotest.matchers.string.shouldContain
+import dev.mokkery.answering.throws
 import dev.mokkery.every
 import dev.mokkery.everySuspend
 import dev.mokkery.mock
@@ -661,6 +663,19 @@ class SettingsViewModelTest :
 
                 // Then — the whole logout flow runs, server revoke included.
                 verifySuspend { fixture.logoutUseCase.invoke() }
+            }
+        }
+
+        test("a sign-out that fails says so instead of crashing the app") {
+            runTest {
+                val fixture = createFixture()
+                everySuspend { fixture.logoutUseCase.invoke() } throws IllegalStateException("storage refused")
+                val viewModel = fixture.build()
+
+                fixture.errorBus.errors.test {
+                    viewModel.signOut()
+                    awaitItem().debugInfo.orEmpty() shouldContain "storage refused"
+                }
             }
         }
         // The one push in the app a user can trigger deliberately. Every other notification is a

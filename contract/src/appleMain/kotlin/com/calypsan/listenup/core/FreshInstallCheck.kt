@@ -42,7 +42,8 @@ internal class FreshInstallCheck(
     }
 
     private fun settleUnmarked(leftovers: Boolean) {
-        when (record.legacyFlag()) {
+        val legacyFlag = record.legacyFlag()
+        when (legacyFlag) {
             // An install from before the marker. Its flag stays, so a marker that can't be written can wait.
             Evidence.Present -> {
                 val _ = record.writeMarker()
@@ -61,6 +62,8 @@ internal class FreshInstallCheck(
         }
         // Without the marker the next launch would delete a sign-in made in this one.
         if (!record.writeMarker()) undecided("the install marker can't be written")
+        // Only where it is known to be missing: preferences that could not be read are not written over.
+        if (legacyFlag == Evidence.Absent) record.writeLegacyFlag()
     }
 
     private fun deleteLeftovers() {

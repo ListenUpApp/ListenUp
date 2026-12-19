@@ -1,6 +1,8 @@
 package com.calypsan.listenup.client.presentation.settings
 
+import com.calypsan.listenup.client.core.error.ErrorMapper
 import com.calypsan.listenup.core.error.ErrorBus
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.channels.Channel
@@ -518,7 +520,14 @@ class SettingsViewModel(
      */
     fun signOut() {
         viewModelScope.launch {
-            logoutUseCase()
+            try {
+                logoutUseCase()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.error(e) { "Sign-out did not finish" }
+                errorBus.emit(ErrorMapper.map(e))
+            }
         }
     }
 

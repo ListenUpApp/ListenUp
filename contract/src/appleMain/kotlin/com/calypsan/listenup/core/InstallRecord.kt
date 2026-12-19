@@ -27,7 +27,7 @@ import platform.posix.open
 
 private val logger = KotlinLogging.logger {}
 
-/** The flag every version before the marker file set in `NSUserDefaults`, and the only record those installs have. */
+/** The flag every version before the marker file set in `NSUserDefaults`, and the only record they look for. */
 internal const val LEGACY_INSTALL_FLAG = "com.calypsan.listenup.keychain_initialized"
 
 /** Whether something is on disk. [Unreadable] is never to be taken for [Absent]. */
@@ -43,6 +43,9 @@ internal interface InstallRecord {
 
     /** Leaves the marker. False when it could not be written, as before the first unlock since a restart. */
     fun writeMarker(): Boolean
+
+    /** Sets the older versions' flag too: one of them, installed over this version, deletes the sign-in without it. */
+    fun writeLegacyFlag()
 }
 
 /**
@@ -57,9 +60,12 @@ internal interface InstallRecord {
  */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 internal class FileInstallRecord(
-    private val directory: String = applicationSupportDirectory() + "/com.calypsan.listenup",
+    private val directory: String = keychainRecordsDirectory(),
     private val preferencesFile: String = preferencesFilePath(),
     private val defaultsFlag: () -> Boolean = { NSUserDefaults.standardUserDefaults.boolForKey(LEGACY_INSTALL_FLAG) },
+    private val setDefaultsFlag: () -> Unit = {
+        NSUserDefaults.standardUserDefaults.setBool(true, forKey = LEGACY_INSTALL_FLAG)
+    },
 ) : InstallRecord {
     private val markerFile = "$directory/keychain-install-marker"
 
@@ -95,21 +101,28 @@ internal class FileInstallRecord(
         return written && marker() == Evidence.Present
     }
 
+    override fun writeLegacyFlag() = setDefaultsFlag()
+
     private fun markerContents(): NSData? =
         NSString.create(string = "This install's Keychain items are its own.\n").dataUsingEncoding(NSUTF8StringEncoding)
-
-    /** Opens the file, the one check that fails on a protected file that is there but locked. */
-    private fun evidenceOf(path: String): Evidence {
-        val descriptor = open(path, O_RDONLY)
-        if (descriptor < 0) return if (errno == ENOENT) Evidence.Absent else Evidence.Unreadable
-        close(descriptor)
-        return Evidence.Present
-    }
 }
 
-private fun applicationSupportDirectory(): String =
-    NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, expandTilde = true)
-        .first() as String
+/** Opens the file, the one check that fails on a protected file that is there but locked. */
+@OptIn(ExperimentalForeignApi::class)
+internal fun evidenceOf(path: String): Evidence {
+    val descriptor = open(path, O_RDONLY)
+    if (descriptor < 0) return if (errno == ENOENT) Evidence.Absent else Evidence.Unreadable
+    close(descriptor)
+    return Evidence.Present
+}
+
+/** Where this app keeps its records about the Keychain. Deleted with the app, and backed up with it. */
+internal fun keychainRecordsDirectory(): String {
+    val applicationSupport =
+        NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, expandTilde = true)
+            .first() as String
+    return "$applicationSupport/com.calypsan.listenup"
+}
 
 private fun preferencesFilePath(): String =
     "${NSHomeDirectory()}/Library/Preferences/${NSBundle.mainBundle.bundleIdentifier}.plist"

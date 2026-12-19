@@ -21,6 +21,7 @@ private class FakeKeychain(
     var locked = false
     var probeStatus: Int? = null
     var deleteAllStatus: Int? = null
+    var deleteStatus: Int? = null
 
     /** Accounts holding an item that can be neither read nor updated, but still blocks an add. */
     val corrupt = mutableSetOf<String>()
@@ -67,6 +68,7 @@ private class FakeKeychain(
     // Deleting needs no decryption, so a locked Keychain lets it through: what made the old order fatal.
     override fun delete(account: String): Int {
         calls += "delete"
+        deleteStatus?.let { return it }
         val wasCorrupt = corrupt.remove(account)
         val wasStored = items.remove(account) != null
         return if (wasCorrupt || wasStored) errSecSuccess else errSecItemNotFound
@@ -102,6 +104,23 @@ private class FakeInstallRecord(
         if (writable) marker = Evidence.Present
         return writable
     }
+
+    override fun writeLegacyFlag() {
+        calls += "writeLegacyFlag"
+        legacyFlag = Evidence.Present
+    }
+}
+
+private class FakeOwedDeletions : OwedDeletions {
+    var accounts: Set<String>? = emptySet()
+    var writable = true
+
+    override fun load(): Set<String>? = accounts
+
+    override fun store(accounts: Set<String>): Boolean {
+        if (writable) this.accounts = accounts
+        return writable
+    }
 }
 
 /** One phone: its Keychain and app container, and a process that can be relaunched over them. */
@@ -109,10 +128,11 @@ private class Phone {
     val calls = mutableListOf<String>()
     val keychain = FakeKeychain(calls)
     val record = FakeInstallRecord(calls)
-    var app = AppleSecureStorage(keychain, record)
+    val owedDeletions = FakeOwedDeletions()
+    var app = AppleSecureStorage(keychain, record, owedDeletions)
 
     fun relaunch() {
-        app = AppleSecureStorage(keychain, record)
+        app = AppleSecureStorage(keychain, record, owedDeletions)
     }
 
     fun reinstall() {
@@ -152,7 +172,7 @@ class AppleSecureStorageTest :
             phone.keychain.items["refresh_token"] = "previous install"
 
             phone.app.read("refresh_token") shouldBe null
-            phone.calls shouldBe ["probe", "marker", "legacyFlag", "deleteAll", "writeMarker", "read"]
+            phone.calls shouldBe ["probe", "marker", "legacyFlag", "deleteAll", "writeMarker", "writeLegacyFlag", "read"]
 
             phone.app.save("refresh_token", "new sign-in")
             phone.relaunch()
@@ -167,6 +187,14 @@ class AppleSecureStorageTest :
 
             phone.app.read("refresh_token") shouldBe "secret"
             phone.record.marker shouldBe Evidence.Present
+            phone.calls shouldNotContain "writeLegacyFlag"
+        }
+
+        test("an older version installed over a new sign-in finds its flag") {
+            val phone = Phone()
+            phone.app.save("refresh_token", "secret")
+
+            phone.record.legacyFlag shouldBe Evidence.Present
         }
 
         test("an upgrade whose marker can't be written still reads its sign-in") {
@@ -246,6 +274,7 @@ class AppleSecureStorageTest :
 
             phone.record.writable = true
             phone.app.read("refresh_token") shouldBe "secret"
+            phone.calls shouldNotContain "writeLegacyFlag"
         }
 
         test("a wipe that fails leaves no marker and is tried again") {
@@ -255,6 +284,7 @@ class AppleSecureStorageTest :
 
             shouldThrow<SecureStorageUnavailableException> { phone.app.read("refresh_token") }
             phone.record.marker shouldBe Evidence.Absent
+            phone.calls shouldNotContain "writeLegacyFlag"
 
             phone.keychain.deleteAllStatus = errSecItemNotFound
             phone.keychain.items.clear()
@@ -268,6 +298,56 @@ class AppleSecureStorageTest :
 
             shouldThrow<SecureStorageUnavailableException> { phone.app.save("refresh_token", "secret") }
             phone.keychain.items.shouldBeEmpty()
+            phone.calls shouldNotContain "writeLegacyFlag"
+        }
+
+        test("a sign-out the Keychain refuses holds at once and at the next launch, and the item goes when it can") {
+            val phone = Phone()
+            phone.app.save("refresh_token", "secret")
+            phone.keychain.deleteStatus = errSecInteractionNotAllowed
+
+            phone.app.delete("refresh_token")
+            phone.app.read("refresh_token") shouldBe null
+            phone.restartLocked()
+            phone.app.read("refresh_token") shouldBe null
+            phone.keychain.items shouldBe mapOf("refresh_token" to "secret")
+
+            phone.unlock()
+            phone.keychain.deleteStatus = null
+            phone.relaunch()
+            phone.app.read("refresh_token") shouldBe null
+            phone.keychain.items.shouldBeEmpty()
+            phone.owedDeletions.accounts shouldBe emptySet()
+        }
+
+        test("a new sign-in waits for an owed deletion, so the deletion can never take it") {
+            val phone = Phone()
+            phone.app.save("refresh_token", "old")
+            phone.keychain.deleteStatus = errSecInteractionNotAllowed
+            phone.app.delete("refresh_token")
+            shouldThrow<SecureStorageUnavailableException> { phone.app.save("refresh_token", "new") }
+
+            phone.keychain.deleteStatus = null
+            phone.owedDeletions.writable = false
+            shouldThrow<SecureStorageUnavailableException> { phone.app.save("refresh_token", "new") }
+
+            phone.owedDeletions.writable = true
+            phone.app.save("refresh_token", "new")
+            phone.relaunch()
+            phone.app.read("refresh_token") shouldBe "new"
+        }
+
+        test("a deletion that can be neither made nor recorded is reported, not claimed") {
+            val phone = Phone()
+            phone.app.save("refresh_token", "secret")
+            phone.keychain.deleteStatus = errSecInteractionNotAllowed
+
+            phone.owedDeletions.writable = false
+            shouldThrow<SecurityException> { phone.app.delete("refresh_token") }
+
+            phone.owedDeletions.accounts = null
+            shouldThrow<SecurityException> { phone.app.delete("refresh_token") }
+            shouldThrow<SecureStorageUnavailableException> { phone.app.read("refresh_token") }
         }
 
         test("a save the Keychain refuses keeps the value stored before it") {

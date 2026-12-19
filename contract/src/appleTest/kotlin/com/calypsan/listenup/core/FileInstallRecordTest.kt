@@ -24,7 +24,14 @@ class FileInstallRecordTest :
             val root = NSTemporaryDirectory().trimEnd('/') + "/install-record-${NSUUID().UUIDString}"
             val preferences = "$root/app.plist"
             var defaultsFlag = false
-            val record = FileInstallRecord("$root/Application Support", preferences) { defaultsFlag }
+            val record =
+                FileInstallRecord(
+                    directory = "$root/Application Support",
+                    preferencesFile = preferences,
+                    defaultsFlag = { defaultsFlag },
+                    setDefaultsFlag = { defaultsFlag = true },
+                )
+            val owedDeletions = FileOwedDeletions("$root/Application Support")
 
             init {
                 NSFileManager.defaultManager.createDirectoryAtPath(
@@ -112,6 +119,31 @@ class FileInstallRecordTest :
                 writePreferences(LEGACY_INSTALL_FLAG)
                 chmod(preferences, 0.convert()) shouldBe 0
                 record.legacyFlag() shouldBe Evidence.Unreadable
+            }
+        }
+
+        test("the flag written for older versions is the one they look for") {
+            inContainer {
+                record.writeLegacyFlag()
+                record.legacyFlag() shouldBe Evidence.Present
+            }
+        }
+
+        test("owed deletions are none until stored, then read back, and can be emptied again") {
+            inContainer {
+                owedDeletions.load() shouldBe emptySet()
+                owedDeletions.store(setOf("access_token", "refresh_token")) shouldBe true
+                owedDeletions.load() shouldBe setOf("access_token", "refresh_token")
+                owedDeletions.store(emptySet()) shouldBe true
+                owedDeletions.load() shouldBe emptySet()
+            }
+        }
+
+        test("owed deletions that can't be read are unknown, not none") {
+            inContainer {
+                owedDeletions.store(setOf("refresh_token")) shouldBe true
+                chmod("$root/Application Support/keychain-owed-deletions", 0.convert()) shouldBe 0
+                owedDeletions.load() shouldBe null
             }
         }
     })

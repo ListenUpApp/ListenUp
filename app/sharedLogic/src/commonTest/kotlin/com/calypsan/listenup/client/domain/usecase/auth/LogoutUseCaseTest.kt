@@ -15,7 +15,9 @@ import com.calypsan.listenup.client.playback.PlayerSessionState
 import com.calypsan.listenup.client.test.fake.FakeAssistantAccessPreference
 import com.calypsan.listenup.client.test.fake.FakePlayerEngine
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.SecureStorageUnavailableException
 import dev.mokkery.answering.returns
+import dev.mokkery.answering.throws
 import dev.mokkery.everySuspend
 import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode.Companion.order
@@ -107,6 +109,22 @@ class LogoutUseCaseTest :
 
                 verifySuspend { fixture.authSession.clearAuthTokens() }
                 verifySuspend { fixture.userRepository.clearUsers() }
+            }
+        }
+
+        test("logout with an unreadable token still tries the server, then clears local state") {
+            runTest {
+                val fixture = createFixture()
+                everySuspend { fixture.authSession.isAuthenticated() } throws
+                    SecureStorageUnavailableException("access_token")
+                val useCase = fixture.build()
+
+                useCase()
+
+                verifySuspend(order) {
+                    fixture.authRepository.logout()
+                    fixture.authSession.clearAuthTokens()
+                }
             }
         }
 

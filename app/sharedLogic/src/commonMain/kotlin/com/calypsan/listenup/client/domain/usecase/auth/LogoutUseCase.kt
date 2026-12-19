@@ -10,6 +10,7 @@ import com.calypsan.listenup.client.domain.repository.SyncRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.playback.PlaybackStateProvider
 import com.calypsan.listenup.client.playback.PlayerSession
+import com.calypsan.listenup.core.SecureStorageUnavailableException
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 
@@ -39,7 +40,7 @@ open class LogoutUseCase(
     private val playerSession: PlayerSession? = null,
 ) {
     open suspend operator fun invoke() {
-        if (authSession.isAuthenticated()) {
+        if (mayBeSignedIn()) {
             authRepository
                 .logout()
                 .onFailure { error ->
@@ -50,6 +51,15 @@ open class LogoutUseCase(
         clearLocalState()
         logger.info { "Local logout completed" }
     }
+
+    /** A token that can't be read right now is still one the server should revoke, and no reason to stay signed in. */
+    private suspend fun mayBeSignedIn(): Boolean =
+        try {
+            authSession.isAuthenticated()
+        } catch (e: SecureStorageUnavailableException) {
+            logger.warn(e) { "Signing out while the access token is unreadable" }
+            true
+        }
 
     open suspend fun logoutLocally() {
         clearLocalState()

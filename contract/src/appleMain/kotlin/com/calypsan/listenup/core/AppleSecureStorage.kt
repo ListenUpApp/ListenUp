@@ -6,6 +6,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import platform.Security.errSecDuplicateItem
 import platform.Security.errSecItemNotFound
+import platform.Security.errSecNotAvailable
 import platform.Security.errSecSuccess
 import kotlin.time.TimeSource
 
@@ -23,12 +24,16 @@ private const val KEYCHAIN_SERVICE = "com.calypsan.listenup"
  *
  * No read or save goes through until [FreshInstallCheck] has settled whose items the Keychain holds: a read
  * could otherwise return a previous install's session, and a saved sign-in be deleted as one.
+ *
+ * A [delete] the Keychain refuses is remembered in [OwedDeletions] and carried out once it can be; until then
+ * the item reads as absent. Signing out must not leave a sign-in that returns at the next launch.
  */
 class AppleSecureStorage internal constructor(
     private val keychain: Keychain,
     record: InstallRecord,
+    private val owedDeletions: OwedDeletions,
 ) : SecureStorage {
-    constructor() : this(SystemKeychain(KEYCHAIN_SERVICE), FileInstallRecord())
+    constructor() : this(SystemKeychain(KEYCHAIN_SERVICE), FileInstallRecord(), FileOwedDeletions())
 
     private val freshInstallCheck = FreshInstallCheck(keychain, record)
 
@@ -46,6 +51,8 @@ class AppleSecureStorage internal constructor(
     ) = withContext(IODispatcher) {
         mutex.withLock {
             settleInstall(key)
+            // Written now, the new value would be deleted along with the old one.
+            if (key in settleDeletions(key)) unavailable(key, "delete", errSecNotAvailable)
             val startMark = TimeSource.Monotonic.markNow()
             val status = write(key, value)
             logger.debug { "Keychain save completed: $key (${startMark.elapsedNow()}, status=$status)" }
@@ -69,6 +76,7 @@ class AppleSecureStorage internal constructor(
     override suspend fun read(key: String): String? =
         withContext(IODispatcher) {
             mutex.withLock {
+                if (key in settleDeletions(key)) return@withLock null
                 settleInstall(key)
                 val (status, value) = keychain.read(key)
                 when (status) {
@@ -88,8 +96,11 @@ class AppleSecureStorage internal constructor(
         withContext(IODispatcher) {
             mutex.withLock {
                 val status = keychain.delete(key)
-                if (status != errSecSuccess && status != errSecItemNotFound) {
-                    throw SecurityException("Failed to delete from keychain: $status")
+                if (!isGone(status)) {
+                    val owed = owedDeletions.load()
+                    if (owed == null || !owedDeletions.store(owed + key)) {
+                        throw SecurityException("Failed to delete from keychain: $status")
+                    }
                 }
             }
         }
@@ -98,11 +109,24 @@ class AppleSecureStorage internal constructor(
         withContext(IODispatcher) {
             mutex.withLock {
                 val status = keychain.deleteAll()
-                if (status != errSecSuccess && status != errSecItemNotFound) {
+                if (!isGone(status)) {
                     throw SecurityException("Failed to clear keychain: $status")
                 }
             }
         }
+
+    private fun isGone(deleteStatus: Int) = deleteStatus == errSecSuccess || deleteStatus == errSecItemNotFound
+
+    /** Carries out the deletions still owed and answers those that remain. [key] is whose call this is. */
+    private fun settleDeletions(key: String): Set<String> {
+        val owed =
+            owedDeletions.load()
+                ?: throw SecureStorageUnavailableException(key, SecurityException("The owed deletions are unreadable"))
+        if (owed.isEmpty()) return owed
+        val remaining = owed.filterNotTo(mutableSetOf()) { isGone(keychain.delete(it)) }
+        // Until the record says otherwise the next launch deletes them again, so they are still owed.
+        return if (remaining == owed || owedDeletions.store(remaining)) remaining else owed
+    }
 
     private fun settleInstall(key: String) {
         try {
