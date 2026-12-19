@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.design.components
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -61,6 +62,29 @@ class ListenUpButtonLargeTextTest {
     fun `an outlined button grows to hold a wrapped label`() {
         button(filled = false)
         assertGrowsAroundItsLabel()
+    }
+
+    @Test
+    fun `a wrapped label leaves the trailing icon its full size`() {
+        composeRule.setContent {
+            AtFontScale {
+                MaterialTheme {
+                    Box(Modifier.width(300.dp)) {
+                        ListenUpButton(
+                            text = "Order: The Complete Cosmere",
+                            onClick = {},
+                            trailingIcon = ListenUpIcons.ExpandMoreFilled,
+                            modifier = Modifier.testTag(BUTTON),
+                        )
+                    }
+                }
+            }
+        }
+
+        val label = composeRule.onNodeWithText("Order: The Complete Cosmere", useUnmergedTree = true).assertNotClipped()
+        val button = composeRule.onNodeWithTag(BUTTON).getUnclippedBoundsInRoot()
+        button.right - label.getUnclippedBoundsInRoot().right shouldBeGreaterThanOrEqualTo
+            ButtonDefaults.IconSize + ButtonDefaults.IconSpacing
     }
 
     @Test

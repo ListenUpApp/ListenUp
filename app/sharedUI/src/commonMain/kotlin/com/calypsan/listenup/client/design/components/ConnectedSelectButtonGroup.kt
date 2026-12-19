@@ -1,30 +1,44 @@
 package com.calypsan.listenup.client.design.components
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonColors
 import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.calypsan.listenup.client.design.MinTouchTarget
+import com.calypsan.listenup.client.design.icons.ListenUpIcons
 
 /**
  * One choice in a [ConnectedSelectButtonGroup].
@@ -32,11 +46,27 @@ import androidx.compose.ui.unit.dp
  * @property value What choosing it selects.
  * @property label The short text the button shows.
  * @property accessibleLabel What a screen reader hears instead, when the short text alone is ambiguous.
+ * @property menu The ▾ at the button's end, when this choice stands for more of them than the group shows.
  */
 data class ButtonGroupChoice<T>(
     val value: T,
     val label: String,
     val accessibleLabel: String = label,
+    val menu: ButtonGroupMenu? = null,
+)
+
+/**
+ * A ▾ inside a [ButtonGroupChoice], a button of its own that opens the rest of the choices. Tapping the choice
+ * itself opens them too once it is selected, when there is nothing else a tap could mean. A choice with a menu
+ * gives up its label's width first: the label shortens to an ellipsis so the group keeps to one row.
+ *
+ * @property label What a screen reader calls the ▾ ("All reading orders").
+ * @property actionLabel What tapping the selected choice does, after "double-tap to".
+ */
+data class ButtonGroupMenu(
+    val label: String,
+    val actionLabel: String,
+    val onOpen: () -> Unit,
 )
 
 /**
@@ -54,7 +84,7 @@ data class ButtonGroupChoice<T>(
  * row, which it gets while every such row fits; past that it wraps into pairs the same way. Widths never animate.
  *
  * Accessibility: the group is a [selectableGroup] named [groupLabel]; each button is a radio button
- * named by its [ButtonGroupChoice.accessibleLabel].
+ * named by its [ButtonGroupChoice.accessibleLabel], and a [ButtonGroupChoice.menu] is a button after it.
  *
  * @param choices The options, in display order.
  * @param selected The value of the selected choice.
@@ -65,6 +95,8 @@ data class ButtonGroupChoice<T>(
  * @param rowLength The most buttons on one row; unbounded by default, so every choice shares one row when it fits.
  * @param colors The buttons' colours. The default suits a group on the page's surface; on a container that
  *   is itself surfaceContainer (a card), pass a contrasting unselected container so every segment shows.
+ * @param tooNarrow Drawn in place of the group when its labels can't share one row; by default the group wraps into
+ *   pairs instead.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -77,6 +109,7 @@ fun <T> ConnectedSelectButtonGroup(
     maxWidth: Dp = DEFAULT_MAX_WIDTH,
     colors: ToggleButtonColors = ToggleButtonDefaults.colors(),
     rowLength: Int = Int.MAX_VALUE,
+    tooNarrow: (@Composable () -> Unit)? = null,
 ) {
     val measurer = rememberTextMeasurer()
     val labelStyle = MaterialTheme.typography.labelLarge
@@ -85,17 +118,31 @@ fun <T> ConnectedSelectButtonGroup(
         val rowWidth = minOf(this.maxWidth, maxWidth)
         val spacing = ButtonGroupDefaults.ConnectedSpaceBetween
         // Each button's content width: its label (as the ToggleButton will set it) plus its padding.
-        val contentWidths =
+        val fullWidths =
             choices.map { choice ->
                 val labelPx =
                     measurer
                         .measure(text = choice.label, style = labelStyle, maxLines = 1, softWrap = false)
                         .size
                         .width
-                with(density) { labelPx.toDp() } + BUTTON_SIDE_PADDING * 2
+                with(density) { labelPx.toDp() } + BUTTON_SIDE_PADDING * 2 +
+                    if (choice.menu != null) MinTouchTarget else 0.dp
             }
+        val contentWidths =
+            fullWidths.shortenedToFit(
+                shrinkable = choices.indexOfFirst { it.menu != null },
+                room = rowWidth - spacing * (choices.size - 1),
+                // Grows with the label's own size, so a large font gives up on the row before it gives up on the label.
+                shortest = MinTouchTarget + with(density) { labelStyle.fontSize.toDp() } * SHORTEST_LABEL_EMS,
+            )
         val rows = rowsFor(contentWidths = contentWidths, rowWidth = rowWidth, spacing = spacing, rowLength = rowLength)
+        if (tooNarrow != null && rows.size > 1) {
+            tooNarrow()
+            return@BoxWithConstraints
+        }
 
+        // The ▾ is a full target tall; its neighbours match it.
+        val minHeight = if (choices.any { it.menu != null }) MinTouchTarget else Dp.Unspecified
         Column(
             modifier =
                 Modifier
@@ -119,9 +166,10 @@ fun <T> ConnectedSelectButtonGroup(
                         // Weights proportional to each button's target width (its content plus an even
                         // share), so the row splits exactly as intended with no rounding overflow.
                         val weight = if (equal) 1f else (contentWidths[index] + share).value
-                        ToggleButton(
-                            checked = choice.value == selected,
-                            onCheckedChange = { onSelect(choice.value) },
+                        ChoiceButton(
+                            choice = choice,
+                            isSelected = choice.value == selected,
+                            onSelect = onSelect,
                             shapes =
                                 when (position) {
                                     0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
@@ -129,19 +177,87 @@ fun <T> ConnectedSelectButtonGroup(
                                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                                 },
                             colors = colors,
-                            contentPadding = PaddingValues(horizontal = BUTTON_SIDE_PADDING),
-                            modifier =
-                                Modifier.weight(weight).semantics {
-                                    role = Role.RadioButton
-                                    contentDescription = choice.accessibleLabel
-                                },
-                        ) {
-                            Text(text = choice.label, maxLines = 1, softWrap = false)
-                        }
+                            modifier = Modifier.weight(weight).heightIn(min = minHeight),
+                        )
                     }
                 }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun <T> ChoiceButton(
+    choice: ButtonGroupChoice<T>,
+    isSelected: Boolean,
+    onSelect: (T) -> Unit,
+    shapes: ToggleButtonShapes,
+    colors: ToggleButtonColors,
+    modifier: Modifier = Modifier,
+) {
+    val openMenu = choice.menu?.takeIf { isSelected }
+    ToggleButton(
+        checked = isSelected,
+        onCheckedChange = { if (openMenu != null) openMenu.onOpen() else onSelect(choice.value) },
+        shapes = shapes,
+        colors = colors,
+        contentPadding = PaddingValues(horizontal = BUTTON_SIDE_PADDING),
+        modifier =
+            modifier.semantics {
+                role = Role.RadioButton
+                contentDescription = choice.accessibleLabel
+                // Only the label: the action stays the button's own.
+                openMenu?.let { onClick(label = it.actionLabel, action = null) }
+            },
+    ) {
+        ChoiceContent(choice)
+    }
+}
+
+@Composable
+private fun <T> RowScope.ChoiceContent(choice: ButtonGroupChoice<T>) {
+    val menu = choice.menu
+    if (menu == null) {
+        Text(text = choice.label, maxLines = 1, softWrap = false)
+        return
+    }
+    Text(
+        text = choice.label,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.weight(1f, fill = false),
+    )
+    Box(
+        modifier =
+            Modifier
+                .size(MinTouchTarget)
+                .clip(CircleShape)
+                .clickable(role = Role.Button, onClick = menu.onOpen),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = ListenUpIcons.ExpandMoreFilled,
+            contentDescription = menu.label,
+            modifier = Modifier.size(MENU_ICON_SIZE),
+        )
+    }
+}
+
+/**
+ * These content widths with the one at [shrinkable] cut down to what the others leave of [room], never below
+ * [shortest] — past that the label would say nothing, and the row is too narrow. Unchanged when they fit
+ * already, or when no choice may shrink (-1).
+ */
+private fun List<Dp>.shortenedToFit(
+    shrinkable: Int,
+    room: Dp,
+    shortest: Dp,
+): List<Dp> {
+    val overflow = fold(0.dp) { a, b -> a + b } - room
+    if (overflow <= 0.dp) return this
+    return mapIndexed { index, width ->
+        if (index == shrinkable) (width - overflow).coerceAtLeast(minOf(width, shortest)) else width
     }
 }
 
@@ -180,6 +296,12 @@ private val EQUAL_WIDTH_SIDE_ROOM = 16.dp
 
 /** The widest the group grows on a wide window. */
 private val DEFAULT_MAX_WIDTH = 480.dp
+
+/** The least of a label worth showing beside its ▾, in ems: a word or so. */
+private const val SHORTEST_LABEL_EMS = 5
+
+/** The ▾'s glyph, inside its full-size target. */
+private val MENU_ICON_SIZE = 20.dp
 
 /** Choices per row once the group wraps. */
 private const val PAIR = 2
