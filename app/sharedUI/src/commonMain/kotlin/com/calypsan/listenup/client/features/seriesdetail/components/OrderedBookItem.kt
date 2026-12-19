@@ -140,12 +140,8 @@ internal fun OrderedBookItem(
     val colors = MaterialTheme.colorScheme
     // Once begun, the next book's line gives its progress, and only the row's colour says it is next.
     val spokenState =
-        if (item.isNext &&
-            item.progress != null
-        ) {
+        ifOrNull(item.isNext && item.progress != null) {
             stringResource(Res.string.series_order_up_next)
-        } else {
-            null
         }
     val modifier =
         Modifier
