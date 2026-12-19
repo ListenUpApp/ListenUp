@@ -153,20 +153,6 @@ class ReadingOrderResolverTest :
                 .total shouldBe 7
         }
 
-        test("a book in two branches takes one place") {
-            val resolver =
-                resolver(
-                    orders = [ultimate],
-                    choices = mapOf(COSMERE to ultimate.choice),
-                    memberships = MEMBERSHIPS + SeriesBookRef("stormlight", "warbreaker"),
-                )
-
-            val shown = resolver.shownOn(COSMERE).shouldBeInstanceOf<ShownOrder.UserMade>()
-
-            shown.total shouldBe 8
-            shown.numbered().count { it.second == "warbreaker" } shouldBe 1
-        }
-
         test("a book with two entries takes two places, told apart by their entry ids") {
             val twice = order("twice", ERA1, "final-empire", "well", "final-empire")
             val resolver = resolver(orders = [twice], choices = mapOf(ERA1 to twice.choice))

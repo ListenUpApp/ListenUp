@@ -14,6 +14,9 @@ internal class FakeReadingOrderRepository(
     val readingOrders: MutableStateFlow<ReadingOrders> = MutableStateFlow(ReadingOrders()),
     var chooseResult: AppResult<Unit> = AppResult.Success(Unit),
 ) : ReadingOrderRepository {
+    /** Runs inside every [choose], before it takes effect. */
+    var beforeChoosing: suspend () -> Unit = {}
+
     /** One entry per [choose] call, in order. */
     val chosen = mutableListOf<Pair<SeriesId, ReadingOrderChoice?>>()
 
@@ -24,6 +27,7 @@ internal class FakeReadingOrderRepository(
         choice: ReadingOrderChoice?,
     ): AppResult<Unit> {
         chosen += seriesId to choice
+        beforeChoosing()
         if (chooseResult is AppResult.Success) {
             readingOrders.update { current ->
                 current.copy(

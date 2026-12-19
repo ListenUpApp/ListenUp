@@ -148,13 +148,23 @@ data class ResumeOrderUi(
 sealed interface SeriesDetailEvent {
     /**
      * The reader picked [choice] for [seriesName], and it is saved: confirm it, and offer
-     * [SeriesDetailViewModel.undoChoice].
+     * [SeriesDetailViewModel.undoChoice] with [undo]. It replaces any confirmation still showing.
      *
      * @property orderName the order's name when someone made it; null for the built-in ones.
+     * @property seriesId the series it was picked for, always the one open when the event arrives.
+     * @property undo takes back this pick, and no other.
      */
     data class OrderFollowed(
         val choice: SeriesOrderChoiceUi,
         val orderName: String?,
+        val seriesId: String,
         val seriesName: String,
+        val undo: OrderUndoToken,
     ) : SeriesDetailEvent
 }
+
+/**
+ * Names one pick of a reading order, for [SeriesDetailViewModel.undoChoice]. Opaque: hand back the one the
+ * confirmation came with. A later pick, or another series opening, makes it worthless.
+ */
+class OrderUndoToken internal constructor()

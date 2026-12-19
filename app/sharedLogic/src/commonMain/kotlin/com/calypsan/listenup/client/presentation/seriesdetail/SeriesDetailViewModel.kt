@@ -16,7 +16,6 @@ import com.calypsan.listenup.client.domain.repository.ReadingOrderRepository
 import com.calypsan.listenup.client.domain.repository.SeriesRepository
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
 import com.calypsan.listenup.api.result.AppResult
-import com.calypsan.listenup.api.result.onFailure
 import com.calypsan.listenup.client.domain.readingorder.ReadingOrderResolver
 import com.calypsan.listenup.client.domain.readingorder.asChoice
 import com.calypsan.listenup.core.SeriesId
@@ -35,6 +34,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -171,8 +171,16 @@ class SeriesDetailViewModel internal constructor(
 
     private val eventChannel = Channel<SeriesDetailEvent>(Channel.BUFFERED)
 
-    /** One-shot events: an order was followed, for a confirmation with Undo. */
-    val events: Flow<SeriesDetailEvent> = eventChannel.receiveAsFlow()
+    /**
+     * One-shot events: an order was followed, for a confirmation with Undo. One that nobody collected before a
+     * later pick, or another series, made its Undo worthless is dropped.
+     */
+    val events: Flow<SeriesDetailEvent> =
+        eventChannel.receiveAsFlow().filter { event ->
+            when (event) {
+                is SeriesDetailEvent.OrderFollowed -> event.undo === undoableChoice?.token
+            }
+        }
 
     /** One order change at a time, so a quick second tap sees what the first one stored. */
     private val orderChanges = Mutex()
@@ -202,29 +210,36 @@ class SeriesDetailViewModel internal constructor(
             is AppResult.Success -> {
                 // The reader has moved on to another series: there is nothing left here to confirm or undo.
                 if (seriesIdFlow.value != seriesId.value) return
-                undoableChoice = UndoableChoice(previous)
+                val undoable = UndoableChoice(seriesId, previous, OrderUndoToken())
+                undoableChoice = undoable
                 val _ =
                     eventChannel.trySend(
                         SeriesDetailEvent.OrderFollowed(
                             choice = choice,
                             orderName = orders.nameOf(picked),
+                            seriesId = seriesId.value,
                             seriesName = orders.seriesName(seriesId),
+                            undo = undoable.token,
                         ),
                     )
             }
         }
     }
 
-    /** Put back what the page had before the last pick, "no choice of its own" included. Works once per pick. */
-    fun undoChoice() {
-        val id = seriesIdFlow.value ?: return
+    /**
+     * Put back what the page had before the pick [token] came with, "no choice of its own" included. Does nothing
+     * once that pick is undone, is no longer the last one, or another series is open. One that could not be saved
+     * is reported, and the same [token] works again.
+     */
+    fun undoChoice(token: OrderUndoToken) {
         val _ =
             viewModelScope.launch {
                 orderChanges.withLock {
-                    if (seriesIdFlow.value != id) return@withLock
-                    val undoable = undoableChoice ?: return@withLock
-                    undoableChoice = null
-                    readingOrderRepository.choose(SeriesId(id), undoable.previous).onFailure(errorBus::emit)
+                    val undoable = undoableChoice?.takeIf { it.token === token } ?: return@withLock
+                    when (val result = readingOrderRepository.choose(undoable.seriesId, undoable.previous)) {
+                        is AppResult.Success -> if (undoableChoice === undoable) undoableChoice = null
+                        is AppResult.Failure -> errorBus.emit(result.error)
+                    }
                 }
             }
     }
@@ -501,7 +516,9 @@ private fun SeriesOrderUi.foldedBy(folds: ReaderFolds): SeriesOrderUi {
     return copy(list = numbered.copy(isNotInOrderCollapsed = isCollapsed))
 }
 
-/** A pick that can be undone: [previous] is what the page had stored, null when it inherited. */
+/** A pick on [seriesId] that [token] can undo: [previous] is what the page had stored, null when it inherited. */
 private data class UndoableChoice(
+    val seriesId: SeriesId,
     val previous: ReadingOrderChoice?,
+    val token: OrderUndoToken,
 )

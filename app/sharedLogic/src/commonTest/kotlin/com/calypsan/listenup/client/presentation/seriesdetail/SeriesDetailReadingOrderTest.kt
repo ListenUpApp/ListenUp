@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.presentation.seriesdetail
 
+import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
 import com.calypsan.listenup.api.error.TransportError
@@ -42,6 +43,7 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.matchers.types.shouldBeSameInstanceAs
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -163,6 +165,39 @@ class SeriesDetailReadingOrderTest :
                 page.numbered.rows
                     .single()
                     .place shouldBe BookPlaceUi("Mistborn Era 1", isAlsoIn = false, sequence = "1")
+            }
+        }
+
+        test("a book in two of the page's series is placed under the first that lists it, with its number there") {
+            runTest {
+                val inTwo =
+                    book("final-empire", "era1", 1.0, 2006).copy(
+                        series =
+                            [
+                                BookSeries(seriesId = "cosmere", seriesName = "cosmere", sequence = 9.0),
+                                BookSeries(seriesId = "era1", seriesName = "era1", sequence = 1.0),
+                            ],
+                    )
+                val books = library.map { if (it.id == inTwo.id) inTwo else it }
+                val page = openPage("cosmere", following("cosmere", ultimate.choice), books)
+
+                page.numbered.rows
+                    .single { it.book.id == inTwo.id }
+                    .place shouldBe BookPlaceUi("Mistborn Era 1", isAlsoIn = false, sequence = "1")
+            }
+        }
+
+        test("an order that holds a book twice lists it twice, told apart by entry id") {
+            runTest {
+                val twice = order("twice", "era1", "Again", "Simon", "final-empire", "well", "final-empire")
+                val page = openPage("era1", ReadingOrders([twice], mapOf(SeriesId("era1") to twice.choice)))
+
+                page.numbered.rows.map { Triple(it.entryId, it.number, it.book.id.value) } shouldContainExactly
+                    [
+                        Triple("twice-0", 1, "final-empire"),
+                        Triple("twice-1", 2, "well"),
+                        Triple("twice-2", 3, "final-empire"),
+                    ]
             }
         }
 
@@ -329,11 +364,14 @@ class SeriesDetailReadingOrderTest :
                 page.viewModel.events.test {
                     page.viewModel.chooseOrder(SeriesOrderChoiceUi.UserMade("ultimate"))
 
-                    awaitItem() shouldBe
+                    val followed = awaitItem().shouldBeInstanceOf<SeriesDetailEvent.OrderFollowed>()
+                    followed shouldBe
                         SeriesDetailEvent.OrderFollowed(
                             choice = SeriesOrderChoiceUi.UserMade("ultimate"),
                             orderName = "Ultimate Read Order",
+                            seriesId = "cosmere",
                             seriesName = "Cosmere",
+                            undo = followed.undo,
                         )
                     advanceUntilIdle()
                     expectNoEvents()
@@ -360,12 +398,15 @@ class SeriesDetailReadingOrderTest :
             runTest {
                 val page = openPage("mistborn", following("cosmere", ultimate.choice))
 
-                page.viewModel.chooseOrder(SeriesOrderChoiceUi.Publication)
-                advanceUntilIdle()
-                page.ready.order.selected shouldBe SeriesOrderChoiceUi.Publication
+                page.viewModel.events.test {
+                    page.viewModel.chooseOrder(SeriesOrderChoiceUi.Publication)
+                    val undo = awaitUndo()
+                    advanceUntilIdle()
+                    page.ready.order.selected shouldBe SeriesOrderChoiceUi.Publication
 
-                page.viewModel.undoChoice()
-                advanceUntilIdle()
+                    page.viewModel.undoChoice(undo)
+                    advanceUntilIdle()
+                }
 
                 page.repository.chosen.last() shouldBe (SeriesId("mistborn") to null)
                 page.ready.order.inheritedFrom shouldBe SeriesCrumb("cosmere", "Cosmere")
@@ -386,47 +427,114 @@ class SeriesDetailReadingOrderTest :
                         ),
                     )
 
-                page.viewModel.chooseOrder(SeriesOrderChoiceUi.UserMade("ultimate"))
-                advanceUntilIdle()
-                page.repository.chosen.last() shouldBe (SeriesId("mistborn") to null)
+                page.viewModel.events.test {
+                    page.viewModel.chooseOrder(SeriesOrderChoiceUi.UserMade("ultimate"))
+                    val undo = awaitUndo()
+                    page.repository.chosen.last() shouldBe (SeriesId("mistborn") to null)
 
-                page.viewModel.undoChoice()
-                advanceUntilIdle()
+                    page.viewModel.undoChoice(undo)
+                    advanceUntilIdle()
+                }
                 page.repository.chosen.last() shouldBe (SeriesId("mistborn") to ReadingOrderChoice.SeriesOrder)
             }
         }
 
-        test("undo takes back only the last of two quick picks, and only once") {
+        test("the second of two quick picks undoes to the first, and only once") {
             runTest {
                 val page = openPage("cosmere", ReadingOrders(orders))
-
                 page.viewModel.chooseOrder(SeriesOrderChoiceUi.UserMade("ultimate"))
                 page.viewModel.chooseOrder(SeriesOrderChoiceUi.Publication)
                 advanceUntilIdle()
-                page.viewModel.undoChoice()
-                page.viewModel.undoChoice()
-                advanceUntilIdle()
+
+                page.viewModel.events.test {
+                    val undo = awaitUndo()
+                    page.viewModel.undoChoice(undo)
+                    page.viewModel.undoChoice(undo)
+                    advanceUntilIdle()
+                    expectNoEvents()
+                }
 
                 page.repository.chosen.map { it.second } shouldContainExactly
                     [ultimate.choice, ReadingOrderChoice.PublicationOrder, ultimate.choice]
             }
         }
 
+        test("the first confirmation's Undo leaves a later pick alone") {
+            runTest {
+                val page = openPage("cosmere", ReadingOrders(orders))
+
+                page.viewModel.events.test {
+                    page.viewModel.chooseOrder(SeriesOrderChoiceUi.UserMade("ultimate"))
+                    val first = awaitUndo()
+                    page.viewModel.chooseOrder(SeriesOrderChoiceUi.Publication)
+                    val second = awaitUndo()
+
+                    page.viewModel.undoChoice(first)
+                    advanceUntilIdle()
+                    page.ready.order.selected shouldBe SeriesOrderChoiceUi.Publication
+
+                    page.viewModel.undoChoice(second)
+                    advanceUntilIdle()
+                    page.ready.order.selected shouldBe SeriesOrderChoiceUi.UserMade("ultimate")
+                }
+            }
+        }
+
         test("undo does nothing once another series is open") {
+            runTest {
+                val page = openPage("cosmere", ReadingOrders(orders))
+
+                page.viewModel.events.test {
+                    page.viewModel.chooseOrder(SeriesOrderChoiceUi.Publication)
+                    val undo = awaitUndo()
+
+                    page.viewModel.loadSeries("mistborn")
+                    page.viewModel.undoChoice(undo)
+                    advanceUntilIdle()
+                }
+
+                page.repository.chosen.size shouldBe 1
+            }
+        }
+
+        test("a confirmation nobody saw before the series changed never shows, there or back") {
             runTest {
                 val page = openPage("cosmere", ReadingOrders(orders))
                 page.viewModel.chooseOrder(SeriesOrderChoiceUi.Publication)
                 advanceUntilIdle()
 
                 page.viewModel.loadSeries("mistborn")
-                page.viewModel.undoChoice()
-                advanceUntilIdle()
-
-                page.repository.chosen.size shouldBe 1
+                page.viewModel.events.test {
+                    advanceUntilIdle()
+                    expectNoEvents()
+                    page.viewModel.loadSeries("cosmere")
+                    advanceUntilIdle()
+                    expectNoEvents()
+                }
             }
         }
 
-        test("a choice that can't be saved reports why, confirms nothing, and leaves nothing to undo") {
+        test("a pick saved after the reader moved on is kept, but not confirmed on the next series") {
+            runTest {
+                val page = openPage("cosmere", ReadingOrders(orders))
+                val saving = CompletableDeferred<Unit>()
+                page.repository.beforeChoosing = { saving.await() }
+
+                page.viewModel.events.test {
+                    page.viewModel.chooseOrder(SeriesOrderChoiceUi.Publication)
+                    advanceUntilIdle()
+                    page.viewModel.loadSeries("mistborn")
+                    saving.complete(Unit)
+                    advanceUntilIdle()
+                    expectNoEvents()
+                }
+
+                page.repository.readingOrders.value.choices shouldBe
+                    mapOf(SeriesId("cosmere") to ReadingOrderChoice.PublicationOrder)
+            }
+        }
+
+        test("a choice that can't be saved reports why and confirms nothing") {
             runTest {
                 val page = openPage("cosmere", ReadingOrders(orders))
                 val error = TransportError.NetworkUnavailable()
@@ -436,12 +544,35 @@ class SeriesDetailReadingOrderTest :
                     page.viewModel.chooseOrder(SeriesOrderChoiceUi.Publication)
                     awaitItem() shouldBe error
                 }
-                page.viewModel.events.test { expectNoEvents() }
-                page.viewModel.undoChoice()
-                advanceUntilIdle()
-
-                page.repository.chosen.size shouldBe 1
+                page.viewModel.events.test {
+                    advanceUntilIdle()
+                    expectNoEvents()
+                }
                 page.ready.order.selected shouldBe SeriesOrderChoiceUi.Series
+            }
+        }
+
+        test("an undo that can't be saved reports why, and the same Undo works again") {
+            runTest {
+                val page = openPage("cosmere", ReadingOrders(orders))
+                val error = TransportError.NetworkUnavailable()
+
+                page.viewModel.events.test {
+                    page.viewModel.chooseOrder(SeriesOrderChoiceUi.Publication)
+                    val undo = awaitUndo()
+
+                    page.repository.chooseResult = AppResult.Failure(error)
+                    page.errorBus.errors.test {
+                        page.viewModel.undoChoice(undo)
+                        awaitItem() shouldBe error
+                    }
+                    page.ready.order.selected shouldBe SeriesOrderChoiceUi.Publication
+
+                    page.repository.chooseResult = AppResult.Success(Unit)
+                    page.viewModel.undoChoice(undo)
+                    advanceUntilIdle()
+                    page.ready.order.selected shouldBe SeriesOrderChoiceUi.Series
+                }
             }
         }
     })
@@ -485,14 +616,16 @@ private class OpenPage(
 private fun TestScope.openPage(
     seriesId: String,
     readingOrders: ReadingOrders,
+    books: List<BookListItem> = library,
 ): OpenPage {
+    val hierarchy = hierarchyOf(books)
     val seriesRepository: SeriesRepository = mock()
     every { seriesRepository.observeHierarchy() } returns flowOf(hierarchy)
-    every { seriesRepository.observeSeriesWithBooks(any()) } calls { [id: String] -> flowOf(seriesWithBooks(id)) }
+    every { seriesRepository.observeSeriesWithBooks(any()) } calls { [id: String] -> flowOf(hierarchy.seriesWithBooks(id, books)) }
     every { seriesRepository.observeSeriesLineage(any()) } calls
         { [id: String] ->
             val lineages = SeriesLineageResolver(hierarchy.series)
-            flowOf(lineages.resolve(id, library.filter { it.id.value in hierarchy.subtreeBookIds(id) }))
+            flowOf(lineages.resolve(id, books.filter { it.id.value in hierarchy.subtreeBookIds(id) }))
         }
     val imageRepository: ImageRepository = mock()
     every { imageRepository.seriesCoverExists(any()) } returns false
@@ -539,7 +672,7 @@ private val library: List<BookListItem> =
         book("warbreaker", "cosmere", null, 2009),
     ]
 
-private val hierarchy =
+private fun hierarchyOf(books: List<BookListItem>) =
     SeriesHierarchy(
         series =
             [
@@ -548,14 +681,21 @@ private val hierarchy =
                 Series(SeriesId("era1"), "Mistborn Era 1", parentId = SeriesId("mistborn"), parentPosition = 0),
                 Series(SeriesId("era2"), "Mistborn Era 2", parentId = SeriesId("mistborn"), parentPosition = 1),
             ],
-        memberships = library.map { SeriesBookRef(it.series.single().seriesId, it.id.value) },
+        memberships = books.flatMap { book -> book.series.map { SeriesBookRef(it.seriesId, book.id.value) } },
     )
 
-private fun seriesWithBooks(id: String): SeriesWithBooks? =
-    hierarchy.byId(id)?.let { series ->
-        val own = library.filter { it.series.single().seriesId == id }
-        SeriesWithBooks(series, own, own.associate { it.id.value to it.series.single().sequence })
+private fun SeriesHierarchy.seriesWithBooks(
+    id: String,
+    books: List<BookListItem>,
+): SeriesWithBooks? =
+    byId(id)?.let { series ->
+        val sequences = books.associate { book -> book to book.series.firstOrNull { it.seriesId == id } }.filterValues { it != null }
+        SeriesWithBooks(series, sequences.keys.toList(), sequences.entries.associate { it.key.id.value to it.value?.sequence })
     }
+
+/** The next confirmation's Undo. */
+private suspend fun ReceiveTurbine<SeriesDetailEvent>.awaitUndo(): OrderUndoToken =
+    awaitItem().shouldBeInstanceOf<SeriesDetailEvent.OrderFollowed>().undo
 
 private fun following(
     seriesId: String,
