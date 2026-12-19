@@ -83,9 +83,13 @@ class AndroidSecureStorage(
     /** Makes "is there a key? then create one" a single step: two first saves must not each create one. */
     private val writeMutex = Mutex()
 
-    private val keyStore: KeyStore by lazy {
-        KeyStore.getInstance(KEYSTORE).apply { load(null) }
-    }
+    /**
+     * Loaded anew for every use. On Android 11 a loaded KeyStore is bound to one Keystore daemon connection
+     * and never makes another, so a kept one would stay dead from the daemon's first restart on
+     * (https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-11.0.0_r1/keystore/java/android/security/KeyStore.java).
+     */
+    private val keyStore: KeyStore
+        get() = KeyStore.getInstance(KEYSTORE).apply { load(null) }
 
     /**
      * The master key, or null when it is proven missing. Never creates one: creating a key replaces the
@@ -205,6 +209,10 @@ class AndroidSecureStorage(
      * outage, including failures the platform calls non-transient: `KeyStoreException.isTransientFailure()`
      * is false for `SYSTEM_ERROR`, which is what an unreachable Keystore daemon reports
      * (https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-15.0.0_r1/keystore/java/android/security/KeyStoreException.java).
+     *
+     * Android 11 and 12 can report an invalidated key as a bare `UnrecoverableKeyException`, which looks the
+     * same as an outage and is treated as one. Invalidation applies to keys bound to user authentication; this
+     * one isn't.
      */
     private fun isPermanent(failure: Throwable): Boolean =
         generateSequence(failure) { it.cause }.any { cause ->

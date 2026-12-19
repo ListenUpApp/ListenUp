@@ -11,6 +11,9 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeSameInstanceAs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -24,6 +27,10 @@ import java.security.InvalidKeyException
 import java.security.KeyStoreException
 import java.security.ProviderException
 import java.security.UnrecoverableKeyException
+import java.util.concurrent.BrokenBarrierException
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import javax.crypto.BadPaddingException
 import javax.crypto.IllegalBlockSizeException
 
@@ -290,5 +297,50 @@ class AndroidSecureStorageTest {
             storage().save("server_url", "https://books.example")
 
             keystore.generated shouldContainExactly [MASTER_KEY]
+        }
+
+    @Test
+    fun `reads and saves go on working in the same process after the Keystore daemon restarts`() =
+        runTest {
+            val storage = storage()
+            storage.save("refresh_token", "secret")
+            val key = keystore.keys.getValue(MASTER_KEY)
+
+            keystore.restartDaemon()
+            storage.readCredential("refresh_token") shouldBe "secret"
+
+            keystore.restartDaemon()
+            storage.save("refresh_token", "rotated")
+            storage.readCredential("refresh_token") shouldBe "rotated"
+            keystore.keys[MASTER_KEY] shouldBeSameInstanceAs key
+        }
+
+    @Test
+    fun `two first saves at once share one key, so both can be read back`() =
+        runTest {
+            // Holds the first key lookup until a second one joins it, which only unserialized saves can do.
+            val bothLookedUp = CyclicBarrier(2)
+            keystore.onCall = { call ->
+                if (call == KeystoreCall.GetKey) {
+                    try {
+                        val _ = bothLookedUp.await(1, TimeUnit.SECONDS)
+                    } catch (_: TimeoutException) {
+                        // Serialized: nobody else came.
+                    } catch (_: BrokenBarrierException) {
+                        // A later lookup, after the wait was given up.
+                    }
+                }
+            }
+            val storage = AndroidSecureStorage(context, Dispatchers.IO)
+
+            [
+                launch(Dispatchers.IO) { storage.save("refresh_token", "refresh") },
+                launch(Dispatchers.IO) { storage.save("user_id", "user") },
+            ].joinAll()
+
+            keystore.onCall = {}
+            keystore.generated shouldContainExactly [MASTER_KEY]
+            storage.readCredential("refresh_token") shouldBe "refresh"
+            storage.readCredential("user_id") shouldBe "user"
         }
 }

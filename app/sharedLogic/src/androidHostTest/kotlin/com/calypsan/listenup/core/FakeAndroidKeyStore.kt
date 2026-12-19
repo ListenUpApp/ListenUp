@@ -48,6 +48,14 @@ internal class FakeAndroidKeyStore {
      */
     var answersEmpty: () -> Boolean = { false }
 
+    /** Counts Keystore daemons: each KeyStore object belongs to the one that was running when it was loaded. */
+    var daemon = 0
+        private set
+
+    fun restartDaemon() {
+        daemon++
+    }
+
     fun install() {
         installed = this
         check(Security.insertProviderAt(fakeProvider(), 1) == 1) { "$KEYSTORE is already installed" }
@@ -94,18 +102,25 @@ private fun fakeProvider(): Provider {
 
 internal class FakeKeyStoreSpi : KeyStoreSpi() {
     private val store = FakeAndroidKeyStore.current()
+    private var loadedFrom = -1
+
+    /** Android 11 never reconnects a loaded KeyStore to a new daemon; Keystore2, from Android 12, does. */
+    private fun answersEmpty(): Boolean {
+        val disconnected = Build.VERSION.SDK_INT < Build.VERSION_CODES.S && loadedFrom != store.daemon
+        return disconnected || store.answersEmpty()
+    }
 
     override fun engineGetKey(
         alias: String,
         password: CharArray?,
     ): Key? {
         store.onCall(KeystoreCall.GetKey)
-        return if (store.answersEmpty()) null else store.keys[alias]
+        return if (answersEmpty()) null else store.keys[alias]
     }
 
     override fun engineAliases(): Enumeration<String> {
         store.onCall(KeystoreCall.List)
-        return Collections.enumeration(if (store.answersEmpty()) emptyList() else store.keys.keys.toList())
+        return Collections.enumeration(if (answersEmpty()) emptyList() else store.keys.keys.toList())
     }
 
     override fun engineContainsAlias(alias: String) = alias in engineAliases().toList()
@@ -121,7 +136,9 @@ internal class FakeKeyStoreSpi : KeyStoreSpi() {
     override fun engineLoad(
         stream: InputStream?,
         password: CharArray?,
-    ) = Unit
+    ) {
+        loadedFrom = store.daemon
+    }
 
     override fun engineGetCertificateChain(alias: String): Array<Certificate>? = null
 
