@@ -1,11 +1,17 @@
 package com.calypsan.listenup.client.di
 
 import com.calypsan.listenup.client.data.local.db.BookDao
+import com.calypsan.listenup.client.data.local.db.PublicProfileDao
+import com.calypsan.listenup.client.data.local.db.ReadingOrderBookDao
+import com.calypsan.listenup.client.data.local.db.ReadingOrderDao
+import com.calypsan.listenup.client.data.local.db.ReadingOrderFollowDao
 import com.calypsan.listenup.client.data.local.db.SearchDao
 import com.calypsan.listenup.client.data.local.db.SeriesDao
 import com.calypsan.listenup.client.data.remote.ApiClientFactory
 import com.calypsan.listenup.client.data.remote.RpcChannel
+import com.calypsan.listenup.client.data.sync.OfflineEditor
 import com.calypsan.listenup.client.data.sync.SyncDomainHandler
+import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.ImageRepository
 import com.calypsan.listenup.client.domain.repository.ImageStagingRepository
@@ -28,6 +34,10 @@ import org.koin.test.verify.verify
  *  - [SeriesDao] — owned by `persistenceModule`.
  *  - [BookDao] — owned by `persistenceModule`.
  *  - [SearchDao] — owned by `persistenceModule`.
+ *  - [ReadingOrderDao], [ReadingOrderBookDao], [ReadingOrderFollowDao], [PublicProfileDao] — owned by
+ *    `persistenceModule`.
+ *  - [OfflineEditor] — owned by `clientSyncModule`.
+ *  - [AuthSession] — owned by `authModule`.
  *  - the [RpcChannel] for `SearchService` — owned by `searchModule`.
  *  - [NetworkMonitor] — owned by the platform device module.
  *  - [ImageStorage] — owned by the platform storage module.
@@ -49,6 +59,12 @@ class SeriesModuleVerifyTest :
                         SeriesDao::class,
                         BookDao::class,
                         SearchDao::class,
+                        ReadingOrderDao::class,
+                        ReadingOrderBookDao::class,
+                        ReadingOrderFollowDao::class,
+                        PublicProfileDao::class,
+                        OfflineEditor::class,
+                        AuthSession::class,
                         RpcChannel::class,
                         NetworkMonitor::class,
                         ImageStorage::class,
