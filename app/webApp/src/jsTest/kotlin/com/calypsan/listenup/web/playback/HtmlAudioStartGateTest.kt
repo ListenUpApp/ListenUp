@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.playback
 
+import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.client.playback.PlaybackState
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
@@ -32,6 +33,31 @@ class HtmlAudioStartGateTest :
 
             gate.release()
             player.state.value shouldBe PlaybackState.Idle
+
+            player.releasePlayer()
+            URL.revokeObjectURL(segment.url)
+        }
+
+        // A Retry's second load starts outside any tap, where a browser may refuse to make noise.
+        test("a start the browser refuses for want of a tap stays silent and says so, and one tap plays it") {
+            val player = HtmlAudioPlayer()
+            val gate = HtmlAudioStartGate(player)
+            val segment = silentSegment(GATE_SEGMENT_MS)
+            val media = js("HTMLMediaElement.prototype")
+            val allowedPlay = media.play
+            media.play = js("(function () { return Promise.reject(new DOMException('', 'NotAllowedError')); })")
+            try {
+                gate.prime()
+                player.load([segment])
+                player.play()
+                player.awaitState(PlaybackState.Error(PlaybackError.AutoplayBlocked()))
+                player.isPaused shouldBe true
+            } finally {
+                media.play = allowedPlay
+            }
+
+            player.play()
+            player.awaitState(PlaybackState.Playing)
 
             player.releasePlayer()
             URL.revokeObjectURL(segment.url)

@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.playback
 
+import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.Chapter
@@ -23,12 +24,10 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -50,11 +49,11 @@ class PlayerSession(
     private val loadedBooks: LoadedBookRepository,
     bookRepository: BookRepository,
     downloadRepository: DownloadRepository,
-    private val positionRepository: PlaybackPositionRepository,
+    positionRepository: PlaybackPositionRepository,
     availability: BookAvailability,
     inboxRepository: InboxRepository,
     networkMonitor: NetworkMonitor,
-    private val serverReachability: ServerReachability,
+    serverReachability: ServerReachability,
     authSession: AuthSession,
     private val sleepTimer: SleepTimerManager,
     private val playbackPreferences: PlaybackPreferences,
@@ -121,27 +120,17 @@ class PlayerSession(
     /** The boost in dB: the engine's, else this book's saved boost, else the default. */
     val boostDb: StateFlow<Float> get() = readout.boostDb
 
-    /** Forward skip, in seconds. `Eagerly`: a command reads `.value` whether or not anything is collecting. */
-    val skipForwardSec: StateFlow<Int> =
-        playbackPreferences
-            .observeDefaultSkipForwardSec()
-            .stateIn(scope, SharingStarted.Eagerly, PlaybackPreferences.DEFAULT_SKIP_FORWARD_SEC)
+    /** Forward skip, in seconds. */
+    val skipForwardSec: StateFlow<Int> get() = readout.skipForwardSec
 
-    /** Back skip, in seconds. `Eagerly`, for the same reason as [skipForwardSec]. */
-    val skipBackwardSec: StateFlow<Int> =
-        playbackPreferences
-            .observeDefaultSkipBackwardSec()
-            .stateIn(scope, SharingStarted.Eagerly, PlaybackPreferences.DEFAULT_SKIP_BACKWARD_SEC)
+    /** Back skip, in seconds. */
+    val skipBackwardSec: StateFlow<Int> get() = readout.skipBackwardSec
 
     /** The sleep timer, as the shared manager holds it. */
     val sleepTimerState: StateFlow<SleepTimerState> get() = sleepTimer.state
 
     /** The finish and start instants on [bookId]'s position row (the finished state's "6 Sep – 10 Oct"). */
-    internal fun finishDates(bookId: BookId): Flow<FinishDates> =
-        positionRepository
-            .observe(bookId)
-            .map { FinishDates(finishedAtMs = it?.finishedAtMs, startedAtMs = it?.startedAtMs) }
-            .distinctUntilChanged()
+    internal fun finishDates(bookId: BookId): Flow<FinishDates> = readout.finishDates(bookId)
 
     private val derivation =
         PlayerStateDerivation(
@@ -159,6 +148,15 @@ class PlayerSession(
             scope = scope,
         )
 
+    private val retries =
+        PlayerRetry(
+            stage = stage,
+            serverReachability = serverReachability,
+            scope = scope,
+            unavailableReason = derivation::unavailableReason,
+            load = ::startLoad,
+        )
+
     /** The session's one state. Never re-emits on a position tick. */
     val state: StateFlow<PlayerSessionState> = derivation.state
 
@@ -167,7 +165,6 @@ class PlayerSession(
         scope.launch { engine.loadedBookId.collect(::onEngineBook) }
         scope.launch { watchLiveness() }
         scope.launch { haltSurfacedFailures() }
-        scope.launch { stage.forgetRefusedPlaysOnceReachable(derivation::unavailableReason) }
         scope.launch {
             reportStartsThatNeverSettle(
                 state,
@@ -284,6 +281,7 @@ class PlayerSession(
     private fun unloadInMemory() {
         // Whatever a caller began is gone with the book: a later start of it, from anywhere, is not the caller's.
         callerClaim.release()
+        retries.takenBack()
         cancelLoad()
         stage.value = null
         pendingStart.value = PlaybackStart.Resume
@@ -320,8 +318,8 @@ class PlayerSession(
             // The listener's Play, of any book, makes whatever a caller began the listener's: the caller can't call it off.
             callerClaim.release()
             // A plain repeat tap for the book already preparing is swallowed (a double tap).
-            if (startAtMs == null && preparingBookId.value == bookId) return@onPlayer
-            beginPlay(bookId, startAtMs)
+            if (startAtMs == null && preparingBookId.value == bookId) return@onPlayer retries.askedAgain(bookId)
+            beginPlay(bookId, startAtMs, isListener = true)
         }
     }
 
@@ -333,7 +331,8 @@ class PlayerSession(
         onPlayer {
             if (preparingBookId.value == start.bookId) return@onPlayer
             val underWay = loadedOrNull()?.let { it.bookId == start.bookId && it.phase.isUnderWay } == true
-            beginPlay(start.bookId, startAtMs = null)
+            if (!underWay) retries.takenBack()
+            beginPlay(start.bookId, startAtMs = null, isListener = false)
             if (!underWay) callerClaim.claim(start)
         }
     }
@@ -342,13 +341,16 @@ class PlayerSession(
     private fun beginPlay(
         bookId: BookId,
         startAtMs: Long?,
+        isListener: Boolean,
     ) {
+        // A plain Play of the loaded, not-prepared book honours where the listener moved it.
+        val pending = pendingStart.value.takeIf { stage.value?.bookId == bookId }
+        val start = startAtMs?.let(PlaybackStart::At) ?: pending ?: PlaybackStart.Resume
+        if (isListener) retries.asked(bookId, start)
         if (loadedOrNull().resumesOnPlay(bookId, stage.value)) {
             resumeHeldBook(bookId, heldBookResume.plan(bookId, startAtMs, durationMs.value))
         } else {
-            // A plain Play of the loaded, not-prepared book honours where the listener moved it.
-            val pending = pendingStart.value.takeIf { stage.value?.bookId == bookId }
-            startLoad(bookId, startAtMs?.let(PlaybackStart::At) ?: pending ?: PlaybackStart.Resume)
+            startLoad(bookId, start)
         }
     }
 
@@ -382,8 +384,8 @@ class PlayerSession(
                     // A failure while the book still has a proactive reason (offline and not downloaded, server
                     // unreachable, session lapsed) is that reason, not a generic one: back to Idle, which shows it
                     // and clears it when the cause does.
-                    val failedForAKnownReason =
-                        result is AppResult.Failure && derivation.unavailableReason(bookId).first() != null
+                    val knownReason =
+                        if (result is AppResult.Failure) derivation.unavailableReason(bookId).first() else null
                     if (myGeneration != generation) return@launch
                     stage.value =
                         when (result) {
@@ -394,8 +396,8 @@ class PlayerSession(
                             }
 
                             is AppResult.Failure -> {
-                                if (failedForAKnownReason) pendingStart.update { it.orRefused(start) }
-                                stageOfUnstartedPlay(bookId, result.error, refused = failedForAKnownReason)
+                                retries.failed(knownReason ?: result.error)
+                                unstarted(bookId, result.error, knownReason)
                             }
                         }
                 } catch (e: CancellationException) {
@@ -427,8 +429,6 @@ class PlayerSession(
             val bookId = start.bookId
             val phase = loadedOrNull()?.takeIf { it.bookId == bookId }?.phase
             if (phase == PlayerPhase.Preparing) stage.value = SessionStage.Idle(bookId).also { cancelLoad() }
-            // A start already refused is called off too: a Retry from the book's page must not bring it back.
-            if (phase is PlayerPhase.Unavailable) stage.update { it.withoutRefusedPlay() }
             if (phase == PlayerPhase.Buffering || phase == PlayerPhase.Reconnecting) playPause()
         }
     }
@@ -489,6 +489,7 @@ class PlayerSession(
             // As with playBook: once the listener pauses or plays, a start a caller began is the listener's.
             callerClaim.release()
             val loaded = loadedOrNull() ?: return@onPlayer
+            retries.playPaused(loaded, pendingStart.value)
             when (val phase = loaded.phase) {
                 PlayerPhase.Playing, PlayerPhase.SleepFading -> {
                     engine.pause()
@@ -504,7 +505,8 @@ class PlayerSession(
 
                 PlayerPhase.Paused -> {
                     if ((stage.value as? SessionStage.Engine)?.halted == true) {
-                        restartLoad(loaded)
+                        engine.clearError()
+                        startLoad(loaded.bookId, retryStart(loaded))
                     } else {
                         resumeHeldBook(loaded.bookId, heldBookResume.plan(loaded.bookId, null, durationMs.value))
                     }
@@ -631,6 +633,7 @@ class PlayerSession(
     private fun carry(move: PlaybackMove) {
         val loaded = loadedOrNull() ?: return
         if (loaded.phase is PlayerPhase.Preparing) return
+        retries.takenBack()
         pendingStart.value = pendingStart.value.then(move, readout.roomChapters.value, readout.roomDurationMs.value)
     }
 
@@ -657,6 +660,7 @@ class PlayerSession(
         onPlayer {
             val loaded = loadedOrNull() ?: return@onPlayer
             val target = positionMs.coerceAtLeast(0L)
+            retries.movedTo(loaded, PlaybackStart.At(target))
             when {
                 loaded.phase is PlayerPhase.Finished -> startLoad(loaded.bookId, PlaybackStart.At(target))
                 loaded.isEngineBound && !loaded.isStoppedByFailure(stage.value) -> seekEngineTo(target)
@@ -706,32 +710,21 @@ class PlayerSession(
 
     /**
      * Retry a failed or unavailable book: re-probe the server when the cause is transport, then
-     * re-prepare and play from where the listener sees the book ([retryStartOf]). Held, revoked and session-expired
+     * re-prepare and play from where the listener sees the book ([retryStart]). Held, revoked and session-expired
      * books are not retried here: their primary control leads elsewhere (Open Inbox, Close, Sign in).
      */
     fun retry() {
         onPlayer {
-            val loaded = loadedOrNull() ?: return@onPlayer
-            val cause = loaded.retryableCause() ?: return@onPlayer
-            if (cause.isCurableByNetwork()) scope.launch { serverReachability.retry() }
-            restartLoad(loaded)
+            loadedOrNull()?.let { retries.fromBar(it, pendingStart.value, retryStart(it)) }
         }
     }
 
-    /** Book Detail's Retry: see [LoadedBookRetry.retryServerFor]. Decided on the player's thread, like [retry]. */
     override fun retryServerFor(bookId: BookId) {
-        onPlayer {
-            scope.launch { serverReachability.retry() }
-            loadedOrNull()?.takeIf { it.bookId == bookId && it.isStoppedPlay(stage.value) }?.let(::restartLoad)
-        }
+        onPlayer { retries.fromPage(bookId) }
     }
 
-    /** Prepare [loaded] again and play it from where the listener sees it ([retryStartOf]). */
-    private fun restartLoad(loaded: PlayerSessionState.Loaded) {
-        val start = retryStartOf(loaded.isEngineBound, pendingStart.value, positionMs.value)
-        engine.clearError()
-        startLoad(loaded.bookId, start)
-    }
+    private fun retryStart(loaded: PlayerSessionState.Loaded): PlaybackStart =
+        retryStartOf(loaded.isEngineBound, pendingStart.value, positionMs.value)
 
     /**
      * Dismiss the error card: the bar never hides. A failed prepare returns to Restored;
@@ -740,8 +733,9 @@ class PlayerSession(
     fun dismissError() {
         onPlayer {
             val current = stage.value ?: return@onPlayer
+            retries.takenBack()
             when {
-                current is SessionStage.Failed || current is SessionStage.Idle -> {
+                current is SessionStage.Failed -> {
                     stage.value = SessionStage.Idle(current.bookId)
                 }
 
@@ -775,6 +769,7 @@ class PlayerSession(
             .collect { bound ->
                 val current = stage.value
                 if (bound == null || current !is SessionStage.Engine || current.bookId != bound.bookId) return@collect
+                retries.phaseChanged(bound, wasListening = derivation.isListening)
                 val playing = bound.phase == PlayerPhase.Playing || bound.phase == PlayerPhase.SleepFading
                 if (bound.phase is PlayerPhase.Failed) {
                     engine.pause()
@@ -809,6 +804,13 @@ internal data class FinishDates(
     val finishedAtMs: Long?,
     val startedAtMs: Long?,
 )
+
+/** The stage a failed load leaves [bookId] in: a known reason the book can't play shows itself, so nothing failed. */
+private fun unstarted(
+    bookId: BookId,
+    error: AppError,
+    knownReason: AppError?,
+): SessionStage = if (knownReason != null) SessionStage.Idle(bookId) else SessionStage.Failed(bookId, error)
 
 /**
  * Whether Play of [bookId] resumes this loaded book, which the engine holds and which is neither finished nor

@@ -88,8 +88,8 @@ class PlaybackStarter(
         resumeWith { playAndAwait(it, within) }
 
     /**
-     * Play [bookId] as the listener's own Play, and answer within [within] how far it got: playing, or still on its
-     * way ([StartProgress.StillStarting]), which is never called off and plays once ready; or why it can't start,
+     * Play [bookId], and answer within [within] how far it got: playing, or still on its way
+     * ([StartProgress.StillStarting]), which is never called off and plays once ready; or why it can't start,
      * refused as [playAndAwait] refuses it, before the player is touched.
      */
     internal suspend fun playAndReport(
@@ -97,7 +97,7 @@ class PlaybackStarter(
         within: Duration = HEADLESS_START_BOUND,
     ): AppResult<StartProgress> {
         refusal(bookId)?.let { return AppResult.Failure(it) }
-        val outcome = outcomeWithin(bookId, within) { session.playBook(bookId, startAtMs = null) }
+        val outcome = outcomeWithin(bookId, within) { session.playBookFor(CallerStart(bookId)) }
         return outcome?.map { StartProgress.Playing(it) } ?: AppResult.Success(StartProgress.StillStarting(bookId))
     }
 

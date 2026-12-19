@@ -84,6 +84,9 @@ internal class PlayerStateDerivation(
     /** The current drop, as the derivation last saw it: what the grace timer runs against. */
     private val currentDrop = MutableStateFlow(DropTrack())
 
+    /** Audio has moved and the listener has not paused it since ([DropTrack.isListening]). */
+    val isListening: Boolean get() = currentDrop.value.isListening
+
     /**
      * The session's one state. Never re-emits on a position tick. The drop bookkeeping rides the same fold as the
      * phase, so the emission that first carries a network failure already carries its grace: a drop is never shown

@@ -357,6 +357,26 @@ class PlaybackStarterTest :
             }
         }
 
+        test("a start reported on that failed is not the listener's to retry: they were told") {
+            runTest {
+                withRig { rig, starter ->
+                    rig.withBook("b1")
+                    rig.engine.loadResult = AppResult.Failure(PlaybackError.ConnectionLost())
+                    runCurrent()
+                    starter
+                        .playAndReport(BookId("b1"))
+                        .shouldBeInstanceOf<AppResult.Failure>()
+                        .error
+                        .shouldBeInstanceOf<PlaybackError.ConnectionLost>()
+
+                    rig.session.retryServerFor(BookId("b1"))
+                    runCurrent()
+
+                    rig.engine.loads.size shouldBe 1
+                }
+            }
+        }
+
         test("a start reported on answers playing once it plays, and refuses what playAndAwait refuses") {
             runTest {
                 withRig { rig, starter ->

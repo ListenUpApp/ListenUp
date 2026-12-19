@@ -11,14 +11,9 @@ import com.calypsan.listenup.core.BookId
 internal sealed interface SessionStage {
     val bookId: BookId
 
-    /**
-     * Loaded, engine not holding it: restored, or after a dismissed prepare failure. [refusedPlay]: a Play the listener
-     * asked for is what left it here, refused because the book could not be reached (its pending start is where that
-     * Play was to begin). Only that Play may be resumed by a Retry from outside the player; it reads as any Idle.
-     */
+    /** Loaded, engine not holding it: restored, or after a dismissed prepare failure. */
     data class Idle(
         override val bookId: BookId,
-        val refusedPlay: Boolean = false,
     ) : SessionStage
 
     /** A load is in flight; only [generation] may finish it. */

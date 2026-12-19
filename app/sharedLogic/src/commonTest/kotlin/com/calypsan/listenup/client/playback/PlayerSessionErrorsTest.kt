@@ -428,11 +428,43 @@ class PlayerSessionErrorsTest :
                     runCurrent()
                     rig.engine.loads.last() shouldBe (BookId("b1") to PlaybackStart.Resume)
                     rig.loaded.phase shouldBe PlayerPhase.Unavailable(PlaybackError.OfflineNotDownloaded())
+                    // Back within the Retry's window: the Retry is what plays it.
+                    rig.engine.loadResult = AppResult.Success(EngineLoad(ServerConversion.COVERED))
                     rig.network.onlineFlow.value = true
                     rig.availability.stateFlow.value =
                         rig.availability.stateFlow.value
                             .copy(canPlay = true)
                     runCurrent()
+                    rig.engine.loads.size shouldBe 2
+                    rig.loaded.phase shouldBe PlayerPhase.Playing
+                } finally {
+                    rig.close()
+                }
+            }
+        }
+
+        test("Retry while offline is over once its window closes: the network back later leaves the book Restored") {
+            runTest {
+                val rig = PlayerSessionRig(this, storedBookId = "b1")
+                try {
+                    rig.withBook("b1")
+                    rig.network.onlineFlow.value = false
+                    rig.availability.stateFlow.value =
+                        rig.availability.stateFlow.value
+                            .copy(canPlay = false)
+                    rig.engine.loadResult = AppResult.Failure(PlaybackError.CouldNotStart())
+                    runCurrent()
+                    rig.session.retry()
+                    runCurrent()
+                    advanceTimeBy(RETRY_HEAL_BOUND)
+                    runCurrent()
+                    rig.engine.loadResult = AppResult.Success(EngineLoad(ServerConversion.COVERED))
+                    rig.network.onlineFlow.value = true
+                    rig.availability.stateFlow.value =
+                        rig.availability.stateFlow.value
+                            .copy(canPlay = true)
+                    runCurrent()
+                    rig.engine.loads.size shouldBe 1
                     rig.loaded.phase shouldBe PlayerPhase.Restored
                 } finally {
                     rig.close()

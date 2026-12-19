@@ -3,336 +3,800 @@ package com.calypsan.listenup.client.playback
 import com.calypsan.listenup.api.error.BookError
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.domain.playback.PlaybackTimeline
+import com.calypsan.listenup.client.domain.playback.TimelineFileInput
+import com.calypsan.listenup.client.test.fake.positionFor
 import com.calypsan.listenup.core.BookId
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
+private val book = BookId("b1")
+private val serverAnswers = AppResult.Success(EngineLoad(ServerConversion.COVERED))
+
+/** A spec over a session that has "b1" in its library, and holds it from a cold start when [restored]. */
+private fun withPlayer(
+    restored: Boolean = false,
+    spec: suspend TestScope.(PlayerSessionRig) -> Unit,
+) = runTest {
+    val rig = PlayerSessionRig(this, storedBookId = "b1".takeIf { restored })
+    try {
+        rig.withBook("b1")
+        runCurrent()
+        spec(rig)
+    } finally {
+        rig.close()
+    }
+}
+
+/** Whether the app knows the server can be reached. */
+private fun PlayerSessionRig.serverKnownReachable(reachable: Boolean) {
+    availability.stateFlow.value = availability.stateFlow.value.copy(canPlay = reachable)
+}
+
+/** Every load fails with [error] until the [successfulLoad]th one asked for. */
+private fun PlayerSessionRig.failLoads(
+    error: PlaybackError = PlaybackError.ConnectionLost(),
+    successfulLoad: Int = Int.MAX_VALUE,
+) {
+    engine.loadResult = AppResult.Failure(error)
+    engine.loadSuspension = { if (engine.loads.size >= successfulLoad) engine.loadResult = serverAnswers }
+}
+
+/** The listener's Play, from [startAtMs] when they tapped a chapter, refused: the app knows the server is gone. */
+private fun TestScope.refusePlay(
+    rig: PlayerSessionRig,
+    startAtMs: Long? = null,
+) {
+    rig.serverKnownReachable(false)
+    rig.failLoads()
+    runCurrent()
+    rig.session.playBook(book, startAtMs)
+    runCurrent()
+    rig.loaded.phase shouldBe PlayerPhase.Unavailable(PlaybackError.ServerUnreachable())
+}
+
+/** The engine's stream dies, and stays dead past the grace. */
+private fun TestScope.loseTheStream(rig: PlayerSessionRig) {
+    rig.engine.phase.value = EnginePhase.BUFFERING
+    rig.engine.error.value = PlaybackError.ConnectionLost()
+    runCurrent()
+    advanceTimeBy(PLAYBACK_DROP_GRACE)
+    runCurrent()
+    rig.loaded.phase shouldBe PlayerPhase.Failed(PlaybackError.ConnectionLost())
+}
+
+/** The page's Retry, with a server that answers: [expectedLoads] more loads, and the server always asked again. */
+private fun TestScope.retryFromThePage(
+    rig: PlayerSessionRig,
+    expectedLoads: Int,
+    page: BookId = book,
+) {
+    val loadsBefore = rig.engine.loads.size
+    val probesBefore = rig.reachability.retryCalls
+    rig.engine.loadSuspension = {}
+    rig.engine.loadResult = serverAnswers
+    rig.session.retryServerFor(page)
+    runCurrent()
+    rig.engine.loads.size shouldBe loadsBefore + expectedLoads
+    rig.reachability.retryCalls shouldBe probesBefore + 1
+}
+
+private fun TestScope.playedToTheEnd(rig: PlayerSessionRig) {
+    rig.session.playBook(book, startAtMs = null)
+    runCurrent()
+    rig.engine.phase.value = EnginePhase.ENDED
+    runCurrent()
+    rig.loaded.phase shouldBe PlayerPhase.Finished
+}
+
+/** "b1" paused at 50 s on a stream whose signed URLs have lapsed since. */
+private fun TestScope.pausedOvernight(rig: PlayerSessionRig) {
+    rig.positions.setPosition(positionFor("b1", positionMs = 50_000).copy(lastPlayedAtMs = 1_000))
+    rig.engine.preparedPositionMs = 50_000
+    rig.session.playBook(book, startAtMs = null)
+    runCurrent()
+    rig.engine.timeline.value =
+        PlaybackTimeline.build(
+            bookId = book,
+            files =
+                [
+                    TimelineFileInput(
+                        audioFileId = "af-1",
+                        filename = "b1.m4b",
+                        format = "m4b",
+                        durationMs = 300_000,
+                        size = 1_000,
+                        localPath = null,
+                        streamingUrl = "https://server/api/v1/audio/b1/af-1?exp=1",
+                    ),
+                ],
+            urlsExpireAtMs = 1_000_000,
+        )
+    rig.session.playPause()
+    rig.nowMs = 2_000_000
+    runCurrent()
+}
+
 /**
- * Book Detail's Retry ([PlayerSession.retryServerFor]). It always asks the server again. It also plays the page's book
- * when that is the loaded book and a Play the listener asked for is what stopped it: refused because the server could
- * not be reached, or failed. Anything else that merely reads "Can't reach your server" (a restore nobody played, an
- * error the listener dismissed, a pause) stays silent: Retry on a page never starts audio nobody asked for.
+ * Book Detail's Retry ([PlayerSession.retryServerFor]). It always asks the server again, and plays the page's book only
+ * to answer a Play the listener asked for and never got ([ListenerAsk]). Anything else that merely reads "Can't reach
+ * your server" stays silent: Retry on a page never starts audio nobody asked for.
  */
 class PlayerSessionRetryLoadedBookTest :
     FunSpec({
-        val serverAvailable = AppResult.Success(EngineLoad(ServerConversion.COVERED))
+        context("a Play the listener asked for went unanswered: Retry plays it") {
+            test("refused for lack of a server") {
+                withPlayer { rig ->
+                    refusePlay(rig)
+                    retryFromThePage(rig, expectedLoads = 1)
+                    rig.engine.loads.last() shouldBe (book to PlaybackStart.Resume)
+                    rig.loaded.phase shouldBe PlayerPhase.Playing
+                }
+            }
 
-        fun PlayerSessionRig.serverOutOfReach() {
-            availability.stateFlow.value = availability.stateFlow.value.copy(canPlay = false)
+            test("a chapter tap, refused: from that chapter") {
+                withPlayer { rig ->
+                    refusePlay(rig, startAtMs = 150_000)
+                    retryFromThePage(rig, expectedLoads = 1)
+                    rig.engine.loads.last() shouldBe (book to PlaybackStart.At(150_000))
+                }
+            }
+
+            test("a chapter tap that failed before the outage was known: from that chapter") {
+                withPlayer { rig ->
+                    rig.failLoads()
+                    rig.session.playBook(book, startAtMs = 150_000)
+                    runCurrent()
+                    rig.loaded.phase shouldBe PlayerPhase.Failed(PlaybackError.ConnectionLost())
+                    rig.serverKnownReachable(false)
+                    runCurrent()
+                    retryFromThePage(rig, expectedLoads = 1)
+                    rig.engine.loads.last() shouldBe (book to PlaybackStart.At(150_000))
+                }
+            }
+
+            test("a load that failed though the server came back while it was still preparing") {
+                withPlayer { rig ->
+                    val answer = CompletableDeferred<Unit>()
+                    rig.serverKnownReachable(false)
+                    rig.engine.loadResult = AppResult.Failure(PlaybackError.ConnectionLost())
+                    rig.engine.loadSuspension = { answer.await() }
+                    rig.session.playBook(book, startAtMs = null)
+                    runCurrent()
+                    rig.serverKnownReachable(true)
+                    runCurrent()
+                    answer.complete(Unit)
+                    runCurrent()
+                    retryFromThePage(rig, expectedLoads = 1)
+                }
+            }
+
+            test("a chapter tap, then a plain Play while it was still preparing: from that chapter") {
+                withPlayer { rig ->
+                    val answer = CompletableDeferred<Unit>()
+                    rig.engine.loadResult = AppResult.Failure(PlaybackError.ConnectionLost())
+                    rig.engine.loadSuspension = { answer.await() }
+                    rig.session.playBook(book, startAtMs = 150_000)
+                    runCurrent()
+                    rig.session.playBook(book, startAtMs = null)
+                    answer.complete(Unit)
+                    runCurrent()
+                    retryFromThePage(rig, expectedLoads = 1)
+                    rig.engine.loads.last() shouldBe (book to PlaybackStart.At(150_000))
+                }
+            }
+
+            test("a place picked while it was still preparing: from there") {
+                withPlayer { rig ->
+                    val answer = CompletableDeferred<Unit>()
+                    rig.serverKnownReachable(false)
+                    rig.engine.loadResult = AppResult.Failure(PlaybackError.ConnectionLost())
+                    rig.engine.loadSuspension = { answer.await() }
+                    rig.session.playBook(book, startAtMs = null)
+                    runCurrent()
+                    rig.session.seekTo(150_000)
+                    answer.complete(Unit)
+                    runCurrent()
+                    retryFromThePage(rig, expectedLoads = 1)
+                    rig.engine.loads.last() shouldBe (book to PlaybackStart.At(150_000))
+                }
+            }
+
+            test("failed for a reason the network can't cure, before the server went: it is still asked again") {
+                withPlayer { rig ->
+                    rig.failLoads(PlaybackError.CouldNotStart())
+                    rig.session.playBook(book, startAtMs = null)
+                    runCurrent()
+                    rig.serverKnownReachable(false)
+                    runCurrent()
+                    retryFromThePage(rig, expectedLoads = 1)
+                    rig.loaded.phase shouldBe PlayerPhase.Playing
+                }
+            }
+
+            test("a load that threw") {
+                withPlayer { rig ->
+                    rig.engine.loadSuspension = { error("hls.js did not load") }
+                    rig.session.playBook(book, startAtMs = null)
+                    runCurrent()
+                    retryFromThePage(rig, expectedLoads = 1)
+                }
+            }
+
+            test("a stream that died before any audio") {
+                withPlayer { rig ->
+                    rig.engine.phaseAfterLoad = EnginePhase.BUFFERING
+                    rig.session.playBook(book, startAtMs = 150_000)
+                    runCurrent()
+                    rig.engine.error.value = PlaybackError.ConnectionLost()
+                    runCurrent()
+                    rig.loaded.phase shouldBe PlayerPhase.Failed(PlaybackError.ConnectionLost())
+                    retryFromThePage(rig, expectedLoads = 1)
+                    rig.engine.loads.last() shouldBe (book to PlaybackStart.At(150_000))
+                }
+            }
+
+            test("halted mid-listen by a drop that outlasted its grace: from the saved place") {
+                withPlayer { rig ->
+                    rig.session.playBook(book, startAtMs = 150_000)
+                    runCurrent()
+                    loseTheStream(rig)
+                    retryFromThePage(rig, expectedLoads = 1)
+                    rig.engine.loads.last() shouldBe (book to PlaybackStart.Resume)
+                    rig.loaded.phase shouldBe PlayerPhase.Playing
+                }
+            }
+
+            test("the bar's Play of a restored book, from the place they had moved it to") {
+                withPlayer(restored = true) { rig ->
+                    rig.session.seekTo(150_000)
+                    rig.failLoads()
+                    rig.session.playPause()
+                    runCurrent()
+                    retryFromThePage(rig, expectedLoads = 1)
+                    rig.engine.loads.last() shouldBe (book to PlaybackStart.At(150_000))
+                }
+            }
+
+            test("the bar's Play of a paused book whose stream had lapsed") {
+                withPlayer { rig ->
+                    pausedOvernight(rig)
+                    rig.failLoads()
+                    rig.session.playPause()
+                    runCurrent()
+                    retryFromThePage(rig, expectedLoads = 1)
+                }
+            }
+
+            listOf<Triple<String, (PlayerSession) -> Unit, PlaybackStart>>(
+                Triple("Play", { it.playPause() }, PlaybackStart.Resume),
+                Triple("a seek, which plays it", { it.seekTo(100_000) }, PlaybackStart.At(100_000)),
+            ).forEach { [name, command, start] ->
+                test("a finished book's $name") {
+                    withPlayer { rig ->
+                        playedToTheEnd(rig)
+                        rig.failLoads()
+                        command(rig.session)
+                        runCurrent()
+                        retryFromThePage(rig, expectedLoads = 1)
+                        rig.engine.loads.last() shouldBe (book to start)
+                    }
+                }
+            }
+
+            test("an assistant's start that played, then halted mid-listen: the listener was listening") {
+                withPlayer { rig ->
+                    rig.session.playBookFor(CallerStart(book))
+                    runCurrent()
+                    rig.loaded.phase shouldBe PlayerPhase.Playing
+                    loseTheStream(rig)
+                    retryFromThePage(rig, expectedLoads = 1)
+                    rig.loaded.phase shouldBe PlayerPhase.Playing
+                }
+            }
+
+            test("an assistant's start the listener's own Play made theirs") {
+                withPlayer { rig ->
+                    val answer = CompletableDeferred<Unit>()
+                    rig.serverKnownReachable(false)
+                    rig.engine.loadResult = AppResult.Failure(PlaybackError.ConnectionLost())
+                    rig.engine.loadSuspension = { answer.await() }
+                    rig.session.playBookFor(CallerStart(book))
+                    runCurrent()
+                    rig.session.playBook(book, startAtMs = null)
+                    answer.complete(Unit)
+                    runCurrent()
+                    retryFromThePage(rig, expectedLoads = 1)
+                }
+            }
         }
 
-        /** [bookId] loaded, and a Play of it from [startAtMs] refused while the server could not be reached. */
-        fun TestScope.rigWithRefusedPlay(
-            bookId: String,
-            startAtMs: Long? = null,
-        ): PlayerSessionRig {
-            val rig = PlayerSessionRig(this)
-            rig.withBook(bookId)
-            rig.serverOutOfReach()
-            rig.engine.loadResult = AppResult.Failure(PlaybackError.CouldNotStart())
-            runCurrent()
-            rig.session.playBook(BookId(bookId), startAtMs)
-            runCurrent()
-            rig.loaded.phase shouldBe PlayerPhase.Unavailable(PlaybackError.ServerUnreachable())
-            return rig
-        }
-
-        context("a Play the listener asked for stopped it: the page's Retry plays it") {
-            test("a Play refused for lack of a server plays once it loads") {
-                runTest {
-                    val rig = rigWithRefusedPlay("b1")
-                    try {
-                        // The server is back; the app has not heard yet, so it still reads as out of reach.
-                        rig.engine.loadResult = serverAvailable
-
-                        rig.session.retryServerFor(BookId("b1"))
-                        runCurrent()
-
-                        rig.reachability.retryCalls shouldBe 1
-                        rig.engine.loads.last() shouldBe (BookId("b1") to PlaybackStart.Resume)
-                        rig.loaded.phase shouldBe PlayerPhase.Playing
-                    } finally {
-                        rig.close()
-                    }
-                }
-            }
-
-            test("a refused chapter-tap Play retries from that chapter, not the saved place") {
-                runTest {
-                    val rig = rigWithRefusedPlay("b1", startAtMs = 150_000)
-                    try {
-                        rig.engine.loadResult = serverAvailable
-
-                        rig.session.retryServerFor(BookId("b1"))
-                        runCurrent()
-
-                        rig.engine.loads.last() shouldBe (BookId("b1") to PlaybackStart.At(150_000))
-                        rig.loaded.phase shouldBe PlayerPhase.Playing
-                    } finally {
-                        rig.close()
-                    }
-                }
-            }
-
-            test("an engine-bound book halted by a drop that outlasted its grace plays again") {
-                runTest {
-                    val rig = PlayerSessionRig(this)
-                    try {
-                        rig.withBook("b1")
-                        runCurrent()
-                        rig.session.playBook(BookId("b1"), null)
-                        runCurrent()
-                        rig.engine.phase.value = EnginePhase.BUFFERING
-                        rig.engine.error.value = PlaybackError.ConnectionLost()
-                        runCurrent()
-                        advanceTimeBy(PLAYBACK_DROP_GRACE)
-                        runCurrent()
-                        rig.loaded.phase shouldBe PlayerPhase.Failed(PlaybackError.ConnectionLost())
-                        val loadsBefore = rig.engine.loads.size
-
-                        rig.session.retryServerFor(BookId("b1"))
-                        runCurrent()
-
-                        rig.engine.loads.size shouldBe loadsBefore + 1
-                        rig.loaded.phase shouldBe PlayerPhase.Playing
-                    } finally {
-                        rig.close()
-                    }
-                }
-            }
-
-            test("a prepare that failed for a reason of its own still asks the server again, then plays") {
-                runTest {
-                    val rig = PlayerSessionRig(this)
-                    try {
-                        rig.withBook("b1")
-                        rig.engine.loadResult = AppResult.Failure(PlaybackError.CouldNotStart())
-                        runCurrent()
-                        rig.session.playBook(BookId("b1"), null)
-                        runCurrent()
-                        rig.loaded.phase shouldBe PlayerPhase.Failed(PlaybackError.CouldNotStart())
-                        // Then the server went out of reach: the page's banner is why the listener taps Retry.
-                        rig.serverOutOfReach()
-                        rig.engine.loadResult = serverAvailable
-                        runCurrent()
-
-                        rig.session.retryServerFor(BookId("b1"))
-                        runCurrent()
-
-                        rig.reachability.retryCalls shouldBe 1
-                        rig.loaded.phase shouldBe PlayerPhase.Playing
-                    } finally {
-                        rig.close()
-                    }
-                }
-            }
-        }
-
-        context("nothing the listener asked for is stopped: the page's Retry only asks the server again") {
-            test("a cold-start restore nobody played, with the server out of reach") {
-                runTest {
-                    val rig = PlayerSessionRig(this, storedBookId = "b1")
-                    try {
-                        rig.withBook("b1")
-                        rig.serverOutOfReach()
-                        rig.engine.loadResult = serverAvailable
-                        runCurrent()
-                        rig.loaded.phase shouldBe PlayerPhase.Unavailable(PlaybackError.ServerUnreachable())
-
-                        rig.session.retryServerFor(BookId("b1"))
-                        runCurrent()
-
-                        rig.reachability.retryCalls shouldBe 1
-                        rig.engine.loads shouldBe []
-                    } finally {
-                        rig.close()
-                    }
-                }
-            }
-
-            test("a failed Play the listener dismissed, with the server then out of reach") {
-                runTest {
-                    val rig = PlayerSessionRig(this)
-                    try {
-                        rig.withBook("b1")
-                        rig.engine.loadResult = AppResult.Failure(PlaybackError.CouldNotStart())
-                        runCurrent()
-                        rig.session.playBook(BookId("b1"), null)
-                        runCurrent()
-                        rig.session.dismissError()
-                        runCurrent()
-                        rig.serverOutOfReach()
-                        rig.engine.loadResult = serverAvailable
-                        runCurrent()
-                        rig.loaded.phase shouldBe PlayerPhase.Unavailable(PlaybackError.ServerUnreachable())
-                        val loadsBefore = rig.engine.loads.size
-
-                        rig.session.retryServerFor(BookId("b1"))
-                        runCurrent()
-
-                        rig.engine.loads.size shouldBe loadsBefore
-                        rig.reachability.retryCalls shouldBe 1
-                    } finally {
-                        rig.close()
-                    }
+        context("nothing the listener asked for went unanswered: Retry only asks the server again") {
+            test("a cold-start restore nobody played") {
+                withPlayer(restored = true) { rig ->
+                    rig.serverKnownReachable(false)
+                    runCurrent()
+                    rig.loaded.phase shouldBe PlayerPhase.Unavailable(PlaybackError.ServerUnreachable())
+                    retryFromThePage(rig, expectedLoads = 0)
                 }
             }
 
             test("a restore of a book that isn't downloaded, with the device offline") {
-                runTest {
-                    val rig = PlayerSessionRig(this, storedBookId = "b1")
-                    try {
-                        rig.withBook("b1")
-                        rig.network.onlineFlow.value = false
-                        rig.serverOutOfReach()
-                        rig.engine.loadResult = serverAvailable
-                        runCurrent()
-                        rig.loaded.phase shouldBe PlayerPhase.Unavailable(PlaybackError.OfflineNotDownloaded())
-
-                        rig.session.retryServerFor(BookId("b1"))
-                        runCurrent()
-
-                        rig.engine.loads shouldBe []
-                    } finally {
-                        rig.close()
-                    }
+                withPlayer(restored = true) { rig ->
+                    rig.network.onlineFlow.value = false
+                    rig.serverKnownReachable(false)
+                    runCurrent()
+                    rig.loaded.phase shouldBe PlayerPhase.Unavailable(PlaybackError.OfflineNotDownloaded())
+                    retryFromThePage(rig, expectedLoads = 0)
                 }
             }
 
-            test("a book the listener paused, with the server then out of reach") {
-                runTest {
-                    val rig = PlayerSessionRig(this)
-                    try {
-                        rig.withBook("b1")
-                        rig.engine.loadResult = serverAvailable
-                        runCurrent()
-                        rig.session.playBook(BookId("b1"), null)
-                        runCurrent()
-                        rig.session.playPause()
-                        runCurrent()
-                        rig.serverOutOfReach()
-                        runCurrent()
-                        rig.loaded.phase shouldBe PlayerPhase.Paused
-                        val loadsBefore = rig.engine.loads.size
+            test("a Play that played, then was paused, with the server then out of reach") {
+                withPlayer { rig ->
+                    rig.session.playBook(book, startAtMs = null)
+                    runCurrent()
+                    rig.session.playPause()
+                    runCurrent()
+                    rig.serverKnownReachable(false)
+                    runCurrent()
+                    retryFromThePage(rig, expectedLoads = 0)
+                    rig.loaded.phase shouldBe PlayerPhase.Paused
+                }
+            }
 
-                        rig.session.retryServerFor(BookId("b1"))
-                        runCurrent()
+            test("a book that played to its end, whose stream then died") {
+                withPlayer { rig ->
+                    playedToTheEnd(rig)
+                    rig.engine.error.value = PlaybackError.ConnectionLost()
+                    runCurrent()
+                    rig.loaded.phase shouldBe PlayerPhase.Failed(PlaybackError.ConnectionLost())
+                    retryFromThePage(rig, expectedLoads = 0)
+                }
+            }
 
-                        rig.engine.loads.size shouldBe loadsBefore
-                        rig.loaded.phase shouldBe PlayerPhase.Paused
-                    } finally {
-                        rig.close()
-                    }
+            test("a paused book whose stream then died") {
+                withPlayer { rig ->
+                    rig.session.playBook(book, startAtMs = null)
+                    runCurrent()
+                    rig.session.playPause()
+                    runCurrent()
+                    rig.engine.error.value = PlaybackError.ConnectionLost()
+                    runCurrent()
+                    rig.loaded.phase shouldBe PlayerPhase.Failed(PlaybackError.ConnectionLost())
+                    retryFromThePage(rig, expectedLoads = 0)
+                }
+            }
+
+            test("a Play paused from the bar before any audio, whose stream then died") {
+                withPlayer { rig ->
+                    rig.engine.phaseAfterLoad = EnginePhase.BUFFERING
+                    rig.session.playBook(book, startAtMs = null)
+                    runCurrent()
+                    rig.session.playPause()
+                    rig.engine.error.value = PlaybackError.ConnectionLost()
+                    runCurrent()
+                    retryFromThePage(rig, expectedLoads = 0)
+                }
+            }
+
+            test("a Play paused from a headset before any audio, whose stream then died") {
+                withPlayer { rig ->
+                    rig.engine.phaseAfterLoad = EnginePhase.BUFFERING
+                    rig.session.playBook(book, startAtMs = null)
+                    runCurrent()
+                    rig.engine.phase.value = EnginePhase.PAUSED
+                    runCurrent()
+                    rig.engine.error.value = PlaybackError.ConnectionLost()
+                    runCurrent()
+                    retryFromThePage(rig, expectedLoads = 0)
+                }
+            }
+
+            test("a failed Play the listener dismissed") {
+                withPlayer { rig ->
+                    rig.failLoads()
+                    rig.session.playBook(book, startAtMs = null)
+                    runCurrent()
+                    rig.session.dismissError()
+                    runCurrent()
+                    retryFromThePage(rig, expectedLoads = 0)
+                }
+            }
+
+            test("a refused Play the listener dismissed") {
+                withPlayer { rig ->
+                    refusePlay(rig)
+                    rig.session.dismissError()
+                    retryFromThePage(rig, expectedLoads = 0)
+                }
+            }
+
+            test("a halted listen the listener dismissed") {
+                withPlayer { rig ->
+                    rig.session.playBook(book, startAtMs = null)
+                    runCurrent()
+                    loseTheStream(rig)
+                    rig.session.dismissError()
+                    runCurrent()
+                    retryFromThePage(rig, expectedLoads = 0)
+                }
+            }
+
+            test("a refused Play of a book the listener then moved: the bar's Play is how it starts there") {
+                withPlayer { rig ->
+                    refusePlay(rig)
+                    rig.session.seekTo(150_000)
+                    retryFromThePage(rig, expectedLoads = 0)
+                }
+            }
+
+            test("a refused Play of a book the listener then skipped through") {
+                withPlayer { rig ->
+                    refusePlay(rig)
+                    rig.session.skipForward()
+                    retryFromThePage(rig, expectedLoads = 0)
                 }
             }
 
             test("a refused Play whose book could be reached again since, when the server drops once more") {
-                runTest {
-                    val rig = rigWithRefusedPlay("b1")
-                    try {
-                        rig.availability.stateFlow.value =
-                            rig.availability.stateFlow.value
-                                .copy(canPlay = true)
-                        runCurrent()
-                        rig.loaded.phase shouldBe PlayerPhase.Restored
-                        rig.serverOutOfReach()
-                        rig.engine.loadResult = serverAvailable
-                        runCurrent()
-                        val loadsBefore = rig.engine.loads.size
+                withPlayer { rig ->
+                    refusePlay(rig)
+                    rig.serverKnownReachable(true)
+                    runCurrent()
+                    rig.serverKnownReachable(false)
+                    runCurrent()
+                    retryFromThePage(rig, expectedLoads = 0)
+                }
+            }
 
-                        rig.session.retryServerFor(BookId("b1"))
-                        runCurrent()
+            test("such a Play made while a Retry they had called off was still waiting for the server") {
+                withPlayer { rig ->
+                    refusePlay(rig)
+                    rig.session.retryServerFor(book)
+                    runCurrent()
+                    rig.session.dismissError()
+                    rig.session.playBook(book, startAtMs = null)
+                    runCurrent()
+                    rig.serverKnownReachable(true)
+                    runCurrent()
+                    rig.serverKnownReachable(false)
+                    runCurrent()
+                    retryFromThePage(rig, expectedLoads = 0)
+                }
+            }
 
-                        rig.engine.loads.size shouldBe loadsBefore
-                        rig.loaded.phase shouldBe PlayerPhase.Unavailable(PlaybackError.ServerUnreachable())
-                    } finally {
-                        rig.close()
+            test("a refused Play of a book closed since, then loaded again without a Play") {
+                withPlayer { rig ->
+                    refusePlay(rig)
+                    rig.session.closeBook()
+                    runCurrent()
+                    rig.loadedBooks.setLoaded(book)
+                    runCurrent()
+                    rig.loaded.phase shouldBe PlayerPhase.Unavailable(PlaybackError.ServerUnreachable())
+                    retryFromThePage(rig, expectedLoads = 0)
+                }
+            }
+
+            test("a refused Play of another book than the page's") {
+                withPlayer { rig ->
+                    refusePlay(rig)
+                    retryFromThePage(rig, expectedLoads = 0, page = BookId("b2"))
+                }
+            }
+
+            test("a Play refused because the book is held for review, with the server then out of reach") {
+                withPlayer { rig ->
+                    rig.inbox.hold("b1")
+                    rig.failLoads()
+                    runCurrent()
+                    rig.session.playBook(book, startAtMs = null)
+                    runCurrent()
+                    rig.loaded.phase shouldBe PlayerPhase.Unavailable(BookError.HeldForReview())
+                    retryFromThePage(rig, expectedLoads = 0)
+                    rig.inbox.held.value = []
+                    rig.serverKnownReachable(false)
+                    runCurrent()
+                    rig.loaded.phase shouldBe PlayerPhase.Unavailable(PlaybackError.ServerUnreachable())
+                    retryFromThePage(rig, expectedLoads = 0)
+                }
+            }
+
+            listOf(true, false).forEach { outageKnown ->
+                test("an assistant's start that ${if (outageKnown) "was refused" else "failed"}: it was told so") {
+                    withPlayer { rig ->
+                        rig.serverKnownReachable(!outageKnown)
+                        rig.failLoads()
+                        runCurrent()
+                        rig.session.playBookFor(CallerStart(book))
+                        runCurrent()
+                        retryFromThePage(rig, expectedLoads = 0)
+                    }
+                }
+
+                test("an assistant's start ${if (outageKnown) "refused" else "failed"} after the listener's own was") {
+                    withPlayer { rig ->
+                        refusePlay(rig)
+                        rig.serverKnownReachable(!outageKnown)
+                        rig.session.playBookFor(CallerStart(book))
+                        runCurrent()
+                        retryFromThePage(rig, expectedLoads = 0)
+                    }
+                }
+            }
+        }
+
+        context("the Retry itself") {
+            test("starts the load inside the tap, while a browser still counts it as one") {
+                withPlayer { rig ->
+                    refusePlay(rig)
+                    rig.engine.calls.clear()
+                    rig.session.retryServerFor(book)
+                    rig.engine.calls shouldContain "beginLoad:b1"
+                }
+            }
+
+            test("that loads before its probe heals the connection loads once more, then plays") {
+                withPlayer { rig ->
+                    refusePlay(rig, startAtMs = 150_000)
+                    rig.failLoads(successfulLoad = 3)
+                    rig.session.retryServerFor(book)
+                    runCurrent()
+                    rig.engine.loads.size shouldBe 2
+                    rig.serverKnownReachable(true)
+                    runCurrent()
+                    rig.engine.loads.size shouldBe 3
+                    rig.engine.loads.last() shouldBe (book to PlaybackStart.At(150_000))
+                    rig.loaded.phase shouldBe PlayerPhase.Playing
+                }
+            }
+
+            test("whose probe finds the server at another address loads once more, with no outage ever known") {
+                withPlayer { rig ->
+                    val found = CompletableDeferred<Unit>()
+                    rig.reachability.retrySuspension = { found.await() }
+                    rig.failLoads(successfulLoad = 3)
+                    rig.session.playBook(book, startAtMs = null)
+                    runCurrent()
+                    rig.session.retryServerFor(book)
+                    runCurrent()
+                    rig.engine.loads.size shouldBe 2
+
+                    found.complete(Unit)
+                    runCurrent()
+                    rig.engine.loads.size shouldBe 3
+                    rig.loaded.phase shouldBe PlayerPhase.Playing
+                }
+            }
+
+            test("never loads a third time, however often the connection heals") {
+                withPlayer { rig ->
+                    refusePlay(rig)
+                    rig.session.retryServerFor(book)
+                    runCurrent()
+                    repeat(3) {
+                        rig.serverKnownReachable(true)
+                        runCurrent()
+                        rig.serverKnownReachable(false)
+                        runCurrent()
+                    }
+                    rig.engine.loads.size shouldBe 3
+                }
+            }
+
+            test("does not load a book again that the network can't help") {
+                withPlayer { rig ->
+                    rig.failLoads(PlaybackError.CouldNotStart())
+                    rig.session.playBook(book, startAtMs = null)
+                    runCurrent()
+                    rig.session.retryServerFor(book)
+                    runCurrent()
+                    rig.engine.loads.size shouldBe 2
+                }
+            }
+
+            test("is long over when the server comes back minutes later: nothing starts by itself") {
+                withPlayer { rig ->
+                    refusePlay(rig)
+                    rig.session.retryServerFor(book)
+                    runCurrent()
+                    advanceTimeBy(5.minutes)
+                    rig.serverKnownReachable(true)
+                    runCurrent()
+                    rig.engine.loads.size shouldBe 2
+                }
+            }
+
+            listOf<Pair<String, (PlayerSession) -> Unit>>(
+                "a dismiss" to { it.dismissError() },
+                "Close, which sign-out does too" to { it.closeBook() },
+                "another book's Play" to { it.playBook(BookId("b2"), startAtMs = null) },
+                "a seek" to { it.seekTo(150_000) },
+                "a skip" to { it.skipForward() },
+                "a chapter move" to { it.nextChapter() },
+            ).forEach { [takesItBack, command] ->
+                test("is called off by $takesItBack before the server is back: nothing more loads") {
+                    withPlayer { rig ->
+                        rig.withBook("b2")
+                        refusePlay(rig)
+                        rig.session.retryServerFor(book)
+                        runCurrent()
+                        command(rig.session)
+                        runCurrent()
+                        rig.engine.loadResult = serverAnswers
+                        rig.serverKnownReachable(true)
+                        runCurrent()
+                        rig.engine.loads.count { it.first == book } shouldBe 2
                     }
                 }
             }
 
-            test("a refused Play the listener then dismissed") {
-                runTest {
-                    val rig = rigWithRefusedPlay("b1")
-                    try {
-                        rig.session.dismissError()
-                        rig.engine.loadResult = serverAvailable
-                        runCurrent()
-                        val loadsBefore = rig.engine.loads.size
-
-                        rig.session.retryServerFor(BookId("b1"))
-                        runCurrent()
-
-                        rig.engine.loads.size shouldBe loadsBefore
-                    } finally {
-                        rig.close()
-                    }
+            test("is called off by a pause before any audio: the stream dying after it loads nothing more") {
+                withPlayer { rig ->
+                    refusePlay(rig)
+                    rig.engine.loadSuspension = {}
+                    rig.engine.loadResult = serverAnswers
+                    rig.engine.phaseAfterLoad = EnginePhase.BUFFERING
+                    rig.session.retryServerFor(book)
+                    runCurrent()
+                    rig.session.playPause()
+                    rig.engine.error.value = PlaybackError.ConnectionLost()
+                    runCurrent()
+                    rig.serverKnownReachable(true)
+                    runCurrent()
+                    rig.engine.loads.size shouldBe 2
                 }
             }
 
-            test("a refused start its caller called off") {
-                runTest {
-                    val rig = PlayerSessionRig(this)
-                    try {
-                        rig.withBook("b1")
-                        rig.serverOutOfReach()
-                        rig.engine.loadResult = AppResult.Failure(PlaybackError.CouldNotStart())
-                        runCurrent()
-                        val start = CallerStart(BookId("b1"))
-                        rig.session.playBookFor(start)
-                        runCurrent()
-                        rig.session.abandonStart(start)
-                        rig.engine.loadResult = serverAvailable
-                        runCurrent()
-                        val loadsBefore = rig.engine.loads.size
+            test("the browser refuses its second load for want of a tap: it says so, stops, and one tap plays") {
+                withPlayer { rig ->
+                    refusePlay(rig)
+                    rig.failLoads(successfulLoad = 3)
+                    rig.engine.phaseAfterLoad = EnginePhase.PAUSED
+                    rig.session.retryServerFor(book)
+                    runCurrent()
+                    rig.serverKnownReachable(true)
+                    runCurrent()
+                    rig.engine.error.value = PlaybackError.AutoplayBlocked()
+                    runCurrent()
+                    rig.loaded.phase shouldBe PlayerPhase.Failed(PlaybackError.AutoplayBlocked())
+                    rig.serverKnownReachable(false)
+                    runCurrent()
+                    rig.serverKnownReachable(true)
+                    advanceTimeBy(1.minutes)
+                    rig.engine.loads.size shouldBe 3
 
-                        rig.session.retryServerFor(BookId("b1"))
-                        runCurrent()
-
-                        rig.engine.loads.size shouldBe loadsBefore
-                    } finally {
-                        rig.close()
-                    }
+                    rig.session.playPause()
+                    runCurrent()
+                    rig.loaded.phase shouldBe PlayerPhase.Playing
+                    rig.engine.loads.size shouldBe 3
                 }
             }
 
-            test("another book's page leaves the player's refused book alone") {
-                runTest {
-                    val rig = rigWithRefusedPlay("b1")
-                    try {
-                        val loadsBefore = rig.engine.loads.size
-
-                        rig.session.retryServerFor(BookId("b2"))
-                        runCurrent()
-
-                        rig.engine.loads.size shouldBe loadsBefore
-                        rig.reachability.retryCalls shouldBe 1
-                    } finally {
-                        rig.close()
-                    }
+            test("tapped twice in one tick starts one load and asks the server twice") {
+                withPlayer { rig ->
+                    rig.failLoads()
+                    rig.session.playBook(book, startAtMs = null)
+                    runCurrent()
+                    rig.engine.loadResult = serverAnswers
+                    val answer = CompletableDeferred<Unit>()
+                    rig.engine.loadSuspension = { answer.await() }
+                    rig.session.retryServerFor(book)
+                    rig.session.retryServerFor(book)
+                    runCurrent()
+                    rig.engine.loads.size shouldBe 2
+                    rig.reachability.retryCalls shouldBe 2
                 }
             }
 
-            test("a held book: its way out is the inbox") {
-                runTest {
-                    val rig = PlayerSessionRig(this, storedBookId = "b1")
-                    try {
-                        rig.withBook("b1")
-                        rig.inbox.hold("b1")
-                        runCurrent()
-                        rig.loaded.phase shouldBe PlayerPhase.Unavailable(BookError.HeldForReview())
+            test("tapped again while its probe is still out loads now, and once more at most when the server answers") {
+                withPlayer { rig ->
+                    refusePlay(rig)
+                    rig.session.retryServerFor(book)
+                    runCurrent()
+                    advanceTimeBy(1.seconds)
+                    rig.session.retryServerFor(book)
+                    runCurrent()
+                    rig.engine.loads.size shouldBe 3
+                    rig.serverKnownReachable(true)
+                    runCurrent()
+                    rig.engine.loads.size shouldBe 4
+                }
+            }
+        }
 
-                        rig.session.retryServerFor(BookId("b1"))
-                        runCurrent()
+        context("a plain Play never starts where an unanswered one would have") {
+            test("lapsed stream, refused Play, then a newer place from another device: Play resumes from the newer one") {
+                withPlayer { rig ->
+                    pausedOvernight(rig)
+                    refusePlay(rig)
+                    rig.positions.setPosition(positionFor("b1", positionMs = 250_000).copy(lastPlayedAtMs = 2_000))
+                    rig.serverKnownReachable(true)
+                    runCurrent()
+                    rig.session.playBook(book, startAtMs = null)
+                    runCurrent()
+                    rig.engine.loads.last() shouldBe (book to PlaybackStart.Resume)
+                }
+            }
 
-                        rig.engine.loads shouldBe []
-                    } finally {
-                        rig.close()
-                    }
+            test("lapsed stream, refused Play: the page's Retry resumes from the reconciled place too") {
+                withPlayer { rig ->
+                    pausedOvernight(rig)
+                    refusePlay(rig)
+                    retryFromThePage(rig, expectedLoads = 1)
+                    rig.engine.loads.last() shouldBe (book to PlaybackStart.Resume)
+                }
+            }
+
+            test("a refused chapter tap, dismissed") {
+                withPlayer { rig ->
+                    refusePlay(rig, startAtMs = 150_000)
+                    rig.session.dismissError()
+                    rig.session.playBook(book, startAtMs = null)
+                    runCurrent()
+                    rig.engine.loads.last() shouldBe (book to PlaybackStart.Resume)
+                }
+            }
+
+            test("a refused chapter tap, after the server came back") {
+                withPlayer { rig ->
+                    refusePlay(rig, startAtMs = 150_000)
+                    rig.serverKnownReachable(true)
+                    runCurrent()
+                    rig.session.playPause()
+                    runCurrent()
+                    rig.engine.loads.last() shouldBe (book to PlaybackStart.Resume)
+                }
+            }
+        }
+
+        context("the bar's Retry is the same Retry") {
+            test("it starts a refused chapter tap from that chapter, and loads once more when its probe heals") {
+                withPlayer { rig ->
+                    refusePlay(rig, startAtMs = 150_000)
+                    rig.failLoads(successfulLoad = 3)
+                    rig.session.retry()
+                    runCurrent()
+                    rig.serverKnownReachable(true)
+                    runCurrent()
+                    rig.engine.loads.drop(1) shouldBe
+                        [book to PlaybackStart.At(150_000), book to PlaybackStart.At(150_000)]
+                    rig.loaded.phase shouldBe PlayerPhase.Playing
+                }
+            }
+
+            test("its second load reads the saved place again: another device may have listened on meanwhile") {
+                withPlayer { rig ->
+                    rig.session.playBook(book, startAtMs = 150_000)
+                    runCurrent()
+                    loseTheStream(rig)
+                    rig.serverKnownReachable(false)
+                    rig.failLoads(successfulLoad = 3)
+                    rig.session.retry()
+                    runCurrent()
+                    rig.serverKnownReachable(true)
+                    runCurrent()
+                    rig.engine.loads.drop(1) shouldBe [book to PlaybackStart.At(150_000), book to PlaybackStart.Resume]
+                }
+            }
+
+            test("tapped twice in one tick it starts one load") {
+                withPlayer { rig ->
+                    rig.failLoads()
+                    rig.session.playBook(book, startAtMs = null)
+                    runCurrent()
+                    rig.engine.loadSuspension = { CompletableDeferred<Unit>().await() }
+                    rig.session.retry()
+                    rig.session.retry()
+                    runCurrent()
+                    rig.engine.loads.size shouldBe 2
                 }
             }
         }
