@@ -48,8 +48,19 @@ class ToastAction(
     val onAction: () -> Unit,
 )
 
+/** Takes one toast down. Does nothing once it has gone. */
+typealias DismissToast = () -> Unit
+
 /** Shows a toast that carries a [ToastAction]: how a page reaches the shell's [ToastQueue] for one. */
-typealias ShowActionToast = (text: String, tone: ToastTone, action: ToastAction) -> Unit
+fun interface ShowActionToast {
+    /** Ignorable: only a page whose offer can go stale before the reader answers it has to take the toast down. */
+    @IgnorableReturnValue
+    operator fun invoke(
+        text: String,
+        tone: ToastTone,
+        action: ToastAction,
+    ): DismissToast
+}
 
 /**
  * The live toasts, and the rules for how they come and go.
@@ -88,6 +99,17 @@ class ToastQueue {
         val id = nextId++
         messages = (messages + ToastMessage(id, text, tone, action)).takeLast(MAX_VISIBLE)
         return id
+    }
+
+    /** Shows [text] offering [action], and returns the way to take that toast down: what a [ShowActionToast] does. */
+    @IgnorableReturnValue
+    fun showAction(
+        text: String,
+        tone: ToastTone,
+        action: ToastAction,
+    ): DismissToast {
+        val id = show(text, tone, action)
+        return { dismiss(id) }
     }
 
     /** Removes the toast with [id]. A no-op if it has already gone — expiry and a click can race. */

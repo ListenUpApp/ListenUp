@@ -308,12 +308,6 @@ private val EXCUSED =
         "UserProfileViewModel.refresh",
         // Called by `showAddMemberSheet`, which web wires: opening the sheet is what loads the users.
         "AdminCollectionDetailViewModel.loadUsersForSharing",
-        // ── GAP ───────────────────────────────────────────────────────────────────────────────
-        // The series page's reading-order switcher, its Undo and the "not in this order" group: the
-        // shared half is built and the browser does not show it yet.
-        "SeriesDetailViewModel.chooseOrder",
-        "SeriesDetailViewModel.undoChoice",
-        "SeriesDetailViewModel.toggleNotInOrder",
         // ── UNREVIEWED — an offender nobody has triaged yet. NOT a to-do list. ────────────────
         //
         // ⛔ Do not build from this section. Three times now a cluster here has turned out to be a

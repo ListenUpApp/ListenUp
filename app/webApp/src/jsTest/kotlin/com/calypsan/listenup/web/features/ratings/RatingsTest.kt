@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.calypsan.listenup.web.design.recordedToasts
 import com.calypsan.listenup.client.presentation.bookdetail.BookRatingsEvent
 import com.calypsan.listenup.web.design.ToastAction
 import com.calypsan.listenup.web.design.WebAppSurface
@@ -1022,7 +1023,7 @@ class RatingsTest :
                             onUndoClear = { undone++ },
                             events = events,
                         ),
-                    onActionToast = { text, _, action -> toasts += text to action },
+                    onActionToast = recordedToasts { text, _, action -> toasts += text to action },
                 )
             try {
                 val stars = awaitPresent(host, ".rt-you [role=slider]")

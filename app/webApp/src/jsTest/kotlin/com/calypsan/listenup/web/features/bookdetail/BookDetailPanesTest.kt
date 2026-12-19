@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.features.bookdetail
 
+import com.calypsan.listenup.web.design.recordedToasts
 import com.calypsan.listenup.web.NoCoverThemes
 import com.calypsan.listenup.web.WebGraph
 import com.calypsan.listenup.web.features.discover.fixedActivityFeed
@@ -208,7 +209,7 @@ class BookDetailPanesTest :
                                 coverThemes = NoCoverThemes,
                             ),
                         onToast = {},
-                        onActionToast = { _, _, _ -> },
+                        onActionToast = recordedToasts(),
                         onSignOut = {},
                     )
                 }

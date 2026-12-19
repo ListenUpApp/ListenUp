@@ -1,0 +1,80 @@
+package com.calypsan.listenup.web.features.seriesdetail
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderChoiceUi
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderList
+import com.calypsan.listenup.web.design.AdaptivePanel
+import com.calypsan.listenup.web.design.Button
+import com.calypsan.listenup.web.design.ButtonKind
+import com.calypsan.listenup.web.design.Icon
+import com.calypsan.listenup.web.design.NodeHolder
+import com.calypsan.listenup.web.design.PanelPlacement
+import com.calypsan.listenup.web.design.WebIcon
+import com.calypsan.listenup.web.design.panelPlacementFor
+import org.jetbrains.compose.web.dom.Span
+import org.jetbrains.compose.web.dom.Text
+
+/**
+ * Says which order the page lists its books in, and opens the picker that changes it: a popover hung from the button,
+ * or a bottom sheet on a phone. However the picker closes, focus comes back here. An order made for a series above
+ * says so on the button: "Order: Ultimate Read Order, From Cosmere".
+ *
+ * Each new [focusRequest] above zero takes focus: where Undo leaves the reader.
+ */
+@Composable
+internal fun SeriesOrderButton(
+    state: SeriesDetailUiState.Ready,
+    onChoose: (SeriesOrderChoiceUi) -> Unit,
+    focusRequest: Int,
+) {
+    val button = remember { NodeHolder() }
+    var picker by remember { mutableStateOf<PanelPlacement?>(null) }
+    LaunchedEffect(focusRequest) { if (focusRequest > 0) button.element?.focus() }
+
+    Button(
+        kind = ButtonKind.Secondary,
+        onClick = { picker = if (picker == null) panelPlacementFor(button.element) else null },
+        attrs = {
+            classes("sd-ord-btn")
+            attr("aria-haspopup", "dialog")
+            attr("aria-expanded", (picker != null).toString())
+            ref { element ->
+                button.element = element
+                onDispose { button.element = null }
+            }
+        },
+    ) {
+        Span(attrs = { classes("sd-ord-words") }) {
+            Span(attrs = { classes("sd-ord-k") }) { Text("Order: ") }
+            Span(attrs = { classes("sd-ord-n") }) { Text(shownOrderName(state)) }
+        }
+        (state.order.list as? SeriesOrderList.Numbered)?.fullOrderOn?.let { series ->
+            Span(attrs = { classes("sd-ord-from") }) { Text(fromSeries(series.name)) }
+        }
+        Icon(WebIcon.ChevronDown, size = CHEVRON_SIZE)
+    }
+
+    AdaptivePanel(
+        open = picker != null,
+        title = "Reading orders",
+        panelClass = "sd-orders",
+        placement = picker ?: PanelPlacement.Sheet,
+        onDismiss = { picker = null },
+    ) {
+        SeriesOrderPicker(
+            state = state,
+            onPick = { choice ->
+                picker = null
+                onChoose(choice)
+            },
+        )
+    }
+}
+
+private const val CHEVRON_SIZE = 16

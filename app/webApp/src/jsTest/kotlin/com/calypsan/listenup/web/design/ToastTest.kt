@@ -6,8 +6,13 @@ import com.calypsan.listenup.api.error.InternalError
 import com.calypsan.listenup.api.error.UnexpectedClientError
 import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.web.MountRegistry
+import com.calypsan.listenup.web.PHONE
+import com.calypsan.listenup.web.ViewportFrames
 import com.calypsan.listenup.web.awaitFrame
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.doubles.shouldBeGreaterThan
+import io.kotest.matchers.doubles.shouldBeGreaterThanOrEqual
+import io.kotest.matchers.doubles.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import kotlinx.coroutines.delay
@@ -17,7 +22,11 @@ import org.w3c.dom.events.MouseEvent
 class ToastTest :
     FunSpec({
         val mounts = MountRegistry()
-        afterTest { mounts.disposeAll() }
+        val frames = ViewportFrames()
+        afterTest {
+            mounts.disposeAll()
+            frames.disposeAll()
+        }
 
         fun mount(content: @Composable () -> Unit): HTMLElement = mounts.mount { WebAppSurface { content() } }
 
@@ -248,6 +257,18 @@ class ToastTest :
             awaitFrame()
             undone shouldBe 1
             host.querySelectorAll(".toast").length shouldBe 0
+        }
+
+        test("on a phone a long toast takes the width it needs, not half the window") {
+            val queue = ToastQueue()
+            val frame = frames.mount(PHONE) { ToastHost(queue) }
+            queue.show("Following Ultimate Read Order for Cosmere", ToastTone.Notice, ToastAction("Undo") {})
+            awaitFrame()
+
+            val toast = frame.rect(frame.find(".toast"))
+            toast.width shouldBeGreaterThan PHONE * 0.8
+            toast.left shouldBeGreaterThanOrEqual 0.0
+            toast.right shouldBeLessThanOrEqual PHONE.toDouble()
         }
 
         test("a toast without an action draws no action button") {
