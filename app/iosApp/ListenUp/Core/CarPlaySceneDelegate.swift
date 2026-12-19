@@ -43,7 +43,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     private var library: CarPlayLibraryWrapper?
     private var signIn: CarPlaySignInWrapper?
 
-    private let homeTemplate: CPListTemplate = {
+    let homeTemplate: CPListTemplate = {
         let template = CPListTemplate(
             title: String(localized: "home.continue_listening"),
             sections: []
@@ -95,11 +95,11 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
 
         let home = CarPlayHomeWrapper()
         self.home = home
-        observeHome(home, signIn: signIn)
+        observeHome(signIn: signIn) { Self.homeContent(of: home) }
 
         let library = CarPlayLibraryWrapper()
         self.library = library
-        observeLibrary(library, signIn: signIn)
+        observeLibrary(signIn: signIn) { library.books }
 
         configureNowPlaying()
 
@@ -138,24 +138,24 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     ///
     /// `Observations` yields the current content and again after every change to what the closure read, so the car
     /// never shows whatever the library looked like at the moment the driver plugged in.
-    private func observeHome(_ home: CarPlayHomeWrapper, signIn: CarPlaySignInWrapper) {
+    func observeHome(signIn: CarPlaySignInWrapper, content: @escaping () -> HomeContent) {
         homeTask = Task { [weak self] in
-            for await content in Observations({ Self.homeContent(of: home, signIn: signIn) }) {
+            for await content in Observations({ signIn.isWallUp ? .signedOut : content() }) {
                 if Task.isCancelled { break }
                 self?.render(content)
             }
         }
     }
 
-    /// What the Home list shows, read in one place so the observation tracks exactly these properties.
-    private enum HomeContent: Equatable, Sendable {
+    /// What the Home list shows.
+    enum HomeContent: Equatable, Sendable {
         case signedOut
         case failure(String)
         case rows([CarPlayRow])
     }
 
-    private static func homeContent(of home: CarPlayHomeWrapper, signIn: CarPlaySignInWrapper) -> HomeContent {
-        if signIn.isWallUp { return .signedOut }
+    /// The signed-in Home list, read in one place so the observation tracks exactly these two properties.
+    private static func homeContent(of home: CarPlayHomeWrapper) -> HomeContent {
         if let message = home.failureMessage { return .failure(message) }
         return .rows(CarPlayRows.continueListening(from: home.items))
     }
@@ -181,9 +181,9 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
 
     /// Re-render the Library list whenever the sorted book list changes, or the sign-in wall goes up or comes down —
     /// the same `Observations` shape as `observeHome`. Nil while the wall is up.
-    private func observeLibrary(_ library: CarPlayLibraryWrapper, signIn: CarPlaySignInWrapper) {
+    func observeLibrary(signIn: CarPlaySignInWrapper, books: @escaping () -> [BookRow]) {
         libraryTask = Task { [weak self] in
-            for await books in Observations({ signIn.isWallUp ? nil : library.books }) {
+            for await books in Observations({ signIn.isWallUp ? nil : books() }) {
                 if Task.isCancelled { break }
                 guard let self else { break }
                 if let books {

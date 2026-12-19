@@ -19,6 +19,13 @@ final class CarPlaySignInWrapper {
         }
     }
 
+    /// Follows `kinds` as they arrive: the seam a test signs a listener in and out through.
+    init<S: AsyncSequence>(kinds: S) where S.Element == AuthStateKind {
+        bridge.bind(kinds) { [weak self] kind in
+            self?.isWallUp = Self.wallIsUp(for: kind)
+        }
+    }
+
     /// Whether `kind` walls the car: a decided sign-in outside the shell.
     static func wallIsUp(for kind: AuthStateKind) -> Bool {
         switch kind {
