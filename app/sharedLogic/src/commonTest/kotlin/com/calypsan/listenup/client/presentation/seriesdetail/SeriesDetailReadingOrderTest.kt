@@ -205,6 +205,12 @@ class SeriesDetailReadingOrderTest :
                         Triple("twice-1", 2, "well"),
                         Triple("twice-2", 3, "final-empire"),
                     ]
+                // Three places, but two books, wherever the page counts them.
+                page.numbered.booksHere shouldBe 2
+                page.numbered.total shouldBe 2
+                page.ready.order.featured
+                    .shouldNotBeNull()
+                    .run { booksHere to total } shouldBe (2 to 2)
             }
         }
 

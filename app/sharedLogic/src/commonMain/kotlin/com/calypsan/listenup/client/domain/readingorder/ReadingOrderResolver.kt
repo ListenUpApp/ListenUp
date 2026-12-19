@@ -27,7 +27,7 @@ internal sealed interface ShownOrder {
      * An order someone made.
      *
      * @property places the order's places that hold one of this page's books, first to last.
-     * @property total how many places the full order has for this reader.
+     * @property total how many books the full order has for this reader. One it holds twice counts once.
      */
     data class UserMade(
         override val decidedBy: SeriesId,
@@ -51,7 +51,7 @@ internal data class OfferedOrders(
     val orders: List<OfferedOrder>,
 )
 
-/** One [order] a page offers: [booksHere] of its [total] places hold one of the page's books. */
+/** One [order] a page offers: [booksHere] of its [total] books are on the page. One it holds twice counts once. */
 internal data class OfferedOrder(
     val order: ReadingOrder,
     val booksHere: Int,
@@ -148,7 +148,7 @@ internal class ReadingOrderResolver(
         // An order with no books yet still shows on the page it was made for, so it can be filled.
         val isBeingFilled = chooser == pageId && order.seriesId == pageId
         if (here.isEmpty() && !isBeingFilled) return null
-        return ShownOrder.UserMade(decidedBy = chooser, order = order, places = here, total = all.size)
+        return ShownOrder.UserMade(decidedBy = chooser, order = order, places = here, total = all.bookCount())
     }
 
     /** [seriesId], then the series above it, nearest first. */
@@ -169,8 +169,15 @@ private fun ReadingOrder.offeredAmong(
     booksHere: Set<String>,
 ): OfferedOrder {
     val places = placesAmong(visible)
-    return OfferedOrder(order = this, booksHere = places.count { it.bookId.value in booksHere }, total = places.size)
+    return OfferedOrder(
+        order = this,
+        booksHere = places.filter { it.bookId.value in booksHere }.bookCount(),
+        total = places.bookCount(),
+    )
 }
+
+/** How many books these places hold: an order may give a book two places. */
+private fun List<OrderPlace>.bookCount(): Int = distinctBy { it.bookId }.size
 
 /** This order's places for the books in [visible], numbered from 1 with no gaps. */
 private fun ReadingOrder.placesAmong(visible: Set<String>): List<OrderPlace> =

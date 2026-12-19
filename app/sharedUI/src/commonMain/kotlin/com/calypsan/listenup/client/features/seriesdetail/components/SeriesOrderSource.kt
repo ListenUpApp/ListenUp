@@ -115,7 +115,7 @@ private fun FullOrderNote(
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         )
         Text(
-            text = shareOfFullOrder(here = list.rows.size, total = list.total, pageName = pageName),
+            text = shareOfFullOrder(here = list.booksHere, total = list.total, pageName = pageName),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

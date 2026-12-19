@@ -61,7 +61,7 @@ data class SeriesOrderGroupUi(
  *
  * @property makerName who made it; null until their profile has synced.
  * @property booksHere how many of its books are on this page — equal to [total] on the page it was made for.
- * @property total how many books the whole order has for this reader.
+ * @property total how many books the whole order has for this reader. One it holds twice counts once.
  * @property isSelected whether the page shows it now.
  */
 data class SeriesOrderOptionUi(
@@ -89,7 +89,7 @@ sealed interface SeriesOrderList {
      * @property name the order's name.
      * @property rows the page's books that are in the order, numbered by their place in the whole of it — so a
      *   sub-series' page may count 2, 3, 4, 8.
-     * @property total how many books the whole order has for this reader.
+     * @property total how many books the whole order has for this reader. One it holds twice counts once.
      * @property fullOrderOn the series the order was made for, when that is not this page: "From Cosmere", "See
      *   the full order on Cosmere".
      * @property notInOrder the page's other books, in Series order, for a last group. Never hidden, only folded.
@@ -102,7 +102,10 @@ sealed interface SeriesOrderList {
         val fullOrderOn: SeriesCrumb?,
         val notInOrder: List<BookListItem>,
         val isNotInOrderCollapsed: Boolean,
-    ) : SeriesOrderList
+    ) : SeriesOrderList {
+        /** How many of the order's [total] books are on this page. One with two [rows] counts once. */
+        val booksHere: Int get() = rows.distinctBy { it.book.id }.size
+    }
 }
 
 /** One row of Publication order. [year] is null for an undated book. */

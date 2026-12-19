@@ -83,7 +83,7 @@ internal fun shareOfFullOrder(
     list: SeriesOrderList.Numbered,
     pageName: String,
 ): String {
-    val here = list.rows.size
+    val here = list.booksHere
     return when {
         list.total == 0 -> {
             EMPTY_ORDER

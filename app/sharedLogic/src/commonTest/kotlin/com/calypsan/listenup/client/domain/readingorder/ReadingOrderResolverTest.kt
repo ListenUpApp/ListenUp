@@ -163,6 +163,15 @@ class ReadingOrderResolverTest :
             shown.places.map { it.entryId.value } shouldContainExactly ["twice-0", "twice-1", "twice-2"]
         }
 
+        test("a book with two places is one of the order's books, not two") {
+            val twice = order("twice", MISTBORN, "final-empire", "alloy", "final-empire", "alloy", "well")
+            val resolver = resolver(orders = [twice], choices = mapOf(MISTBORN to twice.choice))
+
+            resolver.shownOn(ERA1).shouldBeInstanceOf<ShownOrder.UserMade>().total shouldBe 3
+            resolver.offeredOn(ERA1) shouldContainExactly
+                [OfferedOrders(MISTBORN, "Mistborn", [OfferedOrder(twice, booksHere = 2, total = 3)])]
+        }
+
         // ── What a page offers ──────────────────────────────────────────────────
 
         test("a page offers its own orders by name, then those above it that reach a book here, nearest first") {

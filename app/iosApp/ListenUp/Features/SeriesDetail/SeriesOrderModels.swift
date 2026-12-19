@@ -106,6 +106,8 @@ struct NumberedOrder: Hashable {
     /// Who made it; nil until their profile has synced.
     var makerName: String?
     let books: [NumberedBook]
+    /// How many of the order's books are on this page: one with two places counts once.
+    let booksHere: Int
     /// How many books the whole order has for this reader.
     let total: Int
     /// The series it was made for, when that is not this page.
@@ -195,7 +197,7 @@ struct SeriesOrderPage: Hashable {
         return FullOrderNote(
             seriesId: series.id,
             source: SeriesOrderText.from(series.name),
-            share: SeriesOrderText.share(here: numbered.books.count, total: numbered.total, pageName: pageName),
+            share: SeriesOrderText.share(here: numbered.booksHere, total: numbered.total, pageName: pageName),
             link: SeriesOrderText.seeFullOrder(on: series.name)
         )
     }
@@ -274,6 +276,7 @@ extension NumberedOrder {
                     )
                 )
             },
+            booksHere: Int(list.booksHere),
             total: Int(list.total),
             fullOrderOn: list.fullOrderOn.map(SeriesCrumbItem.init),
             notInOrder: list.notInOrder.map { BookRow($0) },
