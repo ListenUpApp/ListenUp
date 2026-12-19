@@ -6,6 +6,7 @@ import com.calypsan.listenup.client.domain.repository.ImageRepository
 import com.calypsan.listenup.client.domain.repository.ImageStagingRepository
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
+import com.calypsan.listenup.client.domain.repository.ReadingOrderRepository
 import com.calypsan.listenup.client.domain.repository.SeriesEditRepository
 import com.calypsan.listenup.client.domain.repository.SeriesRepository
 import com.calypsan.listenup.client.domain.usecase.series.UpdateSeriesUseCase
@@ -20,6 +21,7 @@ import org.koin.test.verify.verify
  * The whitelist enumerates dependencies this module pulls in but other modules own:
  *
  *  - [SeriesRepository] — owned by `seriesModule`.
+ *  - [ReadingOrderRepository] — owned by `seriesModule`.
  *  - [ImageRepository] — owned by `mediaModule`.
  *  - [PlaybackPositionRepository] — owned by `playbackModule`.
  *  - [UpdateSeriesUseCase] — owned by `seriesModule`.
@@ -40,6 +42,7 @@ class SeriesPresentationModuleVerifyTest :
                     [
                         PermissionsRepository::class,
                         SeriesRepository::class,
+                        ReadingOrderRepository::class,
                         ImageRepository::class,
                         PlaybackPositionRepository::class,
                         UpdateSeriesUseCase::class,
