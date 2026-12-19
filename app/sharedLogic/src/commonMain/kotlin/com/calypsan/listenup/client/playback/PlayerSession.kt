@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.playback
 
+import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.error.BookError
 import com.calypsan.listenup.api.error.PlaybackError
@@ -65,7 +66,8 @@ class PlayerSession(
     private val scope: CoroutineScope,
     /** Wall-clock read, epoch ms: when a held book's signed stream URLs have lapsed. Tests pass a virtual clock. */
     nowMillis: () -> Long = ::currentEpochMilliseconds,
-) : LoadedBookPlayhead {
+) : LoadedBookPlayhead,
+    LoadedBookRetry {
     private val stage = MutableStateFlow<SessionStage?>(null)
     private val restoring = MutableStateFlow(true)
     private var generation = 0
@@ -714,20 +716,22 @@ class PlayerSession(
     fun retry() {
         onPlayer {
             val loaded = loadedOrNull() ?: return@onPlayer
-            val cause =
-                (loaded.phase as? PlayerPhase.Failed)?.error
-                    ?: (loaded.phase as? PlayerPhase.Unavailable)?.reason
-                    ?: return@onPlayer
-            if (cause is BookError.HeldForReview || cause is PlaybackError.NoLongerAvailable ||
-                cause is AuthError.SessionExpired
-            ) {
-                return@onPlayer
-            }
+            val cause = loaded.retryableCause() ?: return@onPlayer
             if (cause.isCurableByNetwork()) scope.launch { serverReachability.retry() }
             val start = retryStart(loaded)
             engine.clearError()
             startLoad(loaded.bookId, start)
         }
+    }
+
+    /**
+     * Book Detail's Retry for [bookId]: [retry], when [bookId] is the loaded book and a failure [retry] acts on has
+     * stopped it. Returns whether it was.
+     */
+    override fun retryLoadedBook(bookId: BookId): Boolean {
+        val stopped = loadedOrNull()?.let { it.bookId == bookId && it.retryableCause() != null } == true
+        if (stopped) retry()
+        return stopped
     }
 
     private fun retryStart(loaded: PlayerSessionState.Loaded): PlaybackStart =
@@ -831,6 +835,17 @@ private fun PlayerSessionState.Loaded?.resumesOnPlay(
  */
 private fun PlayerSessionState.Loaded.isStoppedByFailure(stage: SessionStage?): Boolean =
     phase is PlayerPhase.Failed || (stage as? SessionStage.Engine)?.halted == true
+
+/**
+ * The failure or reason Retry acts on for this book, or null. Held, revoked and session-expired books are not retried:
+ * their primary control leads elsewhere (Open Inbox, Close, Sign in).
+ */
+private fun PlayerSessionState.Loaded.retryableCause(): AppError? {
+    val cause = (phase as? PlayerPhase.Failed)?.error ?: (phase as? PlayerPhase.Unavailable)?.reason
+    return cause?.takeUnless {
+        it is BookError.HeldForReview || it is PlaybackError.NoLongerAvailable || it is AuthError.SessionExpired
+    }
+}
 
 /**
  * Where a Retry starts: the place the listener sees, including any move made while the book was failed. A

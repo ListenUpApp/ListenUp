@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.presentation.bookdetail
 
 import com.calypsan.listenup.client.test.fake.FakeLoadedBookRepository
 import com.calypsan.listenup.client.test.fake.FakeLoadedBookPlayhead
+import com.calypsan.listenup.client.test.fake.FakeLoadedBookRetry
 import com.calypsan.listenup.api.dto.auth.Permission
 import com.calypsan.listenup.client.test.fake.FakePermissionsRepository
 import app.cash.turbine.turbineScope
@@ -136,6 +137,7 @@ class BookDetailViewModelTest :
                     userProfileRepository = mock(),
                     loadedBookRepository = FakeLoadedBookRepository(),
                     playhead = FakeLoadedBookPlayhead(),
+                    loadedBookRetry = FakeLoadedBookRetry(),
                 )
         }
 

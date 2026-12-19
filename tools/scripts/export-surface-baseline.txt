@@ -639,6 +639,7 @@ ListeningNowUiModel_SealedType
 LoadedBook
 LoadedBookPlayhead
 LoadedBookRepository
+LoadedBookRetry
 LoadedBook_SealedType
 LocalNetworkAccess
 LocalPreferences

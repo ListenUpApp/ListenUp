@@ -7,6 +7,7 @@ import com.calypsan.listenup.client.playback.BedtimeDismissalStore
 import com.calypsan.listenup.client.playback.BedtimeSettings
 import com.calypsan.listenup.client.playback.BedtimeSleep
 import com.calypsan.listenup.client.playback.LoadedBookPlayhead
+import com.calypsan.listenup.client.playback.LoadedBookRetry
 import com.calypsan.listenup.client.playback.PlaybackStarter
 import com.calypsan.listenup.client.playback.PlayerEngine
 import com.calypsan.listenup.client.playback.PlayerSession
@@ -59,6 +60,8 @@ internal val playerModule =
         }
         // The loaded book's live playhead, for Book Detail: the session is it.
         single<LoadedBookPlayhead> { get<PlayerSession>() }
+        // The player's Retry, for Book Detail's Retry on the loaded book: the session is it.
+        single<LoadedBookRetry> { get<PlayerSession>() }
         single(createdAtStart = true) {
             PlayerSession(
                 engine = get(),
