@@ -124,6 +124,13 @@ class SeriesOrderSwitcherTest {
             ?.label
 
     @Test
+    fun `a single book with no orders made has no switcher`() {
+        render(Cosmere.parentPage().copy(books = [Cosmere.elantris]))
+
+        composeRule.onAllNodes(isToggleable()).assertCountEquals(0)
+    }
+
+    @Test
     fun `with no orders made there are the two built-in buttons, and no way to more`() {
         render(Cosmere.parentPage())
 

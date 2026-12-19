@@ -435,6 +435,12 @@ sealed interface SeriesDetailUiState {
         /** True when the page lists sub-series, and groups its books under them in Series order. */
         val isGrouped: Boolean get() = childSeries.isNotEmpty()
 
+        /**
+         * Whether the page shows the order switcher. A single book reads the same in either built-in order, so
+         * it needs an order someone made — which an empty series may have too.
+         */
+        val offersOrders: Boolean get() = books.size > 1 || order.groups.isNotEmpty()
+
         /** Number of finished books, for the hero "X finished" stat. */
         val finishedCount: Int get() = finishedBookIds.size
 

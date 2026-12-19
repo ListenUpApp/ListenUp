@@ -100,11 +100,13 @@ internal fun LazyGridScope.seriesBookList(
                 count = state.books.size,
                 modifier = Modifier.padding(start = 4.dp),
             )
-            SeriesOrderSwitcher(
-                state = state,
-                onChoose = actions.onChooseOrder,
-                onSeriesClick = actions.onSeriesClick,
-            )
+            if (state.offersOrders) {
+                SeriesOrderSwitcher(
+                    state = state,
+                    onChoose = actions.onChooseOrder,
+                    onSeriesClick = actions.onSeriesClick,
+                )
+            }
         }
     }
     when (val list = state.order.list) {

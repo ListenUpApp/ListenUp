@@ -87,6 +87,13 @@ class SeriesDetailReadingOrderTest :
             }
         }
 
+        test("a page with a single book offers no switcher until someone has made an order") {
+            runTest {
+                openPage("cosmere", ReadingOrders()).ready.offersOrders shouldBe true
+                openPage("era2", ReadingOrders()).ready.offersOrders shouldBe false
+            }
+        }
+
         test("Publication order is one dated list, undated books last") {
             runTest {
                 val page = openPage("cosmere", following("cosmere", ReadingOrderChoice.PublicationOrder))
