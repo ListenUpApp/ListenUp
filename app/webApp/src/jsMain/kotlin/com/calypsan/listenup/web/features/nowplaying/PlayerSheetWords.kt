@@ -33,7 +33,6 @@ internal object PlayerSheetWords {
     const val BOOST_LEVEL = "Boost level"
     const val BOOST_NOTE = "Louder for quiet recordings. Applies to this book only."
     const val CHAPTERS = "Chapters"
-    const val CLOSE = "Close"
 
     /** The Speed sheet's one wall-time figure (S10): "32h 24m left at this speed". */
     fun leftAtSpeed(wallMs: Long): String = "${shortDuration(wallMs)} left at this speed"

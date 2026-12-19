@@ -1,21 +1,11 @@
-package com.calypsan.listenup.web.features.nowplaying
+package com.calypsan.listenup.web.design
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import com.calypsan.listenup.web.design.Button
-import com.calypsan.listenup.web.design.ButtonKind
-import com.calypsan.listenup.web.design.MenuAnchor
-import com.calypsan.listenup.web.design.ModalDialog
 import com.calypsan.listenup.web.dom.ResizeObserver
-import com.calypsan.listenup.web.design.focusAsLanding
-import com.calypsan.listenup.web.design.focusIsLost
-import com.calypsan.listenup.web.design.focusWithoutScrolling
-import com.calypsan.listenup.web.design.placeAgainst
-import com.calypsan.listenup.web.design.reopenInTopLayer
-import com.calypsan.listenup.web.design.showInTopLayer
 import kotlinx.browser.window
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.H2
@@ -24,20 +14,20 @@ import org.w3c.dom.HTMLElement
 import org.w3c.dom.Node
 import org.w3c.dom.events.Event
 
-/** Where a player panel opens: a bottom dialog on the phone page, a popover against its opener on wide. */
+/** Where an [AdaptivePanel] opens: a bottom dialog on a phone, a popover against its opener on wide. */
 internal sealed interface PanelPlacement {
-    /** The phone page: a modal bottom `<dialog>` with Close. */
+    /** A phone: a modal bottom `<dialog>` with Close. */
     data object Sheet : PanelPlacement
 
-    /** The bar or the wide More: a popover hung from [opener], focus returned to it on close. */
+    /** Wide: a popover hung from [opener], focus returned to it on close. */
     data class Anchored(
         val opener: HTMLElement,
     ) : PanelPlacement
 }
 
 /**
- * The width from which a player panel opens as a popover from its opener rather than as a bottom sheet: the page's own breakpoint, where the bar becomes the transport. Between 760 and 1023px the bar is the
- * only transport, so its panels hang from it there too.
+ * The width from which a panel opens as a popover from its opener rather than as a bottom sheet: the sheet's own
+ * "phone ends" breakpoint (`00-base.css`).
  */
 internal const val PANEL_POPOVER_MIN_WIDTH_PX = 760
 
@@ -53,7 +43,7 @@ internal fun panelPlacementFor(opener: HTMLElement?): PanelPlacement {
 }
 
 /**
- * The shell every player panel wears, in one of two placements.
+ * The shell of a panel you visit and leave (a player control, a series' reading orders), in one of two placements.
  *
  * - [PanelPlacement.Sheet]: the app's one [ModalDialog] — focus trap, inert page, Escape — docked to the bottom and
  *   rounded on top (`.panel-sheet`), with Close beside the heading (`Sheets-WebPhone`).
@@ -61,11 +51,10 @@ internal fun panelPlacementFor(opener: HTMLElement?): PanelPlacement {
  *   same [placeAgainst] every menu uses. Focus moves to its heading as it opens; Escape, Close or a press outside closes
  *   it; Tab out of it closes it too, since a popover traps nothing. Escape and Close hand focus back to the opener.
  *
- * Web's answer to `AdaptiveSheet`. Every player panel is a place you visit and leave, so both placements carry
- * Close.
+ * Web's answer to `AdaptiveSheet`. Both placements carry Close.
  */
 @Composable
-internal fun PlayerPanel(
+internal fun AdaptivePanel(
     open: Boolean,
     title: String,
     /** The panel's own class (`speed-dlg`, …): its width and spacing live there, and it names the heading's id. */
@@ -96,7 +85,7 @@ internal fun PlayerPanel(
 @Composable
 private fun CloseButton(onDismiss: () -> Unit) {
     Button(kind = ButtonKind.Secondary, onClick = { onDismiss() }, attrs = { classes("dlg-close") }) {
-        Text(PlayerSheetWords.CLOSE)
+        Text("Close")
     }
 }
 

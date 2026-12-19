@@ -1,5 +1,7 @@
 package com.calypsan.listenup.web.features.nowplaying
 
+import com.calypsan.listenup.web.design.PanelPlacement
+import com.calypsan.listenup.web.design.panelPlacementFor
 import com.calypsan.listenup.client.playback.PlaybackPresets
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay

@@ -1,5 +1,7 @@
 package com.calypsan.listenup.web.features.nowplaying
 
+import com.calypsan.listenup.web.design.AdaptivePanel
+import com.calypsan.listenup.web.design.PanelPlacement
 import com.calypsan.listenup.web.design.ChipOption
 import com.calypsan.listenup.web.design.ChipRadioGroup
 import androidx.compose.runtime.Composable
@@ -60,7 +62,7 @@ internal fun SpeedPicker(
     // would push a rate change into the decoder per pointer sample.
     var dragSpeed by remember(speed) { mutableStateOf(speed) }
 
-    PlayerPanel(
+    AdaptivePanel(
         open = open,
         title = PlayerSheetWords.PLAYBACK_SPEED,
         panelClass = "speed-dlg",

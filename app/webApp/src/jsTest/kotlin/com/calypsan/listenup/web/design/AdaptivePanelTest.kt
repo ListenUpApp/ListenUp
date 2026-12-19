@@ -1,8 +1,9 @@
-package com.calypsan.listenup.web.features.nowplaying
+package com.calypsan.listenup.web.design
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.calypsan.listenup.web.features.nowplaying.isModal
 import com.calypsan.listenup.web.PHONE
 import com.calypsan.listenup.web.ViewportFrame
 import com.calypsan.listenup.web.ViewportFrames
@@ -50,11 +51,11 @@ private class OpenedPanel(
 }
 
 /**
- * [PlayerPanel], the one shell every player panel wears (§3.8): a modal bottom sheet on the phone page, a non-modal
+ * [AdaptivePanel], the one shell every panel wears: a modal bottom sheet on the phone page, a non-modal
  * popover hung from its opener on wide. Measured in frames, so "docked to the bottom" and "beside its opener" are
  * boxes rather than class names.
  */
-class PlayerPanelTest :
+class AdaptivePanelTest :
     FunSpec({
         val frames = ViewportFrames()
         afterTest { frames.disposeAll() }
@@ -82,7 +83,7 @@ class PlayerPanelTest :
                         }) { Text("Open") }
                         Button(attrs = { classes("after") }) { Text("After") }
                     }
-                    PlayerPanel(
+                    AdaptivePanel(
                         open = open,
                         title = "Test panel ${if (created) opened.ticks else 0}",
                         panelClass = "test-dlg",
