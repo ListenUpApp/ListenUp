@@ -17,7 +17,11 @@ class FakeServerReachability : ServerReachability {
     var retryCalls = 0
         private set
 
+    /** Awaited by [retry] once counted, so a test can hold the server's answer back. */
+    var retrySuspension: suspend () -> Unit = {}
+
     override suspend fun retry() {
         retryCalls++
+        retrySuspension()
     }
 }

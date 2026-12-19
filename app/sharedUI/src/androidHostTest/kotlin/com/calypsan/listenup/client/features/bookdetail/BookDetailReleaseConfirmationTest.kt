@@ -21,6 +21,7 @@ import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.LoadedBookRepository
 import com.calypsan.listenup.client.playback.BookPlayhead
 import com.calypsan.listenup.client.playback.LoadedBookPlayhead
+import com.calypsan.listenup.client.playback.LoadedBookRetry
 import com.calypsan.listenup.client.domain.repository.BookVisibilityRepository
 import com.calypsan.listenup.client.domain.repository.CollectionRepository
 import com.calypsan.listenup.client.domain.repository.DocumentRepository
@@ -259,6 +260,10 @@ class BookDetailReleaseConfirmationTest {
             playhead =
                 object : LoadedBookPlayhead {
                     override val playhead = MutableStateFlow<BookPlayhead?>(null)
+                },
+            loadedBookRetry =
+                object : LoadedBookRetry {
+                    override fun retryServerFor(bookId: BookId) = Unit
                 },
         )
     }

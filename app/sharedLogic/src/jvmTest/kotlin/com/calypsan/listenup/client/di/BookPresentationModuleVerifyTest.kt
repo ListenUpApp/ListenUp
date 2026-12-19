@@ -17,6 +17,7 @@ import com.calypsan.listenup.client.domain.repository.DocumentRepository
 import com.calypsan.listenup.client.domain.repository.InboxRepository
 import com.calypsan.listenup.client.domain.repository.LoadedBookRepository
 import com.calypsan.listenup.client.playback.LoadedBookPlayhead
+import com.calypsan.listenup.client.playback.LoadedBookRetry
 import com.calypsan.listenup.client.domain.repository.GenreRepository
 import com.calypsan.listenup.client.domain.repository.HardcoverRepository
 import com.calypsan.listenup.client.domain.repository.ImageStagingRepository
@@ -128,6 +129,8 @@ class BookPresentationModuleVerifyTest :
                         LoadedBookRepository::class,
                         // The player's live playhead: Book Detail keeps up with the player for the loaded book.
                         LoadedBookPlayhead::class,
+                        // The player's Retry: Book Detail's Retry on the player's stopped book is the player's own.
+                        LoadedBookRetry::class,
                         // Who is listening now, and for whom: Book Detail's readers ring a live listener.
                         ActiveSessionRepository::class,
                         AuthSession::class,

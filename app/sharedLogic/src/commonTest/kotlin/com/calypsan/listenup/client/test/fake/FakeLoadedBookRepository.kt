@@ -4,6 +4,7 @@ import com.calypsan.listenup.client.domain.model.LoadedBook
 import com.calypsan.listenup.client.domain.repository.LoadedBookRepository
 import com.calypsan.listenup.client.playback.BookPlayhead
 import com.calypsan.listenup.client.playback.LoadedBookPlayhead
+import com.calypsan.listenup.client.playback.LoadedBookRetry
 import com.calypsan.listenup.core.BookId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,3 +36,13 @@ internal class FakeLoadedBookRepository(
 internal class FakeLoadedBookPlayhead(
     override val playhead: MutableStateFlow<BookPlayhead?> = MutableStateFlow(null),
 ) : LoadedBookPlayhead
+
+/** The player's answer to Book Detail's Retry, for Book Detail specs: records each book it was asked about. */
+internal class FakeLoadedBookRetry : LoadedBookRetry {
+    /** Every book Book Detail handed to the player, in order. */
+    val retried = mutableListOf<BookId>()
+
+    override fun retryServerFor(bookId: BookId) {
+        retried += bookId
+    }
+}

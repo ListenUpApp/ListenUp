@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.presentation.bookdetail
 import kotlinx.coroutines.flow.emptyFlow
 import com.calypsan.listenup.client.test.fake.FakeLoadedBookRepository
 import com.calypsan.listenup.client.test.fake.FakeLoadedBookPlayhead
+import com.calypsan.listenup.client.test.fake.FakeLoadedBookRetry
 import app.cash.turbine.test
 import app.cash.turbine.turbineScope
 import com.calypsan.listenup.api.dto.auth.Permission
@@ -153,6 +154,7 @@ class BookDetailViewModelLastMatchTest :
                     userProfileRepository = profiles,
                     loadedBookRepository = FakeLoadedBookRepository(),
                     playhead = FakeLoadedBookPlayhead(),
+                    loadedBookRetry = FakeLoadedBookRetry(),
                 ).apply { loadBook("book-1") }
             }
         }

@@ -35,10 +35,22 @@ internal class PlayerReadout(
     pendingStart: StateFlow<PlaybackStart>,
     bookRepository: BookRepository,
     downloadRepository: DownloadRepository,
-    positionRepository: PlaybackPositionRepository,
+    private val positionRepository: PlaybackPositionRepository,
     playbackPreferences: PlaybackPreferences,
     scope: CoroutineScope,
 ) {
+    /** Forward skip, in seconds. */
+    val skipForwardSec: StateFlow<Int> =
+        playbackPreferences
+            .observeDefaultSkipForwardSec()
+            .stateIn(scope, SharingStarted.Eagerly, PlaybackPreferences.DEFAULT_SKIP_FORWARD_SEC)
+
+    /** Back skip, in seconds. */
+    val skipBackwardSec: StateFlow<Int> =
+        playbackPreferences
+            .observeDefaultSkipBackwardSec()
+            .stateIn(scope, SharingStarted.Eagerly, PlaybackPreferences.DEFAULT_SKIP_BACKWARD_SEC)
+
     val stageBookId: Flow<BookId?> = stage.map { it?.bookId }.distinctUntilChanged()
 
     val engineBound: StateFlow<Boolean> =
@@ -196,6 +208,13 @@ internal class PlayerReadout(
         ) { bound, engineBoost, saved, default ->
             if (bound) engineBoost else saved?.volumeBoostDb ?: default
         }.stateIn(scope, SharingStarted.Eagerly, PlaybackPreferences.DEFAULT_VOLUME_BOOST_DB)
+
+    /** The finish and start instants on [bookId]'s position row (the finished state's "6 Sep – 10 Oct"). */
+    fun finishDates(bookId: BookId): Flow<FinishDates> =
+        positionRepository
+            .observe(bookId)
+            .map { FinishDates(finishedAtMs = it?.finishedAtMs, startedAtMs = it?.startedAtMs) }
+            .distinctUntilChanged()
 
     /**
      * The loaded book's standing in the local mirror, keyed on the book too: one revoked book straight after

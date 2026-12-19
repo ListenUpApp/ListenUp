@@ -19,6 +19,7 @@ import com.calypsan.listenup.client.domain.repository.DocumentRepository
 import com.calypsan.listenup.client.domain.repository.InboxRepository
 import com.calypsan.listenup.client.domain.repository.LoadedBookRepository
 import com.calypsan.listenup.client.playback.LoadedBookPlayhead
+import com.calypsan.listenup.client.playback.LoadedBookRetry
 import com.calypsan.listenup.client.domain.repository.PermissionsRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.repository.SeriesRepository
@@ -90,6 +91,7 @@ class BookDetailViewModel(
     userProfileRepository: UserProfileRepository,
     loadedBookRepository: LoadedBookRepository,
     private val playhead: LoadedBookPlayhead,
+    private val loadedBookRetry: LoadedBookRetry,
 ) : ViewModel() {
     /**
      * The requested book id. Writing it is the single entry point for switching books; every per-book flow
@@ -433,13 +435,17 @@ class BookDetailViewModel(
     }
 
     /**
-     * Force a fresh server-reachability check, backing Book Detail's offline reason and error "Retry"
-     * action. Tears down and re-opens the sync firehose so the reachability indicator
-     * recovers without waiting on the automatic backoff loop.
+     * Book Detail's offline reason and error "Retry": ask the server again, tearing down and re-opening the sync
+     * firehose so the reachability indicator recovers without waiting on the automatic backoff loop. For the page's
+     * book the player answers ([LoadedBookRetry]), so a Play of it the server's absence stopped plays once the server
+     * answers, where a bare reconnect would clear the error and leave the book silently paused.
      */
     fun retryConnection() {
-        viewModelScope.launch {
-            serverReachability.retry()
+        val bookId = bookIdFlow.value?.let(::BookId)
+        if (bookId != null) {
+            loadedBookRetry.retryServerFor(bookId)
+        } else {
+            viewModelScope.launch { serverReachability.retry() }
         }
     }
 

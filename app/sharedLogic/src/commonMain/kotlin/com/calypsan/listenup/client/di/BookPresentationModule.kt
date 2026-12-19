@@ -45,6 +45,7 @@ internal val bookPresentationModule =
                 userProfileRepository = get(),
                 loadedBookRepository = get(),
                 playhead = get(),
+                loadedBookRetry = get(),
             )
         }
         factory { params ->

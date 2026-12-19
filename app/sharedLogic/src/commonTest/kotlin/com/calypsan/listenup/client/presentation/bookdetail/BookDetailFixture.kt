@@ -5,6 +5,7 @@ import com.calypsan.listenup.client.domain.model.LoadedBook
 import kotlinx.coroutines.flow.emptyFlow
 import com.calypsan.listenup.client.test.fake.FakeLoadedBookRepository
 import com.calypsan.listenup.client.test.fake.FakeLoadedBookPlayhead
+import com.calypsan.listenup.client.test.fake.FakeLoadedBookRetry
 import com.calypsan.listenup.api.dto.auth.Permission
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.TestData
@@ -98,6 +99,13 @@ internal class BookDetailFixture {
 
     /** The book's chapters as Room holds them. */
     val chapters = MutableStateFlow<List<Chapter>>([])
+
+    /** The player's answer to Book Detail's Retry. */
+    val loadedBookRetry = FakeLoadedBookRetry()
+
+    /** How many times Book Detail asked the server to be probed again. */
+    var reachabilityRetries = 0
+        private set
 
     var markCompleteGate: CompletableDeferred<AppResult<Unit>>? = null
     var addToShelfGate: CompletableDeferred<AppResult<Int>>? = null
@@ -198,7 +206,9 @@ internal class BookDetailFixture {
 
                     override val state = MutableStateFlow<Reachability>(Reachability.Unknown)
 
-                    override suspend fun retry() = Unit
+                    override suspend fun retry() {
+                        reachabilityRetries++
+                    }
                 },
             documentRepository = documentRepository,
             inboxRepository = inbox,
@@ -209,6 +219,7 @@ internal class BookDetailFixture {
             userProfileRepository = mock(),
             loadedBookRepository = FakeLoadedBookRepository(loadedBookId, loaded),
             playhead = FakeLoadedBookPlayhead(playhead),
+            loadedBookRetry = loadedBookRetry,
         )
 }
 
