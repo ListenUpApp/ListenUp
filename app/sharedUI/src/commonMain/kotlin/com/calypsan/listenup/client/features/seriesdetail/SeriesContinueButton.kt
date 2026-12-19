@@ -23,6 +23,7 @@ import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderList
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesResumeUi
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.series_continue_book
@@ -37,8 +38,9 @@ import org.jetbrains.compose.resources.stringResource
  *
  * A flat series says "Continue Book 3" / "Start Book 1". A parent page names the book instead —
  * "Continue The Hero of Ages" over "Mistborn Era 1 · Book 3", or "Start The Final Empire" on a series
- * not yet begun — because "Book 3" is ambiguous when the books come from four series. So does any page
- * in a user-made order, over the book's place in it: "Ultimate Read Order · Book 8".
+ * not yet begun — because "Book 3" is ambiguous when the books come from four series, and beside the numbers of a
+ * user-made order. So any page in one names the book too, over its place in it: "Ultimate Read Order · Book 8", or
+ * its place in its series once Continue has moved on to the books outside the order.
  */
 @Composable
 internal fun ContinueButton(
@@ -52,7 +54,7 @@ internal fun ContinueButton(
     // The verb is the ViewModel's, shared with iOS and web: the series is under way once any book is
     // begun or finished, even when the next one has no progress of its own.
     val hasStarted = state.resumeBook?.hasStarted == true
-    val resume = state.resumeBook?.takeIf { state.isGrouped || it.order != null }
+    val resume = state.resumeBook?.takeIf { state.isGrouped || state.order.list is SeriesOrderList.Numbered }
 
     val title: String
     val where: String?

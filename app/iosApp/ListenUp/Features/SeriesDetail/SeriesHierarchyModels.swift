@@ -138,7 +138,7 @@ struct SeriesResumeInfo: Hashable {
     let sequence: String?
     /// The ViewModel's word on Start vs Continue, shared with Android and web so the three can't drift.
     let hasStarted: Bool
-    /// Set while a user-made order shows and the book is in it: Continue then names the book on every page.
+    /// Set while a user-made order shows and the book is in it: the line under Continue then gives this place.
     var order: ResumeOrderPlace?
 }
 

@@ -14,6 +14,7 @@ import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderGroupUi
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderList
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderOptionUi
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderUi
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesResumeUi
 import com.calypsan.listenup.core.BookId
 
 /** [groupedCosmere] and [childEra1] in the reading orders of the approved design. */
@@ -149,6 +150,22 @@ internal object CosmereOrders {
             .withNumbered {
                 copy(rows = rows + OrderedBookRow("entry-again", 9, era1Books[2], eraOneBook("3")), total = 9)
             }.let { it.copy(resumeBook = it.resumeBook?.copy(order = ResumeOrderUi(ULTIMATE, 9))) }
+
+    /** Cosmere once its order is finished: Continue has moved on to The Well of Ascension, outside it. */
+    fun pastTheOrder(): SeriesDetailUiState.Ready =
+        ultimate().copy(
+            bookProgress = emptyMap(),
+            finishedBookIds = setOf(BookId("el"), BookId("fe"), BookId("wb"), BookId("ha")),
+            resumeTarget = BookId("wa"),
+            resumeBook =
+                SeriesResumeUi(
+                    bookId = "wa",
+                    title = "The Well of Ascension",
+                    seriesName = "Mistborn Era 1",
+                    sequence = "2",
+                    hasStarted = true,
+                ),
+        )
 
     /** The same page before The Hero of Ages is begun: nothing under way, and it is next. */
     fun SeriesDetailUiState.Ready.beforeStarting(): SeriesDetailUiState.Ready =

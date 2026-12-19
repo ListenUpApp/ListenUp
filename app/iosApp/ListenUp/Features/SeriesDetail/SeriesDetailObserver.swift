@@ -49,7 +49,8 @@ final class SeriesDetailObserver {
     }
 
     /// The line under Continue when it names the book: its place in the order showing ("Ultimate Read Order ·
-    /// Book 8"), else in its series ("Mistborn Era 1 · Book 3"). Nil on a flat page in a built-in order.
+    /// Book 8"), else in its series ("Mistborn Era 1 · Book 3") — which is also where a book outside that order sits.
+    /// Nil on a flat page in a built-in order.
     var continueSubtitle: String? {
         guard continueNamesTheBook, let resume else { return nil }
         if let place = resume.order {
@@ -59,7 +60,7 @@ final class SeriesDetailObserver {
     }
 
     /// "Continue Book 3" is ambiguous across several series, and in an order with numbers of its own.
-    private var continueNamesTheBook: Bool { isGrouped || resume?.order != nil }
+    private var continueNamesTheBook: Bool { isGrouped || (resume != nil && order.numbered != nil) }
 
     var bookCount: Int { books.count }
 

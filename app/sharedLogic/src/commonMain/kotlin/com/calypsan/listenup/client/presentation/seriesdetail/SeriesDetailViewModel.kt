@@ -482,9 +482,10 @@ data class ChildSeriesUi(
 }
 
 /**
- * The book the Continue button resumes. On a page with sub-series the button names the book and
- * where it sits — "Continue The Hero of Ages", "Mistborn Era 1 · Book 3" — because "Continue Book 3"
- * would be ambiguous across four series.
+ * The book the Continue button resumes. On a page with sub-series, and on any page in a user-made order
+ * ([SeriesOrderList.Numbered]), the button names the book and where it sits — "Continue The Hero of Ages",
+ * "Mistborn Era 1 · Book 3" — because "Continue Book 3" would be ambiguous across four series, or beside that
+ * order's own numbers.
  *
  * [hasStarted] is the one word every platform's button takes its verb from, so they cannot drift:
  * false reads en.json's `series.start_title` ("Start The Final Empire"), true `series.continue_title`
@@ -493,8 +494,8 @@ data class ChildSeriesUi(
  * @property sequence the book's number in [seriesName], formatted; null when unnumbered.
  * @property hasStarted true once any book on the page is begun or finished; false on an unstarted series.
  * @property order the book's place in the user-made order the page shows; null in the built-in orders, and for a
- *   book outside the order. When set, the button names the book on every page, a flat one included, and the line
- *   underneath reads "Ultimate Read Order · Book 8" instead of the series.
+ *   book outside the order, which Continue turns to once the order is finished. When set, the line underneath reads
+ *   "Ultimate Read Order · Book 8" instead of the series.
  */
 data class SeriesResumeUi(
     val bookId: String,

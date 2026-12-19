@@ -53,7 +53,7 @@ struct SeriesOrderAccessibilityTests {
         #expect(hosted.stop(labelled: "1, Elantris, Elantris, Finished") != nil, "\(hosted.tree)")
         #expect(hosted.stop(labelled: "2, The Final Empire, Mistborn Era 1 · Book 1") != nil, "\(hosted.tree)")
         let row = try #require(
-            hosted.stop(labelled: "3, The Hero of Ages, Mistborn Era 1 · Book 3, 42%"), "\(hosted.tree)"
+            hosted.stop(labelled: "3, The Hero of Ages, Mistborn Era 1 · Book 3, 42%, Up next"), "\(hosted.tree)"
         )
         #expect(row.isButton)
     }

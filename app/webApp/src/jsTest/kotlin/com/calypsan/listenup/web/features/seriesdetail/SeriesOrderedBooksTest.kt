@@ -7,15 +7,18 @@ import com.calypsan.listenup.client.presentation.seriesdetail.SeriesCrumb
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderChoiceUi
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderUi
+import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.web.MountRegistry
 import com.calypsan.listenup.web.awaitFrame
 import com.calypsan.listenup.web.features.seriesdetail.CosmereOrders.beforeStarting
 import com.calypsan.listenup.web.features.seriesdetail.CosmereOrders.withNumbered
+import com.calypsan.listenup.web.inProgressAt
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldEndWith
 import io.kotest.matchers.string.shouldNotContain
 import kotlinx.browser.document
 import org.w3c.dom.HTMLElement
@@ -157,6 +160,16 @@ class SeriesOrderedBooksTest :
             root.texts(".sd-outside .sd-num").shouldBeEmpty()
         }
 
+        test("the next book says Up next outside the order too, until it is begun") {
+            val unfolded = CosmereOrders.pastTheOrder().withNumbered { copy(isNotInOrderCollapsed = false) }
+            val next = page(unfolded).querySelector(".sd-outside .sd-book.is-next") as HTMLElement
+            next.textContent.orEmpty() shouldContain "The Well of Ascension"
+            next.texts(".sd-book-sub").single() shouldEndWith " · Up next"
+
+            val begun = page(unfolded.copy(bookProgress = mapOf(BookId("wa") to inProgressAt(0.1f))))
+            begun.texts(".sd-outside .sd-book.is-next .sd-book-sub").single() shouldEndWith " · 10%"
+        }
+
         test("an order that holds the whole page has no such group") {
             val root = page(CosmereOrders.ultimate().withNumbered { copy(notInOrder = []) })
 
@@ -199,6 +212,12 @@ class SeriesOrderedBooksTest :
                 "All of its books are in Mistborn Era 1."
         }
 
+        test("a book the order holds twice is one of the books that are here") {
+            val twice = CosmereOrders.eraOne().withNumbered { copy(rows = rows + rows[0].copy(entryId = "again", number = 7)) }
+
+            page(twice).source() shouldContain "2 of its 12 books are in Mistborn Era 1."
+        }
+
         test("an empty order from above never claims all of its books are here") {
             val source = page(CosmereOrders.eraOne().withNumbered { copy(rows = [], total = 0) }).source()
 
@@ -235,6 +254,14 @@ class SeriesOrderedBooksTest :
 
             root.texts(".sd-actions button") shouldBe ["Continue The Hero of Ages"]
             root.texts(".sd-resume-where") shouldBe ["Ultimate Read Order · Book 4"]
+        }
+
+        test("a flat page past the end of its order still names the book, over its place in the series") {
+            val past = CosmereOrders.pastTheOrder()
+            val root = page(childEra1().copy(order = past.order, resumeTarget = past.resumeTarget, resumeBook = past.resumeBook))
+
+            root.texts(".sd-actions button") shouldBe ["Continue The Well of Ascension"]
+            root.texts(".sd-resume-where") shouldBe ["Mistborn Era 1 · Book 2"]
         }
 
         // --- who is offered a choice ---

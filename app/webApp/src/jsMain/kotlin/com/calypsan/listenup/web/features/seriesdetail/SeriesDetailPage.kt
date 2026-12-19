@@ -279,8 +279,9 @@ private fun Hero(
  * and `series.start_book`). On a parent page "Book 3" alone is ambiguous across four series, so the
  * button names the book — "Continue The Hero of Ages", or "Start The Final Empire" on a series not
  * yet begun (`series.continue_title` / `series.start_title`) — and says where it sits underneath
- * (`series.continue_where`). So does any page in a reading order someone made, flat ones included, over the book's place
- * in that order: "Ultimate Read Order · Book 8". Start or Continue is the ViewModel's word on every page —
+ * (`series.continue_where`). So does any page in a reading order someone made, flat ones included, since "Book 3" would
+ * sit beside that order's own numbers: over "Ultimate Read Order · Book 8", or the book's place in its series once
+ * Continue has moved on to the books outside the order. Start or Continue is the ViewModel's word on every page —
  * [com.calypsan.listenup.client.presentation.seriesdetail.SeriesResumeUi.hasStarted] — so a series
  * with Book 1 finished continues Book 2, the same as Android and iOS.
  */
@@ -291,7 +292,7 @@ private fun ResumeAction(
 ) {
     val target = state.resumeTarget ?: return
     val verb = if (state.resumeBook?.hasStarted == true) "Continue" else "Start"
-    val named = state.resumeBook?.takeIf { state.isGrouped || it.order != null }
+    val named = state.resumeBook?.takeIf { state.isGrouped || state.order.list is SeriesOrderList.Numbered }
     val label =
         if (named != null) {
             "$verb ${named.title}"

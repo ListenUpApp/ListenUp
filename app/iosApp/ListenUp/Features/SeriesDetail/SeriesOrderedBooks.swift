@@ -111,7 +111,7 @@ struct NotInOrderHeader: View {
 
 /// One place of a user-made order: its number in the whole order, the cover, the title and where the book sits among
 /// the series. A book outside the order has no number. One VoiceOver element: "4, The Hero of Ages, Mistborn Era 1 ·
-/// Book 3, 42%".
+/// Book 3, 42%, Up next".
 struct SeriesOrderedBookRow: View {
     let book: BookRow
     let number: Int?
@@ -167,7 +167,9 @@ struct SeriesOrderedBookRow: View {
                 number: number,
                 title: RestrictedMarker.label(book.title, isRestricted: restrictedBooks?.isRestricted(book.id) == true),
                 place: place,
-                status: status
+                status: SeriesOrderText.spokenStatus(
+                    percent: progress?.percent, isFinished: isFinished, isNext: isNext
+                )
             )
         )
     }

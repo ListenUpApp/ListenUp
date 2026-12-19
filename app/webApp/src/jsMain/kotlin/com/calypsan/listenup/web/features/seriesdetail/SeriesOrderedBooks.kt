@@ -6,6 +6,7 @@ import com.calypsan.listenup.client.domain.model.BookListItem
 import com.calypsan.listenup.client.presentation.seriesdetail.OrderedBookRow
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderList
+import com.calypsan.listenup.domain.BookProgress
 import com.calypsan.listenup.web.design.Icon
 import com.calypsan.listenup.web.design.WebIcon
 import org.jetbrains.compose.web.dom.Button
@@ -77,17 +78,11 @@ private fun NumberedBook(
     val isFinished = row.book.id in state.finishedBookIds
     // By number, not by book, for the same reason the rows are keyed by place.
     val isNext = state.resumeBook?.order?.number == row.number
-    val status =
-        when {
-            progress != null -> "${progress.percent}%"
-            isNext && !isFinished -> "Up next"
-            else -> null
-        }
     BookRow(
         book = row.book,
         lead = row.number.toString(),
         leadClass = "sd-num",
-        detail = facts(placeLine(row.place), status),
+        detail = facts(placeLine(row.place), rowStatus(progress, isFinished, isNext)),
         progress = progress,
         isFinished = isFinished,
         onOpen = onOpen,
@@ -141,16 +136,30 @@ private fun OutsideBook(
     onOpen: () -> Unit,
 ) {
     val progress = state.bookProgress[book.id]
+    val isFinished = book.id in state.finishedBookIds
+    val isNext = book.id == state.resumeTarget && state.resumeBook?.order == null
     BookRow(
         book = book,
         lead = null,
-        detail = facts(authorAndLength(book), progress?.let { "${it.percent}%" }),
+        detail = facts(authorAndLength(book), rowStatus(progress, isFinished, isNext)),
         progress = progress,
-        isFinished = book.id in state.finishedBookIds,
+        isFinished = isFinished,
         onOpen = onOpen,
-        isNext = book.id == state.resumeTarget && state.resumeBook?.order == null,
+        isNext = isNext,
     )
 }
+
+/** "42%", "Up next", or null for a book not begun. A finished one is marked at the row's end instead. */
+private fun rowStatus(
+    progress: BookProgress.InProgress?,
+    isFinished: Boolean,
+    isNext: Boolean,
+): String? =
+    when {
+        progress != null -> "${progress.percent}%"
+        isNext && !isFinished -> "Up next"
+        else -> null
+    }
 
 /** "2 books", and while folded "2 books · Secret History, The Lost Metal". */
 private fun outsideSummary(

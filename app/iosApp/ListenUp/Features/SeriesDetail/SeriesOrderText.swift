@@ -84,6 +84,13 @@ enum SeriesOrderText {
         return isNext ? String(localized: "series.order_up_next") : nil
     }
 
+    /// `status` as VoiceOver hears it: "42%, Up next". Once the next book is begun, only its row's colour says so.
+    static func spokenStatus(percent: Int?, isFinished: Bool, isNext: Bool) -> String? {
+        let shown = status(percent: percent, isFinished: isFinished, isNext: isNext)
+        guard let shown, percent != nil, isNext, !isFinished else { return shown }
+        return "\(shown), \(String(localized: "series.order_up_next"))"
+    }
+
     /// The line under a row's title: "Mistborn Era 1 · Book 3 · 42%".
     static func rowDetail(_ place: String, status: String?) -> String {
         // Breaks only after a dot, so no line starts with one and "Book 3" is never split.

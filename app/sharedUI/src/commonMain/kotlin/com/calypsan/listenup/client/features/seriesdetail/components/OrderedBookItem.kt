@@ -21,6 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,9 +72,7 @@ internal fun orderedBookUi(
     val isNext = state.resumeBook?.order?.number == row.number
     val progress = state.bookProgress[row.book.id]
     val isFinished = row.book.id in state.finishedBookIds
-    val status =
-        statusLabel(progress, isFinished)
-            ?: if (isNext) stringResource(Res.string.series_order_up_next) else null
+    val status = statusLabel(progress, isFinished, isNext)
     return OrderedBookUi(
         book = row.book,
         number = row.number,
@@ -91,13 +91,15 @@ internal fun unorderedBookUi(
 ): OrderedBookUi {
     val progress = state.bookProgress[book.id]
     val isFinished = book.id in state.finishedBookIds
+    val isNext = book.id == state.resumeTarget
+    val status = statusLabel(progress, isFinished, isNext)
     return OrderedBookUi(
         book = book,
         number = null,
-        meta = listOfNotNull(book.formatDuration(), statusLabel(progress, isFinished)).joinToString(META_SEPARATOR),
+        meta = listOfNotNull(book.formatDuration(), status).joinToString(META_SEPARATOR),
         progress = progress,
         isFinished = isFinished,
-        isNext = book.id == state.resumeTarget,
+        isNext = isNext,
     )
 }
 
@@ -112,14 +114,17 @@ private fun placeLabel(place: BookPlaceUi): String {
     }
 }
 
+/** "Finished", "42%", "Up next", or null for a book not begun. */
 @Composable
 private fun statusLabel(
     progress: BookProgress.InProgress?,
     isFinished: Boolean,
+    isNext: Boolean,
 ): String? =
     when {
         isFinished -> stringResource(Res.string.series_book_finished)
         progress != null -> stringResource(Res.string.common_percent, progress.percent)
+        isNext -> stringResource(Res.string.series_order_up_next)
         else -> null
     }
 
@@ -133,6 +138,15 @@ internal fun OrderedBookItem(
 ) {
     val haptics = LocalHaptics.current
     val colors = MaterialTheme.colorScheme
+    // Once begun, the next book's line gives its progress, and only the row's colour says it is next.
+    val spokenState =
+        if (item.isNext &&
+            item.progress != null
+        ) {
+            stringResource(Res.string.series_order_up_next)
+        } else {
+            null
+        }
     val modifier =
         Modifier
             .padding(horizontal = gutter)
@@ -142,7 +156,7 @@ internal fun OrderedBookItem(
             .clickable(role = Role.Button) {
                 haptics.press()
                 onClick()
-            }
+            }.semantics { spokenState?.let { stateDescription = it } }
     when (layout) {
         SeriesBookLayout.Rows -> OrderedBookRow(item, modifier)
         SeriesBookLayout.Cards -> OrderedBookCard(item, modifier)

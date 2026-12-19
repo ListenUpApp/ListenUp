@@ -14,9 +14,11 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.calypsan.listenup.client.inProgressAt
 import com.calypsan.listenup.client.presentation.seriesdetail.BookPlaceUi
 import com.calypsan.listenup.client.presentation.seriesdetail.ResumeOrderUi
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderList
 import com.calypsan.listenup.client.testing.AtFontScale
 import com.calypsan.listenup.client.testing.assertNotClipped
 import com.calypsan.listenup.client.testing.assertTouchTargetAtLeast
@@ -65,6 +67,8 @@ class SeriesOrderedBooksTest {
     private fun top(title: String) = row(title).getUnclippedBoundsInRoot().top.value
 
     private fun hasState(value: String) = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, value)
+
+    private val hasNoState = SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription)
 
     @Test
     fun `Publication order is one flat list under each book's year, undated last`() {
@@ -141,6 +145,48 @@ class SeriesOrderedBooksTest {
         row("Warbreaker").assertTextEquals("Warbreaker", "1h 0m")
     }
 
+    /** Cosmere once its order is finished: Continue has moved on to Warbreaker, outside it. */
+    private fun pastTheOrder() =
+        CosmereOrders.withList { copy(isNotInOrderCollapsed = false) }.copy(
+            finishedBookIds = setOf(Cosmere.elantris.id, Cosmere.finalEmpire.id, Cosmere.heroOfAges.id),
+            bookProgress = emptyMap(),
+            resumeTarget = Cosmere.warbreaker.id,
+            resumeBook =
+                CosmereOrders.ultimate.resumeBook?.copy(
+                    bookId = "wb",
+                    title = "Warbreaker",
+                    seriesName = "Cosmere",
+                    sequence = null,
+                    order = null,
+                ),
+        )
+
+    @Test
+    fun `the next book says so when it is outside the order too`() {
+        render(pastTheOrder())
+
+        row("Warbreaker").assertTextEquals("Warbreaker", "1h 0m · Up next")
+    }
+
+    @Test
+    fun `a next book already begun shows its progress, and TalkBack says it is next`() {
+        val begun = pastTheOrder().copy(bookProgress = mapOf(Cosmere.warbreaker.id to inProgressAt(0.1f)))
+        render(begun)
+
+        row("Warbreaker").assertTextEquals("Warbreaker", "1h 0m · 10%").assert(hasState("Up next"))
+        row("The Hero of Ages").assert(hasNoState)
+    }
+
+    @Test
+    fun `a next place already begun is said to be next as well`() {
+        render(CosmereOrders.ultimate)
+
+        row("The Hero of Ages")
+            .assertTextEquals("3", "The Hero of Ages", "Mistborn Era 1 · Book 3 · 42%")
+            .assert(hasState("Up next"))
+        row("Elantris").assert(hasNoState)
+    }
+
     @Test
     fun `an order that holds every book has no group for the rest`() {
         render(CosmereOrders.withList { copy(notInOrder = []) })
@@ -171,6 +217,23 @@ class SeriesOrderedBooksTest {
         composeRule.onNodeWithText("Start The Final Empire").assertExists()
         composeRule.onNodeWithText("Ultimate Read Order · Book 2").assertExists()
         composeRule.onNodeWithText("Start Book 1").assertDoesNotExist()
+    }
+
+    @Test
+    fun `on a flat page past the end of its order the button still names the book, over its place in the series`() {
+        val page = CosmereOrders.eraOne()
+        val list = page.order.list as SeriesOrderList.Numbered
+        render(
+            page.copy(
+                order = page.order.copy(list = list.copy(rows = list.rows.take(1), notInOrder = [Cosmere.heroOfAges])),
+                finishedBookIds = setOf(Cosmere.finalEmpire.id),
+                resumeTarget = Cosmere.heroOfAges.id,
+                resumeBook = Cosmere.childPageUnderWay.resumeBook,
+            ),
+        )
+
+        composeRule.onNodeWithText("Continue The Hero of Ages").assertExists()
+        composeRule.onNodeWithText("Mistborn Era 1 · Book 3").assertExists()
     }
 
     @Test
