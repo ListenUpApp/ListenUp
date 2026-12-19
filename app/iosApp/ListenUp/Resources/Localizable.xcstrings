@@ -11155,17 +11155,6 @@
         }
       }
     },
-    "common.checking_server": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Checking server..."
-          }
-        }
-      }
-    },
     "common.clear_date": {
       "extractionState": "manual",
       "localizations": {

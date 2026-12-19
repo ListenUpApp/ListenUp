@@ -200,7 +200,7 @@ internal fun AndroidLoginNavigation(
                 rememberSaveableStateHolderNavEntryDecorator(),
                 rememberViewModelStoreNavEntryDecorator(),
             ],
-        // Guarded like AuthNavigation's: popping the last entry would empty the stack and leave
+        // Guarded: popping the last entry would empty the stack and leave
         // NavDisplay in an undefined state (a frozen composition over cleared ViewModel stores).
         onBack = {
             if (backStack.size > 1) {

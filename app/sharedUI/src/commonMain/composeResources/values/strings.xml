@@ -1015,7 +1015,6 @@ One beautiful library.</string>
     <string name="common_cancel">Cancel</string>
     <string name="common_cannot_be_undone">This action cannot be undone.</string>
     <string name="common_categories">Categories</string>
-    <string name="common_checking_server">Checking server...</string>
     <string name="common_clear_date">Clear date</string>
     <string name="common_clear_search">Clear search</string>
     <string name="common_clear_selection">Clear selection</string>
