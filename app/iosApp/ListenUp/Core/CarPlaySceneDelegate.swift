@@ -17,6 +17,10 @@ import UIKit
 /// navigation-entitlement-only); in-car search is Siri, via the existing App Intents. Discover
 /// is deliberately absent — it is mostly a leaderboard and a friend activity feed, which is the
 /// wrong thing to put in front of someone driving.
+///
+/// Signed out, both tabs show the sign-in wall Android Auto shows, in the list template's own empty
+/// view: the same words, no rows to tap, and it comes down by itself once the listener signs in on
+/// the phone (`CarPlaySignInWrapper`).
 final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate {
     /// The template handed to `setRootTemplate` on connect.
     ///
@@ -37,6 +41,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     /// (and clear the Library's Kotlin ViewModel), which would otherwise outlive the car session (#1192).
     private var home: CarPlayHomeWrapper?
     private var library: CarPlayLibraryWrapper?
+    private var signIn: CarPlaySignInWrapper?
 
     private let homeTemplate: CPListTemplate = {
         let template = CPListTemplate(
@@ -85,13 +90,16 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     ) {
         self.interfaceController = interfaceController
 
+        let signIn = CarPlaySignInWrapper()
+        self.signIn = signIn
+
         let home = CarPlayHomeWrapper()
         self.home = home
-        observeHome(home)
+        observeHome(home, signIn: signIn)
 
         let library = CarPlayLibraryWrapper()
         self.library = library
-        observeLibrary(library)
+        observeLibrary(library, signIn: signIn)
 
         configureNowPlaying()
 
@@ -120,31 +128,34 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         chapterButtonsTask = nil
         home = nil
         library = nil
+        signIn = nil
         rowArtwork.removeAll()
         resetNowPlaying()
         Log.info("CarPlay disconnected")
     }
 
-    /// Re-render the Home list whenever the books in progress change.
+    /// Re-render the Home list whenever the books in progress change, or the sign-in wall goes up or comes down.
     ///
     /// `Observations` yields the current content and again after every change to what the closure read, so the car
     /// never shows whatever the library looked like at the moment the driver plugged in.
-    private func observeHome(_ home: CarPlayHomeWrapper) {
+    private func observeHome(_ home: CarPlayHomeWrapper, signIn: CarPlaySignInWrapper) {
         homeTask = Task { [weak self] in
-            for await content in Observations({ Self.homeContent(of: home) }) {
+            for await content in Observations({ Self.homeContent(of: home, signIn: signIn) }) {
                 if Task.isCancelled { break }
                 self?.render(content)
             }
         }
     }
 
-    /// What the Home list shows, read in one place so the observation tracks exactly these two properties.
+    /// What the Home list shows, read in one place so the observation tracks exactly these properties.
     private enum HomeContent: Equatable, Sendable {
+        case signedOut
         case failure(String)
         case rows([CarPlayRow])
     }
 
-    private static func homeContent(of home: CarPlayHomeWrapper) -> HomeContent {
+    private static func homeContent(of home: CarPlayHomeWrapper, signIn: CarPlaySignInWrapper) -> HomeContent {
+        if signIn.isWallUp { return .signedOut }
         if let message = home.failureMessage { return .failure(message) }
         return .rows(CarPlayRows.continueListening(from: home.items))
     }
@@ -152,6 +163,9 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     private func render(_ content: HomeContent) {
         let items: [CPListItem]
         switch content {
+        case .signedOut:
+            Self.showSignInWall(on: homeTemplate)
+            return
         case .failure(let message):
             // Honest over silent: a driver seeing an empty list cannot tell "nothing to resume"
             // from "we failed to load". Untappable, so it cannot lead anywhere.
@@ -161,18 +175,37 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         case .rows(let rows):
             items = rows.map(listItem(for:))
         }
+        Self.clearSignInWall(on: homeTemplate)
         homeTemplate.updateSections([CPListSection(items: items)])
     }
 
-    /// Re-render the Library list whenever the sorted book list changes — the same `Observations` shape as
-    /// `observeHome`.
-    private func observeLibrary(_ library: CarPlayLibraryWrapper) {
+    /// Re-render the Library list whenever the sorted book list changes, or the sign-in wall goes up or comes down —
+    /// the same `Observations` shape as `observeHome`. Nil while the wall is up.
+    private func observeLibrary(_ library: CarPlayLibraryWrapper, signIn: CarPlaySignInWrapper) {
         libraryTask = Task { [weak self] in
-            for await books in Observations({ library.books }) {
+            for await books in Observations({ signIn.isWallUp ? nil : library.books }) {
                 if Task.isCancelled { break }
-                self?.renderLibrary(books)
+                guard let self else { break }
+                if let books {
+                    renderLibrary(books)
+                } else {
+                    libraryArtworkTask?.cancel()
+                    Self.showSignInWall(on: libraryTemplate)
+                }
             }
         }
+    }
+
+    /// The sign-in wall Android Auto shows a signed-out listener, in the list's own empty view: no rows, so nothing
+    /// to tap that could lead anywhere, and the same words (`car.sign_in_message`).
+    static func showSignInWall(on template: CPListTemplate) {
+        template.emptyViewTitleVariants = [String(localized: "car.sign_in_message")]
+        template.updateSections([])
+    }
+
+    /// Takes the wall down, so a list that is genuinely empty shows nothing rather than a stale prompt to sign in.
+    static func clearSignInWall(on template: CPListTemplate) {
+        template.emptyViewTitleVariants = []
     }
 
     /// Shows the Library at once with whatever covers are already decoded, then fills the rest in off the main actor:
@@ -181,6 +214,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     func renderLibrary(_ books: [BookRow]) {
         let rows = CarPlayRows.library(from: books, limit: CPListTemplate.maximumItemCount)
         let items = rows.map { listItem(for: $0, image: cachedArtwork(for: $0)) }
+        Self.clearSignInWall(on: libraryTemplate)
         libraryTemplate.updateSections([CPListSection(items: items)])
         fillArtwork(for: zip(rows, items).compactMap { row, item in
             guard let path = row.coverPath, rowArtwork[path] == nil else { return nil }
