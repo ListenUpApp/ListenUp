@@ -44,6 +44,7 @@ import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.features.contributors.FullCastSheet
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailViewModel
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderChoiceUi
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.book_detail_authors
 import listenup.composeapp.generated.resources.book_detail_cast_count_authors
@@ -81,6 +82,8 @@ fun SeriesDetailScreen(
 ) {
     LaunchedEffect(seriesId) { viewModel.loadSeries(seriesId) }
 
+    SeriesOrderSnackbar(seriesId = seriesId, events = viewModel.events, onUndo = viewModel::undoChoice)
+
     val state by viewModel.state.collectAsStateWithLifecycle()
     val addSubSeries by viewModel.addSubSeries.collectAsStateWithLifecycle()
 
@@ -112,6 +115,8 @@ fun SeriesDetailScreen(
                             onSeriesClick = onSeriesClick,
                             onToggleSection = viewModel::toggleSection,
                             onAddSubSeries = { viewModel.onAddSubSeriesEvent(AddSubSeriesEvent.Opened) },
+                            onChooseOrder = viewModel::chooseOrder,
+                            onToggleNotInOrder = viewModel::toggleNotInOrder,
                         )
                     val wide =
                         currentWindowAdaptiveInfoV2().windowSizeClass.isWidthAtLeastBreakpoint(
@@ -162,12 +167,23 @@ fun SeriesDetailScreen(
 
 // region layouts
 
-/** What a series page's hierarchy parts do: open another series, fold a group, add a sub-series. */
+/** What a series page's hierarchy parts do: open another series, fold a group, add a sub-series, pick an order. */
 internal data class SeriesPageHierarchyActions(
     val onSeriesClick: (String) -> Unit = {},
     val onToggleSection: (String) -> Unit = {},
     val onAddSubSeries: () -> Unit = {},
-)
+    val onChooseOrder: (SeriesOrderChoiceUi) -> Unit = {},
+    val onToggleNotInOrder: () -> Unit = {},
+) {
+    fun bookListActions(onBookClick: (String) -> Unit) =
+        SeriesBookListActions(
+            onBookClick = onBookClick,
+            onSeriesClick = onSeriesClick,
+            onToggleSection = onToggleSection,
+            onChooseOrder = onChooseOrder,
+            onToggleNotInOrder = onToggleNotInOrder,
+        )
+}
 
 @Composable
 internal fun NarrowSeriesDetailContent(
@@ -209,7 +225,7 @@ internal fun NarrowSeriesDetailContent(
         seriesBookList(
             state = state,
             layout = SeriesBookLayout.Rows,
-            actions = SeriesBookListActions(onBookClick, hierarchy.onSeriesClick, hierarchy.onToggleSection),
+            actions = hierarchy.bookListActions(onBookClick),
             gutter = 14.dp,
             sticky = StickyHeadings(gridState, stickyTopInset),
         )
@@ -300,7 +316,7 @@ internal fun WideSeriesDetailContent(
             seriesBookList(
                 state = state,
                 layout = SeriesBookLayout.Cards,
-                actions = SeriesBookListActions(onBookClick, hierarchy.onSeriesClick, hierarchy.onToggleSection),
+                actions = hierarchy.bookListActions(onBookClick),
                 gutter = 0.dp,
                 sticky = StickyHeadings(gridState, stickyTopInset),
             )

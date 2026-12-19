@@ -39,11 +39,14 @@ import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.domain.model.BookListItem
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesBookSection
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderChoiceUi
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderList
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesSectionKind
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.common_collapse
 import listenup.composeapp.generated.resources.common_expand
 import listenup.composeapp.generated.resources.series_also_in
+import listenup.composeapp.generated.resources.series_book_position
 import listenup.composeapp.generated.resources.series_books
 import listenup.composeapp.generated.resources.series_books_in_series
 import listenup.composeapp.generated.resources.series_show_all
@@ -57,6 +60,8 @@ internal data class SeriesBookListActions(
     val onBookClick: (String) -> Unit,
     val onSeriesClick: (String) -> Unit,
     val onToggleSection: (String) -> Unit,
+    val onChooseOrder: (SeriesOrderChoiceUi) -> Unit,
+    val onToggleNotInOrder: () -> Unit,
 )
 
 /**
@@ -69,9 +74,12 @@ internal data class StickyHeadings(
 )
 
 /**
- * The series page's books. A flat series lists them under "Books in series", exactly as before the
- * hierarchy; a parent groups them under each sub-series heading (each a link to that series, each
- * foldable) and ends with "Also in Cosmere". A folded group shows its heading and "Show all N".
+ * The series page's books, under the switcher that picks their order.
+ *
+ * In Series order a flat series lists them under "Books in series"; a parent groups them under each
+ * sub-series heading (each a link to that series, each foldable) and ends with "Also in Cosmere". A
+ * folded group shows its heading and "Show all N". The other orders are one flat list:
+ * [publicationBooks] and [orderedBooks].
  *
  * Group headings stick under the status bar while their books scroll beneath, as they do on web.
  */
@@ -83,12 +91,51 @@ internal fun LazyGridScope.seriesBookList(
     sticky: StickyHeadings,
 ) {
     item(key = "books-header", span = { GridItemSpan(maxLineSpan) }, contentType = "books-header") {
-        BooksHeader(
-            isGrouped = state.isGrouped,
-            count = state.books.size,
-            modifier = Modifier.padding(start = gutter + 4.dp, end = gutter, top = 10.dp),
-        )
+        Column(
+            modifier = Modifier.padding(start = gutter, end = gutter, top = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            BooksHeader(
+                isGrouped = state.isGrouped,
+                count = state.books.size,
+                modifier = Modifier.padding(start = 4.dp),
+            )
+            SeriesOrderSwitcher(
+                state = state,
+                onChoose = actions.onChooseOrder,
+                onSeriesClick = actions.onSeriesClick,
+            )
+        }
     }
+    when (val list = state.order.list) {
+        is SeriesOrderList.Sections -> {
+            sectionedBooks(state = state, layout = layout, actions = actions, gutter = gutter, sticky = sticky)
+        }
+
+        is SeriesOrderList.ByPublication -> {
+            publicationBooks(
+                state = state,
+                list = list,
+                layout = layout,
+                onBookClick = actions.onBookClick,
+                gutter = gutter,
+            )
+        }
+
+        is SeriesOrderList.Numbered -> {
+            orderedBooks(state = state, list = list, layout = layout, actions = actions, gutter = gutter)
+        }
+    }
+}
+
+/** Series order: the flat list, or each sub-series' group in turn. */
+private fun LazyGridScope.sectionedBooks(
+    state: SeriesDetailUiState.Ready,
+    layout: SeriesBookLayout,
+    actions: SeriesBookListActions,
+    gutter: Dp,
+    sticky: StickyHeadings,
+) {
     if (!state.isGrouped) {
         bookItems(
             state = state,
@@ -223,33 +270,55 @@ private fun LazyGridScope.bookItems(
             } else {
                 book.series.firstOrNull { it.seriesId == sectionSeriesId }?.sequenceLabel
             }
-        val positionLabel = sequence ?: (index + 1).toString()
-        val progress = state.bookProgress[book.id]
-        val finished = book.id in state.finishedBookIds
-        val highlighted = book.id == state.resumeTarget && progress != null
-        when (layout) {
-            SeriesBookLayout.Rows -> {
-                SeriesBookRow(
-                    book = book,
-                    positionLabel = positionLabel,
-                    finished = finished,
-                    progress = progress,
-                    highlighted = highlighted,
-                    onClick = { actions.onBookClick(book.id.value) },
-                    modifier = Modifier.padding(horizontal = gutter),
-                )
-            }
+        SeriesBookItem(
+            state = state,
+            book = book,
+            overline = stringResource(Res.string.series_book_position, sequence ?: (index + 1).toString()),
+            layout = layout,
+            onBookClick = actions.onBookClick,
+            gutter = gutter,
+        )
+    }
+}
 
-            SeriesBookLayout.Cards -> {
-                SeriesBookCard(
-                    book = book,
-                    positionLabel = positionLabel,
-                    finished = finished,
-                    progress = progress,
-                    highlighted = highlighted,
-                    onClick = { actions.onBookClick(book.id.value) },
-                )
-            }
+/** [book] as [layout] draws it, with the reader's progress, under its [overline]. */
+@Composable
+internal fun SeriesBookItem(
+    state: SeriesDetailUiState.Ready,
+    book: BookListItem,
+    overline: String,
+    layout: SeriesBookLayout,
+    onBookClick: (String) -> Unit,
+    gutter: Dp,
+) {
+    val progress = state.bookProgress[book.id]
+    val finished = book.id in state.finishedBookIds
+    val highlighted = book.id == state.resumeTarget && progress != null
+    val onClick = { onBookClick(book.id.value) }
+    val modifier = Modifier.padding(horizontal = gutter)
+    when (layout) {
+        SeriesBookLayout.Rows -> {
+            SeriesBookRow(
+                book = book,
+                overline = overline,
+                finished = finished,
+                progress = progress,
+                highlighted = highlighted,
+                onClick = onClick,
+                modifier = modifier,
+            )
+        }
+
+        SeriesBookLayout.Cards -> {
+            SeriesBookCard(
+                book = book,
+                overline = overline,
+                finished = finished,
+                progress = progress,
+                highlighted = highlighted,
+                onClick = onClick,
+                modifier = modifier,
+            )
         }
     }
 }

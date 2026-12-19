@@ -1,0 +1,196 @@
+package com.calypsan.listenup.client.features.seriesdetail
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnySibling
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import com.calypsan.listenup.client.presentation.seriesdetail.BookPlaceUi
+import com.calypsan.listenup.client.presentation.seriesdetail.ResumeOrderUi
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
+import com.calypsan.listenup.client.testing.AtFontScale
+import com.calypsan.listenup.client.testing.assertNotClipped
+import com.calypsan.listenup.client.testing.assertTouchTargetAtLeast
+import io.kotest.matchers.collections.shouldBeSorted
+import io.kotest.matchers.shouldBe
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The series page's books in Publication order and in a user-made one, and the Continue button above them. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w360dp-h3000dp")
+class SeriesOrderedBooksTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val openedBooks = mutableListOf<String>()
+    private var foldTaps = 0
+
+    private fun render(
+        state: SeriesDetailUiState.Ready,
+        wide: Boolean = false,
+        fontScale: Float = 1f,
+    ) {
+        val hierarchy = SeriesPageHierarchyActions(onToggleNotInOrder = { foldTaps++ })
+        val open: (String) -> Unit = { openedBooks += it }
+        composeRule.setContent {
+            MaterialTheme {
+                AtFontScale(fontScale) {
+                    if (wide) {
+                        WideSeriesDetailContent(state, {}, open, {}, {}, {}, hierarchy)
+                    } else {
+                        NarrowSeriesDetailContent(state, {}, open, {}, {}, {}, hierarchy)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun row(title: String) = composeRule.onNode(hasClickAction() and hasText(title))
+
+    private fun top(title: String) = row(title).getUnclippedBoundsInRoot().top.value
+
+    private fun hasState(value: String) = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, value)
+
+    @Test
+    fun `Publication order is one flat list under each book's year, undated last`() {
+        render(CosmereOrders.publication)
+
+        row("Elantris").assert(hasText("2005"))
+        row("Warbreaker").assert(hasText("No date"))
+        listOf("Elantris", "The Final Empire", "The Hero of Ages", "Warbreaker").map(::top).shouldBeSorted()
+        composeRule.onNodeWithText("Also in Cosmere").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a user-made order's row reads as its place, title, series and progress, and opens the book`() {
+        render(CosmereOrders.ultimate)
+
+        row("Elantris").assertTextEquals("1", "Elantris", "Elantris · Finished")
+        row("The Final Empire").assertTextEquals("2", "The Final Empire", "Mistborn Era 1 · Book 1 · Finished")
+        row("The Hero of Ages").assertTextEquals("3", "The Hero of Ages", "Mistborn Era 1 · Book 3 · 42%").performClick()
+
+        openedBooks shouldBe ["hoa"]
+        composeRule.onNodeWithText("Also in Cosmere").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a book sitting straight in a parent is also in it, and the next unstarted one is up next`() {
+        val alsoIn =
+            CosmereOrders.row(
+                number = 8,
+                book = Cosmere.warbreaker,
+                place = BookPlaceUi("Cosmere", isAlsoIn = true, sequence = null),
+            )
+        val page = CosmereOrders.withList { copy(rows = rows + alsoIn, notInOrder = []) }
+        render(page.copy(resumeBook = page.resumeBook?.copy(order = ResumeOrderUi(CosmereOrders.ULTIMATE, 8))))
+
+        row("Warbreaker").assertTextEquals("8", "Warbreaker", "Also in Cosmere · Up next")
+    }
+
+    @Test
+    fun `a book the order holds twice is listed at both places, and only one of them is next`() {
+        val page =
+            CosmereOrders.withList {
+                copy(rows = rows + rows.first { it.number == 2 }.copy(entryId = "again", number = 4))
+            }
+        render(
+            page.copy(
+                finishedBookIds = emptySet(),
+                bookProgress = emptyMap(),
+                resumeBook = page.resumeBook?.copy(order = ResumeOrderUi(CosmereOrders.ULTIMATE, 2)),
+            ),
+        )
+
+        composeRule.onAllNodes(hasClickAction() and hasText("The Final Empire")).assertCountEquals(2)
+        composeRule.onAllNodes(hasText("Up next", substring = true) and hasClickAction()).assertCountEquals(1)
+        composeRule.onNode(hasClickAction() and hasText("4")).assert(hasText("The Final Empire"))
+    }
+
+    @Test
+    fun `the books outside the order are folded into a last group that names them`() {
+        render(CosmereOrders.ultimate)
+
+        val group = row("Not in this order").assertHasClickAction().assert(hasState("Collapsed"))
+        group.assert(hasText("1 book · Warbreaker")).assertTouchTargetAtLeast()
+        composeRule.onNode(hasClickAction() and hasText("Warbreaker")).assertDoesNotExist()
+        group.performClick()
+
+        foldTaps shouldBe 1
+    }
+
+    @Test
+    fun `unfolded, the group lists its books without a number`() {
+        render(CosmereOrders.withList { copy(isNotInOrderCollapsed = false) })
+
+        row("Not in this order").assert(hasState("Expanded"))
+        row("Warbreaker").assertTextEquals("Warbreaker", "1h 0m")
+    }
+
+    @Test
+    fun `an order that holds every book has no group for the rest`() {
+        render(CosmereOrders.withList { copy(notInOrder = []) })
+
+        composeRule.onNodeWithText("Not in this order").assertDoesNotExist()
+    }
+
+    @Test
+    fun `an order with no books yet says so and shows the page's books`() {
+        render(CosmereOrders.withList { copy(rows = [], notInOrder = [Cosmere.warbreaker], isNotInOrderCollapsed = false) })
+
+        composeRule.onNodeWithText("By Simon · No books in this order yet").assertExists()
+        row("Warbreaker").assertExists()
+    }
+
+    @Test
+    fun `Continue names the order and the place it resumes`() {
+        render(CosmereOrders.ultimate)
+
+        composeRule.onNodeWithText("Continue The Hero of Ages").assertExists()
+        composeRule.onNodeWithText("Ultimate Read Order · Book 3").assertExists()
+    }
+
+    @Test
+    fun `on a flat page in a user-made order the button names the book, and its place in the order`() {
+        render(CosmereOrders.eraOne())
+
+        composeRule.onNodeWithText("Start The Final Empire").assertExists()
+        composeRule.onNodeWithText("Ultimate Read Order · Book 2").assertExists()
+        composeRule.onNodeWithText("Start Book 1").assertDoesNotExist()
+    }
+
+    @Test
+    fun `at the largest font a row's words are drawn whole`() {
+        render(CosmereOrders.ultimate, fontScale = 2f)
+
+        composeRule
+            .onNodeWithText("Mistborn Era 1 · Book 3 · 42%", useUnmergedTree = true)
+            .assertNotClipped()
+        composeRule
+            .onNode(hasText("The Hero of Ages") and hasAnySibling(hasText("Mistborn Era 1", substring = true)), useUnmergedTree = true)
+            .assertNotClipped()
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h3000dp")
+    fun `the wide grid keeps the places, the lines and the last group`() {
+        render(CosmereOrders.ultimate, wide = true)
+
+        composeRule.onNode(hasClickAction() and hasText("3") and hasText("Mistborn Era 1 · Book 3 · 42%")).assertExists()
+        row("Not in this order").assertExists()
+    }
+}
