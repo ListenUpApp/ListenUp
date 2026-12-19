@@ -85,6 +85,16 @@ class AssistantReadinessTest :
             }
         }
 
+        test("a sign-in screen shown only because storage can't be read is not a signed-out listener") {
+            runTest {
+                withReadiness { rig, readiness ->
+                    rig.auth.authState.value = AuthState.NeedsLogin(storedSignInUnreadable = true)
+
+                    readiness.signedIn().failure().shouldBeInstanceOf<AuthError.CredentialsUnavailable>()
+                }
+            }
+        }
+
         test("two calls at once decide the sign-in once") {
             runTest {
                 withReadiness { rig, readiness ->

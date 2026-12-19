@@ -5,6 +5,8 @@ import com.calypsan.listenup.core.SecureStorage
 import com.calypsan.listenup.core.ServerUrl
 import com.calypsan.listenup.client.domain.model.ThemeMode
 import com.calypsan.listenup.client.domain.repository.AuthSession
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -183,15 +185,20 @@ internal class SettingsRepositoryImpl(
         secureStorage.save(KEY_SERVER_URL, url.value)
         logger.info { "setServerUrl: URL saved (${startMark.elapsedNow()})" }
 
-        if (authSession.isAuthenticated()) {
-            authSession.initializeAuthState()
-            logger.info { "setServerUrl: Derived auth state (${startMark.elapsedNow()})" }
-        } else {
-            logger.info { "setServerUrl: Calling checkServerStatus (${startMark.elapsedNow()})" }
-            authSession.checkServerStatus()
-            logger.info { "setServerUrl: checkServerStatus completed (${startMark.elapsedNow()})" }
+        try {
+            if (authSession.isAuthenticated()) {
+                authSession.initializeAuthState()
+                logger.info { "setServerUrl: Derived auth state (${startMark.elapsedNow()})" }
+            } else {
+                logger.info { "setServerUrl: Calling checkServerStatus (${startMark.elapsedNow()})" }
+                authSession.checkServerStatus()
+                logger.info { "setServerUrl: checkServerStatus completed (${startMark.elapsedNow()})" }
+            }
+        } finally {
+            // The URL is saved whatever becomes of the caller (an invite dismissed mid-check), so whoever holds a
+            // connection to the old server still has to hear of it.
+            withContext(NonCancellable) { publishActiveUrl() }
         }
-        publishActiveUrl()
     }
 
     override suspend fun getServerUrl(): ServerUrl? = secureStorage.read(KEY_SERVER_URL)?.let { ServerUrl(it) }

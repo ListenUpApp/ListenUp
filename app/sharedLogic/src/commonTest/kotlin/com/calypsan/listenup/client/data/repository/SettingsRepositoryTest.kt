@@ -7,17 +7,22 @@ import com.calypsan.listenup.core.SecureStorageUnavailableException
 import com.calypsan.listenup.core.ServerUrl
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import dev.mokkery.MockMode
+import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import com.calypsan.listenup.client.domain.model.AuthState as DomainAuthState
 
@@ -106,6 +111,28 @@ class SettingsRepositoryTest :
                 verifySuspend { authSession.checkServerStatus() }
                 // authStateFlow is unused but kept to document the seam shape.
                 authStateFlow.value as? DomainAuthState.NeedsLogin shouldBe null
+            }
+        }
+
+        // An invite dismissed while its server was being asked: the address is saved, so anything still connected to the
+        // old server must hear of the new one, or the sign-in that follows goes to the server just left.
+        test("a new server is announced even when whoever chose it goes away mid-check") {
+            runTest {
+                val storage = createMockStorage()
+                val authSession = createMockAuthSession()
+                everySuspend { storage.save(any(), any()) } returns Unit
+                everySuspend { storage.read("active_url") } returns null
+                everySuspend { storage.read("server_url") } returns "https://new.example.com"
+                everySuspend { authSession.isAuthenticated() } returns false
+                everySuspend { authSession.checkServerStatus() } calls { awaitCancellation() }
+                val repository = createRepository(storage = storage, authSession = authSession)
+
+                val caller = launch { repository.setServerUrl(ServerUrl("https://new.example.com")) }
+                runCurrent()
+                repository.activeUrl.value shouldBe null
+                caller.cancelAndJoin()
+
+                repository.activeUrl.value shouldBe ServerUrl("https://new.example.com")
             }
         }
 

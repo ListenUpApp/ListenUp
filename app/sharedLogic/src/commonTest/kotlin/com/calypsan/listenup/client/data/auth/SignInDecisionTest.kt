@@ -4,13 +4,16 @@ import com.calypsan.listenup.api.dto.auth.SessionId
 import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
@@ -19,6 +22,7 @@ import kotlinx.coroutines.test.runTest
 class SignInDecisionTest :
     FunSpec({
         val listener = AuthState.Authenticated(UserId("u1"), SessionId("s1"))
+        val fallback = AuthState.NeedsLogin(storedSignInUnreadable = true)
 
         test("a process that starts with nothing decided decides the sign-in once it is asked to") {
             runTest {
@@ -112,7 +116,7 @@ class SignInDecisionTest :
                 decision.start()
                 runCurrent()
                 auth.authState.value shouldBe AuthState.Initializing
-                auth.serverChecks shouldBe 0
+                auth.fallbacks shouldBe 0
 
                 readable = true
                 decision.awaitDecided() shouldBe listener
@@ -148,7 +152,31 @@ class SignInDecisionTest :
 
                 auth.authState.value shouldBe listener
                 auth.initializeCalls shouldBe 1
-                auth.serverChecks shouldBe 0
+                auth.fallbacks shouldBe 0
+            }
+        }
+
+        // Storage that came back just as the reading the screen joined gave up on it: the listener opening the app is
+        // owed a reading of their own before being sent to sign in.
+        test("a screen that joins a reading about to give up reads once more before it asks the server") {
+            runTest {
+                val auth = FakeAuthSession(authState = AuthState.Initializing)
+                auth.onInitializeAuthState = {
+                    val readable = auth.initializeCalls > 1
+                    delay(READING)
+                    if (readable) auth.authState.value = listener
+                }
+                val decision = SignInDecision(auth, backgroundScope, within = BOUND)
+
+                decision.start()
+                advanceTimeBy(READING - 1.seconds)
+                decision.startOnScreen()
+                advanceTimeBy(READING * 2)
+                runCurrent()
+
+                auth.authState.value shouldBe listener
+                auth.initializeCalls shouldBe 2
+                auth.fallbacks shouldBe 0
             }
         }
 
@@ -156,10 +184,10 @@ class SignInDecisionTest :
         test("a screen settles a sign-in that still can't be read by asking the server, once") {
             runTest {
                 val auth = FakeAuthSession(authState = AuthState.Initializing)
-                auth.onCheckServerStatus = {
+                auth.onFallBackToSignIn = {
                     auth.authState.value = AuthState.CheckingServer
                     delay(READING)
-                    auth.authState.value = AuthState.NeedsLogin()
+                    auth.authState.value = fallback
                 }
                 val decision = SignInDecision(auth, backgroundScope, within = BOUND)
 
@@ -168,8 +196,8 @@ class SignInDecisionTest :
                 advanceTimeBy(READING * 3)
                 runCurrent()
 
-                auth.authState.value shouldBe AuthState.NeedsLogin()
-                auth.serverChecks shouldBe 1
+                auth.authState.value shouldBe fallback
+                auth.fallbacks shouldBe 1
             }
         }
 
@@ -186,12 +214,138 @@ class SignInDecisionTest :
                 decision.awaitDecided() shouldBe AuthState.NeedsLogin()
 
                 auth.initializeCalls shouldBe 1
-                auth.serverChecks shouldBe 0
+                auth.fallbacks shouldBe 0
+            }
+        }
+
+        // ── The sign-in screen an unreadable store fell back to: not a sign-out, so it gives way ──
+
+        test("a sign-in that can be read again takes the sign-in screen's place, whoever asks next") {
+            listOf<Pair<String, suspend (SignInDecision) -> Unit>>(
+                "the app coming to the front" to { it.startOnScreen() },
+                "the phone being unlocked" to { it.start() },
+                "a car" to { it.awaitForCar() },
+                "an assistant" to { it.awaitDecided() },
+            ).forEach { [who, ask] ->
+                withClue(who) {
+                    runTest {
+                        val auth = FakeAuthSession(authState = fallback)
+                        auth.onInitializeAuthState = { auth.authState.value = listener }
+
+                        ask(SignInDecision(auth, backgroundScope, within = BOUND))
+                        runCurrent()
+
+                        auth.authState.value shouldBe listener
+                        auth.fallbacks shouldBe 0
+                    }
+                }
+            }
+        }
+
+        test("the sign-in screen stays up, and is not asked for again, while storage still can't be read") {
+            runTest {
+                val auth = FakeAuthSession(authState = fallback)
+                val decision = SignInDecision(auth, backgroundScope, within = BOUND)
+
+                decision.startOnScreen()
+                runCurrent()
+
+                auth.authState.value shouldBe fallback
+                auth.initializeCalls shouldBe 1
+                auth.fallbacks shouldBe 0
+            }
+        }
+
+        test("a listener filling in the sign-in form is not interrupted, and one who empties it is tried for again") {
+            runTest {
+                val auth = FakeAuthSession(authState = fallback)
+                auth.onInitializeAuthState = { auth.authState.value = listener }
+                val decision = SignInDecision(auth, backgroundScope, within = BOUND)
+
+                val typing = launch { decision.holdWhileSigningIn() }
+                runCurrent()
+                decision.startOnScreen()
+                runCurrent()
+                auth.authState.value shouldBe fallback
+                auth.initializeCalls shouldBe 0
+
+                typing.cancelAndJoin()
+                decision.startOnScreen()
+                runCurrent()
+                auth.authState.value shouldBe listener
+            }
+        }
+
+        test("a listener who starts typing while the sign-in is being read again is not interrupted by it") {
+            runTest {
+                val auth = FakeAuthSession(authState = fallback)
+                auth.onInitializeAuthState = {
+                    delay(READING)
+                    auth.authState.value = listener
+                }
+                val decision = SignInDecision(auth, backgroundScope, within = BOUND)
+
+                decision.start()
+                advanceTimeBy(1.seconds)
+                val typing = launch { decision.holdWhileSigningIn() }
+                advanceTimeBy(READING * 2)
+
+                auth.authState.value shouldBe fallback
+                typing.cancel()
+            }
+        }
+
+        // ── A car's wait ──
+
+        // A car asks for its root, a tab and a folder in turn, and must show each within ten seconds of the tap.
+        test("every browse a car makes shares one wait, however long storage stays unreadable") {
+            runTest {
+                val auth = FakeAuthSession(authState = AuthState.Initializing)
+                auth.onInitializeAuthState = { delay(READING) }
+                val decision = SignInDecision(auth, backgroundScope, within = BOUND, carWithin = CAR_BOUND)
+
+                repeat(3) { decision.awaitForCar() shouldBe AuthState.Initializing }
+
+                currentTime shouldBe CAR_BOUND.inWholeMilliseconds
+            }
+        }
+
+        test("a car's signed-out listener is known within the wait") {
+            runTest {
+                val auth = FakeAuthSession(authState = AuthState.Initializing)
+                auth.onInitializeAuthState = {
+                    delay(1.seconds)
+                    auth.authState.value = AuthState.NeedsLogin()
+                }
+                val decision = SignInDecision(auth, backgroundScope, within = BOUND, carWithin = CAR_BOUND)
+
+                decision.awaitForCar() shouldBe AuthState.NeedsLogin()
+                currentTime shouldBe 1_000
+            }
+        }
+
+        test("behind a car's browsing the sign-in is tried again at intervals until it is decided, then left alone") {
+            runTest {
+                val auth = FakeAuthSession(authState = AuthState.Initializing)
+                auth.onInitializeAuthState = { if (auth.initializeCalls == 3) auth.authState.value = listener }
+                val decision = SignInDecision(auth, backgroundScope, within = BOUND, carWithin = CAR_BOUND)
+
+                repeat(5) { decision.awaitForCar() shouldBe AuthState.Initializing }
+                auth.initializeCalls shouldBe 1
+
+                advanceTimeBy(CAR_RETRY_INTERVAL * 2 + 1.seconds)
+                auth.authState.value shouldBe listener
+
+                advanceTimeBy(CAR_RETRY_INTERVAL * 5)
+                auth.initializeCalls shouldBe 3
             }
         }
     })
 
 private val BOUND = 10.seconds
+
+/** How long a car waits, shorter than [READING]. */
+private val CAR_BOUND = 3.seconds
 
 /** How long a reading of unreadable storage takes: its retries, well inside [BOUND]. */
 private val READING = 5.seconds

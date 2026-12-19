@@ -79,18 +79,19 @@ class FakeAuthSession(
         onInitializeAuthState()
     }
 
-    /** How many times the server was asked what a device with nobody signed in needs. */
-    var serverChecks: Int = 0
+    /** How many times a screen gave up on the stored sign-in. */
+    var fallbacks: Int = 0
         private set
 
-    /** What asking the server does; nothing by default, so the state stays as the test set it. */
-    var onCheckServerStatus: suspend () -> Unit = {}
+    /** What giving up does; nothing by default, so the state stays as the test set it. */
+    var onFallBackToSignIn: suspend () -> Unit = {}
 
-    override suspend fun checkServerStatus(): AuthState {
-        serverChecks++
-        onCheckServerStatus()
-        return authState.value
+    override suspend fun fallBackToSignIn() {
+        fallbacks++
+        onFallBackToSignIn()
     }
+
+    override suspend fun checkServerStatus(): AuthState = authState.value
 
     override suspend fun refreshOpenRegistration() = Unit
 

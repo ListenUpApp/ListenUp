@@ -8,6 +8,7 @@ import com.calypsan.listenup.api.dto.auth.SessionId
 import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.core.SecureStorage
 import com.calypsan.listenup.core.SecureStorageUnavailableException
+import com.calypsan.listenup.client.domain.model.awaitsStoredSignIn
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.InstanceRepository
 import com.calypsan.listenup.client.domain.repository.PendingRegistration
@@ -23,7 +24,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -64,6 +67,12 @@ internal class AuthSessionStore(
     private val credentialMutex = Mutex()
     private var authEpoch: Long = 0
 
+    /** Guards [newestCheck] together with the state its answer decides. */
+    private val checkMutex = Mutex()
+
+    /** Which server check is current: an older one's answer, perhaps the old server's, no longer counts. */
+    private var newestCheck = 0
+
     override suspend fun currentAuthEpoch(): Long = credentialMutex.withLock { authEpoch }
 
     init {
@@ -96,13 +105,13 @@ internal class AuthSessionStore(
         }
     }
 
-    /** Persists the cached flag and, when still on the login screen, flips the live auth state. */
+    /**
+     * Persists the cached flag and, when still on the login screen, flips the live auth state, without forgetting why
+     * the login screen is showing.
+     */
     private suspend fun applyOpenRegistration(open: Boolean) {
         cacheOpenRegistration(open)
-        val current = authState.value
-        if (current is DomainAuthState.NeedsLogin && current.openRegistration != open) {
-            authState.value = DomainAuthState.NeedsLogin(openRegistration = open)
-        }
+        authState.update { if (it is DomainAuthState.NeedsLogin) it.copy(openRegistration = open) else it }
     }
 
     override suspend fun saveAuthTokens(
@@ -223,22 +232,21 @@ internal class AuthSessionStore(
      *
      * Storage that holds a sign-in it can't read right now (Apple's Keychain before first unlock, a
      * Keystore outage) decides nothing: the state stays as it was and every credential stays where it
-     * is, for a later call to read. A launch deciding for the first time also gives way to a sign-in
-     * that landed while it was reading.
+     * is, for a later call to read. While the state still waits for the stored sign-in, at launch or on
+     * the sign-in screen an unreadable store fell back to, it also gives way to anything that landed
+     * while this was reading, in the same step that applies it.
      */
     override suspend fun initializeAuthState() {
         val before = authState.value
         val stored =
             try {
-                readStoredSignIn()
+                readStoredSignIn(before)
             } catch (e: SecureStorageUnavailableException) {
                 logger.warn {
                     "'${e.key}' is stored but still unreadable after every retry; the sign-in stays as it was"
                 }
                 return
             }
-        if (before is DomainAuthState.Initializing && authState.value != before) return
-
         // Nobody is signed in on this device, so "set this server up, or sign in to it?" is a
         // question only the server can answer — and it is the one boot where the reader's very next
         // action needs the network anyway. Every signed-in boot was answered from storage, so this
@@ -256,16 +264,40 @@ internal class AuthSessionStore(
         // [checkServerStatus] falls back to sign-in when the server cannot be reached, which is the
         // safe direction: with no answer available a sign-in screen is merely useless, where a
         // setup form would be actively wrong.
-        if (stored == null) checkServerStatus() else authState.value = stored
+        when {
+            !before.awaitsStoredSignIn -> {
+                if (stored == null) checkServerStatus() else authState.value = stored
+            }
+
+            stored != null -> {
+                authState.update { if (it.awaitsStoredSignIn) stored else it }
+            }
+
+            before is DomainAuthState.Initializing -> {
+                askServer(from = { it.awaitsStoredSignIn })
+            }
+
+            // The sign-in screen is already up and turns out to be the right one: nothing was stored after all.
+            else -> {
+                authState.update {
+                    if (it is DomainAuthState.NeedsLogin) it.copy(storedSignInUnreadable = false) else it
+                }
+            }
+        }
     }
+
+    override suspend fun fallBackToSignIn() =
+        askServer(from = { it is DomainAuthState.Initializing }) { answer ->
+            if (answer is DomainAuthState.NeedsLogin) answer.copy(storedSignInUnreadable = true) else answer
+        }
 
     /**
      * The sign-in this device's storage holds, or null when it holds none and only the server can say
-     * what comes next.
+     * what comes next. [before] is the state the reading started from.
      *
      * @throws SecureStorageUnavailableException when something stored stays unreadable past every retry.
      */
-    private suspend fun readStoredSignIn(): DomainAuthState? {
+    private suspend fun readStoredSignIn(before: DomainAuthState): DomainAuthState? {
         if (!retryingUnreadable { serverIsConfigured() }) return DomainAuthState.NeedsServerUrl
 
         val (hasToken = hasAccessToken, userId, sessionId) = retryingUnreadable { readSessionCredentials() }
@@ -276,9 +308,12 @@ internal class AuthSessionStore(
 
         // Token present without userId/sessionId means a partial save or storage
         // corruption — clear and require fresh login rather than render placeholders.
+        // Unless a sign-in has landed since: the tokens there now are that one's, and whole.
         if (hasToken) {
-            clearAuthTokens()
-            return DomainAuthState.NeedsLogin(openRegistration = getCachedOpenRegistration())
+            return credentialMutex.withLock {
+                if (authState.value == before) clearAuthTokensLocked()
+                authState.value
+            }
         }
 
         // Persisted identity without an access token = a lapsed session: the user was signed in
@@ -358,13 +393,40 @@ internal class AuthSessionStore(
      * for a storage fault on the way to the answer: this is where a device whose storage can't be read
      * ends up, so it must land somewhere the listener can act.
      *
-     * The answer applies only while the check is still what the state says: a sign-in that lands while
-     * the server is being asked is newer than anything the server has to say about signing in.
+     * See [askServer] for which answer applies.
      */
     override suspend fun checkServerStatus(): DomainAuthState {
-        authState.value = DomainAuthState.CheckingServer
-        authState.compareAndSet(DomainAuthState.CheckingServer, askServerWhatIsNeeded())
+        askServer(from = { true })
         return authState.value
+    }
+
+    /**
+     * Asks the server what this device needs, if the state is one to ask [from], and applies what [answeredAs] makes of
+     * its answer.
+     *
+     * The asking runs in the store's own [scope]: an invite dismissed or a screen torn down mid-check would otherwise
+     * take it down too, and leave the app on [DomainAuthState.CheckingServer] with nothing to move it on. Only the
+     * newest check's answer applies, since an older one may come from a server the listener has left, and only while
+     * the check is still what the state says: a sign-in that lands while the server is being asked is newer than
+     * anything the server has to say about signing in.
+     */
+    private suspend fun askServer(
+        from: (DomainAuthState) -> Boolean,
+        answeredAs: (DomainAuthState) -> DomainAuthState = { it },
+    ) {
+        val check =
+            checkMutex.withLock {
+                val before = authState.getAndUpdate { if (from(it)) DomainAuthState.CheckingServer else it }
+                if (!from(before)) return
+                ++newestCheck
+            }
+        scope
+            .launch {
+                val answer = answeredAs(askServerWhatIsNeeded())
+                checkMutex.withLock {
+                    if (check == newestCheck) authState.compareAndSet(DomainAuthState.CheckingServer, answer)
+                }
+            }.join()
     }
 
     private suspend fun askServerWhatIsNeeded(): DomainAuthState {
@@ -412,7 +474,10 @@ internal class AuthSessionStore(
     private suspend fun getCachedOpenRegistration(): Boolean =
         try {
             secureStorage.read(KEY_OPEN_REGISTRATION)?.toBooleanStrictOrNull() == true
-        } catch (_: SecureStorageUnavailableException) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.warn(e) { "Couldn't read whether the server took registrations" }
             false
         }
 
@@ -423,10 +488,7 @@ internal class AuthSessionStore(
         when (val result = instanceRepository.getServerInfo(forceRefresh = true)) {
             is AppResult.Success -> {
                 val openRegistration = result.data.registrationPolicy != RegistrationPolicy.CLOSED
-                cacheOpenRegistration(openRegistration)
-                if (authState.value is DomainAuthState.NeedsLogin) {
-                    authState.value = DomainAuthState.NeedsLogin(openRegistration = openRegistration)
-                }
+                applyOpenRegistration(openRegistration)
             }
 
             is AppResult.Failure -> {

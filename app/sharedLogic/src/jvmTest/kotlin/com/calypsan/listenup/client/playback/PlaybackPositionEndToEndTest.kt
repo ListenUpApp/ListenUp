@@ -171,6 +171,8 @@ private class StubAuthSession(
 
     override suspend fun initializeAuthState() = Unit
 
+    override suspend fun fallBackToSignIn() = Unit
+
     override suspend fun checkServerStatus(): AuthState = authenticatedState
 
     override suspend fun refreshOpenRegistration() = Unit

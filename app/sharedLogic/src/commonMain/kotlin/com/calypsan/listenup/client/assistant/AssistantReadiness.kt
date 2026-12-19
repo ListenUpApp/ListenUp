@@ -47,17 +47,26 @@ class AssistantReadiness(
             is AuthState.Initializing,
             is AuthState.CheckingServer,
             -> {
-                AppResult.Failure(AuthError.CredentialsUnavailable(debugInfo = "sign-in still undecided: $decided"))
+                stillUndecided(decided)
+            }
+
+            is AuthState.NeedsLogin -> {
+                if (decided.storedSignInUnreadable) stillUndecided(decided) else nobodySignedIn(decided)
             }
 
             is AuthState.NeedsServerUrl,
             is AuthState.NeedsSetup,
-            is AuthState.NeedsLogin,
             is AuthState.PendingApproval,
             -> {
-                AppResult.Failure(AuthError.SessionNotFound(debugInfo = "auth state $decided"))
+                nobodySignedIn(decided)
             }
         }
+
+    private fun stillUndecided(state: AuthState): AppResult.Failure =
+        AppResult.Failure(AuthError.CredentialsUnavailable(debugInfo = "sign-in still undecided: $state"))
+
+    private fun nobodySignedIn(state: AuthState): AppResult.Failure =
+        AppResult.Failure(AuthError.SessionNotFound(debugInfo = "auth state $state"))
 
     /**
      * The player as an assistant may act on it: the loaded book once this device's is restored (or whatever the

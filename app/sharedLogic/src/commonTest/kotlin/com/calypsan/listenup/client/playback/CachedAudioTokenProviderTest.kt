@@ -714,6 +714,8 @@ private class FakeStorageAuthSession(
 
     override suspend fun initializeAuthState() = throw NotImplementedError()
 
+    override suspend fun fallBackToSignIn() = throw NotImplementedError()
+
     override suspend fun checkServerStatus(): AuthState = throw NotImplementedError()
 
     override suspend fun refreshOpenRegistration() = throw NotImplementedError()

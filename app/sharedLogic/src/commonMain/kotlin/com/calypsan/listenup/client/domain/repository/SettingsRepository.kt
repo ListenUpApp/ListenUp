@@ -4,6 +4,7 @@ import com.calypsan.listenup.api.dto.auth.AccessToken
 import com.calypsan.listenup.api.dto.auth.RefreshToken
 import com.calypsan.listenup.core.ServerUrl
 import com.calypsan.listenup.client.domain.model.AuthState
+import com.calypsan.listenup.client.domain.model.awaitsStoredSignIn
 import com.calypsan.listenup.client.domain.model.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -94,12 +95,24 @@ interface AuthSession {
      *
      * Leaves the state as it was when storage holds a sign-in it can't read right now: that is neither signed in nor
      * signed out, and nothing stored is touched. At launch the state is then still [AuthState.Initializing].
+     *
+     * A state still waiting for the stored sign-in ([awaitsStoredSignIn]) gives way to whatever else lands while it is
+     * being read; any other state was decided before, so this is a deliberate change and what storage holds applies.
      */
     suspend fun initializeAuthState()
 
     /**
+     * Shows a listener looking at the app somewhere to go when the stored sign-in can't be read: asks the server as
+     * [checkServerStatus] does, and lands on an [AuthState.NeedsLogin] that remembers why. Does nothing once the state
+     * is past [AuthState.Initializing].
+     */
+    suspend fun fallBackToSignIn()
+
+    /**
      * Check server status to determine if setup is required. The result is also published as the
      * current auth state, so a caller that only needs the state refreshed may drop it.
+     *
+     * Once begun the check outlives its caller, and only the newest one's answer counts.
      */
     @IgnorableReturnValue
     suspend fun checkServerStatus(): AuthState
