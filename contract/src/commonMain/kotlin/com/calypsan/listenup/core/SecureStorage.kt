@@ -13,6 +13,7 @@ interface SecureStorage {
     /**
      * Save a key-value pair to secure storage.
      * Overwrites existing value if key already exists.
+     * @throws SecureStorageUnavailableException when the platform's storage is out; the old value is kept.
      */
     suspend fun save(
         key: String,
