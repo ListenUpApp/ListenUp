@@ -15,6 +15,9 @@ struct LoginView: View {
 
     let openRegistration: Bool
 
+    /// Whether the listener has typed anything or is entering an invite code.
+    @Binding var isInUse: Bool
+
     // MARK: - Environment
 
     @Environment(\.navigateToRegister) private var navigateToRegister
@@ -32,8 +35,9 @@ struct LoginView: View {
 
     // MARK: - Initialization
 
-    init(openRegistration: Bool = false) {
+    init(openRegistration: Bool = false, isInUse: Binding<Bool> = .constant(false)) {
         self.openRegistration = openRegistration
+        _isInUse = isInUse
         // ViewModel initialized immediately, not in onAppear
         // Uses Dependencies.shared since @Environment isn't available in init
         _viewModel = State(initialValue: LoginViewModelWrapper(
@@ -70,6 +74,9 @@ struct LoginView: View {
         } footer: {
             signInButton
             footerLinks
+        }
+        .onChange(of: !email.isEmpty || !password.isEmpty || showingClaimInvite, initial: true) { _, inUse in
+            isInUse = inUse
         }
     }
 

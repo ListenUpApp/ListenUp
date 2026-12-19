@@ -33,28 +33,15 @@ final class AuthStateObserver {
 
     private func apply(_ authState: AuthState) {
         switch authState.sealedType() {
-        case .initializing:
-            state = .initializing
-        case .needsServerUrl:
-            state = .needsServerUrl
-        case .checkingServer:
-            state = .checkingServer
-        case .needsSetup:
-            state = .needsSetup
         case .needsLogin(let loginType):
-            let login = loginType.value
-            state = .needsLogin
-            openRegistration = login.openRegistration
+            openRegistration = loginType.value.openRegistration
         case .pendingApproval(let pendingType):
-            let pending = pendingType.value
-            state = .pendingApproval
-            pendingApprovalUserId = pending.userIdString
-            pendingApprovalEmail = pending.email
-        case .authenticated:
-            state = .authenticated
-        case .sessionLapsed:
-            state = .sessionLapsed
+            pendingApprovalUserId = pendingType.value.userIdString
+            pendingApprovalEmail = pendingType.value.email
+        case .initializing, .needsServerUrl, .checkingServer, .needsSetup, .authenticated, .sessionLapsed:
+            break
         }
+        state = AuthStateKind(authState)
     }
 }
 
@@ -65,8 +52,36 @@ enum AuthStateKind: Equatable {
     case checkingServer
     case needsSetup
     case needsLogin
+    /// The sign-in screen, shown only because the stored sign-in can't be read: nobody signed out, so nothing a
+    /// sign-out undoes is undone, and the stored sign-in takes its place once it can be read.
+    case signInUnreadable
     case pendingApproval
     case authenticated
     /// Credentials dead, local data intact — shell stays mounted with a sign-in banner (never a wall).
     case sessionLapsed
+}
+
+extension AuthStateKind {
+    /// Whether it is settled that no one is signed in: what walls the car and empties the icon's recent-book list.
+    var isSignedOut: Bool {
+        switch self {
+        case .needsServerUrl, .needsSetup, .needsLogin, .pendingApproval:
+            true
+        case .initializing, .checkingServer, .signInUnreadable, .authenticated, .sessionLapsed:
+            false
+        }
+    }
+
+    init(_ state: AuthState) {
+        self = switch state.sealedType() {
+        case .initializing: .initializing
+        case .needsServerUrl: .needsServerUrl
+        case .checkingServer: .checkingServer
+        case .needsSetup: .needsSetup
+        case .needsLogin(let login): login.value.storedSignInUnreadable ? .signInUnreadable : .needsLogin
+        case .pendingApproval: .pendingApproval
+        case .authenticated: .authenticated
+        case .sessionLapsed: .sessionLapsed
+        }
+    }
 }

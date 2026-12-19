@@ -24,10 +24,12 @@ struct CarPlaySignInWallTests {
 
     @Test func onlyADecidedSignInOutsideTheShellWallsTheCar() {
         let walled: [AuthStateKind] = [.needsServerUrl, .needsSetup, .needsLogin, .pendingApproval]
-        let open: [AuthStateKind] = [.initializing, .checkingServer, .authenticated, .sessionLapsed]
+        let open: [AuthStateKind] = [
+            .initializing, .checkingServer, .signInUnreadable, .authenticated, .sessionLapsed
+        ]
 
-        #expect(walled.allSatisfy { CarPlaySignInWrapper.wallIsUp(for: $0) })
-        #expect(open.allSatisfy { !CarPlaySignInWrapper.wallIsUp(for: $0) })
+        #expect(walled.allSatisfy { $0.isSignedOut })
+        #expect(open.allSatisfy { !$0.isSignedOut })
     }
 
     @Test func theLibraryTabFollowsTheSignInBothWays() async {

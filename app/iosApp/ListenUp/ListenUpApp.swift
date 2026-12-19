@@ -214,13 +214,10 @@ private struct RootView: View {
     /// A lapsed session keeps its list (the library is intact); a state still settling touches nothing.
     private func updateQuickActions(for state: AuthStateKind) {
         quickActions.resolve(authState: state, playback: PlaybackController())
-        switch state {
-        case .authenticated:
+        if state == .authenticated {
             recentShortcuts.startObservingCurrentBook(of: dependencies.playerObserver)
-        case .needsServerUrl, .needsSetup, .needsLogin, .pendingApproval:
+        } else if state.isSignedOut {
             recentShortcuts.clear()
-        case .initializing, .checkingServer, .sessionLapsed:
-            break
         }
     }
 
@@ -242,7 +239,7 @@ private struct RootView: View {
         // Auth screens sit in a navigation stack so their titles are the system's large titles.
         case .needsSetup:
             NavigationStack { SetupView() }
-        case .needsLogin:
+        case .needsLogin, .signInUnreadable:
             AuthFlowCoordinator(openRegistration: auth.openRegistration)
         case .pendingApproval:
             NavigationStack {
