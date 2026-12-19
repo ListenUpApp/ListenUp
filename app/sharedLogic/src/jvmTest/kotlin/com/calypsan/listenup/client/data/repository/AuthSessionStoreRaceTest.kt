@@ -76,7 +76,7 @@ class AuthSessionStoreRaceTest :
                             },
                         ].joinAll()
                     }
-                    store.authState.value.takeIf { it != signedIn }
+                    store.authState.value.takeIf { state -> state != signedIn }
                 }
 
             overwritten.shouldBeEmpty()

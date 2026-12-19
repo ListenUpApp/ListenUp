@@ -232,7 +232,7 @@ internal fun AndroidLoginNavigation(
                                 backStack.add(ClaimInvite)
                             },
                             showRootResetEntry = rootResetArmed,
-                            onFormInUseChange = { isLoginFormInUse = it },
+                            onFormInUseChange = { isInUse -> isLoginFormInUse = isInUse },
                         )
                 }
                 entry<ClaimInvite> {
