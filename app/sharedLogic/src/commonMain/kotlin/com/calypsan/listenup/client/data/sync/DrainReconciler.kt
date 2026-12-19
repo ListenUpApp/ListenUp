@@ -98,7 +98,9 @@ internal class DrainReconciler(
      * by-id read now serves the curation domains, which is exactly where this heal is needed.
      *
      * @param domainReads the [TargetedFetch.WholeDomain] reads this sweep has made, by domain, so that several
-     *   heals in one domain share one. Each heal was owed before the sweep's first read, so none needs a later one.
+     *   heals in one domain share one. Each heal was owed before the sweep's first read, so that read already has the
+     *   server's answer to the refused op. It can miss a newer edit of the same entity that was still queued at the
+     *   read and sent before its heal's turn; that edit's echo, or the next digest, brings the row up to date.
      * @return [HealOutcome.StillOwed] only when the fetch failed, so the heal must run again.
      */
     suspend fun healEntity(
