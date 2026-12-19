@@ -133,6 +133,13 @@ enum SeriesOrderFixture {
         )
     }
 
+    /// The ViewModel's word that a pick of `choice` was saved.
+    static func followed(_ choice: any SeriesOrderChoiceUi, orderName: String?) -> any SeriesDetailEvent {
+        SeriesDetailEventOrderFollowed(
+            choice: choice, orderName: orderName, seriesId: "cosmere", seriesName: "Cosmere", undo: OrderUndoToken()
+        )
+    }
+
     /// An observer showing `state`, over a ViewModel with no series open.
     static func observer(
         _ state: SeriesDetailUiStateReady, announce: @escaping @MainActor (String) -> Void = { _ in }

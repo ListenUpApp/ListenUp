@@ -55,7 +55,7 @@ class SeriesOrderSnackbarTest {
         choice: SeriesOrderChoiceUi,
         orderName: String? = null,
     ): OrderUndoToken {
-        val token = newToken()
+        val token = OrderUndoToken()
         val _ = events.trySend(SeriesDetailEvent.OrderFollowed(choice, orderName, "cosmere", "Cosmere", token))
         return token
     }
@@ -119,7 +119,4 @@ class SeriesOrderSnackbarTest {
 
         undone shouldHaveSize 0
     }
-
-    /** Only the ViewModel makes tokens, so its constructor is closed to this module; a test needs a real one. */
-    private fun newToken(): OrderUndoToken = OrderUndoToken::class.java.getDeclaredConstructor().newInstance()
 }

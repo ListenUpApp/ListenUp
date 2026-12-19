@@ -95,7 +95,7 @@ class OrderFollowedToastTest :
 
         test("Undo takes back the pick it came with, goes, and leaves focus on the order button") {
             onPage {
-                val token = undoToken()
+                val token = OrderUndoToken()
                 follow(orderFollowed(token))
 
                 undoButton().click()
@@ -109,7 +109,7 @@ class OrderFollowedToastTest :
 
         test("a newer pick replaces the toast, and its Undo is the newer one's") {
             onPage {
-                val newer = undoToken()
+                val newer = OrderUndoToken()
                 follow(orderFollowed())
                 follow(orderFollowed(newer, choice = SeriesOrderChoiceUi.Publication, orderName = null))
 
@@ -122,7 +122,7 @@ class OrderFollowedToastTest :
         // The queue folds a toast into one that already says the same words, which would keep the dead Undo.
         test("the same order picked again still offers the newer pick's Undo") {
             onPage {
-                val newer = undoToken()
+                val newer = OrderUndoToken()
                 follow(orderFollowed())
                 follow(orderFollowed(newer))
 

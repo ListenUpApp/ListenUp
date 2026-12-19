@@ -178,11 +178,8 @@ internal object CosmereOrders {
     const val LONG_NAME = "The Complete Cosmere Reading Order, Including Every Novella and Arcanum Unbounded"
 }
 
-/** A token of its own: only the ViewModel can make one, and all the page does with it is hand it back. */
-internal fun undoToken(): OrderUndoToken = js("({})").unsafeCast<OrderUndoToken>()
-
 internal fun orderFollowed(
-    undo: OrderUndoToken = undoToken(),
+    undo: OrderUndoToken = OrderUndoToken(),
     choice: SeriesOrderChoiceUi = CosmereOrders.ultimateChoice,
     orderName: String? = CosmereOrders.ULTIMATE,
 ) = SeriesDetailEvent.OrderFollowed(

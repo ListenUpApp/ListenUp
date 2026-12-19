@@ -112,6 +112,24 @@ struct SeriesOrderPageTests {
         #expect(SeriesOrderText.share(here: 0, total: 0, pageName: "Mistborn") == "No books in this order yet")
     }
 
+    @Test func aBookTheOrderHoldsTwiceIsOneOfTheBooksHere() {
+        let page = page(Fixture.inherited(rows: [
+            Fixture.row(2, Fixture.finalEmpire, sequence: "1"),
+            Fixture.row(4, Fixture.heroOfAges, sequence: "3"),
+            Fixture.row(7, Fixture.finalEmpire, sequence: "1", entryId: "again")
+        ]), name: "Mistborn")
+        #expect(page.fullOrderNote?.share.hasPrefix("2 of its 12 books are in Mistborn.") == true)
+    }
+
+    /// Once the next book is begun its row only shows how far; VoiceOver is told that it is next as well.
+    @Test func voiceOverHearsThatABegunBookIsNext() {
+        #expect(SeriesOrderText.spokenStatus(percent: 42, isFinished: false, isNext: true) == "42%, Up next")
+        #expect(SeriesOrderText.spokenStatus(percent: 42, isFinished: false, isNext: false) == "42%")
+        #expect(SeriesOrderText.spokenStatus(percent: nil, isFinished: false, isNext: true) == "Up next")
+        #expect(SeriesOrderText.spokenStatus(percent: nil, isFinished: true, isNext: true) == "Finished")
+        #expect(SeriesOrderText.spokenStatus(percent: nil, isFinished: false, isNext: false) == nil)
+    }
+
     @Test func anEmptyOrderFromAboveNeverClaimsAllItsBooksAreHere() {
         let page = page(Fixture.inherited(rows: [], total: 0, notInOrder: Fixture.books), name: "Mistborn")
         #expect(page.fullOrderNote?.share == "No books in this order yet")
@@ -194,12 +212,24 @@ struct SeriesOrderMenuTests {
 /// iOS confirms a pick in the page itself, so what is left to say is said to VoiceOver — once the pick has taken.
 @Suite("Series order announcement")
 struct SeriesOrderAnnouncementTests {
-    @Test func aPickThatTookEffectIsAnnouncedByItsOrdersName() {
+    /// Through the flow the observer listens to, so an observer that stopped listening fails here.
+    @Test func aPickThatTookEffectIsAnnouncedByItsOrdersName() async throws {
         var spoken: [String] = []
-        let observer = Fixture.observer(Fixture.ready(order: Fixture.following()), announce: { spoken.append($0) })
-        observer.announceFollowing(Fixture.ultimatePick, orderName: Fixture.ultimate)
-        observer.announceFollowing(.publication, orderName: nil)
-        #expect(spoken == ["Following Ultimate Read Order", "Following Publication Order"])
+        let (events, sink) = AsyncStream<any SeriesDetailEvent>.makeStream()
+        let observer = SeriesDetailObserver(
+            viewModel: Dependencies.shared.createSeriesDetailViewModel(),
+            events: events,
+            playerObserver: .detached(PlayerUiStateNothingLoaded.shared),
+            announce: { spoken.append($0) }
+        )
+        sink.yield(Fixture.followed(SeriesOrderChoiceUiUserMade(orderId: "ultimate"), orderName: Fixture.ultimate))
+        sink.yield(Fixture.followed(SeriesOrderChoiceUiPublication.shared, orderName: nil))
+        for _ in 0..<200 where spoken.count < 2 {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        withExtendedLifetime(observer) {
+            #expect(spoken == ["Following Ultimate Read Order", "Following Publication Order"])
+        }
     }
 
     /// Picking says nothing by itself: a pick that could not be saved sends no event, so it must stay silent.
@@ -219,6 +249,14 @@ struct SeriesOrderContinueTests {
         #expect(!observer.isGrouped)
         #expect(observer.continueButtonTitle == "Continue The Hero of Ages")
         #expect(observer.continueSubtitle == "Ultimate Read Order · Book 4")
+    }
+
+    /// The order is finished, so Continue has moved on to a book outside it: no series number beside the order's own.
+    @Test func aFlatPagePastItsOrderStillNamesTheBook() {
+        let observer = Fixture.observer(Fixture.ready(order: Fixture.following(), resume: Fixture.resume(at: nil)))
+        #expect(!observer.isGrouped)
+        #expect(observer.continueButtonTitle == "Continue The Hero of Ages")
+        #expect(observer.continueSubtitle == "Mistborn Era 1 · Book 3")
     }
 
     @Test func aFlatPageOutsideAnOrderHasNoLineUnderneath() {

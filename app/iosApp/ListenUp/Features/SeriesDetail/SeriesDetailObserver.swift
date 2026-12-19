@@ -33,6 +33,8 @@ final class SeriesDetailObserver {
     private(set) var resume: SeriesResumeInfo?
     /// The order switcher, and the books as the chosen order lists them. `books` stays in Series order.
     private(set) var order = SeriesOrderPage()
+    /// The shared order `order` was built from. The ViewModel keeps the one instance through every playback position.
+    @ObservationIgnored private var sharedOrder: SeriesOrderUi?
     /// What the reader may change here: Edit series and Add sub-series follow Edit metadata.
     private(set) var editAccess: SeriesEditAccess = .none
     /// The "Add sub-series" sheet.
@@ -122,18 +124,33 @@ final class SeriesDetailObserver {
     private let announce: @MainActor (String) -> Void
     private let bridge = FlowBridge()
 
-    init(
+    convenience init(
         viewModel: SeriesDetailViewModel,
         playerObserver: PlayerObserver,
         announce: @escaping @MainActor (String) -> Void = VoiceOverAnnouncement.post
     ) {
+        self.init(
+            viewModel: viewModel,
+            events: viewModel.events.asAsyncSequence(),
+            playerObserver: playerObserver,
+            announce: announce
+        )
+    }
+
+    /// Over `events` of the caller's own, so a test can send one the way the ViewModel does.
+    init<Events: AsyncSequence>(
+        viewModel: SeriesDetailViewModel,
+        events: Events,
+        playerObserver: PlayerObserver,
+        announce: @escaping @MainActor (String) -> Void
+    ) where Events.Element == any SeriesDetailEvent {
         self.viewModel = viewModel
         self.announce = announce
         bridge.own(viewModel)
         self.playerObserver = playerObserver
         bridge.bind(viewModel.state) { [weak self] in self?.apply($0) }
         bridge.bind(viewModel.addSubSeries) { [weak self] in self?.applyAddSubSeries($0) }
-        bridge.bind(viewModel.events) { [weak self] in self?.handle($0) }
+        bridge.bind(events) { [weak self] in self?.handle($0) }
     }
 
     // MARK: - Actions
@@ -186,7 +203,7 @@ final class SeriesDetailObserver {
 
     /// Says a pick took effect. Sight gets it from the button's new name and the list re-sorting in place, so there
     /// is no toast and no Undo; picking the last order again takes it back.
-    func announceFollowing(_ pick: SeriesOrderPick, orderName: String?) {
+    private func announceFollowing(_ pick: SeriesOrderPick, orderName: String?) {
         announce(SeriesOrderText.following(SeriesOrderText.name(of: pick, userMadeName: orderName)))
     }
 
@@ -214,7 +231,11 @@ final class SeriesDetailObserver {
             childSeries = r.childSeries.map(ChildSeriesCard.init)
             bookGroups = r.bookSections.map(SeriesBookGroup.init)
             resume = r.resumeBook.map(SeriesResumeInfo.init)
-            order = SeriesOrderPage(r)
+            let newOrder = r.order
+            if newOrder !== sharedOrder {
+                sharedOrder = newOrder
+                order = SeriesOrderPage(r)
+            }
             editAccess = SeriesEditAccess(from: r)
             if let raw = r.resumeTarget {
                 resumeTarget = String(describing: raw)

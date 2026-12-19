@@ -168,6 +168,7 @@ sealed interface SeriesDetailEvent {
 
 /**
  * Names one pick of a reading order, for [SeriesDetailViewModel.undoChoice]. Opaque: hand back the one the
- * confirmation came with. A later pick, or another series opening, makes it worthless.
+ * confirmation came with. A later pick, or another series opening, makes it worthless, and one that came with no
+ * pick undoes nothing.
  */
-class OrderUndoToken internal constructor()
+class OrderUndoToken
