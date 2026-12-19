@@ -6,6 +6,7 @@ import android.os.Bundle
 import androidx.media3.session.MediaConstants
 import androidx.media3.session.SessionError
 import com.calypsan.listenup.client.domain.model.AuthState
+import com.calypsan.listenup.client.domain.model.isDecided
 import com.calypsan.listenup.client.domain.model.isInShell
 import com.calypsan.listenup.client.localization.SystemStrings
 import kotlinx.coroutines.flow.Flow
@@ -15,17 +16,15 @@ import kotlinx.coroutines.flow.map
 
 /**
  * Whether the Auto browse surface should answer with the typed signed-out error instead of
- * content (#1239): a decided sign-in outside the shell ([isInShell]). The transient startup states
- * ([AuthState.Initializing], [AuthState.CheckingServer]) must NOT flash a sign-in prompt — browse
- * reads Room and works offline while a stored session is being restored — and a lapsed session is
- * in the shell: credentials are dead but local data is intact (never stranded), so browse serves the
+ * content (#1239): a decided sign-in ([isDecided]) outside the shell ([isInShell]). One still
+ * undecided must NOT flash a sign-in prompt — browse reads Room and works offline while a stored
+ * session is being restored or can't be read — and a lapsed session is in the shell: credentials are dead but local data is intact (never stranded), so browse serves the
  * Room mirror, exactly like the in-app shell's non-blocking "sign in to sync" affordance.
  *
  * Read through [isInShell] so the mapping exists once: `AssistantReadiness.signedIn` tells an
  * assistant no one is signed in for exactly these states.
  */
-internal fun browseNeedsSignIn(state: AuthState): Boolean =
-    !state.isInShell && state !is AuthState.Initializing && state !is AuthState.CheckingServer
+internal fun browseNeedsSignIn(state: AuthState): Boolean = state.isDecided && !state.isInShell
 
 /**
  * Emits once for every change in whether [browseNeedsSignIn] walls the browse tree, either way, in

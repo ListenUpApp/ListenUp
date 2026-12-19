@@ -121,9 +121,8 @@ fun ListenUpNavigation(
     signInDecision: SignInDecision = koinInject(),
 ) {
     // The process decides who is signed in at launch (ListenUp.onCreate); this joins that decision rather than
-    // making a second one over a sign-in that may just have landed. With a screen now showing, it also tries again a
-    // sign-in no one could read in the background, and settles one that still can't be read.
-    LaunchedEffect(Unit) { signInDecision.startOnScreen() }
+    // making a second one over a sign-in that may just have landed.
+    DecideSignInAtEachForeground(signInDecision)
 
     // Observe the pending share-link target (invite branch handled here, pre-auth, as before).
     val pendingTarget by deepLinkManager.pendingTarget.collectAsStateWithLifecycle()

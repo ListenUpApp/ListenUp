@@ -1,6 +1,8 @@
 package com.calypsan.listenup.client.features.auth
 
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.text.input.TextFieldState
 import com.calypsan.listenup.client.design.components.ForwardEdits
@@ -91,6 +93,7 @@ import listenup.composeapp.generated.resources.invite_have_invite_prompt
  * @param onForgotPassword Opens the admin-approval password-reset flow.
  * @param onClaimInvite Opens invite-code entry against the connected server; null where claiming
  *   makes no sense (re-signing-in to a lapsed session), which hides the entry.
+ * @param onFormInUseChange Told whether the listener has typed anything, as it first shows and as that changes.
  */
 @Composable
 fun LoginScreen(
@@ -107,6 +110,7 @@ fun LoginScreen(
     // `LISTENUP_ROOT_RESET` armed ([ServerInfo.rootResetArmed]), so the once-in-a-blue-moon
     // operator affordance never clutters the everyday sign-in screen.
     showRootResetEntry: Boolean = false,
+    onFormInUseChange: (Boolean) -> Unit = {},
     viewModel: LoginViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -140,6 +144,7 @@ fun LoginScreen(
                 state = state,
                 onSubmit = viewModel::onLoginSubmit,
                 onForgotPassword = onForgotPassword,
+                onInUseChange = onFormInUseChange,
             )
             LoginFooter(
                 openRegistration = openRegistration,
@@ -175,10 +180,14 @@ internal fun LoginFields(
     state: LoginUiState,
     onSubmit: (String, String) -> Unit,
     onForgotPassword: () -> Unit = {},
+    onInUseChange: (Boolean) -> Unit = {},
 ) {
     val email = rememberTextFieldState()
     // Never saved: a secret must not reach the saved-instance Bundle.
     val password = remember { TextFieldState() }
+    val isInUse by remember { derivedStateOf { email.text.isNotEmpty() || password.text.isNotEmpty() } }
+    val currentOnInUseChange by rememberUpdatedState(onInUseChange)
+    LaunchedEffect(isInUse) { currentOnInUseChange(isInUse) }
     var passwordVisible by remember { mutableStateOf(false) }
 
     val focusManager = LocalFocusManager.current

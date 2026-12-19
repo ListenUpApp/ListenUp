@@ -372,11 +372,12 @@ internal class ListenUpSessionCallback(
      *
      * Waits for the process's sign-in decision first: a car can start this service before anything else has decided
      * it, and an undecided sign-in never walls, so a signed-out listener's car used to show an empty library instead
-     * of the prompt to sign in. The wait is bounded, so the car is always answered; a sign-in still undecided when it
-     * runs out serves the library this device holds. The decided state is read through [browseNeedsSignIn], the
+     * of the prompt to sign in. All of a car's browses share one short wait, so it is always answered in time; a
+     * sign-in still undecided when that runs out serves the library this device holds, and the wall goes up by itself
+     * if the sign-in then turns out to be signed out. The decided state is read through [browseNeedsSignIn], the
      * predicate the wall's refresh is derived from, so the two never disagree.
      */
-    private suspend fun shouldWallBrowse(): Boolean = browseNeedsSignIn(signIn.awaitDecided())
+    private suspend fun shouldWallBrowse(): Boolean = browseNeedsSignIn(signIn.awaitForCar())
 
     // ========== Playback Preparation ==========
 

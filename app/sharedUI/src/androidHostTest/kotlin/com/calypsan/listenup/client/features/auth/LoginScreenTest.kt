@@ -10,6 +10,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.activity.ComponentDialog
 import com.calypsan.listenup.api.dto.auth.PasswordResetStatusEvent
@@ -164,6 +165,29 @@ class LoginScreenTest {
         restorationTester.emulateSavedInstanceStateRestore()
 
         editableTextOf("Email") shouldBe "reader@example.com"
+    }
+
+    @Test
+    fun `typing in either field says the form is in use, and emptying it says it is not`() {
+        val told = mutableListOf<Boolean>()
+        composeRule.setContent {
+            MaterialTheme {
+                Column {
+                    LoginFields(state = LoginUiState.Idle, onSubmit = { _, _ -> }, onInUseChange = { told += it })
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Email").performTextInput("r")
+        composeRule.onNodeWithText("Password").performTextInput("s")
+        composeRule.onNodeWithText("Email").performTextClearance()
+        composeRule.waitForIdle()
+        told shouldBe [false, true]
+
+        composeRule.onNodeWithText("Password").performTextClearance()
+        composeRule.waitForIdle()
+        told shouldBe [false, true, false]
     }
 
     @Test

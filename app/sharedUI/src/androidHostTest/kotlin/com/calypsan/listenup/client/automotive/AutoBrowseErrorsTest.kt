@@ -88,6 +88,7 @@ class AutoBrowseErrorsTest {
         browseNeedsSignIn(AuthState.PendingApproval(UserId("u1"), "u@example.com")) shouldBe true
 
         browseNeedsSignIn(AuthState.Initializing) shouldBe false
+        browseNeedsSignIn(AuthState.NeedsLogin(storedSignInUnreadable = true)) shouldBe false
         browseNeedsSignIn(AuthState.CheckingServer) shouldBe false
         browseNeedsSignIn(AuthState.Authenticated(UserId("u1"), SessionId("s1"))) shouldBe false
         // Never-stranded: a lapsed session leaves local data intact — browse keeps working

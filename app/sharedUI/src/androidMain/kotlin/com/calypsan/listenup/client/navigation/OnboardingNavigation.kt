@@ -12,6 +12,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import com.calypsan.listenup.client.data.auth.SignInDecision
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.design.components.FullScreenLoadingIndicator
 import com.calypsan.listenup.client.domain.repository.AuthSession
@@ -176,11 +177,17 @@ internal fun AndroidSetupNavigation() {
 internal fun AndroidLoginNavigation(
     authSession: AuthSession,
     openRegistration: Boolean,
+    signInDecision: SignInDecision = koinInject(),
 ) {
     val backStack = rememberNavBackStack(Login)
     val serverConfig: com.calypsan.listenup.client.domain.repository.ServerConfig = koinInject()
     val instanceRepository: com.calypsan.listenup.client.domain.repository.InstanceRepository = koinInject()
     var rootResetArmed by remember { mutableStateOf(false) }
+
+    // This screen can be standing in for a stored sign-in that couldn't be read. That one must not replace it while the
+    // listener is signing in by hand: typing here, or on any of the screens that open from it.
+    var isLoginFormInUse by remember { mutableStateOf(false) }
+    HoldStoredSignInWhile(isInUse = isLoginFormInUse || backStack.size > 1, signInDecision)
 
     // Refresh open registration value from server
     // This ensures the "Create Account" link appears if admin enabled it
@@ -225,6 +232,7 @@ internal fun AndroidLoginNavigation(
                                 backStack.add(ClaimInvite)
                             },
                             showRootResetEntry = rootResetArmed,
+                            onFormInUseChange = { isLoginFormInUse = it },
                         )
                 }
                 entry<ClaimInvite> {

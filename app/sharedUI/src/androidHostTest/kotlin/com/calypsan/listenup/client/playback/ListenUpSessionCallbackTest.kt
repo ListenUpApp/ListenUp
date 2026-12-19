@@ -46,11 +46,12 @@ import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.comparables.shouldBeLessThan
 import io.kotest.matchers.shouldBe
-import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
+import kotlin.time.measureTime
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -727,10 +728,10 @@ class ListenUpSessionCallbackTest {
 
     // The wait for the decision is bounded. The car is answered when it runs out, never left
     // spinning, and with the library this device holds rather than a wall: an unreadable Keystore
-    // is not a signed-out listener.
+    // is not a signed-out listener. This decision never ends, so only the wait running out answers.
     @Test
     fun `a sign-in still undecided when the wait runs out serves the library, not a wall`() {
-        val rig = DecisionRig(AuthState.Initializing, decidesTo = null, within = 100.milliseconds)
+        val rig = DecisionRig(AuthState.Initializing, decidesTo = AuthState.NeedsLogin(), never = true)
         val callback = browseCallback(rig.decision)
 
         val result =
@@ -742,9 +743,11 @@ class ListenUpSessionCallbackTest {
         rig.decisions shouldBe 1
     }
 
+    // A car asks for its root, a tab and a folder in turn. Each waiting out the whole bound put the
+    // third past the ten seconds a car gives an app to show what was tapped.
     @Test
-    fun `a sign-in that can't be read yet serves the library, and each later browse tries to read it again`() {
-        val rig = DecisionRig(AuthState.Initializing, decidesTo = null)
+    fun `browses that follow one the wait ran out on are answered at once`() {
+        val rig = DecisionRig(AuthState.Initializing, decidesTo = null, never = true)
         val callback = browseCallback(rig.decision)
         val browse = {
             callback.onLibrarySession { session, browser ->
@@ -753,9 +756,9 @@ class ListenUpSessionCallbackTest {
         }
 
         browse().resultCode shouldBe LibraryResult.RESULT_SUCCESS
-        browse().resultCode shouldBe LibraryResult.RESULT_SUCCESS
+        val answered = measureTime { repeat(10) { browse().resultCode shouldBe LibraryResult.RESULT_SUCCESS } }
 
-        rig.decisions shouldBe 2
+        answered shouldBeLessThan CAR_WAIT * 5
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
@@ -1038,14 +1041,14 @@ class ListenUpSessionCallbackTest {
 
 /**
  * The process's sign-in decision over an auth session that [startsAs], whose decision moves it to
- * [decidesTo] (or leaves it where it is, when null), each decision counted in [decisions]. The real
- * [SignInDecision], so the gates are tested against the single-flight start and the bounded wait
- * the service uses; the wait is [within].
+ * [decidesTo] (or leaves it where it is, when null), each decision counted in [decisions]; one that
+ * [never] ends outlasts every wait. The real [SignInDecision], so the gates are tested against the
+ * single-flight start and the bounded wait the service uses; a car's wait is [CAR_WAIT].
  */
 private class DecisionRig(
     startsAs: AuthState,
     decidesTo: AuthState? = null,
-    within: Duration = 10.seconds,
+    never: Boolean = false,
 ) {
     private val states = MutableStateFlow(startsAs)
     var decisions = 0
@@ -1056,12 +1059,15 @@ private class DecisionRig(
             every { auth.authState } returns states
             everySuspend { auth.initializeAuthState() } calls {
                 decisions++
+                if (never) awaitCancellation()
                 if (decidesTo != null) states.value = decidesTo
             }
         }
 
-    val decision = SignInDecision(auth, CoroutineScope(Dispatchers.Unconfined), within)
+    val decision = SignInDecision(auth, CoroutineScope(Dispatchers.Unconfined), carWithin = CAR_WAIT)
 }
+
+private val CAR_WAIT = 200.milliseconds
 
 /** Records every grant so a test can assert exactly which package was granted which URI. */
 private class FakeUriPermissionGranter : UriPermissionGranter {
