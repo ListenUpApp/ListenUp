@@ -17,8 +17,7 @@ struct ReadingOrderEditorView: View {
                 .onChange(of: observer.didFinish) { _, finished in
                     if finished { dismiss() }
                 }
-                // Swiped away: a name still being typed is saved too.
-                .onDisappear { observer.commitName() }
+                .onDisappear { observer.leave() }
         }
     }
 }
@@ -84,7 +83,9 @@ private struct ReadingOrderEditorList: View {
             Section {
                 LabeledContent(String(localized: "series.order_series_label"), value: observer.seriesName)
             } footer: {
-                Text(ReadingOrderEditorText.whoCanChoose(seriesName: observer.seriesName))
+                Text(ReadingOrderEditorText.seriesNote(
+                    seriesName: observer.seriesName, hasSubSeries: observer.hasSubSeries
+                ))
             }
             booksSection
             deleteSection
@@ -154,9 +155,13 @@ private struct ReadingOrderEditorList: View {
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .combine)
             } else {
-                Button(String(localized: "series.order_delete_ios"), role: .destructive) { observer.openDelete() }
-                    .multilineTextAlignment(.center)
+                Button(role: .destructive) { observer.openDelete() } label: {
+                    HStack(spacing: Spacing.xs) {
+                        if observer.isCountingFollowers { ProgressView().accessibilityHidden(true) }
+                        Text(String(localized: "series.order_delete_ios")).multilineTextAlignment(.center)
+                    }
                     .frame(maxWidth: .infinity)
+                }
                     .confirmationDialog(
                         observer.deletion.map { _ in ReadingOrderEditorText.deleteTitle(observer.name.text) } ?? "",
                         isPresented: Binding(

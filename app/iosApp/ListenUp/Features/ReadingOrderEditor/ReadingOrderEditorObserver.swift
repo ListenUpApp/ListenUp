@@ -12,6 +12,7 @@ final class ReadingOrderEditorObserver {
     /// Why the last name was refused; the saved one stays.
     private(set) var nameError: String?
     private(set) var seriesName = ""
+    private(set) var hasSubSeries = false
     private(set) var rows: [ReadingOrderRow] = []
     private(set) var isOnline = true
     private(set) var deletion: ReadingOrderDeletion?
@@ -23,20 +24,17 @@ final class ReadingOrderEditorObserver {
 
     /// The removals that can still be undone, newest last.
     private var removals: [Removal] = []
-    /// The question can be asked: an open dialog keeps the sentence it opened with, so it waits a moment for the
-    /// follower count.
-    private var isQuestionReady = false
-    private var countDeadline: Task<Void, Never>?
     /// The order's saved name, for the word that it was deleted.
     private var orderName = ""
     private var deleteNews = DeleteNews.none
-    /// Done was pressed, and a name is on its way to being saved or refused.
-    private var isFinishing = false
 
     var canUndo: Bool { !removals.isEmpty }
+    /// Delete was pressed, and the question waits to hear who follows the order: an open dialog keeps the sentence it
+    /// opened with.
+    var isCountingFollowers: Bool { deletion?.step == .counting }
     /// The question is open. Once deleting begins the dialog goes, and the sheet itself says so.
-    var isConfirmingDelete: Bool { deletion?.isDeleting == false && isQuestionReady }
-    var isDeleting: Bool { deletion?.isDeleting == true }
+    var isConfirmingDelete: Bool { deletion?.step == .asking }
+    var isDeleting: Bool { deletion?.step == .deleting }
 
     /// The reader's own delete, said once: whichever comes first of the order going and the event saying so. The sheet
     /// closes on the one and may never hear the other.
@@ -82,25 +80,26 @@ final class ReadingOrderEditorObserver {
         if nameError != nil { viewModel.clearNameError() }
     }
 
-    /// Saves a name typed since the last time, on leaving the field and before the sheet closes.
+    /// Saves a name typed since the last time, on leaving the field.
     func commitName() {
         if let typed = name.commit() { viewModel.commitName(name: typed) }
     }
 
-    /// Done. A name typed just now is saved first, and if it is refused the sheet stays to say so: closing over the
-    /// refusal would leave the reader believing it was saved.
+    /// Done. The name is saved first, and `Finished` closes the sheet; refused, the sheet stays open to say so. Before
+    /// the order is read, or while it is being deleted, there is nothing to save and no `Finished` to wait for.
     func finish() {
-        guard let typed = name.commit() else {
+        guard !isLoading, !isDeleting else {
             didFinish = true
             return
         }
-        isFinishing = true
-        viewModel.commitName(name: typed)
-        // Nothing answers a name the shared code tidies back to the saved one ("  Ultimate ").
-        Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(600))
-            if let self, isFinishing { didFinish = true }
-        }
+        // Committed: the field losing focus as the sheet closes must not save it a second time.
+        _ = name.commit()
+        viewModel.finish(name: name.text)
+    }
+
+    /// The sheet went some other way, swiped down for one: a name still being typed is saved too.
+    func leave() {
+        if !isLoading, !didFinish { viewModel.commitNameOnLeaving(name: name.text) }
     }
 
     // MARK: - Books
@@ -173,50 +172,19 @@ final class ReadingOrderEditorObserver {
         isLoading = false
         let savedName = ready.name
         orderName = savedName
-        let before = name
         name.saved(savedName)
         showNameError(ready.nameError?.message)
-        if isFinishing {
-            if nameError != nil { isFinishing = false } else if name != before { didFinish = true }
-        }
         seriesName = ready.seriesName
+        hasSubSeries = ready.hasSubSeries
         rows = ready.rows.map(ReadingOrderRow.init)
         isOnline = ready.isOnline
-        let hasFailed = isDeleting && ready.deletion?.isDeleting == false
-        prepareQuestion(hasFailed ? nil : ready.deletion, isOnline: ready.isOnline)
-        // The app has said why; the question is withdrawn rather than asked again over that.
-        if hasFailed {
-            deleteNews = .none
-            viewModel.dismissDelete()
-        } else if ready.deletion?.isDeleting == true {
+        let wasDeleting = isDeleting
+        deletion = ready.deletion.map { ReadingOrderDeletion($0, orderName: savedName) }
+        if isDeleting {
             deleteNews = .awaited
-        }
-        deletion = hasFailed ? nil : ready.deletion.map { deletion in
-            ReadingOrderDeletion(
-                message: ReadingOrderEditorText.deleteMessage(
-                    deletion.followers, orderName: savedName, seriesName: ready.seriesName
-                ),
-                isDeleting: deletion.isDeleting
-            )
-        }
-    }
-
-    /// Asks once the count is in, at once when none can come, and without it when it is slow.
-    private func prepareQuestion(_ deletion: OrderDeletionUi?, isOnline: Bool) {
-        guard let deletion else {
-            countDeadline?.cancel()
-            countDeadline = nil
-            isQuestionReady = false
-            return
-        }
-        if case .unknown = deletion.followers.sealedType(), isOnline {
-            guard !isQuestionReady, countDeadline == nil else { return }
-            countDeadline = Task { [weak self] in
-                try? await Task.sleep(for: .milliseconds(600))
-                if !Task.isCancelled { self?.isQuestionReady = true }
-            }
-        } else {
-            isQuestionReady = true
+        } else if wasDeleting {
+            // It failed, and the app has said why.
+            deleteNews = .none
         }
     }
 
@@ -246,6 +214,8 @@ final class ReadingOrderEditorObserver {
             if count > 0 { announce(ReadingOrderEditorText.added(count)) }
         case .deleted(let deletedType):
             if deleteNews != .told { tellDeleted(deletedType.value.orderName) }
+        case .finished:
+            didFinish = true
         case .lifted, .dropped, .liftCancelled:
             // A drag here is the List's own: the shared lift is for platforms that draw theirs.
             break

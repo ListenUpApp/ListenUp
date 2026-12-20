@@ -11,36 +11,33 @@ enum ReadingOrderEditorText {
         String(format: String(localized: "series.order_books_heading"), Int32(count))
     }
 
-    /// "Everyone who can see Cosmere can choose this order."
-    static func whoCanChoose(seriesName: String) -> String {
-        String(localized: .seriesOrderNewNoteFlat(seriesName))
-    }
-
-    /// The same for an order about to be made, with where its books may come from: "Books can come from Cosmere and its
-    /// sub-series. Everyone who can see Cosmere can choose this order."
-    static func newOrderNote(seriesName: String, hasSubSeries: Bool) -> String {
-        hasSubSeries ? String(localized: .seriesOrderNewNote(seriesName)) : whoCanChoose(seriesName: seriesName)
+    /// Under an order's series, new or made: "Books can come from Cosmere and its sub-series. Everyone who can see
+    /// Cosmere can choose this order.", the first part only where there are sub-series.
+    static func seriesNote(seriesName: String, hasSubSeries: Bool) -> String {
+        hasSubSeries
+            ? String(localized: .seriesOrderNewNote(seriesName))
+            : String(localized: .seriesOrderNewNoteFlat(seriesName))
     }
 
     /// The question's title, for VoiceOver and for where the system shows one: "Delete Ultimate Read Order?"
     static func deleteTitle(_ orderName: String) -> String { String(localized: .seriesOrderDeleteTitle(orderName)) }
 
-    /// Who the delete reaches: "3 people follow “Ultimate Read Order”, you included. They'll go back to…"
-    static func deleteMessage(_ followers: any OrderFollowersUi, orderName: String, seriesName: String) -> String {
+    /// Who the delete reaches: "3 people follow “Ultimate Read Order”, you included. You'll all stop…"
+    static func deleteMessage(_ followers: any OrderFollowersUi, orderName: String) -> String {
         switch followers.sealedType() {
-        case .unknown: String(localized: .seriesOrderDeleteBodyUnknownIos(orderName, seriesName))
+        case .counting, .unknown: String(localized: .seriesOrderDeleteBodyUnknownIos(orderName))
         case .nobody: String(localized: .seriesOrderDeleteBodyNobodyIos(orderName))
-        case .onlyYou: String(localized: .seriesOrderDeleteBodyOnlyYouIos(orderName, seriesName))
-        case .onePerson: String(localized: .seriesOrderDeleteBodyOnePersonIos(orderName, seriesName))
-        case .people(let peopleType): people(peopleType.value, orderName: orderName, seriesName: seriesName)
+        case .onlyYou: String(localized: .seriesOrderDeleteBodyOnlyYouIos(orderName))
+        case .onePerson: String(localized: .seriesOrderDeleteBodyOnePersonIos(orderName))
+        case .people(let peopleType): people(peopleType.value, orderName: orderName)
         }
     }
 
-    private static func people(_ people: OrderFollowersUiPeople, orderName: String, seriesName: String) -> String {
+    private static func people(_ people: OrderFollowersUiPeople, orderName: String) -> String {
         let format = people.includesYou
             ? String(localized: "series.order_delete_body_people_with_you_ios")
             : String(localized: "series.order_delete_body_people_ios")
-        return String(format: format, people.count, orderName, seriesName)
+        return String(format: format, people.count, orderName)
     }
 
     // MARK: - Books to add

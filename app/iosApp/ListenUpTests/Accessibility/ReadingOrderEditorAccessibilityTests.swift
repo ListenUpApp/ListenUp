@@ -51,6 +51,17 @@ struct ReadingOrderEditorAccessibilityTests {
         #expect(hosted.stop(labelled: "Undo") == nil)
     }
 
+    @Test func theSeriesNoteMentionsSubSeriesOnlyWhereThereAreSome() async {
+        let parent = await editor()
+        defer { parent.close() }
+        let everyone = "Everyone who can see Cosmere can choose this order."
+        #expect(parent.stop(labelled: "Books can come from Cosmere and its sub-series. \(everyone)") != nil,
+                "\(parent.tree)")
+        let flat = await editor(Fixture.ready(hasSubSeries: false))
+        defer { flat.close() }
+        #expect(flat.stop(labelled: everyone) != nil, "\(flat.tree)")
+    }
+
     @Test func theOfflineNoteReadsAsOneStopAndOnlyOffline() async {
         let online = await editor()
         defer { online.close() }

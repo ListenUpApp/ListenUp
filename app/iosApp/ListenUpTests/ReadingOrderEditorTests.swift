@@ -86,11 +86,12 @@ struct ReadingOrderNameDraftTests {
 @Suite("Reading order editor text")
 struct ReadingOrderEditorTextTests {
     private func message(_ followers: any OrderFollowersUi) -> String {
-        ReadingOrderEditorText.deleteMessage(followers, orderName: "Ultimate", seriesName: "Cosmere")
+        ReadingOrderEditorText.deleteMessage(followers, orderName: "Ultimate")
     }
 
     @Test func theDeleteDialogSaysWhoFollowsTheOrder() {
-        let after = "go back to Series Order for Cosmere. Books and progress aren't affected."
+        let after = "stop following it. Books and progress aren't affected."
+        #expect(message(OrderFollowersUiCounting.shared) == "Anyone who follows “Ultimate” will \(after)")
         #expect(message(OrderFollowersUiUnknown.shared) == "Anyone who follows “Ultimate” will \(after)")
         #expect(message(OrderFollowersUiNobody.shared)
             == "No one follows “Ultimate”. Books and progress aren't affected.")
@@ -99,7 +100,7 @@ struct ReadingOrderEditorTextTests {
         #expect(message(OrderFollowersUiPeople(count: 3, includesYou: false))
             == "3 people follow “Ultimate”. They'll \(after)")
         #expect(message(OrderFollowersUiPeople(count: 3, includesYou: true))
-            == "3 people follow “Ultimate”, you included. They'll \(after)")
+            == "3 people follow “Ultimate”, you included. You'll all \(after)")
     }
 
     @Test func countsReadRightForOneAndForMany() {
@@ -185,41 +186,52 @@ struct ReadingOrderEditorObserverTests {
         #expect(observer.undoRemoval() == nil)
     }
 
-    // MARK: - Done
-
-    @Test func doneClosesAtOnceWhenTheNameIsUntouched() {
+    /// An Undo that couldn't be saved: the same removal comes again, or the reader would have nothing left to tap.
+    @Test func anUndoThatFailsIsOfferedAgain() {
         let observer = Fixture.observer()
-        observer.finish()
-        #expect(observer.didFinish)
+        let token = RemovedBookToken()
+        observer.handle(ReadingOrderEditorEventRemoved(title: "Elantris", undo: token))
+        #expect(observer.undoRemoval() == "Elantris")
+        #expect(!observer.canUndo)
+        observer.handle(ReadingOrderEditorEventRemoved(title: "Elantris", undo: token))
+        #expect(observer.canUndo)
+        #expect(observer.undoRemoval() == "Elantris")
     }
 
-    @Test func doneWaitsForATypedNameToBeSaved() {
+    // MARK: - Done
+
+    /// Done closes when the shared code says the name is saved, and not before.
+    @Test func doneWaitsToHearThatTheNameIsSaved() {
         let observer = Fixture.observer()
         observer.typeName("Cosmere in order")
         observer.finish()
-        #expect(!observer.didFinish)
         observer.apply(Fixture.ready(name: "Cosmere in order"))
+        #expect(!observer.didFinish)
+        observer.handle(ReadingOrderEditorEventFinished.shared)
         #expect(observer.didFinish)
     }
 
     /// Closing over a refusal would leave the reader believing the new name was saved.
-    @Test func doneStaysOpenWhenTheNameIsRefusedThenClosesOnTheNextPress() {
+    @Test func aRefusedNameKeepsTheEditorOpenHoweverOftenDoneIsPressed() {
         let observer = Fixture.observer()
         observer.typeName("In-world chronology")
         observer.finish()
         observer.apply(Fixture.ready(nameError: Fixture.nameTaken))
+        observer.finish()
         #expect(!observer.didFinish)
         #expect(observer.name.text == "In-world chronology")
-        observer.finish()
-        #expect(observer.didFinish)
+        #expect(observer.nameError == "This series already has a reading order with that name.")
     }
 
-    @Test func doneClosesEvenIfNothingAnswers() async throws {
-        let observer = Fixture.observer()
-        observer.typeName("  Ultimate Read Order  ")
-        observer.finish()
-        for _ in 0..<300 where !observer.didFinish { try await Task.sleep(for: .milliseconds(10)) }
-        #expect(observer.didFinish)
+    /// The shared code has no order to finish then, and says nothing.
+    @Test func doneClosesAtOnceWhileThereIsNothingToSave() {
+        let loading = Fixture.observer(ReadingOrderEditorUiStateLoading.shared)
+        loading.finish()
+        #expect(loading.didFinish)
+        let deletion = Fixture.deletion(OrderFollowersUiOnlyYou.shared, isDeleting: true)
+        let deleting = Fixture.observer(Fixture.ready(deletion: deletion))
+        deleting.finish()
+        #expect(deleting.didFinish)
     }
 
     // MARK: - Deleting
@@ -228,7 +240,6 @@ struct ReadingOrderEditorObserverTests {
         let observer = Fixture.observer(Fixture.ready(
             deletion: Fixture.deletion(OrderFollowersUiPeople(count: 3, includesYou: true))
         ))
-        #expect(observer.deletion?.isDeleting == false)
         #expect(observer.deletion?.message.hasPrefix("3 people follow “Ultimate Read Order”, you included.") == true)
         #expect(observer.isConfirmingDelete)
         observer.apply(Fixture.ready(deletion: Fixture.deletion(OrderFollowersUiUnknown.shared, isDeleting: true)))
@@ -256,38 +267,35 @@ struct ReadingOrderEditorObserverTests {
         #expect(spoken.isEmpty)
     }
 
-    /// The app has already said why it failed; asking again over that would be a second dialog.
-    @Test func aDeleteThatFailsReturnsToTheEditorWithoutAskingAgain() {
+    /// The app says why it failed, and the question is gone. Someone else's delete afterwards isn't the reader's.
+    @Test func aDeleteThatFailsReturnsToTheEditor() {
+        var spoken: [String] = []
         let deletion = Fixture.deletion(OrderFollowersUiOnlyYou.shared, isDeleting: true)
-        let observer = Fixture.observer(Fixture.ready(deletion: deletion))
-        observer.apply(Fixture.ready(deletion: Fixture.deletion(OrderFollowersUiOnlyYou.shared)))
+        let observer = Fixture.observer(Fixture.ready(deletion: deletion), announce: { spoken.append($0) })
+        observer.apply(Fixture.ready())
         #expect(!observer.isDeleting)
         #expect(!observer.isConfirmingDelete)
+        #expect(!observer.didFinish)
+        observer.apply(ReadingOrderEditorUiStateGone.shared)
+        #expect(spoken.isEmpty)
     }
 
-    /// An open dialog keeps the sentence it opened with, so the question waits for the count that is on its way.
+    /// An open dialog keeps the sentence it opened with, so the question waits for the count.
     @Test func theQuestionWaitsForTheFollowerCount() {
         let observer = Fixture.observer()
-        observer.apply(Fixture.ready(deletion: Fixture.deletion(OrderFollowersUiUnknown.shared)))
+        observer.apply(Fixture.ready(deletion: Fixture.deletion(OrderFollowersUiCounting.shared)))
+        #expect(observer.isCountingFollowers)
         #expect(!observer.isConfirmingDelete)
         observer.apply(Fixture.ready(deletion: Fixture.deletion(OrderFollowersUiOnlyYou.shared)))
+        #expect(!observer.isCountingFollowers)
         #expect(observer.isConfirmingDelete)
     }
 
-    @Test func offlineNoCountIsComingSoTheQuestionOpensAtOnce() {
+    /// No answer is an answer: online or off, the question is asked without a number.
+    @Test func withNoCountToWaitForTheQuestionOpensAtOnce() {
         let unknown = Fixture.deletion(OrderFollowersUiUnknown.shared)
+        #expect(Fixture.observer(Fixture.ready(deletion: unknown)).isConfirmingDelete)
         #expect(Fixture.observer(Fixture.ready(isOnline: false, deletion: unknown)).isConfirmingDelete)
-    }
-
-    @Test func theQuestionOpensEvenIfTheCountNeverComes() async throws {
-        let unknown = Fixture.deletion(OrderFollowersUiUnknown.shared)
-        let observer = Fixture.observer(Fixture.ready(deletion: unknown))
-        for _ in 0..<300 where !observer.isConfirmingDelete { try await Task.sleep(for: .milliseconds(10)) }
-        #expect(observer.isConfirmingDelete)
-        observer.apply(Fixture.ready())
-        #expect(!observer.isConfirmingDelete)
-        observer.apply(Fixture.ready(deletion: unknown))
-        #expect(!observer.isConfirmingDelete)
     }
 
     // MARK: - Adding books

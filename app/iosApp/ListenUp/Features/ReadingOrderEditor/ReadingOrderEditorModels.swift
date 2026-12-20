@@ -102,10 +102,28 @@ extension ReadingOrderNameDraft {
     }
 }
 
-/// The question before the order is deleted, then the wait while it is.
+/// Deleting the order: finding out who follows it, the question, then the wait while it goes.
 struct ReadingOrderDeletion: Equatable {
+    enum Step { case counting, asking, deleting }
+
+    let step: Step
     let message: String
-    let isDeleting: Bool
+}
+
+extension ReadingOrderDeletion {
+    init(_ deletion: OrderDeletionUi, orderName: String) {
+        let step: Step = if deletion.isDeleting {
+            .deleting
+        } else if case .counting = deletion.followers.sealedType() {
+            .counting
+        } else {
+            .asking
+        }
+        self.init(
+            step: step,
+            message: ReadingOrderEditorText.deleteMessage(deletion.followers, orderName: orderName)
+        )
+    }
 }
 
 /// The books that could go in the order, under the series page's headings.

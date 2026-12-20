@@ -35,7 +35,7 @@ struct NewReadingOrderSheet: View {
                 } header: {
                     Text(String(localized: "series.order_name_label"))
                 } footer: {
-                    Text(ReadingOrderEditorText.newOrderNote(seriesName: seriesName, hasSubSeries: hasSubSeries))
+                    Text(ReadingOrderEditorText.seriesNote(seriesName: seriesName, hasSubSeries: hasSubSeries))
                 }
             }
             .navigationTitle(String(localized: "series.order_new_ios"))

@@ -15,11 +15,11 @@ enum ReadingOrderEditorFixture {
 
     static func ready(
         name: String = "Ultimate Read Order", nameError: (any AppError)? = nil, rows: [OrderedBookRow] = rows,
-        isOnline: Bool = true, deletion: OrderDeletionUi? = nil
+        hasSubSeries: Bool = true, isOnline: Bool = true, deletion: OrderDeletionUi? = nil
     ) -> any ReadingOrderEditorUiState {
         ReadingOrderEditorUiStateReady(
-            name: name, nameError: nameError, seriesName: "Cosmere", rows: rows, liftedEntryId: nil,
-            isOnline: isOnline, deletion: deletion
+            name: name, nameError: nameError, seriesName: "Cosmere", hasSubSeries: hasSubSeries, rows: rows,
+            liftedEntryId: nil, isOnline: isOnline, deletion: deletion
         )
     }
 
