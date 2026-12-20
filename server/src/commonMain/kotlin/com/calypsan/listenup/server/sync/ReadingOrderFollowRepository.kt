@@ -195,3 +195,12 @@ class ReadingOrderFollowRepository(
         const val SQLITE_IN_CHUNK = 900
     }
 }
+    /** How many people with a live account follow [orderId]. */
+    suspend fun countFollowers(orderId: String): Int =
+        suspendTransaction(db) {
+            db.readingOrderFollowsQueries
+                .countLiveFollowers(orderId)
+                .executeAsOne()
+                .toInt()
+        }
+

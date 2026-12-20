@@ -248,9 +248,8 @@ internal class ReadingOrderServiceImpl(
                 gate.failure
             }
 
-            // A follow is a row per series, so someone who chose the order on two has two.
             is EditGate.Allowed -> {
-                AppResult.Success(follows.liveFollowersOf(gate.order.id).distinctBy { it.userId }.size)
+                AppResult.Success(follows.countFollowers(gate.order.id))
             }
         }
 
