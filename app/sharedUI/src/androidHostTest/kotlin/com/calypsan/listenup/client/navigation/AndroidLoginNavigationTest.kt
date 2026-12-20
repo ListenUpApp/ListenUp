@@ -34,6 +34,7 @@ import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import com.calypsan.listenup.api.error.AuthError
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -124,13 +125,13 @@ class AndroidLoginNavigationTest {
 
     // Thrown on into the screen's scope, it would end the app.
     @Test
-    fun `changing server while secure storage is out leaves the listener where they were`() {
+    fun `changing server while secure storage is out says so and leaves the listener where they were`() {
         everySuspend { server.disconnectFromServer() } calls { throw SecureStorageUnavailableException("server_url") }
         showSignIn()
 
         composeRule.onNodeWithText("Change server").performScrollTo().performClick()
-        composeRule.waitForIdle()
 
+        composeRule.onNodeWithText(AuthError.CredentialsUnavailable().message).assertExists()
         composeRule.onNodeWithText("Forgot password?").assertExists()
     }
 }

@@ -85,6 +85,9 @@ interface AuthSession {
      * persisted; one that can't be read right now is kept, not taken for none. Contrast with
      * [clearAuthTokens], the full wipe for deliberate sign-out, account deletion, and
      * server-instance change.
+     *
+     * @throws com.calypsan.listenup.core.SecureStorageUnavailableException when a token can't be deleted right now. The
+     *   session has ended all the same; calling again finishes the deleting.
      */
     suspend fun clearSessionCredentials()
 
@@ -226,11 +229,14 @@ interface ServerConfig {
     /** Refresh only the stored local (LAN) URL and publish [activeUrl] — no auth side effects. Used by IP-follow. */
     suspend fun updateLocalUrl(url: ServerUrl)
 
+    /** Forgets every address of the current server and nothing else. Only deletes, so an unreadable store can't stop it. */
+    suspend fun forgetServerAddress()
+
     /**
      * Disconnect from current server (clears URL and auth data).
      *
-     * @throws com.calypsan.listenup.core.SecureStorageUnavailableException when secure storage is out. Nothing is
-     *   cleared if where the local library came from can't be told: the next server would inherit it.
+     * @throws com.calypsan.listenup.core.SecureStorageUnavailableException when the server the local library came
+     *   from can't be read or recorded right now. Nothing has been forgotten then.
      */
     suspend fun disconnectFromServer()
 

@@ -493,9 +493,7 @@ private fun authenticatedNavEntries(
     entry<Login> {
         com.calypsan.listenup.client.features.auth.LoginScreen(
             openRegistration = false,
-            onChangeServer = {
-                scope.launch { serverConfig.changeServer() }
-            },
+            onChangeServer = serverConfig::disconnectFromServer,
             onForgotPassword = {
                 backStack.add(ForgotPassword)
             },

@@ -171,9 +171,6 @@ internal class SettingsRepositoryImpl(
      *
      * This mirrors what [com.calypsan.listenup.client.data.connection.ReconnectionSupervisor] already
      * does when it observes a changed server instance id.
-     *
-     * An old address that can't be read is not "none": the change is refused, or the old server's tokens
-     * could follow to the new one.
      */
     override suspend fun setServerUrl(url: ServerUrl) {
         val startMark = TimeSource.Monotonic.markNow()
@@ -317,6 +314,7 @@ internal class SettingsRepositoryImpl(
         // The connection is forgotten below, but the library on the device still came from that
         // server. An install from before the origin was recorded has only the connection to say so
         // — keep it as the library's origin first, or the next server can't tell it is different.
+        // An id that can't be read is not "none", so that stops the disconnect before it forgets anything.
         if (getLibraryServerId() == null) getConnectedServerId()?.let { setLibraryServerId(it) }
         authSession.clearAuthTokens()
         authSession.clearPendingRegistration()

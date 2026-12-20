@@ -1,5 +1,8 @@
 package com.calypsan.listenup.client.data.repository
 
+import com.calypsan.listenup.client.data.remote.RpcAuthRecoveryImpl
+import com.calypsan.listenup.client.data.remote.AuthRecoveryOutcome
+import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.dto.auth.AccessToken
 import com.calypsan.listenup.api.dto.auth.RefreshToken
@@ -32,6 +35,7 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
@@ -42,7 +46,6 @@ import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.runCurrent
 
 private fun createTestServerInfo(
     setupRequired: Boolean,
@@ -888,6 +891,24 @@ class AuthSessionStoreTest :
             }
         }
 
+        // How an expired call reaches it: the recovery must not take the unreadable id for a reason to try again.
+        test("a dead session whose user id can't be read is over for the call that found it dead") {
+            runTest {
+                val store = createStore(storage = BlippingStorage(mutableMapOf("user_id" to Int.MAX_VALUE)))
+                store.saveAuthTokens(AccessToken("a"), RefreshToken("r"), "s1", "user001")
+                val recovery =
+                    RpcAuthRecoveryImpl(
+                        authSession = store,
+                        refreshAccessToken = { AppResult.Failure(AuthError.InvalidRefreshToken(familyRevoked = false)) },
+                        apiClientFactory = mock(),
+                    )
+
+                recovery.refreshAndRebuild() shouldBe AuthRecoveryOutcome.SessionInvalid
+
+                store.authState.value shouldBe AuthState.SessionLapsed(UserId("user001"))
+            }
+        }
+
         test("a session that ends while nobody can say whose it was stays undecided, and is a lapsed one once read") {
             runTest {
                 val unreadable = mutableMapOf("user_id" to Int.MAX_VALUE)
@@ -921,6 +942,41 @@ class AuthSessionStoreTest :
 
                 disk.data.keys shouldBe setOf("access_token", "user_id")
                 store.authState.value shouldBe AuthState.SessionLapsed(UserId("user001"))
+            }
+        }
+
+        // The registration flag is a hint for an offline launch; the server's own answer is what counts.
+        for (setupRequired in [true, false]) {
+            test("checkServerStatus, setupRequired=$setupRequired: storage that refuses the registration flag doesn't hold it up") {
+                runTest {
+                    val store =
+                        createStore(
+                            storage = RefusingStorage(),
+                            instanceRepository = serverSaying(setupRequired),
+                        )
+
+                    val state = store.checkServerStatus()
+
+                    state shouldBe if (setupRequired) AuthState.NeedsSetup else AuthState.NeedsLogin(openRegistration = true)
+                    store.authState.value shouldBe state
+                }
+            }
+        }
+
+        test("refreshOpenRegistration shows the server's answer even when storage refuses to keep it") {
+            runTest {
+                val instanceRepository = createMockInstanceRepository()
+                everySuspend { instanceRepository.getServerInfo(forceRefresh = true) } sequentiallyReturns
+                    [
+                        AppResult.Success(createTestServerInfo(setupRequired = false, registrationPolicy = RegistrationPolicy.CLOSED)),
+                        AppResult.Success(createTestServerInfo(setupRequired = false, registrationPolicy = RegistrationPolicy.OPEN)),
+                    ]
+                val store = createStore(storage = RefusingStorage(), instanceRepository = instanceRepository)
+                store.checkServerStatus() shouldBe AuthState.NeedsLogin(openRegistration = false)
+
+                store.refreshOpenRegistration()
+
+                store.authState.value shouldBe AuthState.NeedsLogin(openRegistration = true)
             }
         }
 

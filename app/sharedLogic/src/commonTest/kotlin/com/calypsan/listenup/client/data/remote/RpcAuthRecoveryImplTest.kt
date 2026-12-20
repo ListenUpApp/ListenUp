@@ -70,10 +70,10 @@ class RpcAuthRecoveryImplTest :
                     ),
             )
 
-        test("a dead session that can't be lapsed right now is kept for the next try") {
+        test("a dead session whose tokens can't all be deleted right now is ended again on the next try") {
             runTest {
                 val authSession: ClientAuthSession = mock()
-                everySuspend { authSession.clearSessionCredentials() } throws SecureStorageUnavailableException("user_id")
+                everySuspend { authSession.clearSessionCredentials() } throws SecureStorageUnavailableException("refresh_token")
                 val recovery =
                     RpcAuthRecoveryImpl(
                         authSession = authSession,

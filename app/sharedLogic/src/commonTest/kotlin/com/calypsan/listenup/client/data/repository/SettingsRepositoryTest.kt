@@ -703,6 +703,14 @@ private class OutOfReachStorage(
         disk.read(key)?.also { if (isOut) throw SecureStorageUnavailableException(key) }
 }
 
+/** [disk] during an outage on Android: a plain read folds it into "absent", a credential read reports it. */
+private fun unreadable(disk: SecureStorage): SecureStorage =
+    object : SecureStorage by disk {
+        override suspend fun read(key: String): String? = null
+
+        override suspend fun readCredential(key: String): String? = throw SecureStorageUnavailableException(key)
+    }
+
 /** Stateful in-memory [SecureStorage] so persistence round-trips are exercised, not mocked. */
 private class InMemorySecureStorage : SecureStorage {
     private val store = mutableMapOf<String, String>()
