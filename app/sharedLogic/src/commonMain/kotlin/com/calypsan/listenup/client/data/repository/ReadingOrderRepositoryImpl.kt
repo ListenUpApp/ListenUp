@@ -39,6 +39,8 @@ import com.calypsan.listenup.core.currentEpochMilliseconds
 import com.calypsan.listenup.domain.readingorder.ReadingOrderName
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
@@ -66,6 +68,7 @@ internal class ReadingOrderRepositoryImpl(
     private val collectionBookDao: CollectionBookDao,
     private val channel: RpcChannel<ReadingOrderService>,
 ) : ReadingOrderRepository {
+    private val appScope: CoroutineScope,
     override fun observeReadingOrders(): Flow<ReadingOrders> =
         combine(
             flow = orderDao.observeLive(),
@@ -189,9 +192,14 @@ internal class ReadingOrderRepositoryImpl(
 
     /**
      * A follow still queued is replaced by a clear rather than dropped. The server may hold an earlier choice for
+     *
+     * Runs in [appScope]: it can wait long for a drain, and a reader who closes the screen meanwhile has still asked
+     * for the order to go.
      * that series, which would come back; online, the delete would have cleared it along with the order.
      */
-    override suspend fun delete(id: ReadingOrderId): AppResult<Unit> {
+    override suspend fun delete(id: ReadingOrderId): AppResult<Unit> = appScope.async { deleteNow(id) }.await()
+
+    private suspend fun deleteNow(id: ReadingOrderId): AppResult<Unit> {
         if (liveOrder(id) == null) return AppResult.Success(Unit)
         return offlineEditor.delete(OutboxChannels.ReadingOrders, id.value, ReadingOrderMutation.Delete) {
             val now = currentEpochMilliseconds()

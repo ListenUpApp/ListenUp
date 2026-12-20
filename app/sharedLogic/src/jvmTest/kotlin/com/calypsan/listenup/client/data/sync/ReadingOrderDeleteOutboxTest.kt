@@ -1,5 +1,8 @@
 package com.calypsan.listenup.client.data.sync
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import com.calypsan.listenup.api.ReadingOrderService
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
 import com.calypsan.listenup.api.error.ReadingOrderError
@@ -46,6 +49,22 @@ class ReadingOrderDeleteOutboxTest :
             }
         }
 
+        test("an order whose create landed before the app died is deleted on the server too") {
+            withOrderRig { rig ->
+                val repository = rig.readingOrders()
+                val id = repository.create(COSMERE, "Mine").value()
+                // The server took it, but the app was killed before the reply, so the op looks never sent.
+                rig.server.orders += id.value
+
+                repository.delete(id).value()
+                rig.wave()
+
+                rig.server.calls shouldContainExactly ["delete ${id.value}"]
+                rig.server.orders.shouldBeEmpty()
+                rig.everyOp().shouldBeEmpty()
+            }
+        }
+
         test("a delete the server refuses gives back the order, its books and the follow, in one heal") {
             withOrderRig { rig ->
                 val repository = rig.readingOrders()
@@ -84,6 +103,7 @@ private fun OrderRig.readingOrders(): ReadingOrderRepository {
         authSession = authSession,
         collectionBookDao = db.collectionBookDao(),
         channel = RpcChannel.forTest(mock<ReadingOrderService>()),
+        appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     )
 }
 

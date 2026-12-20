@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.di
 
+import kotlinx.coroutines.CoroutineScope
 import com.calypsan.listenup.client.data.local.db.BookDao
 import com.calypsan.listenup.client.data.local.db.CollectionBookDao
 import com.calypsan.listenup.client.data.local.db.PublicProfileDao
@@ -50,6 +51,7 @@ import org.koin.test.verify.verify
  *  - [PendingImageUploads] — owned by `mediaModule`.
  *  - [BookRepository] — owned by `bookModule`.
  *  - [InboxRepository] — owned by `collectionModule`.
+ *  - [CoroutineScope] (`appScope`) — owned by `appCoreModule`.
  */
 @OptIn(KoinExperimentalAPI::class)
 class SeriesModuleVerifyTest :
@@ -78,6 +80,7 @@ class SeriesModuleVerifyTest :
                         PendingImageUploads::class,
                         ApiClientFactory::class,
                         ServerConfig::class,
+                        CoroutineScope::class,
                         BookRepository::class,
                         InboxRepository::class,
                     ] + RPC_CHANNEL_INLINE_ARGUMENTS,

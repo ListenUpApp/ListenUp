@@ -725,6 +725,7 @@ internal fun withClientSyncEngineAgainstServer(block: suspend ClientEngineScope.
                     authSession = FakeAuthSession(),
                     collectionBookDao = db.collectionBookDao(),
                     channel = readingOrderChannel,
+                    appScope = clientScope,
                 )
             val readingOrderRepository = readingOrdersOn(clientDb, offlineEditor)
 

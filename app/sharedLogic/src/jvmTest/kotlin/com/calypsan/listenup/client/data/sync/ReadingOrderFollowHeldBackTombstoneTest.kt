@@ -1,5 +1,8 @@
 package com.calypsan.listenup.client.data.sync
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import dev.mokkery.mock
 import com.calypsan.listenup.api.ReadingOrderService
 import com.calypsan.listenup.api.SyncStreamService
@@ -195,6 +198,7 @@ private class Device(
             authSession = authSession,
             collectionBookDao = db.collectionBookDao(),
             channel = RpcChannel.forTest(mock<ReadingOrderService>()),
+            appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
         )
 
     init {

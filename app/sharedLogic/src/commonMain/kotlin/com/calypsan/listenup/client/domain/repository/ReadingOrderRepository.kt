@@ -48,7 +48,11 @@ internal interface ReadingOrderRepository {
 
     /**
      * Deletes the order, its entries and the reader's follows of it; what was still waiting to sync about it is
-     * dropped. Deleting an order that is already gone succeeds. Waits for a sync in progress to finish.
+     * dropped. Deleting an order that is already gone succeeds. It waits for a sync in progress to finish, and
+     * once asked for it happens even if the caller is cancelled meanwhile.
+     *
+     * If the server refuses the delete, the order and its entries come back, but the reader's follows don't: each was
+     * cleared by an edit of its own, which the server has already taken.
      */
     suspend fun delete(id: ReadingOrderId): AppResult<Unit>
 
