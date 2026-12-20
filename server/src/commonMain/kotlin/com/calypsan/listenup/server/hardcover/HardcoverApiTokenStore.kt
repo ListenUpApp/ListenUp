@@ -17,6 +17,12 @@ data class UsableApiToken(
     override fun toString(): String = "UsableApiToken(username=$username, token=<redacted>)"
 }
 
+/** The stored API token still sealed, as the key migration reads it, and whether it is marked unreadable. */
+data class SealedApiToken(
+    val tokenEnc: String,
+    val isUnreadable: Boolean,
+)
+
 /**
  * `hardcover_api_token` (#1542): the admin's Hardcover API token, sealed by [cipher] at rest. It is
  * write-only: [status] describes it by its owner, and only [usable] — for catalogue reads — opens it.
@@ -38,7 +44,9 @@ class HardcoverApiTokenStore(
         return when {
             // First: Hardcover's refusal stays the reason even when this server can no longer open the token.
             row.rejected_at != null -> HardcoverApiTokenStatus.Rejected(row.hc_username)
+
             unreadable -> HardcoverApiTokenStatus.Rejected(row.hc_username, unreadable = true)
+
             else -> HardcoverApiTokenStatus.Saved(row.hc_username, row.set_at)
         }
     }
@@ -88,15 +96,15 @@ class HardcoverApiTokenStore(
 
     /**
      * The stored token still sealed, for the key migration ([HardcoverKeyMigration]): null when none is
-     * stored, or it is already rejected or marked unreadable, so the migration leaves it alone.
+     * stored, or Hardcover already rejected it, so the migration leaves it alone.
      */
-    suspend fun sealedForMigration(): String? =
-        storedRow()?.takeIf { it.rejected_at == null && it.unreadable_at == null }?.token_enc
+    suspend fun sealedForMigration(): SealedApiToken? =
+        storedRow()?.takeIf { it.rejected_at == null }?.run { SealedApiToken(token_enc, unreadable_at != null) }
 
     /**
      * Re-encrypts the stored token with this store's cipher, the key migration's write, only while the row
-     * still holds [replacing], the sealed copy [token] was opened from. False when a token saved since is
-     * there instead, which is left as it is.
+     * still holds [replacing], the sealed copy [token] was opened from, and clears any unreadable mark. False
+     * when a token saved since is there instead, which is left as it is.
      */
     suspend fun reseal(
         token: String,

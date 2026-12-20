@@ -135,16 +135,7 @@ fun hardcoverModule(
             )
         }
         single { HardcoverTokenProvider(oauth = get(), store = get(), linker = get(), clock = get()) }
-        single {
-            HardcoverKeyMigration(
-                connections = get(),
-                apiTokens = get(),
-                legacy = get(HARDCOVER_LEGACY_CIPHER),
-                current = get(),
-                linker = get(),
-                notifications = getOrNull(),
-            )
-        } bind AfterRestore::class
+        hardcoverKeyMigration()
         single { HardcoverRateLimiter() }
         single { HardcoverUserGate() }
         single { HardcoverRatingConnection(store = get(), tokens = get()) }
@@ -217,6 +208,30 @@ fun hardcoverModule(
     }
 
 /**
+ * The move onto the dedicated token key, at start-up and (as an [AfterRestore]) after every live restore, when it
+ * also wakes the push and pull workers over the restored connections.
+ */
+private fun Module.hardcoverKeyMigration() {
+    single {
+        val push = get<HardcoverPushWorker>()
+        val pull = get<HardcoverPullWorker>()
+        HardcoverKeyMigration(
+            connections = get(),
+            apiTokens = get(),
+            legacy = get(HARDCOVER_LEGACY_CIPHER),
+            current = get(),
+            linker = get(),
+            notifications = getOrNull(),
+            clock = get(),
+            wakeSync = {
+                push.wakeAll()
+                pull.pullAll()
+            },
+        )
+    } bind AfterRestore::class
+}
+
+/**
  * Reading Hardcover's catalogue (#1542): the admin's sealed API token, the seam that picks it or a
  * borrowed connection ([HardcoverCatalogToken]), and the [HardcoverRatingSource] the metadata registry lists.
  */
@@ -238,6 +253,8 @@ private fun Module.hardcoverCatalog(clientConfigured: Boolean) {
             graphQl = get(),
             rateLimiter = get(),
             settings = get(),
+            notifications = getOrNull(),
+            clock = get(),
         )
     }
     single {

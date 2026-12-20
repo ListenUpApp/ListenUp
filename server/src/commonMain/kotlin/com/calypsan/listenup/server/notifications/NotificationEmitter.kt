@@ -7,6 +7,7 @@ import com.calypsan.listenup.api.push.PushPayload
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.sync.NotificationSyncPayload
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
+import com.calypsan.listenup.server.db.sqldelight.SelectUnreadLiveByType
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
 import com.calypsan.listenup.server.logging.loggerFor
 import com.calypsan.listenup.server.push.PushNotifier
@@ -95,25 +96,44 @@ class NotificationEmitter(
         event: NotificationEvent,
         atMs: Long,
     ) {
+        markUnreadRead(event.wireType, atMs) { row -> decodeOrNull(row.payload) == event }
+    }
+
+    /**
+     * As [markHandled], for a problem that is fixed whatever its details were: marks every unread
+     * notification of [event]'s type read at [atMs], whatever it says. Only [userId]'s when one is given,
+     * since the problem was theirs alone; otherwise everyone's.
+     */
+    suspend fun markTypeHandled(
+        event: NotificationEvent,
+        atMs: Long,
+        userId: String? = null,
+    ) {
+        markUnreadRead(event.wireType, atMs) { row -> userId == null || row.user_id == userId }
+    }
+
+    private suspend fun markUnreadRead(
+        wireType: String,
+        atMs: Long,
+        isHandled: (SelectUnreadLiveByType) -> Boolean,
+    ) {
         try {
             val unread =
                 suspendTransaction(db) {
-                    db.notificationsQueries.selectUnreadLiveByType(event.wireType).executeAsList()
+                    db.notificationsQueries.selectUnreadLiveByType(wireType).executeAsList()
                 }
             unread
-                .filter { row -> decodeOrNull(row.payload) == event }
+                .filter(isHandled)
                 .forEach { row ->
                     val marked = repo.markRead(row.id, userId = row.user_id, readAtMs = atMs)
                     if (marked is AppResult.Failure) {
-                        log.warn {
-                            "notification mark-handled failed: type=${event.wireType} code=${marked.error.code}"
-                        }
+                        log.warn { "notification mark-handled failed: type=$wireType code=${marked.error.code}" }
                     }
                 }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            log.warn { "notification mark-handled failed: type=${event.wireType} ${e::class.simpleName.orEmpty()}" }
+            log.warn { "notification mark-handled failed: type=$wireType ${e::class.simpleName.orEmpty()}" }
         }
     }
 

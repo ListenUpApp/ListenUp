@@ -4,8 +4,11 @@ import com.calypsan.listenup.api.dto.admin.HardcoverSourceStatus
 import com.calypsan.listenup.api.dto.admin.RatingSourceUnavailable
 import com.calypsan.listenup.api.error.AdminError
 import com.calypsan.listenup.api.error.HardcoverError
+import com.calypsan.listenup.api.notifications.NotificationEvent
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.server.notifications.NotificationEmitter
 import com.calypsan.listenup.server.settings.ServerSettingsRepository
+import kotlin.time.Clock
 
 /** `server_settings` key for the "Hardcover metadata" switch. Absent = on. */
 const val HARDCOVER_METADATA_ENABLED_KEY = "hardcover.metadata.enabled"
@@ -30,6 +33,8 @@ class HardcoverSourceSettings(
     private val graphQl: HardcoverGraphQlClient,
     private val rateLimiter: HardcoverRateLimiter,
     private val settings: ServerSettingsRepository,
+    private val notifications: NotificationEmitter? = null,
+    private val clock: Clock = Clock.System,
 ) {
     /** What Admin → Hardcover shows. */
     suspend fun status(): HardcoverSourceStatus =
@@ -64,6 +69,7 @@ class HardcoverSourceSettings(
         return when (val me = graphQl.me(token)) {
             is MeResult.Found -> {
                 apiTokens.save(token, me.me.username)
+                markNoticesHandled()
                 AppResult.Success(status())
             }
 
@@ -80,7 +86,16 @@ class HardcoverSourceSettings(
     /** Removes the token; catalogue reads borrow a connected account again. */
     suspend fun clearApiToken(): HardcoverSourceStatus {
         apiTokens.clear()
+        markNoticesHandled()
         return status()
+    }
+
+    /** The token a notice was about is replaced or gone, so nobody is left one that still asks for it. */
+    private suspend fun markNoticesHandled() {
+        notifications?.markTypeHandled(
+            NotificationEvent.HardcoverApiTokenUnusable(unreadable = false),
+            atMs = clock.now().toEpochMilliseconds(),
+        )
     }
 
     /** Whose Hardcover account catalogue reads (ratings included) use right now. */

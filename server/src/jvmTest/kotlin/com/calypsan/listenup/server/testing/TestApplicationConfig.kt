@@ -59,6 +59,7 @@ fun ApplicationTestBuilder.useIsolatedTestConfig(
     hardcoverApiBaseUrl: String? = null,
     databaseFile: File? = null,
     jwtSecret: String = "x".repeat(32),
+    hardcoverTokenKey: String = "h".repeat(48),
 ) {
     val tmp = databaseFile ?: Files.createTempFile("listenup-test-", ".db").toFile().apply { deleteOnExit() }
     environment {
@@ -67,7 +68,7 @@ fun ApplicationTestBuilder.useIsolatedTestConfig(
                 "database.jdbcUrl" to "jdbc:sqlite:${tmp.absolutePath}",
                 "auth.refreshPepper" to "x".repeat(32),
                 "jwt.secret" to jwtSecret,
-                "hardcover.tokenKey" to "h".repeat(48),
+                "hardcover.tokenKey" to hardcoverTokenKey,
                 "jwt.issuer" to "listenup",
                 "jwt.audience" to "listenup-client",
                 // Disable the lost-response reuse-grace window so integration tests can pin the

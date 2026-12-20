@@ -1,11 +1,13 @@
 package com.calypsan.listenup.server.notifications
 
 import com.calypsan.listenup.api.contractJson
+import com.calypsan.listenup.api.dto.hardcover.HardcoverBrokenReason
 import com.calypsan.listenup.api.notifications.NotificationEvent
 import com.calypsan.listenup.api.notifications.NotificationPreference
 import com.calypsan.listenup.api.push.PushPayload
 import com.calypsan.listenup.server.db.UserRoleColumn
 import com.calypsan.listenup.server.hardcover.HangingPushNotifier
+import com.calypsan.listenup.server.hardcover.MintedNotifications
 import com.calypsan.listenup.server.hardcover.inRealTime
 import com.calypsan.listenup.server.push.PushNotifier
 import com.calypsan.listenup.server.push.PushWatcher
@@ -231,6 +233,27 @@ class NotificationEmitterTest :
             }
         }
 
+        test("markTypeHandled reads every notification of the type, whatever it says, only for the user given") {
+            withSqlDatabase {
+                val [emitter, _] = emitterFixture(RecordingPushNotifier())
+                val minted = MintedNotifications(sql)
+                runTest {
+                    val everyone = NotificationAudience.Users(["u-1", "u-2"])
+                    emitter.emit(NotificationEvent.HardcoverReconnect(HardcoverBrokenReason.REVOKED), everyone)
+                    emitter.emit(NotificationEvent.HardcoverReconnect(HardcoverBrokenReason.CANNOT_DECRYPT), everyone)
+                    emitter.emit(NotificationEvent.RegistrationApproval(userId = "u-p"), everyone)
+
+                    emitter.markTypeHandled(NotificationEvent.HardcoverReconnect(), atMs = 7L, userId = "u-1")
+
+                    minted.unreadFor("u-1") shouldBe [NotificationEvent.RegistrationApproval(userId = "u-p")]
+                    minted.unreadFor("u-2").size shouldBe 3
+
+                    emitter.markTypeHandled(NotificationEvent.HardcoverReconnect(), atMs = 8L)
+
+                    minted.unreadFor("u-2") shouldBe [NotificationEvent.RegistrationApproval(userId = "u-p")]
+                }
+            }
+        }
     })
 
 /** Records every [notify] call so tests can assert exactly what was pushed, to whom, in order. */

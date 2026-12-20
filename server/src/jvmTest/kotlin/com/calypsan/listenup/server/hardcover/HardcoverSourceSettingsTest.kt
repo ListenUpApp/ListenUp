@@ -6,8 +6,12 @@ import com.calypsan.listenup.api.dto.admin.RatingSourceUnavailable
 import com.calypsan.listenup.api.dto.auth.RegistrationPolicy
 import com.calypsan.listenup.api.error.AdminError
 import com.calypsan.listenup.api.error.HardcoverError
+import com.calypsan.listenup.api.notifications.NotificationEvent
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.server.db.UserRoleColumn
+import com.calypsan.listenup.server.notifications.NotificationAudience
 import com.calypsan.listenup.server.settings.ServerSettingsRepository
+import com.calypsan.listenup.server.testing.seedTestUser
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldBeNull
@@ -40,6 +44,7 @@ private class SettingsRig(
             graphQl = hardcover.client(),
             rateLimiter = limiter,
             settings = ServerSettingsRepository(rig.sql, RegistrationPolicy.OPEN),
+            notifications = rig.minted.emitter,
         )
 }
 
@@ -121,6 +126,45 @@ class HardcoverSourceSettingsTest :
                     .shouldBeInstanceOf<AdminError.InvalidInput>()
                 settings.setApiToken("x".repeat(5_000)).shouldBeInstanceOf<AppResult.Failure>()
                 hardcover.asked shouldBe []
+            }
+        }
+
+        test("saving or removing the token marks every admin's API-token notification handled") {
+            val fixes: List<suspend HardcoverSourceSettings.() -> Any> =
+                listOf({ setApiToken(ADMIN_TOKEN) }, { clearApiToken() })
+            fixes.forEach { fix ->
+                settingsTest { rig ->
+                    rig.sql.seedTestUser("root-1", UserRoleColumn.ROOT)
+                    rig.sql.seedTestUser("admin-1", UserRoleColumn.ADMIN)
+                    [true, false].forEach { unreadable ->
+                        rig.minted.emitter.emit(
+                            NotificationEvent.HardcoverApiTokenUnusable(unreadable),
+                            NotificationAudience.Admins,
+                        )
+                    }
+
+                    val _ = settings.fix()
+
+                    ["root-1", "admin-1"].forEach { admin ->
+                        rig.minted.forUser(admin).size shouldBe 2
+                        rig.minted.unreadFor(admin) shouldBe []
+                    }
+                }
+            }
+        }
+
+        test("a refused token leaves the API-token notifications waiting") {
+            settingsTest { rig ->
+                rig.sql.seedTestUser("admin-1", UserRoleColumn.ADMIN)
+                rig.minted.emitter.emit(
+                    NotificationEvent.HardcoverApiTokenUnusable(unreadable = false),
+                    NotificationAudience.Admins,
+                )
+                hardcover.rejected = setOf(WRONG_TOKEN)
+
+                settings.setApiToken(WRONG_TOKEN).shouldBeInstanceOf<AppResult.Failure>()
+
+                rig.minted.unreadFor("admin-1").size shouldBe 1
             }
         }
 

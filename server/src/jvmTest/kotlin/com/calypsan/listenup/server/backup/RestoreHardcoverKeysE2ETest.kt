@@ -14,14 +14,22 @@ import com.calypsan.listenup.server.hardcover.HardcoverLinker
 import com.calypsan.listenup.server.hardcover.HardcoverTokenCipher
 import com.calypsan.listenup.server.module
 import com.calypsan.listenup.server.testing.seedTestUser
+import com.sun.net.httpserver.HttpServer
+import io.kotest.assertions.nondeterministic.eventually
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.ktor.server.config.MapApplicationConfig
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
+import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.nio.file.Files
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.time.Duration.Companion.seconds
 import org.koin.ktor.ext.get as koinGet
 
 private const val USER = "hc-restore-user"
@@ -53,6 +61,17 @@ class RestoreHardcoverKeysE2ETest :
             }
         }
 
+        test("a restored connection syncs at once, without waiting for a restart") {
+            restoreRig { legacy, _ ->
+                seal(legacy)
+                bearersSeen.shouldBeEmpty()
+
+                restoreOver()
+
+                eventually(10.seconds) { bearersSeen shouldContain "Bearer hc_at" }
+            }
+        }
+
         test("a restored connection no key here opens is saved as CANNOT_DECRYPT and announced exactly once") {
             restoreRig { _, stranger ->
                 seal(stranger)
@@ -69,6 +88,8 @@ class RestoreHardcoverKeysE2ETest :
 
 private class RestoreRig(
     val builder: ApplicationTestBuilder,
+    /** The `Authorization` of every request the stand-in Hardcover has received. */
+    val bearersSeen: List<String>,
 ) {
     val application get() = builder.application
     private val sql get() = application.koinGet<ListenUpDatabase>()
@@ -127,6 +148,15 @@ private class RestoreRig(
 /** Boots the full server on a fresh database and home, and hands [block] the JWT-derived and a stranger's cipher. */
 private fun restoreRig(block: suspend RestoreRig.(legacy: HardcoverTokenCipher, stranger: HardcoverTokenCipher) -> Unit) {
     val home = Files.createTempDirectory("restore-hardcover-keys-")
+    val bearersSeen = CopyOnWriteArrayList<String>()
+    // Stands in for Hardcover, so the woken sync never leaves this machine: records who asked, and fails every call.
+    val hardcover = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
+    hardcover.createContext("/") { exchange ->
+        exchange.requestHeaders.getFirst("Authorization")?.let(bearersSeen::add)
+        exchange.sendResponseHeaders(500, -1)
+        exchange.close()
+    }
+    hardcover.start()
     try {
         testApplication {
             environment {
@@ -137,6 +167,7 @@ private fun restoreRig(block: suspend RestoreRig.(legacy: HardcoverTokenCipher, 
                         "auth.refreshPepper" to "x".repeat(32),
                         "jwt.secret" to "x".repeat(32),
                         "hardcover.tokenKey" to "h".repeat(48),
+                        "hardcover.apiBaseUrl" to "http://127.0.0.1:${hardcover.address.port}",
                         "jwt.issuer" to "listenup",
                         "jwt.audience" to "listenup-client",
                         "registration.policy" to "OPEN",
@@ -148,10 +179,11 @@ private fun restoreRig(block: suspend RestoreRig.(legacy: HardcoverTokenCipher, 
             }
             application { module() }
             startApplication()
-            val rig = RestoreRig(this)
+            val rig = RestoreRig(this, bearersSeen)
             rig.block(rig.legacy(), HardcoverTokenCipher(HardcoverTokenCipher.deriveKey("s".repeat(48))))
         }
     } finally {
+        hardcover.stop(0)
         home.toFile().deleteRecursively()
     }
 }

@@ -67,9 +67,14 @@ class HardcoverPushWorker(
     fun start(scope: CoroutineScope): Job {
         lanes.bind(scope)
         return scope.launch {
-            outbox.usersWithPending().forEach(::nudge)
+            wakeAll()
             linker.connections.collect { nudge(it) }
         }
+    }
+
+    /** Wakes the lane of every user with queued rows: at [start], and once a restore has replaced the outbox. */
+    suspend fun wakeAll() {
+        outbox.usersWithPending().forEach(::nudge)
     }
 
     /**

@@ -1,12 +1,18 @@
 package com.calypsan.listenup.server.hardcover
 
+import com.calypsan.listenup.api.dto.admin.HardcoverApiTokenStatus
+import com.calypsan.listenup.api.dto.hardcover.HardcoverBrokenReason
 import com.calypsan.listenup.api.dto.hardcover.HardcoverConnection
+import com.calypsan.listenup.api.notifications.NotificationEvent
+import com.calypsan.listenup.server.db.UserRoleColumn
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.di.HARDCOVER_LEGACY_CIPHER
 import com.calypsan.listenup.server.module
 import com.calypsan.listenup.server.testing.seedTestUser
 import com.calypsan.listenup.server.testing.useIsolatedTestConfig
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -19,6 +25,8 @@ import org.koin.ktor.ext.get as koinGet
 private const val USER = "hc-rotation-user"
 private val JWT_A = "a".repeat(48)
 private val JWT_B = "b".repeat(48)
+private val KEY_A = "k".repeat(48)
+private val KEY_B = "l".repeat(48)
 
 /**
  * Restarts the real server on one database: a saved Hardcover connection survives rotating the JWT secret
@@ -73,18 +81,54 @@ class HardcoverKeyRotationBootTest :
                 current.decrypt(row.refresh_token_enc) shouldBe "hc_rt"
             }
         }
+
+        test("starting with the wrong token key breaks the connection and the API token; the right key repairs both") {
+            val db = freshDatabase()
+            boot(db, JWT_A, tokenKey = KEY_A) {
+                koinGet<ListenUpDatabase>().seedTestUser(USER, UserRoleColumn.ADMIN)
+                val _ =
+                    koinGet<HardcoverConnectionStore>()
+                        .save(USER, HardcoverMe(42, "reader"), HardcoverTokens("hc_at", "hc_rt", 604_800, HARDCOVER_SCOPES))
+                koinGet<HardcoverApiTokenStore>().save("hc_api", "simon")
+            }
+
+            boot(db, JWT_A, tokenKey = KEY_B) {
+                koinGet<HardcoverLinker>().observe(USER).value shouldBe
+                    HardcoverConnection.Broken(HardcoverBrokenReason.CANNOT_DECRYPT, "reader")
+                koinGet<HardcoverApiTokenStore>().status() shouldBe HardcoverApiTokenStatus.Rejected("simon", unreadable = true)
+                MintedNotifications(koinGet()).unreadFor(USER) shouldContainExactlyInAnyOrder
+                    [
+                        NotificationEvent.HardcoverReconnect(HardcoverBrokenReason.CANNOT_DECRYPT),
+                        NotificationEvent.HardcoverApiTokenUnusable(unreadable = true),
+                    ]
+            }
+
+            boot(db, JWT_A, tokenKey = KEY_A) {
+                koinGet<HardcoverLinker>().observe(USER).value.shouldBeInstanceOf<HardcoverConnection.Connected>()
+                koinGet<HardcoverApiTokenStore>().usable()?.token shouldBe "hc_api"
+                val minted = MintedNotifications(koinGet())
+                minted.unreadFor(USER).shouldBeEmpty()
+                minted.forUser(USER).size shouldBe 2
+            }
+        }
     })
 
 private fun freshDatabase(): File = Files.createTempFile("listenup-hc-rotation-", ".db").toFile().apply { deleteOnExit() }
 
-/** Boots the server on [db] with [jwtSecret], runs [block] as soon as `module()` returns, then stops it. */
+/** Boots the server on [db] with [jwtSecret] and [tokenKey], runs [block] as soon as `module()` returns, then stops it. */
 private fun boot(
     db: File,
     jwtSecret: String,
+    tokenKey: String = KEY_A,
     block: suspend Application.() -> Unit,
 ) = testApplication {
     // Port 9 (discard) refuses every call, so a push or pull starting at boot never reaches Hardcover.
-    useIsolatedTestConfig(hardcoverApiBaseUrl = "http://127.0.0.1:9", databaseFile = db, jwtSecret = jwtSecret)
+    useIsolatedTestConfig(
+        hardcoverApiBaseUrl = "http://127.0.0.1:9",
+        databaseFile = db,
+        jwtSecret = jwtSecret,
+        hardcoverTokenKey = tokenKey,
+    )
     application {
         module()
         block()

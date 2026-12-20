@@ -5,7 +5,9 @@ import com.calypsan.listenup.api.dto.hardcover.HardcoverConnection
 import com.calypsan.listenup.api.dto.hardcover.HardcoverLinkFailure
 import com.calypsan.listenup.api.dto.hardcover.HardcoverLinkPrompt
 import com.calypsan.listenup.api.error.HardcoverError
+import com.calypsan.listenup.api.notifications.NotificationEvent
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.server.notifications.NotificationAudience
 import com.calypsan.listenup.server.testing.SqlTestDatabases
 import com.calypsan.listenup.server.testing.seedTestUser
 import com.calypsan.listenup.server.testing.withSqlDatabase
@@ -149,7 +151,17 @@ private class Rig(
     val store = HardcoverConnectionStore(sql, cipherFor("the-real-jwt-secret"), clock)
     private val oauth = HardcoverOAuthClient(HttpClient(MockEngine(fake.handler)), "listenup-test", "https://hc.test")
     private val graphQl = HardcoverGraphQlClient(HttpClient(MockEngine(fake.handler)), "https://hc.test")
-    val linker = HardcoverLinker(oauth, graphQl, store, scope.backgroundScope, HardcoverUserGate(), clock)
+    val minted = MintedNotifications(sql)
+    val linker =
+        HardcoverLinker(
+            oauth,
+            graphQl,
+            store,
+            scope.backgroundScope,
+            HardcoverUserGate(),
+            clock,
+            notifications = minted.emitter,
+        )
     val provider = HardcoverTokenProvider(oauth, store, linker, clock)
 
     fun virtualMs() = scope.testScheduler.currentTime
@@ -316,7 +328,7 @@ class HardcoverConnectionsTest :
 
                 val sealed = store.sealedConnections().single()
                 sealed.userId shouldBe USER
-                sealed.isBroken shouldBe true
+                sealed.brokenReason shouldBe HardcoverBrokenReason.REVOKED
                 store
                     .connectionFor(USER)
                     .shouldBeInstanceOf<StoredConnection.Broken>()
@@ -358,6 +370,29 @@ class HardcoverConnectionsTest :
                     .shouldBeInstanceOf<StoredConnection.Healthy>()
                     .credentials.accessToken shouldBe
                     "hc_at_9"
+            }
+        }
+
+        test("reconnecting marks that listener's own reconnect notifications handled, and nobody else's") {
+            hardcoverTest {
+                seedConnection()
+                store.markBroken(USER, HardcoverBrokenReason.REVOKED)
+                [HardcoverBrokenReason.CANNOT_DECRYPT, HardcoverBrokenReason.REVOKED].forEach { reason ->
+                    minted.emitter.emit(
+                        NotificationEvent.HardcoverReconnect(reason),
+                        NotificationAudience.Users([USER, OTHER_USER]),
+                    )
+                }
+                fake.enqueue(FakeHardcover.DEVICE, HttpStatusCode.OK, deviceJson())
+                fake.enqueue(FakeHardcover.POLL, HttpStatusCode.OK, tokenJson("hc_at_9", "hc_rt_9"))
+                fake.enqueue(FakeHardcover.ME, HttpStatusCode.OK, ME_SIMON)
+
+                linker.start(USER).shouldBeInstanceOf<AppResult.Success<*>>()
+                settled().shouldBeInstanceOf<HardcoverConnection.Connected>()
+
+                minted.unreadFor(USER).shouldBeEmpty()
+                minted.forUser(USER).size shouldBe 2
+                minted.unreadFor(OTHER_USER).size shouldBe 2
             }
         }
 

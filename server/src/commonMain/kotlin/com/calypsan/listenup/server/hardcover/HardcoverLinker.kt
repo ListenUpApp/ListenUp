@@ -248,6 +248,7 @@ class HardcoverLinker(
     /**
      * Learns who granted [tokens] and stores the connection. Without an owner there is nothing to
      * store, so the just-issued tokens are revoked rather than left live on Hardcover with no record.
+     * A stored connection answers any request to reconnect, so this listener's are marked handled.
      */
     private suspend fun connect(
         userId: String,
@@ -255,7 +256,10 @@ class HardcoverLinker(
     ): HardcoverConnection =
         when (val me = graphQl.me(tokens.accessToken)) {
             is MeResult.Found -> {
-                store.save(userId, me.me, tokens).also { connections.tryEmit(userId) }
+                val connected = store.save(userId, me.me, tokens)
+                notifications?.markTypeHandled(NotificationEvent.HardcoverReconnect(), atMs = nowMs(), userId = userId)
+                connections.tryEmit(userId)
+                connected
             }
 
             MeResult.Unauthorized, is MeResult.Unavailable -> {

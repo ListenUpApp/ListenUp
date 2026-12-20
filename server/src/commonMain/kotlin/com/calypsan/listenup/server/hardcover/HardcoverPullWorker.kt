@@ -96,9 +96,14 @@ class HardcoverPullWorker(
     fun start(scope: CoroutineScope): Job {
         lanes.bind(scope)
         return scope.launch {
-            connections.healthyUserIds().forEach(::pullNow)
+            pullAll()
             linker.connections.collect { pullNow(it) }
         }
+    }
+
+    /** Pulls every connected user now: at [start], and once a restore has replaced their connections. */
+    suspend fun pullAll() {
+        connections.healthyUserIds().forEach(::pullNow)
     }
 
     override suspend fun syncNow(userId: String): AppResult<Unit> {

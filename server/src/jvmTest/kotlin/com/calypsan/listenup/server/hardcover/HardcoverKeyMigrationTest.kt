@@ -1,11 +1,15 @@
 package com.calypsan.listenup.server.hardcover
 
+import app.cash.sqldelight.db.SqlDriver
 import com.calypsan.listenup.api.dto.admin.HardcoverApiTokenStatus
 import com.calypsan.listenup.api.dto.hardcover.HardcoverBrokenReason
 import com.calypsan.listenup.api.dto.hardcover.HardcoverConnection
 import com.calypsan.listenup.api.notifications.NotificationEvent
+import com.calypsan.listenup.server.api.RecordingPushNotifier
 import com.calypsan.listenup.server.db.UserRoleColumn
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
+import com.calypsan.listenup.server.notifications.NotificationAudience
+import com.calypsan.listenup.server.push.PushNotifier
 import com.calypsan.listenup.server.testing.seedTestUser
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.core.spec.style.FunSpec
@@ -35,11 +39,13 @@ private val stranger = HardcoverTokenCipher(HardcoverTokenCipher.deriveKey("x".r
 
 private class KeyMigrationRig(
     val sql: ListenUpDatabase,
+    val driver: SqlDriver,
+    notifier: PushNotifier,
 ) {
-    val minted = MintedNotifications(sql)
+    val minted = MintedNotifications(sql, notifier)
     val connections = HardcoverConnectionStore(sql, current)
     val apiTokens = HardcoverApiTokenStore(sql, current)
-    private val linker =
+    val linker =
         HardcoverLinker(
             HardcoverOAuthClient(HttpClient(MockEngine { respond("{}") }), "id", "https://hc.test"),
             HardcoverGraphQlClient(HttpClient(MockEngine { respond("{}") })),
@@ -60,10 +66,11 @@ private class KeyMigrationRig(
         access: String,
         refresh: String,
         brokenReason: HardcoverBrokenReason? = null,
+        userId: String = USER,
     ) {
         val _ =
             sql.hardcoverConnectionsQueries.upsertConnection(
-                user_id = USER,
+                user_id = userId,
                 hc_user_id = 42L,
                 hc_username = "reader",
                 access_token_enc = access,
@@ -74,7 +81,7 @@ private class KeyMigrationRig(
                 connected_at = 0L,
             )
         if (brokenReason != null) {
-            val _ = sql.hardcoverConnectionsQueries.markBroken(broken_reason = brokenReason.name, user_id = USER)
+            val _ = sql.hardcoverConnectionsQueries.markBroken(broken_reason = brokenReason.name, user_id = userId)
         }
     }
 
@@ -86,7 +93,10 @@ private class KeyMigrationRig(
     fun sealedRow() = sql.hardcoverConnectionsQueries.selectByUser(USER).executeAsOne()
 }
 
-private fun migrationTest(block: suspend KeyMigrationRig.() -> Unit) = withSqlDatabase { runTest { KeyMigrationRig(sql).block() } }
+private fun migrationTest(
+    notifier: PushNotifier = RecordingPushNotifier(),
+    block: suspend KeyMigrationRig.() -> Unit,
+) = withSqlDatabase { runTest { KeyMigrationRig(sql, driver, notifier).block() } }
 
 /**
  * Saved Hardcover tokens move from the JWT-derived key onto the dedicated one at start-up, and a token
@@ -258,6 +268,107 @@ class HardcoverKeyMigrationTest :
                     apiTokens.status() shouldBe HardcoverApiTokenStatus.Rejected("simon", unreadable = false)
                     minted.forUser(ADMIN).shouldBeEmpty()
                 }
+            }
+        }
+
+        test("a connection marked unreadable that opens again is healthy, and its listener's notice is handled") {
+            migrationTest {
+                seedConnection(
+                    access = current.encrypt("a"),
+                    refresh = current.encrypt("r"),
+                    brokenReason = HardcoverBrokenReason.CANNOT_DECRYPT,
+                )
+                minted.emitter.emit(
+                    NotificationEvent.HardcoverReconnect(HardcoverBrokenReason.CANNOT_DECRYPT),
+                    NotificationAudience.Users([USER, ADMIN]),
+                )
+
+                migration.run() shouldBe HardcoverKeyMigration.Report(migrated = 0, unreadable = 0)
+
+                connections
+                    .connectionFor(USER)
+                    .shouldBeInstanceOf<StoredConnection.Healthy>()
+                    .credentials.accessToken shouldBe "a"
+                minted.unreadFor(USER).shouldBeEmpty()
+                minted.unreadFor(ADMIN).size shouldBe 1
+            }
+        }
+
+        test("a connection broken for another reason stays broken, whichever of our keys opens it") {
+            listOf(HardcoverBrokenReason.REVOKED, HardcoverBrokenReason.MISSING_SCOPE).forEach { reason ->
+                listOf(legacy, current).forEach { sealedBy ->
+                    migrationTest {
+                        seedConnection(access = sealedBy.encrypt("a"), refresh = sealedBy.encrypt("r"), brokenReason = reason)
+
+                        migration.run()
+
+                        sealedRow().broken_reason shouldBe reason.name
+                    }
+                }
+            }
+        }
+
+        test("an admin token marked unreadable that opens again is usable, and every admin's notice is handled") {
+            listOf(legacy, current).forEach { sealedBy ->
+                migrationTest {
+                    seedApiToken(sealedBy.encrypt("tok"))
+                    val _ =
+                        sql.hardcoverApiTokenQueries.markUnreadable(
+                            unreadable_at = 1L,
+                            expected_token_enc =
+                                sql.hardcoverApiTokenQueries
+                                    .selectToken()
+                                    .executeAsOne()
+                                    .token_enc,
+                        )
+                    minted.emitter.emit(
+                        NotificationEvent.HardcoverApiTokenUnusable(unreadable = true),
+                        NotificationAudience.Users([ADMIN, USER]),
+                    )
+
+                    migration.run()
+
+                    apiTokens.status() shouldBe HardcoverApiTokenStatus.Saved("simon", 0L)
+                    apiTokens.usable()?.token shouldBe "tok"
+                    minted.unreadFor(ADMIN).shouldBeEmpty()
+                    minted.unreadFor(USER).shouldBeEmpty()
+                }
+            }
+        }
+
+        test("a relay that never answers holds up neither the run nor what the listener is shown") {
+            migrationTest(HangingPushNotifier()) {
+                seedConnection(access = stranger.encrypt("a"), refresh = stranger.encrypt("r"))
+                seedApiToken(stranger.encrypt("tok"))
+
+                inRealTime { migration.run() } shouldBe HardcoverKeyMigration.Report(migrated = 0, unreadable = 2)
+
+                linker.observe(USER).value shouldBe
+                    HardcoverConnection.Broken(HardcoverBrokenReason.CANNOT_DECRYPT, "reader")
+                minted.unreadFor(USER).size shouldBe 1
+                minted.unreadFor(ADMIN).size shouldBe 1
+            }
+        }
+
+        test("a row that can't be written doesn't stop the others") {
+            migrationTest {
+                sql.seedTestUser("u2")
+                seedConnection(access = legacy.encrypt("a"), refresh = legacy.encrypt("r"))
+                seedConnection(access = legacy.encrypt("a2"), refresh = legacy.encrypt("r2"), userId = "u2")
+                seedApiToken(legacy.encrypt("tok"))
+                val _ =
+                    driver.execute(
+                        null,
+                        "CREATE TRIGGER refuse_u1 BEFORE UPDATE ON hardcover_connections WHEN NEW.user_id = '$USER' " +
+                            "BEGIN SELECT RAISE(ABORT, 'refused'); END",
+                        0,
+                    )
+
+                migration.run() shouldBe HardcoverKeyMigration.Report(migrated = 2, unreadable = 0, failed = 1)
+
+                connections.connectionFor("u2").shouldBeInstanceOf<StoredConnection.Healthy>()
+                apiTokens.usable()?.token shouldBe "tok"
+                legacy.decrypt(sealedRow().access_token_enc) shouldBe "a"
             }
         }
 

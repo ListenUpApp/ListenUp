@@ -73,7 +73,8 @@ data class SealedConnection(
     val hardcoverUsername: String,
     val accessTokenEnc: String,
     val refreshTokenEnc: String,
-    val isBroken: Boolean,
+    /** Why it is marked broken, or null when it isn't. */
+    val brokenReason: HardcoverBrokenReason?,
 )
 
 /**
@@ -237,8 +238,9 @@ class HardcoverConnectionStore(
 
     /**
      * Re-encrypts [userId]'s token pair with this store's cipher, the key migration's write, only while the
-     * row still holds [replacing]'s sealed pair, the one the tokens were opened from. False when a reconnect
-     * or a refresh saved a new pair since, which is left as it is.
+     * row still holds [replacing]'s sealed pair, the one the tokens were opened from. A connection marked
+     * [HardcoverBrokenReason.CANNOT_DECRYPT] is healthy again, since its tokens have just been opened; any other
+     * reason stays. False when a reconnect or a refresh saved a new pair since, which is left as it is.
      */
     suspend fun reseal(
         userId: String,
@@ -373,7 +375,7 @@ class HardcoverConnectionStore(
         hardcoverUsername = hardcoverUsername,
         accessTokenEnc = accessTokenEnc,
         refreshTokenEnc = refreshTokenEnc,
-        isBroken = brokenReason != null,
+        brokenReason = brokenReason?.let(::brokenReasonNamed),
     )
 
     /** A stored reason this build doesn't know still means "reconnect" — never "healthy". */
