@@ -100,6 +100,9 @@ internal class OrderServer : CatchUp {
     val orders = mutableSetOf<String>()
     val createFailures = ArrayDeque<CreateFailure>()
     val calls = mutableListOf<String>()
+
+    /** The error each of these [calls] gets the first time it comes. Only those about an order's entries. */
+    val entryFailures = mutableMapOf<String, AppError>()
     var renameFailure: AppError? = null
     var follow: ReadingOrderFollowSyncPayload? = null
     private val entries = mutableMapOf<String, ReadingOrderBookSyncPayload>()
@@ -143,25 +146,23 @@ internal class OrderServer : CatchUp {
             }
         }
 
-    private fun answerEntry(mutation: ReadingOrderBookMutation): AppResult<Unit> =
-        when (mutation) {
-            is ReadingOrderBookMutation.Add -> {
-                calls += "add ${mutation.entryId}"
-                if (mutation.readingOrderId in orders) entries[mutation.entryId] = serverEntry(mutation)
-                ifKnown(mutation.readingOrderId)
-            }
-
-            is ReadingOrderBookMutation.Remove -> {
-                calls += "remove ${mutation.entryId}"
-                ifKnown(mutation.readingOrderId)
-            }
-
-            is ReadingOrderBookMutation.Reorder -> {
-                calls += "reorder ${mutation.readingOrderId}"
-                ifKnown(mutation.readingOrderId)
+    private fun answerEntry(mutation: ReadingOrderBookMutation): AppResult<Unit> {
+        val [call, orderId] =
+            when (mutation) {
+                is ReadingOrderBookMutation.Add -> "add ${mutation.entryId}" to mutation.readingOrderId
+                is ReadingOrderBookMutation.Remove -> "remove ${mutation.entryId}" to mutation.readingOrderId
+                is ReadingOrderBookMutation.Reorder -> "reorder ${mutation.readingOrderId}" to mutation.readingOrderId
             }
         }
+        calls += call
+        entryFailures.remove(call)?.let { return AppResult.Failure(it) }
+        if (mutation is ReadingOrderBookMutation.Add &&
+            orderId in orders
+        ) {
+            entries[mutation.entryId] = serverEntry(mutation)
 
+        return ifKnown(orderId)
+    }
     private fun answerFollow(mutation: ReadingOrderFollowMutation): AppResult<Unit> =
         when (mutation) {
             is ReadingOrderFollowMutation.Choose -> {
@@ -314,6 +315,17 @@ internal class OrderRig(
     suspend fun follow(orderId: String) =
         enqueue(
             OutboxChannels.ReadingOrderFollows,
+    @IgnorableReturnValue
+    suspend fun removeBook(
+        entryId: String,
+        orderId: String,
+    ) = enqueue(
+        OutboxChannels.ReadingOrderBooks,
+        entryId,
+        OpKind.Delete,
+        ReadingOrderBookMutation.Remove(entryId, orderId),
+    )
+
             COSMERE_FOLLOW_ID,
             OpKind.Upsert,
             ReadingOrderFollowMutation.Choose("cosmere", ReadingOrderChoiceKind.ORDER, orderId),

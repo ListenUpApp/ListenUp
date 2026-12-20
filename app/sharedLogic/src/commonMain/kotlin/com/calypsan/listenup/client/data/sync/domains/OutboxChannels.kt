@@ -189,8 +189,9 @@ internal object OutboxChannels {
 
     // Reading-order entries: add (Create) and remove (Delete) are idempotent server-side and keyed by the
     // entry id; reorder rides Update keyed by the ORDER id, so it coalesces, and the server merges it
-    // tolerantly, so it may land either side of an add or a remove. All three wait for the order's own create:
-    // the server refuses an entry for an order it doesn't have.
+    // tolerantly. All three wait for the order's own create: the server refuses an entry for an order it doesn't
+    // have. An add also waits for earlier removes, because a book taken out and put back is refused while its old
+    // entry is still there, and a reorder waits for earlier adds, because it can't place a book that isn't there yet.
     val ReadingOrderBooks =
         OutboxChannel(
             name = SyncDomains.READING_ORDER_BOOKS.name,
@@ -205,6 +206,7 @@ internal object OutboxChannels {
                         is ReadingOrderBookMutation.Reorder -> mutation.readingOrderId
                     }
                 },
+            sentAfter = mapOf(OpKind.Create to OpKind.Delete, OpKind.Update to OpKind.Create),
         )
 
     // A user's choice of order on one series: Choose and Clear each carry the whole terminal state for

@@ -75,10 +75,10 @@ internal const val DEAD_LETTER_RETENTION_MILLIS: Long = 30L * 24 * 60 * 60 * 100
  *   server echo the entity-level anti-flicker shield dropped WHILE the op was in flight lands
  *   promptly — closing the "incomplete optimistic write stays stale until the next digest"
  *   gap (e.g. a new-by-name contributor with no local id). Empty on a wave that sent nothing.
- * @property waitingOnCreate count of queued ops that can't go because the create they wait for is still queued
- *   after this wave (see [OutboxChannel.waitsForCreate]): the ops it held back, and every op behind one of those.
- *   Not failures: they are in [remainingDispatchable], but another wave can't send them until that create goes, so
- *   they are no reason to start one.
+ * @property heldBack count of queued ops that can't go because one they wait for is still queued after this wave
+ *   (see [OutboxChannel.waitsForCreate] and [OutboxChannel.sentAfter]): the ops it held back, and every op behind
+ *   one of those. Not failures: they are in [remainingDispatchable], but another wave can't send them until what
+ *   they wait for goes, so they are no reason to start one.
  */
 internal data class DrainOutcome(
     val sent: Int,
@@ -87,7 +87,7 @@ internal data class DrainOutcome(
     val terminalFailures: Int,
     val remainingDispatchable: Int,
     val sentEntities: List<SentEntityRef> = [],
-    val waitingOnCreate: Int = 0,
+    val heldBack: Int = 0,
 ) {
     /** True when this wave produced a server-answered retryable failure the engine should reschedule on backoff. */
     val hasRetryableFailures: Boolean get() = retryableFailures > 0
@@ -109,16 +109,27 @@ internal data class SentEntityRef(
     val entityId: String,
 )
 
-/** The create, queued on [domainName] under [entityId], that another op waits for. */
-private data class AwaitedCreate(
-    val domainName: String,
-    val entityId: String,
-)
+/** What another op waits for, for as long as it is queued. */
+private sealed interface Awaited {
+    /** The create queued on [domainName] under [entityId]. */
+    data class Create(
+        val domainName: String,
+        val entityId: String,
+    ) : Awaited
 
-/** An op [entity] has queued that a wave held back for [create]. */
+    /** Any [op] queued on [channel] before [before] for [parentId]: see [OutboxChannel.sentAfter]. */
+    data class Earlier(
+        val channel: OutboxChannel<*>,
+        val op: OpKind,
+        val parentId: String,
+        val before: Long,
+    ) : Awaited
+}
+
+/** An op [entity] has queued that a wave held back for [awaited]. */
 private data class HeldOp(
     val entity: SentEntityRef,
-    val create: AwaitedCreate,
+    val awaited: Awaited,
 )
 
 /**
@@ -259,7 +270,8 @@ private fun classifyFailure(
  *   [PendingOperationV2Dao.nextDispatchable]'s window-function query breaks any
  *   remaining tie deterministically by `clientOpId` — neither depends on Mutex
  *   coordination or SQLite's undocumented bare-column `GROUP BY` tie-break.
- * - Across entities there is no order, with one exception: an op on a channel that declares
+ * - Across entities there is no order, with two exceptions. An op is held back while an earlier one that
+ *   [OutboxChannel.sentAfter] puts ahead of it is still queued. And an op on a channel that declares
  *   [OutboxChannel.waitsForCreate] is held back while the create it names is still queued. If the server
  *   refuses that create, the op is [SET_ASIDE] with it: not queued, not a failure of its own, back in the
  *   queue when the create is retried, and gone when the create is dismissed or collected.
@@ -631,8 +643,10 @@ internal class PendingOperationQueue(
      * are disjoint (`failureCount > maxAttempts` vs `<=`), so GC never races dispatch.
      *
      * An op that waits for another entity's create ([OutboxChannel.waitsForCreate]) is skipped, its budget
-     * untouched, while that create is queued. This is asked as the op's turn comes, not when the wave is read, so
-     * a create that goes through earlier in the wave lets its ops follow at once, and one that fails keeps them back.
+     * untouched, while that create is queued, and so is one that [OutboxChannel.sentAfter] puts behind an earlier
+     * op still queued. This is asked as the op's turn comes, not when the wave is read, so an op that goes through
+     * earlier in the wave lets those behind it follow at once, and one that fails keeps them back. Once one op has
+     * been held for something, the rest of the wave waits for it too, or they would overtake the first.
      *
      * A [PendingOperationSender] that throws instead of returning
      * [AppResult.Failure] is treated as a transient (retryable) failure — never a
@@ -652,11 +666,13 @@ internal class PendingOperationQueue(
             var terminalFailures = 0
             val sentEntities = mutableListOf<SentEntityRef>()
             val held = mutableListOf<HeldOp>()
+            val heldFor = mutableSetOf<Awaited>()
             val setAside = mutableSetOf<String>()
             for (entity in ops) {
                 if (entity.clientOpId in setAside) continue
-                val awaited = awaitedCreateOf(entity)
-                if (awaited != null && isQueued(awaited, owner)) {
+                val awaited = awaitedBy(entity).firstOrNull { it in heldFor || isQueued(it, owner) }
+                if (awaited != null) {
+                    heldFor += awaited
                     held += HeldOp(SentEntityRef(entity.domainName, entity.entityId), awaited)
                     continue
                 }
@@ -761,20 +777,21 @@ internal class PendingOperationQueue(
                 terminalFailures = terminalFailures,
                 remainingDispatchable = dao.countDispatchable(ownerUserId = owner),
                 sentEntities = sentEntities,
-                waitingOnCreate = countWaiting(held, owner),
+                heldBack = countHeldBack(held, owner),
             )
         }
 
     /**
      * How many queued ops still can't go: the [held] ones and every op behind them in their entity's queue. Each
-     * create is asked about again, because one sent after the op it held back leaves that op free to go next wave.
+     * thing waited for is asked about again, because one sent after the op it held back leaves that op free to go
+     * next wave.
      */
-    private suspend fun countWaiting(
+    private suspend fun countHeldBack(
         held: List<HeldOp>,
         owner: String?,
     ): Int {
-        val stillQueued = held.map { it.create }.distinct().filter { isQueued(it, owner) }
-        val waiting = held.filter { it.create in stillQueued }.mapTo(mutableSetOf()) { it.entity }
+        val stillQueued = held.map { it.awaited }.distinct().filter { isQueued(it, owner) }
+        val waiting = held.filter { it.awaited in stillQueued }.mapTo(mutableSetOf()) { it.entity }
         return waiting
             .map { it.domainName }
             .distinct()
@@ -790,19 +807,42 @@ internal class PendingOperationQueue(
     ): Boolean =
         op.opType == OpKind.Create.wire && OutboxChannels.named(op.domainName)?.run { createNeverLanded(error) } == true
 
-    private fun awaitedCreateOf(op: PendingOperationV2Entity): AwaitedCreate? {
-        val channel = OutboxChannels.named(op.domainName) ?: return null
-        val parent = channel.waitsForCreate?.channel ?: return null
-        return channel.awaitedCreateId(op.payload)?.let { AwaitedCreate(parent.name, it) }
+    /** Everything [op] must not overtake, queued or not. */
+    private fun awaitedBy(op: PendingOperationV2Entity): List<Awaited> {
+        val channel = OutboxChannels.named(op.domainName) ?: return []
+        val parent = channel.waitsForCreate?.channel ?: return []
+        val parentId = channel.awaitedCreateId(op.payload) ?: return []
+        val goesFirst =
+            channel.sentAfter.entries
+                .firstOrNull { it.key.wire == op.opType }
+                ?.value
+        return listOfNotNull(
+            Awaited.Create(parent.name, parentId),
+            goesFirst?.let { Awaited.Earlier(channel = channel, op = it, parentId = parentId, before = op.enqueuedAt) },
+        )
     }
 
     private suspend fun isQueued(
-        create: AwaitedCreate,
+        awaited: Awaited,
         owner: String?,
     ): Boolean =
-        dao
-            .opsInSlot(create.domainName, create.entityId, OpKind.Create.wire)
-            .any { it.failureCount <= MAX_RETRYABLE_ATTEMPTS && (owner == null || it.ownerUserId == owner) }
+        when (awaited) {
+            is Awaited.Create -> {
+                dao
+                    .opsInSlot(awaited.domainName, awaited.entityId, OpKind.Create.wire)
+                    .any { it.failureCount <= MAX_RETRYABLE_ATTEMPTS && (owner == null || it.ownerUserId == owner) }
+            }
+
+            is Awaited.Earlier -> {
+                dao
+                    .queuedPayloadsBefore(
+                        domainName = awaited.channel.name,
+                        opType = awaited.op.wire,
+                        before = awaited.before,
+                        ownerUserId = owner,
+                    ).any { awaited.channel.awaitedCreateId(it) == awaited.parentId }
+            }
+        }
 
     /**
      * Records a failed attempt that spends budget, and owns the one transition into a dead letter.

@@ -134,6 +134,18 @@ private class FakePendingOperationV2Dao : PendingOperationV2Dao {
         maxAttempts: Int,
     ): List<PendingOperationV2Entity> = inserted.filter { it.domainName == domainName && it.failureCount <= maxAttempts }
 
+    override suspend fun queuedPayloadsBefore(
+        domainName: String,
+        opType: String,
+        before: Long,
+        ownerUserId: String?,
+        maxAttempts: Int,
+    ): List<String> =
+        inserted
+            .filter { it.domainName == domainName && it.opType == opType }
+            .filter { it.enqueuedAt < before && it.failureCount <= maxAttempts }
+            .map { it.payload }
+
     override suspend fun deleteQueuedOps(
         domainName: String,
         entityId: String,

@@ -728,6 +728,14 @@ private class CountingDao(
         maxAttempts: Int,
     ) = delegate.queuedOpsIn(domainName, ownerUserId, maxAttempts)
 
+    override suspend fun queuedPayloadsBefore(
+        domainName: String,
+        opType: String,
+        before: Long,
+        ownerUserId: String?,
+        maxAttempts: Int,
+    ) = delegate.queuedPayloadsBefore(domainName, opType, before, ownerUserId, maxAttempts)
+
     override suspend fun deleteQueuedOps(
         domainName: String,
         entityId: String,

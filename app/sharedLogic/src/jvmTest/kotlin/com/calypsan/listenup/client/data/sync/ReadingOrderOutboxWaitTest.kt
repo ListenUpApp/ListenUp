@@ -116,6 +116,22 @@ class ReadingOrderOutboxWaitTest :
             }
         }
 
+        test("books stay in order when the create they wait for goes between them") {
+            withOrderRig { rig ->
+                // One instant can stamp the order and its first book alike, and the tie can put the book first.
+                rig.now = 1_000
+                rig.addBook("e1", "ro")
+                rig.makeOrder("ro")
+                rig.addBook("e2", "ro")
+
+                rig.queue.drain().heldBack shouldBe 0
+                rig.queue.drain()
+
+                rig.server.calls shouldContainExactly ["create ro", "add e1", "add e2"]
+                rig.queued().shouldBeEmpty()
+            }
+        }
+
         test("a failing create holds back only its own order's ops") {
             withOrderRig { rig ->
                 rig.server.orders += "other"
@@ -272,10 +288,10 @@ class ReadingOrderOutboxWaitTest :
                 rig.makeOrder("ro")
                 for (id in ["e1", "e2", "e3"]) rig.addBook(id, "ro")
 
-                rig.queue.drain().waitingOnCreate shouldBe 3
+                rig.queue.drain().heldBack shouldBe 3
 
-                // One as each book's turn comes, and one for the create they share.
-                lookups shouldBe 4
+                // One as the first book's turn comes, and one when the wave is over.
+                lookups shouldBe 2
             }
         }
 
@@ -286,7 +302,20 @@ class ReadingOrderOutboxWaitTest :
                 rig.addBook("e1", "ro")
                 rig.enqueue(OutboxChannels.ReadingOrderBooks, "e1", OpKind.Delete, ReadingOrderBookMutation.Remove("e1", "ro"))
 
-                rig.queue.drain().waitingOnCreate shouldBe 2
+                rig.queue.drain().heldBack shouldBe 2
+            }
+        }
+
+        test("another user's op on the same entry isn't counted as waiting") {
+            withOrderRig { rig ->
+                rig.server.createFailures += CreateFailure(TransportError.Server5xx(statusCode = 503))
+                rig.makeOrder("ro")
+                rig.addBook("e1", "ro")
+                rig.db
+                    .pendingOperationV2Dao()
+                    .insert(strandedOp("stranded", OutboxChannels.ReadingOrderBooks.name, "e1", "{}"))
+
+                rig.queue.drain().heldBack shouldBe 1
             }
         }
 
@@ -365,6 +394,72 @@ class ReadingOrderOutboxWaitTest :
 
                 rig.server.calls shouldContainExactly ["create ro"]
                 rig.queued().size shouldBe 2
+            }
+        }
+
+        test("a book isn't added while an earlier removal from its order is still queued") {
+            withOrderRig { rig ->
+                rig.server.orders += setOf("ro", "other")
+                rig.server.entryFailures["remove e1"] = TransportError.Server5xx(statusCode = 503)
+                rig.removeBook("e1", "ro")
+                rig.addBook("e2", "ro")
+                rig.addBook("x1", "other")
+
+                val outcome = rig.queue.drain()
+
+                // Only its own order is held up, and a held add is no reason to start another wave.
+                rig.server.calls shouldContainExactly ["remove e1", "add x1"]
+                outcome.remainingDispatchable shouldBe outcome.retryableFailures + outcome.heldBack
+                rig.queued().map { it.failureCount } shouldContainExactly [1, 0]
+
+                rig.queue.drain()
+                rig.server.calls shouldContainExactly ["remove e1", "add x1", "remove e1", "add e2"]
+                rig.queued().shouldBeEmpty()
+            }
+        }
+
+        test("a removal the server refuses holds nothing back") {
+            withOrderRig { rig ->
+                rig.server.orders += "ro"
+                rig.server.entryFailures["remove e1"] = ReadingOrderError.NotFound()
+                rig.removeBook("e1", "ro")
+                rig.addBook("e2", "ro")
+
+                rig.queue.drain()
+
+                rig.server.calls shouldContainExactly ["remove e1", "add e2"]
+            }
+        }
+
+        test("a removal queued after a book was added doesn't hold the add") {
+            withOrderRig { rig ->
+                rig.server.orders += "ro"
+                rig.server.entryFailures["add e1"] = TransportError.Server5xx(statusCode = 503)
+                rig.addBook("e1", "ro")
+                rig.removeBook("e1", "ro")
+
+                rig.queue.drain()
+                rig.queue.drain()
+                rig.queue.drain()
+
+                rig.server.calls shouldContainExactly ["add e1", "add e1", "remove e1"]
+                rig.queued().shouldBeEmpty()
+            }
+        }
+
+        test("a rearrangement waits for the books added before it, so it can place them") {
+            withOrderRig { rig ->
+                rig.server.orders += "ro"
+                rig.server.entryFailures["add e1"] = TransportError.Server5xx(statusCode = 503)
+                rig.addBook("e1", "ro")
+                rig.reorder("ro", ["e1", "e0"])
+
+                rig.queue.drain()
+                rig.server.calls shouldContainExactly ["add e1"]
+
+                rig.queue.drain()
+                rig.server.calls shouldContainExactly ["add e1", "add e1", "reorder ro"]
+                rig.queued().shouldBeEmpty()
             }
         }
 

@@ -17,6 +17,9 @@ import kotlinx.serialization.KSerializer
  *   non-idempotent → the op quarantines to the dead-letter queue for manual resolution.
  * @param waitsForCreate the entity whose still-queued create an op on this channel must not overtake. Null for
  *   a channel whose ops stand on their own, which is every channel keyed by something the server already has.
+ * @param sentAfter for a kind of op, the kind it must not overtake: it is held back while one of those, queued
+ *   earlier for the same [waitsForCreate] entity, is still queued. For ops on different rows of one parent where
+ *   the server's answer to the later depends on the earlier.
  * @param createNeverLanded true for an error with which the server refuses a create only after finding that it has
  *   no such entity. It settles what an earlier lost reply or server error left open: that attempt didn't land
  *   either. False unless the service checks in that order.
@@ -27,6 +30,7 @@ internal data class OutboxChannel<T : Any>(
     val ops: Set<OpKind>,
     val idempotent: Boolean,
     val waitsForCreate: CreateDependency<T>? = null,
+    val sentAfter: Map<OpKind, OpKind> = emptyMap(),
     val createNeverLanded: (error: AppError) -> Boolean = { false },
 ) {
     /**

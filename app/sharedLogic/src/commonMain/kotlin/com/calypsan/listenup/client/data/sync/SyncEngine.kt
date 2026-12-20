@@ -1136,10 +1136,10 @@ internal class SyncEngine(
             val madeProgress = outcome.sent > 0 || outcome.terminalFailures > 0
             // Both this wave's server-answered retries AND its parked ops remain dispatchable (still
             // failureCount <= MAX), so subtract both to decide whether genuinely fresh backlog remains. So do
-            // the ops waiting on a create that is still queued: another wave now would only re-fire that create,
+            // the ops held back behind one that is still queued: another wave now would only re-fire that one,
             // spending its attempts without the backoff.
             val thisWavesUnsentButDispatchable =
-                outcome.retryableFailures + outcome.parkedFailures + outcome.waitingOnCreate
+                outcome.retryableFailures + outcome.parkedFailures + outcome.heldBack
             val backlogBeyondThisWavesFailures = outcome.remainingDispatchable > thisWavesUnsentButDispatchable
             if (madeProgress && backlogBeyondThisWavesFailures) continue
             // Only server-answered retryable failures earn the backoff timer. Parked ops wait for the

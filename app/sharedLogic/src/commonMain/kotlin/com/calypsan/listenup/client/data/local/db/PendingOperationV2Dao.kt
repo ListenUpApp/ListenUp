@@ -282,6 +282,28 @@ internal interface PendingOperationV2Dao {
     ): List<PendingOperationV2Entity>
 
     /**
+     * The payloads of every still-queued (within retry budget) [opType] op of [domainName] enqueued earlier than
+     * [before]. Dead letters are excluded. See [nextDispatchable] for the [ownerUserId] scoping contract.
+     */
+    @Query(
+        """
+        SELECT payload FROM pending_operation
+         WHERE domainName = :domainName
+           AND opType = :opType
+           AND enqueuedAt < :before
+           AND failureCount <= :maxAttempts
+           AND (:ownerUserId IS NULL OR ownerUserId = :ownerUserId)
+        """,
+    )
+    suspend fun queuedPayloadsBefore(
+        domainName: String,
+        opType: String,
+        before: Long,
+        ownerUserId: String?,
+        maxAttempts: Int = MAX_RETRYABLE_ATTEMPTS,
+    ): List<String>
+
+    /**
      * Delete still-queued (within retry budget) ops for one (domain, entity, opType) slot.
      * Backs replace-on-enqueue coalescing; terminally-failed rows (failureCount > [maxAttempts])
      * are preserved — diagnostic state for the failed-operation surface, not superseded work. Ops [SET_ASIDE] do
