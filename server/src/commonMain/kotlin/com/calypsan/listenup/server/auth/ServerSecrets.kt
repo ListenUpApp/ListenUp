@@ -4,6 +4,7 @@ import com.calypsan.listenup.server.io.createTempFileIn
 import com.calypsan.listenup.server.io.restrictFileToOwner
 import dev.whyoleg.cryptography.random.CryptographyRandom
 import com.calypsan.listenup.server.logging.loggerFor
+import kotlinx.io.IOException
 import kotlinx.io.buffered
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
@@ -46,7 +47,8 @@ private const val MIN_SECRET_BYTES = 32
  * var set but empty, which `application.conf`'s optional substitution turns into ""),
  * means "unconfigured" and is generated/persisted via [store]; any other
  * [configValue] (e.g. a test-injected one) must be at least [MIN_SECRET_BYTES]
- * bytes too, and is passed through.
+ * bytes too, and is passed through. A [store] that can't read or save its file stops the
+ * server with what to change: going on with an unsaved secret would lose it at the next start.
  */
 internal fun resolveSecret(
     rawEnv: String?,
@@ -64,7 +66,18 @@ internal fun resolveSecret(
         }
         return explicit
     }
-    if (configValue.isBlank() || configValue == committedDefault) return store.getOrGenerate(storeKey)
+    if (configValue.isBlank() || configValue == committedDefault) {
+        return try {
+            store.getOrGenerate(storeKey)
+        } catch (e: IOException) {
+            throw IllegalStateException(
+                "The server secret $storeKey could not be read from or saved to $SECRETS_FILENAME. Keep that file in " +
+                    "a data folder the server can write to: with Docker, mount the whole folder, not the file on its " +
+                    "own. Or set $envVarName to a random value of 32 bytes or more, and keep it the same from then on.",
+                e,
+            )
+        }
+    }
     require(configValue.isLongEnoughSecret()) {
         "$envVarName (or its config key $storeKey) is shorter than 32 bytes — use a 32+ byte random value, " +
             "or unset it to have the server generate and persist one automatically."

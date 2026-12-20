@@ -4,6 +4,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import kotlinx.io.IOException
 
 /**
  * Verifies [resolveSecret]'s precedence: an explicit non-blank env value is used
@@ -152,6 +153,29 @@ class ServerSecretsResolverTest :
                 )
             result shouldBe generated
             keys shouldBe listOf("hardcover.tokenKey")
+        }
+
+        test("a secrets file that can't be saved stops the server with what to change, and no secret in the message") {
+            val store =
+                object : SecretStore {
+                    override fun getOrGenerate(key: String): String = throw IOException("secrets.properties: Device or resource busy")
+                }
+
+            val error =
+                shouldThrow<IllegalStateException> {
+                    resolveSecret(
+                        rawEnv = null,
+                        configValue = INSECURE_DEFAULT_HARDCOVER_TOKEN_KEY,
+                        committedDefault = INSECURE_DEFAULT_HARDCOVER_TOKEN_KEY,
+                        store = store,
+                        storeKey = "hardcover.tokenKey",
+                        envVarName = "LISTENUP_HARDCOVER_TOKEN_KEY",
+                    )
+                }
+
+            error.message shouldContain "secrets.properties"
+            error.message shouldContain "mount the whole folder"
+            error.message shouldContain "LISTENUP_HARDCOVER_TOKEN_KEY"
         }
 
         test("a blank config value, an env var set but empty, counts as unconfigured and is generated") {
