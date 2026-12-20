@@ -1,6 +1,9 @@
 package com.calypsan.listenup.client.navigation
 
 import com.calypsan.listenup.client.features.nowplaying.morph.LocalPlayerMorph
+import com.calypsan.listenup.core.error.ErrorBus
+import com.calypsan.listenup.client.core.suspendRunCatching
+import com.calypsan.listenup.api.result.onFailure
 import com.calypsan.listenup.client.features.nowplaying.morph.rememberPlayerMorph
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
@@ -68,6 +71,7 @@ import com.calypsan.listenup.client.features.shell.components.ConnectionHealthBa
 import com.calypsan.listenup.client.features.shell.shellDestinationSaver
 import com.calypsan.listenup.client.presentation.auth.ForgotPasswordViewModel
 import com.calypsan.listenup.client.presentation.connection.ConnectionHealthViewModel
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -90,6 +94,8 @@ import com.calypsan.listenup.client.navigation.entries.shelfEntries
 import com.calypsan.listenup.client.navigation.entries.discoverEntries
 import com.calypsan.listenup.client.navigation.entries.shellEntry
 import com.calypsan.listenup.core.BookId
+
+private val logger = KotlinLogging.logger {}
 
 /**
  * Initial mini-player clearance before the bar reports its first measurement; every bar now reports its own (the
@@ -194,6 +200,17 @@ fun ListenUpNavigation(
     }
 }
 
+/** Signs out, as Settings does: a sign-out that can't finish is reported rather than ending the app. */
+internal suspend fun signOut(
+    logoutUseCase: LogoutUseCase,
+    errorBus: ErrorBus,
+) {
+    suspendRunCatching { logoutUseCase() }.onFailure { error ->
+        logger.error { "Sign-out did not finish: $error" }
+        errorBus.emit(error)
+    }
+}
+
 /**
  * Navigation graph for authenticated users.
  *
@@ -219,6 +236,7 @@ private fun AuthenticatedNavigation(
     shortcutActionManager: ShortcutActionManager = koinInject(),
     homeRepository: HomeRepository = koinInject(),
     serverConfig: ServerConfig = koinInject(),
+    errorBus: ErrorBus = koinInject(),
 ) {
     val scope = rememberCoroutineScope()
 
@@ -299,7 +317,7 @@ private fun AuthenticatedNavigation(
     // the single sign-out choke point (engine stop, RPC invalidation, library-data + pending-op
     // clear, token clear, user clear) — so this nav-level action can't drift from what Settings'
     // own sign-out does.
-    val onSignOut: () -> Unit = { scope.launch { logoutUseCase() } }
+    val onSignOut: () -> Unit = { scope.launch { signOut(logoutUseCase, errorBus) } }
 
     ShareLinkEffect(
         serverConfig = serverConfig,
@@ -477,9 +495,7 @@ private fun authenticatedNavEntries(
     entry<Login> {
         com.calypsan.listenup.client.features.auth.LoginScreen(
             openRegistration = false,
-            onChangeServer = {
-                scope.launch { serverConfig.disconnectFromServer() }
-            },
+            onChangeServer = serverConfig::disconnectFromServer,
             onForgotPassword = {
                 backStack.add(ForgotPassword)
             },

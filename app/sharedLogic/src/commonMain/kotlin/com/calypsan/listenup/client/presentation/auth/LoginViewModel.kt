@@ -72,6 +72,8 @@ private fun AppError.toLoginErrorType(): LoginErrorType =
 
         is AuthError.RateLimited -> LoginErrorType.ServerError("Too many attempts; try again in ${retryAfterSeconds}s.")
 
+        is AuthError.CredentialsUnavailable -> LoginErrorType.ServerError(message)
+
         is AuthError.SessionExpired,
         is AuthError.SessionNotFound,
         is AuthError.InvalidRefreshToken,

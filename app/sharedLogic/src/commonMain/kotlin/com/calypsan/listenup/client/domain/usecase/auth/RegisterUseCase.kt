@@ -6,6 +6,7 @@ import com.calypsan.listenup.api.dto.auth.RegisterRequest
 import com.calypsan.listenup.api.dto.auth.RegisterResult
 import com.calypsan.listenup.api.dto.profile.UpdateProfileRequest
 import com.calypsan.listenup.api.error.ValidationError
+import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.flatMap
 import com.calypsan.listenup.client.core.ValidationField
@@ -69,7 +70,16 @@ open class RegisterUseCase(
 
         return authRepository
             .register(request)
-            .flatMap { outcome -> persistOutcome(trimmedEmail, outcome) }
+            .flatMap { outcome ->
+                val accountExists =
+                    when (outcome) {
+                        is RegisterResult.Authenticated -> AuthError.EmailAlreadyExists()
+
+                        // Signing in is refused until an administrator approves the account.
+                        is RegisterResult.PendingApproval -> AuthError.PendingApproval()
+                    }
+                storingSignIn(accountExists) { persistOutcome(trimmedEmail, outcome) }
+            }
     }
 
     private suspend fun persistOutcome(

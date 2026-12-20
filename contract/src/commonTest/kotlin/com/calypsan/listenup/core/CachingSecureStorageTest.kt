@@ -147,6 +147,26 @@ class CachingSecureStorageTest :
             }
         }
 
+        test("a save the delegate refuses fails, and reads go on answering what is stored") {
+            runTest {
+                val disk = CountingSecureStorage().apply { store["refresh_token"] = "rt-0" }
+                val refusing =
+                    object : SecureStorage by disk {
+                        override suspend fun save(
+                            key: String,
+                            value: String,
+                        ): Unit = throw SecureStorageUnavailableException(key)
+                    }
+                val caching = CachingSecureStorage(refusing)
+                caching.readCredential("refresh_token") shouldBe "rt-0"
+
+                shouldThrow<SecureStorageUnavailableException> { caching.save("refresh_token", "rt-1") }
+
+                caching.readCredential("refresh_token") shouldBe "rt-0"
+                caching.read("refresh_token") shouldBe "rt-0"
+            }
+        }
+
         test("delete invalidates the cache so the delegate is consulted again") {
             runTest {
                 val delegate = CountingSecureStorage().apply { store["k"] = "v" }

@@ -71,7 +71,7 @@ class RegisterViewModelTest :
                 testDispatcher.scheduler.advanceUntilIdle()
 
                 val error = vm.state.value.shouldBeInstanceOf<RegisterUiState.Error>()
-                error.message shouldBe "That email is already registered."
+                error.message shouldBe "That email is already registered. Sign in instead."
             }
         }
 
@@ -117,6 +117,33 @@ class RegisterViewModelTest :
 
                 val error = vm.state.value.shouldBeInstanceOf<RegisterUiState.Error>()
                 error.message shouldBe "Too many attempts; try again in 60s."
+            }
+        }
+
+        test("a registration this device couldn't store says so") {
+            runTest(testDispatcher) {
+                val useCase = mock<RegisterUseCase>()
+                val unavailable = AuthError.CredentialsUnavailable()
+                everySuspend { useCase(any(), any(), any(), any()) } returns AppResult.Failure(unavailable)
+                val vm = RegisterViewModel(useCase)
+
+                vm.onRegisterSubmit("alice@example.com", "password123", "Alice", "Anderson")
+                testDispatcher.scheduler.advanceUntilIdle()
+
+                vm.state.value shouldBe RegisterUiState.Error(unavailable.message)
+            }
+        }
+
+        test("a registration waiting for approval that this device couldn't store says it is waiting") {
+            runTest(testDispatcher) {
+                val useCase = mock<RegisterUseCase>()
+                everySuspend { useCase(any(), any(), any(), any()) } returns AppResult.Failure(AuthError.PendingApproval())
+                val vm = RegisterViewModel(useCase)
+
+                vm.onRegisterSubmit("alice@example.com", "password123", "Alice", "Anderson")
+                testDispatcher.scheduler.advanceUntilIdle()
+
+                vm.state.value shouldBe RegisterUiState.Error("Your account is awaiting administrator approval.")
             }
         }
 

@@ -34,7 +34,7 @@ sealed interface AuthError : AppError {
         override val correlationId: String? = null,
         override val debugInfo: String? = null,
     ) : AuthError {
-        override val message: String = "That email is already registered."
+        override val message: String = "That email is already registered. Sign in instead."
         override val code: String = "AUTH_EMAIL_ALREADY_EXISTS"
         override val isRetryable: Boolean = false
 
@@ -330,13 +330,13 @@ sealed interface AuthError : AppError {
     }
 
     /**
-     * The stored refresh token exists but this device could not read it right now — a transient
-     * secure-storage fault (an Android Keystore key pruned under memory pressure, a locked iOS
-     * Keychain). Client-local; the server never sends it.
+     * This device's secure storage could not be read or written right now: an Android Keystore key
+     * pruned under memory pressure, a locked iOS Keychain. Client-local; the server never sends it.
      *
-     * Deliberately NOT session-invalidating: the credential is still on disk and the next read
+     * Deliberately NOT session-invalidating: what was stored is still on disk and the next try
      * usually succeeds, so lapsing the session here would turn a momentary blip into a permanent
-     * sign-out. The refresh never reached the server, so re-firing it is always safe.
+     * sign-out. Re-firing a refresh is always safe. Either it never reached the server, or its new
+     * tokens were not stored and so never used, and the server goes on accepting the old one.
      */
     @Serializable
     @SerialName("AuthError.CredentialsUnavailable")
@@ -344,7 +344,7 @@ sealed interface AuthError : AppError {
         override val correlationId: String? = null,
         override val debugInfo: String? = null,
     ) : AuthError {
-        override val message: String = "Couldn't read your saved sign-in just now. Trying again shortly."
+        override val message: String = "This device's secure storage isn't available right now. Try again in a moment."
         override val code: String = "AUTH_CREDENTIALS_UNAVAILABLE"
         override val isRetryable: Boolean = true
 

@@ -3,17 +3,21 @@ package com.calypsan.listenup.core
 import android.content.Context
 import android.content.SharedPreferences
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.security.KeyStore
 import java.security.KeyStoreException
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
-import javax.crypto.IllegalBlockSizeException
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
@@ -21,11 +25,36 @@ import kotlin.coroutines.cancellation.CancellationException
 
 private val logger = KotlinLogging.logger {}
 
-/** Keystore reads retry this many times before a transient fault is treated as unavailable. */
-private const val KEYSTORE_READ_ATTEMPTS = 3
+private const val KEYSTORE = "AndroidKeyStore"
+private const val CIPHER_TRANSFORMATION = "AES/GCM/NoPadding"
 
-/** Backoff between Keystore read retries — a pruned key reloads almost immediately. */
+/** The key every stored value is encrypted with. */
+private const val MASTER_KEY_ALIAS = "listenup_master_key"
+
+/**
+ * A key that encrypts nothing: seeing it in a Keystore listing proves the listing was really answered
+ * (see [AndroidSecureStorage.masterKeyIsProvenMissing]). It sorts after [MASTER_KEY_ALIAS] because
+ * Keystore lists in alias order, in batches, and a batch that fails ends the listing early.
+ */
+private const val WITNESS_KEY_ALIAS = "listenup_witness_key"
+
+/** Keystore operations are tried this many times before the Keystore is reported unavailable. */
+private const val KEYSTORE_ATTEMPTS = 3
+
+/** Backoff between Keystore tries — a pruned key reloads almost immediately. */
 private const val KEYSTORE_RETRY_DELAY_MS = 20L
+
+/** The only IV length Android Keystore's AES-GCM cipher produces or accepts. */
+private const val GCM_IV_BYTES = 12
+private const val GCM_TAG_BYTES = 16
+
+/** The stored text is not something [AndroidSecureStorage] could have written, so no key will ever open it. */
+private class UndecodableValueException(
+    cause: Throwable? = null,
+) : Exception("Stored value is not a length-prefixed IV and ciphertext", cause)
+
+/** Bytes are stored, and the Keystore has confirmed that the key they were encrypted with no longer exists. */
+private class MasterKeyMissingException : Exception("The key these values were encrypted with no longer exists")
 
 /**
  * Modern Android implementation of SecureStorage using Android KeyStore directly.
@@ -36,6 +65,10 @@ private const val KEYSTORE_RETRY_DELAY_MS = 20L
  * - Hardware-backed keys on supported devices (Android 32+)
  * - StrongBox security module support when available
  * - All I/O operations on Dispatchers.IO
+ *
+ * A stored value counts as absent only when it is proven unreadable for good ([isPermanent]). Every
+ * other failure means the Keystore is unavailable right now, because the platform reports an outage
+ * through many exception types and callers delete credentials they are told are absent.
  *
  * @param context Android application context
  * @param ioDispatcher Dispatcher for the Keystore and preference I/O; tests may substitute their own.
@@ -48,117 +81,173 @@ class AndroidSecureStorage(
         context.getSharedPreferences("listenup_secure_prefs", Context.MODE_PRIVATE)
     }
 
-    private val keyAlias = "listenup_master_key"
-    private val keyStore: KeyStore by lazy {
-        KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+    /** Makes "is there a key? then create one" a single step: two first saves must not each create one. */
+    private val writeMutex = Mutex()
+
+    /**
+     * Loaded anew for every use. On Android 11 a loaded KeyStore is bound to one Keystore daemon connection
+     * and never makes another, so a kept one would stay dead from the daemon's first restart on
+     * (https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-11.0.0_r1/keystore/java/android/security/KeyStore.java).
+     */
+    private val keyStore: KeyStore
+        get() = KeyStore.getInstance(KEYSTORE).apply { load(null) }
+
+    /**
+     * The master key, or null when it is proven missing. Never creates one: creating a key replaces the
+     * one under its alias, and with it every stored value.
+     *
+     * @throws KeyStoreException when the Keystore returned no key but can't confirm there is none.
+     */
+    private fun masterKeyOrNull(): SecretKey? {
+        val key = keyStore.getKey(MASTER_KEY_ALIAS, null) as? SecretKey
+        if (key == null && !masterKeyIsProvenMissing()) {
+            throw KeyStoreException("Keystore returned no master key and can't confirm it is gone")
+        }
+        return key
     }
 
-    private val secretKey: SecretKey
-        get() = keyStore.getKey(keyAlias, null) as? SecretKey ?: generateKey()
-
-    private fun generateKey(): SecretKey {
-        val keyGenerator =
-            KeyGenerator.getInstance(
-                KeyProperties.KEY_ALGORITHM_AES,
-                "AndroidKeyStore",
-            )
-
-        // Always try StrongBox (enhanced hardware security), fall back to regular if unavailable
-        // Note: StrongBox exists from Android P (API 28), below the API 30 floor, so the request is
-        // always valid; a device without the hardware falls back below.
-        val useStrongBox = true
-
-        return try {
-            val spec =
-                KeyGenParameterSpec
-                    .Builder(
-                        keyAlias,
-                        KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
-                    ).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                    .setKeySize(256)
-                    .setUserAuthenticationRequired(false)
-                    .apply {
-                        if (useStrongBox) {
-                            setIsStrongBoxBacked(true)
-                        }
-                    }.build()
-
-            keyGenerator.init(spec)
-            keyGenerator.generateKey()
-        } catch (e: Exception) {
-            // StrongBox not available or other error - retry without StrongBox
-            if (useStrongBox) {
-                val spec =
-                    KeyGenParameterSpec
-                        .Builder(
-                            keyAlias,
-                            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
-                        ).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                        .setKeySize(256)
-                        .setUserAuthenticationRequired(false)
-                        .build()
-
-                keyGenerator.init(spec)
-                keyGenerator.generateKey()
-            } else {
-                // Not a StrongBox issue, rethrow original exception
-                throw e
-            }
+    /**
+     * Whether the Keystore positively reports the master key gone.
+     *
+     * `getKey` returning null is not proof. On Android 11 an unreachable Keystore daemon reads as "no such
+     * key", and as an empty listing too (`KeyStore.contains` and `KeyStore.list` in
+     * https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-11.0.0_r1/keystore/java/android/security/KeyStore.java).
+     * A listing that names the witness key was really answered, so the master key's absence from that same
+     * listing is real. Creating the witness throws while the Keystore is out, which proves nothing either.
+     */
+    private fun masterKeyIsProvenMissing(): Boolean {
+        if (WITNESS_KEY_ALIAS !in keyStore.aliases().toList()) {
+            val _ = generateKey(WITNESS_KEY_ALIAS, strongBox = false)
         }
+        val aliases = keyStore.aliases().toList()
+        return WITNESS_KEY_ALIAS in aliases && MASTER_KEY_ALIAS !in aliases
+    }
+
+    /** Creates the master key, in StrongBox where the device has one. Replaces any key already there. */
+    private fun createMasterKey(): SecretKey =
+        try {
+            generateKey(MASTER_KEY_ALIAS, strongBox = true)
+        } catch (e: Exception) {
+            logger.info(e) { "No StrongBox key; using the regular Keystore" }
+            generateKey(MASTER_KEY_ALIAS, strongBox = false)
+        }
+
+    private fun generateKey(
+        alias: String,
+        strongBox: Boolean,
+    ): SecretKey {
+        val spec =
+            KeyGenParameterSpec
+                .Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+                .setUserAuthenticationRequired(false)
+                .setIsStrongBoxBacked(strongBox)
+                .build()
+        return KeyGenerator
+            .getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE)
+            .apply { init(spec) }
+            .generateKey()
     }
 
     private fun encrypt(plaintext: String): String {
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, secretKey)
-
+        val cipher = encryptingCipher()
         val iv = cipher.iv
         val ciphertext = cipher.doFinal(plaintext.toByteArray(Charsets.UTF_8))
 
-        // Combine IV and ciphertext: [IV_LENGTH(1 byte)][IV][CIPHERTEXT]
-        val combined = ByteArray(1 + iv.size + ciphertext.size)
-        combined[0] = iv.size.toByte()
-        System.arraycopy(iv, 0, combined, 1, iv.size)
-        System.arraycopy(ciphertext, 0, combined, 1 + iv.size, ciphertext.size)
-
-        return Base64.encodeToString(combined, Base64.NO_WRAP)
+        // [IV_LENGTH(1 byte)][IV][CIPHERTEXT]
+        return Base64.encodeToString(byteArrayOf(iv.size.toByte()) + iv + ciphertext, Base64.NO_WRAP)
     }
 
+    /**
+     * A cipher ready to encrypt, creating the master key only when that can lose nothing: no value is
+     * stored, the old key is proven missing, or the old key is invalidated for good. The last two are what
+     * let someone whose key really is gone sign in again.
+     */
+    private fun encryptingCipher(): Cipher {
+        val nothingStored = prefs.all.isEmpty()
+        val key =
+            if (nothingStored) {
+                keyStore.getKey(MASTER_KEY_ALIAS, null) as? SecretKey
+            } else {
+                masterKeyOrNull()
+            }
+        return try {
+            cipher(Cipher.ENCRYPT_MODE, key ?: createMasterKey())
+        } catch (e: KeyPermanentlyInvalidatedException) {
+            logger.warn(e) { "The master key is permanently invalidated; replacing it" }
+            cipher(Cipher.ENCRYPT_MODE, createMasterKey())
+        }
+    }
+
+    private fun cipher(
+        mode: Int,
+        key: SecretKey,
+        spec: GCMParameterSpec? = null,
+    ): Cipher = Cipher.getInstance(CIPHER_TRANSFORMATION).apply { init(mode, key, spec) }
+
     private fun decrypt(encrypted: String): String {
-        val combined = Base64.decode(encrypted, Base64.NO_WRAP)
+        val combined =
+            try {
+                Base64.decode(encrypted, Base64.NO_WRAP)
+            } catch (e: IllegalArgumentException) {
+                throw UndecodableValueException(e)
+            }
+        val ivEnd = 1 + GCM_IV_BYTES
+        if (combined.size < ivEnd + GCM_TAG_BYTES || combined[0].toInt() != GCM_IV_BYTES) {
+            throw UndecodableValueException()
+        }
 
-        val ivLength = combined[0].toInt()
-        val iv = ByteArray(ivLength)
-        val ciphertext = ByteArray(combined.size - 1 - ivLength)
-
-        System.arraycopy(combined, 1, iv, 0, ivLength)
-        System.arraycopy(combined, 1 + ivLength, ciphertext, 0, ciphertext.size)
-
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        val spec = GCMParameterSpec(128, iv)
-        cipher.init(Cipher.DECRYPT_MODE, secretKey, spec)
-
-        val plaintext = cipher.doFinal(ciphertext)
+        val key = masterKeyOrNull() ?: throw MasterKeyMissingException()
+        val iv = GCMParameterSpec(GCM_TAG_BYTES * Byte.SIZE_BITS, combined, 1, GCM_IV_BYTES)
+        val plaintext = cipher(Cipher.DECRYPT_MODE, key, iv).doFinal(combined, ivEnd, combined.size - ivEnd)
         return String(plaintext, Charsets.UTF_8)
     }
 
     /**
-     * True for Keystore faults that are typically transient — the key was pruned or briefly
-     * unavailable (e.g. under memory pressure) and a retry usually succeeds. AES/GCM authentication
-     * failures (BadPadding/AEADBadTag) and decode errors are NOT transient: those mean the stored
-     * bytes are genuinely corrupt and the caller should see null.
+     * True only when no retry, restart or reboot can make the value readable. Anything not listed is an
+     * outage, including failures the platform calls non-transient: `KeyStoreException.isTransientFailure()`
+     * is false for `SYSTEM_ERROR`, which is what an unreachable Keystore daemon reports
+     * (https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-15.0.0_r1/keystore/java/android/security/KeyStoreException.java).
+     *
+     * Android 11 and 12 can report an invalidated key as a bare `UnrecoverableKeyException`, which looks the
+     * same as an outage and is treated as one. Invalidation applies to keys bound to user authentication; this
+     * one isn't.
      */
-    private fun isTransientKeystoreFailure(e: Throwable): Boolean =
-        e is IllegalBlockSizeException || e is KeyStoreException
+    private fun isPermanent(failure: Throwable): Boolean =
+        generateSequence(failure) { it.cause }.any { cause ->
+            cause is AEADBadTagException ||
+                cause is KeyPermanentlyInvalidatedException ||
+                cause is UndecodableValueException ||
+                cause is MasterKeyMissingException
+        }
+
+    private suspend fun <T> retryingOutages(block: () -> T): T =
+        retryOnTransient(
+            maxAttempts = KEYSTORE_ATTEMPTS,
+            isTransient = { !isPermanent(it) },
+            onRetry = { _, _ -> delay(KEYSTORE_RETRY_DELAY_MS) },
+        ) { block() }
 
     override suspend fun save(
         key: String,
         value: String,
     ) {
         withContext(ioDispatcher) {
-            val encrypted = encrypt(value)
-            prefs.edit().putString(key, encrypted).commitDurably("save '$key'")
+            writeMutex.withLock {
+                val encrypted =
+                    try {
+                        retryingOutages { encrypt(value) }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        unavailable(key, e)
+                    }
+                if (!prefs.edit().putString(key, encrypted).commitDurably("save '$key'")) {
+                    unavailable(key, IOException("The value did not reach disk"))
+                }
+            }
         }
     }
 
@@ -178,40 +267,34 @@ class AndroidSecureStorage(
         withContext(ioDispatcher) {
             val encrypted = prefs.getString(key, null) ?: return@withContext null
             try {
-                // Retry transient Keystore faults (key pruned/unavailable under memory pressure) so a
-                // momentary blip usually never surfaces at all. Genuine corruption (auth-tag/decode
-                // failure) is not transient and falls straight through to null.
-                retryOnTransient(
-                    maxAttempts = KEYSTORE_READ_ATTEMPTS,
-                    isTransient = ::isTransientKeystoreFailure,
-                    onRetry = { _, _ -> delay(KEYSTORE_RETRY_DELAY_MS) },
-                ) {
-                    decrypt(encrypted)
-                }
+                retryingOutages { decrypt(encrypted) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (isTransientKeystoreFailure(e)) {
-                    // The bytes are on disk; only the Keystore is unavailable this instant. Saying
-                    // "absent" here is what turned a blip into a permanent sign-out: the refresh
-                    // token read as missing, the refresh reported SessionExpired, and the session
-                    // lapsed with nothing to ever re-read it.
-                    throw SecureStorageUnavailableException(key, e)
-                }
-                logger.warn(e) { "Decryption failed for key '$key' — data may be corrupted" }
+                // The bytes are on disk; only the Keystore is unavailable this instant. Saying "absent"
+                // here is what turned a blip into a permanent sign-out: the refresh token read as
+                // missing, the refresh reported SessionExpired, and the session lapsed with nothing to
+                // ever re-read it.
+                if (!isPermanent(e)) unavailable(key, e)
+                logger.warn(e) { "The value stored for '$key' can never be decrypted; treated as absent" }
                 null
             }
         }
 
+    private fun unavailable(
+        key: String,
+        cause: Exception,
+    ): Nothing = throw SecureStorageUnavailableException(key, cause)
+
     override suspend fun delete(key: String) {
         withContext(ioDispatcher) {
-            prefs.edit().remove(key).commitDurably("delete '$key'")
+            val _ = prefs.edit().remove(key).commitDurably("delete '$key'")
         }
     }
 
     override suspend fun clear() {
         withContext(ioDispatcher) {
-            prefs.edit().clear().commitDurably("clear")
+            val _ = prefs.edit().clear().commitDurably("clear")
         }
     }
 }
@@ -235,19 +318,18 @@ class AndroidSecureStorage(
  *
  * `commit()` is synchronous and returns whether the write succeeded. Blocking is safe here because
  * every caller is already inside `withContext(ioDispatcher)`. A `false` return means the bytes did
- * not reach disk; we log rather than throw, because `save` is also used for non-credential flags
- * whose callers are not written to handle a failure, and a thrown credential write would be a wider
- * behavioural change than this fix intends. The log line is the honest signal — with on-device log
- * persistence it is now actually diagnosable.
+ * not reach disk: it is logged here and returned, and [AndroidSecureStorage.save] turns it into a failure.
  *
  * The durability property cannot be unit-tested: distinguishing `apply()` from `commit()` requires
  * killing the process without flushing queued work, and test SharedPreferences implementations
  * resolve both synchronously. It rests on the documented Android contract.
  */
-private fun SharedPreferences.Editor.commitDurably(operation: String) {
-    if (!commit()) {
+private fun SharedPreferences.Editor.commitDurably(operation: String): Boolean {
+    val stored = commit()
+    if (!stored) {
         logger.error { "Secure storage $operation did not reach disk — credentials may be stale after a restart" }
     }
+    return stored
 }
 
 /**

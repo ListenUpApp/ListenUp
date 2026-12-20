@@ -122,6 +122,8 @@ private class FakeServerConfig(
 
     override suspend fun updateLocalUrl(url: ServerUrl) = Unit
 
+    override suspend fun forgetServerAddress() = Unit
+
     override suspend fun disconnectFromServer() = Unit
 
     override suspend fun clearAll() = Unit

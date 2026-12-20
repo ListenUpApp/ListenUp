@@ -20,6 +20,7 @@ import listenup.composeapp.generated.resources.error_book_wrong_server
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.SecureStorageUnavailableException
 import com.calypsan.listenup.client.features.admin.AdminFocus
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.data.repository.DeepLinkManager
@@ -238,7 +239,13 @@ internal fun ShareLinkEffect(
     val notConnectedMessage = stringResource(Res.string.error_book_not_connected)
     LaunchedEffect(pendingTarget) {
         val book = pendingTarget as? ShareTarget.Book ?: return@LaunchedEffect
-        when (val resolution = ShareTargetResolver.resolve(book, serverConfig.getConnectedServerId())) {
+        val connectedServerId =
+            try {
+                serverConfig.getConnectedServerId()
+            } catch (_: SecureStorageUnavailableException) {
+                null
+            }
+        when (val resolution = ShareTargetResolver.resolve(book, connectedServerId)) {
             is ShareResolution.OpenBook -> {
                 collapseNowPlaying()
                 backStack.openFromOutside(Shell, [BookDetail(resolution.bookId.value)], holdsUnsavedWork())

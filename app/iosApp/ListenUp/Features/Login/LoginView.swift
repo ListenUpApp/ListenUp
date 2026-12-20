@@ -27,6 +27,7 @@ struct LoginView: View {
     @State private var email = ""
     @State private var password = ""
     @State private var showingClaimInvite = false
+    @State private var changeServerError: String?
     @FocusState private var focusedField: LoginFocusField?
 
     // MARK: - Initialization
@@ -53,7 +54,7 @@ struct LoginView: View {
         AuthScaffold(
             deep: true,
             leadingAction: AuthNav(label: String(localized: "connect.servers")) {
-                Task { try? await dependencies.serverConfig.disconnectFromServer() }
+                changeServer()
             }
         ) {
             AuthIntro(title: String(localized: "auth.sign_in"))
@@ -62,7 +63,7 @@ struct LoginView: View {
             // accessor (only async getServerUrl/getActiveUrl). Pending a follow-up to
             // wire async host display.
 
-            if let error = viewModel.generalError {
+            if let error = changeServerError ?? viewModel.generalError {
                 ErrorBanner(message: error)
             }
             fields
@@ -109,7 +110,21 @@ struct LoginView: View {
 
     private var canSignIn: Bool { !email.isEmpty && !password.isEmpty && !viewModel.isLoading }
 
+    /// Nothing has been forgotten when this fails, so the listener can simply try again.
+    private func changeServer() {
+        changeServerError = nil
+        Task {
+            do {
+                try await dependencies.serverConfig.disconnectFromServer()
+            } catch {
+                Log.error("Change server failed", error: error)
+                changeServerError = String(localized: "auth.change_server_failed")
+            }
+        }
+    }
+
     private func signIn() {
+        changeServerError = nil
         viewModel.login(email: email, password: password)
     }
 

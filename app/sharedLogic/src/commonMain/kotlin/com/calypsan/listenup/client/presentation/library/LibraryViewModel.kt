@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.calypsan.listenup.api.result.onFailure
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.error.ErrorBus
 import com.calypsan.listenup.client.core.fallbackTo
 import com.calypsan.listenup.client.domain.model.ScanProgressState
 import com.calypsan.listenup.client.domain.model.BookListItem
@@ -45,6 +46,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import com.calypsan.listenup.client.presentation.WhileSubscribedForUi
+import com.calypsan.listenup.client.presentation.savePreference
 import com.calypsan.listenup.client.presentation.sync.ManualSyncRefresh
 
 private val logger = KotlinLogging.logger {}
@@ -151,6 +153,7 @@ class LibraryViewModel(
     private val syncStatusRepository: SyncStatusRepository,
     bookRatingRepository: BookRatingRepository,
     private val manualSyncRefresh: ManualSyncRefresh,
+    private val errorBus: ErrorBus,
     // CPU-bound sort/filter of the library runs on this dispatcher, off the main thread. Defaulted
     // for production; tests inject their scheduler-backed dispatcher so the pipeline stays controllable.
     private val backgroundDispatcher: CoroutineDispatcher = Dispatchers.Default,
@@ -160,6 +163,9 @@ class LibraryViewModel(
     // ═══════════════════════════════════════════════════════════════════════
 
     private val intent = MutableStateFlow(LibraryIntent())
+
+    /** The preferences as this device has them stored: what [intent] goes back to when a change can't be saved. */
+    private val stored = MutableStateFlow(LibraryIntent())
 
     // ═══════════════════════════════════════════════════════════════════════
     // PIPELINE
@@ -391,23 +397,18 @@ class LibraryViewModel(
         // Load persisted sort states and display preferences into intent.
         viewModelScope.launch {
             libraryPreferences.getBooksSortState()?.let { SortState.fromPersistenceKey(it) }?.let { loaded ->
-                intent.update { it.copy(booksSortState = loaded) }
+                showStored { it.copy(booksSortState = loaded) }
             }
             libraryPreferences.getSeriesSortState()?.let { SortState.fromPersistenceKey(it) }?.let { loaded ->
-                intent.update { it.copy(seriesSortState = loaded) }
+                showStored { it.copy(seriesSortState = loaded) }
             }
             libraryPreferences.getAuthorsSortState()?.let { SortState.fromPersistenceKey(it) }?.let { loaded ->
-                intent.update { it.copy(authorsSortState = loaded) }
+                showStored { it.copy(authorsSortState = loaded) }
             }
             libraryPreferences.getNarratorsSortState()?.let { SortState.fromPersistenceKey(it) }?.let { loaded ->
-                intent.update { it.copy(narratorsSortState = loaded) }
+                showStored { it.copy(narratorsSortState = loaded) }
             }
-            intent.update { current ->
-                current.copy(
-                    ignoreTitleArticles = libraryPreferences.getIgnoreTitleArticles(),
-                    hideSingleBookSeries = libraryPreferences.getHideSingleBookSeries(),
-                )
-            }
+            loadDisplayPreferences()
         }
 
         logger.debug { "Initialized (auto-sync deferred until screen visible)" }
@@ -424,14 +425,7 @@ class LibraryViewModel(
      */
     fun onScreenVisible() {
         // Reload preferences in case user changed them in Settings
-        viewModelScope.launch {
-            intent.update { current ->
-                current.copy(
-                    hideSingleBookSeries = libraryPreferences.getHideSingleBookSeries(),
-                    ignoreTitleArticles = libraryPreferences.getIgnoreTitleArticles(),
-                )
-            }
-        }
+        viewModelScope.launch { loadDisplayPreferences() }
 
         if (hasPerformedInitialSync) return
         hasPerformedInitialSync = true
@@ -518,9 +512,11 @@ class LibraryViewModel(
 
             // Title sort article handling
             is LibraryUiEvent.ToggleIgnoreTitleArticles -> {
-                val newValue = !intent.value.ignoreTitleArticles
-                intent.update { it.copy(ignoreTitleArticles = newValue) }
-                viewModelScope.launch { libraryPreferences.setIgnoreTitleArticles(newValue) }
+                intent.update { it.copy(ignoreTitleArticles = !it.ignoreTitleArticles) }
+                persist(
+                    preference = { copy(ignoreTitleArticles = it.ignoreTitleArticles) },
+                    save = { libraryPreferences.setIgnoreTitleArticles(it.ignoreTitleArticles) },
+                )
             }
         }
     }
@@ -542,24 +538,64 @@ class LibraryViewModel(
         viewModelScope.launch { manualSyncRefresh.refresh() }
     }
 
+    /** Shows what was just read from storage. */
+    private fun showStored(change: (LibraryIntent) -> LibraryIntent) {
+        stored.update(change)
+        intent.update(change)
+    }
+
+    private suspend fun loadDisplayPreferences() {
+        val ignoreTitleArticles = libraryPreferences.getIgnoreTitleArticles()
+        val hideSingleBookSeries = libraryPreferences.getHideSingleBookSeries()
+        showStored { it.copy(ignoreTitleArticles = ignoreTitleArticles, hideSingleBookSeries = hideSingleBookSeries) }
+    }
+
+    /**
+     * Saves one preference as it now shows. A refused save shows the stored value again, unless the listener has
+     * picked yet another one since.
+     *
+     * @param preference copies that one preference from the intent it is given.
+     */
+    private fun persist(
+        preference: LibraryIntent.(from: LibraryIntent) -> LibraryIntent,
+        save: suspend (LibraryIntent) -> Unit,
+    ) {
+        val chosen = intent.value
+        savePreference(
+            errorBus = errorBus,
+            onRefused = { intent.update { if (it.preference(chosen) == it) it.preference(stored.value) else it } },
+        ) {
+            save(chosen)
+            stored.update { it.preference(chosen) }
+        }
+    }
+
     private fun persistBooksSort() {
-        val state = intent.value.booksSortState
-        viewModelScope.launch { libraryPreferences.setBooksSortState(state.persistenceKey) }
+        persist(
+            preference = { copy(booksSortState = it.booksSortState) },
+            save = { libraryPreferences.setBooksSortState(it.booksSortState.persistenceKey) },
+        )
     }
 
     private fun persistSeriesSort() {
-        val state = intent.value.seriesSortState
-        viewModelScope.launch { libraryPreferences.setSeriesSortState(state.persistenceKey) }
+        persist(
+            preference = { copy(seriesSortState = it.seriesSortState) },
+            save = { libraryPreferences.setSeriesSortState(it.seriesSortState.persistenceKey) },
+        )
     }
 
     private fun persistAuthorsSort() {
-        val state = intent.value.authorsSortState
-        viewModelScope.launch { libraryPreferences.setAuthorsSortState(state.persistenceKey) }
+        persist(
+            preference = { copy(authorsSortState = it.authorsSortState) },
+            save = { libraryPreferences.setAuthorsSortState(it.authorsSortState.persistenceKey) },
+        )
     }
 
     private fun persistNarratorsSort() {
-        val state = intent.value.narratorsSortState
-        viewModelScope.launch { libraryPreferences.setNarratorsSortState(state.persistenceKey) }
+        persist(
+            preference = { copy(narratorsSortState = it.narratorsSortState) },
+            save = { libraryPreferences.setNarratorsSortState(it.narratorsSortState.persistenceKey) },
+        )
     }
 
     private fun buildLoaded(

@@ -92,7 +92,7 @@ internal class AuthEndToEndFixture private constructor(
          * (or use Kotest's `autoClose`). Each call gets its own SQLite file +
          * port so tests can run in parallel without bleeding state.
          */
-        fun start(): AuthEndToEndFixture {
+        fun start(secureStorage: SecureStorage = InMemorySecureStorage()): AuthEndToEndFixture {
             val tmpDb = Files.createTempFile("listenup-e2e-", ".db").toFile().apply { deleteOnExit() }
 
             val env =
@@ -138,32 +138,34 @@ internal class AuthEndToEndFixture private constructor(
                     modules(
                         clientAuthModuleForTests(),
                         clientApiClientFactoryTestModule(),
-                        testInfraModule(baseUrl),
+                        testInfraModule(baseUrl, secureStorage),
                     )
                 }
 
             return AuthEndToEndFixture(server, koin, tmpDb.absolutePath)
         }
 
-        private fun testInfraModule(baseUrl: String) =
-            module {
-                single<SecureStorage> { InMemorySecureStorage() }
-                single<ServerConfig> { TestServerConfig(baseUrl) }
-                single<InstanceRepository> { StubInstanceRepository() }
-                // AuthSessionStore observes the registration-policy stream on the app scope; the
-                // production binding lives in appCoreModule, which this minimal fixture omits.
-                single<CoroutineScope>(qualifier = named("appScope")) {
-                    CoroutineScope(SupervisorJob() + Dispatchers.Default)
-                }
-                // The app version every refresh reports; appCoreModule derives it from the build.
-                single<String>(qualifier = named("clientVersion")) { E2E_CLIENT_VERSION }
-                // ApiClientFactory is bound by `clientApiClientFactoryTestModule()` (in :app:sharedLogic
-                // jvmMain) — the type is internal to :app:sharedLogic so it can't be bound from here.
-                // `UserRepository` and `PlaybackManager` are only needed by
-                // `LoginUseCase` / `LogoutUseCase` (factory bindings in
-                // `clientAuthModule`). These tests call `AuthRepository` directly and
-                // never resolve the use cases, so omitting these bindings
-                // keeps the test surface minimal.
+        private fun testInfraModule(
+            baseUrl: String,
+            secureStorage: SecureStorage,
+        ) = module {
+            single<SecureStorage> { secureStorage }
+            single<ServerConfig> { TestServerConfig(baseUrl) }
+            single<InstanceRepository> { StubInstanceRepository() }
+            // AuthSessionStore observes the registration-policy stream on the app scope; the
+            // production binding lives in appCoreModule, which this minimal fixture omits.
+            single<CoroutineScope>(qualifier = named("appScope")) {
+                CoroutineScope(SupervisorJob() + Dispatchers.Default)
             }
+            // The app version every refresh reports; appCoreModule derives it from the build.
+            single<String>(qualifier = named("clientVersion")) { E2E_CLIENT_VERSION }
+            // ApiClientFactory is bound by `clientApiClientFactoryTestModule()` (in :app:sharedLogic
+            // jvmMain) — the type is internal to :app:sharedLogic so it can't be bound from here.
+            // `UserRepository` and `PlaybackManager` are only needed by
+            // `LoginUseCase` / `LogoutUseCase` (factory bindings in
+            // `clientAuthModule`). These tests call `AuthRepository` directly and
+            // never resolve the use cases, so omitting these bindings
+            // keeps the test surface minimal.
+        }
     }
 }

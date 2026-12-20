@@ -4,11 +4,13 @@ import com.calypsan.listenup.client.domain.usecase.auth.AdoptServerUseCase
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.core.error.ErrorMapper
 import com.calypsan.listenup.client.data.repository.hostOfUrl
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.InstanceRepository
 import com.calypsan.listenup.client.domain.repository.InviteRepository
 import com.calypsan.listenup.client.domain.repository.ServerConfig
+import com.calypsan.listenup.core.SecureStorageUnavailableException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -114,7 +116,12 @@ class ClaimInviteViewModel(
                 is AppResult.Success -> verify.data.serverInfo.instanceId
                 is AppResult.Failure -> null
             }
-        adoptServer(url = reachable, instanceId = instanceId)
+        try {
+            adoptServer(url = reachable, instanceId = instanceId)
+        } catch (e: SecureStorageUnavailableException) {
+            state.value = ClaimInviteUiState.Error(ErrorMapper.map(e).message)
+            return
+        }
         lookUp(code ?: return)
     }
 

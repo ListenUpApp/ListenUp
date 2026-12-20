@@ -13,6 +13,10 @@ interface SecureStorage {
     /**
      * Save a key-value pair to secure storage.
      * Overwrites existing value if key already exists.
+     *
+     * Returning means the value is stored and will be there after a restart. Callers depend on it: a refreshed
+     * access token may be used only once the refresh token issued with it can't be lost.
+     * @throws SecureStorageUnavailableException when the value could not be stored.
      */
     suspend fun save(
         key: String,

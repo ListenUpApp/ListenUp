@@ -46,8 +46,10 @@ import com.calypsan.listenup.client.presentation.auth.SetupField
 import com.calypsan.listenup.client.presentation.auth.SetupUiState
 import com.calypsan.listenup.client.presentation.auth.SetupViewModel
 import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.getString
 import org.koin.compose.viewmodel.koinViewModel
 import listenup.composeapp.generated.resources.Res
+import listenup.composeapp.generated.resources.setup_error_already_configured
 import listenup.composeapp.generated.resources.auth_already_have_account
 import listenup.composeapp.generated.resources.auth_confirm_password
 import listenup.composeapp.generated.resources.auth_create_account
@@ -97,7 +99,7 @@ fun SetupScreen(
                 when (current.type) {
                     is SetupErrorType.NetworkError -> "Network error. Please check your connection."
                     is SetupErrorType.ServerError -> "Server error. Please try again."
-                    is SetupErrorType.AlreadyConfigured -> "Server is already configured."
+                    is SetupErrorType.AlreadyConfigured -> getString(Res.string.setup_error_already_configured)
                     is SetupErrorType.ValidationError -> null // Handled inline.
                 }
             message?.let { text ->

@@ -812,7 +812,7 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.sharedlogic == 'true'
     runs-on: xcode-27
-    timeout-minutes: 35
+    timeout-minutes: 50
 
     steps:
       - name: Checkout code
@@ -852,7 +852,7 @@ jobs:
             ${{ runner.os }}-konan-
 
       - name: Run shared Kotlin tests on the iOS simulator
-        run: ./gradlew :app:sharedLogic:iosSimulatorArm64Test
+        run: ./gradlew :contract:iosSimulatorArm64Test :app:sharedLogic:iosSimulatorArm64Test
 
   # ── Build ────────────────────────────────────────────────────────────────────
   build-server-native:

@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.data.remote
 
 import com.calypsan.listenup.api.AuthServiceAuthed
+import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.AuthServicePublic
 import com.calypsan.listenup.api.dto.auth.AuthSession as ContractAuthSession
 import com.calypsan.listenup.api.dto.auth.AccessToken
@@ -12,8 +13,10 @@ import com.calypsan.listenup.api.dto.auth.UserRole
 import com.calypsan.listenup.api.dto.auth.UserStatus
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.repository.AuthRepositoryImpl
+import com.calypsan.listenup.core.SecureStorageUnavailableException
 import com.calypsan.listenup.client.domain.repository.AuthSession as ClientAuthSession
 import dev.mokkery.answering.calls
+import dev.mokkery.answering.throws
 import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
@@ -66,6 +69,21 @@ class RpcAuthRecoveryImplTest :
                         createdAt = 0L,
                     ),
             )
+
+        test("a dead session that can't be lapsed right now is kept for the next try") {
+            runTest {
+                val authSession: ClientAuthSession = mock()
+                everySuspend { authSession.clearSessionCredentials() } throws SecureStorageUnavailableException("user_id")
+                val recovery =
+                    RpcAuthRecoveryImpl(
+                        authSession = authSession,
+                        refreshAccessToken = { AppResult.Failure(AuthError.InvalidRefreshToken(familyRevoked = false)) },
+                        apiClientFactory = mock(),
+                    )
+
+                recovery.refreshAndRebuild() shouldBe AuthRecoveryOutcome.Transient
+            }
+        }
 
         test(
             "a caller that times out waiting does not cancel the shared refresh — a concurrent " +

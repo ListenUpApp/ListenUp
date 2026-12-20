@@ -12,6 +12,7 @@ import com.calypsan.listenup.api.dto.auth.UserRole
 import com.calypsan.listenup.api.dto.auth.UserStatus
 import com.calypsan.listenup.api.dto.invite.InvitePreview
 import com.calypsan.listenup.api.error.AuthError
+import com.calypsan.listenup.api.error.InviteError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.data.remote.RpcPolicy
@@ -19,8 +20,10 @@ import com.calypsan.listenup.client.data.remote.forTest
 import com.calypsan.listenup.client.domain.model.toDomain
 import com.calypsan.listenup.client.domain.repository.AuthSession as AuthSessionStore
 import com.calypsan.listenup.client.domain.repository.UserRepository
+import com.calypsan.listenup.core.SecureStorageUnavailableException
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
+import dev.mokkery.answering.throws
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
@@ -177,6 +180,22 @@ class InviteRepositoryImplTest :
 
                 result.shouldBeInstanceOf<AppResult.Failure>()
                 verifySuspend(exactly(0)) { store.saveAuthTokens(any(), any(), any(), any()) }
+            }
+        }
+
+        test("a claim whose tokens can't be stored points to signing in, since the account now exists") {
+            runTest {
+                val service = mock<InviteServicePublic>()
+                everySuspend { service.claimInvite(any(), any(), any(), any()) } returns AppResult.Success(fakeSession())
+                val store = mock<AuthSessionStore>()
+                everySuspend { store.saveAuthTokens(any(), any(), any(), any()) } throws
+                    SecureStorageUnavailableException("refresh_token")
+
+                repo(service = service, authSession = store)
+                    .claimInvite(INVITE_CODE, "password123", null)
+                    .shouldBeInstanceOf<AppResult.Failure>()
+                    .error
+                    .shouldBeInstanceOf<InviteError.EmailInUse>()
             }
         }
     })

@@ -22,7 +22,8 @@ internal class LibraryOwnerGuard(
     suspend fun beforeSignIn(incomingUserId: String) {
         // The recorded owner decides. An install from before it was recorded has only the lapsed
         // session's user id, or failing that the user row still in the database, to say whose copy this is.
-        val owner = secureStorage.read(KEY_LIBRARY_OWNER_USER_ID) ?: persistedUserId() ?: storedUserId()
+        // An owner that can't be read right now is not "none recorded": the sign-in fails before anything changes.
+        val owner = secureStorage.readCredential(KEY_LIBRARY_OWNER_USER_ID) ?: persistedUserId() ?: storedUserId()
         if (owner != null && owner != incomingUserId) {
             localSignOut()
             deleteDeviceFiles()

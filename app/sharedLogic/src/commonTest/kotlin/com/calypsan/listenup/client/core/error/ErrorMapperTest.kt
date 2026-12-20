@@ -9,6 +9,7 @@ import com.calypsan.listenup.api.error.ValidationError
 import com.calypsan.listenup.client.checkIs
 import com.calypsan.listenup.client.data.remote.ServerUrlNotConfiguredException
 import com.calypsan.listenup.core.FileUnreadableException
+import com.calypsan.listenup.core.SecureStorageUnavailableException
 import io.ktor.client.plugins.websocket.WebSocketException
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
@@ -284,6 +285,13 @@ class ErrorMapperTest :
             val error = ErrorMapper.map(exception)
 
             error.shouldBeInstanceOf<TransportError.NetworkUnavailable>()
+        }
+
+        test("map a secure-storage outage returns CredentialsUnavailable, which never ends the session") {
+            val error = ErrorMapper.map(SecureStorageUnavailableException("access_token"))
+
+            error.shouldBeInstanceOf<AuthError.CredentialsUnavailable>()
+            error.isRetryable shouldBe true
         }
     })
 

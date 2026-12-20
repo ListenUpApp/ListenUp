@@ -11,6 +11,7 @@ import com.calypsan.listenup.api.streaming.RpcEvent
 import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.data.remote.forTest
 import com.calypsan.listenup.core.SecureStorage
+import com.calypsan.listenup.core.SecureStorageUnavailableException
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.sequentiallyReturns
 import dev.mokkery.every
@@ -99,6 +100,28 @@ class PasswordResetRepositoryImplTest :
 
                 storage.read(PasswordResetRepositoryImpl.CLAIM_KEY) shouldBe null
                 storage.read(PasswordResetRepositoryImpl.TICKET_KEY) shouldBe null
+            }
+        }
+
+        for (refused in [PasswordResetRepositoryImpl.CLAIM_KEY, PasswordResetRepositoryImpl.TICKET_KEY]) {
+            test("a request whose $refused can't be stored is a failure to show, not a crash") {
+                runTest {
+                    val storage =
+                        object : SecureStorage by InMemoryPasswordResetSecureStorage() {
+                            override suspend fun save(
+                                key: String,
+                                value: String,
+                            ) {
+                                if (key == refused) throw SecureStorageUnavailableException(key)
+                            }
+                        }
+
+                    repository(serviceReturning(AppResult.Success(ticket())), storage)
+                        .requestReset("ada@example.com")
+                        .shouldBeInstanceOf<AppResult.Failure>()
+                        .error
+                        .shouldBeInstanceOf<AuthError.CredentialsUnavailable>()
+                }
             }
         }
 

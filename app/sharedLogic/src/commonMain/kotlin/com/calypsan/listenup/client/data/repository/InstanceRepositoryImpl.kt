@@ -69,14 +69,28 @@ internal class InstanceRepositoryImpl(
         return when (val result = callServerInfo(toWebSocketScheme(serverUrl.value))) {
             is AppResult.Success -> {
                 cachedServerInfo = result.data
-                persistRemoteUrl(result.data.remoteUrl)
-                persistPeerVersion(result.data.version, result.data.apiVersion)
+                remember("remote address") { persistRemoteUrl(result.data.remoteUrl) }
+                remember("version") { persistPeerVersion(result.data.version, result.data.apiVersion) }
                 result
             }
 
             is AppResult.Failure -> {
                 result
             }
+        }
+    }
+
+    /** Keeps something the server said for later. The answer stands without it, so storage that refuses is only logged. */
+    private inline fun remember(
+        what: String,
+        persist: () -> Unit,
+    ) {
+        try {
+            persist()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.warn(e) { "Couldn't store the server's $what" }
         }
     }
 

@@ -3983,6 +3983,17 @@
         }
       }
     },
+    "auth.change_server_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device's secure storage isn't available right now. Try again in a moment."
+          }
+        }
+      }
+    },
     "auth.check_status": {
       "extractionState": "manual",
       "localizations": {

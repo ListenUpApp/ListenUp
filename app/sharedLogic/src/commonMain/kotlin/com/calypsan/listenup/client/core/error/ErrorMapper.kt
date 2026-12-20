@@ -16,6 +16,7 @@ import com.calypsan.listenup.client.data.remote.ServerUrlSchemeUnsupportedExcept
 import com.calypsan.listenup.client.data.remote.SessionLapsedException
 import com.calypsan.listenup.client.data.remote.TransientAuthRefreshException
 import com.calypsan.listenup.core.FileUnreadableException
+import com.calypsan.listenup.core.SecureStorageUnavailableException
 import io.ktor.client.network.sockets.ConnectTimeoutException
 import io.ktor.client.network.sockets.SocketTimeoutException
 import io.ktor.client.plugins.HttpRequestTimeoutException
@@ -148,6 +149,10 @@ internal object ErrorMapper {
             RpcFailureClassifier.isDeadRpcClient(exception) ||
                 exception is WebSocketException -> {
                 TransportError.NetworkUnavailable(debugInfo = exception.message)
+            }
+
+            exception is SecureStorageUnavailableException -> {
+                AuthError.CredentialsUnavailable(debugInfo = exception.message)
             }
 
             // ONLY a dedicated client-validation exception earns the user-facing ValidationError.

@@ -5,7 +5,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavKey
@@ -21,7 +20,6 @@ import com.calypsan.listenup.client.features.connect.ServerSetupScreen
 import com.calypsan.listenup.client.features.invite.JoinScreen
 import com.calypsan.listenup.client.presentation.auth.ForgotPasswordViewModel
 import com.calypsan.listenup.client.presentation.auth.PendingApprovalViewModel
-import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import com.calypsan.listenup.api.result.AppResult
@@ -179,7 +177,6 @@ internal fun AndroidLoginNavigation(
     authSession: AuthSession,
     openRegistration: Boolean,
 ) {
-    val scope = rememberCoroutineScope()
     val backStack = rememberNavBackStack(Login)
     val serverConfig: com.calypsan.listenup.client.domain.repository.ServerConfig = koinInject()
     val instanceRepository: com.calypsan.listenup.client.domain.repository.InstanceRepository = koinInject()
@@ -216,12 +213,8 @@ internal fun AndroidLoginNavigation(
                     com.calypsan.listenup.client.features.auth
                         .LoginScreen(
                             openRegistration = openRegistration,
-                            onChangeServer = {
-                                scope.launch {
-                                    // Clear server URL to go back to server selection
-                                    serverConfig.disconnectFromServer()
-                                }
-                            },
+                            // Clears the server URL to go back to server selection
+                            onChangeServer = serverConfig::disconnectFromServer,
                             onRegister = {
                                 backStack.add(Register)
                             },

@@ -17,8 +17,12 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.data.remote.RpcPolicy
 import com.calypsan.listenup.client.data.remote.forTest
+import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.repository.AuthSession as ClientAuthSession
 import com.calypsan.listenup.client.test.SimulatedFailure
+import com.calypsan.listenup.client.test.fake.InMemorySecureStorage
+import com.calypsan.listenup.core.CachingSecureStorage
+import com.calypsan.listenup.core.SecureStorage
 import com.calypsan.listenup.core.SecureStorageUnavailableException
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
@@ -247,6 +251,65 @@ class AuthRepositoryImplTest :
                 repo.refreshAccessToken()
 
                 presented.size shouldBe 2
+            }
+        }
+
+        // The server goes on accepting a refresh token while nothing it issued since has been used. So tokens
+        // that couldn't be stored must not be used either, whichever of the four writes was the one refused.
+        test("a refresh the storage refuses to save is a storage failure, and the stored token is presented next") {
+            for ([refusedKey, presentedNext] in ["refresh_token" to "rt-0", "session_id" to "rt-1", "access_token" to "rt-1"]) {
+                runTest {
+                    var refusedKeyNow: String? = null
+                    val disk = InMemorySecureStorage()
+                    val delegate =
+                        object : SecureStorage by disk {
+                            override suspend fun save(
+                                key: String,
+                                value: String,
+                            ) {
+                                if (key == refusedKeyNow) throw SecureStorageUnavailableException(key)
+                                disk.save(key, value)
+                            }
+                        }
+                    val store =
+                        AuthSessionStore(
+                            secureStorage = CachingSecureStorage(delegate),
+                            serverConfig = mock(),
+                            instanceRepository = mock(),
+                            policyStream = lazy { mock() },
+                            scope = backgroundScope,
+                        )
+                    store.saveAuthTokens(AccessToken("at-0"), RefreshToken("rt-0"), "session-1", "user-1")
+                    val presented = mutableListOf<RefreshToken>()
+                    val public = mock<AuthServicePublic>()
+                    everySuspend { public.refreshSession(any()) } calls { [request: com.calypsan.listenup.api.dto.auth.RefreshRequest] ->
+                        presented += request.refreshToken
+                        AppResult.Success(rotated("rt-${presented.size}"))
+                    }
+                    val repo =
+                        AuthRepositoryImpl(
+                            authPublicChannel = RpcChannel.forTest(public, RpcPolicy.Public),
+                            authedChannel = RpcChannel.forTest(mock<AuthServiceAuthed>()),
+                            authSession = store,
+                            scope = backgroundScope,
+                            clientVersion = "test",
+                        )
+
+                    refusedKeyNow = refusedKey
+                    repo
+                        .refreshAccessToken()
+                        .shouldBeInstanceOf<AppResult.Failure>()
+                        .error
+                        .shouldBeInstanceOf<AuthError.CredentialsUnavailable>()
+                    store.getAccessToken() shouldBe AccessToken("at-0")
+                    store.authState.value.shouldBeInstanceOf<AuthState.Authenticated>()
+
+                    refusedKeyNow = null
+                    repo.refreshAccessToken().shouldBeInstanceOf<AppResult.Success<ContractAuthSession>>()
+                    presented shouldBe [RefreshToken("rt-0"), RefreshToken(presentedNext)]
+                    disk.read("refresh_token") shouldBe "rt-2"
+                    disk.read("access_token") shouldBe "access-for-rt-2"
+                }
             }
         }
 

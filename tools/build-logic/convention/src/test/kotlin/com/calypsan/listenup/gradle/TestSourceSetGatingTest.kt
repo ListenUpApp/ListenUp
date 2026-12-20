@@ -42,6 +42,7 @@ class TestSourceSetGatingTest {
                 "app/sharedLogic/src/iosTest" to ":app:sharedLogic:iosSimulatorArm64Test",
                 "app/sharedUI/src/androidHostTest" to ":app:sharedUI:testAndroidHostTest",
                 "app/webApp/src/jsTest" to ":app:webApp:webKotest",
+                "contract/src/appleTest" to ":contract:iosSimulatorArm64Test",
                 "contract/src/commonTest" to ":contract:jvmTest",
                 "contract/src/jvmTest" to ":contract:jvmTest",
                 "server/src/commonTest" to ":server:jvmTest",
