@@ -11,10 +11,7 @@ import com.calypsan.listenup.client.data.repository.AndroidNetworkMonitor
 import com.calypsan.listenup.client.domain.repository.ImageStorage
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import org.koin.core.module.Module
-import org.koin.core.qualifier.named
 import org.koin.dsl.module
-
-private const val APP_SCOPE = "appScope"
 
 /**
  * Android-specific storage module.
@@ -24,7 +21,7 @@ internal actual val platformStorageModule: Module =
     module {
         single<SecureStorage> {
             val context: Context = get()
-            CachingSecureStorage(AndroidSecureStorage(context), retryScope = get(named(APP_SCOPE)))
+            CachingSecureStorage(AndroidSecureStorage(context))
         }
 
         single<StoragePaths> {

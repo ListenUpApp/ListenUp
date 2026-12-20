@@ -4,13 +4,19 @@ import com.calypsan.listenup.api.dto.auth.LoginRequest
 import com.calypsan.listenup.api.dto.auth.RegisterRequest
 import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.core.CachingSecureStorage
+import com.calypsan.listenup.core.SecureStorage
+import com.calypsan.listenup.core.SecureStorageUnavailableException
 import io.kotest.assertions.nondeterministic.eventually
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotBeEmpty
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import java.time.Instant
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -216,6 +222,49 @@ class AuthEndToEndTest :
                 // The reply is "lost": the app still holds what it had before the rotation.
                 fix.authSession.saveAuthTokens(heldAccess, heldToken, sessionId, userId)
 
+                fix.authRepository.refreshAccessToken().shouldBeInstanceOf<AppResult.Success<*>>()
+                fix.authRepository.listSessions().shouldBeInstanceOf<AppResult.Success<*>>()
+            }
+        }
+
+        // The device's storage refused the rotated pair, so the app never uses it: the server sees a lost
+        // reply and keeps accepting the token the device still holds, here too past the grace window (0).
+        test("a refresh whose tokens couldn't be stored leaves the old token good, even after the grace window") {
+            runBlocking {
+                var out = false
+                val disk = InMemorySecureStorage()
+                val storage =
+                    object : SecureStorage by disk {
+                        override suspend fun save(
+                            key: String,
+                            value: String,
+                        ) {
+                            if (out) throw SecureStorageUnavailableException(key)
+                            disk.save(key, value)
+                        }
+                    }
+                val fix = autoClose(AuthEndToEndFixture.start(CachingSecureStorage(storage)))
+                bootstrap(fix)
+                val held = disk.read("refresh_token")
+                // SessionService.isLive compares whole seconds, so a token minted in the rotation's own second
+                // would pass for the new one. A device's token is older than that.
+                val signedInAt = Instant.now().epochSecond
+                while (Instant.now().epochSecond == signedInAt) delay(10.milliseconds)
+
+                out = true
+                repeat(2) {
+                    fix.authRepository
+                        .refreshAccessToken()
+                        .shouldBeInstanceOf<AppResult.Failure>()
+                        .error
+                        .shouldBeInstanceOf<AuthError.CredentialsUnavailable>()
+                    // The app goes on with what it has; that must not count as the new pair having arrived.
+                    fix.authRepository.listSessions().shouldBeInstanceOf<AppResult.Success<*>>()
+                }
+                disk.read("refresh_token") shouldBe held
+                fix.rotationConfirmedAt() shouldBe null
+
+                out = false
                 fix.authRepository.refreshAccessToken().shouldBeInstanceOf<AppResult.Success<*>>()
                 fix.authRepository.listSessions().shouldBeInstanceOf<AppResult.Success<*>>()
             }

@@ -1,6 +1,8 @@
 package com.calypsan.listenup.core
 
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.SharedPreferences
 import android.security.keystore.BackendBusyException
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.util.Base64
@@ -342,5 +344,31 @@ class AndroidSecureStorageTest {
             keystore.generated shouldContainExactly [MASTER_KEY]
             storage.readCredential("refresh_token") shouldBe "refresh"
             storage.readCredential("user_id") shouldBe "user"
+        }
+
+    @Test
+    fun `a save that doesn't reach disk fails, since the value would be gone after a restart`() =
+        runTest {
+            val fullDisk =
+                object : ContextWrapper(context) {
+                    override fun getSharedPreferences(
+                        name: String,
+                        mode: Int,
+                    ): SharedPreferences =
+                        object : SharedPreferences by prefs {
+                            override fun edit(): SharedPreferences.Editor =
+                                object : SharedPreferences.Editor by prefs.edit() {
+                                    override fun putString(
+                                        key: String,
+                                        value: String?,
+                                    ): SharedPreferences.Editor = this
+
+                                    override fun commit() = false
+                                }
+                        }
+                }
+            val storage = AndroidSecureStorage(fullDisk, StandardTestDispatcher(testScheduler))
+
+            shouldThrow<SecureStorageUnavailableException> { storage.save("refresh_token", "rotated") }
         }
 }

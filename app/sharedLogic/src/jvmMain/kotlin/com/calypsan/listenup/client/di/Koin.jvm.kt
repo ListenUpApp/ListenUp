@@ -16,11 +16,8 @@ import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import com.calypsan.listenup.client.download.DownloadFileManager
 import org.koin.core.context.startKoin
 import org.koin.core.module.Module
-import org.koin.core.qualifier.named
 import org.koin.dsl.bind
 import org.koin.dsl.module
-
-private const val APP_SCOPE = "appScope"
 
 /**
  * JVM desktop Koin initialization.
@@ -140,10 +137,7 @@ internal actual val platformStorageModule: Module =
 
         single<SecureStorage> {
             val storagePaths: JvmStoragePaths = get()
-            CachingSecureStorage(
-                JvmSecureStorage(storagePaths.getSecureStoragePath()),
-                retryScope = get(named(APP_SCOPE)),
-            )
+            CachingSecureStorage(JvmSecureStorage(storagePaths.getSecureStoragePath()))
         }
 
         single<ImageStorage> {

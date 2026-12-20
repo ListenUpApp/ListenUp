@@ -222,13 +222,20 @@ internal class AuthRepositoryImpl(
         }
         if (result is AppResult.Success) {
             val session = result.data
-            authSession.saveAuthTokens(
-                access = session.accessToken,
-                refresh = session.refreshToken,
-                sessionId = session.sessionId.value,
-                userId = session.user.id.value,
-                ifEpoch = epoch,
-            )
+            try {
+                authSession.saveAuthTokens(
+                    access = session.accessToken,
+                    refresh = session.refreshToken,
+                    sessionId = session.sessionId.value,
+                    userId = session.user.id.value,
+                    ifEpoch = epoch,
+                )
+            } catch (e: SecureStorageUnavailableException) {
+                // The new tokens are dropped unused. Using the access token would confirm the rotation, and the
+                // refresh token still on disk would then be refused after a restart (the server's lost-reply rule).
+                logger.warn(e) { "Refreshed tokens couldn't be stored; the session goes on with the old ones" }
+                return AppResult.Failure(AuthError.CredentialsUnavailable(debugInfo = e.message))
+            }
         }
         return result
     }

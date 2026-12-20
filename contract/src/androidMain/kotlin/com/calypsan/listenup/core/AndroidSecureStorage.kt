@@ -13,6 +13,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.security.KeyStore
 import java.security.KeyStoreException
 import javax.crypto.AEADBadTagException
@@ -229,7 +230,6 @@ class AndroidSecureStorage(
             onRetry = { _, _ -> delay(KEYSTORE_RETRY_DELAY_MS) },
         ) { block() }
 
-    /** @throws SecureStorageUnavailableException when the Keystore is out; what was stored before is kept. */
     override suspend fun save(
         key: String,
         value: String,
@@ -242,9 +242,11 @@ class AndroidSecureStorage(
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        throw SecureStorageUnavailableException(key, e)
+                        unavailable(key, e)
                     }
-                prefs.edit().putString(key, encrypted).commitDurably("save '$key'")
+                if (!prefs.edit().putString(key, encrypted).commitDurably("save '$key'")) {
+                    unavailable(key, IOException("The value did not reach disk"))
+                }
             }
         }
     }
@@ -273,21 +275,26 @@ class AndroidSecureStorage(
                 // here is what turned a blip into a permanent sign-out: the refresh token read as
                 // missing, the refresh reported SessionExpired, and the session lapsed with nothing to
                 // ever re-read it.
-                if (!isPermanent(e)) throw SecureStorageUnavailableException(key, e)
+                if (!isPermanent(e)) unavailable(key, e)
                 logger.warn(e) { "The value stored for '$key' can never be decrypted; treated as absent" }
                 null
             }
         }
 
+    private fun unavailable(
+        key: String,
+        cause: Exception,
+    ): Nothing = throw SecureStorageUnavailableException(key, cause)
+
     override suspend fun delete(key: String) {
         withContext(ioDispatcher) {
-            prefs.edit().remove(key).commitDurably("delete '$key'")
+            val _ = prefs.edit().remove(key).commitDurably("delete '$key'")
         }
     }
 
     override suspend fun clear() {
         withContext(ioDispatcher) {
-            prefs.edit().clear().commitDurably("clear")
+            val _ = prefs.edit().clear().commitDurably("clear")
         }
     }
 }
@@ -311,19 +318,18 @@ class AndroidSecureStorage(
  *
  * `commit()` is synchronous and returns whether the write succeeded. Blocking is safe here because
  * every caller is already inside `withContext(ioDispatcher)`. A `false` return means the bytes did
- * not reach disk; we log rather than throw, because `save` is also used for non-credential flags
- * whose callers are not written to handle a failure, and a thrown credential write would be a wider
- * behavioural change than this fix intends. The log line is the honest signal — with on-device log
- * persistence it is now actually diagnosable.
+ * not reach disk: it is logged here and returned, and [AndroidSecureStorage.save] turns it into a failure.
  *
  * The durability property cannot be unit-tested: distinguishing `apply()` from `commit()` requires
  * killing the process without flushing queued work, and test SharedPreferences implementations
  * resolve both synchronously. It rests on the documented Android contract.
  */
-private fun SharedPreferences.Editor.commitDurably(operation: String) {
-    if (!commit()) {
+private fun SharedPreferences.Editor.commitDurably(operation: String): Boolean {
+    val stored = commit()
+    if (!stored) {
         logger.error { "Secure storage $operation did not reach disk — credentials may be stale after a restart" }
     }
+    return stored
 }
 
 /**
