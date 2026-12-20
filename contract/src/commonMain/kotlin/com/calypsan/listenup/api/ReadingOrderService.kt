@@ -73,9 +73,10 @@ interface ReadingOrderService {
     ): AppResult<Unit>
 
     /**
-     * Rearranges the order's entries, tolerantly: the listed live entries first, in the given order, then
-     * every unlisted entry in its previous order. Unknown and removed ids are ignored, so a reorder queued
-     * offline still applies after another device added a book. More than 5,000 ids is `InvalidInput`.
+     * Rearranges the order's entries, tolerantly: the listed live entries in the given order, and every unlisted
+     * one still right behind the entry it followed, or at the front if it was there. So a caller who can't see
+     * some of the books doesn't move them for everyone who can. Unknown and removed ids are ignored, so a reorder
+     * queued offline still applies after another device added a book. More than 5,000 ids is `InvalidInput`.
      */
     suspend fun reorderReadingOrder(
         id: ReadingOrderId,
