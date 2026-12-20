@@ -238,6 +238,24 @@ struct ReadingOrderEditorObserverTests {
         #expect(!observer.isDeleting)
     }
 
+    /// The sheet may close before the news of the delete comes, and take its observer with it.
+    @Test func aDeleteIsAnnouncedOnceThoughTheSheetMayCloseFirst() {
+        var spoken: [String] = []
+        let observer = Fixture.observer(announce: { spoken.append($0) })
+        observer.apply(Fixture.ready(deletion: Fixture.deletion(OrderFollowersUiOnlyYou.shared, isDeleting: true)))
+        observer.apply(ReadingOrderEditorUiStateGone.shared)
+        #expect(spoken == ["Deleted Ultimate Read Order"])
+        observer.handle(ReadingOrderEditorEventDeleted(orderName: "Ultimate Read Order"))
+        #expect(spoken.count == 1)
+    }
+
+    @Test func anOrderDeletedElsewhereIsNotAnnouncedAsTheReadersOwnDelete() {
+        var spoken: [String] = []
+        let observer = Fixture.observer(announce: { spoken.append($0) })
+        observer.apply(ReadingOrderEditorUiStateGone.shared)
+        #expect(spoken.isEmpty)
+    }
+
     /// The app has already said why it failed; asking again over that would be a second dialog.
     @Test func aDeleteThatFailsReturnsToTheEditorWithoutAskingAgain() {
         let deletion = Fixture.deletion(OrderFollowersUiOnlyYou.shared, isDeleting: true)
@@ -302,5 +320,23 @@ struct ReadingOrderEditorObserverTests {
         #expect(observer.isAddingBooks)
         observer.handle(ReadingOrderEditorEventBooksAdded(count: 1))
         #expect(!observer.isAddingBooks)
+    }
+
+    /// Every book chosen had come into the order some other way meanwhile.
+    @Test func addingNothingClosesTheListInSilence() {
+        var spoken: [String] = []
+        let observer = Fixture.observer(announce: { spoken.append($0) })
+        observer.openAddBooks()
+        observer.handle(ReadingOrderEditorEventBooksAdded(count: 0))
+        #expect(!observer.isAddingBooks)
+        #expect(spoken.isEmpty)
+    }
+
+    /// A book's own number comes before "Also in", as on the series page.
+    @Test func aNumberedBookTheSeriesAlsoHoldsShowsItsNumber() {
+        let rows = [SeriesOrderFixture.row(
+            1, SeriesOrderFixture.warbreaker, series: "Cosmere", isAlsoIn: true, sequence: "3"
+        )]
+        #expect(Fixture.observer(Fixture.ready(rows: rows)).rows.map(\.place) == ["Cosmere · Book 3"])
     }
 }

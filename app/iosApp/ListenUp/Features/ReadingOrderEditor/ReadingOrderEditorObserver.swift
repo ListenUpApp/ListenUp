@@ -27,6 +27,9 @@ final class ReadingOrderEditorObserver {
     /// follower count.
     private var isQuestionReady = false
     private var countDeadline: Task<Void, Never>?
+    /// The order's saved name, for the word that it was deleted.
+    private var orderName = ""
+    private var deleteNews = DeleteNews.none
     /// Done was pressed, and a name is on its way to being saved or refused.
     private var isFinishing = false
 
@@ -34,6 +37,10 @@ final class ReadingOrderEditorObserver {
     /// The question is open. Once deleting begins the dialog goes, and the sheet itself says so.
     var isConfirmingDelete: Bool { deletion?.isDeleting == false && isQuestionReady }
     var isDeleting: Bool { deletion?.isDeleting == true }
+
+    /// The reader's own delete, said once: whichever comes first of the order going and the event saying so. The sheet
+    /// closes on the one and may never hear the other.
+    private enum DeleteNews { case none, awaited, told }
 
     private struct Removal {
         let title: String
@@ -145,6 +152,7 @@ final class ReadingOrderEditorObserver {
     /// The reader's yes. SwiftUI may report the dialog closed before it runs its button, which would have withdrawn
     /// the question; opening it again does nothing when it is still open.
     func confirmDelete() {
+        deleteNews = .awaited
         viewModel.openDelete()
         viewModel.confirmDelete()
     }
@@ -154,7 +162,9 @@ final class ReadingOrderEditorObserver {
     func apply(_ state: any ReadingOrderEditorUiState) {
         switch state.sealedType() {
         case .loading: isLoading = true
-        case .gone: didFinish = true
+        case .gone:
+            if deleteNews == .awaited { tellDeleted(orderName) }
+            didFinish = true
         case .ready(let readyType): show(readyType.value)
         }
     }
@@ -162,6 +172,7 @@ final class ReadingOrderEditorObserver {
     private func show(_ ready: ReadingOrderEditorUiStateReady) {
         isLoading = false
         let savedName = ready.name
+        orderName = savedName
         let before = name
         name.saved(savedName)
         showNameError(ready.nameError?.message)
@@ -174,7 +185,12 @@ final class ReadingOrderEditorObserver {
         let hasFailed = isDeleting && ready.deletion?.isDeleting == false
         prepareQuestion(hasFailed ? nil : ready.deletion, isOnline: ready.isOnline)
         // The app has said why; the question is withdrawn rather than asked again over that.
-        if hasFailed { viewModel.dismissDelete() }
+        if hasFailed {
+            deleteNews = .none
+            viewModel.dismissDelete()
+        } else if ready.deletion?.isDeleting == true {
+            deleteNews = .awaited
+        }
         deletion = hasFailed ? nil : ready.deletion.map { deletion in
             ReadingOrderDeletion(
                 message: ReadingOrderEditorText.deleteMessage(
@@ -204,6 +220,11 @@ final class ReadingOrderEditorObserver {
         }
     }
 
+    private func tellDeleted(_ name: String) {
+        deleteNews = .told
+        announce(ReadingOrderEditorText.deleted(name))
+    }
+
     private func showNameError(_ message: String?) {
         guard message != nameError else { return }
         nameError = message
@@ -221,9 +242,10 @@ final class ReadingOrderEditorObserver {
             announce(ReadingOrderEditorText.removed(removed.title))
         case .booksAdded(let addedType):
             closeAddBooks()
-            announce(ReadingOrderEditorText.added(Int(addedType.value.count)))
+            let count = Int(addedType.value.count)
+            if count > 0 { announce(ReadingOrderEditorText.added(count)) }
         case .deleted(let deletedType):
-            announce(ReadingOrderEditorText.deleted(deletedType.value.orderName))
+            if deleteNews != .told { tellDeleted(deletedType.value.orderName) }
         case .lifted, .dropped, .liftCancelled:
             // A drag here is the List's own: the shared lift is for platforms that draw theirs.
             break

@@ -38,6 +38,8 @@ final class SeriesDetailObserver {
     /// What a reader who may make orders finds here, beside `order`.
     private(set) var making = SeriesOrderMaking()
     private var handover = MadeOrderHandover()
+    /// What to say once the name sheet has gone: said sooner, VoiceOver's move back to the page talks over it.
+    private var wordsAfterNameSheet: String?
     /// The order just made, once its editor can open.
     var orderToEdit: String? { handover.orderToEdit }
     /// What the reader may change here: Edit series and Add sub-series follow Edit metadata.
@@ -194,7 +196,11 @@ final class SeriesDetailObserver {
     /// The name is being typed again: take the refusal away.
     func clearNewOrderError() { viewModel.clearNewOrderError() }
     /// The name sheet has left the screen.
-    func newOrderSheetClosed() { handover.isNameSheetUp = false }
+    func newOrderSheetClosed() {
+        handover.isNameSheetUp = false
+        if let words = wordsAfterNameSheet { announce(words) }
+        wordsAfterNameSheet = nil
+    }
     /// The editor of `orderToEdit` is on its way.
     func editorOpened() { handover.madeOrderId = nil }
     func handle(_ made: OrderMade) { handover.madeOrderId = made.orderId }
@@ -214,7 +220,7 @@ final class SeriesDetailObserver {
         if AddSubSeriesSheetModel.hasError(state) { send(.errorDismissed) }
     }
 
-    private func handle(_ event: any SeriesDetailEvent) {
+    func handle(_ event: any SeriesDetailEvent) {
         switch event.sealedType() {
         case .orderFollowed(let followedType):
             let followed = followedType.value
@@ -225,7 +231,8 @@ final class SeriesDetailObserver {
     /// Says a pick took effect. Sight gets it from the button's new name and the list re-sorting in place, so there
     /// is no toast and no Undo; picking the last order again takes it back.
     private func announceFollowing(_ pick: SeriesOrderPick, orderName: String?) {
-        announce(SeriesOrderText.following(SeriesOrderText.name(of: pick, userMadeName: orderName)))
+        let words = SeriesOrderText.following(SeriesOrderText.name(of: pick, userMadeName: orderName))
+        if handover.isNameSheetUp { wordsAfterNameSheet = words } else { announce(words) }
     }
 
     func apply(_ state: any SeriesDetailUiState) {

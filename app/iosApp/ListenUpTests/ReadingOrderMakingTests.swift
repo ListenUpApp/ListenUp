@@ -64,6 +64,23 @@ struct ReadingOrderMakingTests {
         #expect(goneFirst.orderToEdit == "new")
     }
 
+    /// Said while the name sheet is still closing, VoiceOver's move back to the page would talk over it.
+    @Test func theNewOrderIsAnnouncedOnceTheNameSheetHasGone() {
+        var spoken: [String] = []
+        let observer = Page.observer(
+            Page.ready(canMakeOrders: true, newOrder: NewOrderUi(nameError: nil, isCreating: true)),
+            announce: { spoken.append($0) }
+        )
+        let made = SeriesOrderChoiceUiUserMade(orderId: "ultimate")
+        observer.handle(Page.followed(made, orderName: "Ultimate Read Order"))
+        #expect(spoken.isEmpty)
+        observer.apply(Page.ready(canMakeOrders: true))
+        observer.newOrderSheetClosed()
+        #expect(spoken == ["Following Ultimate Read Order"])
+        observer.newOrderSheetClosed()
+        #expect(spoken.count == 1)
+    }
+
     @Test func theObserverListensForOrdersMade() async throws {
         let observer = SeriesDetailObserver(
             viewModel: Dependencies.shared.createSeriesDetailViewModel(),

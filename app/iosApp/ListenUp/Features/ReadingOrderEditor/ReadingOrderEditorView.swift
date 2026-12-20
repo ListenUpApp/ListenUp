@@ -155,6 +155,7 @@ private struct ReadingOrderEditorList: View {
                 .accessibilityElement(children: .combine)
             } else {
                 Button(String(localized: "series.order_delete_ios"), role: .destructive) { observer.openDelete() }
+                    .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
                     .confirmationDialog(
                         observer.deletion.map { _ in ReadingOrderEditorText.deleteTitle(observer.name.text) } ?? "",
