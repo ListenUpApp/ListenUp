@@ -529,11 +529,16 @@ internal class RecordingSeriesDetail {
         SeriesDetailSession(
             state = MutableStateFlow(readySeries(seriesId = id, seriesName = "Series $id")),
             events = emptyFlow(),
+            orderMade = emptyFlow(),
             addSubSeries = MutableStateFlow(AddSubSeriesUiState.Closed()),
             onToggleSection = {},
             onChooseOrder = {},
             onUndoChoice = {},
             onToggleNotInOrder = {},
+            onOpenNewOrder = {},
+            onCreateOrder = {},
+            onClearNewOrderError = {},
+            onDismissNewOrder = {},
             onAddSubSeriesEvent = {},
             close = {},
         )

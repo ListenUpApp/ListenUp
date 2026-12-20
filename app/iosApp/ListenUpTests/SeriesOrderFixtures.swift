@@ -21,7 +21,8 @@ enum SeriesOrderFixture {
         isSelected: Bool = false
     ) -> SeriesOrderOptionUi {
         SeriesOrderOptionUi(
-            orderId: id, name: name, makerName: maker, booksHere: booksHere, total: total, isSelected: isSelected
+            orderId: id, name: name, makerName: maker, booksHere: booksHere, total: total, isSelected: isSelected,
+            canEdit: false
         )
     }
 
@@ -121,7 +122,7 @@ enum SeriesOrderFixture {
             books: books, bookProgress: progress, finishedBookIds: finished,
             resumeTarget: resume.map { BookId(value: $0.bookId) },
             ancestors: [], childSeries: childSeries, bookSections: bookSections, resumeBook: resume, order: order,
-            canEditMetadata: false, isOnline: true
+            canMakeOrders: false, newOrder: nil, nudge: nil, canEditMetadata: false, isOnline: true
         )
     }
 

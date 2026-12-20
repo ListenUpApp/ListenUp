@@ -5,36 +5,10 @@ import app.cash.turbine.test
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
 import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.result.AppResult
-import com.calypsan.listenup.client.data.repository.SeriesLineageResolver
-import com.calypsan.listenup.client.domain.model.BookListItem
 import com.calypsan.listenup.client.domain.model.BookSeries
-import com.calypsan.listenup.client.domain.model.PlaybackPosition
-import com.calypsan.listenup.client.domain.model.ReadingOrder
-import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
 import com.calypsan.listenup.client.domain.model.ReadingOrders
-import com.calypsan.listenup.client.domain.model.Series
-import com.calypsan.listenup.client.domain.model.SeriesBookRef
-import com.calypsan.listenup.client.domain.model.SeriesHierarchy
-import com.calypsan.listenup.client.domain.model.SeriesWithBooks
-import com.calypsan.listenup.client.domain.repository.ImageRepository
-import com.calypsan.listenup.client.domain.repository.NetworkMonitor
-import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
-import com.calypsan.listenup.client.domain.repository.SeriesRepository
-import com.calypsan.listenup.client.test.fake.FakePermissionsRepository
-import com.calypsan.listenup.client.test.fake.FakeReadingOrderRepository
 import com.calypsan.listenup.core.BookId
-import com.calypsan.listenup.core.FolderId
-import com.calypsan.listenup.core.LibraryId
-import com.calypsan.listenup.core.ReadingOrderEntryId
-import com.calypsan.listenup.core.ReadingOrderId
 import com.calypsan.listenup.core.SeriesId
-import com.calypsan.listenup.core.Timestamp
-import com.calypsan.listenup.core.error.ErrorBus
-import dev.mokkery.answering.calls
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
@@ -46,11 +20,7 @@ import io.kotest.matchers.types.shouldBeSameInstanceAs
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -579,6 +549,7 @@ class SeriesDetailReadingOrderTest :
                         page.viewModel.undoChoice(undo)
                         awaitItem() shouldBe error
                     }
+                    advanceUntilIdle()
                     page.ready.order.selected shouldBe SeriesOrderChoiceUi.Publication
 
                     page.repository.chooseResult = AppResult.Success(Unit)
@@ -590,121 +561,10 @@ class SeriesDetailReadingOrderTest :
         }
     })
 
-/** An open page, over a repository that applies what it is told. */
-private class OpenPage(
-    val viewModel: SeriesDetailViewModel,
-    val repository: FakeReadingOrderRepository,
-    val errorBus: ErrorBus,
-    private val positions: MutableStateFlow<Map<BookId, PlaybackPosition>>,
-) {
-    val ready get() = viewModel.state.value.shouldBeInstanceOf<SeriesDetailUiState.Ready>()
-    val numbered get() = ready.order.list.shouldBeInstanceOf<SeriesOrderList.Numbered>()
-
-    fun finish(vararg books: String) = books.forEach { position(it, isFinished = true) }
-
-    fun start(book: String) = position(book, isFinished = false)
-
-    private fun position(
-        book: String,
-        isFinished: Boolean,
-    ) {
-        positions.value +=
-            BookId(book) to
-            PlaybackPosition(
-                bookId = book,
-                positionMs = 600_000,
-                playbackSpeed = 1f,
-                hasCustomSpeed = false,
-                volumeBoostDb = 0f,
-                hasCustomBoost = false,
-                measuredGainDb = null,
-                updatedAtMs = 0,
-                syncedAtMs = null,
-                lastPlayedAtMs = null,
-                isFinished = isFinished,
-            )
-    }
-}
-
-private fun TestScope.openPage(
-    seriesId: String,
-    readingOrders: ReadingOrders,
-    books: List<BookListItem> = library,
-): OpenPage {
-    val hierarchy = hierarchyOf(books)
-    val seriesRepository: SeriesRepository = mock()
-    every { seriesRepository.observeHierarchy() } returns flowOf(hierarchy)
-    every { seriesRepository.observeSeriesWithBooks(any()) } calls { [id: String] -> flowOf(hierarchy.seriesWithBooks(id, books)) }
-    every { seriesRepository.observeSeriesLineage(any()) } calls
-        { [id: String] ->
-            val lineages = SeriesLineageResolver(hierarchy.series)
-            flowOf(lineages.resolve(id, books.filter { it.id.value in hierarchy.subtreeBookIds(id) }))
-        }
-    val imageRepository: ImageRepository = mock()
-    every { imageRepository.seriesCoverExists(any()) } returns false
-    val positions = MutableStateFlow<Map<BookId, PlaybackPosition>>(emptyMap())
-    val playbackPositions: PlaybackPositionRepository = mock()
-    every { playbackPositions.observeAll() } returns positions
-    val networkMonitor: NetworkMonitor = mock()
-    every { networkMonitor.onlineFlow } returns MutableStateFlow(true)
-    val repository = FakeReadingOrderRepository(MutableStateFlow(readingOrders))
-    val errorBus = ErrorBus()
-    val viewModel =
-        SeriesDetailViewModel(
-            seriesRepository = seriesRepository,
-            readingOrderRepository = repository,
-            imageRepository = imageRepository,
-            playbackPositionRepository = playbackPositions,
-            permissionsRepository = FakePermissionsRepository(),
-            networkMonitor = networkMonitor,
-            seriesEditRepository = mock(),
-            errorBus = errorBus,
-        )
-    backgroundScope.launch { viewModel.state.collect { } }
-    viewModel.loadSeries(seriesId)
-    advanceUntilIdle()
-    return OpenPage(viewModel, repository, errorBus, positions)
-}
-
 private val ultimate =
     order("ultimate", "cosmere", "Ultimate Read Order", "Simon", "elantris", "final-empire", "secret-history", "alloy")
 
 private val orders = [ultimate, order("novellas", "mistborn", "With novellas", "Jess", "final-empire")]
-
-/** The Cosmere page in Series order. */
-private val SERIES_ORDER: List<String> =
-    ["final-empire", "well", "alloy", "secret-history", "elantris", "warbreaker"]
-
-private val library: List<BookListItem> =
-    [
-        book("final-empire", "era1", 1.0, 2006),
-        book("well", "era1", 2.0, 2007),
-        book("alloy", "era2", 1.0, 2011),
-        book("secret-history", "mistborn", null, null),
-        book("elantris", "cosmere", null, 2005),
-        book("warbreaker", "cosmere", null, 2009),
-    ]
-
-private fun hierarchyOf(books: List<BookListItem>) =
-    SeriesHierarchy(
-        series =
-            [
-                Series(SeriesId("cosmere"), "Cosmere"),
-                Series(SeriesId("mistborn"), "Mistborn", parentId = SeriesId("cosmere"), parentPosition = 0),
-                Series(SeriesId("era1"), "Mistborn Era 1", parentId = SeriesId("mistborn"), parentPosition = 0),
-                Series(SeriesId("era2"), "Mistborn Era 2", parentId = SeriesId("mistborn"), parentPosition = 1),
-            ],
-        memberships = books.flatMap { book -> book.series.map { SeriesBookRef(it.seriesId, book.id.value) } },
-    )
-
-private fun SeriesHierarchy.seriesWithBooks(
-    id: String,
-    books: List<BookListItem>,
-): SeriesWithBooks? =
-    byId(id)?.let { series ->
-        val sequences = books.associate { book -> book to book.series.firstOrNull { it.seriesId == id } }.filterValues { it != null }
-        SeriesWithBooks(series, sequences.keys.toList(), sequences.entries.associate { it.key.id.value to it.value?.sequence })
-    }
 
 /** The next confirmation's Undo. */
 private suspend fun ReceiveTurbine<SeriesDetailEvent>.awaitUndo(): OrderUndoToken =
@@ -714,41 +574,3 @@ private fun following(
     seriesId: String,
     choice: ReadingOrderChoice,
 ) = ReadingOrders(orders, mapOf(SeriesId(seriesId) to choice))
-
-private val ReadingOrder.choice get() = ReadingOrderChoice.UserMade(id)
-
-private fun order(
-    id: String,
-    seriesId: String,
-    name: String,
-    makerName: String,
-    vararg books: String,
-) = ReadingOrder(
-    id = ReadingOrderId(id),
-    seriesId = SeriesId(seriesId),
-    name = name,
-    createdBy = "maker",
-    makerName = makerName,
-    lastChangedAt = 0,
-    entries = books.mapIndexed { index, book -> ReadingOrderEntry(ReadingOrderEntryId("$id-$index"), BookId(book)) },
-)
-
-private fun book(
-    id: String,
-    seriesId: String,
-    sequence: Double?,
-    year: Int?,
-) = BookListItem(
-    id = BookId(id),
-    libraryId = LibraryId("library"),
-    folderId = FolderId("folder"),
-    title = id,
-    authors = [],
-    narrators = [],
-    duration = 3_600_000,
-    coverPath = null,
-    addedAt = Timestamp(0),
-    updatedAt = Timestamp(0),
-    series = [BookSeries(seriesId = seriesId, seriesName = seriesId, sequence = sequence)],
-    publishYear = year,
-)

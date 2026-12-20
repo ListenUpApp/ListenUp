@@ -38,6 +38,7 @@ internal val seriesPresentationModule =
                 imageRepository = get(),
                 playbackPositionRepository = get(),
                 permissionsRepository = get(),
+                userRepository = get(),
                 networkMonitor = get(),
                 seriesEditRepository = get<SeriesEditRepository>(),
                 errorBus = get(),

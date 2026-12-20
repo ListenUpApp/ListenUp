@@ -25,11 +25,16 @@ fun fixedSeriesDetail(
         SeriesDetailSession(
             state = MutableStateFlow(state),
             events = events,
+            orderMade = emptyFlow(),
             addSubSeries = MutableStateFlow(addSubSeries),
             onToggleSection = onToggleSection,
             onChooseOrder = onChooseOrder,
             onUndoChoice = onUndoChoice,
             onToggleNotInOrder = onToggleNotInOrder,
+            onOpenNewOrder = {},
+            onCreateOrder = {},
+            onClearNewOrderError = {},
+            onDismissNewOrder = {},
             onAddSubSeriesEvent = onAddSubSeriesEvent,
             close = {},
         )

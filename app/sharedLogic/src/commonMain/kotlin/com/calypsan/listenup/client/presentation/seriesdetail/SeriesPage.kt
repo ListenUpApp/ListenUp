@@ -7,6 +7,7 @@ import com.calypsan.listenup.client.domain.model.SeriesChild
 import com.calypsan.listenup.client.domain.model.SeriesLineage
 import com.calypsan.listenup.client.domain.model.SeriesWithBooks
 import com.calypsan.listenup.client.domain.readingorder.OfferedOrders
+import com.calypsan.listenup.client.domain.readingorder.ReadingOrderAccess
 import com.calypsan.listenup.client.domain.readingorder.ReadingOrderResolver
 import com.calypsan.listenup.client.domain.readingorder.ShownOrder
 import com.calypsan.listenup.client.domain.readingorder.asChoice
@@ -16,13 +17,28 @@ import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderId
 import com.calypsan.listenup.core.SeriesId
 
-/** What the reading orders say about one page: what it shows, and what it offers. */
+/**
+ * What the reading orders say about one page: what it shows, and what it offers.
+ *
+ * @property visible the books the reader can see on the page. Books held for review are not among them.
+ * @property access what the reader may do with them.
+ */
 internal data class PageOrders(
     val shown: ShownOrder,
     val offered: List<OfferedOrders>,
+    val visible: Set<String>,
+    val access: ReadingOrderAccess,
 )
 
-internal fun ReadingOrderResolver.ordersOn(seriesId: SeriesId) = PageOrders(shownOn(seriesId), offeredOn(seriesId))
+internal fun ReadingOrderResolver.ordersOn(
+    seriesId: SeriesId,
+    access: ReadingOrderAccess,
+) = PageOrders(
+    shown = shownOn(seriesId),
+    offered = offeredOn(seriesId),
+    visible = visibleOn(seriesId),
+    access = access,
+)
 
 /**
  * Everything on a series page that playback doesn't change: its books, where each one sits, and the order they
@@ -30,12 +46,15 @@ internal fun ReadingOrderResolver.ordersOn(seriesId: SeriesId) = PageOrders(show
  *
  * @property books every book on the page, in Series order.
  * @property order the switcher and its list, the "not in this order" group at its default fold.
+ * @property canMakeOrders whether the reader may make reading orders.
  */
 internal class SeriesPage(
     val series: Series,
     val lineage: SeriesLineage,
     val books: List<BookListItem>,
     val order: SeriesOrderUi,
+    val canMakeOrders: Boolean,
+    val nudge: NewBooksNudgeUi?,
     private val places: Map<BookId, BookPlaceUi>,
 ) {
     /** The books Continue walks, in the order the page lists them. */
@@ -86,10 +105,8 @@ internal fun seriesPage(
     lineage: SeriesLineage,
     orders: PageOrders,
 ): SeriesPage {
-    // A series with sub-series shows its whole subtree, already in series order; a flat
-    // series keeps its own books by sequence, exactly as before the hierarchy existed.
-    val books = if (lineage.children.isEmpty()) seriesWithBooks.booksSortedBySequence() else lineage.subtreeBooks
-    val places = bookPlaces(seriesWithBooks.series, lineage, books)
+    val books = pageBooks(seriesWithBooks, lineage)
+    val places = bookPlaces(unfoldedSections(seriesWithBooks.series, lineage, books), lineage)
     return SeriesPage(
         series = seriesWithBooks.series,
         lineage = lineage,
@@ -98,19 +115,43 @@ internal fun seriesPage(
             SeriesOrderUi(
                 selected = orders.shown.asChoice().toUi(),
                 inheritedFrom = orders.shown.decidedBy?.let(lineage::crumbAbove),
-                groups = orders.offered.map { it.toUi(pageId = seriesWithBooks.series.id, shown = orders.shown) },
+                groups = orders.offered.map { it.toUi(seriesWithBooks.series.id, orders) },
                 list = orders.shown.listing(books, places, lineage),
             ),
+        canMakeOrders = orders.access.canMake,
+        nudge = newBooksNudge(seriesWithBooks.series, orders, books),
         places = places,
     )
 }
 
-/** Where each book is listed in Series order: the first heading it appears under. */
-private fun bookPlaces(
+/** What the maker of the order showing is told. Only on the page it was made for, whose books are the ones it can hold. */
+private fun newBooksNudge(
+    series: Series,
+    orders: PageOrders,
+    books: List<BookListItem>,
+): NewBooksNudgeUi? {
+    val order = (orders.shown as? ShownOrder.UserMade)?.order
+    if (order == null || order.seriesId != series.id) return null
+    val count = orders.access.newBooks(order, books.filter { it.id.value in orders.visible }).size
+    return if (count == 0) null else NewBooksNudgeUi(orderId = order.id.value, seriesName = series.name, count = count)
+}
+
+/**
+ * Every book of a series' page, in Series order. A series with sub-series shows its whole subtree, already in that
+ * order; a flat one shows its own books by sequence.
+ */
+internal fun pageBooks(
+    seriesWithBooks: SeriesWithBooks,
+    lineage: SeriesLineage,
+): List<BookListItem> =
+    if (lineage.children.isEmpty()) seriesWithBooks.booksSortedBySequence() else lineage.subtreeBooks
+
+/** The headings of [series]' page with [books] under them, every group open. */
+internal fun unfoldedSections(
     series: Series,
     lineage: SeriesLineage,
     books: List<BookListItem>,
-): Map<BookId, BookPlaceUi> =
+): List<SeriesBookSection> =
     seriesBookSections(
         pageId = series.id.value,
         pageName = series.name,
@@ -119,18 +160,25 @@ private fun bookPlaces(
         booksById = books.associateBy { it.id.value },
         // Only the headings' counts and default folds read this, and neither is used here.
         finishedBookIds = emptySet(),
-        // Every group open: a book has a place whether or not its group is folded.
         expandOverrides = lineage.allSeriesIds().associateWith { true },
-    ).flatMap { section ->
-        section.books.map { book ->
-            book.id to
-                BookPlaceUi(
-                    seriesName = section.title,
-                    isAlsoIn = section.kind == SeriesSectionKind.OWN_BOOKS && lineage.children.isNotEmpty(),
-                    sequence = book.series.firstOrNull { it.seriesId == section.seriesId }?.sequenceLabel,
-                )
-        }
-    }.toMap()
+    )
+
+/** Where each book is listed in Series order: the first of [sections] it appears under. */
+internal fun bookPlaces(
+    sections: List<SeriesBookSection>,
+    lineage: SeriesLineage,
+): Map<BookId, BookPlaceUi> =
+    sections
+        .flatMap { section ->
+            section.books.map { book ->
+                book.id to
+                    BookPlaceUi(
+                        seriesName = section.title,
+                        isAlsoIn = section.kind == SeriesSectionKind.OWN_BOOKS && lineage.children.isNotEmpty(),
+                        sequence = book.series.firstOrNull { it.seriesId == section.seriesId }?.sequenceLabel,
+                    )
+            }
+        }.toMap()
 
 private fun ShownOrder.listing(
     books: List<BookListItem>,
@@ -168,7 +216,7 @@ private fun ShownOrder.listing(
 
 private fun OfferedOrders.toUi(
     pageId: SeriesId,
-    shown: ShownOrder,
+    page: PageOrders,
 ) = SeriesOrderGroupUi(
     seriesId = seriesId.value,
     seriesName = seriesName,
@@ -181,7 +229,8 @@ private fun OfferedOrders.toUi(
                 makerName = offered.order.makerName,
                 booksHere = offered.booksHere,
                 total = offered.total,
-                isSelected = shown is ShownOrder.UserMade && shown.order.id == offered.order.id,
+                isSelected = page.shown is ShownOrder.UserMade && page.shown.order.id == offered.order.id,
+                canEdit = page.access.mayEdit(offered.order),
             )
         },
 )

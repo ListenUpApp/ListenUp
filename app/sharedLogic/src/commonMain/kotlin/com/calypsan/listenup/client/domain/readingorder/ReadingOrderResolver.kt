@@ -79,6 +79,9 @@ internal class ReadingOrderResolver(
     /** The name of the order [choice] picks; null for a built-in one, or an order this device doesn't have. */
     fun nameOf(choice: ReadingOrderChoice): String? = choice.readingOrderIdOrNull()?.let { ordersById[it]?.name }
 
+    /** The books the reader can see in [seriesId] and everything below it, by id. */
+    fun visibleOn(seriesId: SeriesId): Set<String> = hierarchy.subtreeBookIds(seriesId.value)
+
     /** The name of [seriesId]; empty when it is gone. */
     fun seriesName(seriesId: SeriesId): String = hierarchy.byId(seriesId.value)?.name.orEmpty()
 
