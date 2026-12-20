@@ -74,6 +74,9 @@ enum ReadingOrderEditorText {
     /// "Removed Elantris"
     static func removed(_ title: String) -> String { String(localized: .seriesOrderBookRemoved(title)) }
 
+    /// "Undo removing Elantris"
+    static func undoRemoving(_ title: String) -> String { String(localized: .seriesOrderUndoRemoveA11YIos(title)) }
+
     /// "Added 2 books"
     static func added(_ count: Int) -> String {
         count == 1

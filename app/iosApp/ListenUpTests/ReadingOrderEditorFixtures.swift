@@ -61,17 +61,51 @@ enum ReadingOrderEditorFixture {
         AddBooksUiStateReady(seriesName: "Cosmere", query: query, groups: groups, selectedCount: selected)
     }
 
-    /// An observer showing `state`, over a ViewModel whose order does not exist.
+    /// An observer showing `state`, whose every request of the shared code goes to `edits`.
     static func observer(
-        _ state: any ReadingOrderEditorUiState = ready(), announce: @escaping @MainActor (String) -> Void = { _ in }
+        _ state: any ReadingOrderEditorUiState = ready(), edits: RecordedEdits = RecordedEdits(),
+        books: [any AddBooksUiState] = [], announce: @escaping @MainActor (String) -> Void = { _ in }
     ) -> ReadingOrderEditorObserver {
         let observer = ReadingOrderEditorObserver(
-            viewModel: Dependencies.shared.createReadingOrderEditorViewModel(orderId: "ultimate"),
+            editing: edits,
             states: ListedEvents(events: [any ReadingOrderEditorUiState]()),
             events: ListedEvents(events: [any ReadingOrderEditorEvent]()),
+            books: { ListedEvents(events: books) },
             announce: announce
         )
         observer.apply(state)
         return observer
     }
+}
+
+/// Stands where the shared ViewModel does and writes down what it is asked, in order.
+final class RecordedEdits: ReadingOrderEditing {
+    enum Call: Equatable {
+        case commitName(String), commitNameOnLeaving(String), finish(String), clearNameError
+        case move(String, to: Int32), moveUp(String), moveDown(String), moveToTop(String), moveToBottom(String)
+        case remove(String), undo(ObjectIdentifier)
+        case search(String), toggle(String), addSelected, clearPicker
+        case openDelete, dismissDelete, confirmDelete
+    }
+
+    private(set) var calls: [Call] = []
+
+    func commitName(name: String) { calls.append(.commitName(name)) }
+    func commitNameOnLeaving(name: String) { calls.append(.commitNameOnLeaving(name)) }
+    func finish(name: String) { calls.append(.finish(name)) }
+    func clearNameError() { calls.append(.clearNameError) }
+    func moveEntry(entryId: String, toIndex: Int32) { calls.append(.move(entryId, to: toIndex)) }
+    func moveUp(entryId: String) { calls.append(.moveUp(entryId)) }
+    func moveDown(entryId: String) { calls.append(.moveDown(entryId)) }
+    func moveToTop(entryId: String) { calls.append(.moveToTop(entryId)) }
+    func moveToBottom(entryId: String) { calls.append(.moveToBottom(entryId)) }
+    func removeEntry(entryId: String) { calls.append(.remove(entryId)) }
+    func undoRemove(token: RemovedBookToken) { calls.append(.undo(ObjectIdentifier(token))) }
+    func changeBookQuery(query: String) { calls.append(.search(query)) }
+    func toggleBook(bookId: String) { calls.append(.toggle(bookId)) }
+    func addSelectedBooks() { calls.append(.addSelected) }
+    func clearBookPicker() { calls.append(.clearPicker) }
+    func openDelete() { calls.append(.openDelete) }
+    func dismissDelete() { calls.append(.dismissDelete) }
+    func confirmDelete() { calls.append(.confirmDelete) }
 }

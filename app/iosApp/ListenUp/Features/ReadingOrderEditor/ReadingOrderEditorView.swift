@@ -25,6 +25,8 @@ struct ReadingOrderEditorView: View {
 struct ReadingOrderEditorContent: View {
     let observer: ReadingOrderEditorObserver
 
+    @Environment(\.scenePhase) private var scenePhase
+
     var body: some View {
         NavigationStack {
             Group {
@@ -42,6 +44,7 @@ struct ReadingOrderEditorContent: View {
                         Button(String(localized: "match.undo"), systemImage: "arrow.uturn.backward") {
                             observer.undoRemoval()
                         }
+                        .accessibilityLabel(observer.undoTitle.map(ReadingOrderEditorText.undoRemoving) ?? "")
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
@@ -63,6 +66,10 @@ struct ReadingOrderEditorContent: View {
                 )
             }
         }
+        // The app may not come back from the background, so a name half typed is saved on the way out.
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { observer.commitName() }
+        }
     }
 }
 
@@ -75,6 +82,31 @@ private struct ReadingOrderEditorList: View {
     @AccessibilityFocusState private var focus: ReadingOrderFocus?
 
     var body: some View {
+        ScrollViewReader { proxy in
+            list.onChange(of: observer.reveal) { _, reveal in
+                if let reveal { Task { await show(reveal.place, in: proxy) } }
+            }
+        }
+    }
+
+    /// Brings `place` into view, then takes the keyboard or VoiceOver there. A row out of sight isn't there to focus
+    /// until the list has scrolled to it.
+    private func show(_ place: ReadingOrderReveal.Place, in proxy: ScrollViewProxy) async {
+        withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo(place, anchor: .center) }
+        for _ in 0..<20 {
+            switch place {
+            case .name:
+                isNameFocused = true
+                if isNameFocused { return }
+            case .row(let id):
+                focus = .row(id)
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+    }
+
+    private var list: some View {
         List {
             if !observer.isOnline {
                 Section { ReadingOrderOfflineNote() }
@@ -96,6 +128,21 @@ private struct ReadingOrderEditorList: View {
         .animation(reduceMotion ? nil : .default, value: observer.rows)
         .animation(reduceMotion ? nil : .default, value: observer.isOnline)
         .scrollDismissesKeyboard(.interactively)
+        .background(ListDragReader(observer: observer).accessibilityHidden(true))
+        // On the list, not the button: its row may have scrolled away by the time the question opens.
+        .confirmationDialog(
+            ReadingOrderEditorText.deleteTitle(observer.orderName),
+            isPresented: Binding(
+                get: { observer.isConfirmingDelete },
+                set: { if !$0 { observer.dismissDelete() } }
+            ),
+            titleVisibility: .hidden
+        ) {
+            Button(String(localized: "series.order_delete_ios"), role: .destructive) { observer.confirmDelete() }
+            Button(String(localized: "common.cancel"), role: .cancel) {}
+        } message: {
+            Text(observer.deletion?.message ?? "")
+        }
     }
 
     private var nameSection: some View {
@@ -108,6 +155,7 @@ private struct ReadingOrderEditorList: View {
                 submitLabel: .done,
                 onSubmit: { observer.commitName() }
             )
+            .id(ReadingOrderReveal.Place.name)
             .focused($isNameFocused)
             .onChange(of: isNameFocused) { _, isFocused in
                 if !isFocused { observer.commitName() }
@@ -132,14 +180,17 @@ private struct ReadingOrderEditorList: View {
             .accessibilityFocused($focus, equals: .addBooks)
             ForEach(observer.rows) { row in
                 ReadingOrderEditorRow(row: row)
-                    .accessibilityActions { actions(for: row) }
+                    .id(ReadingOrderReveal.Place.row(row.id))
+                    .contextMenu { edits(of: row) }
+                    .accessibilityActions { edits(of: row) }
                     .accessibilityFocused($focus, equals: .row(row.id))
                     // `disabled` leaves the list's own handles and buttons working.
                     .moveDisabled(observer.isDeleting)
                     .deleteDisabled(observer.isDeleting)
             }
             .onDelete { offsets in
-                for index in offsets { remove(observer.rows[index]) }
+                // Resolved first: the first removal may shorten the list the others count in.
+                observer.rows.rows(at: offsets).forEach(remove)
             }
             .onMove { observer.move(fromOffsets: $0, toOffset: $1) }
         }
@@ -162,42 +213,47 @@ private struct ReadingOrderEditorList: View {
                     }
                     .frame(maxWidth: .infinity)
                 }
-                    .confirmationDialog(
-                        observer.deletion.map { _ in ReadingOrderEditorText.deleteTitle(observer.name.text) } ?? "",
-                        isPresented: Binding(
-                            get: { observer.isConfirmingDelete },
-                            set: { if !$0 { observer.dismissDelete() } }
-                        ),
-                        titleVisibility: .hidden
-                    ) {
-                        Button(String(localized: "series.order_delete_ios"), role: .destructive) {
-                            observer.confirmDelete()
-                        }
-                        Button(String(localized: "common.cancel"), role: .cancel) {}
-                    } message: {
-                        Text(observer.deletion?.message ?? "")
-                    }
+                .accessibilityValue(
+                    observer.isCountingFollowers ? String(localized: "common.accessibility_loading") : ""
+                )
             }
         }
     }
 
-    /// What VoiceOver can do with a row. A move that would go nowhere is not offered.
+    /// What can be done with a row besides dragging it: its press-and-hold menu, and VoiceOver's actions. A move that
+    /// would go nowhere is left out.
     @ViewBuilder
-    private func actions(for row: ReadingOrderRow) -> some View {
+    private func edits(of row: ReadingOrderRow) -> some View {
         if !observer.isDeleting {
-            if row.id != observer.rows.first?.id {
-                Button(String(localized: "series.order_move_up_ios")) {
-                    observer.moveUp(row.id)
-                    focus = .row(row.id)
-                }
+            let canMoveUp = row.id != observer.rows.first?.id
+            let canMoveDown = row.id != observer.rows.last?.id
+            if canMoveUp {
+                move(row, String(localized: "series.order_move_up_ios"), "arrow.up", by: observer.moveUp)
             }
-            if row.id != observer.rows.last?.id {
-                Button(String(localized: "series.order_move_down_ios")) {
-                    observer.moveDown(row.id)
-                    focus = .row(row.id)
-                }
+            if canMoveDown {
+                move(row, String(localized: "series.order_move_down_ios"), "arrow.down", by: observer.moveDown)
             }
-            Button(String(localized: "series.order_remove_book_ios")) { remove(row) }
+            if canMoveUp {
+                move(row, String(localized: "series.order_move_to_top_ios"), "arrow.up.to.line", by: observer.moveToTop)
+            }
+            if canMoveDown {
+                move(
+                    row, String(localized: "series.order_move_to_bottom_ios"), "arrow.down.to.line",
+                    by: observer.moveToBottom
+                )
+            }
+            Button(String(localized: "series.order_remove_book_ios"), systemImage: "trash", role: .destructive) {
+                remove(row)
+            }
+        }
+    }
+
+    private func move(
+        _ row: ReadingOrderRow, _ title: String, _ systemImage: String, by change: @escaping (String) -> Void
+    ) -> some View {
+        Button(title, systemImage: systemImage) {
+            change(row.id)
+            focus = .row(row.id)
         }
     }
 
@@ -238,6 +294,25 @@ private struct ReadingOrderEditorRow: View {
         .accessibilityLabel(
             SeriesOrderText.rowLabel(number: row.number, title: row.title, place: row.place, status: nil)
         )
+    }
+}
+
+/// Lets the observer ask whether a row is being dragged: a `List` doesn't say, but the collection view it is made of
+/// does.
+private struct ListDragReader: UIViewRepresentable {
+    let observer: ReadingOrderEditorObserver
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        observer.isDragging = { [weak view] in view?.window.map(Self.hasActiveDrag) ?? false }
+        return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {}
+
+    private static func hasActiveDrag(in view: UIView) -> Bool {
+        (view as? UICollectionView)?.hasActiveDrag == true || view.subviews.contains(where: hasActiveDrag)
     }
 }
 

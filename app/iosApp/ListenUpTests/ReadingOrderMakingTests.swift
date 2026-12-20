@@ -13,10 +13,19 @@ struct ReadingOrderMakingTests {
 
     private func making(_ ready: SeriesDetailUiStateReady) -> SeriesOrderMaking { SeriesOrderMaking(ready) }
 
-    @Test func withoutThePermissionThereIsNothingToOffer() {
-        let ready = Page.ready(order: Page.following())
-        #expect(!making(ready).isOffered)
-        #expect(SeriesOrderPage(ready).editable == nil)
+    /// New follows the permission to make orders, Edit the order showing, and neither answers for the other.
+    @Test(arguments: [false, true], [false, true])
+    func newAndEditAreEachOfferedOnlyToAReaderWhoMay(canMake: Bool, canEdit: Bool) {
+        let ready = Page.ready(order: Page.following(canEdit: canEdit), canMakeOrders: canMake)
+        #expect(making(ready).isOffered == canMake)
+        #expect(SeriesOrderPage(ready).editable?.pick == (canEdit ? Page.ultimatePick : nil))
+    }
+
+    /// An order the reader may edit is in the menu, but it isn't the one showing.
+    @Test func anEditableOrderThatIsNotShowingIsNotOffered() {
+        var page = SeriesOrderPage(Page.ready(order: Page.following(canEdit: true)))
+        page.selected = .series
+        #expect(page.editable == nil)
     }
 
     @Test func theOrderShowingIsTheOneToEdit() {

@@ -53,6 +53,12 @@ struct ReadingOrderSnapshotExportTests {
                 showing: ReadingOrderEditorContent(observer: Fixture.observer())
             )
         }
+        for look in Look.all {
+            try await export("I-03-row-menu", look: look, then: { hosted in
+                let row = hosted.stops(labelContaining: "The Final Empire").first?.label ?? ""
+                #expect(hosted.openContextMenu(onStopLabelled: row))
+            }, showing: ReadingOrderEditorContent(observer: Fixture.observer()))
+        }
         let refused = Fixture.ready(nameError: Fixture.nameTaken)
         try await export("I-03-name-refused", showing: ReadingOrderEditorContent(observer: Fixture.observer(refused)))
         let removed = Fixture.observer()

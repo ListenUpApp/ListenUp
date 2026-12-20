@@ -21,14 +21,27 @@ final class ReadingOrderEditorObserver {
     private(set) var booksToAdd = AddBooksList()
     /// The sheet should close: the order is gone, or the reader is done.
     private(set) var didFinish = false
+    /// Where the list should go, and VoiceOver with it: a name Done was refused, or a book put back.
+    private(set) var reveal: ReadingOrderReveal?
 
+    /// The order's books as they are now. `rows` is what the list shows, which waits while a row is being dragged.
+    private var latestRows: [ReadingOrderRow] = []
+    private var dropWait: Task<Void, Never>?
+    /// Whether a row is being dragged, which only the list knows.
+    @ObservationIgnored var isDragging: () -> Bool = { false }
     /// The removals that can still be undone, newest last.
     private var removals: [Removal] = []
-    /// The order's saved name, for the word that it was deleted.
-    private var orderName = ""
+    /// The title of a book being put back, until its row is here to show.
+    private var returningTitle: String?
+    /// Done was pressed, and the name is on its way to being saved or refused.
+    private var isFinishing = false
+    /// The order's saved name, whatever is being typed: for the delete question, and the word that it was deleted.
+    private(set) var orderName = ""
     private var deleteNews = DeleteNews.none
 
     var canUndo: Bool { !removals.isEmpty }
+    /// The book Undo would put back.
+    var undoTitle: String? { removals.last?.title }
     /// Delete was pressed, and the question waits to hear who follows the order: an open dialog keeps the sentence it
     /// opened with.
     var isCountingFollowers: Bool { deletion?.step == .counting }
@@ -45,29 +58,33 @@ final class ReadingOrderEditorObserver {
         let token: RemovedBookToken
     }
 
-    private let viewModel: ReadingOrderEditorViewModel
+    private let editing: any ReadingOrderEditing
     private let announce: @MainActor (String) -> Void
     private let bridge = FlowBridge()
     /// Subscribed only while the list is open: the shared code works the list out only for a collector.
     private let booksBridge = FlowBridge()
+    private let bindBooks: (FlowBridge, @escaping @MainActor (any AddBooksUiState) -> Void) -> Void
 
     convenience init(viewModel: ReadingOrderEditorViewModel) {
         self.init(
-            viewModel: viewModel,
+            editing: viewModel,
             states: viewModel.state.asAsyncSequence(),
             events: viewModel.events.asAsyncSequence(),
+            books: { viewModel.addBooks.asAsyncSequence() },
             announce: VoiceOverAnnouncement.post
         )
+        bridge.own(viewModel)
     }
 
-    /// Over `states` and `events` of the caller's own, so a test can send them the way the ViewModel does.
-    init<States: AsyncSequence, Events: AsyncSequence>(
-        viewModel: ReadingOrderEditorViewModel, states: States, events: Events,
+    /// Over flows of the caller's own, so a test can send what the ViewModel does and see what it is asked.
+    init<States: AsyncSequence, Events: AsyncSequence, Books: AsyncSequence>(
+        editing: any ReadingOrderEditing, states: States, events: Events, books: @escaping () -> Books,
         announce: @escaping @MainActor (String) -> Void
-    ) where States.Element == any ReadingOrderEditorUiState, Events.Element == any ReadingOrderEditorEvent {
-        self.viewModel = viewModel
+    ) where States.Element == any ReadingOrderEditorUiState, Events.Element == any ReadingOrderEditorEvent,
+        Books.Element == any AddBooksUiState {
+        self.editing = editing
         self.announce = announce
-        bridge.own(viewModel)
+        bindBooks = { bridge, show in bridge.bind(books(), to: show) }
         bridge.bind(states) { [weak self] in self?.apply($0) }
         bridge.bind(events) { [weak self] in self?.handle($0) }
     }
@@ -77,12 +94,13 @@ final class ReadingOrderEditorObserver {
     func typeName(_ text: String) {
         guard text != name.text else { return }
         name.type(text)
-        if nameError != nil { viewModel.clearNameError() }
+        isFinishing = false
+        if nameError != nil { editing.clearNameError() }
     }
 
     /// Saves a name typed since the last time, on leaving the field.
     func commitName() {
-        if let typed = name.commit() { viewModel.commitName(name: typed) }
+        if let typed = name.commit() { editing.commitName(name: typed) }
     }
 
     /// Done. The name is saved first, and `Finished` closes the sheet; refused, the sheet stays open to say so. Before
@@ -93,34 +111,45 @@ final class ReadingOrderEditorObserver {
             return
         }
         // Committed: the field losing focus as the sheet closes must not save it a second time.
-        _ = name.commit()
-        viewModel.finish(name: name.text)
+        let isSameName = name.commit() == nil
+        if let nameError, isSameName {
+            // The same name again: the shared state won't change, so this press has to be answered here.
+            announce(nameError)
+            show(.name)
+        } else {
+            isFinishing = true
+        }
+        editing.finish(name: name.text)
     }
 
     /// The sheet went some other way, swiped down for one: a name still being typed is saved too.
     func leave() {
-        if !isLoading, !didFinish { viewModel.commitNameOnLeaving(name: name.text) }
+        if !isLoading, !didFinish { editing.commitNameOnLeaving(name: name.text) }
     }
 
     // MARK: - Books
 
     /// A row was dropped. Shown moved at once, because `onMove` expects its data changed when it returns.
+    ///
+    /// It was dropped in the list as it was when the drag began, and books may have come or gone since.
     func move(fromOffsets source: IndexSet, toOffset destination: Int) {
-        guard let move = rows.move(fromOffsets: source, toOffset: destination) else { return }
-        rows = rows.applying(move)
-        viewModel.moveEntry(entryId: move.id, toIndex: Int32(move.toIndex))
+        guard let move = rows.move(fromOffsets: source, toOffset: destination, in: latestRows) else { return }
+        latestRows = latestRows.applying(move)
+        rows = latestRows
+        editing.moveEntry(entryId: move.id, toIndex: Int32(move.toIndex))
     }
 
-    func moveUp(_ id: String) { viewModel.moveUp(entryId: id) }
-    func moveDown(_ id: String) { viewModel.moveDown(entryId: id) }
-    func remove(_ id: String) { viewModel.removeEntry(entryId: id) }
+    func moveUp(_ id: String) { editing.moveUp(entryId: id) }
+    func moveDown(_ id: String) { editing.moveDown(entryId: id) }
+    func moveToTop(_ id: String) { editing.moveToTop(entryId: id) }
+    func moveToBottom(_ id: String) { editing.moveToBottom(entryId: id) }
+    func remove(_ id: String) { editing.removeEntry(entryId: id) }
 
-    /// Puts the last removed book back where it was, and returns its title.
-    @discardableResult
-    func undoRemoval() -> String? {
-        guard let removal = removals.popLast() else { return nil }
-        viewModel.undoRemove(token: removal.token)
-        return removal.title
+    /// Puts the last removed book back where it was. The list goes to it once it is there.
+    func undoRemoval() {
+        guard let removal = removals.popLast() else { return }
+        returningTitle = removal.title
+        editing.undoRemove(token: removal.token)
     }
 
     // MARK: - Adding books
@@ -128,7 +157,7 @@ final class ReadingOrderEditorObserver {
     func openAddBooks() {
         booksToAdd = AddBooksList()
         isAddingBooks = true
-        booksBridge.bind(viewModel.addBooks) { [weak self] in self?.booksToAdd = AddBooksList($0) }
+        bindBooks(booksBridge) { [weak self] in self?.booksToAdd = AddBooksList($0) }
     }
 
     /// The list closed, with books added or without. What it showed stays until it has slid away.
@@ -136,24 +165,24 @@ final class ReadingOrderEditorObserver {
         guard isAddingBooks else { return }
         isAddingBooks = false
         booksBridge.cancelAll()
-        viewModel.clearBookPicker()
+        editing.clearBookPicker()
     }
 
-    func searchBooks(_ query: String) { viewModel.changeBookQuery(query: query) }
-    func toggleBook(_ id: String) { viewModel.toggleBook(bookId: id) }
-    func addSelectedBooks() { viewModel.addSelectedBooks() }
+    func searchBooks(_ query: String) { editing.changeBookQuery(query: query) }
+    func toggleBook(_ id: String) { editing.toggleBook(bookId: id) }
+    func addSelectedBooks() { editing.addSelectedBooks() }
 
     // MARK: - Deleting
 
-    func openDelete() { viewModel.openDelete() }
-    func dismissDelete() { viewModel.dismissDelete() }
+    func openDelete() { editing.openDelete() }
+    func dismissDelete() { editing.dismissDelete() }
 
     /// The reader's yes. SwiftUI may report the dialog closed before it runs its button, which would have withdrawn
     /// the question; opening it again does nothing when it is still open.
     func confirmDelete() {
         deleteNews = .awaited
-        viewModel.openDelete()
-        viewModel.confirmDelete()
+        editing.openDelete()
+        editing.confirmDelete()
     }
 
     // MARK: - State mapping
@@ -176,15 +205,34 @@ final class ReadingOrderEditorObserver {
         showNameError(ready.nameError?.message)
         seriesName = ready.seriesName
         hasSubSeries = ready.hasSubSeries
-        rows = ready.rows.map(ReadingOrderRow.init)
+        let before = latestRows
+        latestRows = ready.rows.map(ReadingOrderRow.init)
+        showLatestRows()
+        showReturned(since: before)
         isOnline = ready.isOnline
-        let wasDeleting = isDeleting
+        let (wasDeleting, wasCounting) = (isDeleting, isCountingFollowers)
         deletion = ready.deletion.map { ReadingOrderDeletion($0, orderName: savedName) }
+        if isCountingFollowers, !wasCounting { announce(String(localized: "common.accessibility_loading")) }
         if isDeleting {
             deleteNews = .awaited
         } else if wasDeleting {
             // It failed, and the app has said why.
             deleteNews = .none
+        }
+    }
+
+    /// The list holds still under a dragged row: a book arriving or going would leave it drawing, and dropping,
+    /// another. It catches up once the row is down.
+    private func showLatestRows() {
+        guard isDragging() else {
+            rows = latestRows
+            return
+        }
+        guard dropWait == nil else { return }
+        dropWait = Task { [weak self] in
+            while self?.isDragging() == true { try? await Task.sleep(for: .milliseconds(100)) }
+            self?.dropWait = nil
+            self?.showLatestRows()
         }
     }
 
@@ -196,7 +244,26 @@ final class ReadingOrderEditorObserver {
     private func showNameError(_ message: String?) {
         guard message != nameError else { return }
         nameError = message
-        if let message { announce(message) }
+        guard let message else { return }
+        announce(message)
+        if isFinishing { show(.name) }
+        isFinishing = false
+    }
+
+    /// The book Undo put back has a row again, by a new entry.
+    private func showReturned(since before: [ReadingOrderRow]) {
+        guard let title = returningTitle else { return }
+        let known = Set(before.map(\.id))
+        guard let row = latestRows.first(where: { $0.title == title && !known.contains($0.id) }) else { return }
+        returningTitle = nil
+        announce(ReadingOrderEditorText.moved(
+            title: row.title, position: Int32(row.number), total: Int32(latestRows.count)
+        ))
+        show(.row(row.id))
+    }
+
+    private func show(_ place: ReadingOrderReveal.Place) {
+        reveal = ReadingOrderReveal(place: place, count: (reveal?.count ?? 0) + 1)
     }
 
     func handle(_ event: any ReadingOrderEditorEvent) {
@@ -206,6 +273,8 @@ final class ReadingOrderEditorObserver {
             announce(ReadingOrderEditorText.moved(title: moved.title, position: moved.position, total: moved.total))
         case .removed(let removedType):
             let removed = removedType.value
+            // Or it is an Undo that couldn't be saved, and the book isn't coming.
+            returningTitle = nil
             removals.append(Removal(title: removed.title, token: removed.undo))
             announce(ReadingOrderEditorText.removed(removed.title))
         case .booksAdded(let addedType):

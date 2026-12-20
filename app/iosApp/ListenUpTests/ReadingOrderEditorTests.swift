@@ -32,6 +32,20 @@ struct ReadingOrderRowsTests {
         #expect(rows.move(fromOffsets: IndexSet(integer: from), toOffset: destination) == nil)
     }
 
+    /// "a" is dragged to just behind "c" while a sync changes the list under it.
+    @Test(arguments: [
+        (["a", "b", "c", "d"], 2), (["new", "a", "b", "c", "d"], 3), (["a", "b", "new", "c", "d"], 3),
+        (["a", "b", "c", "new", "d"], 2), (["a", "c", "d"], 1), (["a", "b", "d"], 1), (["a", "d"], nil),
+        (["b", "c", "d"], nil)
+    ])
+    func aDropDuringASyncLandsBehindTheSameBook(now: [String], landsAt: Int?) {
+        let list = now.enumerated().map { index, id in
+            ReadingOrderRow(id: id, number: index + 1, title: id, place: "Cosmere")
+        }
+        let move = rows.move(fromOffsets: IndexSet(integer: 0), toOffset: 3, in: list)
+        #expect(move == landsAt.map { ReadingOrderMove(id: "a", toIndex: $0) })
+    }
+
     @Test func afterARemovalFocusGoesToTheNextRowThenThePreviousThenAddBooks() {
         #expect(rows.focusAfterRemoving("b") == .row("c"))
         #expect(rows.focusAfterRemoving("d") == .row("c"))
@@ -172,18 +186,33 @@ struct ReadingOrderEditorObserverTests {
         #expect(spoken == ["This series already has a reading order with that name."])
     }
 
+    // MARK: - Deleting
+
+    @Test func theWaitForTheFollowersIsSaidOnce() {
+        var spoken: [String] = []
+        let observer = Fixture.observer(announce: { spoken.append($0) })
+        let counting = Fixture.ready(deletion: Fixture.deletion(OrderFollowersUiCounting.shared))
+        observer.apply(counting)
+        observer.apply(counting)
+        #expect(spoken == ["Loading"])
+    }
+
     // MARK: - Undo
 
     @Test func removalsAreUndoneNewestFirst() {
-        let observer = Fixture.observer()
+        let edits = RecordedEdits()
+        let observer = Fixture.observer(edits: edits)
+        let (elantris, warbreaker) = (RemovedBookToken(), RemovedBookToken())
         #expect(!observer.canUndo)
-        observer.handle(ReadingOrderEditorEventRemoved(title: "Elantris", undo: RemovedBookToken()))
-        observer.handle(ReadingOrderEditorEventRemoved(title: "Warbreaker", undo: RemovedBookToken()))
-        #expect(observer.undoRemoval() == "Warbreaker")
-        #expect(observer.canUndo)
-        #expect(observer.undoRemoval() == "Elantris")
+        observer.handle(ReadingOrderEditorEventRemoved(title: "Elantris", undo: elantris))
+        observer.handle(ReadingOrderEditorEventRemoved(title: "Warbreaker", undo: warbreaker))
+        #expect(observer.undoTitle == "Warbreaker")
+        observer.undoRemoval()
+        #expect(observer.undoTitle == "Elantris")
+        observer.undoRemoval()
         #expect(!observer.canUndo)
-        #expect(observer.undoRemoval() == nil)
+        observer.undoRemoval()
+        #expect(edits.calls == [.undo(ObjectIdentifier(warbreaker)), .undo(ObjectIdentifier(elantris))])
     }
 
     /// An Undo that couldn't be saved: the same removal comes again, or the reader would have nothing left to tap.
@@ -191,11 +220,40 @@ struct ReadingOrderEditorObserverTests {
         let observer = Fixture.observer()
         let token = RemovedBookToken()
         observer.handle(ReadingOrderEditorEventRemoved(title: "Elantris", undo: token))
-        #expect(observer.undoRemoval() == "Elantris")
+        observer.undoRemoval()
         #expect(!observer.canUndo)
         observer.handle(ReadingOrderEditorEventRemoved(title: "Elantris", undo: token))
-        #expect(observer.canUndo)
-        #expect(observer.undoRemoval() == "Elantris")
+        #expect(observer.undoTitle == "Elantris")
+        // Another copy of it arriving later isn't the book put back.
+        observer.apply(Fixture.ready(rows: Fixture.rows + [SeriesOrderFixture.row(
+            5, SeriesOrderFixture.elantris, entryId: "other"
+        )]))
+        #expect(observer.reveal == nil)
+    }
+
+    /// The book comes back by a new entry, wherever it belongs now.
+    @Test func aBookPutBackIsShownAndAnnouncedWhereItIs() {
+        var spoken: [String] = []
+        let without = [
+            SeriesOrderFixture.row(1, SeriesOrderFixture.finalEmpire),
+            SeriesOrderFixture.row(2, SeriesOrderFixture.warbreaker)
+        ]
+        let observer = Fixture.observer(Fixture.ready(rows: without), announce: { spoken.append($0) })
+        observer.handle(ReadingOrderEditorEventRemoved(title: "Elantris", undo: RemovedBookToken()))
+        observer.undoRemoval()
+        observer.apply(Fixture.ready(rows: without))
+        #expect(observer.reveal == nil)
+        let returned = [without[0], SeriesOrderFixture.row(2, SeriesOrderFixture.elantris, entryId: "back")]
+            + [SeriesOrderFixture.row(3, SeriesOrderFixture.warbreaker, entryId: "entry-2")]
+        observer.apply(Fixture.ready(rows: returned))
+        #expect(observer.reveal?.place == .row("back"))
+        #expect(spoken == ["Removed Elantris", "Elantris, position 2 of 3"])
+    }
+
+    @Test func removingByPlaceLeavesOutAPlaceThatHasGone() {
+        let rows = Fixture.observer().rows
+        #expect(rows.rows(at: [1, 9]).map(\.id) == ["entry-2"])
+        #expect([ReadingOrderRow]().rows(at: [0]).isEmpty)
     }
 
     // MARK: - Done
@@ -221,6 +279,33 @@ struct ReadingOrderEditorObserverTests {
         #expect(!observer.didFinish)
         #expect(observer.name.text == "In-world chronology")
         #expect(observer.nameError == "This series already has a reading order with that name.")
+    }
+
+    /// The name may be out of sight, so every press answers, the same refusal included.
+    @Test func everyRefusedDoneGoesToTheNameAndSaysWhy() {
+        var spoken: [String] = []
+        let observer = Fixture.observer(announce: { spoken.append($0) })
+        let reason = "This series already has a reading order with that name."
+        observer.typeName("In-world chronology")
+        observer.finish()
+        #expect(observer.reveal == nil)
+        observer.apply(Fixture.ready(nameError: Fixture.nameTaken))
+        #expect(observer.reveal == ReadingOrderReveal(place: .name, count: 1))
+        #expect(spoken == [reason])
+        observer.finish()
+        #expect(observer.reveal == ReadingOrderReveal(place: .name, count: 2))
+        #expect(spoken == [reason, reason])
+        // A new name is on its way; the old refusal says nothing about it.
+        observer.typeName("Chronology")
+        observer.finish()
+        #expect(observer.reveal?.count == 2)
+    }
+
+    /// Refused on leaving the field, the reader is already there.
+    @Test func aNameRefusedWithoutDoneDoesNotMoveTheList() {
+        let observer = Fixture.observer()
+        observer.apply(Fixture.ready(nameError: Fixture.nameTaken))
+        #expect(observer.reveal == nil)
     }
 
     /// The shared code has no order to finish then, and says nothing.

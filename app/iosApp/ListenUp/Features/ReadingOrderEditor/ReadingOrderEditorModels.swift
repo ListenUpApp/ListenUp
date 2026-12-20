@@ -40,6 +40,17 @@ enum ReadingOrderFocus: Hashable {
     case addBooks
 }
 
+/// A place in the editor to bring into view. Counted, because the same place may be asked for twice running.
+struct ReadingOrderReveal: Equatable {
+    enum Place: Hashable {
+        case name
+        case row(String)
+    }
+
+    let place: Place
+    let count: Int
+}
+
 extension [ReadingOrderRow] {
     /// What `onMove` asked for, or nil when the row stays put. SwiftUI counts `destination` before the row is taken
     /// out, so a row moving down lands one place earlier than it says.
@@ -47,6 +58,24 @@ extension [ReadingOrderRow] {
         guard let from = source.first, indices.contains(from) else { return nil }
         let toIndex = destination > from ? destination - 1 : destination
         return toIndex == from ? nil : ReadingOrderMove(id: self[from].id, toIndex: toIndex)
+    }
+
+    /// The same, for a drag that began in this list and ended when it had become `now`: nil when the row has gone
+    /// meanwhile. It lands after the book it was dropped behind, or the nearest above that is still there.
+    func move(fromOffsets source: IndexSet, toOffset destination: Int, in now: [ReadingOrderRow]) -> ReadingOrderMove? {
+        guard let dropped = move(fromOffsets: source, toOffset: destination),
+              let from = now.firstIndex(where: { $0.id == dropped.id })
+        else { return nil }
+        let above = applying(dropped).prefix { $0.id != dropped.id }
+        let others = now.filter { $0.id != dropped.id }
+        let neighbour = others.lastIndex { other in above.contains { $0.id == other.id } }
+        let toIndex = neighbour.map { $0 + 1 } ?? 0
+        return toIndex == from ? nil : ReadingOrderMove(id: dropped.id, toIndex: toIndex)
+    }
+
+    /// The rows `onDelete` named, leaving out any that went meanwhile.
+    func rows(at offsets: IndexSet) -> [ReadingOrderRow] {
+        offsets.filter(indices.contains).map { self[$0] }
     }
 
     /// The rows after `move`, the numbers staying with the places.
