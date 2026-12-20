@@ -96,6 +96,10 @@ internal interface ReadingOrderBookDao {
     @Query("SELECT syncId FROM reading_order_books WHERE deletedAt IS NULL")
     suspend fun liveIds(): List<String>
 
+    /** Wire ids of live entries the server has not acknowledged yet (revision 0): optimistic adds. */
+    @Query("SELECT syncId FROM reading_order_books WHERE deletedAt IS NULL AND revision = 0")
+    suspend fun unacknowledgedIds(): List<String>
+
     /** Wire ids of live memberships of [bookIds] — the access gate's targeted candidates. */
     @Query("SELECT syncId FROM reading_order_books WHERE bookId IN (:bookIds) AND deletedAt IS NULL")
     suspend fun liveSyncIdsForBooks(bookIds: List<String>): List<String>

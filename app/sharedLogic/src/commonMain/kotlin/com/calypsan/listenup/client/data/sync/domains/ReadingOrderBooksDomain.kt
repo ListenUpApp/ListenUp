@@ -53,6 +53,7 @@ internal fun readingOrderBooksDomain(database: ListenUpDatabase): MirroredDomain
             AccessGate(
                 liveIds = database.readingOrderBookDao()::liveIds,
                 tombstoneByIds = database.readingOrderBookDao()::tombstoneByIds,
+                unacknowledgedIds = database.readingOrderBookDao()::unacknowledgedIds,
                 delta =
                     AccessDeltaPolicy.Targeted(
                         // After the books gate: a membership is decidable once its book is. After entities (7)
