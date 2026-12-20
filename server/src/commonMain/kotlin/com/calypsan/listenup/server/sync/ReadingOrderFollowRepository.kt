@@ -11,7 +11,7 @@ import kotlin.time.Clock
 import kotlinx.coroutines.currentCoroutineContext
 
 /** A live follow of an order, with the user who owns it — the delete cascade's fan-out unit. */
-data class ReadingOrderFollower(
+private data class ReadingOrderFollower(
     val followId: String,
     val userId: String,
 )
@@ -198,14 +198,6 @@ class ReadingOrderFollowRepository(
         userId: String,
         seriesId: String,
     ): String = "$userId:$seriesId"
-
-    /** Every live follow of [orderId], across users. */
-    suspend fun liveFollowersOf(orderId: String): List<ReadingOrderFollower> =
-        suspendTransaction(db) {
-            db.readingOrderFollowsQueries
-                .selectLiveFollowersOfOrder(orderId) { id, userId -> ReadingOrderFollower(id, userId) }
-                .executeAsList()
-        }
 
     /** How many people with a live account follow [orderId]. */
     suspend fun countFollowers(orderId: String): Int =

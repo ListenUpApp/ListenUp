@@ -84,18 +84,21 @@ class ReadingOrderEditE2ETest :
         test("deleting a synced order takes its entries and follows on the server too") {
             withClientSyncEngineAgainstServer {
                 val cosmere = seedCosmere("b1")
+                seedReaderOnServer()
                 engine.start(currentUserId = "u1")
                 val id = readingOrderRepository.create(cosmere, "Mine").value()
                 val _ = readingOrderRepository.addBooks(id, [BookId("b1")]).value()
                 readingOrderRepository.choose(cosmere, ReadingOrderChoice.UserMade(id)).value()
                 waitUntilDrained()
 
+                serverReadingOrderFollowRepository.countFollowers(id.value) shouldBe 1
+
                 readingOrderRepository.delete(id).value()
                 waitUntilDrained()
 
                 serverReadingOrderRepository.findLive(id.value).shouldBeNull()
                 serverReadingOrderBookRepository.liveMembers(id.value).shouldBeEmpty()
-                serverReadingOrderFollowRepository.liveFollowersOf(id.value).shouldBeEmpty()
+                serverReadingOrderFollowRepository.countFollowers(id.value) shouldBe 0
             }
         }
 

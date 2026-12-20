@@ -125,11 +125,13 @@ class ReadingOrderServiceTest :
                     deps.serviceAs("priya").chooseReadingOrder(ids.mistborn, uro).shouldBeInstanceOf<AppResult.Success<Unit>>()
                     deps.serviceAs("priya").chooseReadingOrder(ids.cosmere, ReadingOrderChoice.PublicationOrder)
 
+                    deps.follows.countFollowers("ro") shouldBe 2
+
                     simon.deleteReadingOrder(ReadingOrderId("ro")).shouldBeInstanceOf<AppResult.Success<Unit>>()
 
                     deps.orders.findLive("ro") shouldBe null
                     deps.members.liveMembers("ro").shouldBeEmpty()
-                    deps.follows.liveFollowersOf("ro").shouldBeEmpty()
+                    deps.follows.countFollowers("ro") shouldBe 0
                     // A follow of something else is untouched.
                     deps.follows.findLive("priya:${ids.cosmere.value}")!!.readingOrderId shouldBe null
                     // Each follower's tombstone reaches that follower.
