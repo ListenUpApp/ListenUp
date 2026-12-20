@@ -45,7 +45,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun ContinueButton(
     state: SeriesDetailUiState.Ready,
-    onBookClick: (String) -> Unit,
+    onPlayBook: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val haptics = LocalHaptics.current
@@ -85,7 +85,7 @@ internal fun ContinueButton(
                 .background(MaterialTheme.colorScheme.primary)
                 .clickable {
                     haptics.press()
-                    onBookClick(targetId.value)
+                    onPlayBook(targetId.value)
                 }.padding(horizontal = Spacing.screenMargin, vertical = 8.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,

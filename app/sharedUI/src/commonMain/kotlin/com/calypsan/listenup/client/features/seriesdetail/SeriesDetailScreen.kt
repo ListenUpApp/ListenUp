@@ -74,6 +74,8 @@ fun SeriesDetailScreen(
     seriesId: String,
     onBackClick: () -> Unit,
     onBookClick: (String) -> Unit,
+    /** Continue: plays the book from its saved place, as Home and Library do. */
+    onPlayBook: (String) -> Unit,
     onEditClick: (String) -> Unit,
     onContributorClick: (String) -> Unit,
     /** Opens another series — a breadcrumb crumb, a sub-series card, a group heading. Pushed, so Back returns here. */
@@ -127,6 +129,7 @@ fun SeriesDetailScreen(
                             state = current,
                             onBackClick = onBackClick,
                             onBookClick = onBookClick,
+                            onPlayBook = onPlayBook,
                             onContributorClick = onContributorClick,
                             onShowAuthors = { showAuthorsSheet = true },
                             onEditClick = { onEditClick(seriesId) },
@@ -137,6 +140,7 @@ fun SeriesDetailScreen(
                             state = current,
                             onBackClick = onBackClick,
                             onBookClick = onBookClick,
+                            onPlayBook = onPlayBook,
                             onContributorClick = onContributorClick,
                             onShowAuthors = { showAuthorsSheet = true },
                             onEditClick = { onEditClick(seriesId) },
@@ -190,6 +194,7 @@ internal fun NarrowSeriesDetailContent(
     state: SeriesDetailUiState.Ready,
     onBackClick: () -> Unit,
     onBookClick: (String) -> Unit,
+    onPlayBook: (String) -> Unit,
     onContributorClick: (String) -> Unit,
     onShowAuthors: () -> Unit,
     onEditClick: () -> Unit,
@@ -217,7 +222,7 @@ internal fun NarrowSeriesDetailContent(
         item(key = "continue", span = { GridItemSpan(maxLineSpan) }, contentType = "continue") {
             ContinueButton(
                 state = state,
-                onBookClick = onBookClick,
+                onPlayBook = onPlayBook,
                 modifier = Modifier.padding(horizontal = Spacing.lg, vertical = 6.dp),
             )
         }
@@ -256,6 +261,7 @@ internal fun WideSeriesDetailContent(
     state: SeriesDetailUiState.Ready,
     onBackClick: () -> Unit,
     onBookClick: (String) -> Unit,
+    onPlayBook: (String) -> Unit,
     onContributorClick: (String) -> Unit,
     onShowAuthors: () -> Unit,
     onEditClick: () -> Unit,
@@ -298,7 +304,7 @@ internal fun WideSeriesDetailContent(
                     onSeriesClick = hierarchy.onSeriesClick,
                 )
                 Spacer(Modifier.height(Spacing.xl))
-                ContinueButton(state = state, onBookClick = onBookClick, modifier = Modifier.fillMaxWidth())
+                ContinueButton(state = state, onPlayBook = onPlayBook, modifier = Modifier.fillMaxWidth())
             }
         }
 

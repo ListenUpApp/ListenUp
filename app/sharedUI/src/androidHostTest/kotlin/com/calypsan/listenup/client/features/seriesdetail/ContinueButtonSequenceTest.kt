@@ -76,7 +76,7 @@ class ContinueButtonSequenceTest {
                                     hasStarted = inProgress,
                                 ),
                         ),
-                    onBookClick = {},
+                    onPlayBook = {},
                 )
             }
         }

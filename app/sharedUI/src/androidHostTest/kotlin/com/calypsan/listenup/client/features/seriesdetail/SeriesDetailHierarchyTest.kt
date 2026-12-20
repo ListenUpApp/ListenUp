@@ -53,9 +53,9 @@ class SeriesDetailHierarchyTest {
         composeRule.setContent {
             MaterialTheme {
                 if (wide) {
-                    WideSeriesDetailContent(state, {}, {}, {}, {}, {}, hierarchy)
+                    WideSeriesDetailContent(state, {}, {}, {}, {}, {}, {}, hierarchy)
                 } else {
-                    NarrowSeriesDetailContent(state, {}, {}, {}, {}, {}, hierarchy)
+                    NarrowSeriesDetailContent(state, {}, {}, {}, {}, {}, {}, hierarchy)
                 }
             }
         }
@@ -173,6 +173,7 @@ class SeriesDetailHierarchyTest {
             MaterialTheme {
                 NarrowSeriesDetailContent(
                     Cosmere.longParentPage(),
+                    {},
                     {},
                     {},
                     {},

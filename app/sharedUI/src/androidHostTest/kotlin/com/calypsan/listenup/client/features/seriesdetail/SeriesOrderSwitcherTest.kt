@@ -113,6 +113,7 @@ class SeriesOrderSwitcherTest {
                             state = state(),
                             onBackClick = {},
                             onBookClick = {},
+                            onPlayBook = {},
                             onContributorClick = {},
                             onShowAuthors = {},
                             onEditClick = {},

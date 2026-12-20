@@ -40,6 +40,7 @@ class SeriesOrderedBooksTest {
     val composeRule = createComposeRule()
 
     private val openedBooks = mutableListOf<String>()
+    private val playedBooks = mutableListOf<String>()
     private var foldTaps = 0
 
     private fun render(
@@ -49,13 +50,14 @@ class SeriesOrderedBooksTest {
     ) {
         val hierarchy = SeriesPageHierarchyActions(onToggleNotInOrder = { foldTaps++ })
         val open: (String) -> Unit = { openedBooks += it }
+        val play: (String) -> Unit = { playedBooks += it }
         composeRule.setContent {
             MaterialTheme {
                 AtFontScale(fontScale) {
                     if (wide) {
-                        WideSeriesDetailContent(state, {}, open, {}, {}, {}, hierarchy)
+                        WideSeriesDetailContent(state, {}, open, play, {}, {}, {}, hierarchy)
                     } else {
-                        NarrowSeriesDetailContent(state, {}, open, {}, {}, {}, hierarchy)
+                        NarrowSeriesDetailContent(state, {}, open, play, {}, {}, {}, hierarchy)
                     }
                 }
             }
@@ -208,6 +210,21 @@ class SeriesOrderedBooksTest {
 
         composeRule.onNodeWithText("Continue The Hero of Ages").assertExists()
         composeRule.onNodeWithText("Ultimate Read Order · Book 3").assertExists()
+    }
+
+    @Test
+    fun `Continue plays the book instead of opening it`() = continuePlays(wide = false)
+
+    @Test
+    fun `Continue plays the book on a wide page too`() = continuePlays(wide = true)
+
+    private fun continuePlays(wide: Boolean) {
+        render(CosmereOrders.ultimate, wide = wide)
+
+        composeRule.onNodeWithText("Continue The Hero of Ages").performClick()
+
+        playedBooks shouldBe ["hoa"]
+        openedBooks shouldBe []
     }
 
     @Test

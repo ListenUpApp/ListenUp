@@ -89,6 +89,7 @@ import com.calypsan.listenup.client.navigation.entries.settingsEntries
 import com.calypsan.listenup.client.navigation.entries.shelfEntries
 import com.calypsan.listenup.client.navigation.entries.discoverEntries
 import com.calypsan.listenup.client.navigation.entries.shellEntry
+import com.calypsan.listenup.core.BookId
 
 /**
  * Initial mini-player clearance before the bar reports its first measurement; every bar now reports its own (the
@@ -468,6 +469,7 @@ private fun authenticatedNavEntries(
                 onOpenSearch = shell.onOpenSearch,
                 holdsUnsavedWork = shell.holdsUnsavedWork,
             ),
+        onPlayBook = { bookId -> nowPlayingViewModel.playBook(BookId(bookId)) },
     )
     // Re-auth entry pushed by the shell banner's "Sign in" action while SessionLapsed.
     // Back returns to the shell — sign-in is never forced (M3). On success, AuthState flips
@@ -514,6 +516,7 @@ internal fun EntryProviderScope<NavKey>.destinationEntries(
     profileRefreshKey: Int,
     onProfileRefreshed: () -> Unit,
     onNotificationAction: (ShortcutAction) -> Unit,
+    onPlayBook: (String) -> Unit,
 ) {
     bookEntries(
         backStack = backStack,
@@ -521,7 +524,7 @@ internal fun EntryProviderScope<NavKey>.destinationEntries(
         snackbarHostState = snackbarHostState,
         pendingSelectionExit = pendingSelectionExit,
     )
-    seriesEntries(backStack)
+    seriesEntries(backStack, onPlayBook)
     contributorEntries(backStack)
     matchEntries(backStack)
     adminEntries(backStack)
