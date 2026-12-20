@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.data.repository
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import com.calypsan.listenup.core.SecureStorage
+import com.calypsan.listenup.core.SecureStorageUnavailableException
 import com.calypsan.listenup.core.ServerUrl
 import com.calypsan.listenup.client.domain.model.ThemeMode
 import com.calypsan.listenup.client.domain.repository.AuthSession
@@ -11,12 +12,14 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emitAll
+import com.calypsan.listenup.client.domain.model.isDecided
 import com.calypsan.listenup.client.domain.model.signedInUserId
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.onEach
 import kotlin.time.TimeSource
 
 private val logger = KotlinLogging.logger {}
@@ -163,6 +166,9 @@ internal class SettingsRepositoryImpl(
      * writes (a port change, an http→https upgrade, an IP-follow re-resolve) keep the session:
      * that is the offline-first behaviour the old comment described, and it is preserved.
      *
+     * The address being replaced is read as a credential is: one that can't be read right now throws, rather than
+     * passing for "no server yet" and letting the old one's tokens follow the listener to the new one.
+     *
      * This mirrors what [com.calypsan.listenup.client.data.connection.ReconnectionSupervisor] already
      * does when it observes a changed server instance id.
      *
@@ -175,7 +181,7 @@ internal class SettingsRepositoryImpl(
         val hostChanged = previous != null && previous.hostOfUrl() != url.value.hostOfUrl()
         if (hostChanged) {
             logger.info { "setServerUrl: host changed; clearing credentials and stale URL pairing" }
-            if (authSession.isAuthenticated()) authSession.clearAuthTokens()
+            authSession.clearAuthTokens()
             secureStorage.delete(KEY_CONNECTED_SERVER_ID)
             secureStorage.delete(KEY_ACTIVE_URL)
             secureStorage.delete(KEY_REMOTE_URL)
@@ -311,10 +317,7 @@ internal class SettingsRepositoryImpl(
         // The connection is forgotten below, but the library on the device still came from that
         // server. An install from before the origin was recorded has only the connection to say so
         // — keep it as the library's origin first, or the next server can't tell it is different.
-        // An id that can't be read is not "none", so that stops the disconnect before it forgets anything.
-        if (secureStorage.readCredential(KEY_LIBRARY_SERVER_ID) == null) {
-            secureStorage.readCredential(KEY_CONNECTED_SERVER_ID)?.let { secureStorage.save(KEY_LIBRARY_SERVER_ID, it) }
-        }
+        if (getLibraryServerId() == null) getConnectedServerId()?.let { setLibraryServerId(it) }
         authSession.clearAuthTokens()
         authSession.clearPendingRegistration()
         forgetServerAddress()
@@ -381,25 +384,48 @@ internal class SettingsRepositoryImpl(
 
     // Local preferences (device-specific, NOT synced)
 
+    /**
+     * Storage that is out at launch leaves the defaults standing in for the listener's choices, so they are read again
+     * once the sign-in is decided: it is held back by the same outage and tried until that ends.
+     */
     override suspend fun initializeLocalPreferences() {
+        if (localPreferencesWereRead()) return
+        val _ = authSession.authState.first { it.isDecided }
+        // Still unreadable, the defaults stand until the next start.
+        val _ = localPreferencesWereRead()
+    }
+
+    private suspend fun localPreferencesWereRead(): Boolean =
+        try {
+            readLocalPreferences()
+            true
+        } catch (e: SecureStorageUnavailableException) {
+            logger.warn { "'${e.key}' can't be read yet, so the preferences after it keep their defaults" }
+            false
+        }
+
+    /** @throws SecureStorageUnavailableException when something stored can't be read right now. */
+    private suspend fun readLocalPreferences() {
+        // getActiveUrl folds an address it can't read into null, so ask for it by its own name first.
+        val _ = secureStorage.readCredential(KEY_SERVER_URL)
         // Seed the reactive activeUrl projection from the authoritative store (getActiveUrl) so it is
         // not a lossy `null` at startup for an already-configured server (SOT-1). Without this, a
         // consumer reading activeUrl.value or its first emission sees "no server configured" while
         // one is set — the only current consumer dodges it by reading getActiveUrl() directly.
         activeUrl.value = getActiveUrl()
-        themeMode.value = ThemeMode.fromString(secureStorage.read(KEY_THEME_MODE))
+        themeMode.value = ThemeMode.fromString(secureStorage.readCredential(KEY_THEME_MODE))
         dynamicColorsEnabled.value =
-            secureStorage.read(KEY_DYNAMIC_COLORS)?.toBooleanStrictOrNull() != false
+            secureStorage.readCredential(KEY_DYNAMIC_COLORS)?.toBooleanStrictOrNull() != false
         autoRewindEnabled.value =
-            secureStorage.read(KEY_AUTO_REWIND)?.toBooleanStrictOrNull() != false
+            secureStorage.readCredential(KEY_AUTO_REWIND)?.toBooleanStrictOrNull() != false
         wifiOnlyDownloads.value =
-            secureStorage.read(KEY_WIFI_ONLY_DOWNLOADS)?.toBooleanStrictOrNull() != false
+            secureStorage.readCredential(KEY_WIFI_ONLY_DOWNLOADS)?.toBooleanStrictOrNull() != false
         hapticFeedbackEnabled.value =
-            secureStorage.read(KEY_HAPTIC_FEEDBACK)?.toBooleanStrictOrNull() != false
-        peerServerVersion.value = secureStorage.read(KEY_PEER_SERVER_VERSION)
-        peerServerApi.value = secureStorage.read(KEY_PEER_SERVER_API)
+            secureStorage.readCredential(KEY_HAPTIC_FEEDBACK)?.toBooleanStrictOrNull() != false
+        peerServerVersion.value = secureStorage.readCredential(KEY_PEER_SERVER_VERSION)
+        peerServerApi.value = secureStorage.readCredential(KEY_PEER_SERVER_API)
         outdatedDismissedFor.value =
-            secureStorage.read(KEY_OUTDATED_DISMISSED)?.let { raw ->
+            secureStorage.readCredential(KEY_OUTDATED_DISMISSED)?.let { raw ->
                 ifOrNull(raw.contains("|")) {
                     val [clientVersion, serverVersion] = raw.split("|", limit = 2)
                     clientVersion to serverVersion
@@ -461,18 +487,34 @@ internal class SettingsRepositoryImpl(
     // cleared by a path that never touches it (changing server from the login screens) leave it off for anyone else.
     override val assistantAccessEnabled: Flow<Boolean> =
         flow {
-            if (assistantAccessOwner.value == null) {
-                // A choice made while storage was being read is newer than what was read, so it wins.
-                assistantAccessOwner.compareAndSet(null, StoredOwner(secureStorage.read(KEY_ASSISTANT_ACCESS_OWNER)))
-            }
+            readAssistantAccessOwner()
             // `this@` reaches the lazily resolved session, not the constructor's Lazy of the same name.
-            val signedIn = this@SettingsRepositoryImpl.authSession.authState.signedInUserId()
+            val signedIn =
+                this@SettingsRepositoryImpl
+                    .authSession.authState
+                    .signedInUserId()
+                    .onEach { readAssistantAccessOwner() }
             emitAll(
                 combine(assistantAccessOwner.filterNotNull(), signedIn) { owner, me ->
                     me != null && owner.userId == me
                 }.distinctUntilChanged(),
             )
         }
+
+    /**
+     * Reads who turned the switch on, if that isn't known yet. A choice that can't be read right now is no answer and
+     * is not remembered as one: whoever collects next, or the next sign-in, reads it again.
+     */
+    private suspend fun readAssistantAccessOwner() {
+        if (assistantAccessOwner.value != null) return
+        try {
+            val stored = StoredOwner(secureStorage.readCredential(KEY_ASSISTANT_ACCESS_OWNER))
+            // A choice made while storage was being read is newer than what was read, so it wins.
+            assistantAccessOwner.compareAndSet(null, stored)
+        } catch (e: SecureStorageUnavailableException) {
+            logger.warn { "'${e.key}' can't be read yet; the assistants switch waits for it" }
+        }
+    }
 
     override suspend fun setAssistantAccessEnabled(enabled: Boolean) {
         val owner = if (enabled) authSession.authState.signedInUserId().first() else null

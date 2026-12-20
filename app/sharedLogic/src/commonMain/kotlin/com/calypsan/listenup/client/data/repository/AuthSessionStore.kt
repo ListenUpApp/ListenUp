@@ -9,6 +9,7 @@ import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.core.SecureStorage
 import com.calypsan.listenup.core.SecureStorageUnavailableException
 import com.calypsan.listenup.client.domain.model.awaitsStoredSignIn
+import com.calypsan.listenup.client.domain.model.listenerId
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.InstanceRepository
 import com.calypsan.listenup.client.domain.repository.PendingRegistration
@@ -181,9 +182,15 @@ internal class AuthSessionStore(
     /** Full credential wipe under the [credentialMutex]. Bumps the auth epoch so an in-flight refresh can't resurrect. */
     private suspend fun clearAuthTokensLocked() {
         authEpoch++
-        // Each delete is tried before a refusal is reported, so one that fails can't keep the other tokens.
+        deleteEach([KEY_ACCESS_TOKEN, KEY_REFRESH_TOKEN, KEY_SESSION_ID, KEY_USER_ID])?.let { throw it }
+
+        authState.value = DomainAuthState.NeedsLogin(openRegistration = getCachedOpenRegistration())
+    }
+
+    /** Deletes every one of [keys], so one refused can't keep the others, and answers with the first refusal. */
+    private suspend fun deleteEach(keys: List<String>): Exception? {
         var refusal: Exception? = null
-        for (key in [KEY_ACCESS_TOKEN, KEY_REFRESH_TOKEN, KEY_SESSION_ID, KEY_USER_ID]) {
+        for (key in keys) {
             try {
                 secureStorage.delete(key)
             } catch (e: CancellationException) {
@@ -192,31 +199,40 @@ internal class AuthSessionStore(
                 refusal = refusal ?: e
             }
         }
-        refusal?.let { throw it }
-
-        authState.value = DomainAuthState.NeedsLogin(openRegistration = getCachedOpenRegistration())
+        return refusal
     }
 
     override suspend fun clearSessionCredentials() {
         credentialMutex.withLock {
-            // Bump the epoch first: a concurrent late refresh that already captured the old epoch must
-            // not re-persist over this lapse (C8). [clearAuthTokensLocked] bumps it too; guard against
-            // double-invalidation by reading userId under the same lock.
-            // An id that can't be read is not "none": taken for that, a lapse would become a full sign-out.
-            val userId = secureStorage.readCredential(KEY_USER_ID)
+            val userId =
+                try {
+                    secureStorage.readCredential(KEY_USER_ID)
+                } catch (e: SecureStorageUnavailableException) {
+                    // Someone is named there, which is not "nobody": the state says who, unless it is undecided too.
+                    logger.warn { "The session ended while '${e.key}' can't be read" }
+                    endSessionLocked(authState.value.listenerId)
+                    return
+                }
             if (userId == null) {
                 // No persisted identity to lapse into (fresh install / already signed out) —
                 // fall back to the full clear rather than invent a SessionLapsed without a user.
                 clearAuthTokensLocked()
                 return
             }
-            authEpoch++
-            secureStorage.delete(KEY_ACCESS_TOKEN)
-            secureStorage.delete(KEY_REFRESH_TOKEN)
-            secureStorage.delete(KEY_SESSION_ID)
-
-            authState.value = DomainAuthState.SessionLapsed(UserId(userId))
+            endSessionLocked(userId)
         }
+    }
+
+    /**
+     * Drops the session under the [credentialMutex] and lapses to [userId], whatever storage refused to delete: the
+     * session is over either way. With no [userId] to name, the state stays undecided until storage says who it was.
+     */
+    private suspend fun endSessionLocked(userId: String?) {
+        // A late refresh that captured the old epoch must not re-persist over this lapse (C8).
+        authEpoch++
+        val refusal = deleteEach([KEY_ACCESS_TOKEN, KEY_REFRESH_TOKEN, KEY_SESSION_ID])
+        if (userId != null) authState.value = DomainAuthState.SessionLapsed(UserId(userId))
+        refusal?.let { throw it }
     }
 
     override suspend fun isAuthenticated(): Boolean = getAccessToken() != null
@@ -266,29 +282,26 @@ internal class AuthSessionStore(
         // setup form would be actively wrong.
         when {
             !before.awaitsStoredSignIn -> {
-                if (stored == null) checkServerStatus() else authState.value = stored
+                if (stored == null) askServer(from = { true }) else authState.value = stored
             }
 
             stored != null -> {
                 authState.update { if (it.awaitsStoredSignIn) stored else it }
             }
 
-            before is DomainAuthState.Initializing -> {
-                askServer(from = { it.awaitsStoredSignIn })
-            }
-
-            // The sign-in screen is already up and turns out to be the right one: nothing was stored after all.
             else -> {
-                authState.update {
-                    if (it is DomainAuthState.NeedsLogin) it.copy(storedSignInUnreadable = false) else it
-                }
+                askServer(from = { it.awaitsStoredSignIn })
             }
         }
     }
 
     override suspend fun fallBackToSignIn() =
         askServer(from = { it is DomainAuthState.Initializing }) { answer ->
-            if (answer is DomainAuthState.NeedsLogin) answer.copy(storedSignInUnreadable = true) else answer
+            // Even from a server asking to be set up: this device holds a sign-in, which says someone has been here.
+            DomainAuthState.NeedsLogin(
+                openRegistration = answer is DomainAuthState.NeedsLogin && answer.openRegistration,
+                storedSignInUnreadable = true,
+            )
         }
 
     /**
@@ -393,10 +406,10 @@ internal class AuthSessionStore(
      * for a storage fault on the way to the answer: this is where a device whose storage can't be read
      * ends up, so it must land somewhere the listener can act.
      *
-     * See [askServer] for which answer applies.
+     * See [askServer] for which answer applies. A signed-in listener is past the question and keeps their session.
      */
     override suspend fun checkServerStatus(): DomainAuthState {
-        askServer(from = { true })
+        askServer(from = { it !is DomainAuthState.Authenticated })
         return authState.value
     }
 

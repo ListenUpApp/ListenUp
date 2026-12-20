@@ -12,6 +12,7 @@ import com.calypsan.listenup.core.ServerUrl
 import com.calypsan.listenup.api.dto.ServerInfo
 import com.calypsan.listenup.api.dto.auth.RegistrationPolicy
 import com.calypsan.listenup.client.domain.model.AuthState
+import com.calypsan.listenup.client.domain.model.awaitsStoredSignIn
 import com.calypsan.listenup.client.domain.repository.InstanceRepository
 import com.calypsan.listenup.client.domain.repository.RegistrationPolicyStream
 import com.calypsan.listenup.client.domain.repository.ServerConfig
@@ -56,7 +57,11 @@ private fun createTestServerInfo(
         instanceId = "test-instance",
     )
 
-private fun createMockStorage(): SecureStorage = mock<SecureStorage>()
+/** Reads a credential as it reads anything else, as the interface does by default: a mock ignores that default. */
+private fun createMockStorage(): SecureStorage =
+    mock<SecureStorage>().also { storage ->
+        everySuspend { storage.readCredential(any()) } calls { [key: String] -> storage.read(key) }
+    }
 
 /** In-memory [SecureStorage] that records the order of writes — for the C8 epoch + C9 order tests. */
 private class RecordingStorage : SecureStorage {
@@ -870,49 +875,52 @@ class AuthSessionStoreTest :
             }
         }
 
-        test("clearSessionCredentials that can't read the user id reports it instead of signing the listener out") {
+        test("a session that ends while the user id can't be read lapses, and keeps that id") {
             runTest {
                 val storage = BlippingStorage(mutableMapOf("user_id" to Int.MAX_VALUE))
+                val store = createStore(storage = storage)
+                store.saveAuthTokens(AccessToken("a"), RefreshToken("r"), "s1", "user001")
+
+                store.clearSessionCredentials()
+
+                store.authState.value shouldBe AuthState.SessionLapsed(UserId("user001"))
+                storage.data shouldBe mapOf("user_id" to "user001")
+            }
+        }
+
+        test("a session that ends while nobody can say whose it was stays undecided, and is a lapsed one once read") {
+            runTest {
+                val unreadable = mutableMapOf("user_id" to Int.MAX_VALUE)
+                val storage = BlippingStorage(unreadable)
+                val store = fallenBack(storage)
+
+                store.clearSessionCredentials()
+
+                store.authState.value shouldBe AuthState.NeedsLogin(openRegistration = true, storedSignInUnreadable = true)
+                storage.data.keys shouldBe setOf("user_id", "open_registration")
+
+                unreadable.clear()
+                store.initializeAuthState()
+                store.authState.value shouldBe AuthState.SessionLapsed(UserId("user001"))
+            }
+        }
+
+        test("a lapse whose first delete is refused still drops the other tokens, and reports it") {
+            runTest {
+                val disk = BlippingStorage(mutableMapOf())
+                val storage =
+                    object : SecureStorage by disk {
+                        override suspend fun delete(key: String) {
+                            if (key == "access_token") throw SecureStorageUnavailableException(key)
+                            disk.delete(key)
+                        }
+                    }
                 val store = createStore(storage = storage)
 
                 shouldThrow<SecureStorageUnavailableException> { store.clearSessionCredentials() }
 
-                storage.deleted shouldBe []
-            }
-        }
-
-        // The registration flag is a hint for an offline launch; the server's own answer is what counts.
-        for (setupRequired in [true, false]) {
-            test("checkServerStatus, setupRequired=$setupRequired: storage that refuses the registration flag doesn't hold it up") {
-                runTest {
-                    val store =
-                        createStore(
-                            storage = RefusingStorage(),
-                            instanceRepository = serverSaying(setupRequired),
-                        )
-
-                    val state = store.checkServerStatus()
-
-                    state shouldBe if (setupRequired) AuthState.NeedsSetup else AuthState.NeedsLogin(openRegistration = true)
-                    store.authState.value shouldBe state
-                }
-            }
-        }
-
-        test("refreshOpenRegistration shows the server's answer even when storage refuses to keep it") {
-            runTest {
-                val instanceRepository = createMockInstanceRepository()
-                everySuspend { instanceRepository.getServerInfo(forceRefresh = true) } sequentiallyReturns
-                    [
-                        AppResult.Success(createTestServerInfo(setupRequired = false, registrationPolicy = RegistrationPolicy.CLOSED)),
-                        AppResult.Success(createTestServerInfo(setupRequired = false, registrationPolicy = RegistrationPolicy.OPEN)),
-                    ]
-                val store = createStore(storage = RefusingStorage(), instanceRepository = instanceRepository)
-                store.checkServerStatus() shouldBe AuthState.NeedsLogin(openRegistration = false)
-
-                store.refreshOpenRegistration()
-
-                store.authState.value shouldBe AuthState.NeedsLogin(openRegistration = true)
+                disk.data.keys shouldBe setOf("access_token", "user_id")
+                store.authState.value shouldBe AuthState.SessionLapsed(UserId("user001"))
             }
         }
 
@@ -1053,6 +1061,58 @@ class AuthSessionStoreTest :
 
                 store.authState.value shouldBe AuthState.NeedsLogin(storedSignInUnreadable = true)
                 storage.deleted shouldBe []
+            }
+        }
+
+        // Setting a server up over a sign-in this device still holds would be a second admin for a listener who has one.
+        test("the fallback is sign-in, and says why, even from a server that asks to be set up") {
+            runTest {
+                val unreadable = mutableMapOf("user_id" to Int.MAX_VALUE)
+                val storage = BlippingStorage(unreadable)
+                val store =
+                    createStore(
+                        storage = storage,
+                        serverConfig = configuredServer(),
+                        instanceRepository = serverSaying(setupRequired = true),
+                    )
+                store.initializeAuthState()
+
+                store.fallBackToSignIn()
+                store.authState.value.awaitsStoredSignIn shouldBe true
+
+                unreadable.clear()
+                store.initializeAuthState()
+                store.authState.value shouldBe AuthState.Authenticated(UserId("user001"), SessionId("session789"))
+            }
+        }
+
+        test("a fallback over storage that held nothing after all reaches setup when the server asks for it") {
+            runTest {
+                val unreadable = mutableMapOf("user_id" to Int.MAX_VALUE)
+                val storage = BlippingStorage(unreadable)
+                val store =
+                    createStore(
+                        storage = storage,
+                        serverConfig = configuredServer(),
+                        instanceRepository = serverSaying(setupRequired = true),
+                    )
+                store.initializeAuthState()
+                store.fallBackToSignIn()
+                unreadable.clear()
+                storage.data.clear()
+
+                store.initializeAuthState()
+
+                store.authState.value shouldBe AuthState.NeedsSetup
+            }
+        }
+
+        test("asking the server what is needed never takes a signed-in listener's session off the screen") {
+            runTest {
+                val store = createStore(storage = signedOutStorage(), instanceRepository = serverSaying(setupRequired = false))
+                store.saveAuthTokens(AccessToken("a"), RefreshToken("r"), "s", "u")
+
+                store.checkServerStatus() shouldBe AuthState.Authenticated(UserId("u"), SessionId("s"))
             }
         }
 

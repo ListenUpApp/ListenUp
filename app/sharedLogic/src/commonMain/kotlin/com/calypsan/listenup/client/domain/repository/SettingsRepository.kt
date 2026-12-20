@@ -82,8 +82,9 @@ interface AuthSession {
      * persisted user id, landing in [AuthState.SessionLapsed]. Used when the same server rejected
      * our credentials (expiry / dead refresh token) — the cached library's provenance is intact,
      * so the user must never be walled. Falls back to [clearAuthTokens] when no user id is
-     * persisted. Contrast with [clearAuthTokens], the full wipe for deliberate sign-out,
-     * account deletion, and server-instance change.
+     * persisted; one that can't be read right now is kept, not taken for none. Contrast with
+     * [clearAuthTokens], the full wipe for deliberate sign-out, account deletion, and
+     * server-instance change.
      */
     suspend fun clearSessionCredentials()
 
@@ -162,6 +163,11 @@ interface ServerConfig {
      */
     val activeUrl: StateFlow<ServerUrl?>
 
+    /**
+     * Stores the server's address and re-derives the sign-in for it; a change of host clears the old one's credentials.
+     *
+     * @throws com.calypsan.listenup.core.SecureStorageUnavailableException when secure storage is out.
+     */
     suspend fun setServerUrl(url: ServerUrl)
 
     suspend fun getServerUrl(): ServerUrl?
@@ -220,14 +226,11 @@ interface ServerConfig {
     /** Refresh only the stored local (LAN) URL and publish [activeUrl] — no auth side effects. Used by IP-follow. */
     suspend fun updateLocalUrl(url: ServerUrl)
 
-    /** Forgets every address of the current server and nothing else. Only deletes, so an unreadable store can't stop it. */
-    suspend fun forgetServerAddress()
-
     /**
      * Disconnect from current server (clears URL and auth data).
      *
-     * @throws com.calypsan.listenup.core.SecureStorageUnavailableException when the server the local library came
-     *   from can't be read or recorded right now. Nothing has been forgotten then.
+     * @throws com.calypsan.listenup.core.SecureStorageUnavailableException when secure storage is out. Nothing is
+     *   cleared if where the local library came from can't be told: the next server would inherit it.
      */
     suspend fun disconnectFromServer()
 
@@ -446,7 +449,10 @@ interface LocalPreferences {
     /** Persist (or clear, when null) the dismissed (clientVersion, serverVersion) pair. */
     suspend fun setOutdatedDismissedFor(pair: Pair<String, String>?)
 
-    /** Initialize local preferences from storage. Call on app startup. */
+    /**
+     * Initialize local preferences from storage. Call on app startup. While secure storage is out this suspends, the
+     * defaults standing, until the sign-in is decided, and reads them then.
+     */
     suspend fun initializeLocalPreferences()
 }
 
