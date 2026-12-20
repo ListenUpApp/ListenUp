@@ -195,6 +195,9 @@ private class FakePendingOperationV2Dao : PendingOperationV2Dao {
         inserted.clear()
     }
 
+    override suspend fun maxEnqueuedAtIn(domainName: String): Long? =
+        inserted.filter { it.domainName == domainName }.maxOfOrNull { it.enqueuedAt }
+
     override suspend fun maxEnqueuedAtFor(
         domainName: String,
         entityId: String,

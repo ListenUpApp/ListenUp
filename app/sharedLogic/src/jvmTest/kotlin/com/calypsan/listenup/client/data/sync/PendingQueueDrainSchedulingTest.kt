@@ -740,6 +740,8 @@ private class CountingDao(
 
     override suspend fun deleteAll() = delegate.deleteAll()
 
+    override suspend fun maxEnqueuedAtIn(domainName: String) = delegate.maxEnqueuedAtIn(domainName)
+
     override suspend fun maxEnqueuedAtFor(
         domainName: String,
         entityId: String,

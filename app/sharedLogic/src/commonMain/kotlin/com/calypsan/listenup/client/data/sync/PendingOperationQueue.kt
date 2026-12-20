@@ -385,6 +385,9 @@ internal class PendingOperationQueue(
      *   [signalEnqueued] once the transaction commits — the row write stays inside the transaction
      *   for atomicity, but the drain signal must not fire against pre-commit state where the row is
      *   not yet visible to another connection's reader.
+     * @param inSequence When true, stamps the op later than every op already queued on [channel], not only the
+     *   entity's own, so ops for different entities go out in the order they were queued even when one instant
+     *   queued them all. For writes whose order the server turns into data, such as books appended to a list.
      */
     @IgnorableReturnValue
     suspend fun enqueue(
@@ -395,6 +398,7 @@ internal class PendingOperationQueue(
         ownerUserId: String,
         coalesce: Boolean = false,
         signal: Boolean = true,
+        inSequence: Boolean = false,
     ): String {
         check(op in channel.ops) {
             "op $op is not declared by outbox channel '${channel.name}' (declared: ${channel.ops})"
@@ -409,7 +413,8 @@ internal class PendingOperationQueue(
             if (coalesce) {
                 dao.deleteQueuedOps(channel.name, entityId, op.wire)
             }
-            val lastEnqueuedAt = dao.maxEnqueuedAtFor(channel.name, entityId)
+            val lastEnqueuedAt =
+                if (inSequence) dao.maxEnqueuedAtIn(channel.name) else dao.maxEnqueuedAtFor(channel.name, entityId)
             // Bump strictly past any op already queued for this entity so two ops for the same
             // entity never tie on enqueuedAt, even when enqueued in the same clock millisecond
             // (fast double-actions, batch paths). Makes per-entity FIFO hold by construction at
@@ -497,6 +502,63 @@ internal class PendingOperationQueue(
                 }
             }
         }
+
+    /**
+     * Queues the delete of [entityId] on [channel], running [alongside] in the same transaction, and withdraws
+     * what it makes pointless: the entity's other ops, and every op waiting on its create
+     * ([OutboxChannel.waitsForCreate]), dead letters included. Nothing keeps ops of different entities in order,
+     * so one of those still being retried would reach the server after the delete and be refused, and the user
+     * told about a change to something they deleted. One that may already have landed can go too: the server's
+     * delete takes what belongs to the entity with it.
+     *
+     * The create decides whether the server is told at all:
+     * - it can't have landed: it is withdrawn too and no delete is queued, so the server never hears of the entity;
+     * - it may have landed and is still queued: it stays, ahead of the delete. Deleting first would succeed for
+     *   want of anything to delete, and a create still on its way would then bring the entity back;
+     * - otherwise the server has the entity, and the delete goes alone.
+     *
+     * Runs under the drain lock, as [cancelUnsent] does, so no op it judges is being sent. It therefore waits for
+     * a drain in progress, and must not be called from inside a transaction: a drain takes the two in this order.
+     */
+    suspend fun enqueueDelete(
+        channel: OutboxChannel<*>,
+        entityId: String,
+        payload: String,
+        ownerUserId: String,
+        alongside: suspend () -> Unit,
+    ) {
+        drainMutex.withLock {
+            transactionRunner.atomically {
+                alongside()
+                val own = everyOpIn(channel, ownerUserId).filter { it.entityId == entityId }
+                val waiting =
+                    OutboxChannels.waitingOn(channel.name).flatMap { dependent ->
+                        everyOpIn(dependent, ownerUserId).filter { dependent.awaitedCreateId(it.payload) == entityId }
+                    }
+                val creates = own.filter { it.opType == OpKind.Create.wire }
+                val resent = creates.filter { it.mayHaveLanded && it.failureCount <= MAX_RETRYABLE_ATTEMPTS }
+                (own - resent.toSet() + waiting).forEach { dao.delete(it.clientOpId) }
+                if (creates.isEmpty() || creates.any { it.mayHaveLanded }) {
+                    enqueue(
+                        channel = channel,
+                        entityId = entityId,
+                        op = OpKind.Delete,
+                        payload = payload,
+                        ownerUserId = ownerUserId,
+                        signal = false,
+                        inSequence = true,
+                    )
+                }
+            }
+        }
+        signalEnqueued()
+    }
+
+    /** Every op [ownerUserId] has on [channel], dead letters included. */
+    private suspend fun everyOpIn(
+        channel: OutboxChannel<*>,
+        ownerUserId: String,
+    ): List<PendingOperationV2Entity> = dao.queuedOpsIn(channel.name, ownerUserId, maxAttempts = Int.MAX_VALUE)
 
     /**
      * True when a still-dispatchable local op is queued for (domainName, entityId).

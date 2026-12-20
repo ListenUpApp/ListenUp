@@ -95,6 +95,10 @@ internal interface PendingOperationV2Dao {
         entityId: String,
     ): Long?
 
+    /** Latest `enqueuedAt` among all ops of [domainName], dead letters included, or null if there are none. */
+    @Query("SELECT MAX(enqueuedAt) FROM pending_operation WHERE domainName = :domainName")
+    suspend fun maxEnqueuedAtIn(domainName: String): Long?
+
     /**
      * True when a still-dispatchable (within retry budget) op exists for (domainName, entityId).
      * Backs the anti-flicker in-flight shield: an inbound echo/catch-up for an entity with a queued
