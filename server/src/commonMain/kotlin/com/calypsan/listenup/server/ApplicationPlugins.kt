@@ -166,7 +166,7 @@ internal fun Application.installDependencies(
                 tokenKey = hardcoverTokenKey,
                 applicationScope = applicationScope,
             )
-        modules += notificationModule()
+        modules += notificationModule(applicationScope)
         val httpPort =
             environment.config
                 .propertyOrNull("ktor.deployment.port")

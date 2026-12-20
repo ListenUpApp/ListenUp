@@ -3,6 +3,7 @@ package com.calypsan.listenup.server.notifications
 import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.notifications.NotificationEvent
 import com.calypsan.listenup.api.notifications.toPushPayload
+import com.calypsan.listenup.api.push.PushPayload
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.sync.NotificationSyncPayload
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
@@ -12,6 +13,8 @@ import com.calypsan.listenup.server.push.PushNotifier
 import com.calypsan.listenup.server.sync.NotificationRepository
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
 
 /** Who a notification is addressed to. Explicit, never inferred — call sites say it. */
@@ -35,6 +38,9 @@ sealed interface NotificationAudience {
  * user's per-type preference, mints inbox rows (which the sync substrate fans out to devices),
  * prunes retention, and hands push-eligible events to the [PushNotifier].
  *
+ * The inbox row is written before [emit] returns; the push is sent from [pushScope], the server's own
+ * application scope, so a slow or unreachable relay never holds up whoever is emitting.
+ *
  * Never throws (short of cancellation): a notification failure must not fail the business write
  * that triggered it — same contract as [PushNotifier]. Each audience member is isolated: one
  * user's failure never aborts the fan-out to the rest.
@@ -44,6 +50,7 @@ class NotificationEmitter(
     private val repo: NotificationRepository,
     private val prefs: NotificationPrefsRepository,
     private val notifier: PushNotifier,
+    private val pushScope: CoroutineScope,
 ) {
     private val log = loggerFor<NotificationEmitter>()
 
@@ -148,7 +155,24 @@ class NotificationEmitter(
             }
         }
         if (event.descriptor.pushEligible && pref.push) {
-            event.toPushPayload()?.let { notifier.notify(userId, it) }
+            event.toPushPayload()?.let { launchPush(event.wireType, userId, it) }
+        }
+    }
+
+    /** Sends [payload] without waiting for it. [PushNotifier] must not throw; one that does is logged, never fatal. */
+    private fun launchPush(
+        wireType: String,
+        userId: String,
+        payload: PushPayload,
+    ) {
+        pushScope.launch {
+            try {
+                notifier.notify(userId, payload)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log.warn { "notification push failed: type=$wireType ${e::class.simpleName.orEmpty()}" }
+            }
         }
     }
 

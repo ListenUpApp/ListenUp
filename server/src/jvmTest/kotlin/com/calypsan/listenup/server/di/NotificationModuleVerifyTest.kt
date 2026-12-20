@@ -12,6 +12,8 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.nulls.shouldNotBeNull
 import kotlin.time.Clock
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 
@@ -35,7 +37,7 @@ class NotificationModuleVerifyTest :
                                 single { registry }
                                 single<PushNotifier> { NoOpPushNotifier() }
                             },
-                            notificationModule(),
+                            notificationModule(applicationScope = CoroutineScope(Dispatchers.Unconfined)),
                         )
                     }
                 try {

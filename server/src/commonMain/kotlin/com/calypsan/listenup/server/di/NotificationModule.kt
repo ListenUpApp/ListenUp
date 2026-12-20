@@ -7,6 +7,7 @@ import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.notifications.NotificationEmitter
 import com.calypsan.listenup.server.notifications.NotificationPrefsRepository
 import com.calypsan.listenup.server.sync.NotificationRepository
+import kotlinx.coroutines.CoroutineScope
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
@@ -25,6 +26,7 @@ import org.koin.dsl.module
  *
  * `notifier = get()` always resolves — [pushModule] binds a [com.calypsan.listenup.server.push.PushNotifier]
  * unconditionally ([com.calypsan.listenup.server.push.NoOpPushNotifier] when no relay is configured).
+ * Its pushes are sent from [applicationScope], which the application cancels at shutdown.
  *
  * [NotificationServiceImpl] carries the [unscopedNotificationPlaceholder] [PrincipalProvider];
  * the RPC route binds the authenticated caller per-request via `copyWith`.
@@ -32,11 +34,19 @@ import org.koin.dsl.module
  * Exposed as a **function** for the same reason as [syncModule] — each Koin container gets a
  * fresh [Module] so singletons never leak across containers.
  */
-fun notificationModule(): Module =
+fun notificationModule(applicationScope: CoroutineScope): Module =
     module {
         single(createdAtStart = true) { NotificationRepository(get<ListenUpDatabase>(), get(), get()) }
         single { NotificationPrefsRepository(get<ListenUpDatabase>()) }
-        single { NotificationEmitter(db = get<ListenUpDatabase>(), repo = get(), prefs = get(), notifier = get()) }
+        single {
+            NotificationEmitter(
+                db = get<ListenUpDatabase>(),
+                repo = get(),
+                prefs = get(),
+                notifier = get(),
+                pushScope = applicationScope,
+            )
+        }
         single {
             NotificationServiceImpl(
                 repo = get(),

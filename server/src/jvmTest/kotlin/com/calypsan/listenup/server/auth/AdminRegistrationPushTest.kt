@@ -6,6 +6,8 @@ import com.calypsan.listenup.api.dto.auth.RegistrationPolicy
 import com.calypsan.listenup.api.push.PushPayload
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
+import com.calypsan.listenup.server.hardcover.HangingPushNotifier
+import com.calypsan.listenup.server.hardcover.inRealTime
 import com.calypsan.listenup.server.notifications.NotificationEmitter
 import com.calypsan.listenup.server.notifications.NotificationPrefsRepository
 import com.calypsan.listenup.server.push.PushNotifier
@@ -24,6 +26,8 @@ import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -135,6 +139,21 @@ class AdminRegistrationPushTest :
             }
         }
 
+        test("a relay that never answers does not hold a registration up") {
+            withSqlDatabase {
+                val svc = authService(sql, RegistrationPolicy.APPROVAL_QUEUE, clock, pepper, emitter(HangingPushNotifier()))
+
+                runTest {
+                    val root = svc.setupRoot(RegisterRequest("root@x", "x".repeat(8), "Root")).shouldSucceed()
+
+                    val out = inRealTime { svc.register(RegisterRequest("alice@x", "x".repeat(8), "Alice")) }
+
+                    out.shouldSucceed().shouldBeInstanceOf<RegisterResult.PendingApproval>()
+                    sql.notificationsQueries.countLiveForUser(root.user.id.value).executeAsOne() shouldBe 1L
+                }
+            }
+        }
+
         // ⛔ The production path, which every test above skipped. No registration is ever served
         // by the singleton these tests construct: the public RPC mount rebinds it per call —
         // `authService.withRemoteHost(remoteHost)` — so the instance that actually handles a
@@ -231,6 +250,7 @@ private fun SqlTestDatabases.emitter(notifier: PushNotifier): NotificationEmitte
         repo = notificationFixture(),
         prefs = NotificationPrefsRepository(sql),
         notifier = notifier,
+        pushScope = CoroutineScope(Dispatchers.Unconfined),
     )
 
 private fun authService(

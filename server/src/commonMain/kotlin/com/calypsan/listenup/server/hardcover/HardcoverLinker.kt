@@ -167,9 +167,10 @@ class HardcoverLinker(
 
     /**
      * Records that [userId]'s connection, as [hardcoverUsername], broke for [reason]: saves it, and, only
-     * when it was healthy until now, logs it and tells the listener to reconnect. Then publishes the
-     * break to every open client: [reason] when this call saved it, else the reason already saved, since
-     * the first one sticks. The caller holds [withUserLock]. The single place a break is written.
+     * when it was healthy until now, logs it. Then publishes the break to every open client: [reason] when
+     * this call saved it, else the reason already saved, since the first one sticks. A new break tells the
+     * listener to reconnect last, once their screens already show it. The caller holds [withUserLock]. The single
+     * place a break is written.
      */
     internal suspend fun recordBreak(
         userId: String,
@@ -179,8 +180,8 @@ class HardcoverLinker(
         val state = stateFor(userId)
         if (store.markBroken(userId, reason)) {
             logger.warn { "hardcover connection broken: user=$userId reason=$reason" }
-            notifications?.emit(NotificationEvent.HardcoverReconnect(reason), NotificationAudience.User(userId))
             state.value = HardcoverConnection.Broken(reason, hardcoverUsername)
+            notifications?.emit(NotificationEvent.HardcoverReconnect(reason), NotificationAudience.User(userId))
         } else {
             state.value = decorate(userId, store.connectionState(userId))
         }

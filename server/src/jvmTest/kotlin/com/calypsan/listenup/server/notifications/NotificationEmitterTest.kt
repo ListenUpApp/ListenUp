@@ -5,6 +5,8 @@ import com.calypsan.listenup.api.notifications.NotificationEvent
 import com.calypsan.listenup.api.notifications.NotificationPreference
 import com.calypsan.listenup.api.push.PushPayload
 import com.calypsan.listenup.server.db.UserRoleColumn
+import com.calypsan.listenup.server.hardcover.HangingPushNotifier
+import com.calypsan.listenup.server.hardcover.inRealTime
 import com.calypsan.listenup.server.push.PushNotifier
 import com.calypsan.listenup.server.push.PushWatcher
 import com.calypsan.listenup.server.sync.notificationFixture
@@ -20,6 +22,8 @@ import io.kotest.matchers.shouldNotBe
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 
 /**
@@ -41,6 +45,7 @@ class NotificationEmitterTest :
                     repo = notificationFixture(clock = clock),
                     prefs = prefs,
                     notifier = notifier,
+                    pushScope = CoroutineScope(Dispatchers.Unconfined),
                 )
             return emitter to prefs
         }
@@ -208,6 +213,24 @@ class NotificationEmitterTest :
                 }
             }
         }
+
+        test("a relay that never answers holds nobody up: emit returns, and every row lands") {
+            withSqlDatabase {
+                val [emitter, _] = emitterFixture(HangingPushNotifier())
+                runTest {
+                    inRealTime {
+                        emitter.emit(
+                            NotificationEvent.RegistrationApproval(userId = "u-p"),
+                            NotificationAudience.Users(["adm-1", "adm-2"]),
+                        )
+                    }
+
+                    sql.notificationsQueries.countLiveForUser("adm-1").executeAsOne() shouldBe 1L
+                    sql.notificationsQueries.countLiveForUser("adm-2").executeAsOne() shouldBe 1L
+                }
+            }
+        }
+
     })
 
 /** Records every [notify] call so tests can assert exactly what was pushed, to whom, in order. */
