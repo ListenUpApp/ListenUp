@@ -31,7 +31,9 @@ import com.calypsan.listenup.client.presentation.seriesedit.SubSeriesAdder
 import com.calypsan.listenup.core.error.ErrorBus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -47,6 +49,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import com.calypsan.listenup.client.presentation.WhileSubscribedForUi
@@ -288,14 +291,18 @@ class SeriesDetailViewModel internal constructor(
     /**
      * Make an order called [name] on this series and follow it, as [chooseOrder] does and with the same Undo, which
      * takes back the follow and not the order. Then [orderMade] opens its editor. A refused name stays in the dialog
-     * as [NewOrderUi.nameError].
+     * as [NewOrderUi.nameError]. Leaving the page meanwhile stops none of it.
      */
     fun createOrder(name: String) {
         val id = seriesIdFlow.value ?: return
         val mayMake = (state.value as? SeriesDetailUiState.Ready)?.canMakeOrders == true
         if (!mayMake || newOrderDialog.value?.isCreating == true) return
         newOrderDialog.value = NewOrderUi(isCreating = true)
-        val _ = viewModelScope.launch { createAndFollow(SeriesId(id), name) }
+        val _ =
+            viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                // Both or neither: an order made and then not followed would look as if it hadn't been made.
+                withContext(NonCancellable) { createAndFollow(SeriesId(id), name) }
+            }
     }
 
     private suspend fun createAndFollow(

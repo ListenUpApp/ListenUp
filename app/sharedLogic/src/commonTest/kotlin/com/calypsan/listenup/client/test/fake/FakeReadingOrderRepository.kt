@@ -55,6 +55,9 @@ internal class FakeReadingOrderRepository(
         return chooseResult
     }
 
+    /** Runs inside every [create], before it takes effect. */
+    var beforeCreating: suspend () -> Unit = {}
+
     /** When set, every edit fails with it and changes nothing. */
     var editFailure: AppError? = null
 
@@ -69,8 +72,9 @@ internal class FakeReadingOrderRepository(
     override suspend fun create(
         seriesId: SeriesId,
         name: String,
-    ): AppResult<ReadingOrderId> =
-        edit {
+    ): AppResult<ReadingOrderId> {
+        beforeCreating()
+        return edit {
             val id = ReadingOrderId("order-${nextId++}")
             val made =
                 ReadingOrder(
@@ -85,6 +89,7 @@ internal class FakeReadingOrderRepository(
             readingOrders.update { it.copy(orders = it.orders + made) }
             id
         }
+    }
 
     override suspend fun rename(
         id: ReadingOrderId,

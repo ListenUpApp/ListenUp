@@ -230,7 +230,7 @@ private fun OfferedOrders.toUi(
                 booksHere = offered.booksHere,
                 total = offered.total,
                 isSelected = page.shown is ShownOrder.UserMade && page.shown.order.id == offered.order.id,
-                canEdit = page.access.mayEdit(offered.order),
+                canEdit = seriesId == pageId && page.access.mayEdit(offered.order),
             )
         },
 )

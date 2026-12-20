@@ -63,6 +63,17 @@ class SeriesDetailMakeOrderTest :
             }
         }
 
+        test("an order from the series above is edited there, not on a sub-series' page") {
+            runTest {
+                val ofMistborn = order("era", "mistborn", "Eras", "Simon", "alloy", "final-empire")
+                val orders = ReadingOrders([byMe, ofMistborn])
+
+                openPage("mistborn", orders, access = mayMake(), reader = reader("maker")).editable() shouldBe setOf("era")
+                openPage("mistborn", orders, access = mayMake(), reader = reader("boss", isAdmin = true)).editable() shouldBe
+                    setOf("era")
+            }
+        }
+
         // ── Making an order ─────────────────────────────────────────────────────
 
         test("making an order follows it with the usual Undo, closes the dialog and opens the editor") {
@@ -195,17 +206,63 @@ class SeriesDetailMakeOrderTest :
             }
         }
 
-        test("an order made after the reader moved on opens no editor over the next series") {
+        test("an order made after the reader moved on opens no editor, and leaves the next series' dialog alone") {
             runTest {
                 val page = openPage("cosmere", ReadingOrders(), access = mayMake())
+                val following = CompletableDeferred<Unit>()
+                page.repository.beforeChoosing = { following.await() }
                 page.viewModel.createOrder("Chronological")
                 advanceUntilIdle()
 
                 page.viewModel.loadSeries("mistborn")
+                page.viewModel.openNewOrder()
+                page.viewModel.orderMade.test {
+                    following.complete(Unit)
+                    advanceUntilIdle()
+                    expectNoEvents()
+                }
+                page.ready.newOrder shouldBe NewOrderUi()
+
+                // Nor does it wait for the reader to come back.
+                page.viewModel.loadSeries("cosmere")
                 page.viewModel.orderMade.test {
                     advanceUntilIdle()
                     expectNoEvents()
                 }
+            }
+        }
+
+        test("a name refused after the reader moved on opens no dialog over the next series") {
+            runTest {
+                val page = openPage("cosmere", ReadingOrders(), access = mayMake())
+                val creating = CompletableDeferred<Unit>()
+                page.repository.beforeCreating = { creating.await() }
+                page.repository.editFailure = ReadingOrderError.NameAlreadyExists()
+                page.viewModel.createOrder("Taken")
+                advanceUntilIdle()
+
+                page.viewModel.loadSeries("mistborn")
+                creating.complete(Unit)
+                advanceUntilIdle()
+
+                page.ready.newOrder.shouldBeNull()
+            }
+        }
+
+        test("an order is made and followed even if the reader leaves the page in between") {
+            runTest {
+                val page = openPage("cosmere", ReadingOrders(), access = mayMake())
+                val creating = CompletableDeferred<Unit>()
+                page.repository.beforeCreating = { creating.await() }
+                page.viewModel.createOrder("Chronological")
+                advanceUntilIdle()
+
+                page.leave()
+                creating.complete(Unit)
+                advanceUntilIdle()
+
+                val stored = page.repository.readingOrders.value
+                stored.choices[SeriesId("cosmere")] shouldBe stored.orders.single().choice
             }
         }
 

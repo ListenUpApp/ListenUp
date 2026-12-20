@@ -64,7 +64,8 @@ data class SeriesOrderGroupUi(
  * @property booksHere how many of its books are on this page — equal to [total] on the page it was made for.
  * @property total how many books the whole order has for this reader. One it holds twice counts once.
  * @property isSelected whether the page shows it now.
- * @property canEdit whether the reader may change it: the "Edit" beside it is there only then.
+ * @property canEdit whether the reader may change it, on the page it was made for: the "Edit" beside it is there only
+ *   then. On the page of a sub-series, an order from above is edited on the series it was made for.
  */
 data class SeriesOrderOptionUi(
     val orderId: String,

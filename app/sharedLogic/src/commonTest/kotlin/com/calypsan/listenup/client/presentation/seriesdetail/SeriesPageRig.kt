@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.presentation.seriesdetail
 
+import androidx.lifecycle.ViewModelStore
 import com.calypsan.listenup.client.domain.model.BookListItem
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.model.ReadingOrders
@@ -31,6 +32,9 @@ internal class OpenPage(
 ) {
     val ready get() = viewModel.state.value.shouldBeInstanceOf<SeriesDetailUiState.Ready>()
     val numbered get() = ready.order.list.shouldBeInstanceOf<SeriesOrderList.Numbered>()
+
+    /** Closes the page: its ViewModel is cleared, as a platform clears it. */
+    fun leave() = ViewModelStore().apply { put("page", viewModel) }.clear()
 
     fun finish(vararg books: String) = books.forEach { position(it, isFinished = true) }
 
