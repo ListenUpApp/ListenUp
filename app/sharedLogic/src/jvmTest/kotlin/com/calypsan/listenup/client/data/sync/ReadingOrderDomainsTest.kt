@@ -8,6 +8,8 @@ import com.calypsan.listenup.api.sync.ReadingOrderSyncPayload
 import com.calypsan.listenup.api.sync.SyncEvent
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
 import com.calypsan.listenup.client.data.local.db.ReadingOrderBookEntity
+import com.calypsan.listenup.client.data.local.db.ReadingOrderEntity
+import com.calypsan.listenup.client.data.local.db.ReadingOrderFollowEntity
 import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
 import com.calypsan.listenup.client.data.sync.domains.AccessDeltaPolicy
 import com.calypsan.listenup.client.data.sync.domains.readingOrderBooksDomain
@@ -100,6 +102,48 @@ class ReadingOrderDomainsTest :
             }
         }
 
+        test("an optimistic order the server hasn't acknowledged stays out of the digest") {
+            withDb { db ->
+                db.readingOrderDao().upsert(localOrder("made-offline", revision = 0))
+                db.readingOrderDao().upsert(localOrder("synced", revision = 4))
+                db.readingOrderDao().digestRows(Long.MAX_VALUE).map { it.id } shouldContainExactly ["synced"]
+            }
+        }
+
+        test("discarding an unacknowledged order takes its unacknowledged entries and follow, and nothing else") {
+            withDb { db ->
+                val handler = readingOrdersDomain(db).toHandler(RoomTransactionRunner(db), ClientSyncDomainRegistry())
+                db.readingOrderDao().upsert(localOrder("ro", revision = 0))
+                db.readingOrderDao().upsert(localOrder("other", revision = 0))
+                db.readingOrderBookDao().upsert(localEntry("e1", "ro"))
+                db.readingOrderBookDao().upsert(localEntry("x1", "other"))
+                db.readingOrderFollowDao().upsert(localFollow("u1:cosmere", "ro"))
+                db.readingOrderFollowDao().upsert(localFollow("u1:mistborn", "other"))
+
+                handler.discardUnacknowledged("ro")
+
+                db.readingOrderDao().findById("ro") shouldBe null
+                db.readingOrderBookDao().findById("e1") shouldBe null
+                db.readingOrderFollowDao().findById("u1:cosmere") shouldBe null
+                db.readingOrderDao().findById("other")!!.id shouldBe "other"
+                db.readingOrderBookDao().findById("x1")!!.syncId shouldBe "x1"
+                db.readingOrderFollowDao().findById("u1:mistborn")!!.readingOrderId shouldBe "other"
+            }
+        }
+
+        test("an order the server acknowledged is never discarded, nor is a book still on its way to it") {
+            withDb { db ->
+                val handler = readingOrdersDomain(db).toHandler(RoomTransactionRunner(db), ClientSyncDomainRegistry())
+                db.readingOrderDao().upsert(localOrder("ro", revision = 4))
+                db.readingOrderBookDao().upsert(localEntry("e1", "ro"))
+
+                handler.discardUnacknowledged("ro")
+
+                db.readingOrderDao().findById("ro")!!.revision shouldBe 4
+                db.readingOrderBookDao().findById("e1")!!.syncId shouldBe "e1"
+            }
+        }
+
         test("members read back first to last by position") {
             withDb { db ->
                 val handler = readingOrderBooksDomain(db).toHandler(RoomTransactionRunner(db), ClientSyncDomainRegistry())
@@ -148,6 +192,36 @@ private fun withDb(block: suspend (ListenUpDatabase) -> Unit) =
             db.close()
         }
     }
+
+private fun localOrder(
+    id: String,
+    revision: Long,
+) = ReadingOrderEntity(
+    id = id,
+    seriesId = "cosmere",
+    name = "Mine",
+    createdBy = "u1",
+    revision = revision,
+    createdAt = 1,
+    updatedAt = 1,
+)
+
+private fun localEntry(
+    id: String,
+    orderId: String,
+) = ReadingOrderBookEntity(readingOrderId = orderId, bookId = "b1", syncId = id, position = 0, createdAt = 1)
+
+private fun localFollow(
+    id: String,
+    orderId: String,
+) = ReadingOrderFollowEntity(
+    id = id,
+    seriesId = id.substringAfter(':'),
+    choice = "ORDER",
+    readingOrderId = orderId,
+    createdAt = 1,
+    updatedAt = 1,
+)
 
 private fun order(
     id: String,

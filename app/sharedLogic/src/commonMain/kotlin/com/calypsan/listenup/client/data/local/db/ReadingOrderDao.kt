@@ -30,9 +30,18 @@ internal interface ReadingOrderDao {
     @Query("SELECT * FROM reading_orders WHERE id = :id LIMIT 1")
     suspend fun findById(id: String): ReadingOrderEntity?
 
-    /** Live rows with revision <= [max], for digest computation. */
-    @Query("SELECT id AS id, revision FROM reading_orders WHERE deletedAt IS NULL AND revision <= :max")
+    /**
+     * Live rows with revision <= [max], for digest computation. An order the server has not acknowledged
+     * (revision 0) is left out: its digest can't cover it.
+     */
+    @Query(
+        "SELECT id AS id, revision FROM reading_orders WHERE deletedAt IS NULL AND revision > 0 AND revision <= :max",
+    )
     suspend fun digestRows(max: Long): List<IdRevision>
+
+    /** Removes the order [id] if the server never acknowledged it (revision 0). Returns how many rows went: 0 or 1. */
+    @Query("DELETE FROM reading_orders WHERE id = :id AND revision = 0")
+    suspend fun deleteUnacknowledged(id: String): Int
 
     /** The stored revision of [id], tombstones included; null when never seen. */
     @Query("SELECT revision FROM reading_orders WHERE id = :id LIMIT 1")
@@ -114,6 +123,10 @@ internal interface ReadingOrderBookDao {
     @Query("DELETE FROM reading_order_books WHERE syncId = :syncId AND revision = 0")
     suspend fun deleteUnacknowledged(syncId: String)
 
+    /** Removes every entry of [readingOrderId] the server never acknowledged (revision 0). */
+    @Query("DELETE FROM reading_order_books WHERE readingOrderId = :readingOrderId AND revision = 0")
+    suspend fun deleteUnacknowledgedOfOrder(readingOrderId: String)
+
     /** The stored revision of the row with wire id [syncId]; null when never seen. */
     @Query("SELECT revision FROM reading_order_books WHERE syncId = :syncId LIMIT 1")
     suspend fun revisionOfSyncId(syncId: String): Long?
@@ -179,6 +192,10 @@ internal interface ReadingOrderFollowDao {
     /** Removes the choice [id] if the server never acknowledged it (revision 0). */
     @Query("DELETE FROM reading_order_follows WHERE id = :id AND revision = 0")
     suspend fun deleteUnacknowledged(id: String)
+
+    /** Removes every choice of [readingOrderId] the server never acknowledged (revision 0). */
+    @Query("DELETE FROM reading_order_follows WHERE readingOrderId = :readingOrderId AND revision = 0")
+    suspend fun deleteUnacknowledgedOfOrder(readingOrderId: String)
 
     /** The stored revision of [id], tombstones included; null when never seen. */
     @Query("SELECT revision FROM reading_order_follows WHERE id = :id LIMIT 1")
