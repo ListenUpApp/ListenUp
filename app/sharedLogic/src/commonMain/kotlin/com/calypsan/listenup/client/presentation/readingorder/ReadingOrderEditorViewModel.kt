@@ -101,6 +101,9 @@ class ReadingOrderEditorViewModel internal constructor(
     /** One write at a time, in the order the reader made them. */
     private val writes = Mutex()
 
+    /** The name [finish] is saving, or has saved or reported. Null again when that name was refused. */
+    private var finishing: String? = null
+
     /** The removals that can still be undone. */
     private val undoable = mutableMapOf<RemovedBookToken, RemovedBook>()
 
@@ -113,24 +116,25 @@ class ReadingOrderEditorViewModel internal constructor(
      */
     fun commitName(name: String) {
         if (open() == null) return
-        write {
-            when (val result = readingOrderRepository.rename(id, name)) {
-                is AppResult.Success -> clearNameError()
-                is AppResult.Failure -> refuseName(result.error)
-            }
-        }
+        val shown = shownName()
+        write { saveName(name, shown)?.let(::refuseName) }
     }
 
     /**
      * The reader is done: save [name], then [ReadingOrderEditorEvent.Finished] says to close. A name that is refused
      * shows as [ReadingOrderEditorUiState.Ready.nameError] instead, and the screen stays. Any other failure is
-     * reported and closes it all the same, since staying wouldn't help.
+     * reported and closes it all the same, since staying wouldn't help. Asking again does nothing, unless the name
+     * was refused.
      */
     fun finish(name: String) {
-        if (open() == null) return
+        if (open() == null || finishing != null) return
+        finishing = name.trim()
+        val shown = shownName()
         write {
-            val error = saveName(name)
-            if (error?.isAboutTheName != true) {
+            val error = saveName(name, shown)
+            if (error?.isAboutTheName == true) {
+                finishing = null
+            } else {
                 val _ = eventChannel.trySend(ReadingOrderEditorEvent.Finished)
             }
             error?.let(::refuseName)
@@ -139,20 +143,32 @@ class ReadingOrderEditorViewModel internal constructor(
 
     /**
      * Save [name] as the screen closes, when there is no field left to show an error under: a name that is refused is
-     * reported like any other failure. Does nothing when [name] is the saved one.
+     * reported like any other failure. Does nothing when [name] is the one the screen was showing as saved, or the
+     * one [finish] closed it with.
      */
     fun commitNameOnLeaving(name: String) {
         if (open() == null) return
+        val shown = shownName()
         write {
-            saveName(name)?.let { errorBus.emit(it) }
+            if (name.trim() == finishing) return@write
+            saveName(name, shown)?.let { errorBus.emit(it) }
         }
     }
 
-    /** Saves [name] unless it is the saved one, and returns why it couldn't be, if it couldn't. */
-    private suspend fun saveName(name: String): AppError? {
+    /** The saved name as the screen shows it. A newer one from another device may already be stored. */
+    private fun shownName(): String? = (state.value as? ReadingOrderEditorUiState.Ready)?.name
+
+    /**
+     * Saves [name], and returns why it couldn't be, if it couldn't. There is nothing to save when it is the name that
+     * was [shown]: the reader changed nothing, and saving it would undo another device's rename.
+     */
+    private suspend fun saveName(
+        name: String,
+        shown: String?,
+    ): AppError? {
         // As stored now: losing focus on the way out may have saved this very name already.
         val stored = storedOrder()
-        if (stored != null && name.trim() != stored.name) {
+        if (stored != null && name.trim() != shown && name.trim() != stored.name) {
             val result = readingOrderRepository.rename(id, name)
             if (result is AppResult.Failure) return result.error
         }

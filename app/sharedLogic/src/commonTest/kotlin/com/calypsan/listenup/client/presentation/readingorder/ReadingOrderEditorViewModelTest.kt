@@ -198,10 +198,16 @@ class ReadingOrderEditorViewModelTest :
                 val editor = openEditor()
                 val taken = ReadingOrderError.NameAlreadyExists()
                 editor.failWith(taken)
+                val saving = CompletableDeferred<Unit>()
+                editor.writes.beforeWriting = { saving.await() }
 
                 editor.errorBus.errors.test {
                     editor.viewModel.commitNameOnLeaving("Taken")
                     editor.leave()
+                    advanceUntilIdle()
+                    expectNoEvents()
+
+                    saving.complete(Unit)
                     awaitItem() shouldBe taken
                 }
             }
@@ -238,9 +244,91 @@ class ReadingOrderEditorViewModelTest :
                     awaitItem() shouldBe ReadingOrderEditorEvent.Finished
                     advanceUntilIdle()
                     editor.ready.name shouldBe "Reading with Vin"
+                }
+            }
+        }
+
+        test("a second tap on Done says nothing more, while the first is saving or after it") {
+            runTest {
+                val editor = openEditor()
+                val saving = CompletableDeferred<Unit>()
+                editor.writes.beforeWriting = { saving.await() }
+
+                editor.viewModel.events.test {
+                    editor.viewModel.finish("Reading with Vin")
+                    editor.viewModel.finish("Reading with Vin")
+                    saving.complete(Unit)
+                    awaitItem() shouldBe ReadingOrderEditorEvent.Finished
 
                     editor.viewModel.finish("Reading with Vin")
+                    advanceUntilIdle()
+                    expectNoEvents()
+                }
+            }
+        }
+
+        test("Done works again after a name was refused") {
+            runTest {
+                val editor = openEditor()
+                editor.failWith(ReadingOrderError.NameAlreadyExists())
+                editor.viewModel.finish("Taken")
+                advanceUntilIdle()
+
+                editor.failWith(null)
+                editor.viewModel.events.test {
+                    editor.viewModel.finish("Reading with Vin")
                     awaitItem() shouldBe ReadingOrderEditorEvent.Finished
+                }
+            }
+        }
+
+        test("a save that failed on Done is reported once, though the screen then closes") {
+            runTest {
+                val editor = openEditor()
+                val error = TransportError.NetworkUnavailable()
+                editor.failWith(error)
+
+                editor.errorBus.errors.test {
+                    editor.viewModel.finish("Reading with Vin")
+                    editor.viewModel.commitNameOnLeaving("Reading with Vin")
+                    awaitItem() shouldBe error
+                    advanceUntilIdle()
+                    expectNoEvents()
+                }
+            }
+        }
+
+        test("a name typed while Done was saving another is saved on the way out") {
+            runTest {
+                val editor = openEditor()
+                val saving = CompletableDeferred<Unit>()
+                editor.writes.beforeWriting = { saving.await() }
+                editor.viewModel.finish("Reading with Vin")
+                saving.complete(Unit)
+
+                editor.viewModel.commitNameOnLeaving("Reading with Kelsier")
+                advanceUntilIdle()
+
+                editor.ready.name shouldBe "Reading with Kelsier"
+            }
+        }
+
+        [
+            "leaving" to ReadingOrderEditorViewModel::commitNameOnLeaving,
+            "being done" to ReadingOrderEditorViewModel::finish,
+            "the field losing focus" to ReadingOrderEditorViewModel::commitName,
+        ].forEach { [way, commit] ->
+            test("$way with the name as it was shown doesn't undo another device's rename") {
+                runTest {
+                    val editor = openEditor()
+                    editor.ready.name shouldBe "Ultimate Read Order"
+
+                    // Stored, but not on the screen yet.
+                    editor.echo { it.copy(name = "Jess's order") }
+                    commit(editor.viewModel, "Ultimate Read Order")
+                    advanceUntilIdle()
+
+                    editor.ready.name shouldBe "Jess's order"
                 }
             }
         }
