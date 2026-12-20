@@ -36,6 +36,7 @@ import com.calypsan.listenup.server.auth.requirePermission
  * Who may do what:
  * - make an order: [Permission.MAKE_READING_ORDERS] (ROOT/ADMIN implicit);
  * - change one: ROOT/ADMIN, or its maker while the maker still holds the permission ([requireEditor]);
+ * - learn how many follow one: whoever may change it, since only they are asked to confirm deleting it;
  * - follow one: anyone — a follow only changes the caller's own Home and Up next.
  *
  * An order whose series is not live (deleted, merged away or purged) is dormant: every write to it is
@@ -236,6 +237,18 @@ internal class ReadingOrderServiceImpl(
         return follows.softDelete(followId, userId = caller.userId.value)
     }
 
+    override suspend fun followerCount(id: ReadingOrderId): AppResult<Int> =
+        when (val gate = requireEditor(id)) {
+            is EditGate.Denied -> {
+                gate.failure
+            }
+
+            // A follow is a row per series, so someone who chose the order on two has two.
+            is EditGate.Allowed -> {
+                AppResult.Success(follows.liveFollowersOf(gate.order.id).distinctBy { it.userId }.size)
+            }
+        }
+
     /**
      * The live order [id], when the caller may change it: ROOT/ADMIN always; its maker only while they
      * still hold the permission (an admin turning it off keeps their orders, but freezes them). An order
@@ -274,6 +287,35 @@ internal class ReadingOrderServiceImpl(
         ) : EditGate
     }
 }
+
+/**
+ * Constructs a [ReadingOrderService] backed by [ReadingOrderServiceImpl]. Public so `:app:sharedLogic`'s
+ * in-process server harness can build one without the Koin graph; production wiring builds the impl directly.
+ */
+fun createReadingOrderService(
+    orders: ReadingOrderRepository,
+    members: ReadingOrderBookRepository,
+    follows: ReadingOrderFollowRepository,
+    seriesRepo: SeriesRepository,
+    sqlDb: ListenUpDatabase,
+    accessPolicy: BookAccessPolicy,
+): ReadingOrderService =
+    ReadingOrderServiceImpl(
+        orders = orders,
+        members = members,
+        follows = follows,
+        seriesRepo = seriesRepo,
+        sqlDb = sqlDb,
+        accessPolicy = accessPolicy,
+        permissionPolicy = PermissionPolicy(sqlDb),
+        principal = PrincipalProvider.None,
+    )
+
+/** Scopes a [ReadingOrderService] built by [createReadingOrderService] to [principal] for one request. */
+fun readingOrderServiceScopedTo(
+    service: ReadingOrderService,
+    principal: PrincipalProvider,
+): ReadingOrderService = (service as ReadingOrderServiceImpl).copyWith(principal)
 
 /** debugInfo for a call that reached the service without a bound caller — a wiring bug. */
 private const val NO_PRINCIPAL = "no principal"

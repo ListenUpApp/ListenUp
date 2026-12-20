@@ -127,4 +127,61 @@ class ReadingOrderFollowTest :
                 }
             }
         }
+
+        test("the follower count is people, not follows, and the maker counts too") {
+            withSqlDatabase {
+                sql.seedTestLibraryAndFolder()
+                ["simon", "jess", "priya"].forEach { sql.seedTestUser(it) }
+                val deps = makeReadingOrderDeps(this)
+                runTest {
+                    val ids = deps.seedCosmere()
+                    val simon = deps.serviceAs("simon")
+                    val ro = ReadingOrderId("ro")
+                    simon.createReadingOrder(ro, ids.cosmere, "URO").shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    simon.followerCount(ro) shouldBe AppResult.Success(0)
+
+                    val following = ReadingOrderChoice.UserMade(ro)
+                    ["simon", "jess", "priya"].forEach { user ->
+                        deps
+                            .serviceAs(user)
+                            .chooseReadingOrder(ids.cosmere, following)
+                            .shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    }
+                    deps
+                        .serviceAs("jess")
+                        .chooseReadingOrder(ids.mistborn, following)
+                        .shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    simon.followerCount(ro) shouldBe AppResult.Success(3)
+
+                    deps
+                        .serviceAs("priya")
+                        .clearReadingOrderChoice(ids.cosmere)
+                        .shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    simon.followerCount(ro) shouldBe AppResult.Success(2)
+                    deps.serviceAs("boss", UserRole.ADMIN).followerCount(ro) shouldBe AppResult.Success(2)
+                }
+            }
+        }
+
+        test("only those who may change the order learn how many follow it") {
+            withSqlDatabase {
+                sql.seedTestLibraryAndFolder()
+                sql.seedTestUser("simon", canMakeReadingOrders = false)
+                sql.seedTestUser("jess")
+                val deps = makeReadingOrderDeps(this)
+                runTest {
+                    val ids = deps.seedCosmere()
+                    val ro = ReadingOrderId("ro")
+                    val simon = deps.serviceAs("simon", UserRole.ADMIN)
+                    simon.createReadingOrder(ro, ids.cosmere, "URO").shouldBeInstanceOf<AppResult.Success<Unit>>()
+
+                    deps.serviceAs("jess").followerCount(ro).shouldFailWith<ReadingOrderError.Forbidden>()
+                    // The maker, once they may no longer make orders.
+                    deps.serviceAs("simon").followerCount(ro).shouldFailWith<ReadingOrderError.Forbidden>()
+                    simon.followerCount(ReadingOrderId("ghost")).shouldFailWith<ReadingOrderError.NotFound>()
+                    simon.deleteReadingOrder(ro).shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    simon.followerCount(ro).shouldFailWith<ReadingOrderError.NotFound>()
+                }
+            }
+        }
     })
