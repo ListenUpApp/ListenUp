@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
 import com.calypsan.listenup.client.domain.readingorder.isAboutTheName
 import com.calypsan.listenup.client.domain.readingorder.observeReadingOrderAccess
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
@@ -14,7 +15,6 @@ import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.presentation.WhileSubscribedForUi
 import com.calypsan.listenup.client.presentation.seriesdetail.OrderedBookRow
 import com.calypsan.listenup.client.presentation.shelf.reorderedBy
-import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.ReadingOrderId
 import com.calypsan.listenup.core.error.ErrorBus
@@ -252,16 +252,26 @@ class ReadingOrderEditorViewModel internal constructor(
     fun removeEntry(entryId: String) {
         val rows = open()?.let { inputs.value.shownRows(it) } ?: return
         val row = rows.firstOrNull { it.entryId == entryId } ?: return
-        val removed = RemovedBook(row.book.id, after = rows.getOrNull(rows.indexOf(row) - 1)?.entryId)
+        val token = RemovedBookToken()
+        // On record at once, so that the next removal knows this book's place even before this one is saved.
+        undoable[token] =
+            RemovedBook(
+                entry = row.asEntry(),
+                above =
+                    rows
+                        .map { it.asEntry() }
+                        .withRemoved()
+                        .takeWhile { it.id.value != entryId }
+                        .reversed(),
+            )
         write {
             when (val result = readingOrderRepository.removeEntry(id, ReadingOrderEntryId(entryId))) {
                 is AppResult.Success -> {
-                    val token = RemovedBookToken()
-                    undoable[token] = removed
                     val _ = eventChannel.trySend(ReadingOrderEditorEvent.Removed(row.book.title, token))
                 }
 
                 is AppResult.Failure -> {
+                    val _ = undoable.remove(token)
                     errorBus.emit(result.error)
                 }
             }
@@ -284,7 +294,15 @@ class ReadingOrderEditorViewModel internal constructor(
         }
     }
 
-    /** Puts [removed] back under the row it followed, wherever that is now, or at the end when that row has gone. */
+    /** These entries with the ones that can still be put back among them, each where its Undo would put it. */
+    private fun List<ReadingOrderEntry>.withRemoved(): List<ReadingOrderEntry> =
+        undoable.values.fold(this) { entries, removed ->
+            if (removed.entry in entries) return@fold entries
+            val at = removed.placeIn(entries)
+            entries.take(at) + removed.entry + entries.drop(at)
+        }
+
+    /** Puts [removed] back under the nearest book that was above it and is still here, or first when none is. */
     private suspend fun restore(removed: RemovedBook): AppResult<Unit> {
         // Read now, not from [contents], which may not have caught up with the change saved just before this one.
         val stored =
@@ -296,14 +314,7 @@ class ReadingOrderEditorViewModel internal constructor(
         val current = contents.value
         val visible = if (current is ReadingOrderContents.Open) current.series.places.keys else emptySet()
         val entries = if (stored == null) [] else stored.entries.filter { it.bookId in visible }
-        val above = entries.indexOfFirst { it.id.value == removed.after }
-        val index =
-            when {
-                removed.after == null -> 0
-                above < 0 -> entries.size
-                else -> above + 1
-            }
-        return readingOrderRepository.restoreBook(id, removed.bookId, index)
+        return readingOrderRepository.restoreBook(id, removed.entry.bookId, removed.placeIn(entries))
     }
 
     /** Search the books to add by title. */
@@ -458,12 +469,27 @@ private data class Arrangement(
 /**
  * A book taken out.
  *
- * @property after the entry id of the row above it as the reader saw it; null when it was first.
+ * @property entry as it was. Put back, the book gets a new one.
+ * @property above the entries that were above it, the nearest first. Those taken out before it and not yet put back
+ *   are among them, so that neighbours return to their places whichever is put back first.
  */
 private data class RemovedBook(
-    val bookId: BookId,
-    val after: String?,
-)
+    val entry: ReadingOrderEntry,
+    val above: List<ReadingOrderEntry>,
+) {
+    /**
+     * The index it goes back in at among [entries]: under the nearest one that was above it, or first. One that has
+     * itself been put back since is known by its book, its entry being new.
+     */
+    fun placeIn(entries: List<ReadingOrderEntry>): Int =
+        above.firstNotNullOfOrNull { wanted ->
+            val byEntry = entries.indexOfFirst { it.id == wanted.id }
+            val at = if (byEntry >= 0) byEntry else entries.indexOfFirst { it.bookId == wanted.bookId }
+            if (at >= 0) at + 1 else null
+        } ?: 0
+}
+
+private fun OrderedBookRow.asEntry() = ReadingOrderEntry(ReadingOrderEntryId(entryId), book.id)
 
 /** A row picked up, and the sequence it has made so far. */
 private data class Lift(

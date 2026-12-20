@@ -13,6 +13,7 @@ import com.calypsan.listenup.client.presentation.seriesdetail.choice
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.SeriesId
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
@@ -454,7 +455,7 @@ class ReadingOrderEditorViewModelTest :
             }
         }
 
-        test("a book whose row above has gone comes back at the end") {
+        test("a book with nothing left above it comes back first") {
             runTest {
                 val editor = openEditor()
 
@@ -469,7 +470,53 @@ class ReadingOrderEditorViewModelTest :
                     advanceUntilIdle()
                 }
 
-                editor.listed shouldContainExactly ["secret-history", "alloy", "final-empire"]
+                editor.listed shouldContainExactly ["final-empire", "secret-history", "alloy"]
+            }
+        }
+
+        // Two neighbours, then three, whichever way they are taken out and put back.
+        [["ultimate-1", "ultimate-2"], ["ultimate-0", "ultimate-1", "ultimate-2"], ["ultimate-1", "ultimate-2", "ultimate-3"]]
+            .flatMap { it.inEveryOrder() }
+            .forEach { removals ->
+                test("neighbours removed as ${removals.joinToString()} come back in place, undone in any order") {
+                    removals.inEveryOrder().forEach { undone ->
+                        withClue("undone as ${undone.joinToString()}") {
+                            runTest {
+                                val editor = openEditor()
+                                val before = editor.listed
+
+                                editor.viewModel.events.test {
+                                    val tokens =
+                                        removals.associateWith { entryId ->
+                                            editor.viewModel.removeEntry(entryId)
+                                            awaitItem().shouldBeInstanceOf<ReadingOrderEditorEvent.Removed>().undo
+                                        }
+                                    undone.forEach { editor.viewModel.undoRemove(tokens.getValue(it)) }
+                                    advanceUntilIdle()
+                                }
+
+                                editor.listed shouldContainExactly before
+                            }
+                        }
+                    }
+                }
+            }
+
+        test("a book whose row above another device took out follows the nearest one left") {
+            runTest {
+                val editor = openEditor()
+
+                editor.viewModel.events.test {
+                    editor.viewModel.removeEntry("ultimate-2")
+                    val undo = awaitRemoved("secret-history")
+                    editor.echo { it.copy(entries = it.entries.filterNot { entry -> entry.id.value == "ultimate-1" }) }
+                    advanceUntilIdle()
+
+                    editor.viewModel.undoRemove(undo)
+                    advanceUntilIdle()
+                }
+
+                editor.listed shouldContainExactly ["elantris", "secret-history", "alloy"]
             }
         }
 
@@ -631,6 +678,10 @@ class ReadingOrderEditorViewModelTest :
             }
         }
     })
+
+/** Every order these can be taken in. */
+private fun List<String>.inEveryOrder(): List<List<String>> =
+    if (isEmpty()) [[]] else flatMap { first -> (this - first).inEveryOrder().map { [first] + it } }
 
 private suspend fun ReceiveTurbine<ReadingOrderEditorEvent>.awaitRemoved(title: String): RemovedBookToken {
     val removed = awaitItem().shouldBeInstanceOf<ReadingOrderEditorEvent.Removed>()
