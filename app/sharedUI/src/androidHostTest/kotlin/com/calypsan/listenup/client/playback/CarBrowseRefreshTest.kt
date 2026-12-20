@@ -23,6 +23,7 @@ import com.calypsan.listenup.client.automotive.CarSignIn
 import com.calypsan.listenup.client.automotive.refreshAtWallChanges
 import com.calypsan.listenup.client.data.auth.SignInDecision
 import com.calypsan.listenup.client.domain.model.AuthState
+import com.calypsan.listenup.client.domain.model.BookListItem
 import com.calypsan.listenup.client.domain.model.ContinueListeningBook
 import com.calypsan.listenup.client.domain.model.ContinueListeningItem
 import com.calypsan.listenup.client.domain.model.Contributor
@@ -39,7 +40,11 @@ import com.calypsan.listenup.client.domain.repository.SearchRepository
 import com.calypsan.listenup.client.domain.repository.SeriesRepository
 import com.calypsan.listenup.client.localization.SystemStringsHolder
 import com.calypsan.listenup.client.voice.VoiceIntentResolver
+import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ContributorId
+import com.calypsan.listenup.core.FolderId
+import com.calypsan.listenup.core.LibraryId
+import com.calypsan.listenup.core.Timestamp
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.every
@@ -50,6 +55,7 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.comparables.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -85,6 +91,9 @@ class CarBrowseRefreshTest {
 
     private val states = MutableStateFlow<AuthState>(AuthState.Initializing)
     private val inProgress = MutableStateFlow<List<ContinueListeningItem>>([])
+    private val authors = MutableStateFlow([Contributor(id = ContributorId("a1"), name = "An Author")])
+    private val home = InProgressHome(inProgress)
+    private val books = mock<BookRepository>()
     private var decisions = 0
 
     private val auth =
@@ -160,6 +169,51 @@ class CarBrowseRefreshTest {
         states.value = signedIn
         idle()
         car.shown shouldBe library
+    }
+
+    // Signing out clears the library first and the sign-in last, so the root is asked for again on the way out, while
+    // the listener still counts as signed in. Media3 takes that answer, if it is a success, as the end of the wall.
+    @Test
+    fun `a load that began signed in and ends behind the wall does not take the wall down`() {
+        states.value = signedIn
+        inProgress.value = [ContinueListeningItem.Ready("b1", book("b1"))]
+        idle()
+        val car = connectedCar()
+        car.open(BrowseTree.ROOT)
+
+        val load = home.holdLoads()
+        inProgress.value = []
+        idle()
+        states.value = signedOut
+        idle()
+        car.shown shouldBe mapOf(BrowseTree.ROOT to WALL)
+        val answers = car.answers
+
+        load.complete(Unit)
+        idle()
+
+        car.answers shouldBeGreaterThan answers
+        car.shown shouldBe mapOf(BrowseTree.ROOT to WALL)
+    }
+
+    @Test
+    fun `a book looked up signed in and found behind the wall is not handed to the car`() {
+        states.value = signedIn
+        idle()
+        val lookup = CompletableDeferred<Unit>()
+        everySuspend { books.getBookListItem("b1") } calls {
+            lookup.await()
+            listItem("b1")
+        }
+        val car = connectedCar()
+        val found = car.lookUp(BrowseTree.bookId("b1"))
+
+        states.value = signedOut
+        idle()
+        lookup.complete(Unit)
+        idle()
+
+        found shouldBe [null]
     }
 
     // Signing in refreshes the root before the books have synced, so its tabs were settled without Continue Listening.
@@ -287,8 +341,6 @@ class CarBrowseRefreshTest {
         )
 
     private fun sessionCallback(): ListenUpSessionCallback {
-        val home = InProgressHome(inProgress)
-        val books = mock<BookRepository>()
         val series = mock<SeriesRepository>().also { every { it.observeAll() } returns flowOf([]) }
         val inbox = mock<InboxRepository>().also { every { it.observeHeldBookIds() } returns flowOf(emptySet()) }
         val preferences =
@@ -306,8 +358,7 @@ class CarBrowseRefreshTest {
                     seriesRepository = series,
                     contributorRepository =
                         mock<ContributorRepository>().also { contributors ->
-                            every { contributors.observeAll() } returns
-                                flowOf([Contributor(id = ContributorId("a1"), name = "An Author")])
+                            every { contributors.observeAll() } returns authors
                         },
                     downloadRepository =
                         mock<DownloadRepository>().also { every { it.observeDownloadedBooks() } returns flowOf([]) },
@@ -338,6 +389,20 @@ class CarBrowseRefreshTest {
             narratorNames = null,
             lastPlayedAtMs = 1_704_067_200_000L,
             isDownloaded = false,
+        )
+
+    private fun listItem(id: String) =
+        BookListItem(
+            id = BookId(id),
+            libraryId = LibraryId("l1"),
+            folderId = FolderId("f1"),
+            title = "A Book",
+            authors = [],
+            narrators = [],
+            duration = 7_200_000L,
+            coverPath = null,
+            addedAt = Timestamp(0L),
+            updatedAt = Timestamp(0L),
         )
 
     private companion object {
@@ -376,6 +441,25 @@ private class Car(
 
     fun connect() = browser.connect()
 
+    /** Looks [id] up, as the car does to resume one it remembers. The titles found, null for an error, as they arrive. */
+    fun lookUp(id: String): List<String?> {
+        val found = mutableListOf<String?>()
+        browser.getItem(
+            id,
+            object : MediaBrowserCompat.ItemCallback() {
+                override fun onItemLoaded(item: MediaBrowserCompat.MediaItem?) {
+                    found += item?.description?.title?.toString()
+                }
+
+                override fun onError(itemId: String) {
+                    found += null
+                }
+            },
+        )
+        idle()
+        return found
+    }
+
     fun open(node: String) {
         browser.subscribe(
             node,
@@ -407,13 +491,16 @@ private class Car(
 private class InProgressHome(
     private val items: MutableStateFlow<List<ContinueListeningItem>>,
 ) : HomeRepository {
-    override suspend fun getContinueListening(limit: Int): AppResult<List<ContinueListeningBook>> =
-        AppResult.Success(
-            items.value
-                .filterIsInstance<ContinueListeningItem.Ready>()
-                .map { it.book }
-                .take(limit),
-        )
+    private var hold: CompletableDeferred<Unit>? = null
+
+    /** Holds every read from now on until the returned hold is completed. */
+    fun holdLoads(): CompletableDeferred<Unit> = CompletableDeferred<Unit>().also { hold = it }
+
+    override suspend fun getContinueListening(limit: Int): AppResult<List<ContinueListeningBook>> {
+        val ready = items.value.filterIsInstance<ContinueListeningItem.Ready>()
+        hold?.await()
+        return AppResult.Success(ready.map { it.book }.take(limit))
+    }
 
     override fun observeContinueListening(limit: Int): Flow<List<ContinueListeningItem>> = items.map { it.take(limit) }
 

@@ -19,6 +19,7 @@ import com.calypsan.listenup.client.automotive.CustomActions
 import com.calypsan.listenup.client.automotive.browseNeedsSignIn
 import com.calypsan.listenup.client.automotive.isLastPage
 import com.calypsan.listenup.client.automotive.paginate
+import com.calypsan.listenup.client.automotive.refreshAtWallChanges
 import com.calypsan.listenup.client.automotive.refreshNode
 import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.domain.repository.LoadedBookRepository
@@ -235,24 +236,9 @@ internal class ListenUpSessionCallback(
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
         logger.debug { "onGetChildren: parentId=$parentId, page=$page, pageSize=$pageSize" }
 
-        return CallbackToFutureAdapter.getFuture { completer ->
-            serviceScope.launch {
-                try {
-                    if (shouldWallBrowse()) {
-                        completer.set(LibraryResult.ofError(AutoBrowseErrors.signedOutError(context, copy)))
-                        return@launch
-                    }
-                    val children = browseTree.getChildren(parentId)
-                    val pageItems = paginate(children, page, pageSize)
-                    completer.set(LibraryResult.ofItemList(ImmutableList.copyOf(pageItems), params))
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    logger.error(e) { "Failed to get children for $parentId" }
-                    completer.set(LibraryResult.ofError(LibraryResult.RESULT_ERROR_UNKNOWN))
-                }
-            }
-            "GetChildren:$parentId"
+        return answerBehindWall("GetChildren:$parentId") {
+            val pageItems = paginate(browseTree.getChildren(parentId), page, pageSize)
+            LibraryResult.ofItemList(ImmutableList.copyOf(pageItems), params)
         }
     }
 
@@ -267,28 +253,9 @@ internal class ListenUpSessionCallback(
         // another way into the library, and one that a head unit can reach from a cached mediaId
         // without walking the tree at all. Room is usually empty when genuinely signed out, so
         // this used to fail soft as "no such item" — an honest wall beats a silent dead end.
-        return CallbackToFutureAdapter.getFuture { completer ->
-            serviceScope.launch {
-                try {
-                    if (shouldWallBrowse()) {
-                        logger.debug { "onGetItem: signed out — returning auth error" }
-                        completer.set(LibraryResult.ofError(AutoBrowseErrors.signedOutError(context, copy)))
-                        return@launch
-                    }
-                    val item = browseTree.getItem(mediaId)
-                    if (item != null) {
-                        completer.set(LibraryResult.ofItem(item, null))
-                    } else {
-                        completer.set(LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE))
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    logger.error(e) { "Failed to get item $mediaId" }
-                    completer.set(LibraryResult.ofError(LibraryResult.RESULT_ERROR_UNKNOWN))
-                }
-            }
-            "GetItem:$mediaId"
+        return answerBehindWall("GetItem:$mediaId") {
+            browseTree.getItem(mediaId)?.let { item -> LibraryResult.ofItem(item, null) }
+                ?: LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)
         }
     }
 
@@ -392,26 +359,42 @@ internal class ListenUpSessionCallback(
         // Gated alongside onSearch (#1245): the session can lapse between accepting a query and
         // the head unit collecting its results, and a stale cache entry must not outlive the
         // session that produced it.
-        return CallbackToFutureAdapter.getFuture { completer ->
+        return answerBehindWall("GetSearchResult:$query") {
+            LibraryResult.ofItemList(ImmutableList.copyOf(takeSearchPage(query, page, pageSize)), params)
+        }
+    }
+
+    /**
+     * Answers with what [load] finds, or with the sign-in wall if the listener is signed out, before the load or by the
+     * time it ends.
+     *
+     * The second look is what keeps the wall up. Signing out clears the library first and the sign-in last, so a load
+     * can begin signed in and end behind the wall, and Media3 takes any success as the end of the error the car shows.
+     * [serviceScope] runs on the session's own thread, the main one, and nothing suspends between that look and the
+     * answer, which Media3 applies there and then. So an answer from the library always lands before the wall's refresh
+     * ([refreshAtWallChanges], which runs on the same thread), and the refresh has the last word.
+     */
+    private fun <T : Any> answerBehindWall(
+        tag: String,
+        load: suspend () -> LibraryResult<T>,
+    ): ListenableFuture<LibraryResult<T>> =
+        CallbackToFutureAdapter.getFuture { completer ->
             serviceScope.launch {
                 try {
-                    if (shouldWallBrowse()) {
-                        logger.debug { "onGetSearchResult: signed out — returning auth error" }
-                        completer.set(LibraryResult.ofError(AutoBrowseErrors.signedOutError(context, copy)))
-                        return@launch
-                    }
-                    val pageItems = takeSearchPage(query, page, pageSize)
-                    completer.set(LibraryResult.ofItemList(ImmutableList.copyOf(pageItems), params))
+                    val answer = if (shouldWallBrowse()) null else load()
+                    val isWalled = answer == null || shouldWallBrowse()
+                    completer.set(
+                        if (isWalled) LibraryResult.ofError(AutoBrowseErrors.signedOutError(context, copy)) else answer,
+                    )
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    logger.error(e) { "Failed to get search results for $query" }
+                    logger.error(e) { "Could not answer $tag" }
                     completer.set(LibraryResult.ofError(LibraryResult.RESULT_ERROR_UNKNOWN))
                 }
             }
-            "GetSearchResult:$query"
+            tag
         }
-    }
 
     /** One page of [query]'s cached results, dropping the cache entry once its last page is taken. */
     private fun takeSearchPage(
