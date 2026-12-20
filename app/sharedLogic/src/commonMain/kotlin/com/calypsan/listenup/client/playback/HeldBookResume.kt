@@ -29,8 +29,8 @@ internal sealed interface ResumePlan {
 }
 
 /**
- * Decides how [PlayerSession] resumes a book the engine holds, paused, which never prepares it ([plan]). Touched only
- * on the player scope.
+ * Decides how [PlayerSession] resumes a book the engine holds, paused, which never prepares it ([plan]), and where it
+ * starts one a failure stopped, which always does ([restart]). Touched only on the player scope.
  *
  * Another device may have listened on since this one paused. Sync wrote its row into Room, but the engine never
  * heard: resuming from the old playhead would make this device's next save the newest place everywhere and
@@ -87,6 +87,23 @@ internal class HeldBookResume(
             ResumePlan.Reprepare(target ?: engine.positionMs.value)
         } else {
             ResumePlan.Resume(seekToMs = target)
+        }
+    }
+
+    /**
+     * Where [loaded] starts again after a failure: a [pending] move the listener made since, which was never saved; else
+     * the saved place, when another device's is newer; else the engine's own place, unless that is 0 (a reset player,
+     * never a reason to lose the saved place). A book the engine never took replays [pending], like Play.
+     */
+    fun restart(
+        loaded: PlayerSessionState.Loaded,
+        pending: PlaybackStart,
+    ): PlaybackStart {
+        val playheadMs = engine.positionMs.value
+        return when {
+            !loaded.isEngineBound || pending is PlaybackStart.At -> pending
+            playheadMs <= 0 || newerPositionFromElsewhere(loaded.bookId) != null -> PlaybackStart.Resume
+            else -> PlaybackStart.At(playheadMs)
         }
     }
 
