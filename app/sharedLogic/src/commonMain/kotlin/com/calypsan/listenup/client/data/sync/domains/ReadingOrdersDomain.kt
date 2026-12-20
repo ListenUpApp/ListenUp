@@ -16,7 +16,12 @@ import com.calypsan.listenup.client.data.sync.TargetedFetch
  * the order id, and the in-flight shield holds back the order's own echo until its op drains. The order's
  * entries and follow wait for its create ([OutboxChannel.waitsForCreate]).
  *
- * **A refused create.** The dead-letter heal re-reads the order by id. A refused create stored nothing, so the
+ * **Re-reads.** Reconcile-on-drain serves a domain without an [AccessGate] only by reading all of it, so that is
+ * what an order's ops re-read: a library has few orders. It matters after a retry. The refusal's heal took the
+ * order off the device, and the retried create's echo arrives while the op is still in flight and is held back, so
+ * nothing else would bring the order back before the next digest.
+ *
+ * **A refused create.** The dead-letter heal re-reads the orders. A refused create stored nothing, so the
  * re-read comes back without it and the heal deletes the order, with the entries and follow made under it
  * ([OutboxKeying.discardUnacknowledged]) — only while its revision is 0, so an order the server acknowledged is
  * never removed by it — and a revision-0 row stays out of the digest.
@@ -33,7 +38,7 @@ internal fun readingOrdersDomain(database: ListenUpDatabase): MirroredDomain<Rea
         outboxKeying =
             OutboxKeying(
                 keysOf = { setOf(it.id) },
-                refetchFor = { id -> TargetedFetch.ByIds([id]) },
+                refetchFor = { TargetedFetch.WholeDomain },
                 discardUnacknowledged = { id -> database.discardUnacknowledgedOrder(id) },
             ),
     )
