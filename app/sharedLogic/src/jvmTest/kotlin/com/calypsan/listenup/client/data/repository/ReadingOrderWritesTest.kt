@@ -619,14 +619,14 @@ class ReadingOrderWritesTest :
         }
 
         for ([who, nextUser] in ["nobody is" to null, "somebody else is" to "jess"]) {
-            test("a delete still waiting for a drain does nothing once $who signed in") {
+            test("a delete still waiting for a drain does nothing, and complains of nothing, once $who signed in") {
                 withOrders {
                     db.readingOrderDao().upsert(order("ro"))
                     repository.rename(RO, "Second").value()
 
                     val result = deleteWhileSending { authSession.getUserIdResult = nextUser }
 
-                    result.shouldBeInstanceOf<AppResult.Failure>()
+                    result.value()
                     orders().single().name shouldBe "Second"
                     queuedLines().shouldBeEmpty()
                 }

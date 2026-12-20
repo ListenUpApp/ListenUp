@@ -91,11 +91,12 @@ internal class OfflineEditor(
     /**
      * Deletes [entityId] on this device through [applyLocally] and queues its delete in place of everything still
      * queued about it, in one transaction: see [PendingOperationQueue.enqueueDelete], which says what is withdrawn
-     * and when the server is not told at all. Waits for a drain in progress, and fails without changing anything
-     * if somebody else, or nobody, is signed in by then.
+     * and when the server is not told at all.
      *
-     * [applyLocally] answers whether the entity was still there to delete. A sign-out wipes the library before it
-     * clears the user, so a delete that waited can find it gone; it then changes nothing and queues nothing.
+     * Waits for a drain in progress, and the user may sign out meanwhile. The delete then changes nothing, queues
+     * nothing and succeeds: their library has left the device, and whoever is there now asked for none of this. A
+     * sign-out wipes the library before it clears the user, so [applyLocally] answers whether the entity was still
+     * there to delete.
      */
     suspend fun <T : Any> delete(
         channel: OutboxChannel<T>,
@@ -111,8 +112,7 @@ internal class OfflineEditor(
                 payload = contractJson.encodeToString(channel.serializer, patch),
                 ownerUserId = ownerUserId,
             ) {
-                check(authSession.getUserId() == ownerUserId) { "The user who asked for the delete has signed out" }
-                OutboxBatch(pendingQueue, ownerUserId).applyLocally()
+                authSession.getUserId() == ownerUserId && OutboxBatch(pendingQueue, ownerUserId).applyLocally()
             }
         }
     }
