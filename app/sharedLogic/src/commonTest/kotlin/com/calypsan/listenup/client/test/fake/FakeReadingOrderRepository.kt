@@ -61,6 +61,9 @@ internal class FakeReadingOrderRepository(
     /** What [followerCount] answers. */
     var followers: Int? = null
 
+    /** Books an order names that this device doesn't have, which [restoreBook] leaves beside what they follow. */
+    var notOnDevice: Set<BookId> = emptySet()
+
     private var nextId = 1
 
     override suspend fun create(
@@ -125,11 +128,7 @@ internal class FakeReadingOrderRepository(
         orderedEntryIds: List<ReadingOrderEntryId>,
     ): AppResult<Unit> =
         edit {
-            change(id) { order ->
-                val byId = order.entries.associateBy { it.id.value }
-                val arranged = ReadingOrderArrangement.arrange(byId.keys.toList(), orderedEntryIds.map { it.value })
-                order.copy(entries = arranged.map(byId::getValue))
-            }
+            change(id) { order -> order.copy(entries = order.entries.arrangedBy(orderedEntryIds)) }
         }
 
     override suspend fun restoreBook(
@@ -140,19 +139,22 @@ internal class FakeReadingOrderRepository(
         edit {
             change(id) { order ->
                 if (order.entries.any { it.bookId == bookId }) return@change order
-                val found = order.entries.indexOfFirst { it.id == after }
-                val at =
-                    when {
-                        after == null -> 0
-                        found < 0 -> order.entries.size
-                        else -> found + 1
-                    }
+                val seen = order.entries.filter { it.bookId !in notOnDevice || it.id == after }.map { it.id }
+                val found = seen.indexOf(after)
+                val index = if (after != null && found < 0) seen.size else found + 1
                 val restored = ReadingOrderEntry(ReadingOrderEntryId("entry-${nextId++}"), bookId)
-                order.copy(entries = order.entries.take(at) + restored + order.entries.drop(at))
+                val requested = seen.take(index) + restored.id + seen.drop(index)
+                order.copy(entries = (order.entries + restored).arrangedBy(requested))
             }
         }
 
     override suspend fun followerCount(id: ReadingOrderId): Int? = followers
+
+    /** The rule the real repository and the server rearrange by. */
+    private fun List<ReadingOrderEntry>.arrangedBy(requested: List<ReadingOrderEntryId>): List<ReadingOrderEntry> {
+        val byId = associateBy { it.id.value }
+        return ReadingOrderArrangement.arrange(byId.keys.toList(), requested.map { it.value }).map(byId::getValue)
+    }
 
     private fun <T> edit(block: () -> T): AppResult<T> =
         editFailure?.let { AppResult.Failure(it) } ?: AppResult.Success(block())

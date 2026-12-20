@@ -314,7 +314,8 @@ class ReadingOrderEditorViewModel internal constructor(
         val current = contents.value
         val visible = if (current is ReadingOrderContents.Open) current.series.places.keys else emptySet()
         val entries = if (stored == null) [] else stored.entries.filter { it.bookId in visible }
-        return readingOrderRepository.restoreBook(id, removed.entry.bookId, removed.placeIn(entries))
+        val after = entries.getOrNull(removed.placeIn(entries) - 1)?.id
+        return readingOrderRepository.restoreBook(id, removed.entry.bookId, after)
     }
 
     /** Search the books to add by title. */
