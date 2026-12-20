@@ -2135,7 +2135,7 @@ class WebAppRootTest :
             }
         }
 
-        test("a Hardcover API token notification lands on the admin server settings that hold the token") {
+        test("a Hardcover API token notification lands on the Hardcover section of the admin server settings") {
             val [host, router] =
                 mountAt(
                     "/notifications",
@@ -2152,6 +2152,7 @@ class WebAppRootTest :
                 (host.querySelector(".ntf-row") as HTMLElement).click()
 
                 window.location.pathname shouldBe "/admin/settings"
+                window.location.search shouldBe "?section=hardcover"
             } finally {
                 router.dispose()
             }

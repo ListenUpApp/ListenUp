@@ -1,10 +1,12 @@
 package com.calypsan.listenup.web
 
+import com.calypsan.listenup.api.dto.admin.HardcoverSourceStatus
 import com.calypsan.listenup.api.notifications.NotificationEvent
 import com.calypsan.listenup.api.error.InternalError
 import com.calypsan.listenup.client.presentation.settings.HardcoverRowState
 import com.calypsan.listenup.client.presentation.settings.HardcoverSettingsEvent
 import com.calypsan.listenup.client.presentation.settings.HardcoverSettingsUiState
+import com.calypsan.listenup.web.features.admin.HARDCOVER_SECTION_ID
 import com.calypsan.listenup.web.features.hardcover.fixedHardcover
 import com.calypsan.listenup.client.presentation.admin.LibrarySettingsEvent
 import com.calypsan.listenup.client.presentation.admin.RestoreBackupUiState
@@ -473,6 +475,42 @@ class AccountRoutesTest :
                 awaitFrame()
                 host.querySelector("#$PENDING_SECTION_ID") shouldBe null
                 host.querySelector(".adm .page-t").shouldNotBeNull()
+            } finally {
+                router.dispose()
+            }
+        }
+
+        // The API-token notification's destination: the Hardcover section is the last on a long page.
+        test("/admin/settings?section=hardcover lands on the Hardcover section") {
+            val [_, router] =
+                mountAt(
+                    "/admin/settings?section=hardcover",
+                    openServerSettings = fixedServerSettings(readyServerSettings().copy(hardcoverSource = HardcoverSourceStatus())),
+                )
+
+            try {
+                val heading =
+                    withTimeout(RECOMPOSE_TIMEOUT_MS) {
+                        while (document.activeElement?.matches("#$HARDCOVER_SECTION_ID h2") != true) delay(10)
+                        document.activeElement as HTMLElement
+                    }
+                heading.textContent shouldBe "Hardcover"
+            } finally {
+                router.dispose()
+            }
+        }
+
+        test("/admin/settings opens at the top, not on the Hardcover section") {
+            val [host, router] =
+                mountAt(
+                    "/admin/settings",
+                    openServerSettings = fixedServerSettings(readyServerSettings().copy(hardcoverSource = HardcoverSourceStatus())),
+                )
+
+            try {
+                awaitFrame()
+                host.querySelector("#$HARDCOVER_SECTION_ID").shouldNotBeNull()
+                document.activeElement?.matches("#$HARDCOVER_SECTION_ID h2") shouldBe false
             } finally {
                 router.dispose()
             }

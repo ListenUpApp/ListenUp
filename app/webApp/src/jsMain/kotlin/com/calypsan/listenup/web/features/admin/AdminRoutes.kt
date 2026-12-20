@@ -16,6 +16,7 @@ import com.calypsan.listenup.web.nav.ADMIN_KEY
 import com.calypsan.listenup.web.nav.BACKUPS_KEY
 import com.calypsan.listenup.web.nav.CATEGORIES_KEY
 import com.calypsan.listenup.web.nav.COLLECTIONS_KEY
+import com.calypsan.listenup.web.nav.HARDCOVER_SECTION
 import com.calypsan.listenup.web.nav.IMPORTS_KEY
 import com.calypsan.listenup.web.nav.INBOX_KEY
 import com.calypsan.listenup.web.nav.INVITE_KEY
@@ -97,12 +98,14 @@ internal fun AdminRoute(
  * below used to re-test `segments.firstOrNull() == ADMIN_KEY`, and testing it once in the caller is
  * what turns eight compound conditions into eight `==`.
  *
- * [sub] is the segment after `admin`; [id] the one after that, where a sub-path has one.
+ * [sub] is the segment after `admin`; [id] the one after that, where a sub-path has one; [section] the part of
+ * the page to land on, where the URL names one.
  */
 @Composable
 internal fun AdminRouteContent(
     sub: String,
     id: String?,
+    section: String?,
     router: Router,
     admin: AdminSessions,
     onToast: (String) -> Unit,
@@ -117,7 +120,11 @@ internal fun AdminRouteContent(
         }
 
         SETTINGS_KEY -> {
-            ServerSettingsRoute(router = router, openServerSettings = admin.serverSettings)
+            ServerSettingsRoute(
+                router = router,
+                openServerSettings = admin.serverSettings,
+                landOnHardcover = section == HARDCOVER_SECTION,
+            )
         }
 
         CATEGORIES_KEY -> {

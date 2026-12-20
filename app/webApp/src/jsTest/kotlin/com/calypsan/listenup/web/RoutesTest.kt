@@ -35,6 +35,7 @@ class RoutesTest :
                 "adminLibrary" to Routes.Admin.library,
                 "adminOrganize" to Routes.Admin.organize,
                 "adminServerSettings" to Routes.Admin.serverSettings,
+                "adminServerHardcover" to Routes.Admin.serverHardcover,
                 "adminUpload" to Routes.Admin.upload,
                 "adminUser" to Routes.Admin.user(id),
                 "adminPending" to Routes.Admin.pending,

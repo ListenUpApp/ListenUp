@@ -126,6 +126,7 @@ internal fun CategoriesRoute(
 internal fun ServerSettingsRoute(
     router: Router,
     openServerSettings: OpenServerSettings,
+    landOnHardcover: Boolean = false,
 ) {
     val session = rememberSession { openServerSettings() }
 
@@ -137,6 +138,7 @@ internal fun ServerSettingsRoute(
         onPushNotifications = session.onPushNotifications,
         onSetRatingSourceEnabled = session.onSetRatingSourceEnabled,
         onMetadataRegion = session.onMetadataRegion,
+        landOnHardcover = landOnHardcover,
         onSaveHardcoverToken = session.onSaveHardcoverToken,
         onRemoveHardcoverToken = session.onRemoveHardcoverToken,
         onHardcoverMetadata = session.onHardcoverMetadata,

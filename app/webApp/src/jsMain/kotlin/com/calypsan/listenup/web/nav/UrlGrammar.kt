@@ -176,6 +176,10 @@ internal object Routes {
         val library: Route get() = Route([ADMIN_KEY, LIBRARY_KEY])
         val organize: Route get() = Route([ADMIN_KEY, ORGANIZE_KEY])
         val serverSettings: Route get() = Route([ADMIN_KEY, SETTINGS_KEY])
+
+        /** Server settings opened on the Hardcover section, where the API token is (`?section=hardcover`). */
+        val serverHardcover: Route
+            get() = Route([ADMIN_KEY, SETTINGS_KEY], mapOf(SECTION_QUERY_KEY to HARDCOVER_SECTION))
         val upload: Route get() = Route([ADMIN_KEY, UPLOAD_KEY])
 
         /** Admin opened on the pending-requests section (`?section=pending`). */
@@ -378,6 +382,9 @@ internal const val SORT_QUERY_KEY = "sort"
 internal const val NEWEST_SORT = "added-desc"
 
 internal const val PENDING_SECTION = "pending"
+
+/** [SECTION_QUERY_KEY]'s value for the server settings' Hardcover landing: the API-token notification. */
+internal const val HARDCOVER_SECTION = "hardcover"
 
 /** [SECTION_QUERY_KEY]'s value for Discover's leaderboard landing. */
 internal const val LEADERBOARD_SECTION = "leaderboard"

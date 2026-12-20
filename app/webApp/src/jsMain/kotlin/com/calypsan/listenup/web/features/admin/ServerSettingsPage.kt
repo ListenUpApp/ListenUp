@@ -5,7 +5,11 @@ import com.calypsan.listenup.web.design.ButtonKind
 import com.calypsan.listenup.web.design.Breadcrumb
 import com.calypsan.listenup.web.design.Button
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.calypsan.listenup.api.dto.admin.RatingSourceStatus
 import com.calypsan.listenup.api.metadata.MetadataLocale
 import com.calypsan.listenup.api.dto.admin.RatingSourceUnavailable
@@ -65,6 +69,7 @@ fun ServerSettingsPage(
     onRetry: () -> Unit,
     onOpenAdmin: () -> Unit,
     nowMs: Long = 0L,
+    landOnHardcover: Boolean = false,
 ) {
     val guard = rememberUnsavedWorkGuard(dirty = (state as? AdminSettingsUiState.Ready)?.isDirty == true)
     guard.Dialog()
@@ -100,6 +105,7 @@ fun ServerSettingsPage(
                     onSave = onSave,
                     onClearError = onClearError,
                     nowMs = nowMs,
+                    landOnHardcover = landOnHardcover,
                 )
             }
         }
@@ -122,7 +128,11 @@ private fun ReadyContent(
     onSave: () -> Unit,
     onClearError: () -> Unit,
     nowMs: Long,
+    landOnHardcover: Boolean,
 ) {
+    // Spent on the first landing, so a later change to the token never pulls the admin back here.
+    var landing by remember { mutableStateOf(landOnHardcover) }
+
     // A failed switch has already reverted itself in the ViewModel by the time this renders, so
     // this is the only thing that says the flick did not take.
     state.error?.let { error ->
@@ -240,6 +250,8 @@ private fun ReadyContent(
             onRemoveToken = onRemoveHardcoverToken,
             onMetadata = onHardcoverMetadata,
             onClearTokenError = onClearHardcoverTokenError,
+            land = landing,
+            onLanded = { landing = false },
         )
     }
 }

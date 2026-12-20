@@ -149,6 +149,7 @@ internal fun AccountRouteContent(
             AdminRouteContent(
                 sub = segments[1],
                 id = segments.getOrNull(2),
+                section = route.query[SECTION_QUERY_KEY],
                 router = router,
                 admin = admin,
                 onToast = onToast,
