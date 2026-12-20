@@ -5,6 +5,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavKey
@@ -24,6 +26,8 @@ import com.calypsan.listenup.client.presentation.auth.PendingApprovalViewModel
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.core.SecureStorageUnavailableException
+import io.github.oshai.kotlinlogging.KotlinLogging
 
 /**
  * Navigation for pending approval screen.
@@ -167,6 +171,20 @@ internal fun AndroidSetupNavigation() {
     )
 }
 
+private val logger = KotlinLogging.logger {}
+
+/**
+ * Forgets the server, which takes the listener back to choosing one. Secure storage that is out leaves the server as it
+ * was, for them to try again: thrown on into a screen's scope, it would end the app.
+ */
+internal suspend fun ServerConfig.changeServer() {
+    try {
+        disconnectFromServer()
+    } catch (e: SecureStorageUnavailableException) {
+        logger.warn(e) { "Couldn't forget the server while secure storage is out" }
+    }
+}
+
 /**
  * Login navigation - shown when server is configured but user needs to authenticate.
  * After successful login, AuthState.Authenticated triggers automatic navigation.
@@ -186,7 +204,7 @@ internal fun AndroidLoginNavigation(
 
     // This screen can be standing in for a stored sign-in that couldn't be read. That one must not replace it while the
     // listener is signing in by hand: typing here, or on any of the screens that open from it.
-    var isLoginFormInUse by remember { mutableStateOf(false) }
+    var isLoginFormInUse by rememberSaveable { mutableStateOf(false) }
     HoldStoredSignInWhile(isInUse = isLoginFormInUse || backStack.size > 1, signInDecision)
 
     // Refresh open registration value from server
@@ -220,8 +238,9 @@ internal fun AndroidLoginNavigation(
                     com.calypsan.listenup.client.features.auth
                         .LoginScreen(
                             openRegistration = openRegistration,
-                            // Clears the server URL to go back to server selection
-                            onChangeServer = serverConfig::disconnectFromServer,
+                            onChangeServer = {
+                                scope.launch { serverConfig.changeServer() }
+                            },
                             onRegister = {
                                 backStack.add(Register)
                             },

@@ -122,7 +122,7 @@ fun ListenUpNavigation(
 ) {
     // The process decides who is signed in at launch (ListenUp.onCreate); this joins that decision rather than
     // making a second one over a sign-in that may just have landed.
-    DecideSignInAtEachForeground(signInDecision)
+    DecideSignInWhileOnScreen(signInDecision)
 
     // Observe the pending share-link target (invite branch handled here, pre-auth, as before).
     val pendingTarget by deepLinkManager.pendingTarget.collectAsStateWithLifecycle()
@@ -493,7 +493,9 @@ private fun authenticatedNavEntries(
     entry<Login> {
         com.calypsan.listenup.client.features.auth.LoginScreen(
             openRegistration = false,
-            onChangeServer = serverConfig::disconnectFromServer,
+            onChangeServer = {
+                scope.launch { serverConfig.changeServer() }
+            },
             onForgotPassword = {
                 backStack.add(ForgotPassword)
             },

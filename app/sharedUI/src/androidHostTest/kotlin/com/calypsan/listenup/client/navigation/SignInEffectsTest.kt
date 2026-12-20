@@ -54,7 +54,7 @@ class SignInEffectsTest {
             }
         composeRule.runOnUiThread { app.lifecycle.currentState = Lifecycle.State.RESUMED }
         composeRule.setContent {
-            CompositionLocalProvider(LocalLifecycleOwner provides app) { DecideSignInAtEachForeground(decision) }
+            CompositionLocalProvider(LocalLifecycleOwner provides app) { DecideSignInWhileOnScreen(decision) }
         }
         composeRule.waitForIdle()
         states.value shouldBe AuthState.NeedsLogin(storedSignInUnreadable = true)

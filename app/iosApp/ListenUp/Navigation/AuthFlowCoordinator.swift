@@ -6,6 +6,11 @@ import SwiftUI
 struct AuthFlowCoordinator: View {
     let openRegistration: Bool
 
+    /// Keeps a stored sign-in from taking this flow's place until its task is cancelled. A seam for tests.
+    var holdStoredSignIn: () async -> Void = {
+        try? await KoinHelper.shared.getSignInDecision().holdWhileSigningIn()
+    }
+
     @State private var showingRegister = false
     @State private var showingForgotPassword = false
     @State private var loginFormInUse = false
@@ -32,7 +37,7 @@ struct AuthFlowCoordinator: View {
         // This flow can be standing in for a stored sign-in that couldn't be read. That one must not replace it while
         // the listener is signing in by hand; the hold ends with the task.
         .task(id: isSigningIn) {
-            if isSigningIn { try? await KoinHelper.shared.getSignInDecision().holdWhileSigningIn() }
+            if isSigningIn { await holdStoredSignIn() }
         }
     }
 }

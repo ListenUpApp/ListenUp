@@ -152,9 +152,9 @@ private struct RootView: View {
                 quickActions.resolve(authState: auth.state, playback: PlaybackController())
             }
             // With the app on screen, a sign-in no one could read in the background (a launch before the phone's
-            // first unlock) is tried again, and one that still can't be read is settled rather than left blank.
+            // first unlock) is settled rather than left blank, and goes on being tried until this task ends.
             .task(id: scenePhase) {
-                if scenePhase == .active { KoinHelper.shared.getSignInDecision().startOnScreen() }
+                if scenePhase == .active { try? await KoinHelper.shared.getSignInDecision().decideOnScreen() }
             }
             .onChange(of: scenePhase) { _, newPhase in
                 if newPhase == .active {

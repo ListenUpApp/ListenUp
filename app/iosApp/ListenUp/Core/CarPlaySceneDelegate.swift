@@ -79,6 +79,8 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         await CarPlayArtwork.decode(path: path, maxPixels: maxPixels)
     }
     private var chapterButtonsTask: Task<Void, Never>?
+    /// Keeps trying a stored sign-in that can't be read, for as long as the car is connected.
+    private var signInTask: Task<Void, Never>?
 
     /// Pushes the now-playing buttons only when they change.
     private lazy var buttonsPresenter = CarPlayButtonsPresenter { [weak self] in
@@ -92,8 +94,9 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         self.interfaceController = interfaceController
 
         // A car that connects asks for the sign-in, as Android Auto's browse does: one that couldn't be read at launch
-        // is tried again. Until it is decided the car shows the library this phone holds, never the wall.
-        KoinHelper.shared.getSignInDecision().start()
+        // goes on being tried until the car leaves. Until it is decided the car shows the library this phone holds,
+        // never the wall.
+        signInTask = Task { try? await KoinHelper.shared.getSignInDecision().keepTrying() }
         let signIn = CarPlaySignInWrapper()
         self.signIn = signIn
 
@@ -122,6 +125,8 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         didDisconnectInterfaceController interfaceController: CPInterfaceController
     ) {
         self.interfaceController = nil
+        signInTask?.cancel()
+        signInTask = nil
         homeTask?.cancel()
         libraryTask?.cancel()
         chapterButtonsTask?.cancel()

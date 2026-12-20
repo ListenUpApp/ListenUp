@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.playback
 
+import android.service.media.MediaBrowserService
+import com.calypsan.listenup.client.automotive.CarSignIn
 import android.app.PendingIntent
 import android.content.Intent
 import android.content.res.Configuration
@@ -107,6 +109,9 @@ class PlaybackService :
     private val authSession: AuthSession by inject()
 
     private val signInDecision: SignInDecision by inject()
+
+    /** The sign-in as a browsing car waits for it, until [onUnbind] says the car has gone. */
+    internal val carSignIn by lazy { CarSignIn(signInDecision, authSession.authState, serviceScope) }
     private val voiceIntentResolver: VoiceIntentResolver by inject()
     private val homeRepository: HomeRepository by inject()
     private val castPreparer: CastPreparer by inject()
@@ -315,7 +320,7 @@ class PlaybackService :
                     browseTreeProvider = browseTreeProvider,
                     voiceIntentResolver = voiceIntentResolver,
                     homeRepository = homeRepository,
-                    signIn = signInDecision,
+                    carSignIn = carSignIn,
                     loadedBookRepository = loadedBookRepository,
                     serviceScope = serviceScope,
                     transport = this,
@@ -541,6 +546,17 @@ class PlaybackService :
                 logger.debug { "Task removed while casting — leaving the session alone" }
             }
         }
+    }
+
+    /**
+     * The last client of one kind of binding has gone. For the media-browser kind that is the car (or whatever else was
+     * browsing): the only word of it there is, since the app's own controller keeps this service alive long after.
+     *
+     * @return true, or Android would not say so again when the next car, or this one come back, leaves.
+     */
+    override fun onUnbind(intent: Intent?): Boolean {
+        if (intent?.action == MediaBrowserService.SERVICE_INTERFACE) carSignIn.leave()
+        return true
     }
 
     override fun onDestroy() {

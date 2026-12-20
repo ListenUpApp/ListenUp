@@ -11,12 +11,12 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import com.calypsan.listenup.client.automotive.AutoBrowseErrors
+import com.calypsan.listenup.client.automotive.CarSignIn
 import com.calypsan.listenup.client.automotive.BrowseTreeProvider
 import com.calypsan.listenup.client.automotive.CoverUri
 import com.calypsan.listenup.client.automotive.CustomActions
 import com.calypsan.listenup.client.automotive.browseNeedsSignIn
 import com.calypsan.listenup.client.automotive.isLastPage
-import com.calypsan.listenup.client.data.auth.SignInDecision
 import com.calypsan.listenup.client.automotive.paginate
 import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.domain.repository.LoadedBookRepository
@@ -49,7 +49,7 @@ internal class ListenUpSessionCallback(
     browseTreeProvider: BrowseTreeProvider,
     voiceIntentResolver: VoiceIntentResolver,
     homeRepository: HomeRepository,
-    private val signIn: SignInDecision,
+    private val carSignIn: CarSignIn,
     loadedBookRepository: LoadedBookRepository,
     private val serviceScope: CoroutineScope,
     transport: PlaybackTransport,
@@ -111,6 +111,17 @@ internal class ListenUpSessionCallback(
                     words = copy,
                 ),
         )
+    }
+
+    /**
+     * Ends a Media3 browser's visit. A legacy one, as every head unit is today, never gets here for leaving (Media3
+     * only times its transport controls out): its service binding says so instead, in [PlaybackService.onUnbind].
+     */
+    override fun onDisconnected(
+        session: MediaSession,
+        controller: MediaSession.ControllerInfo,
+    ) {
+        if (controller.controllerVersion != MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION) carSignIn.leave()
     }
 
     /**
@@ -377,7 +388,7 @@ internal class ListenUpSessionCallback(
      * if the sign-in then turns out to be signed out. The decided state is read through [browseNeedsSignIn], the
      * predicate the wall's refresh is derived from, so the two never disagree.
      */
-    private suspend fun shouldWallBrowse(): Boolean = browseNeedsSignIn(signIn.awaitForCar())
+    private suspend fun shouldWallBrowse(): Boolean = browseNeedsSignIn(carSignIn.await())
 
     // ========== Playback Preparation ==========
 
