@@ -177,7 +177,11 @@ interface ServerConfig {
     /** Persist the stable mDNS instance id of the connected server (null clears it). Used to follow LAN IP changes. */
     suspend fun setConnectedServerId(id: String?)
 
-    /** The stable mDNS instance id of the connected server, or null if none/manual. */
+    /**
+     * The stable mDNS instance id of the connected server, or null if none/manual.
+     *
+     * @throws com.calypsan.listenup.core.SecureStorageUnavailableException as [getLibraryServerId] does.
+     */
     suspend fun getConnectedServerId(): String?
 
     /**
@@ -186,6 +190,9 @@ interface ServerConfig {
      * disconnected app back to the old server) but the library on the device still belongs to that
      * server; adopting a different one must know to start clean. Null before the first adoption on
      * an install that predates this record.
+     *
+     * @throws com.calypsan.listenup.core.SecureStorageUnavailableException when it is recorded but can't be
+     *   read right now. Taken for "none", the next server would inherit the old one's library.
      */
     suspend fun getLibraryServerId(): String?
 

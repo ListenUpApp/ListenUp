@@ -17,7 +17,9 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.repository.AuthRepository
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.UserRepository
+import com.calypsan.listenup.core.SecureStorageUnavailableException
 import dev.mokkery.answering.returns
+import dev.mokkery.answering.throws
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
@@ -278,6 +280,36 @@ class RegisterUseCaseTest :
                     .shouldBeInstanceOf<AppResult.Failure>()
                     .error
                     .shouldBeInstanceOf<AuthError.EmailAlreadyExists>()
+            }
+        }
+
+        test("a registration whose tokens can't be stored is a failure to show, not a crash") {
+            runTest {
+                val fixture = createFixture()
+                everySuspend { fixture.authRepository.register(any()) } returns authenticatedResult()
+                everySuspend { fixture.authSession.saveAuthTokens(any(), any(), any(), any()) } throws
+                    SecureStorageUnavailableException("refresh_token")
+
+                fixture
+                    .build()(email = "user@example.com", password = "password123", firstName = "John", lastName = "Doe")
+                    .shouldBeInstanceOf<AppResult.Failure>()
+                    .error
+                    .shouldBeInstanceOf<AuthError.CredentialsUnavailable>()
+            }
+        }
+
+        test("a pending registration that can't be stored is a failure to show, not a crash") {
+            runTest {
+                val fixture = createFixture()
+                everySuspend { fixture.authRepository.register(any()) } returns pendingResult()
+                everySuspend { fixture.authSession.savePendingRegistration(any(), any()) } throws
+                    SecureStorageUnavailableException("pending_user_id")
+
+                fixture
+                    .build()(email = "user@example.com", password = "password123", firstName = "John", lastName = "Doe")
+                    .shouldBeInstanceOf<AppResult.Failure>()
+                    .error
+                    .shouldBeInstanceOf<AuthError.CredentialsUnavailable>()
             }
         }
     })

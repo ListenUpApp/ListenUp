@@ -4,12 +4,14 @@ import com.calypsan.listenup.api.InviteServicePublic
 import com.calypsan.listenup.api.dto.auth.AuthSession
 import com.calypsan.listenup.api.dto.invite.InvitePreview
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.api.result.flatMap
 import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.device.DeviceInfoProvider
 import com.calypsan.listenup.client.domain.model.toDomain
 import com.calypsan.listenup.client.domain.repository.InviteRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.domain.repository.AuthSession as ClientAuthSession
+import com.calypsan.listenup.client.domain.usecase.auth.storingSignIn
 
 /**
  * Thin adapter over the anonymous invite surface — dispatches lookup/claim through [channel], an
@@ -34,33 +36,32 @@ internal class InviteRepositoryImpl(
         code: String,
         password: String,
         displayName: String?,
-    ): AppResult<AuthSession> {
-        val result =
-            channel.call { service ->
+    ): AppResult<AuthSession> =
+        channel
+            .call { service ->
                 service.claimInvite(
                     code = code,
                     password = password,
                     displayName = displayName,
                     deviceInfo = deviceInfoProvider.current(),
                 )
-            }
-        if (result is AppResult.Success) {
-            val session = result.data
-            // Whoever owned the local copy must be gone before this user is written into it.
-            beforeSignIn(session.user.id.value)
-            // Persist the user locally BEFORE flipping auth state. saveAuthTokens moves
-            // AuthState to Authenticated, which immediately spins up the post-login startup
-            // check; that check reads the current user, so Room must already hold it or the
-            // check races an empty database and reads null. Save first, then authenticate —
-            // mirrors LoginUseCase.persistSession.
-            userRepository.saveUser(session.user.toDomain())
-            authSession.saveAuthTokens(
-                access = session.accessToken,
-                refresh = session.refreshToken,
-                sessionId = session.sessionId.value,
-                userId = session.user.id.value,
-            )
-        }
-        return result
+            }.flatMap { session -> storingSignIn { persistSession(session) } }
+
+    private suspend fun persistSession(session: AuthSession): AppResult<AuthSession> {
+        // Whoever owned the local copy must be gone before this user is written into it.
+        beforeSignIn(session.user.id.value)
+        // Persist the user locally BEFORE flipping auth state. saveAuthTokens moves
+        // AuthState to Authenticated, which immediately spins up the post-login startup
+        // check; that check reads the current user, so Room must already hold it or the
+        // check races an empty database and reads null. Save first, then authenticate —
+        // mirrors LoginUseCase.persistSession.
+        userRepository.saveUser(session.user.toDomain())
+        authSession.saveAuthTokens(
+            access = session.accessToken,
+            refresh = session.refreshToken,
+            sessionId = session.sessionId.value,
+            userId = session.user.id.value,
+        )
+        return AppResult.Success(session)
     }
 }

@@ -68,7 +68,7 @@ private fun AppError.toUserMessage(): String =
         is AuthError.SetupRequired -> "Server needs initial setup before registration."
         is AuthError.WeakPassword -> "That password doesn't meet the policy (${reason.name.lowercase()})."
         is AuthError.RateLimited -> "Too many attempts; try again in ${retryAfterSeconds}s."
-        is ValidationError -> message
+        is ValidationError, is AuthError.CredentialsUnavailable -> message
         is InternalError, is UnexpectedClientError -> "Something went wrong. Please try again."
         else -> "Registration failed. Please try again."
     }

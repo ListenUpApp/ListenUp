@@ -20,9 +20,11 @@ import com.calypsan.listenup.client.domain.repository.InstanceRepository
 import com.calypsan.listenup.client.domain.repository.InviteRepository
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.domain.repository.VerifiedServer
+import com.calypsan.listenup.core.SecureStorageUnavailableException
 import com.calypsan.listenup.core.ServerUrl
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
+import dev.mokkery.answering.throws
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
@@ -548,6 +550,27 @@ class ClaimInviteViewModelTest :
 
                 verifySuspend { serverConfig.setConnectedServerId("inst-xyz") }
                 vm.state.value.shouldBeInstanceOf<ClaimInviteUiState.Preview>()
+            }
+        }
+        test("an invite whose server can't be stored is an error to show, not a crash") {
+            runTest(testDispatcher) {
+                val serverConfig =
+                    mock<ServerConfig> {
+                        everySuspend { getServerUrl() } returns ServerUrl("https://example.com")
+                        everySuspend { setServerUrl(any()) } throws SecureStorageUnavailableException("server_url")
+                    }
+                val instanceRepository =
+                    mock<InstanceRepository> {
+                        everySuspend { findReachableUrl(any()) } returns "https://example.com"
+                        everySuspend { verifyServer(any()) } returns AppResult.Failure(InternalError())
+                    }
+                val vm =
+                    ClaimInviteViewModel(mock(), serverConfig, instanceRepository, mock(), AdoptServerUseCase(serverConfig) {})
+
+                vm.start(serverUrl = "https://example.com", code = INVITE_CODE)
+                testDispatcher.scheduler.advanceUntilIdle()
+
+                vm.state.value shouldBe ClaimInviteUiState.Error(AuthError.CredentialsUnavailable().message)
             }
         }
     })

@@ -69,7 +69,7 @@ open class RegisterUseCase(
 
         return authRepository
             .register(request)
-            .flatMap { outcome -> persistOutcome(trimmedEmail, outcome) }
+            .flatMap { outcome -> storingSignIn { persistOutcome(trimmedEmail, outcome) } }
     }
 
     private suspend fun persistOutcome(

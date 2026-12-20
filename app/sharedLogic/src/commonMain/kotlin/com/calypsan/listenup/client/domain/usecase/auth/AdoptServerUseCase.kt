@@ -27,19 +27,26 @@ class AdoptServerUseCase(
     private val serverConfig: ServerConfig,
     private val localSignOut: suspend () -> Unit,
 ) {
-    /** Adopts the server reachable at [url], whose stable identity is [instanceId] when known. */
+    /**
+     * Adopts the server reachable at [url], whose stable identity is [instanceId] when known.
+     *
+     * @throws com.calypsan.listenup.core.SecureStorageUnavailableException when secure storage is out. Adopting
+     *   again, this server or another, then starts from a clean library wherever the first try stopped.
+     */
     suspend operator fun invoke(
         url: String,
         instanceId: String?,
     ) {
-        // The library's origin decides, not the connection — Change Server forgets the connection.
-        // An install from before the origin was recorded falls back to the connection it last had.
-        val libraryFrom = serverConfig.getLibraryServerId() ?: serverConfig.getConnectedServerId()
-        if (libraryFrom != null && instanceId != null && libraryFrom != instanceId) localSignOut()
-        serverConfig.setServerUrl(ServerUrl(url))
         if (instanceId != null) {
-            serverConfig.setConnectedServerId(instanceId)
+            // The library's origin decides, since Change Server forgets the connection. The connection counts too:
+            // an install from before the origin was recorded has nothing else, and the two differ only when an
+            // earlier adoption was cut short.
+            val knownServers = listOfNotNull(serverConfig.getLibraryServerId(), serverConfig.getConnectedServerId())
+            if (knownServers.any { it != instanceId }) localSignOut()
+            // Before the address: once the app can reach this server, what it syncs must already be labelled as its.
             serverConfig.setLibraryServerId(instanceId)
         }
+        serverConfig.setServerUrl(ServerUrl(url))
+        if (instanceId != null) serverConfig.setConnectedServerId(instanceId)
     }
 }

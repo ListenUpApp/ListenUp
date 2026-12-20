@@ -57,7 +57,7 @@ open class SetupUseCase(
 
         return authRepository
             .setup(request)
-            .flatMap { session -> persistSession(session) }
+            .flatMap { session -> storingSignIn { persistSession(session) } }
     }
 
     private suspend fun persistSession(session: AuthSession): AppResult<User> {

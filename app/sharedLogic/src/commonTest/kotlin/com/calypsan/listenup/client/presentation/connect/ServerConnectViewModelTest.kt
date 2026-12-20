@@ -12,8 +12,10 @@ import com.calypsan.listenup.client.domain.repository.InstanceRepository
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.domain.repository.VerifiedServer
 import com.calypsan.listenup.client.test.fake.FakeLocalNetworkAccess
+import com.calypsan.listenup.core.SecureStorageUnavailableException
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
+import dev.mokkery.answering.throws
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
@@ -519,6 +521,25 @@ class ServerConnectViewModelTest :
                 // Without this, a manually-entered server has a null connectedServerId and never
                 // relocates on a LAN address change (the IP-follow gap for non-picker connects).
                 verifySuspend { fixture.serverConfig.setConnectedServerId("inst-abc") }
+            }
+        }
+        test("a verified server this device can't store is an error to retry, not an endless spinner") {
+            runTest {
+                val fixture = createFixture()
+                fixture.stubAdoption()
+                everySuspend { fixture.instanceRepository.verifyServer(any()) } returns
+                    AppResult.Success(verifiedServer("https://example.com"))
+                everySuspend { fixture.serverConfig.setServerUrl(any()) } throws
+                    SecureStorageUnavailableException("server_url")
+
+                val viewModel = fixture.build(CoroutineScope(testDispatcher))
+                viewModel.submitUrl("https://example.com")
+                advanceUntilIdle()
+
+                viewModel.state.value
+                    .shouldBeInstanceOf<ServerConnectUiState.Error>()
+                    .error
+                    .shouldBeInstanceOf<ServerConnectError.VerificationFailed>()
             }
         }
     })

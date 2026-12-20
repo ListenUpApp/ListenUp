@@ -49,7 +49,7 @@ open class LoginUseCase(
                     deviceInfo = deviceInfoProvider.current(),
                     timezone = TimeZone.currentSystemDefault().id,
                 ),
-            ).flatMap { session -> persistSession(session) }
+            ).flatMap { session -> storingSignIn { persistSession(session) } }
     }
 
     private suspend fun persistSession(session: AuthSession): AppResult<User> {

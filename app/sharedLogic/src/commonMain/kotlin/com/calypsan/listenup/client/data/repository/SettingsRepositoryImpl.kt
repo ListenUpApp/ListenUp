@@ -172,6 +172,8 @@ internal class SettingsRepositoryImpl(
             secureStorage.delete(KEY_CONNECTED_SERVER_ID)
             secureStorage.delete(KEY_ACTIVE_URL)
             secureStorage.delete(KEY_REMOTE_URL)
+            // So a new address that can't be stored leaves no address, rather than the old server's.
+            secureStorage.delete(KEY_SERVER_URL)
         }
         secureStorage.save(KEY_SERVER_URL, url.value)
         logger.info { "setServerUrl: URL saved (${startMark.elapsedNow()})" }
@@ -254,9 +256,9 @@ internal class SettingsRepositoryImpl(
         }
     }
 
-    override suspend fun getConnectedServerId(): String? = secureStorage.read(KEY_CONNECTED_SERVER_ID)
+    override suspend fun getConnectedServerId(): String? = secureStorage.readCredential(KEY_CONNECTED_SERVER_ID)
 
-    override suspend fun getLibraryServerId(): String? = secureStorage.read(KEY_LIBRARY_SERVER_ID)
+    override suspend fun getLibraryServerId(): String? = secureStorage.readCredential(KEY_LIBRARY_SERVER_ID)
 
     override suspend fun setLibraryServerId(id: String) {
         secureStorage.save(KEY_LIBRARY_SERVER_ID, id)

@@ -120,6 +120,20 @@ class RegisterViewModelTest :
             }
         }
 
+        test("a registration this device couldn't store says so") {
+            runTest(testDispatcher) {
+                val useCase = mock<RegisterUseCase>()
+                val unavailable = AuthError.CredentialsUnavailable()
+                everySuspend { useCase(any(), any(), any(), any()) } returns AppResult.Failure(unavailable)
+                val vm = RegisterViewModel(useCase)
+
+                vm.onRegisterSubmit("alice@example.com", "password123", "Alice", "Anderson")
+                testDispatcher.scheduler.advanceUntilIdle()
+
+                vm.state.value shouldBe RegisterUiState.Error(unavailable.message)
+            }
+        }
+
         test("ValidationError surfaces the use case's message verbatim") {
             runTest(testDispatcher) {
                 val useCase = mock<RegisterUseCase>()

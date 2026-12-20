@@ -118,6 +118,21 @@ class LoginViewModelTest :
             }
         }
 
+        test("a login this device couldn't store says so, rather than blaming the server") {
+            runTest(testDispatcher) {
+                val useCase = mock<LoginUseCase>()
+                val unavailable = AuthError.CredentialsUnavailable()
+                everySuspend { useCase(any(), any()) } returns AppResult.Failure(unavailable)
+                val vm = LoginViewModel(useCase)
+
+                vm.onLoginSubmit("alice@example.com", "password123")
+                testDispatcher.scheduler.advanceUntilIdle()
+
+                val error = vm.state.value.shouldBeInstanceOf<LoginUiState.Error>()
+                error.type shouldBe LoginErrorType.ServerError(unavailable.message)
+            }
+        }
+
         test("ValidationError with field=email highlights EMAIL (no message substring match)") {
             runTest(testDispatcher) {
                 val useCase = mock<LoginUseCase>()

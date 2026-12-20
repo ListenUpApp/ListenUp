@@ -17,8 +17,10 @@ import com.calypsan.listenup.client.domain.model.User
 import com.calypsan.listenup.client.domain.repository.AuthRepository
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.UserRepository
+import com.calypsan.listenup.core.SecureStorageUnavailableException
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
+import dev.mokkery.answering.throws
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
@@ -310,6 +312,21 @@ class SetupUseCaseTest :
                     .shouldBeInstanceOf<AppResult.Failure>()
                     .error
                     .shouldBeInstanceOf<AuthError.SetupAlreadyComplete>()
+            }
+        }
+
+        test("a first setup whose tokens can't be stored is a failure to show, not a crash") {
+            runTest {
+                val fixture = createFixture()
+                everySuspend { fixture.authRepository.setup(any()) } returns AppResult.Success(createAuthSession())
+                everySuspend { fixture.authSession.saveAuthTokens(any(), any(), any(), any()) } throws
+                    SecureStorageUnavailableException("refresh_token")
+
+                fixture
+                    .build()(email = "root@example.com", password = "password123", firstName = "Root", lastName = "Admin")
+                    .shouldBeInstanceOf<AppResult.Failure>()
+                    .error
+                    .shouldBeInstanceOf<AuthError.CredentialsUnavailable>()
             }
         }
     })

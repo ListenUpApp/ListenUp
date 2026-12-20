@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.data.repository
 import com.calypsan.listenup.client.domain.model.ThemeMode
 import app.cash.turbine.test
 import com.calypsan.listenup.core.SecureStorage
+import com.calypsan.listenup.core.SecureStorageUnavailableException
 import com.calypsan.listenup.core.ServerUrl
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import dev.mokkery.MockMode
@@ -14,6 +15,7 @@ import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.test.runTest
@@ -159,6 +161,41 @@ class SettingsRepositoryTest :
                 verifySuspend { storage.delete("active_url") }
                 verifySuspend { storage.delete("server_remote_url") }
                 verifySuspend { storage.save("server_url", "https://other.example.com") }
+            }
+        }
+
+        test("a new server's address that can't be stored leaves none, rather than the old server's") {
+            runTest {
+                val disk = InMemorySecureStorage().apply { save("server_url", "https://old.example.com") }
+                val storage =
+                    object : SecureStorage by disk {
+                        override suspend fun save(
+                            key: String,
+                            value: String,
+                        ): Unit = throw SecureStorageUnavailableException(key)
+                    }
+                val authSession = createMockAuthSession()
+                everySuspend { authSession.isAuthenticated() } returns false
+                val repository = createRepository(storage = storage, authSession = authSession)
+
+                shouldThrow<SecureStorageUnavailableException> {
+                    repository.setServerUrl(ServerUrl("https://new.example.com"))
+                }
+
+                disk.read("server_url") shouldBe null
+            }
+        }
+
+        test("server ids that can't be read right now are never taken for none") {
+            runTest {
+                val storage =
+                    object : SecureStorage by InMemorySecureStorage() {
+                        override suspend fun readCredential(key: String): String? = throw SecureStorageUnavailableException(key)
+                    }
+                val repository = createRepository(storage = storage)
+
+                shouldThrow<SecureStorageUnavailableException> { repository.getLibraryServerId() }
+                shouldThrow<SecureStorageUnavailableException> { repository.getConnectedServerId() }
             }
         }
 
@@ -393,7 +430,7 @@ class SettingsRepositoryTest :
                 val storage = createMockStorage()
                 val repository = createRepository(storage = storage)
                 everySuspend { storage.save("connected_server_id", "abc-123") } returns Unit
-                everySuspend { storage.read("connected_server_id") } returns "abc-123"
+                everySuspend { storage.readCredential("connected_server_id") } returns "abc-123"
 
                 repository.setConnectedServerId("abc-123")
 

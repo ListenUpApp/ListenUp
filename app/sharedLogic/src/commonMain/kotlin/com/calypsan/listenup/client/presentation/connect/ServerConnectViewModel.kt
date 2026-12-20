@@ -4,6 +4,7 @@ import com.calypsan.listenup.client.domain.usecase.auth.AdoptServerUseCase
 import com.calypsan.listenup.api.result.AppResult
 import androidx.lifecycle.ViewModel
 import com.calypsan.listenup.core.PlatformUtils
+import com.calypsan.listenup.core.SecureStorageUnavailableException
 import com.calypsan.listenup.api.error.ServerConnectError
 import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.client.domain.repository.InstanceRepository
@@ -79,8 +80,13 @@ class ServerConnectViewModel(
                         // The instance id both arms IP-follow (ConnectionCoordinator relocates by the
                         // mDNS-advertised id, the same InstanceIdentity as ServerInfo.instanceId) and
                         // tells a different server from this one — which starts from a clean library.
-                        adoptServer(url = result.data.verifiedUrl, instanceId = result.data.serverInfo.instanceId)
-                        ServerConnectUiState.Verified
+                        try {
+                            adoptServer(url = result.data.verifiedUrl, instanceId = result.data.serverInfo.instanceId)
+                            ServerConnectUiState.Verified
+                        } catch (e: SecureStorageUnavailableException) {
+                            logger.warn(e) { "The server was verified but couldn't be stored" }
+                            ServerConnectUiState.Error(ServerConnectError.VerificationFailed(debugInfo = e.message))
+                        }
                     }
 
                     is AppResult.Failure -> {
