@@ -44,6 +44,10 @@ SELECT * FROM reading_orders WHERE id = :id;
 selectByIds:
 SELECT * FROM reading_orders WHERE id IN :ids;
 
+-- Whether the order is there and not deleted — asked by writes of rows that point at it.
+isLive:
+SELECT EXISTS(SELECT 1 FROM reading_orders WHERE id = :id AND deleted_at IS NULL);
+
 -- The live order on a series whose normalized name matches — the per-series uniqueness probe.
 selectLiveIdByName:
 SELECT id FROM reading_orders

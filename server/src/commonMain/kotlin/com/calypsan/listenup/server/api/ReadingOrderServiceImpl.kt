@@ -5,7 +5,7 @@ import com.calypsan.listenup.api.dto.auth.Permission
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
 import com.calypsan.listenup.api.error.ReadingOrderError
 import com.calypsan.listenup.api.result.AppResult
-import com.calypsan.listenup.api.result.map
+import com.calypsan.listenup.api.result.flatMap
 import com.calypsan.listenup.api.sync.ReadingOrderFollowSyncPayload
 import com.calypsan.listenup.api.sync.ReadingOrderSyncPayload
 import com.calypsan.listenup.core.BookId
@@ -22,6 +22,7 @@ import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
 import com.calypsan.listenup.server.services.SeriesRepository
 import com.calypsan.listenup.server.sync.FirehoseSuppressed
+import com.calypsan.listenup.server.sync.OrderCreate
 import com.calypsan.listenup.server.sync.ReadingOrderBookRepository
 import com.calypsan.listenup.server.sync.ReadingOrderFollowRepository
 import com.calypsan.listenup.server.sync.ReadingOrderRepository
@@ -91,16 +92,9 @@ internal class ReadingOrderServiceImpl(
         orders.findAny(id.value)?.let { existing -> return replayOfCreate(existing, caller) }
         if (!seriesIsLive(seriesId.value)) return notFound("series=${seriesId.value}")
         val valid = ReadingOrderName.validate(name) ?: return AppResult.Failure(ReadingOrderError.InvalidName())
-        val clash = orders.liveIdForName(seriesId.value, valid)
-        if (clash != null) {
-            // This order under its own name: an earlier attempt landed since the id was looked up.
-            val landed = if (clash == id.value) orders.findAny(clash) else null
-            return landed?.let { replayOfCreate(it, caller) }
-                ?: AppResult.Failure(ReadingOrderError.NameAlreadyExists())
-        }
         val now = clock.now().toEpochMilliseconds()
-        return orders
-            .upsert(
+        val outcome =
+            orders.create(
                 ReadingOrderSyncPayload(
                     id = id.value,
                     seriesId = seriesId.value,
@@ -111,7 +105,12 @@ internal class ReadingOrderServiceImpl(
                     createdAt = now,
                     deletedAt = null,
                 ),
-            ).map { }
+            )
+        return when (outcome) {
+            is OrderCreate.Created -> AppResult.Success(Unit)
+            is OrderCreate.IdTaken -> replayOfCreate(outcome.existing, caller)
+            is OrderCreate.NameTaken -> AppResult.Failure(ReadingOrderError.NameAlreadyExists())
+        }
     }
 
     /**
@@ -142,7 +141,10 @@ internal class ReadingOrderServiceImpl(
         val clash = orders.liveIdForName(order.seriesId, valid)
         if (clash != null && clash != order.id) return AppResult.Failure(ReadingOrderError.NameAlreadyExists())
         if (order.name == valid) return AppResult.Success(Unit)
-        return orders.upsert(order.copy(name = valid)).map { }
+        // Patches what is there now: the order may have been deleted, or moved to another series, since the gate.
+        return orders.patchLive(id) { it.copy(name = valid) }.flatMap { patched ->
+            if (patched == null) notFound("order=${id.value}") else AppResult.Success(Unit)
+        }
     }
 
     override suspend fun deleteReadingOrder(id: ReadingOrderId): AppResult<Unit> {
@@ -217,8 +219,8 @@ internal class ReadingOrderServiceImpl(
         }
         val now = clock.now().toEpochMilliseconds()
         val followId = follows.followId(caller.userId.value, seriesId.value)
-        return follows
-            .upsert(
+        val isStored =
+            follows.choose(
                 ReadingOrderFollowSyncPayload(
                     id = followId,
                     seriesId = seriesId.value,
@@ -230,7 +232,8 @@ internal class ReadingOrderServiceImpl(
                     deletedAt = null,
                 ),
                 userId = caller.userId.value,
-            ).map { }
+            )
+        return if (isStored) AppResult.Success(Unit) else AppResult.Failure(ReadingOrderError.ChoiceUnavailable())
     }
 
     @OpenToAllMembers("A follow is the caller's own row; it only changes their own Home and Up next.")

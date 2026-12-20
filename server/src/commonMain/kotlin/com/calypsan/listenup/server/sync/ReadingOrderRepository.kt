@@ -9,6 +9,21 @@ import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.db.sqldelight.Reading_orders
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
 import kotlin.time.Clock
+import kotlinx.coroutines.currentCoroutineContext
+
+/** What [ReadingOrderRepository.create] did. */
+internal sealed interface OrderCreate {
+    /** The order is new. */
+    data object Created : OrderCreate
+
+    /** The id already belongs to [existing], live or deleted, whoever made it; nothing changed. */
+    data class IdTaken(
+        val existing: ReadingOrderSyncPayload,
+    ) : OrderCreate
+
+    /** Another live order on the series has the name; nothing changed. */
+    data object NameTaken : OrderCreate
+}
 
 /**
  * SQLDelight syncable repository for reading orders (#962) — a GLOBAL, ungated domain like series:
@@ -140,6 +155,42 @@ class ReadingOrderRepository(
                 .selectLiveIdByName(series_id = seriesId, normalized_name = ReadingOrderName.normalize(name))
                 .executeAsOneOrNull()
         }
+
+    /**
+     * Stores [order], unless its id has ever been used or its series has a live order by that name. The checks and
+     * the write share one transaction that takes its revision first, so it holds the write lock before it reads,
+     * and a create that lands meanwhile is found rather than overwritten. The id is judged before the name, so
+     * [OrderCreate.NameTaken] also says that no earlier attempt at this create was stored.
+     */
+    internal suspend fun create(order: ReadingOrderSyncPayload): OrderCreate {
+        val suppressed = currentCoroutineContext()[FirehoseSuppressed.Key] != null
+        val capture = currentCoroutineContext()[FrameCapture.Key]
+        return suspendTransaction(db) {
+            val revision = nextRevision()
+            val existing = readPayload(order.id)
+            val isNameTaken =
+                db.readingOrdersQueries
+                    .selectLiveIdByName(
+                        series_id = order.seriesId,
+                        normalized_name = ReadingOrderName.normalize(order.name),
+                    ).executeAsOneOrNull() != null
+            when {
+                existing != null -> {
+                    OrderCreate.IdTaken(existing)
+                }
+
+                isNameTaken -> {
+                    OrderCreate.NameTaken
+                }
+
+                else -> {
+                    val [_, event] = upsertEventInOpenTransaction(order, suppressed, revision = revision)
+                    if (!suppressed) captureAfterCommit(capture, event)
+                    OrderCreate.Created
+                }
+            }
+        }
+    }
 
     /** Tombstones order [id] inside the caller's open transaction; a no-op when no such order exists. */
     internal fun TransactionWithReturn<*>.tombstoneOrder(

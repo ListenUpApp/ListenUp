@@ -2,6 +2,7 @@ package com.calypsan.listenup.server.api
 
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.core.ReadingOrderId
 import com.calypsan.listenup.core.SeriesId
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
@@ -15,7 +16,7 @@ import com.calypsan.listenup.server.sync.ReadingOrderRepository
  * snapshotted inside the merge transaction. A name the target already uses gets " (from <source>)"
  * appended; undo restores the original. Follows are untouched: a follow on the source series returns
  * with the revived source, and a follow on a sub-series that pointed at a moved order still reaches it,
- * because the sub-series moved under the target too.
+ * because the sub-series moved under the target too. An order deleted while this runs stays deleted.
  */
 internal class SeriesMergeReadingOrders(
     private val orders: ReadingOrderRepository,
@@ -33,7 +34,7 @@ internal class SeriesMergeReadingOrders(
         for (row in recorded) {
             val order = orders.findLive(row.reading_order_id) ?: continue
             val name = freeName(target.value, row.name, sourceName)
-            val moved = orders.upsert(order.copy(seriesId = target.value, name = name))
+            val moved = orders.patchLive(ReadingOrderId(order.id)) { it.copy(seriesId = target.value, name = name) }
             if (moved is AppResult.Failure) return moved.error
         }
         return null
@@ -56,7 +57,7 @@ internal class SeriesMergeReadingOrders(
         for (row in restorable) {
             val order = orders.findLive(row.reading_order_id) ?: continue
             val name = freeName(source.value, row.name, targetName)
-            val returned = orders.upsert(order.copy(seriesId = source.value, name = name))
+            val returned = orders.patchLive(ReadingOrderId(order.id)) { it.copy(seriesId = source.value, name = name) }
             if (returned is AppResult.Failure) return returned.error
         }
         return null
