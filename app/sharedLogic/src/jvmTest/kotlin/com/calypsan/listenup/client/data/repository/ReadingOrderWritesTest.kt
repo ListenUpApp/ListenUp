@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.data.repository
 
+import io.kotest.matchers.shouldNotBe
 import com.calypsan.listenup.api.ReadingOrderService
 import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.dto.ReadingOrderBookMutation
@@ -143,6 +144,7 @@ class ReadingOrderWritesTest :
                 [
                     repository.rename(RO, "New"),
                     repository.addBooks(RO, [BookId("b1")]),
+                    repository.restoreBook(RO, BookId("b1"), index = 0),
                     repository.removeEntry(RO, ReadingOrderEntryId("e1")),
                     repository.reorder(RO, [ReadingOrderEntryId("e1")]),
                 ].forEach { it.error().shouldBeInstanceOf<ReadingOrderError.NotFound>() }
@@ -269,6 +271,66 @@ class ReadingOrderWritesTest :
                 queuedLines() shouldContainExactly ["Reorder(readingOrderId=ro, orderedEntryIds=[b, c, a])"]
                 orders().single().lastChangedAt shouldBeGreaterThan 1
                 db.readingOrderDao().revisionOf("ro") shouldBe 7
+            }
+        }
+
+        // ── Putting a removed book back ─────────────────────────────────────────
+
+        [
+            Restored(index = 0, books = ["gone", "b1", "b2", "b3"], listed = 1),
+            Restored(index = -4, books = ["gone", "b1", "b2", "b3"], listed = 1),
+            Restored(index = 1, books = ["b1", "gone", "b2", "b3"], listed = 2),
+            Restored(index = 3, books = ["b1", "b2", "b3", "gone"], listed = 0),
+            Restored(index = 99, books = ["b1", "b2", "b3", "gone"], listed = 0),
+        ].forEach { case ->
+            test("a removed book put back at ${case.index} goes there under a new entry, and moves no more than it must") {
+                withOrders {
+                    db.readingOrderDao().upsert(order("ro"))
+                    ["b1", "b2", "b3"].forEachIndexed { i, book ->
+                        db.readingOrderBookDao().upsert(entry("e-$book", book, position = i))
+                    }
+                    db.readingOrderBookDao().upsert(entry("e-gone", "gone", position = 1, deletedAt = 5))
+
+                    repository.restoreBook(RO, BookId("gone"), case.index).value()
+
+                    val live = db.readingOrderBookDao().liveForOrder("ro")
+                    live.map { it.bookId } shouldContainExactly case.books
+                    live.single { it.bookId == "gone" }.syncId shouldNotBe "e-gone"
+                    val ops = queued().map { it.decoded() as ReadingOrderBookMutation }
+                    ops.first().shouldBeInstanceOf<ReadingOrderBookMutation.Add>().bookId shouldBe "gone"
+                    // At the end the add alone is enough. Elsewhere only what comes before the book is named, so
+                    // everything after it, entries this reader can't see included, keeps its order.
+                    ops.drop(1).map { (it as ReadingOrderBookMutation.Reorder).orderedEntryIds } shouldBe
+                        if (case.listed == 0) [] else [live.take(case.listed).map { it.syncId }]
+                }
+            }
+        }
+
+        test("putting back a book that is already in the order does nothing") {
+            withOrders {
+                db.readingOrderDao().upsert(order("ro"))
+                db.readingOrderBookDao().upsert(entry("e1", "b1", position = 0))
+                db.readingOrderBookDao().upsert(entry("e2", "b2", position = 1))
+
+                repository.restoreBook(RO, BookId("b2"), index = 0).value()
+
+                orders().single().entries.map { it.id.value } shouldContainExactly ["e1", "e2"]
+                queued().shouldBeEmpty()
+            }
+        }
+
+        test("a book held for review since it was removed isn't put back") {
+            withOrders {
+                db.readingOrderDao().upsert(order("ro"))
+                holdForReview("held")
+
+                repository
+                    .restoreBook(RO, BookId("held"), index = 0)
+                    .error()
+                    .shouldBeInstanceOf<BookError.HeldForReview>()
+
+                orders().single().entries.shouldBeEmpty()
+                queued().shouldBeEmpty()
             }
         }
 
@@ -435,6 +497,12 @@ class ReadingOrderWritesTest :
             }
         }
     })
+
+private data class Restored(
+    val index: Int,
+    val books: List<String>,
+    val listed: Int,
+)
 
 private class OrdersRig(
     val db: ListenUpDatabase,

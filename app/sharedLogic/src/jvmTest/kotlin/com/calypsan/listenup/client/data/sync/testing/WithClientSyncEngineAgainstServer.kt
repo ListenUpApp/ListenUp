@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.data.sync.testing
 
+import io.kotest.matchers.types.shouldBeInstanceOf
 import com.calypsan.listenup.client.data.sync.readingOrderOutboxBindings
 import com.calypsan.listenup.client.data.repository.ReadingOrderRepositoryImpl
 import com.calypsan.listenup.api.ReadingOrderService
@@ -256,7 +257,21 @@ internal data class ClientEngineScope(
     val queue: PendingOperationQueue,
     val syncStreamClient: SyncStreamClient,
     val reconciler: SyncReconciler,
+    /** Signs the same user in on a second device, with nothing synced yet. */
+    val openAnotherDevice: () -> AnotherDevice,
 )
+
+/** A second device of the same user: its own database and cursors, fed by the same server. It never writes. */
+internal class AnotherDevice(
+    val readingOrderRepository: ClientReadingOrderRepository,
+    private val registry: ClientSyncDomainRegistry,
+    private val catchUp: SyncCatchUpClient,
+) {
+    /** Pulls everything the server has written since the last call, as a device does when it comes online. */
+    suspend fun sync() {
+        catchUp.catchUpAll(registry).shouldBeInstanceOf<AppResult.Success<Unit>>()
+    }
+}
 
 /**
  * Boots `:server`'s test application AND the client engine in one process,
@@ -443,6 +458,7 @@ internal fun withClientSyncEngineAgainstServer(block: suspend ClientEngineScope.
         // ---- Client-side test scope ----
         val clientScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val clientDb = createInMemoryTestDatabase()
+        val otherDatabases = mutableListOf<ListenUpDatabase>()
         val testClient: HttpClient =
             createClient {
                 install(ContentNegotiation) { json(contractJson) }
@@ -696,17 +712,21 @@ internal fun withClientSyncEngineAgainstServer(block: suspend ClientEngineScope.
                     offlineEditor = offlineEditor,
                 )
 
-            val readingOrderRepository: ClientReadingOrderRepository =
+            fun readingOrdersOn(
+                db: ListenUpDatabase,
+                editor: OfflineEditor,
+            ): ClientReadingOrderRepository =
                 ReadingOrderRepositoryImpl(
-                    orderDao = clientDb.readingOrderDao(),
-                    entryDao = clientDb.readingOrderBookDao(),
-                    followDao = clientDb.readingOrderFollowDao(),
-                    publicProfileDao = clientDb.publicProfileDao(),
-                    offlineEditor = offlineEditor,
+                    orderDao = db.readingOrderDao(),
+                    entryDao = db.readingOrderBookDao(),
+                    followDao = db.readingOrderFollowDao(),
+                    publicProfileDao = db.publicProfileDao(),
+                    offlineEditor = editor,
                     authSession = FakeAuthSession(),
-                    collectionBookDao = clientDb.collectionBookDao(),
+                    collectionBookDao = db.collectionBookDao(),
                     channel = readingOrderChannel,
                 )
+            val readingOrderRepository = readingOrdersOn(clientDb, offlineEditor)
 
             // Offline-first contributor edits write to client Room and enqueue a
             // "contributors" op; the engine drains it through the OutboxOpSender above
@@ -768,6 +788,30 @@ internal fun withClientSyncEngineAgainstServer(block: suspend ClientEngineScope.
                     store = store,
                     transactionRunner = RoomTransactionRunner(clientDb),
                 )
+
+            fun openAnotherDevice(): AnotherDevice {
+                val db = createInMemoryTestDatabase().also { otherDatabases += it }
+                val transactions = RoomTransactionRunner(db)
+                val unusedQueue =
+                    PendingOperationQueue(
+                        dao = db.pendingOperationV2Dao(),
+                        sender = { error("the other device only reads") },
+                        transactionRunner = transactions,
+                    )
+                val otherRegistry = ClientSyncDomainRegistry()
+                val _ = registerTestSyncDomains(db = db, registry = otherRegistry, authSession = FakeAuthSession())
+                return AnotherDevice(
+                    readingOrderRepository =
+                        readingOrdersOn(db, OfflineEditor(unusedQueue, transactions, FakeAuthSession())),
+                    registry = otherRegistry,
+                    catchUp =
+                        SyncCatchUpClient(
+                            channel = syncChannel,
+                            store = SyncCursorStore(db.syncCursorDao()),
+                            transactionRunner = transactions,
+                        ),
+                )
+            }
 
             val digestClient = DomainDigestClient(channel = syncChannel)
             val reconciler = SyncReconciler(registry, store, digestClient, catchUp)
@@ -845,12 +889,14 @@ internal fun withClientSyncEngineAgainstServer(block: suspend ClientEngineScope.
                     queue = queue,
                     syncStreamClient = syncStreamClient,
                     reconciler = reconciler,
+                    openAnotherDevice = ::openAnotherDevice,
                 ).block()
             } finally {
                 engine.stopAndJoin()
             }
         } finally {
             clientDb.closeAfterCancelling(clientScope)
+            otherDatabases.forEach { it.close() }
             // Stop Koin so the next test starts fresh. Each test creates its own
             // `SyncRegistry` instance (passed into the per-test `TagRepository`),
             // so there's no process-wide state to clean up — `GlobalContext` is

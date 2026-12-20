@@ -131,6 +131,20 @@ internal class FakeReadingOrderRepository(
             }
         }
 
+    override suspend fun restoreBook(
+        id: ReadingOrderId,
+        bookId: BookId,
+        index: Int,
+    ): AppResult<Unit> =
+        edit {
+            change(id) { order ->
+                if (order.entries.any { it.bookId == bookId }) return@change order
+                val at = index.coerceIn(0, order.entries.size)
+                val restored = ReadingOrderEntry(ReadingOrderEntryId("entry-${nextId++}"), bookId)
+                order.copy(entries = order.entries.take(at) + restored + order.entries.drop(at))
+            }
+        }
+
     override suspend fun followerCount(id: ReadingOrderId): Int? = followers
 
     private fun <T> edit(block: () -> T): AppResult<T> =

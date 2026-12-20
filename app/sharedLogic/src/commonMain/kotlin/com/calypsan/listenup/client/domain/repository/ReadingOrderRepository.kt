@@ -68,6 +68,18 @@ internal interface ReadingOrderRepository {
     ): AppResult<Unit>
 
     /**
+     * Puts a removed book back at [index] among the entries the reader can see; past either end counts as that
+     * end. It returns as a new entry, because the server keeps a removed entry removed. A book that is already in
+     * the order stays where it is. Fails with [com.calypsan.listenup.api.error.BookError.HeldForReview] if the book
+     * is held for review.
+     */
+    suspend fun restoreBook(
+        id: ReadingOrderId,
+        bookId: BookId,
+        index: Int,
+    ): AppResult<Unit>
+
+    /**
      * Puts the entries in the order given. Any entry not listed follows them, in its old place among the rest, so
      * books the reader can't see are never lost. Ids that are not in the order are ignored.
      */

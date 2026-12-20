@@ -214,36 +214,48 @@ internal class ReadingOrderRepositoryImpl(
         bookIds: List<BookId>,
     ): AppResult<Int> =
         editOrder(id) { order ->
-            val held = collectionBookDao.heldBookIds().toSet()
-            val refused = bookIds.filter { it.value in held }
-            if (refused.isNotEmpty()) {
-                return@editOrder AppResult.Failure(
-                    BookError.HeldForReview(debugInfo = "held=${refused.joinToString { it.value }}"),
-                )
-            }
+            refusalOfHeld(bookIds)?.let { return@editOrder it }
             val present = entryDao.liveForOrder(order.id).mapTo(HashSet()) { it.bookId }
             val added = bookIds.map { it.value }.distinct().filterNot { it in present }
             val firstPosition = (entryDao.maxPosition(order.id) ?: -1) + 1
             val now = currentEpochMilliseconds()
             added.forEachIndexed { index, bookId ->
-                val entryId = Uuid.random().toString()
-                entryDao.upsert(
-                    ReadingOrderBookEntity(
-                        readingOrderId = order.id,
-                        bookId = bookId,
-                        syncId = entryId,
-                        position = firstPosition + index,
-                        createdAt = now,
-                    ),
-                )
-                queue(
-                    channel = OutboxChannels.ReadingOrderBooks,
-                    entityId = entryId,
-                    patch = ReadingOrderBookMutation.Add(entryId, order.id, bookId),
-                    op = OpKind.Create,
-                )
+                val _ = addEntry(orderId = order.id, bookId = bookId, position = firstPosition + index, now = now)
             }
             AppResult.Success(added.size)
+        }
+
+    /**
+     * The server puts an added book last, so a reorder behind the add moves it. That names only the entries up to
+     * the book: the server keeps whatever isn't named in its old order after them, so the rest, including entries
+     * this reader can't see, is left alone. Naming so few, it must not coalesce away a fuller reorder still queued.
+     */
+    override suspend fun restoreBook(
+        id: ReadingOrderId,
+        bookId: BookId,
+        index: Int,
+    ): AppResult<Unit> =
+        editOrder(id) { order ->
+            val current = entryDao.liveForOrder(order.id)
+            if (current.any { it.bookId == bookId.value }) return@editOrder AppResult.Success(Unit)
+            refusalOfHeld([bookId])?.let { return@editOrder it }
+            val restored =
+                addEntry(
+                    orderId = order.id,
+                    bookId = bookId.value,
+                    position = (entryDao.maxPosition(order.id) ?: -1) + 1,
+                    now = currentEpochMilliseconds(),
+                )
+            if (index < current.size) {
+                val upToBook = current.take(index.coerceAtLeast(0)) + restored
+                renumber(upToBook + current.drop(upToBook.size - 1))
+                queue(
+                    channel = OutboxChannels.ReadingOrderBooks,
+                    entityId = order.id,
+                    patch = ReadingOrderBookMutation.Reorder(order.id, upToBook.map { it.syncId }),
+                )
+            }
+            AppResult.Success(Unit)
         }
 
     override suspend fun removeEntry(
@@ -266,7 +278,8 @@ internal class ReadingOrderRepositoryImpl(
 
     /**
      * Keyed by the order, so a run of drags offline leaves one op. The local sequence follows the server's rule,
-     * listed entries first. No entry column records a move, so the order's own row is what says it changed.
+     * listed entries first. No entry column records a move, so the order's own row is what says it changed, here at
+     * once and on other devices when the server moves it too.
      */
     override suspend fun reorder(
         id: ReadingOrderId,
@@ -278,9 +291,7 @@ internal class ReadingOrderRepositoryImpl(
             val listed = orderedEntryIds.distinct().mapNotNull { byId[it.value] }
             val rearranged = listed + (current - listed.toSet())
             if (rearranged != current) {
-                rearranged.forEachIndexed { position, entry ->
-                    if (entry.position != position) entryDao.upsert(entry.copy(position = position))
-                }
+                renumber(rearranged)
                 orderDao.upsert(order.copy(updatedAt = currentEpochMilliseconds()))
                 queue(
                     channel = OutboxChannels.ReadingOrderBooks,
@@ -304,6 +315,46 @@ internal class ReadingOrderRepositoryImpl(
             liveOrder(id)?.let { edit(it) }
                 ?: AppResult.Failure(ReadingOrderError.NotFound(debugInfo = "order=${id.value}"))
         }
+
+    /** A refusal naming those of [bookIds] that are held for review, or null when none is. */
+    private suspend fun refusalOfHeld(bookIds: List<BookId>): AppResult.Failure? {
+        val held = collectionBookDao.heldBookIds().toSet()
+        val refused = bookIds.filter { it.value in held }
+        if (refused.isEmpty()) return null
+        return AppResult.Failure(BookError.HeldForReview(debugInfo = "held=${refused.joinToString { it.value }}"))
+    }
+
+    /** Puts [bookId] in the order as a new entry the server hasn't acknowledged, and queues its add. */
+    private suspend fun OutboxBatch.addEntry(
+        orderId: String,
+        bookId: String,
+        position: Int,
+        now: Long,
+    ): ReadingOrderBookEntity {
+        val entry =
+            ReadingOrderBookEntity(
+                readingOrderId = orderId,
+                bookId = bookId,
+                syncId = Uuid.random().toString(),
+                position = position,
+                createdAt = now,
+            )
+        entryDao.upsert(entry)
+        queue(
+            channel = OutboxChannels.ReadingOrderBooks,
+            entityId = entry.syncId,
+            patch = ReadingOrderBookMutation.Add(entry.syncId, orderId, bookId),
+            op = OpKind.Create,
+        )
+        return entry
+    }
+
+    /** Stores [entries] in this sequence, writing only those that move. */
+    private suspend fun renumber(entries: List<ReadingOrderBookEntity>) {
+        entries.forEachIndexed { position, entry ->
+            if (entry.position != position) entryDao.upsert(entry.copy(position = position))
+        }
+    }
 
     private suspend fun liveOrder(id: ReadingOrderId): ReadingOrderEntity? =
         orderDao.findById(id.value)?.takeIf { it.deletedAt == null }
