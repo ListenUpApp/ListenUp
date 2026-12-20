@@ -30526,6 +30526,17 @@
         }
       }
     },
+    "series.order_undo_remove_a11y_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo removing %1$@"
+          }
+        }
+      }
+    },
     "series.order_up_next": {
       "extractionState": "manual",
       "localizations": {

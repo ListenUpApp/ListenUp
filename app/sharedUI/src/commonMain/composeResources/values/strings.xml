@@ -2776,6 +2776,7 @@ One beautiful library.</string>
     <string name="series_order_switcher_label">Reading order</string>
     <string name="series_order_switcher_label_ios">Reading Order</string>
     <string name="series_order_undated">No date</string>
+    <string name="series_order_undo_remove_a11y_ios">Undo removing %1$s</string>
     <string name="series_order_up_next">Up next</string>
     <string name="series_order_visible_note">Everyone who can see %1$s sees these orders.</string>
     <string name="series_order_will_be_added">will be added at the end</string>

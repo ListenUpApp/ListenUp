@@ -945,6 +945,7 @@
     "order_dropped_a11y": "%1$s, dropped. Position %2$d of %3$d.",
     "order_lift_cancelled_a11y": "%1$s, back at position %2$d of %3$d.",
     "order_book_removed": "Removed %1$s",
+    "order_undo_remove_a11y_ios": "Undo removing %1$s",
     "order_deleted": "Deleted %1$s",
     "order_add_books": "Add books",
     "order_add_books_ios": "Add Books",
