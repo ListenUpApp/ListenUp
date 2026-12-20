@@ -159,6 +159,15 @@ class HardcoverPushExecutor(
         suspend fun start(payload: HardcoverPushPayload.Start): PushOutcome {
             val open = openRead(startedAt = payload.startedAt).valueOr { return PushOutcome.Failed(it) }
             if (!open.movedToReading && shelf != null && shelf.statusId != HardcoverStatus.READING) {
+                // Recorded again first: a retry finds its read recorded long ago, and [finish] tells a start that
+                // Hardcover may not show yet by how recently this link changed.
+                links.recordOpenRead(
+                    userId = row.userId,
+                    bookId = row.bookId,
+                    userBookId = open.userBookId,
+                    readId = open.read.id,
+                    listenThrough = row.listenThrough,
+                )
                 userBooks
                     .setStatus(
                         token,

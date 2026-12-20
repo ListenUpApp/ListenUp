@@ -590,6 +590,28 @@ class HardcoverPushExecutorTest :
             }
         }
 
+        test("FINISH right after a retried START sets Read, though the read was recorded long before") {
+            executorTest {
+                outbox.enqueueStart(USER, BOOK, T0, T0, isReread = false)
+                runHead() shouldBe PushOutcome.Done
+
+                // The read is on record already, but the shelf says Read: this START only moves the status.
+                advance(PAST_LAG)
+                hardcover.moveTo(HC_BOOK, HardcoverStatus.READ)
+                val lagging = hardcover.snapshot()
+                outbox.enqueueStart(USER, BOOK, T0, T0, isReread = false)
+                runHead() shouldBe PushOutcome.Done
+                shelf()!!.statusId shouldBe HardcoverStatus.READING
+
+                advance(MINUTE)
+                hardcover.serveShelfFrom(lagging, queries = 1)
+                outbox.enqueueFinish(USER, BOOK, T0, finishedAt = T0 + PAST_LAG + MINUTE)
+                runHead() shouldBe PushOutcome.Done
+
+                shelf()!!.statusId shouldBe HardcoverStatus.READ
+            }
+        }
+
         test("FINISH on a Read book whose link was only just matched, with no START, sets no status") {
             executorTest(opensReadOnStatusChange = true) {
                 hardcover.seedShelf(HC_BOOK, HardcoverStatus.READ, "2017-01-02" to "2017-02-03")
