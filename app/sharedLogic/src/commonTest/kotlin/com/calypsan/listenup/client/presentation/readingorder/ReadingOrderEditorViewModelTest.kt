@@ -527,6 +527,39 @@ class ReadingOrderEditorViewModelTest :
             }
         }
 
+        test("a drag past nothing but a book that arrived during it is saved") {
+            runTest {
+                val editor = openEditor()
+                editor.viewModel.liftEntry("ultimate-0")
+                editor.echo { it.copy(entries = it.entries.take(1) + arrived + it.entries.drop(1)) }
+                advanceUntilIdle()
+                editor.listed shouldContainExactly ["elantris", "well", "final-empire", "secret-history", "alloy"]
+
+                editor.viewModel.moveLifted(toIndex = 1)
+                editor.viewModel.dropLifted()
+                advanceUntilIdle()
+
+                editor.stored shouldContainExactly ["well", "elantris", "final-empire", "secret-history", "alloy"]
+            }
+        }
+
+        test("a drag past a book that arrived during it, and back, saves nothing") {
+            runTest {
+                val editor = openEditor()
+                editor.viewModel.liftEntry("ultimate-0")
+                editor.echo { it.copy(entries = it.entries.take(1) + arrived + it.entries.drop(1)) }
+                advanceUntilIdle()
+
+                editor.viewModel.moveLifted(toIndex = 1)
+                editor.viewModel.moveLifted(toIndex = 0)
+                editor.viewModel.dropLifted()
+                advanceUntilIdle()
+
+                editor.writes.reorders.shouldBeEmpty()
+                editor.stored shouldContainExactly ["elantris", "well", "final-empire", "secret-history", "alloy"]
+            }
+        }
+
         test("a move from the menu puts a lifted book down first, so neither is lost") {
             runTest {
                 val editor = openEditor()

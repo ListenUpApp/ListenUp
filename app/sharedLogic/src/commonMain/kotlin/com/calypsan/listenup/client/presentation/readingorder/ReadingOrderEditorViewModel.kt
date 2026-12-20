@@ -224,10 +224,12 @@ class ReadingOrderEditorViewModel internal constructor(
 
     /** Move the lifted row to [toIndex], counted as in [moveEntry]. */
     fun moveLifted(toIndex: Int) {
-        val lift = inputs.value.lift ?: return
-        val rows = open()?.let { inputs.value.shownRows(it) } ?: return
-        val moved = rows.moved(lift.entryId) { toIndex } ?: return
-        inputs.update { it.copy(lift = lift.copy(order = moved.map { row -> row.entryId })) }
+        val contents = open() ?: return
+        val input = inputs.value
+        val lift = input.lift ?: return
+        val moved = input.shownRows(contents).moved(lift.entryId) { toIndex } ?: return
+        val lifted = lift.movedTo(moved, resting = input.restingRows(contents))
+        inputs.update { it.copy(lift = lifted) }
         announce(moved, lift.entryId, ReadingOrderEditorEvent::Moved)
     }
 
@@ -580,23 +582,36 @@ private fun OrderedBookRow.asEntry() = ReadingOrderEntry(ReadingOrderEntryId(ent
 /**
  * A row picked up.
  *
- * @property start the entry ids as they were when it was picked up.
- * @property order the sequence it has made of them so far.
+ * @property start the entry ids with it where it was picked up.
+ * @property order the same ids, in the sequence it has made of them so far.
  */
 private data class Lift(
     val entryId: String,
     val start: List<String>,
     val order: List<String> = start,
 ) {
-    /** Whether it is anywhere but where it was picked up. Rows that came or went meanwhile don't count. */
-    private val hasMoved: Boolean get() = start.filter { it in order } != order.filter { it in start }
+    /** This drag with the rows now [moved]. [start] learns of the rows that came meanwhile: passing one is a move. */
+    fun movedTo(
+        moved: List<OrderedBookRow>,
+        resting: List<OrderedBookRow>,
+    ): Lift =
+        copy(
+            start = copy(order = start).heldOver(resting).map { it.entryId },
+            order = moved.map { it.entryId },
+        )
+
+    /** Whether it is anywhere but where it was picked up among [rows]. */
+    private fun hasMovedAmong(rows: List<OrderedBookRow>): Boolean {
+        val here = rows.mapTo(HashSet()) { it.entryId }
+        return start.filter { it in here } != order.filter { it in here }
+    }
 
     /** [rows] during the drag: in its own sequence, whatever another device does to them. */
     fun heldOver(rows: List<OrderedBookRow>): List<OrderedBookRow> = rows.withHeld(rows.others().arrangedBy(order))
 
     /** [rows] once it is put down: as they are by now, but with the one row under the row it was held under. */
     fun putDownOn(rows: List<OrderedBookRow>): List<OrderedBookRow> =
-        if (hasMoved) rows.withHeld(rows.others()) else rows
+        if (hasMovedAmong(rows)) rows.withHeld(rows.others()) else rows
 
     private fun List<OrderedBookRow>.others() = filterNot { it.entryId == entryId }
 
