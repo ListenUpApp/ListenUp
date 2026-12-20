@@ -58,6 +58,8 @@ import com.calypsan.listenup.client.testing.assertNotClipped
 import com.calypsan.listenup.client.testing.assertTouchTargetAtLeast
 import com.calypsan.listenup.client.testing.isLiveRegion
 import com.calypsan.listenup.core.error.ErrorBus
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.comparables.shouldBeGreaterThan
 import io.kotest.matchers.comparables.shouldBeLessThan
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -443,7 +445,8 @@ class ReadingOrderEditorTest {
         state = EditorFixtures.ready((rows.drop(1) + rows.first()).mapIndexed { index, row -> row.copy(number = index + 1) })
         composeRule.waitForIdle()
 
-        row("Title 1").assertDoesNotExist()
+        // Not scrolled down after it: the top of the editor is still in view.
+        nameField.assertIsDisplayed()
     }
 
     @Test
@@ -613,7 +616,9 @@ class ReadingOrderEditorTest {
         isOpen = false
         composeRule.waitForIdle()
 
-        log.calls.last() shouldBe "cancelLift"
+        // Saving the name on the way out may come after: only that the row went back matters here.
+        log.calls shouldContain "cancelLift"
+        log.calls.filter { it.startsWith("drop") }.shouldBeEmpty()
     }
 
     @Test

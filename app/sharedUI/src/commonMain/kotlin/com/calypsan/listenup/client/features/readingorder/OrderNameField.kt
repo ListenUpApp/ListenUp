@@ -14,6 +14,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -28,6 +29,7 @@ import com.calypsan.listenup.client.design.components.ForwardEdits
 import com.calypsan.listenup.client.design.components.ListenUpTextField
 import com.calypsan.listenup.client.design.util.rememberIsChangingConfigurations
 import com.calypsan.listenup.client.presentation.error.localized
+import kotlinx.coroutines.launch
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.series_order_name_label
 import org.jetbrains.compose.resources.stringResource
@@ -111,6 +113,9 @@ internal fun OrderNameField(
     modifier: Modifier = Modifier,
 ) {
     val focus = LocalFocusManager.current
+    // Focus is lost as the screen goes too, which saves the name its own way: a save started here only after the
+    // frame, when a screen that has gone has nothing left to start it, can't show an error on it.
+    val afterFrame = rememberCoroutineScope()
     ListenUpTextField(
         state = draft.text,
         label = stringResource(Res.string.series_order_name_label),
@@ -122,6 +127,9 @@ internal fun OrderNameField(
             draft.commit()
             focus.clearFocus()
         },
-        modifier = modifier.fillMaxWidth().onFocusChanged { if (!it.hasFocus) draft.commit() },
+        modifier =
+            modifier.fillMaxWidth().onFocusChanged {
+                if (!it.hasFocus) afterFrame.launch { draft.commit() }
+            },
     )
 }
