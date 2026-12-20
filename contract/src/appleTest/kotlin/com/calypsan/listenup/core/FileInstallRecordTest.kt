@@ -136,6 +136,25 @@ class FileInstallRecordTest :
                 owedDeletions.load() shouldBe setOf("access_token", "refresh_token")
                 owedDeletions.store(emptySet()) shouldBe true
                 owedDeletions.load() shouldBe emptySet()
+                evidenceOf("$root/Application Support/keychain-owed-deletions") shouldBe Evidence.Absent
+                owedDeletions.store(emptySet()) shouldBe true
+            }
+        }
+
+        test("a damaged record of owed deletions owes the whole sign-in") {
+            val notUtf8 = byteArrayOf(0xC3.toByte(), 0x28)
+            for (damage in [notUtf8, ByteArray(16), byteArrayOf()]) {
+                inContainer {
+                    owedDeletions.store(setOf("refresh_token")) shouldBe true
+                    val file = checkNotNull(fopen("$root/Application Support/keychain-owed-deletions", "w"))
+                    if (damage.isNotEmpty()) {
+                        damage.usePinned { fwrite(it.addressOf(0), 1.convert(), damage.size.convert(), file) } shouldBe
+                            damage.size.convert()
+                    }
+                    fclose(file) shouldBe 0
+
+                    owedDeletions.load() shouldBe setOf("access_token", "refresh_token", "session_id", "user_id")
+                }
             }
         }
 

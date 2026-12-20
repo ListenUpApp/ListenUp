@@ -25,8 +25,8 @@ private const val KEYCHAIN_SERVICE = "com.calypsan.listenup"
  * No read or save goes through until [FreshInstallCheck] has settled whose items the Keychain holds: a read
  * could otherwise return a previous install's session, and a saved sign-in be deleted as one.
  *
- * A [delete] the Keychain refuses is remembered in [OwedDeletions] and carried out once it can be; until then
- * the item reads as absent. Signing out must not leave a sign-in that returns at the next launch.
+ * A [delete] or [clear] the Keychain refuses is remembered in [OwedDeletions] and carried out once it can be; until
+ * then the items read as absent. Signing out must not leave a sign-in that returns at the next launch.
  */
 class AppleSecureStorage internal constructor(
     private val keychain: Keychain,
@@ -52,7 +52,7 @@ class AppleSecureStorage internal constructor(
         mutex.withLock {
             settleInstall(key)
             // Written now, the new value would be deleted along with the old one.
-            if (key in settleDeletions(key)) unavailable(key, "delete", errSecNotAvailable)
+            if (isOwed(key)) unavailable(key, "delete", errSecNotAvailable)
             val startMark = TimeSource.Monotonic.markNow()
             val status = write(key, value)
             logger.debug { "Keychain save completed: $key (${startMark.elapsedNow()}, status=$status)" }
@@ -76,7 +76,7 @@ class AppleSecureStorage internal constructor(
     override suspend fun read(key: String): String? =
         withContext(IODispatcher) {
             mutex.withLock {
-                if (key in settleDeletions(key)) return@withLock null
+                if (isOwed(key)) return@withLock null
                 settleInstall(key)
                 val (status, value) = keychain.read(key)
                 when (status) {
@@ -96,12 +96,7 @@ class AppleSecureStorage internal constructor(
         withContext(IODispatcher) {
             mutex.withLock {
                 val status = keychain.delete(key)
-                if (!isGone(status)) {
-                    val owed = owedDeletions.load()
-                    if (owed == null || !owedDeletions.store(owed + key)) {
-                        throw SecurityException("Failed to delete from keychain: $status")
-                    }
-                }
+                if (!isGone(status) && !owe(key)) unavailable(key, "delete", status)
             }
         }
 
@@ -109,13 +104,22 @@ class AppleSecureStorage internal constructor(
         withContext(IODispatcher) {
             mutex.withLock {
                 val status = keychain.deleteAll()
-                if (!isGone(status)) {
-                    throw SecurityException("Failed to clear keychain: $status")
-                }
+                if (!isGone(status) && !owe(EVERY_ACCOUNT)) unavailable(EVERY_ACCOUNT, "clear", status)
             }
         }
 
     private fun isGone(deleteStatus: Int) = deleteStatus == errSecSuccess || deleteStatus == errSecItemNotFound
+
+    /** Records that [account] is still to be deleted. False when that can't be recorded either. */
+    private fun owe(account: String): Boolean {
+        val owed = owedDeletions.load() ?: return false
+        return owedDeletions.store(owed + account)
+    }
+
+    private fun isOwed(key: String): Boolean {
+        val owed = settleDeletions(key)
+        return key in owed || EVERY_ACCOUNT in owed
+    }
 
     /** Carries out the deletions still owed and answers those that remain. [key] is whose call this is. */
     private fun settleDeletions(key: String): Set<String> {
@@ -123,7 +127,10 @@ class AppleSecureStorage internal constructor(
             owedDeletions.load()
                 ?: throw SecureStorageUnavailableException(key, SecurityException("The owed deletions are unreadable"))
         if (owed.isEmpty()) return owed
-        val remaining = owed.filterNotTo(mutableSetOf()) { isGone(keychain.delete(it)) }
+        val remaining =
+            owed.filterNotTo(mutableSetOf()) { account ->
+                isGone(if (account == EVERY_ACCOUNT) keychain.deleteAll() else keychain.delete(account))
+            }
         // Until the record says otherwise the next launch deletes them again, so they are still owed.
         return if (remaining == owed || owedDeletions.store(remaining)) remaining else owed
     }

@@ -337,16 +337,39 @@ class AppleSecureStorageTest :
             phone.app.read("refresh_token") shouldBe "new"
         }
 
+        test("a clear the Keychain refuses holds for every item, until it can be carried out") {
+            val phone = Phone()
+            phone.app.save("refresh_token", "secret")
+            phone.app.save("server_url", "https://books.example")
+            phone.keychain.deleteAllStatus = errSecInteractionNotAllowed
+
+            phone.app.clear()
+            phone.relaunch()
+            phone.app.read("refresh_token") shouldBe null
+            phone.app.read("server_url") shouldBe null
+            shouldThrow<SecureStorageUnavailableException> { phone.app.save("refresh_token", "new") }
+
+            phone.keychain.deleteAllStatus = null
+            phone.app.save("refresh_token", "new")
+            phone.relaunch()
+            phone.keychain.items shouldBe mapOf("refresh_token" to "new")
+            phone.app.read("refresh_token") shouldBe "new"
+        }
+
         test("a deletion that can be neither made nor recorded is reported, not claimed") {
             val phone = Phone()
             phone.app.save("refresh_token", "secret")
             phone.keychain.deleteStatus = errSecInteractionNotAllowed
 
+            phone.keychain.deleteAllStatus = errSecInteractionNotAllowed
+
             phone.owedDeletions.writable = false
-            shouldThrow<SecurityException> { phone.app.delete("refresh_token") }
+            shouldThrow<SecureStorageUnavailableException> { phone.app.delete("refresh_token") }
+            shouldThrow<SecureStorageUnavailableException> { phone.app.clear() }
 
             phone.owedDeletions.accounts = null
-            shouldThrow<SecurityException> { phone.app.delete("refresh_token") }
+            shouldThrow<SecureStorageUnavailableException> { phone.app.delete("refresh_token") }
+            shouldThrow<SecureStorageUnavailableException> { phone.app.clear() }
             shouldThrow<SecureStorageUnavailableException> { phone.app.read("refresh_token") }
         }
 
