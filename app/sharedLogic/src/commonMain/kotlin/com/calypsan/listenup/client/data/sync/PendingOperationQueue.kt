@@ -544,11 +544,14 @@ internal class PendingOperationQueue(
      * told about a change to something they deleted. One that may already have landed can go too: the server's
      * delete takes what belongs to the entity with it.
      *
-     * The create decides whether the server is told at all:
-     * - it can't have landed: it is withdrawn too and no delete is queued, so the server never hears of the entity;
+     * The create decides what the server is told:
+     * - it is a dead letter that can't have landed: it is withdrawn too and no delete is queued, because the server
+     *   has answered that it doesn't have the entity;
      * - it may have landed and is still queued: it stays, ahead of the delete. Deleting first would succeed for
      *   want of anything to delete, and a create still on its way would then bring the entity back;
-     * - otherwise the server has the entity, and the delete goes alone.
+     * - otherwise the delete goes alone. A create still queued is withdrawn, but the delete goes all the same: the
+     *   app may have died between sending it and recording that. So deleting an entity the server never had must
+     *   count as success on a channel that uses this.
      *
      * Runs under the drain lock, as [cancelUnsent] does, so no op it judges is being sent. It therefore waits for
      * a drain in progress, and must not be called from inside a transaction: a drain takes the two in this order.
@@ -571,7 +574,9 @@ internal class PendingOperationQueue(
                 val creates = own.filter { it.opType == OpKind.Create.wire }
                 val resent = creates.filter { it.mayHaveLanded && it.failureCount <= MAX_RETRYABLE_ATTEMPTS }
                 (own - resent.toSet() + waiting).forEach { dao.delete(it.clientOpId) }
-                if (creates.isEmpty() || creates.any { it.mayHaveLanded }) {
+                if (creates.isEmpty() ||
+                    creates.any { it.mayHaveLanded || it.failureCount <= MAX_RETRYABLE_ATTEMPTS }
+                ) {
                     enqueue(
                         channel = channel,
                         entityId = entityId,
