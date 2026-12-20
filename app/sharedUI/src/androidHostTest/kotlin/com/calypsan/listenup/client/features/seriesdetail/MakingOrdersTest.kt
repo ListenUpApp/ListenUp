@@ -208,7 +208,7 @@ class MakingOrdersTest {
         composeRule.onNode(hasSetTextAction()).performTextInput("My way")
 
         bus.emit(TransportError.NetworkUnavailable())
-        composeRule.waitForIdle()
+        composeRule.waitUntil(timeoutMillis = 5_000) { snackbars.currentSnackbarData != null }
 
         composeRule.onNode(hasSetTextAction()).assertTextContains("My way")
         calls.filterNot { it == "clearError" } shouldBe []

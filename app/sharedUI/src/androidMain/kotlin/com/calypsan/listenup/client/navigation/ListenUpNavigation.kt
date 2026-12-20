@@ -538,7 +538,12 @@ internal fun EntryProviderScope<NavKey>.destinationEntries(
         snackbarHostState = snackbarHostState,
         pendingSelectionExit = pendingSelectionExit,
     )
-    seriesEntries(backStack, onPlayBook)
+    seriesEntries(
+        backStack = backStack,
+        scope = scope,
+        snackbarHostState = snackbarHostState,
+        onPlayBook = onPlayBook,
+    )
     contributorEntries(backStack)
     matchEntries(backStack)
     adminEntries(backStack)

@@ -30,12 +30,13 @@ internal data class OrderGroup(
     val rows: List<OrderRowUi>,
 )
 
-/** One order as the sheet words it. */
+/** One order as the sheet words it. [editableOrderId] is there when this reader may change it. */
 internal data class OrderRowUi(
     val key: String,
     val choice: SeriesOrderChoiceUi,
     val name: String,
     val detail: String,
+    val editableOrderId: String? = null,
 )
 
 /** The groups with only the orders whose name holds [query], dropping a group left with none. */
@@ -112,6 +113,7 @@ private fun SeriesOrderGroupUi.toOrderGroup(following: String): OrderGroup =
                     choice = SeriesOrderChoiceUi.UserMade(option.orderId),
                     name = option.name,
                     detail = option.detail(following),
+                    editableOrderId = option.orderId.takeIf { option.canEdit },
                 )
             },
     )

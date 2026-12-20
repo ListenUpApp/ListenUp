@@ -62,6 +62,9 @@ internal data class SeriesBookListActions(
     val onToggleSection: (String) -> Unit,
     val onChooseOrder: (SeriesOrderChoiceUi) -> Unit,
     val onToggleNotInOrder: () -> Unit,
+    val onOpenOrders: () -> Unit,
+    val onNewOrder: () -> Unit,
+    val onEditOrder: (orderId: String) -> Unit,
 )
 
 /**
@@ -81,6 +84,9 @@ internal data class StickyHeadings(
  * folded group shows its heading and "Show all N". The other orders are one flat list:
  * [publicationBooks] and [orderedBooks].
  *
+ * [headingGap] is extra room around the headings, for a list whose rows are closer together than its headings should
+ * be.
+ *
  * Group headings stick under the status bar while their books scroll beneath, as they do on web.
  */
 internal fun LazyGridScope.seriesBookList(
@@ -89,10 +95,11 @@ internal fun LazyGridScope.seriesBookList(
     actions: SeriesBookListActions,
     gutter: Dp,
     sticky: StickyHeadings,
+    headingGap: Dp = 0.dp,
 ) {
     item(key = "books-header", span = { GridItemSpan(maxLineSpan) }, contentType = "books-header") {
         Column(
-            modifier = Modifier.padding(start = gutter, end = gutter, top = 10.dp),
+            modifier = Modifier.padding(start = gutter, end = gutter, top = 10.dp + headingGap, bottom = headingGap),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             BooksHeader(
@@ -101,12 +108,9 @@ internal fun LazyGridScope.seriesBookList(
                 modifier = Modifier.padding(start = 4.dp),
             )
             if (state.offersOrders) {
-                SeriesOrderSwitcher(
-                    state = state,
-                    onChoose = actions.onChooseOrder,
-                    onSeriesClick = actions.onSeriesClick,
-                )
+                SeriesOrderSwitcher(state = state, actions = actions)
             }
+            state.nudge?.let { NewBooksNote(nudge = it, onEditOrder = actions.onEditOrder) }
         }
     }
     when (val list = state.order.list) {
@@ -125,7 +129,14 @@ internal fun LazyGridScope.seriesBookList(
         }
 
         is SeriesOrderList.Numbered -> {
-            orderedBooks(state = state, list = list, layout = layout, actions = actions, gutter = gutter)
+            orderedBooks(
+                state = state,
+                list = list,
+                layout = layout,
+                actions = actions,
+                gutter = gutter,
+                headingGap = headingGap,
+            )
         }
     }
 }

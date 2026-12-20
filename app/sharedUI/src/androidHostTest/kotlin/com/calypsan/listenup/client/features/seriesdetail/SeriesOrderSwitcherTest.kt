@@ -109,7 +109,7 @@ class SeriesOrderSwitcherTest {
             ListenUpTheme(dynamicColor = false) {
                 AtFontScale(fontScale) {
                     CompositionLocalProvider(LocalHaptics provides haptics) {
-                        NarrowSeriesDetailContent(
+                        SeriesDetailContent(
                             state = state(),
                             onBackClick = {},
                             onBookClick = {},

@@ -1,20 +1,34 @@
 package com.calypsan.listenup.client.navigation.entries
 
+import androidx.compose.material3.SnackbarHostState
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
+import com.calypsan.listenup.client.design.components.showInstead
 import com.calypsan.listenup.client.design.transitions.HeroEntry
 import com.calypsan.listenup.client.navigation.BookDetail
 import com.calypsan.listenup.client.navigation.ContributorDetail
 import com.calypsan.listenup.client.navigation.ListDetailScene
+import com.calypsan.listenup.client.navigation.ReadingOrderEdit
 import com.calypsan.listenup.client.navigation.SeriesDetail
 import com.calypsan.listenup.client.navigation.SeriesEdit
 import com.calypsan.listenup.client.navigation.navigateFrom
 import com.calypsan.listenup.client.navigation.popFrom
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import listenup.composeapp.generated.resources.Res
+import listenup.composeapp.generated.resources.series_order_deleted
+import org.jetbrains.compose.resources.getString
 
-/** Series navigation entries. */
+/**
+ * Series navigation entries.
+ *
+ * @param scope outlives every screen here: for what is still being said when the screen that did it has gone.
+ */
 internal fun EntryProviderScope<NavKey>.seriesEntries(
     backStack: NavBackStack<NavKey>,
+    scope: CoroutineScope,
+    snackbarHostState: SnackbarHostState,
     onPlayBook: (String) -> Unit,
 ) {
     // A list pane: on a wide window the book it opens sits beside it, so it navigates from itself.
@@ -38,8 +52,30 @@ internal fun EntryProviderScope<NavKey>.seriesEntries(
                 onSeriesClick = { seriesId ->
                     backStack.navigateFrom(args, SeriesDetail(seriesId))
                 },
+                onEditOrder = { orderId ->
+                    backStack.navigateFrom(args, ReadingOrderEdit(orderId))
+                },
+                messageScope = scope,
             )
         }
+    }
+    entry<ReadingOrderEdit> { args ->
+        com.calypsan.listenup.client.features.readingorder.ReadingOrderEditorScreen(
+            orderId = args.orderId,
+            onBack = {
+                backStack.popFrom(args)
+            },
+            onGone = { deletedOrder ->
+                backStack.popFrom(args)
+                if (deletedOrder != null) {
+                    val _ =
+                        scope.launch {
+                            val _ =
+                                snackbarHostState.showInstead(getString(Res.string.series_order_deleted, deletedOrder))
+                        }
+                }
+            },
+        )
     }
     entry<SeriesEdit> { args ->
         com.calypsan.listenup.client.features.seriesedit.SeriesEditScreen(

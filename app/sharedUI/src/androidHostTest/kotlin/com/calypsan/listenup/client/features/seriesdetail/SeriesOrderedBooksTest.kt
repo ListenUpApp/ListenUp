@@ -109,6 +109,19 @@ class SeriesOrderedBooksTest {
     }
 
     @Test
+    fun `a numbered book sitting straight in a parent goes by its number there`() {
+        val numbered =
+            CosmereOrders.row(
+                number = 8,
+                book = Cosmere.warbreaker,
+                place = BookPlaceUi("Cosmere", isAlsoIn = true, sequence = "3"),
+            )
+        render(CosmereOrders.withList { copy(rows = rows + numbered, notInOrder = []) })
+
+        row("Warbreaker").assert(hasText("Cosmere · Book 3"))
+    }
+
+    @Test
     fun `a book the order holds twice is listed at both places, and only one of them is next`() {
         val page =
             CosmereOrders.withList {

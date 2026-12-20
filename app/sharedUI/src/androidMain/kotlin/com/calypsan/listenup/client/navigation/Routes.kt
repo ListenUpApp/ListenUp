@@ -152,6 +152,16 @@ data class SeriesEdit(
 ) : Route
 
 /**
+ * Reading-order editor: name, fill, rearrange or delete one reading order.
+ *
+ * @property orderId The unique ID of the order to edit.
+ */
+@Serializable
+data class ReadingOrderEdit(
+    val orderId: String,
+) : Route
+
+/**
  * Contributor detail screen - displays contributor info and books by role.
  *
  * A contributor is a person who may have multiple roles (author, narrator, etc.)
