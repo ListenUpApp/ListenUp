@@ -38,6 +38,7 @@ import org.jetbrains.compose.web.dom.Text
  *   the first.
  * @param acknowledgement A sentence the reader must tick before [confirmLabel] works; cleared every time the
  *   dialog opens. Null draws no checkbox.
+ * @param busy The confirmed work is running: both buttons hold still, and keep the focus they have.
  * @param destructive The confirm wears the danger colour ([ButtonKind.Danger]).
  */
 @Composable
@@ -52,9 +53,10 @@ fun ConfirmDialog(
     confirmEnabled: Boolean = true,
     acknowledgement: String? = null,
     destructive: Boolean = false,
+    busy: Boolean = false,
 ) {
     var acknowledged by remember(open) { mutableStateOf(false) }
-    ModalDialog(open = open, title = title, onDismiss = onDismiss) {
+    ModalDialog(open = open, title = title, onDismiss = { if (!busy) onDismiss() }) {
         DialogText(body)
         acknowledgement?.let { sentence ->
             CheckboxField(label = sentence, checked = acknowledged, onChange = { acknowledged = it })
@@ -71,6 +73,7 @@ fun ConfirmDialog(
             onDismiss = onDismiss,
             confirmEnabled = confirmEnabled && (acknowledgement == null || acknowledged),
             confirmKind = if (destructive) ButtonKind.Danger else ButtonKind.Primary,
+            busy = busy,
         )
     }
 }

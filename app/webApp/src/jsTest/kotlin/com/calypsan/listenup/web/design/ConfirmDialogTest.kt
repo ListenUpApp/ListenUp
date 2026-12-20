@@ -1,9 +1,13 @@
 package com.calypsan.listenup.web.design
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.calypsan.listenup.web.MountRegistry
 import com.calypsan.listenup.web.awaitFrame
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import kotlinx.browser.document
 import org.w3c.dom.HTMLButtonElement
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.HTMLInputElement
@@ -68,5 +72,32 @@ class ConfirmDialogTest :
             actions(host)[1].click()
             awaitFrame()
             confirms shouldBe 1
+        }
+
+        test("busy keeps the dialog up with both buttons off, and focus where the press left it") {
+            var confirms = 0
+            var dismissals = 0
+            var busy by mutableStateOf(false)
+            val host =
+                mounts.mount {
+                    ConfirmDialog(
+                        open = true,
+                        title = "Delete?",
+                        body = "It goes.",
+                        confirmLabel = "Delete",
+                        onConfirm = { confirms++ },
+                        onDismiss = { dismissals++ },
+                        busy = busy,
+                    )
+                }
+            awaitFrame()
+            actions(host)[1].focus()
+            busy = true
+            awaitFrame()
+            actions(host).map { it.getAttribute("aria-disabled") } shouldBe ["true", "true"]
+            actions(host).forEach { it.click() }
+            confirms shouldBe 0
+            dismissals shouldBe 0
+            document.activeElement shouldBe actions(host)[1]
         }
     })

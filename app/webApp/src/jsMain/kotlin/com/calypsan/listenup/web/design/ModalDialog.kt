@@ -179,14 +179,17 @@ fun DialogActions(
     confirmEnabled: Boolean = true,
     confirmKind: ButtonKind = ButtonKind.Primary,
     submit: Boolean = false,
+    /** The work is running: both buttons refuse a press but stay focusable, so focus is not lost under the reader. */
+    busy: Boolean = false,
 ) {
     Div(attrs = { classes("dlg-actions") }) {
-        Button(kind = ButtonKind.Secondary, onClick = { onDismiss() }) { Text("Cancel") }
+        Button(kind = ButtonKind.Secondary, onClick = { onDismiss() }, pressable = !busy) { Text("Cancel") }
         Button(
             kind = confirmKind,
             onClick = { if (confirmEnabled && !submit) onConfirm() },
             enabled = confirmEnabled,
             submit = submit,
+            pressable = !busy,
         ) { Text(confirmLabel) }
     }
 }
