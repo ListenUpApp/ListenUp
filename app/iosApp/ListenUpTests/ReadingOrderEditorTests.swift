@@ -238,6 +238,15 @@ struct ReadingOrderEditorObserverTests {
         #expect(!observer.isDeleting)
     }
 
+    /// The app has already said why it failed; asking again over that would be a second dialog.
+    @Test func aDeleteThatFailsReturnsToTheEditorWithoutAskingAgain() {
+        let deletion = Fixture.deletion(OrderFollowersUiOnlyYou.shared, isDeleting: true)
+        let observer = Fixture.observer(Fixture.ready(deletion: deletion))
+        observer.apply(Fixture.ready(deletion: Fixture.deletion(OrderFollowersUiOnlyYou.shared)))
+        #expect(!observer.isDeleting)
+        #expect(!observer.isConfirmingDelete)
+    }
+
     /// An open dialog keeps the sentence it opened with, so the question waits for the count that is on its way.
     @Test func theQuestionWaitsForTheFollowerCount() {
         let observer = Fixture.observer()

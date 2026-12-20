@@ -41,6 +41,14 @@ struct NewReadingOrderSheet: View {
             .navigationTitle(String(localized: "series.order_new_ios"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                // Between two buttons on the narrowest iPhone the system's own title would be cut short.
+                ToolbarItem(placement: .principal) {
+                    Text(String(localized: "series.order_new_ios"))
+                        .font(.headline)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .accessibilityAddTraits(.isHeader)
+                }
                 ToolbarItem(placement: .cancellationAction) {
                     Button(String(localized: "common.cancel"), action: onCancel)
                         .disabled(form.isCreating)

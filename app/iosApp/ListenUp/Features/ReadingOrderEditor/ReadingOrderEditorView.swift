@@ -71,6 +71,7 @@ private struct ReadingOrderEditorList: View {
     let observer: ReadingOrderEditorObserver
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .body) private var badgeSize: CGFloat = 22
     @FocusState private var isNameFocused: Bool
     @AccessibilityFocusState private var focus: ReadingOrderFocus?
 
@@ -119,9 +120,9 @@ private struct ReadingOrderEditorList: View {
                 HStack(spacing: Spacing.m) {
                     // The system's own insert badge, above its delete badges, which stop growing at about this size.
                     Image(systemName: "plus.circle.fill")
+                        .resizable()
                         .foregroundStyle(.white, Color(.systemGreen))
-                        .imageScale(.large)
-                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                        .frame(width: min(badgeSize, 40), height: min(badgeSize, 40))
                         .opacity(observer.isDeleting ? 0.4 : 1)
                     Text(String(localized: "series.order_add_books_button_ios"))
                         .foregroundStyle(observer.isDeleting ? Color.secondary : Color.luTint)

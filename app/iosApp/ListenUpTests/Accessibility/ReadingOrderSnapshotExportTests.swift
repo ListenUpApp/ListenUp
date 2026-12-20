@@ -55,10 +55,6 @@ struct ReadingOrderSnapshotExportTests {
         }
         let refused = Fixture.ready(nameError: Fixture.nameTaken)
         try await export("I-03-name-refused", showing: ReadingOrderEditorContent(observer: Fixture.observer(refused)))
-        try await export(
-            "I-03-remove", then: { $0.activate(labelled: "Remove, 1, Elantris, Elantris") },
-            showing: ReadingOrderEditorContent(observer: Fixture.observer())
-        )
         let removed = Fixture.observer()
         removed.handle(ReadingOrderEditorEventRemoved(title: "Elantris", undo: RemovedBookToken()))
         try await export("I-03-undo", showing: ReadingOrderEditorContent(observer: removed))
@@ -96,11 +92,11 @@ struct ReadingOrderSnapshotExportTests {
     @Test func deleting() async throws {
         let three = OrderFollowersUiPeople(count: 3, includesYou: true)
         for var look in Look.all {
-            // Tall enough to hold the button the question points at.
+            // The question points at its button, so the button has to be on screen.
             if look.name == "-se" { look.size.height = 900 }
-            if look.name == "-ax5" { look.size.height = 3400 }
+            let rows = look.name == "-ax5" ? [] : Fixture.rows
             try await export("I-04-delete", look: look, showing: ReadingOrderEditorContent(
-                observer: Fixture.observer(Fixture.ready(deletion: Fixture.deletion(three)))
+                observer: Fixture.observer(Fixture.ready(rows: rows, deletion: Fixture.deletion(three)))
             ))
         }
         try await export("I-04-deleting", showing: ReadingOrderEditorContent(

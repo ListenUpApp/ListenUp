@@ -171,8 +171,11 @@ final class ReadingOrderEditorObserver {
         seriesName = ready.seriesName
         rows = ready.rows.map(ReadingOrderRow.init)
         isOnline = ready.isOnline
-        prepareQuestion(ready.deletion, isOnline: ready.isOnline)
-        deletion = ready.deletion.map { deletion in
+        let hasFailed = isDeleting && ready.deletion?.isDeleting == false
+        prepareQuestion(hasFailed ? nil : ready.deletion, isOnline: ready.isOnline)
+        // The app has said why; the question is withdrawn rather than asked again over that.
+        if hasFailed { viewModel.dismissDelete() }
+        deletion = hasFailed ? nil : ready.deletion.map { deletion in
             ReadingOrderDeletion(
                 message: ReadingOrderEditorText.deleteMessage(
                     deletion.followers, orderName: savedName, seriesName: ready.seriesName

@@ -24,7 +24,8 @@ struct AddBooksToOrderView: View {
             }
         }
         .listStyle(.insetGrouped)
-        // An empty list paints no grouped background of its own.
+        // An empty list paints itself plain, not grouped.
+        .scrollContentBackground(.hidden)
         .background(Color(.systemGroupedBackground))
         .overlay {
             if list.isLoading {
