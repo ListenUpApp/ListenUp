@@ -31,8 +31,26 @@ internal class ReadingOrderBookPicker(
         inputs.value = PickerInputs()
     }
 
-    /** The chosen books that can go in the order in [contents], in the order the list shows them. */
-    fun chosenFrom(contents: ReadingOrderContents.Open): List<BookId> = contents.choosable(inputs.value.chosen)
+    /**
+     * Takes the chosen books that can go in the order in [contents], in the order the list shows them, and starts the
+     * list afresh. Null, changing nothing, when there are none.
+     */
+    fun take(contents: ReadingOrderContents.Open): TakenBooks? {
+        val input = inputs.value
+        val books = contents.choosable(input.chosen)
+        if (books.isEmpty()) return null
+        clear()
+        return TakenBooks(books, input.query)
+    }
+
+    /** Chooses [taken] again: they couldn't be added. */
+    fun putBack(taken: TakenBooks) =
+        inputs.update { input ->
+            PickerInputs(
+                query = input.query.ifEmpty { taken.query },
+                chosen = input.chosen + taken.books.map { it.value },
+            )
+        }
 
     private fun render(
         contents: ReadingOrderContents.Open,
@@ -81,6 +99,12 @@ internal class ReadingOrderBookPicker(
         books = books,
     )
 }
+
+/** The books chosen when the reader asked to add them, and the search they had typed. */
+internal data class TakenBooks(
+    val books: List<BookId>,
+    val query: String,
+)
 
 private data class PickerInputs(
     val query: String = "",

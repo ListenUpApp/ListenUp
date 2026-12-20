@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.domain.model.ReadingOrder
 import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
 import com.calypsan.listenup.client.domain.readingorder.isAboutTheName
 import com.calypsan.listenup.client.domain.readingorder.observeReadingOrderAccess
@@ -61,6 +62,9 @@ class ReadingOrderEditorViewModel internal constructor(
 
     private val inputs = MutableStateFlow(EditorInputs())
 
+    /** The entries taken out that the stored order may still list, so that a second tap on one does nothing. */
+    private val leaving = mutableSetOf<String>()
+
     /** The order as stored. Read by value too, so that an action sees the change the one before it made. */
     private val contents: StateFlow<ReadingOrderContents> =
         observeReadingOrderContents(
@@ -68,7 +72,7 @@ class ReadingOrderEditorViewModel internal constructor(
             readingOrders = readingOrderRepository,
             seriesRepository = seriesRepository,
             access = observeReadingOrderAccess(userRepository, permissionsRepository),
-        ).onEach { if (it is ReadingOrderContents.Open) settle(it.entryIds) }
+        ).onEach { if (it is ReadingOrderContents.Open) catchUp(it) }
             .stateIn(viewModelScope, WhileSubscribedForUi, ReadingOrderContents.Loading)
 
     private val bookPicker = ReadingOrderBookPicker(contents)
@@ -101,8 +105,8 @@ class ReadingOrderEditorViewModel internal constructor(
     // ── Name ────────────────────────────────────────────────────────────────────
 
     /**
-     * Save [name]: when its field loses focus, on Done or Enter, and before the screen closes. A name that is
-     * refused shows as [ReadingOrderEditorUiState.Ready.nameError], and the saved one stays.
+     * Save [name]: when its field loses focus, and on Done or Enter. A name that is refused shows as
+     * [ReadingOrderEditorUiState.Ready.nameError], and the saved one stays. On the way out, use [commitNameOnLeaving].
      */
     fun commitName(name: String) {
         if (open() == null) return
@@ -110,6 +114,23 @@ class ReadingOrderEditorViewModel internal constructor(
             when (val result = readingOrderRepository.rename(id, name)) {
                 is AppResult.Success -> clearNameError()
                 is AppResult.Failure -> refuseName(result.error)
+            }
+        }
+    }
+
+    /**
+     * Save [name] as the screen closes, when there is no field left to show an error under: a name that is refused is
+     * reported like any other failure. Does nothing when [name] is the saved one.
+     */
+    fun commitNameOnLeaving(name: String) {
+        if (open() == null) return
+        write {
+            // As stored now: losing focus on the way out may have saved this very name already.
+            val stored = storedOrder() ?: return@write
+            if (name.trim() == stored.name) return@write
+            when (val result = readingOrderRepository.rename(id, name)) {
+                is AppResult.Success -> clearNameError()
+                is AppResult.Failure -> errorBus.emit(result.error)
             }
         }
     }
@@ -157,6 +178,7 @@ class ReadingOrderEditorViewModel internal constructor(
         entryId: String,
         target: (index: Int) -> Int,
     ) {
+        dropLifted()
         val rows = open()?.let { inputs.value.shownRows(it) } ?: return
         val moved = rows.moved(entryId, target) ?: return
         announce(moved, entryId, ReadingOrderEditorEvent::Moved)
@@ -165,12 +187,13 @@ class ReadingOrderEditorViewModel internal constructor(
 
     /**
      * Pick a row up, to drag it or to move it by keyboard. Until [dropLifted] or [cancelLift], [moveLifted] moves it
-     * without saving and no other device's change moves the rows.
+     * without saving and no other device's change moves the rows. One still lifted is put down first.
      */
     fun liftEntry(entryId: String) {
+        dropLifted()
         val rows = open()?.let { inputs.value.shownRows(it) } ?: return
         if (rows.none { it.entryId == entryId }) return
-        inputs.update { it.copy(lift = Lift(entryId, rows.map { row -> row.entryId })) }
+        inputs.update { it.copy(lift = Lift(entryId, start = rows.map { row -> row.entryId })) }
         announce(rows, entryId, ReadingOrderEditorEvent::Lifted)
     }
 
@@ -183,16 +206,19 @@ class ReadingOrderEditorViewModel internal constructor(
         announce(moved, lift.entryId, ReadingOrderEditorEvent::Moved)
     }
 
-    /** Put the lifted row down where it is, and save once. */
+    /**
+     * Put the lifted row down, and save once if it moved. Only that row moves: what another device did to the others
+     * meanwhile shows now, and stays.
+     */
     fun dropLifted() {
         val contents = open() ?: return
         val input = inputs.value
         val lift = input.lift ?: return
-        val dropped = input.shownRows(contents)
-        val unlifted = input.copy(lift = null).shownRows(contents)
+        val resting = input.restingRows(contents)
+        val dropped = lift.putDownOn(resting)
         inputs.update { it.copy(lift = null) }
         announce(dropped, lift.entryId, ReadingOrderEditorEvent::Dropped)
-        if (dropped != unlifted) save(dropped)
+        if (dropped != resting) save(dropped)
     }
 
     /** Put the lifted row back where it was. */
@@ -209,14 +235,7 @@ class ReadingOrderEditorViewModel internal constructor(
         write {
             when (val result = readingOrderRepository.reorder(id, arrangement.order.map(::ReadingOrderEntryId))) {
                 is AppResult.Success -> {
-                    val before = (contents.value as? ReadingOrderContents.Open)?.entryIds
-                    inputs.update { input ->
-                        if (input.arrangement === arrangement) {
-                            input.copy(arrangement = arrangement.copy(savedOver = before))
-                        } else {
-                            input
-                        }
-                    }
+                    release(arrangement)
                 }
 
                 is AppResult.Failure -> {
@@ -228,15 +247,28 @@ class ReadingOrderEditorViewModel internal constructor(
     }
 
     /**
-     * The stored order is now [storedIds]: stop showing the reader's own arrangement once it is stored, or once it
-     * was and something newer has replaced it.
+     * [saved] is stored: show the stored order from now on. [contents] may already be up to date, another device's
+     * change on top included, and then nothing more will come to say so.
      */
-    private fun settle(storedIds: List<String>) =
+    private suspend fun release(saved: Arrangement) {
+        val stored = storedOrder()?.entries
+        val known = (contents.value as? ReadingOrderContents.Open)?.run { order.entries }
+        val awaited = if (stored == known) null else saved.copy(savedOver = known)
+        inputs.update { if (it.arrangement === saved) it.copy(arrangement = awaited) else it }
+    }
+
+    /**
+     * The order is now stored as in [current]: stop showing the reader's own arrangement once it is stored, or once
+     * it was and something newer has replaced it.
+     */
+    private fun catchUp(current: ReadingOrderContents.Open) {
+        val _ = leaving.retainAll(current.order.entries.map { it.id.value })
         inputs.update { input ->
             val arrangement = input.arrangement ?: return@update input
-            val isReplaced = arrangement.savedOver != null && arrangement.savedOver != storedIds
-            if (isReplaced || arrangement.order == storedIds) input.copy(arrangement = null) else input
+            val isReplaced = arrangement.savedOver != null && arrangement.savedOver != current.order.entries
+            if (isReplaced || arrangement.order == current.entryIds) input.copy(arrangement = null) else input
         }
+    }
 
     private fun announce(
         rows: List<OrderedBookRow>,
@@ -249,15 +281,17 @@ class ReadingOrderEditorViewModel internal constructor(
 
     // ── Books ───────────────────────────────────────────────────────────────────
 
-    /** Take a row out of the order. [ReadingOrderEditorEvent.Removed] follows, with its Undo. */
+    /** Take a row out of the order. [ReadingOrderEditorEvent.Removed] follows, once, with its Undo. */
     fun removeEntry(entryId: String) {
         val contents = open() ?: return
-        val rows = inputs.value.shownRows(contents)
+        val rows = inputs.value.restingRows(contents)
         val row = rows.firstOrNull { it.entryId == entryId } ?: return
+        if (!leaving.add(entryId)) return
         val token = RemovedBookToken()
         // On record at once, so that the next removal knows this book's place even before this one is saved.
         undoable[token] =
             RemovedBook(
+                title = row.book.title,
                 entry = row.asEntry(),
                 above =
                     contents
@@ -274,13 +308,17 @@ class ReadingOrderEditorViewModel internal constructor(
 
                 is AppResult.Failure -> {
                     val _ = undoable.remove(token)
+                    val _ = leaving.remove(entryId)
                     errorBus.emit(result.error)
                 }
             }
         }
     }
 
-    /** Put the book [token] stands for back where it was. Works once; if it can't be saved, it works again. */
+    /**
+     * Put the book [token] stands for back where it was. Works once. If it can't be saved,
+     * [ReadingOrderEditorEvent.Removed] comes again with the same token, so that Undo is on offer again.
+     */
     fun undoRemove(token: RemovedBookToken) {
         if (open() == null) return
         val removed = undoable.remove(token) ?: return
@@ -291,6 +329,7 @@ class ReadingOrderEditorViewModel internal constructor(
                 is AppResult.Failure -> {
                     undoable[token] = removed
                     errorBus.emit(result.error)
+                    val _ = eventChannel.trySend(ReadingOrderEditorEvent.Removed(removed.title, token))
                 }
             }
         }
@@ -306,16 +345,17 @@ class ReadingOrderEditorViewModel internal constructor(
 
     /** Puts [removed] back behind the nearest entry that was above it and is still here, or first when none is. */
     private suspend fun restore(removed: RemovedBook): AppResult<Unit> {
-        // Read now, not from [contents], which may not have caught up with the change saved just before this one.
-        val stored =
-            readingOrderRepository
-                .observeReadingOrders()
-                .first()
-                .orders
-                .firstOrNull { it.id == id }
-        val after = stored?.let { removed.neighbourIn(it.entries) }?.id
+        val after = storedOrder()?.let { removed.neighbourIn(it.entries) }?.id
         return readingOrderRepository.restoreBook(id, removed.entry.bookId, after)
     }
+
+    /** The order as stored at this moment. [contents] may not have caught up with the change saved just before. */
+    private suspend fun storedOrder(): ReadingOrder? =
+        readingOrderRepository
+            .observeReadingOrders()
+            .first()
+            .orders
+            .firstOrNull { it.id == id }
 
     /** Search the books to add by title. */
     fun changeBookQuery(query: String) {
@@ -333,21 +373,20 @@ class ReadingOrderEditorViewModel internal constructor(
     }
 
     /**
-     * Add the chosen books at the end, in the order the list shows them. [ReadingOrderEditorEvent.BooksAdded]
-     * follows, and the list starts afresh; if they can't be added, they stay chosen.
+     * Add the chosen books at the end, in the order the list shows them, and start the list afresh. The list may
+     * close at once. [ReadingOrderEditorEvent.BooksAdded] follows; if they can't be added, they are chosen again.
      */
     fun addSelectedBooks() {
-        if (open() == null) return
+        // Taken now, not when their turn to be written comes: closing the list meanwhile forgets the choice.
+        val taken = open()?.let(bookPicker::take) ?: return
         write {
-            val chosen = open()?.let(bookPicker::chosenFrom).orEmpty()
-            if (chosen.isEmpty()) return@write
-            when (val result = readingOrderRepository.addBooks(id, chosen)) {
+            when (val result = readingOrderRepository.addBooks(id, taken.books)) {
                 is AppResult.Success -> {
-                    bookPicker.clear()
                     val _ = eventChannel.trySend(ReadingOrderEditorEvent.BooksAdded(result.data))
                 }
 
                 is AppResult.Failure -> {
+                    bookPicker.putBack(taken)
                     errorBus.emit(result.error)
                 }
             }
@@ -448,22 +487,25 @@ private data class EditorInputs(
     val deletion: Deletion? = null,
 ) {
     /** The rows as the reader has them: mid-drag, else as last arranged, else as stored. */
-    fun shownRows(contents: ReadingOrderContents.Open): List<OrderedBookRow> =
-        when (val wanted = lift?.order ?: arrangement?.order) {
-            null -> contents.rows
-            else -> contents.rows.arrangedBy(wanted)
-        }
+    fun shownRows(contents: ReadingOrderContents.Open): List<OrderedBookRow> {
+        val resting = restingRows(contents)
+        return lift?.heldOver(resting) ?: resting
+    }
+
+    /** The rows without the drag in progress. */
+    fun restingRows(contents: ReadingOrderContents.Open): List<OrderedBookRow> =
+        if (arrangement == null) contents.rows else contents.rows.arrangedBy(arrangement.order)
 }
 
 /**
  * The entry ids in the sequence the reader gave them, shown until it is the stored one.
  *
- * @property savedOver once saved, the sequence this device still showed as stored at that moment. Anything else that
+ * @property savedOver once saved, the entries this device still had as stored at that moment. Anything else that
  *   arrives is the save, or newer.
  */
 private data class Arrangement(
     val order: List<String>,
-    val savedOver: List<String>? = null,
+    val savedOver: List<ReadingOrderEntry>? = null,
 )
 
 /**
@@ -475,6 +517,7 @@ private data class Arrangement(
  *   return to their places whichever is put back first.
  */
 private data class RemovedBook(
+    val title: String,
     val entry: ReadingOrderEntry,
     val above: List<ReadingOrderEntry>,
 ) {
@@ -496,11 +539,38 @@ private fun ReadingOrderContents.Open.entriesAs(rows: List<OrderedBookRow>): Lis
 
 private fun OrderedBookRow.asEntry() = ReadingOrderEntry(ReadingOrderEntryId(entryId), book.id)
 
-/** A row picked up, and the sequence it has made so far. */
+/**
+ * A row picked up.
+ *
+ * @property start the entry ids as they were when it was picked up.
+ * @property order the sequence it has made of them so far.
+ */
 private data class Lift(
     val entryId: String,
-    val order: List<String>,
-)
+    val start: List<String>,
+    val order: List<String> = start,
+) {
+    /** Whether it is anywhere but where it was picked up. Rows that came or went meanwhile don't count. */
+    private val hasMoved: Boolean get() = start.filter { it in order } != order.filter { it in start }
+
+    /** [rows] during the drag: in its own sequence, whatever another device does to them. */
+    fun heldOver(rows: List<OrderedBookRow>): List<OrderedBookRow> = rows.withHeld(rows.others().arrangedBy(order))
+
+    /** [rows] once it is put down: as they are by now, but with the one row under the row it was held under. */
+    fun putDownOn(rows: List<OrderedBookRow>): List<OrderedBookRow> =
+        if (hasMoved) rows.withHeld(rows.others()) else rows
+
+    private fun List<OrderedBookRow>.others() = filterNot { it.entryId == entryId }
+
+    /** [others] with the held row, if it is still among these, under the nearest row above it that is still here. */
+    private fun List<OrderedBookRow>.withHeld(others: List<OrderedBookRow>): List<OrderedBookRow> {
+        val held = firstOrNull { it.entryId == entryId } ?: return others
+        val above = order.takeWhile { it != entryId }.reversed()
+        val neighbour = above.firstNotNullOfOrNull { id -> others.firstOrNull { it.entryId == id } }
+        val at = others.indexOf(neighbour) + 1
+        return (others.take(at) + held + others.drop(at)).numbered()
+    }
+}
 
 private data class Deletion(
     val followerCount: Int? = null,

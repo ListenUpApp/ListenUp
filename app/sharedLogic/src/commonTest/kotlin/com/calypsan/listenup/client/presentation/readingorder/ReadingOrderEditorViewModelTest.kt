@@ -190,6 +190,36 @@ class ReadingOrderEditorViewModelTest :
             }
         }
 
+        test("a name refused on the way out is reported, the screen being gone") {
+            runTest {
+                val editor = openEditor()
+                val taken = ReadingOrderError.NameAlreadyExists()
+                editor.failWith(taken)
+
+                editor.errorBus.errors.test {
+                    editor.viewModel.commitNameOnLeaving("Taken")
+                    editor.leave()
+                    awaitItem() shouldBe taken
+                }
+            }
+        }
+
+        test("a new name is saved on the way out, and the saved one is left alone") {
+            runTest {
+                val editor = openEditor()
+                editor.viewModel.commitNameOnLeaving(" Reading with Vin ")
+                advanceUntilIdle()
+                editor.ready.name shouldBe "Reading with Vin"
+
+                editor.failWith(TransportError.NetworkUnavailable())
+                editor.errorBus.errors.test {
+                    editor.viewModel.commitNameOnLeaving("Reading with Vin ")
+                    advanceUntilIdle()
+                    expectNoEvents()
+                }
+            }
+        }
+
         // ── Moving ──────────────────────────────────────────────────────────────
 
         test("a book moves one place, to either end, or to any place, and says where it landed") {
@@ -276,6 +306,63 @@ class ReadingOrderEditorViewModelTest :
             }
         }
 
+        test("another device's change that lands while a move is being saved shows once it is") {
+            runTest {
+                val editor = openEditor()
+                val answering = CompletableDeferred<Unit>()
+                editor.writes.afterRearranging = { answering.await() }
+
+                editor.viewModel.moveToTop("ultimate-3")
+                editor.echo { order ->
+                    val reversed = order.entries.reversed()
+                    order.copy(entries = reversed.take(1) + arrived + reversed.drop(1))
+                }
+                advanceUntilIdle()
+                answering.complete(Unit)
+                advanceUntilIdle()
+
+                editor.stored shouldContainExactly ["secret-history", "well", "final-empire", "elantris", "alloy"]
+                editor.listed shouldContainExactly editor.stored
+            }
+        }
+
+        test("a book another device puts in while a move is being saved shows where it is stored") {
+            runTest {
+                val editor = openEditor()
+                val saving = CompletableDeferred<Unit>()
+                editor.writes.beforeWriting = { saving.await() }
+
+                editor.viewModel.moveToTop("ultimate-3")
+                editor.echo { it.copy(entries = it.entries.take(1) + arrived + it.entries.drop(1)) }
+                advanceUntilIdle()
+                val shownMeanwhile = editor.listed
+                saving.complete(Unit)
+                advanceUntilIdle()
+
+                editor.stored shouldContainExactly ["alloy", "elantris", "well", "final-empire", "secret-history"]
+                editor.listed shouldContainExactly editor.stored
+                shownMeanwhile shouldContainExactly editor.stored
+            }
+        }
+
+        test("a book moved past one the editor doesn't list leaves that one behind the book it follows") {
+            runTest {
+                val editor = openEditor(held = setOf("final-empire"))
+
+                editor.viewModel.moveToTop("ultimate-3")
+                advanceUntilIdle()
+                editor.stored shouldContainExactly ["alloy", "elantris", "final-empire", "secret-history"]
+
+                editor.viewModel.moveToBottom("ultimate-3")
+                advanceUntilIdle()
+                editor.stored shouldContainExactly ["elantris", "final-empire", "secret-history", "alloy"]
+
+                editor.viewModel.moveToTop("ultimate-2")
+                advanceUntilIdle()
+                editor.stored shouldContainExactly ["secret-history", "elantris", "final-empire", "alloy"]
+            }
+        }
+
         test("a move that can't be saved goes back, and reports why") {
             runTest {
                 val editor = openEditor()
@@ -332,14 +419,69 @@ class ReadingOrderEditorViewModelTest :
 
                 editor.echo { order ->
                     val others = order.entries.filterNot { it.id.value == "ultimate-2" }.reversed()
-                    order.copy(entries = others + ReadingOrderEntry(ReadingOrderEntryId("added"), BookId("well")))
+                    order.copy(entries = listOf(others.first(), arrived) + others.drop(1))
                 }
                 advanceUntilIdle()
+
                 editor.listed shouldContainExactly ["final-empire", "elantris", "alloy", "well"]
+            }
+        }
+
+        test("a drop moves its one book, and leaves the others as another device has put them meanwhile") {
+            runTest {
+                val editor = openEditor()
+                editor.viewModel.events.test {
+                    editor.viewModel.liftEntry("ultimate-0")
+                    editor.viewModel.moveLifted(toIndex = 2)
+                    repeat(2) { awaitItem() }
+                    editor.echo { order ->
+                        val reversed = order.entries.reversed()
+                        order.copy(entries = listOf(reversed.first(), arrived) + reversed.drop(1))
+                    }
+                    advanceUntilIdle()
+                    editor.listed shouldContainExactly
+                        ["final-empire", "secret-history", "elantris", "alloy", "well"]
+
+                    editor.viewModel.dropLifted()
+                    // Still under Secret History, which the other device has put third.
+                    awaitItem() shouldBe ReadingOrderEditorEvent.Dropped("elantris", position = 4, total = 5)
+                }
+                advanceUntilIdle()
+
+                editor.stored shouldContainExactly ["alloy", "well", "secret-history", "elantris", "final-empire"]
+                editor.listed shouldContainExactly editor.stored
+            }
+        }
+
+        test("a book dropped where it was lifted leaves another device's rearrangement alone") {
+            runTest {
+                val editor = openEditor()
+                editor.viewModel.liftEntry("ultimate-0")
+                // There and back again is nowhere.
+                editor.viewModel.moveLifted(toIndex = 2)
+                editor.viewModel.moveLifted(toIndex = 0)
+                editor.echo { it.copy(entries = it.entries.reversed()) }
+                advanceUntilIdle()
 
                 editor.viewModel.dropLifted()
                 advanceUntilIdle()
-                editor.stored shouldContainExactly ["final-empire", "elantris", "alloy", "well"]
+
+                editor.writes.reorders.shouldBeEmpty()
+                editor.listed shouldContainExactly ["alloy", "secret-history", "final-empire", "elantris"]
+            }
+        }
+
+        test("a move from the menu puts a lifted book down first, so neither is lost") {
+            runTest {
+                val editor = openEditor()
+                editor.viewModel.liftEntry("ultimate-0")
+                editor.viewModel.moveLifted(toIndex = 1)
+
+                editor.viewModel.moveToTop("ultimate-3")
+                advanceUntilIdle()
+
+                editor.ready.liftedEntryId.shouldBeNull()
+                editor.stored shouldContainExactly ["alloy", "final-empire", "elantris", "secret-history"]
             }
         }
 
@@ -420,6 +562,35 @@ class ReadingOrderEditorViewModelTest :
                     advanceUntilIdle()
                     editor.listed shouldContainExactly ["elantris", "secret-history", "alloy"]
                 }
+            }
+        }
+
+        test("a second tap on Remove takes nothing more out, and says nothing more") {
+            runTest {
+                val editor = openEditor()
+
+                editor.viewModel.events.test {
+                    editor.viewModel.removeEntry("ultimate-1")
+                    editor.viewModel.removeEntry("ultimate-1")
+                    val _ = awaitRemoved("final-empire")
+                    advanceUntilIdle()
+                    expectNoEvents()
+                }
+            }
+        }
+
+        test("a book whose removal failed can be taken out again") {
+            runTest {
+                val editor = openEditor()
+                editor.failWith(TransportError.NetworkUnavailable())
+                editor.viewModel.removeEntry("ultimate-1")
+                advanceUntilIdle()
+
+                editor.failWith(null)
+                editor.viewModel.removeEntry("ultimate-1")
+                advanceUntilIdle()
+
+                editor.listed shouldContainExactly ["elantris", "secret-history", "alloy"]
             }
         }
 
@@ -561,7 +732,7 @@ class ReadingOrderEditorViewModelTest :
             }
         }
 
-        test("an undo that fails reports why, and works again") {
+        test("an undo that fails reports why, and is offered again") {
             runTest {
                 val editor = openEditor()
                 val held = BookError.HeldForReview()
@@ -575,9 +746,10 @@ class ReadingOrderEditorViewModelTest :
                         editor.viewModel.undoRemove(undo)
                         awaitItem() shouldBe held
                     }
+                    val again = awaitRemoved("final-empire")
 
                     editor.failWith(null)
-                    editor.viewModel.undoRemove(undo)
+                    editor.viewModel.undoRemove(again)
                     advanceUntilIdle()
                 }
                 editor.listed shouldContainExactly ["elantris", "final-empire", "secret-history", "alloy"]
@@ -701,6 +873,9 @@ class ReadingOrderEditorViewModelTest :
             }
         }
     })
+
+/** Well of Ascension, put in the order by another device. */
+private val arrived = ReadingOrderEntry(ReadingOrderEntryId("arrived"), BookId("well"))
 
 private val withoutFinalEmpire = library.filterNot { it.id.value == "final-empire" }
 

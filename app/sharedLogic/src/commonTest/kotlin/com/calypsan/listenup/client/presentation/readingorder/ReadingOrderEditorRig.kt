@@ -38,6 +38,9 @@ internal class HeldUpOrders(
     /** Runs inside every rearranging, rename and delete, before it takes effect. */
     var beforeWriting: suspend () -> Unit = {}
 
+    /** Runs inside every rearranging, once it has taken effect and before the caller hears of it. */
+    var afterRearranging: suspend () -> Unit = {}
+
     /** The entry ids of every reorder asked for. */
     val reorders = mutableListOf<List<String>>()
 
@@ -47,7 +50,7 @@ internal class HeldUpOrders(
     ): AppResult<Unit> {
         reorders += orderedEntryIds.map { it.value }
         beforeWriting()
-        return orders.reorder(id, orderedEntryIds)
+        return orders.reorder(id, orderedEntryIds).also { afterRearranging() }
     }
 
     override suspend fun rename(

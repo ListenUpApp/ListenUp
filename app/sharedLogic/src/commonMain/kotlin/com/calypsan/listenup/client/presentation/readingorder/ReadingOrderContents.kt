@@ -13,6 +13,7 @@ import com.calypsan.listenup.client.presentation.seriesdetail.unfoldedSections
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderId
 import com.calypsan.listenup.core.SeriesId
+import com.calypsan.listenup.domain.readingorder.ReadingOrderArrangement
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -132,16 +133,16 @@ private fun ReadingOrder.rowsFrom(series: OrderSeries): List<OrderedBookRow> {
 }
 
 /**
- * These rows in the sequence [entryIds] gives. One it doesn't name, which another device has just added, follows the
- * rest; one it names that is no longer here is passed over.
+ * These rows in the sequence [entryIds] gives, by the rule a save follows: one it doesn't name, which another device
+ * has just put in, stays beside the row it follows; one it names that is no longer here is passed over.
  */
 internal fun List<OrderedBookRow>.arrangedBy(entryIds: List<String>): List<OrderedBookRow> {
     val byId = associateBy { it.entryId }
-    val named = entryIds.mapNotNull(byId::get)
-    return (named + (this - named.toSet())).numbered()
+    return ReadingOrderArrangement.arrange(byId.keys.toList(), entryIds).map(byId::getValue).numbered()
 }
 
-private fun List<OrderedBookRow>.numbered(): List<OrderedBookRow> =
+/** These rows with their numbers counted again from 1. */
+internal fun List<OrderedBookRow>.numbered(): List<OrderedBookRow> =
     mapIndexed { index, row ->
         row.copy(number = index + 1)
     }

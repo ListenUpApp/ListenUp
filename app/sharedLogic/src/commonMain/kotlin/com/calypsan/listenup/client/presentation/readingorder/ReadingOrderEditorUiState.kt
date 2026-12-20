@@ -154,13 +154,19 @@ sealed interface ReadingOrderEditorEvent {
         val total: Int,
     ) : ReadingOrderEditorEvent
 
-    /** A book was taken out: say so, and offer [ReadingOrderEditorViewModel.undoRemove] with [undo]. */
+    /**
+     * A book was taken out: say so, and offer [ReadingOrderEditorViewModel.undoRemove] with [undo]. It comes again,
+     * with the same [undo], when an Undo couldn't be saved.
+     */
     data class Removed(
         val title: String,
         val undo: RemovedBookToken,
     ) : ReadingOrderEditorEvent
 
-    /** The chosen books are in: close the list if it covers the editor, and say how many. */
+    /**
+     * The chosen books are in: close the list if it covers the editor, and say how many. When [count] is 0, another
+     * device put them in first: close the list and say nothing.
+     */
     data class BooksAdded(
         val count: Int,
     ) : ReadingOrderEditorEvent

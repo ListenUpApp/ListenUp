@@ -10,6 +10,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -152,11 +153,29 @@ class ReadingOrderEditorAddBooksTest :
             }
         }
 
+        test("books chosen before the list closed are added, even if a move was still being saved") {
+            runTest {
+                val editor = openEditor()
+                val saving = CompletableDeferred<Unit>()
+                editor.writes.beforeWriting = { saving.await() }
+                editor.viewModel.moveToTop("ultimate-3")
+                editor.viewModel.toggleBook("well")
+
+                editor.viewModel.addSelectedBooks()
+                editor.viewModel.clearBookPicker()
+                saving.complete(Unit)
+                advanceUntilIdle()
+
+                editor.stored shouldContainExactly ["alloy", "elantris", "final-empire", "secret-history", "well"]
+            }
+        }
+
         test("books that can't be added stay chosen, and the reason is reported") {
             runTest {
                 val editor = openEditor()
                 val held = BookError.HeldForReview()
                 editor.viewModel.toggleBook("well")
+                editor.viewModel.changeBookQuery("we")
                 editor.failWith(held)
 
                 editor.errorBus.errors.test {
@@ -166,6 +185,7 @@ class ReadingOrderEditorAddBooksTest :
                 advanceUntilIdle()
 
                 editor.picker.selectedCount shouldBe 1
+                editor.picker.query shouldBe "we"
                 editor.stored.size shouldBe 4
             }
         }
