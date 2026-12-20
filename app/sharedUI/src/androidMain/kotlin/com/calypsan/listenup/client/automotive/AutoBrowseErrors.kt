@@ -18,8 +18,9 @@ import kotlinx.coroutines.flow.map
  * Whether the Auto browse surface should answer with the typed signed-out error instead of
  * content (#1239): a decided sign-in ([isDecided]) outside the shell ([isInShell]). One still
  * undecided must NOT flash a sign-in prompt — browse reads Room and works offline while a stored
- * session is being restored or can't be read — and a lapsed session is in the shell: credentials are dead but local data is intact (never stranded), so browse serves the
- * Room mirror, exactly like the in-app shell's non-blocking "sign in to sync" affordance.
+ * session is being restored or can't be read — and a lapsed session is in the shell: credentials are
+ * dead but local data is intact (never stranded), so browse serves the Room mirror, exactly like the
+ * in-app shell's non-blocking "sign in to sync" affordance.
  *
  * Read through [isInShell] so the mapping exists once: `AssistantReadiness.signedIn` tells an
  * assistant no one is signed in for exactly these states.

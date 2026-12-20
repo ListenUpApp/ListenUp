@@ -5,8 +5,9 @@ import Foundation
 ///
 /// The same wall Android Auto puts up (`browseNeedsSignIn`): only once the sign-in is decided and no one is signed in.
 /// A sign-in still undecided never walls, so a car that connects while a stored session is still being read, or can't
-/// be, shows the library this device holds rather than flashing a prompt; a lapsed session keeps its library too (never stranded). The flag
-/// follows the shared auth state both ways, so signing in or out on the phone changes the car in place.
+/// be, shows the library this device holds rather than flashing a prompt; a lapsed session keeps its library too
+/// (never stranded). The flag follows the shared auth state both ways, so signing in or out on the phone changes the
+/// car in place.
 @Observable
 final class CarPlaySignInWrapper {
     private(set) var isWallUp = false
