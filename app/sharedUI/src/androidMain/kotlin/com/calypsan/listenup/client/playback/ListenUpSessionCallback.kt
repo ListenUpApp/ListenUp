@@ -11,6 +11,7 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import com.calypsan.listenup.client.automotive.AutoBrowseErrors
+import com.calypsan.listenup.client.automotive.BrowseTree
 import com.calypsan.listenup.client.automotive.CarSignIn
 import com.calypsan.listenup.client.automotive.BrowseTreeProvider
 import com.calypsan.listenup.client.automotive.CoverUri
@@ -174,6 +175,30 @@ internal class ListenUpSessionCallback(
         logger.debug { "onGetLibraryRoot" }
         val root = browseTree.getRoot()
         return Futures.immediateFuture(LibraryResult.ofItem(root, params))
+    }
+
+    /**
+     * Accepts a subscription to any node the tree can serve, whatever the sign-in says.
+     *
+     * Media3's default asks [onGetItem] and keeps the subscription only if it answers with a browsable item. Behind
+     * the sign-in wall that is an error, so a car that connected signed out was subscribed to nothing: it could not be
+     * told when the wall came down, and kept it until the driver browsed again. The wall is [onGetChildren]'s answer;
+     * a subscription only says who to tell when that answer changes. An id the tree doesn't know is still refused.
+     */
+    override fun onSubscribe(
+        session: MediaLibrarySession,
+        browser: MediaSession.ControllerInfo,
+        parentId: String,
+        params: MediaLibraryService.LibraryParams?,
+    ): ListenableFuture<LibraryResult<Void>> {
+        if (!BrowseTree.isBrowsable(parentId)) {
+            return Futures.immediateFuture(LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE))
+        }
+        if (browser.controllerVersion != MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION) {
+            // As the default does: a legacy browser is sent the children as it subscribes, a Media3 one asks when told.
+            session.notifyChildrenChanged(browser, parentId, Int.MAX_VALUE, params)
+        }
+        return Futures.immediateFuture(LibraryResult.ofVoid(params))
     }
 
     override fun onGetChildren(

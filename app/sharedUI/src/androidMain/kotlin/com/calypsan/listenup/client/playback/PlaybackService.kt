@@ -13,9 +13,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
-import com.calypsan.listenup.client.automotive.BrowseTree
 import com.calypsan.listenup.client.automotive.BrowseTreeProvider
-import com.calypsan.listenup.client.automotive.browseWallChanges
+import com.calypsan.listenup.client.automotive.refreshAtWallChanges
 import com.calypsan.listenup.client.data.auth.SignInDecision
 import com.calypsan.listenup.client.di.activatePlaybackController
 import com.calypsan.listenup.client.domain.repository.AuthSession
@@ -346,7 +345,7 @@ class PlaybackService :
         // onGetLibraryRoot is exempt from replication by design (it is part of a legacy browser's
         // connection handshake), which is why the root must stay ungated and this must be set:
         // the two are complementary, not alternatives. The state self-clears on the next
-        // successful library result, which is exactly what observeSignInForBrowseRefresh's
+        // successful library result, which is exactly what refreshAtWallChanges's
         // notifyChildrenChanged provokes.
         builder.setLibraryErrorReplicationMode(
             MediaLibrarySession.LIBRARY_ERROR_REPLICATION_MODE_FATAL,
@@ -446,32 +445,10 @@ class PlaybackService :
         refreshSystemStrings()
     }
 
-    /**
-     * Re-query the Auto browse tree whenever the sign-in wall goes up or comes down (#1245).
-     *
-     * A head unit caches what it was last handed and has no reason of its own to ask again: signing
-     * in on the phone left the car showing a sign-in wall over a readable library, signing out left
-     * it showing a library the listener had left, and a tree served while the sign-in was still
-     * undecided stayed as it was once the sign-in turned out to be signed out.
-     * `notifyChildrenChanged` is the signal that closes that loop, and every statically-known node
-     * gets it: refreshing only the root would leave a unit parked on By Series still staring at the
-     * stale answer.
-     *
-     * The change itself comes from [browseWallChanges], which derives it from the same predicate the
-     * browse callbacks gate on, so the refresh cannot disagree with the wall it puts up or clears.
-     */
+    /** Keeps what a browsing car shows in step with the sign-in: see [refreshAtWallChanges]. */
     private fun observeWallForBrowseRefresh() {
-        serviceScope.launch {
-            authSession.authState.browseWallChanges().collect {
-                val session = mediaLibrarySession ?: return@collect
-                logger.info { "Sign-in wall changed — refreshing the Auto browse tree" }
-                BrowseTree.BROWSABLE_NODES.forEach { node ->
-                    // Int.MAX_VALUE is Media3's documented "child count unknown" — the head unit
-                    // re-queries onGetChildren for the real list, which is the whole point.
-                    session.notifyChildrenChanged(node, Int.MAX_VALUE, null)
-                }
-            }
-        }
+        val session = mediaLibrarySession ?: return
+        serviceScope.launch { session.refreshAtWallChanges(authSession.authState) }
     }
 
     /**
