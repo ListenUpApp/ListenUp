@@ -36,11 +36,12 @@ import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.ReadingOrderId
 import com.calypsan.listenup.core.SeriesId
 import com.calypsan.listenup.core.currentEpochMilliseconds
+import com.calypsan.listenup.domain.readingorder.ReadingOrderArrangement
 import com.calypsan.listenup.domain.readingorder.ReadingOrderName
 import kotlin.uuid.Uuid
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
@@ -67,22 +68,20 @@ internal class ReadingOrderRepositoryImpl(
     private val authSession: AuthSession,
     private val collectionBookDao: CollectionBookDao,
     private val channel: RpcChannel<ReadingOrderService>,
-) : ReadingOrderRepository {
     private val appScope: CoroutineScope,
+) : ReadingOrderRepository {
     override fun observeReadingOrders(): Flow<ReadingOrders> =
         combine(
             flow = orderDao.observeLive(),
             flow2 = entryDao.observeLive(),
             flow3 = followDao.observeLive(),
             flow4 = observeDisplayNames(),
-            flow5 = entryDao.observeLastChanges(),
-        ) { orders, entries, follows, displayNames, lastChanges ->
+        ) { orders, entries, follows, displayNames ->
             val entriesByOrder =
                 entries.groupBy(
                     keySelector = { it.readingOrderId },
                     valueTransform = { ReadingOrderEntry(ReadingOrderEntryId(it.syncId), BookId(it.bookId)) },
                 )
-            val entriesChangedAt = lastChanges.associate { it.readingOrderId to it.changedAt }
             ReadingOrders(
                 orders =
                     orders.map { order ->
@@ -92,7 +91,7 @@ internal class ReadingOrderRepositoryImpl(
                             name = order.name,
                             createdBy = order.createdBy,
                             makerName = displayNames[order.createdBy],
-                            lastChangedAt = maxOf(order.updatedAt, entriesChangedAt[order.id] ?: 0),
+                            lastChangedAt = order.updatedAt,
                             entries = entriesByOrder[order.id].orEmpty(),
                         )
                     },
@@ -192,10 +191,10 @@ internal class ReadingOrderRepositoryImpl(
 
     /**
      * A follow still queued is replaced by a clear rather than dropped. The server may hold an earlier choice for
+     * that series, which would come back; online, the delete would have cleared it along with the order.
      *
      * Runs in [appScope]: it can wait long for a drain, and a reader who closes the screen meanwhile has still asked
      * for the order to go.
-     * that series, which would come back; online, the delete would have cleared it along with the order.
      */
     override suspend fun delete(id: ReadingOrderId): AppResult<Unit> = appScope.async { deleteNow(id) }.await()
 
@@ -230,23 +229,27 @@ internal class ReadingOrderRepositoryImpl(
             added.forEachIndexed { index, bookId ->
                 val _ = addEntry(orderId = order.id, bookId = bookId, position = firstPosition + index, now = now)
             }
+            if (added.isNotEmpty()) markChanged(order)
             AppResult.Success(added.size)
         }
 
     /**
-     * The server puts an added book last, so a reorder behind the add moves it. That names only the entries up to
-     * the book: the server keeps whatever isn't named in its old order after them, so the rest, including entries
-     * this reader can't see, is left alone. Naming so few, it must not coalesce away a fuller reorder still queued.
+     * The server puts an added book last, so a reorder behind the add moves it. An entry no screen shows can't be
+     * [after], so the book is placed among those the reader sees, and the unseen ones keep their places.
      */
     override suspend fun restoreBook(
         id: ReadingOrderId,
         bookId: BookId,
-        index: Int,
+        after: ReadingOrderEntryId?,
     ): AppResult<Unit> =
         editOrder(id) { order ->
             val current = entryDao.liveForOrder(order.id)
             if (current.any { it.bookId == bookId.value }) return@editOrder AppResult.Success(Unit)
             refusalOfHeld([bookId])?.let { return@editOrder it }
+            val unseen = entryDao.unseenInOrder(order.id).toSet() - after?.value
+            val seen = current.map { it.syncId }.filterNot { it in unseen }
+            val found = seen.indexOf(after?.value)
+            val index = if (after != null && found < 0) seen.size else found + 1
             val restored =
                 addEntry(
                     orderId = order.id,
@@ -254,15 +257,13 @@ internal class ReadingOrderRepositoryImpl(
                     position = (entryDao.maxPosition(order.id) ?: -1) + 1,
                     now = currentEpochMilliseconds(),
                 )
-            if (index < current.size) {
-                val upToBook = current.take(index.coerceAtLeast(0)) + restored
-                renumber(upToBook + current.drop(upToBook.size - 1))
-                queue(
-                    channel = OutboxChannels.ReadingOrderBooks,
-                    entityId = order.id,
-                    patch = ReadingOrderBookMutation.Reorder(order.id, upToBook.map { it.syncId }),
+            val _ =
+                rearrange(
+                    order = order,
+                    current = current + restored,
+                    requested = seen.take(index) + restored.syncId + seen.drop(index),
                 )
-            }
+            markChanged(order)
             AppResult.Success(Unit)
         }
 
@@ -280,34 +281,23 @@ internal class ReadingOrderRepositoryImpl(
                     patch = ReadingOrderBookMutation.Remove(entry.syncId, order.id),
                     op = OpKind.Delete,
                 )
+                markChanged(order)
             }
             AppResult.Success(Unit)
         }
 
-    /**
-     * Keyed by the order, so a run of drags offline leaves one op. The local sequence follows the server's rule,
-     * listed entries first. No entry column records a move, so the order's own row is what says it changed, here at
-     * once and on other devices when the server moves it too.
-     */
     override suspend fun reorder(
         id: ReadingOrderId,
         orderedEntryIds: List<ReadingOrderEntryId>,
     ): AppResult<Unit> =
         editOrder(id) { order ->
-            val current = entryDao.liveForOrder(order.id)
-            val byId = current.associateBy { it.syncId }
-            val listed = orderedEntryIds.distinct().mapNotNull { byId[it.value] }
-            val rearranged = listed + (current - listed.toSet())
-            if (rearranged != current) {
-                renumber(rearranged)
-                orderDao.upsert(order.copy(updatedAt = currentEpochMilliseconds()))
-                queue(
-                    channel = OutboxChannels.ReadingOrderBooks,
-                    entityId = order.id,
-                    patch = ReadingOrderBookMutation.Reorder(order.id, listed.map { it.syncId }),
-                    coalesce = true,
+            val isMoved =
+                rearrange(
+                    order = order,
+                    current = entryDao.liveForOrder(order.id),
+                    requested = orderedEntryIds.map { it.value },
                 )
-            }
+            if (isMoved) markChanged(order)
             AppResult.Success(Unit)
         }
 
@@ -357,12 +347,42 @@ internal class ReadingOrderRepositoryImpl(
         return entry
     }
 
-    /** Stores [entries] in this sequence, writing only those that move. */
-    private suspend fun renumber(entries: List<ReadingOrderBookEntity>) {
-        entries.forEachIndexed { position, entry ->
+    /**
+     * Rearranges [current], the live entries of [order], by the rule the server uses, and queues the result. Returns
+     * false, queuing nothing, when that moves nothing.
+     *
+     * The op is keyed by the order and replaces one still queued, so a run of drags offline leaves one. It names every
+     * entry this device has, not only those [requested]: replacing a fuller op with a shorter one would lose moves
+     * the device has already made.
+     */
+    private suspend fun OutboxBatch.rearrange(
+        order: ReadingOrderEntity,
+        current: List<ReadingOrderBookEntity>,
+        requested: List<String>,
+    ): Boolean {
+        val currentIds = current.map { it.syncId }
+        val arranged = ReadingOrderArrangement.arrange(currentIds, requested)
+        if (arranged == currentIds) return false
+        val byId = current.associateBy { it.syncId }
+        arranged.forEachIndexed { position, id ->
+            val entry = byId.getValue(id)
             if (entry.position != position) entryDao.upsert(entry.copy(position = position))
         }
+        queue(
+            channel = OutboxChannels.ReadingOrderBooks,
+            entityId = order.id,
+            patch = ReadingOrderBookMutation.Reorder(order.id, arranged),
+            coalesce = true,
+        )
+        return true
     }
+
+    /**
+     * Notes on the order's own row that its entries changed, as the server does when the edit reaches it. Never sets
+     * the time back, in case this device's clock is behind the server's.
+     */
+    private suspend fun markChanged(order: ReadingOrderEntity) =
+        orderDao.upsert(order.copy(updatedAt = maxOf(order.updatedAt, currentEpochMilliseconds())))
 
     private suspend fun liveOrder(id: ReadingOrderId): ReadingOrderEntity? =
         orderDao.findById(id.value)?.takeIf { it.deletedAt == null }

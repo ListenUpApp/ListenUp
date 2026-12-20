@@ -120,12 +120,15 @@ internal interface ReadingOrderBookDao {
     @Query("SELECT MAX(position) FROM reading_order_books WHERE readingOrderId = :readingOrderId")
     suspend fun maxPosition(readingOrderId: String): Int?
 
-    /** When each order last gained or lost an entry. */
+    /**
+     * Wire ids of [readingOrderId]'s live entries whose book isn't on this device, so that no screen shows them: the
+     * reader can't see the book, or it hasn't synced yet.
+     */
     @Query(
-        "SELECT readingOrderId, MAX(COALESCE(deletedAt, createdAt)) AS changedAt FROM reading_order_books " +
-            "GROUP BY readingOrderId",
+        "SELECT syncId FROM reading_order_books WHERE readingOrderId = :readingOrderId AND deletedAt IS NULL " +
+            "AND bookId NOT IN (SELECT id FROM books WHERE deletedAt IS NULL)",
     )
-    fun observeLastChanges(): Flow<List<ReadingOrderLastChange>>
+    suspend fun unseenInOrder(readingOrderId: String): List<String>
 
     /** Wire ids of live memberships of [bookIds] — the access gate's targeted candidates. */
     @Query("SELECT syncId FROM reading_order_books WHERE bookId IN (:bookIds) AND deletedAt IS NULL")
@@ -166,12 +169,6 @@ internal interface ReadingOrderBookDao {
     @Query("DELETE FROM reading_order_books")
     suspend fun deleteAll()
 }
-
-/** When the order [readingOrderId] last gained or lost an entry, in epoch ms. */
-internal data class ReadingOrderLastChange(
-    val readingOrderId: String,
-    val changedAt: Long,
-)
 
 /** Room DAO for the [ReadingOrderFollowEntity] mirror (#962). */
 @Dao

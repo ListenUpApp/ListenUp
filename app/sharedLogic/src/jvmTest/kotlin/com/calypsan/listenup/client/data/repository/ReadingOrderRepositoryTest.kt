@@ -62,7 +62,7 @@ class ReadingOrderRepositoryTest :
                                     name = "Ultimate Read Order",
                                     createdBy = "simon",
                                     makerName = null,
-                                    lastChangedAt = 5,
+                                    lastChangedAt = 1,
                                     entries =
                                         [
                                             ReadingOrderEntry(ReadingOrderEntryId("e-d"), BookId("elantris")),
@@ -96,7 +96,7 @@ class ReadingOrderRepositoryTest :
             }
         }
 
-        test("an order last changed when it was made or renamed, gained a book or lost one, whichever is latest") {
+        test("an order last changed when its own row says, whatever this device did to its entries") {
             withRepository { db, repository ->
                 suspend fun lastChangedAt() =
                     repository
@@ -107,13 +107,14 @@ class ReadingOrderRepositoryTest :
                         .lastChangedAt
 
                 db.readingOrderDao().upsert(order("ultimate").copy(updatedAt = 10))
-                lastChangedAt() shouldBe 10
                 db.readingOrderBookDao().upsert(entry("e-a", book = "well", position = 0).copy(createdAt = 20))
-                lastChangedAt() shouldBe 20
-                db.readingOrderBookDao().upsert(entry("e-b", book = "hero", position = 1, deletedAt = 30).copy(createdAt = 15))
-                lastChangedAt() shouldBe 30
-                db.readingOrderBookDao().upsert(entry("x", book = "cog", position = 0).copy(readingOrderId = "other", createdAt = 99))
-                lastChangedAt() shouldBe 30
+                db.readingOrderBookDao().upsert(entry("e-b", book = "hero", position = 1).copy(createdAt = 20))
+                lastChangedAt() shouldBe 10
+
+                // What losing access to a book does to its entry here. Nobody changed the order.
+                db.readingOrderBookDao().tombstoneByIds(["e-b"], now = 30)
+                lastChangedAt() shouldBe 10
+
                 db.readingOrderDao().upsert(order("ultimate").copy(updatedAt = 40))
                 lastChangedAt() shouldBe 40
             }
@@ -219,6 +220,7 @@ private fun withRepository(
                 authSession = authSession,
                 collectionBookDao = db.collectionBookDao(),
                 channel = RpcChannel.forTest(mock<ReadingOrderService>()),
+                appScope = this,
             ),
         )
     } finally {

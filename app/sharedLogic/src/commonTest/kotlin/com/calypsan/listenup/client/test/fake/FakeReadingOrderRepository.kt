@@ -11,6 +11,7 @@ import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.ReadingOrderId
 import com.calypsan.listenup.core.SeriesId
+import com.calypsan.listenup.domain.readingorder.ReadingOrderArrangement
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -125,21 +126,27 @@ internal class FakeReadingOrderRepository(
     ): AppResult<Unit> =
         edit {
             change(id) { order ->
-                val listed =
-                    orderedEntryIds.distinct().mapNotNull { wanted -> order.entries.firstOrNull { it.id == wanted } }
-                order.copy(entries = listed + (order.entries - listed.toSet()))
+                val byId = order.entries.associateBy { it.id.value }
+                val arranged = ReadingOrderArrangement.arrange(byId.keys.toList(), orderedEntryIds.map { it.value })
+                order.copy(entries = arranged.map(byId::getValue))
             }
         }
 
     override suspend fun restoreBook(
         id: ReadingOrderId,
         bookId: BookId,
-        index: Int,
+        after: ReadingOrderEntryId?,
     ): AppResult<Unit> =
         edit {
             change(id) { order ->
                 if (order.entries.any { it.bookId == bookId }) return@change order
-                val at = index.coerceIn(0, order.entries.size)
+                val found = order.entries.indexOfFirst { it.id == after }
+                val at =
+                    when {
+                        after == null -> 0
+                        found < 0 -> order.entries.size
+                        else -> found + 1
+                    }
                 val restored = ReadingOrderEntry(ReadingOrderEntryId("entry-${nextId++}"), bookId)
                 order.copy(entries = order.entries.take(at) + restored + order.entries.drop(at))
             }

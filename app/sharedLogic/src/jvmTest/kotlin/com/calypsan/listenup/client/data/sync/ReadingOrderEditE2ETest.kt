@@ -1,32 +1,37 @@
 package com.calypsan.listenup.client.data.sync
 
-import io.kotest.matchers.longs.shouldBeGreaterThan
-import io.kotest.matchers.ints.shouldBeGreaterThan
-import com.calypsan.listenup.core.currentEpochMilliseconds
-import com.calypsan.listenup.core.Timestamp
-import com.calypsan.listenup.client.domain.repository.ReadingOrderRepository
-import com.calypsan.listenup.client.domain.readingorder.newBooksSince
-import com.calypsan.listenup.client.domain.model.ReadingOrder
-import com.calypsan.listenup.client.domain.model.BookListItem
-import com.calypsan.listenup.client.data.sync.testing.AnotherDevice
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.sync.BookSeriesPayload
 import com.calypsan.listenup.api.sync.BookSyncPayload
+import com.calypsan.listenup.client.data.repository.unsyncedBook
+import com.calypsan.listenup.client.data.sync.testing.AnotherDevice
 import com.calypsan.listenup.client.data.sync.testing.ClientEngineScope
+import com.calypsan.listenup.client.data.sync.testing.seedReaderOnServer
 import com.calypsan.listenup.client.data.sync.testing.withClientSyncEngineAgainstServer
+import com.calypsan.listenup.client.domain.model.BookListItem
+import com.calypsan.listenup.client.domain.model.ReadingOrder
+import com.calypsan.listenup.client.domain.readingorder.newBooksSince
+import com.calypsan.listenup.client.domain.repository.ReadingOrderRepository
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.FolderId
 import com.calypsan.listenup.core.LibraryId
 import com.calypsan.listenup.core.ReadingOrderId
 import com.calypsan.listenup.core.SeriesId
+import com.calypsan.listenup.core.Timestamp
+import com.calypsan.listenup.core.currentEpochMilliseconds
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
+import io.kotest.matchers.ints.shouldBeGreaterThan
+import io.kotest.matchers.longs.shouldBeGreaterThan
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
@@ -39,6 +44,7 @@ class ReadingOrderEditE2ETest :
         test("an order made, filled, rearranged, renamed and followed offline arrives whole") {
             withClientSyncEngineAgainstServer {
                 val cosmere = seedCosmere("b1", "b2", "b3", "b4")
+                seedReaderOnServer()
                 val id = readingOrderRepository.create(cosmere, "Mine").value()
                 readingOrderRepository.addBooks(id, ["b3", "b1", "b4", "b2"].map(::BookId)).value() shouldBe 4
                 val entries = localEntries(id)
@@ -59,7 +65,7 @@ class ReadingOrderEditE2ETest :
             }
         }
 
-        test("an order made and deleted offline never reaches the server") {
+        test("an order made and deleted offline leaves nothing on the server, and nothing refused") {
             withClientSyncEngineAgainstServer {
                 val cosmere = seedCosmere("b1")
                 val id = readingOrderRepository.create(cosmere, "Mine").value()
@@ -125,7 +131,7 @@ class ReadingOrderEditE2ETest :
                 readingOrderRepository.addBooks(id, ["b1", "b2", "b3", "b4"].map(::BookId)).value() shouldBe 4
                 readingOrderRepository.reorder(id, localEntries(id).reversed()).value()
                 readingOrderRepository.removeEntry(id, localEntries(id).first()).value()
-                readingOrderRepository.restoreBook(id, BookId("b4"), index = 0).value()
+                readingOrderRepository.restoreBook(id, BookId("b4"), after = null).value()
 
                 engine.start(currentUserId = "u1")
                 waitUntilDrained()
@@ -142,7 +148,7 @@ class ReadingOrderEditE2ETest :
                 val id = readingOrderRepository.create(cosmere, "Mine").value()
                 readingOrderRepository.addBooks(id, ["b1", "b2", "b3"].map(::BookId)).value() shouldBe 3
                 readingOrderRepository.removeEntry(id, localEntries(id)[1]).value()
-                readingOrderRepository.restoreBook(id, BookId("b2"), index = 1).value()
+                readingOrderRepository.restoreBook(id, BookId("b2"), after = localEntries(id).first()).value()
 
                 engine.start(currentUserId = "u1")
                 waitUntilDrained()
@@ -184,7 +190,7 @@ class ReadingOrderEditE2ETest :
                     other.sync()
                     other.order(id).books() shouldContainExactly ["b1", "b2", "b3"] - book
 
-                    readingOrderRepository.restoreBook(id, BookId(book), index).value()
+                    readingOrderRepository.restoreBook(id, BookId(book), localEntries(id).getOrNull(index - 1)).value()
                     waitUntilDrained()
                     other.sync()
 
@@ -201,29 +207,162 @@ class ReadingOrderEditE2ETest :
                 val books = ["b1", "hidden", "b2", "b3"]
                 readingOrderRepository.addBooks(id, books.map(::BookId)).value() shouldBe 4
                 drainAll()
-                // What losing access to the book does to its entry on this device. The server still has it.
-                val hidden = localOrder(id).entries.single { it.bookId.value == "hidden" }
-                clientDatabase.readingOrderBookDao().tombstoneByIds([hidden.id.value], now = 1)
+                hide(id, "hidden")
 
+                // Taking b1 out leaves nothing to say the hidden book came after it rather than first.
                 for ([index, book, expected] in [
-                    Triple(0, "b1", ["b1", "hidden", "b2", "b3"]),
                     Triple(2, "b3", ["b1", "hidden", "b2", "b3"]),
-                    Triple(1, "b2", ["b1", "b2", "hidden", "b3"]),
+                    Triple(1, "b2", ["b1", "hidden", "b2", "b3"]),
+                    Triple(0, "b1", ["hidden", "b1", "b2", "b3"]),
                 ]) {
                     readingOrderRepository.removeEntry(id, localEntries(id)[index]).value()
-                    readingOrderRepository.restoreBook(id, BookId(book), index).value()
+                    readingOrderRepository.restoreBook(id, BookId(book), localEntries(id).getOrNull(index - 1)).value()
                     localOrder(id).books() shouldContainExactly ["b1", "b2", "b3"]
                     drainAll()
-                    serverReadingOrderBookRepository.liveMembers(id.value).map { it.bookId } shouldContainExactly expected
+                    serverBooks(id) shouldContainExactly expected
+                }
+            }
+        }
+
+        test("a book put back among books the reader can't see leaves each of those where it was") {
+            withClientSyncEngineAgainstServer {
+                val books = ["a", "h1", "b", "h2", "c", "d"]
+                val cosmere = seedCosmere(*books.toTypedArray())
+                val id = readingOrderRepository.create(cosmere, "Mine").value()
+                readingOrderRepository.addBooks(id, books.map(::BookId)).value() shouldBe 6
+                drainAll()
+                hide(id, "h1", "h2")
+                val [_, b, c] = localEntries(id)
+
+                readingOrderRepository.removeEntry(id, c).value()
+                readingOrderRepository.restoreBook(id, BookId("c"), after = b).value()
+                drainAll()
+
+                serverBooks(id) shouldContainExactly books
+            }
+        }
+
+        test("a short rearrangement replacing a fuller one still queued leaves this device and the server alike") {
+            withClientSyncEngineAgainstServer {
+                val cosmere = seedCosmere("b1", "b2", "b3", "b4")
+                val id = readingOrderRepository.create(cosmere, "Mine").value()
+                readingOrderRepository.addBooks(id, ["b1", "b2", "b3", "b4"].map(::BookId)).value() shouldBe 4
+                drainAll()
+                val entries = localEntries(id)
+
+                readingOrderRepository.reorder(id, entries.reversed()).value()
+                readingOrderRepository.reorder(id, [entries[1], entries[3]]).value()
+                drainAll()
+
+                localOrder(id).books() shouldContainExactly ["b2", "b1", "b4", "b3"]
+                serverBooks(id) shouldContainExactly localOrder(id).books()
+            }
+        }
+
+        test("a device that never saw a book taken out still knows the order changed then, and doesn't nudge again") {
+            withClientSyncEngineAgainstServer {
+                val cosmere = seedCosmere("b1", "b2")
+                engine.start(currentUserId = "u1")
+                val id = readingOrderRepository.create(cosmere, "Mine").value()
+                readingOrderRepository.addBooks(id, ["b1", "b2"].map(::BookId)).value() shouldBe 2
+                waitUntilDrained()
+                val filledAt = serverReadingOrderRepository.findLive(id.value).shouldNotBeNull().updatedAt
+                val newcomer = bookAddedAt(filledAt + 1)
+                waitUntil { currentEpochMilliseconds() > filledAt + 1 }
+                readingOrderRepository.removeEntry(id, localEntries(id).first()).value()
+                waitUntilDrained()
+
+                val fresh = openAnotherDevice()
+                fresh.sync()
+
+                fresh.order(id).lastChangedAt shouldBeGreaterThan filledAt
+                newBooks(fresh.order(id), newcomer).shouldBeEmpty()
+                waitUntil { localOrder(id).lastChangedAt == fresh.order(id).lastChangedAt }
+            }
+        }
+
+        test("whatever is edited offline, beside books the reader can't see, this device and the server agree") {
+            withClientSyncEngineAgainstServer {
+                val visible = (1..8).map { "b$it" }
+                val hidden = ["h1", "h2", "h3"]
+                val cosmere = seedCosmere(*(visible + hidden).toTypedArray())
+                val random = Random(seed = 962)
+                repeat(60) { run ->
+                    val id = readingOrderRepository.create(cosmere, "Order $run").value()
+                    val start = (visible.shuffled(random).take(5) + hidden).shuffled(random)
+                    readingOrderRepository.addBooks(id, start.map(::BookId)).value() shouldBe start.size
+                    drainAll()
+                    hide(id, "h1", "h2", "h3")
+
+                    val log = mutableListOf("start $start")
+                    repeat(3) {
+                        repeat(random.nextInt(1, 6)) { log += editAtRandom(id, visible, random) }
+                        drainAll()
+                        withClue("run $run: $log") {
+                            serverBooks(id) - hidden.toSet() shouldContainExactly localOrder(id).books()
+                            serverBooks(id).filter { it in hidden } shouldContainExactlyInAnyOrder hidden
+                        }
+                    }
                 }
             }
         }
     })
 
+/** Makes one edit a reader could, chosen by [random], and says what it was. */
+private suspend fun ClientEngineScope.editAtRandom(
+    id: ReadingOrderId,
+    books: List<String>,
+    random: Random,
+): String {
+    val entries = localOrder(id).entries
+    val missing = books - entries.map { it.bookId.value }.toSet()
+    return when (random.nextInt(4)) {
+        0 if missing.isNotEmpty() -> {
+            val added = missing.shuffled(random).take(random.nextInt(1, 3))
+            val _ = readingOrderRepository.addBooks(id, added.map(::BookId)).value()
+            "add $added"
+        }
+
+        1 if entries.isNotEmpty() -> {
+            val removed = entries.random(random)
+            readingOrderRepository.removeEntry(id, removed.id).value()
+            "remove ${removed.bookId.value}"
+        }
+
+        2 if missing.isNotEmpty() -> {
+            val book = missing.random(random)
+            val after = (entries + null).random(random)
+            readingOrderRepository.restoreBook(id, BookId(book), after?.id).value()
+            "restore $book after ${after?.bookId ?: "nothing"}"
+        }
+
+        else -> {
+            val listed = entries.shuffled(random).take(random.nextInt(entries.size + 1))
+            readingOrderRepository.reorder(id, listed.map { it.id }).value()
+            "reorder ${listed.map { it.bookId.value }}"
+        }
+    }
+}
+
+/** What losing access to [books] does to their entries on this device. The server still has them. */
+private suspend fun ClientEngineScope.hide(
+    id: ReadingOrderId,
+    vararg books: String,
+) {
+    val lost = localOrder(id).entries.filter { it.bookId.value in books }.map { it.id.value }
+    lost.size shouldBe books.size
+    clientDatabase.readingOrderBookDao().tombstoneByIds(lost, now = 1)
+}
+
+private suspend fun ClientEngineScope.serverBooks(id: ReadingOrderId) =
+    serverReadingOrderBookRepository.liveMembers(id.value).map { it.bookId }
+
+/** Puts [books] in a Cosmere series on the server, and on this device, where the reader sees them. */
 private suspend fun ClientEngineScope.seedCosmere(vararg books: String): SeriesId {
     val cosmere = serverSeriesRepository.resolveOrCreate("Cosmere")
     books.forEach { id ->
         serverBookRepository.upsert(bookIn(cosmere, id)).shouldBeInstanceOf<AppResult.Success<*>>()
+        clientDatabase.bookDao().upsert(unsyncedBook(id))
     }
     return cosmere
 }

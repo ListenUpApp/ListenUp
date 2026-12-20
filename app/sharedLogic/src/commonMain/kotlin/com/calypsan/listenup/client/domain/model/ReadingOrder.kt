@@ -13,8 +13,8 @@ import com.calypsan.listenup.core.SeriesId
  * @property seriesId the series the order was made for, at any level of the hierarchy.
  * @property createdBy the maker's user id.
  * @property makerName the maker's display name, or null until their profile has synced.
- * @property lastChangedAt epoch ms of the latest change this device knows of: the order made, renamed or
- *   rearranged, or a book put in or taken out.
+ * @property lastChangedAt epoch ms of the order's latest change: made, renamed or rearranged, or a book put in or
+ *   taken out. The same on every device once they have synced.
  */
 internal data class ReadingOrder(
     val id: ReadingOrderId,

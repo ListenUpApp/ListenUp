@@ -1,5 +1,9 @@
 package com.calypsan.listenup.client.data.repository
 
+import com.calypsan.listenup.core.currentEpochMilliseconds
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import io.kotest.matchers.shouldNotBe
 import com.calypsan.listenup.api.ReadingOrderService
 import com.calypsan.listenup.api.contractJson
@@ -144,7 +148,7 @@ class ReadingOrderWritesTest :
                 [
                     repository.rename(RO, "New"),
                     repository.addBooks(RO, [BookId("b1")]),
-                    repository.restoreBook(RO, BookId("b1"), index = 0),
+                    repository.restoreBook(RO, BookId("b1"), after = null),
                     repository.removeEntry(RO, ReadingOrderEntryId("e1")),
                     repository.reorder(RO, [ReadingOrderEntryId("e1")]),
                 ].forEach { it.error().shouldBeInstanceOf<ReadingOrderError.NotFound>() }
@@ -237,7 +241,7 @@ class ReadingOrderWritesTest :
 
         // ── Rearranging ─────────────────────────────────────────────────────────
 
-        test("a reorder puts the listed entries first and the rest after them, in their old order") {
+        test("a reorder leaves what it doesn't list behind the entry it followed, and tells the server all of it") {
             withOrders {
                 db.readingOrderDao().upsert(order("ro"))
                 ["a", "b", "c", "d"].forEachIndexed { i, id ->
@@ -246,12 +250,28 @@ class ReadingOrderWritesTest :
 
                 repository.reorder(RO, ["d", "ghost", "b", "d"].map(::ReadingOrderEntryId)).value()
 
-                orders().single().entries.map { it.id.value } shouldContainExactly ["d", "b", "a", "c"]
+                orders().single().entries.map { it.id.value } shouldContainExactly ["a", "d", "b", "c"]
                 val rows = db.readingOrderBookDao().liveForOrder("ro")
                 rows.map { it.position } shouldContainExactly [0, 1, 2, 3]
                 rows.map { it.revision }.distinct() shouldContainExactly [4]
                 queued().single().entityId shouldBe "ro"
-                queuedLines() shouldContainExactly ["Reorder(readingOrderId=ro, orderedEntryIds=[d, b])"]
+                queuedLines() shouldContainExactly ["Reorder(readingOrderId=ro, orderedEntryIds=[a, d, b, c])"]
+            }
+        }
+
+        test("a short rearrangement queued over a fuller one loses none of its moves") {
+            withOrders {
+                db.readingOrderDao().upsert(order("ro"))
+                ["a", "b", "c", "d"].forEachIndexed { i, id ->
+                    db.readingOrderBookDao().upsert(entry(id, "book-$id", position = i))
+                }
+
+                repository.reorder(RO, ["d", "c", "b", "a"].map(::ReadingOrderEntryId)).value()
+                repository.reorder(RO, ["b", "d"].map(::ReadingOrderEntryId)).value()
+
+                val here = orders().single().entries.map { it.id.value }
+                here shouldContainExactly ["b", "a", "d", "c"]
+                queuedLines() shouldContainExactly ["Reorder(readingOrderId=ro, orderedEntryIds=$here)"]
             }
         }
 
@@ -277,32 +297,76 @@ class ReadingOrderWritesTest :
         // ── Putting a removed book back ─────────────────────────────────────────
 
         [
-            Restored(index = 0, books = ["gone", "b1", "b2", "b3"], listed = 1),
-            Restored(index = -4, books = ["gone", "b1", "b2", "b3"], listed = 1),
-            Restored(index = 1, books = ["b1", "gone", "b2", "b3"], listed = 2),
-            Restored(index = 3, books = ["b1", "b2", "b3", "gone"], listed = 0),
-            Restored(index = 99, books = ["b1", "b2", "b3", "gone"], listed = 0),
+            Restored(after = null, books = ["gone", "b1", "b2", "b3"]),
+            Restored(after = "e-b1", books = ["b1", "gone", "b2", "b3"]),
+            Restored(after = "e-b3", books = ["b1", "b2", "b3", "gone"]),
+            Restored(after = "e-was-here", books = ["b1", "b2", "b3", "gone"]),
         ].forEach { case ->
-            test("a removed book put back at ${case.index} goes there under a new entry, and moves no more than it must") {
+            test("a removed book put back after ${case.after ?: "nothing"} goes there under a new entry") {
                 withOrders {
                     db.readingOrderDao().upsert(order("ro"))
                     ["b1", "b2", "b3"].forEachIndexed { i, book ->
+                        db.bookDao().upsert(unsyncedBook(book))
                         db.readingOrderBookDao().upsert(entry("e-$book", book, position = i))
                     }
                     db.readingOrderBookDao().upsert(entry("e-gone", "gone", position = 1, deletedAt = 5))
 
-                    repository.restoreBook(RO, BookId("gone"), case.index).value()
+                    repository.restoreBook(RO, BookId("gone"), case.after?.let(::ReadingOrderEntryId)).value()
 
                     val live = db.readingOrderBookDao().liveForOrder("ro")
                     live.map { it.bookId } shouldContainExactly case.books
                     live.single { it.bookId == "gone" }.syncId shouldNotBe "e-gone"
                     val ops = queued().map { it.decoded() as ReadingOrderBookMutation }
                     ops.first().shouldBeInstanceOf<ReadingOrderBookMutation.Add>().bookId shouldBe "gone"
-                    // At the end the add alone is enough. Elsewhere only what comes before the book is named, so
-                    // everything after it, entries this reader can't see included, keeps its order.
+                    // The server puts an added book last, so only elsewhere does it have to be told more.
                     ops.drop(1).map { (it as ReadingOrderBookMutation.Reorder).orderedEntryIds } shouldBe
-                        if (case.listed == 0) [] else [live.take(case.listed).map { it.syncId }]
+                        if (case.books.last() == "gone") [] else [live.map { it.syncId }]
                 }
+            }
+        }
+
+        test("undoing a removal gives back the order as the reader sees it, with the books they can't see where they were") {
+            withOrders {
+                db.readingOrderDao().upsert(order("ro"))
+                ["h", "a", "b"].forEachIndexed { i, book ->
+                    if (book != "h") db.bookDao().upsert(unsyncedBook(book))
+                    db.readingOrderBookDao().upsert(entry("e-$book", book, position = i))
+                }
+
+                repository.removeEntry(RO, ReadingOrderEntryId("e-b")).value()
+                repository.restoreBook(RO, BookId("b"), after = ReadingOrderEntryId("e-a")).value()
+
+                orders().single().entries.map { it.bookId.value } shouldContainExactly ["h", "a", "b"]
+            }
+        }
+
+        test("a book put back among books the reader can't see leaves each of those where it was") {
+            withOrders {
+                db.readingOrderDao().upsert(order("ro"))
+                ["a", "h1", "b", "h2", "c", "d"].forEachIndexed { i, book ->
+                    if (!book.startsWith("h")) db.bookDao().upsert(unsyncedBook(book))
+                    db.readingOrderBookDao().upsert(entry("e-$book", book, position = i))
+                }
+
+                repository.removeEntry(RO, ReadingOrderEntryId("e-c")).value()
+                repository.restoreBook(RO, BookId("c"), after = ReadingOrderEntryId("e-b")).value()
+
+                orders().single().entries.map { it.bookId.value } shouldContainExactly ["a", "h1", "b", "h2", "c", "d"]
+            }
+        }
+
+        test("a book put back first goes before the others the reader sees, behind unseen ones that were in front") {
+            withOrders {
+                db.readingOrderDao().upsert(order("ro"))
+                ["h", "a", "b"].forEachIndexed { i, book ->
+                    if (book != "h") db.bookDao().upsert(unsyncedBook(book))
+                    db.readingOrderBookDao().upsert(entry("e-$book", book, position = i))
+                }
+
+                repository.removeEntry(RO, ReadingOrderEntryId("e-a")).value()
+                repository.restoreBook(RO, BookId("a"), after = null).value()
+
+                orders().single().entries.map { it.bookId.value } shouldContainExactly ["h", "a", "b"]
             }
         }
 
@@ -312,7 +376,7 @@ class ReadingOrderWritesTest :
                 db.readingOrderBookDao().upsert(entry("e1", "b1", position = 0))
                 db.readingOrderBookDao().upsert(entry("e2", "b2", position = 1))
 
-                repository.restoreBook(RO, BookId("b2"), index = 0).value()
+                repository.restoreBook(RO, BookId("b2"), after = null).value()
 
                 orders().single().entries.map { it.id.value } shouldContainExactly ["e1", "e2"]
                 queued().shouldBeEmpty()
@@ -325,12 +389,46 @@ class ReadingOrderWritesTest :
                 holdForReview("held")
 
                 repository
-                    .restoreBook(RO, BookId("held"), index = 0)
+                    .restoreBook(RO, BookId("held"), after = null)
                     .error()
                     .shouldBeInstanceOf<BookError.HeldForReview>()
 
                 orders().single().entries.shouldBeEmpty()
                 queued().shouldBeEmpty()
+            }
+        }
+
+        // ── When it last changed ────────────────────────────────────────────────
+
+        test("adding, removing and putting back a book each count as a change to the order; doing nothing doesn't") {
+            withOrders {
+                val b1 = BookId("b1")
+
+                suspend fun isChangedBy(edit: suspend () -> Unit): Boolean {
+                    db.readingOrderDao().upsert(order("ro", revision = 7))
+                    edit()
+                    db.readingOrderDao().revisionOf("ro") shouldBe 7
+                    return orders().single().lastChangedAt > 1
+                }
+
+                isChangedBy { repository.addBooks(RO, [b1]).value() shouldBe 1 } shouldBe true
+                isChangedBy { repository.addBooks(RO, [b1]).value() shouldBe 0 } shouldBe false
+                isChangedBy { repository.restoreBook(RO, b1, after = null).value() } shouldBe false
+                val entry = entriesOf(RO).single()
+                isChangedBy { repository.removeEntry(RO, entry).value() } shouldBe true
+                isChangedBy { repository.removeEntry(RO, entry).value() } shouldBe false
+                isChangedBy { repository.restoreBook(RO, b1, after = null).value() } shouldBe true
+            }
+        }
+
+        test("an edit never moves the time of change back, though this device's clock is behind the server's") {
+            withOrders {
+                val ahead = currentEpochMilliseconds() + 3_600_000
+                db.readingOrderDao().upsert(order("ro").copy(updatedAt = ahead))
+
+                repository.addBooks(RO, [BookId("b1")]).value() shouldBe 1
+
+                orders().single().lastChangedAt shouldBe ahead
             }
         }
 
@@ -361,7 +459,7 @@ class ReadingOrderWritesTest :
             }
         }
 
-        test("the server never hears of an order made, filled, followed and deleted before it was sent") {
+        test("of an order made, filled, followed and deleted before it was sent, only the delete is left") {
             withOrders {
                 val id = repository.create(COSMERE, "Mine").value()
                 val _ = repository.addBooks(id, [BookId("b1"), BookId("b2")]).value()
@@ -371,7 +469,8 @@ class ReadingOrderWritesTest :
 
                 repository.delete(id).value()
 
-                queuedLines() shouldContainExactly ["Clear(seriesId=cosmere)"]
+                // The app may have died after sending the create, before it could record that.
+                queuedLines() shouldContainExactly ["Clear(seriesId=cosmere)", "Delete"]
                 val snapshot = repository.observeReadingOrders().first()
                 snapshot.orders.shouldBeEmpty()
                 snapshot.choices shouldBe emptyMap()
@@ -470,6 +569,34 @@ class ReadingOrderWritesTest :
             }
         }
 
+        test("a delete asked for during a drain happens though whoever asked has gone by then") {
+            withOrders {
+                db.readingOrderDao().upsert(order("ro"))
+                repository.rename(RO, "Second").value()
+                val sending = CompletableDeferred<Unit>()
+                val reply = CompletableDeferred<Unit>()
+                answer = {
+                    sending.complete(Unit)
+                    reply.await()
+                    AppResult.Success(Unit)
+                }
+                val drain = scope.launch { val _ = queue.drain() }
+                sending.await()
+
+                val screen = scope.launch { val _ = repository.delete(RO) }
+                scope.testScheduler.runCurrent()
+                screen.cancelAndJoin()
+                reply.complete(Unit)
+                drain.join()
+                scope.coroutineContext.job.children
+                    .toList()
+                    .joinAll()
+
+                orders().shouldBeEmpty()
+                queuedLines() shouldContainExactly ["Delete"]
+            }
+        }
+
         test("a delete that can't be stored leaves the order and its queued ops as they were") {
             withOrders(wrapEntryDao = ::RefusingRemovals) {
                 val id = repository.create(COSMERE, "Mine").value()
@@ -499,9 +626,8 @@ class ReadingOrderWritesTest :
     })
 
 private data class Restored(
-    val index: Int,
+    val after: String?,
     val books: List<String>,
-    val listed: Int,
 )
 
 private class OrdersRig(
@@ -536,6 +662,7 @@ private class OrdersRig(
             authSession = authSession,
             collectionBookDao = db.collectionBookDao(),
             channel = RpcChannel.forTest(CountingService { followers() }),
+            appScope = scope,
         )
 
     suspend fun orders() = repository.observeReadingOrders().first().orders
