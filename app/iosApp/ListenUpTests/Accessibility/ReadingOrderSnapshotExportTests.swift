@@ -91,27 +91,26 @@ struct ReadingOrderSnapshotExportTests {
 
     @Test func deleting() async throws {
         let three = OrderFollowersUiPeople(count: 3, includesYou: true)
+        let counting = Fixture.deletion(OrderFollowersUiCounting.shared)
         for var look in Look.all {
             // The question points at its button, so the button has to be on screen.
             if look.name == "-se" { look.size.height = 900 }
             let rows = look.name == "-ax5" ? [] : Fixture.rows
-            try await export("I-04-delete", look: look, showing: ReadingOrderEditorContent(
-                observer: Fixture.observer(Fixture.ready(rows: rows, deletion: Fixture.deletion(three)))
-            ))
+            // As it goes on a phone: the count is on its way, then it comes and the question opens.
+            let observer = Fixture.observer(Fixture.ready(rows: rows, deletion: counting))
+            try await export("I-04-delete", look: look, then: { _ in
+                Task {
+                    try? await Task.sleep(for: .milliseconds(200))
+                    observer.apply(Fixture.ready(rows: rows, deletion: Fixture.deletion(three)))
+                }
+            }, showing: ReadingOrderEditorContent(observer: observer))
         }
+        try await export("I-04-counting", showing: ReadingOrderEditorContent(
+            observer: Fixture.observer(Fixture.ready(deletion: counting))
+        ))
         try await export("I-04-deleting", showing: ReadingOrderEditorContent(
             observer: Fixture.observer(Fixture.ready(deletion: Fixture.deletion(three, isDeleting: true)))
         ))
-        // The count is on its way, then it comes.
-        let counting = Fixture.ready(deletion: Fixture.deletion(OrderFollowersUiCounting.shared))
-        try await export("I-04-counting", showing: ReadingOrderEditorContent(observer: Fixture.observer(counting)))
-        let asking = Fixture.observer(counting)
-        try await export("I-04-delete-count-arrives", then: { _ in
-            Task {
-                try? await Task.sleep(for: .milliseconds(200))
-                asking.apply(Fixture.ready(deletion: Fixture.deletion(three)))
-            }
-        }, showing: ReadingOrderEditorContent(observer: asking))
     }
 
     @Test func namingAnOrder() async throws {
