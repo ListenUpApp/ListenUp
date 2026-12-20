@@ -50,7 +50,10 @@ class ReadingOrderEditorAddBooksTest :
         test("a series with no sub-series is one group with no heading") {
             runTest {
                 val flat = order("ultimate", "era1", "Again", "Simon", "well")
-                val picker = openEditor(ReadingOrders([flat])).picker
+                openEditor().ready.hasSubSeries shouldBe true
+                val editor = openEditor(ReadingOrders([flat]))
+                editor.ready.hasSubSeries shouldBe false
+                val picker = editor.picker
 
                 picker.groups.map { Triple(it.path, it.isAlsoIn, it.books.size) } shouldContainExactly
                     [Triple([], false, 2)]

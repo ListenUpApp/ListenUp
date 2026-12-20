@@ -67,6 +67,9 @@ internal class FakeReadingOrderRepository(
     /** Books an order names that this device doesn't have, which [restoreBook] leaves beside what they follow. */
     var notOnDevice: Set<BookId> = emptySet()
 
+    /** Runs inside every [followerCount], before it answers. */
+    var beforeCounting: suspend () -> Unit = {}
+
     private var nextId = 1
 
     override suspend fun create(
@@ -153,7 +156,10 @@ internal class FakeReadingOrderRepository(
             }
         }
 
-    override suspend fun followerCount(id: ReadingOrderId): Int? = followers
+    override suspend fun followerCount(id: ReadingOrderId): Int? {
+        beforeCounting()
+        return followers
+    }
 
     /** The rule the real repository and the server rearrange by. */
     private fun List<ReadingOrderEntry>.arrangedBy(requested: List<ReadingOrderEntryId>): List<ReadingOrderEntry> {

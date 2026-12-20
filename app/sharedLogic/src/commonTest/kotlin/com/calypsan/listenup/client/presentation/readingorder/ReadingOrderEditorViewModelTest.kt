@@ -26,10 +26,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlin.time.Duration.Companion.seconds
 
 /** Editing one reading order of the small Cosmere library: its name, its books and their sequence, and its end. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -216,6 +219,59 @@ class ReadingOrderEditorViewModelTest :
                     editor.viewModel.commitNameOnLeaving("Reading with Vin ")
                     advanceUntilIdle()
                     expectNoEvents()
+                }
+            }
+        }
+
+        test("being done saves the name, and then says to close") {
+            runTest {
+                val editor = openEditor()
+                val saving = CompletableDeferred<Unit>()
+                editor.writes.beforeWriting = { saving.await() }
+
+                editor.viewModel.events.test {
+                    editor.viewModel.finish("Reading with Vin")
+                    advanceUntilIdle()
+                    expectNoEvents()
+
+                    saving.complete(Unit)
+                    awaitItem() shouldBe ReadingOrderEditorEvent.Finished
+                    advanceUntilIdle()
+                    editor.ready.name shouldBe "Reading with Vin"
+
+                    editor.viewModel.finish("Reading with Vin")
+                    awaitItem() shouldBe ReadingOrderEditorEvent.Finished
+                }
+            }
+        }
+
+        test("being done with a name that is refused keeps the screen, with the reason under the field") {
+            runTest {
+                val editor = openEditor()
+                val taken = ReadingOrderError.NameAlreadyExists()
+                editor.failWith(taken)
+
+                editor.viewModel.events.test {
+                    editor.viewModel.finish("Taken")
+                    advanceUntilIdle()
+                    expectNoEvents()
+                }
+                editor.ready.nameError shouldBe taken
+            }
+        }
+
+        test("being done with a name that can't be saved for another reason reports it, and closes") {
+            runTest {
+                val editor = openEditor()
+                val error = TransportError.NetworkUnavailable()
+                editor.failWith(error)
+
+                editor.viewModel.events.test {
+                    editor.errorBus.errors.test {
+                        editor.viewModel.finish("Reading with Vin")
+                        awaitItem() shouldBe error
+                    }
+                    awaitItem() shouldBe ReadingOrderEditorEvent.Finished
                 }
             }
         }
@@ -781,6 +837,23 @@ class ReadingOrderEditorViewModelTest :
             }
         }
 
+        test("the delete dialog says that it is still counting, and gives up after two seconds") {
+            runTest {
+                val editor = openEditor()
+                val answering = CompletableDeferred<Unit>()
+                editor.orders.beforeCounting = { answering.await() }
+                editor.orders.followers = 3
+
+                editor.viewModel.openDelete()
+                runCurrent()
+                editor.ready.deletion shouldBe OrderDeletionUi(OrderFollowersUi.Counting, isDeleting = false)
+
+                advanceTimeBy(2.seconds)
+                runCurrent()
+                editor.ready.deletion shouldBe OrderDeletionUi(OrderFollowersUi.Unknown, isDeleting = false)
+            }
+        }
+
         test("following another order isn't following this one") {
             runTest {
                 val choices = mapOf(SeriesId("cosmere") to ReadingOrderChoice.PublicationOrder)
@@ -820,7 +893,7 @@ class ReadingOrderEditorViewModelTest :
             }
         }
 
-        test("a delete that fails reports why and can be tried again") {
+        test("a delete that fails reports why, closes the dialog, and can be tried again") {
             runTest {
                 val editor = openEditor()
                 val error = TransportError.NetworkUnavailable()
@@ -832,8 +905,13 @@ class ReadingOrderEditorViewModelTest :
                     awaitItem() shouldBe error
                 }
                 advanceUntilIdle()
+                editor.ready.deletion.shouldBeNull()
 
-                editor.ready.deletion shouldBe OrderDeletionUi(OrderFollowersUi.Unknown, isDeleting = false)
+                editor.failWith(null)
+                editor.viewModel.openDelete()
+                editor.viewModel.confirmDelete()
+                advanceUntilIdle()
+                editor.viewModel.state.value shouldBe ReadingOrderEditorUiState.Gone
             }
         }
 

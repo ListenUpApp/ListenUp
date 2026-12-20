@@ -36,6 +36,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * ViewModel for the editor of one reading order: its name, its books and their sequence, and deleting it.
@@ -106,7 +108,8 @@ class ReadingOrderEditorViewModel internal constructor(
 
     /**
      * Save [name]: when its field loses focus, and on Done or Enter. A name that is refused shows as
-     * [ReadingOrderEditorUiState.Ready.nameError], and the saved one stays. On the way out, use [commitNameOnLeaving].
+     * [ReadingOrderEditorUiState.Ready.nameError], and the saved one stays. To close the screen, use [finish] or
+     * [commitNameOnLeaving].
      */
     fun commitName(name: String) {
         if (open() == null) return
@@ -119,20 +122,42 @@ class ReadingOrderEditorViewModel internal constructor(
     }
 
     /**
+     * The reader is done: save [name], then [ReadingOrderEditorEvent.Finished] says to close. A name that is refused
+     * shows as [ReadingOrderEditorUiState.Ready.nameError] instead, and the screen stays. Any other failure is
+     * reported and closes it all the same, since staying wouldn't help.
+     */
+    fun finish(name: String) {
+        if (open() == null) return
+        write {
+            val error = saveName(name)
+            if (error?.isAboutTheName != true) {
+                val _ = eventChannel.trySend(ReadingOrderEditorEvent.Finished)
+            }
+            error?.let(::refuseName)
+        }
+    }
+
+    /**
      * Save [name] as the screen closes, when there is no field left to show an error under: a name that is refused is
      * reported like any other failure. Does nothing when [name] is the saved one.
      */
     fun commitNameOnLeaving(name: String) {
         if (open() == null) return
         write {
-            // As stored now: losing focus on the way out may have saved this very name already.
-            val stored = storedOrder() ?: return@write
-            if (name.trim() == stored.name) return@write
-            when (val result = readingOrderRepository.rename(id, name)) {
-                is AppResult.Success -> clearNameError()
-                is AppResult.Failure -> errorBus.emit(result.error)
-            }
+            saveName(name)?.let { errorBus.emit(it) }
         }
+    }
+
+    /** Saves [name] unless it is the saved one, and returns why it couldn't be, if it couldn't. */
+    private suspend fun saveName(name: String): AppError? {
+        // As stored now: losing focus on the way out may have saved this very name already.
+        val stored = storedOrder()
+        if (stored != null && name.trim() != stored.name) {
+            val result = readingOrderRepository.rename(id, name)
+            if (result is AppResult.Failure) return result.error
+        }
+        clearNameError()
+        return null
     }
 
     /** The reader is typing a name again: take the error away. */
@@ -401,8 +426,8 @@ class ReadingOrderEditorViewModel internal constructor(
         inputs.update { it.copy(deletion = Deletion()) }
         val _ =
             viewModelScope.launch {
-                val count = readingOrderRepository.followerCount(id)
-                inputs.update { it.copy(deletion = it.deletion?.copy(followerCount = count)) }
+                val count = withTimeoutOrNull(FOLLOWER_COUNT_WAIT) { readingOrderRepository.followerCount(id) }
+                inputs.update { it.copy(deletion = it.deletion?.copy(followerCount = count, isCounting = false)) }
             }
     }
 
@@ -411,7 +436,10 @@ class ReadingOrderEditorViewModel internal constructor(
         inputs.update { if (it.deletion?.isDeleting == true) it else it.copy(deletion = null) }
     }
 
-    /** Delete the order. The state is then [ReadingOrderEditorUiState.Gone]. */
+    /**
+     * Delete the order. The state is then [ReadingOrderEditorUiState.Gone]. If it can't be deleted the dialog closes,
+     * so that nothing covers the reason.
+     */
     fun confirmDelete() {
         val order = open()?.order ?: return
         if (inputs.value.deletion == null) return
@@ -423,7 +451,7 @@ class ReadingOrderEditorViewModel internal constructor(
                 }
 
                 is AppResult.Failure -> {
-                    inputs.update { it.copy(deletion = it.deletion?.copy(isDeleting = false)) }
+                    inputs.update { it.copy(deletion = null) }
                     errorBus.emit(result.error)
                 }
             }
@@ -446,6 +474,9 @@ class ReadingOrderEditorViewModel internal constructor(
     }
 }
 
+/** How long the delete dialog waits to hear how many people follow the order. */
+private val FOLLOWER_COUNT_WAIT = 2.seconds
+
 private fun readyState(
     contents: ReadingOrderContents.Open,
     input: EditorInputs,
@@ -456,12 +487,19 @@ private fun readyState(
         name = contents.order.name,
         nameError = input.nameError,
         seriesName = contents.series.name,
+        hasSubSeries = contents.series.hasSubSeries,
         rows = rows,
         liftedEntryId = rows.firstOrNull { it.entryId == input.lift?.entryId }?.entryId,
         isOnline = isOnline,
         deletion =
-            input.deletion?.let {
-                OrderDeletionUi(followers(it.followerCount, contents.isFollowed), isDeleting = it.isDeleting)
+            input.deletion?.let { deletion ->
+                val followers =
+                    if (deletion.isCounting) {
+                        OrderFollowersUi.Counting
+                    } else {
+                        followers(deletion.followerCount, contents.isFollowed)
+                    }
+                OrderDeletionUi(followers, isDeleting = deletion.isDeleting)
             },
     )
 }
@@ -574,6 +612,7 @@ private data class Lift(
 
 private data class Deletion(
     val followerCount: Int? = null,
+    val isCounting: Boolean = true,
     val isDeleting: Boolean = false,
 )
 

@@ -11,7 +11,7 @@ sealed interface ReadingOrderEditorUiState {
 
     /**
      * There is nothing to edit: the order was deleted, here or elsewhere, or the reader may no longer change it.
-     * The screen closes. This is the only signal to close it.
+     * The screen closes, as it does on [ReadingOrderEditorEvent.Finished].
      */
     data object Gone : ReadingOrderEditorUiState
 
@@ -22,6 +22,8 @@ sealed interface ReadingOrderEditorUiState {
      *   whenever this changes.
      * @property nameError why the last name given was refused; the saved [name] stays. Null once it is typed in again.
      * @property seriesName the series the order was made for.
+     * @property hasSubSeries whether that series has sub-series, whose books the order can hold too. The note under
+     *   the series' name says so only then.
      * @property rows its books in order, numbered from 1. Key them by entry id. A drag in progress is already in them.
      * @property liftedEntryId the row picked up by [ReadingOrderEditorViewModel.liftEntry], until it is put down.
      * @property isOnline false shows the "You're offline" note. Everything still saves.
@@ -31,6 +33,7 @@ sealed interface ReadingOrderEditorUiState {
         val name: String,
         val nameError: AppError?,
         val seriesName: String,
+        val hasSubSeries: Boolean,
         val rows: List<OrderedBookRow>,
         val liftedEntryId: String?,
         val isOnline: Boolean,
@@ -51,7 +54,13 @@ data class OrderDeletionUi(
 
 /** Who follows the order being deleted. Each has one sentence of its own. */
 sealed interface OrderFollowersUi {
-    /** The server hasn't said: still asking, offline, or too old to know. The dialog leaves the count out. */
+    /**
+     * Still asking the server, for two seconds at most; one of the others follows. A dialog that can change reads as
+     * for [Unknown] meanwhile, and one that can't waits for the answer before it opens.
+     */
+    data object Counting : OrderFollowersUi
+
+    /** The server didn't say: offline, slow, or too old to know. The dialog leaves the count out. */
     data object Unknown : OrderFollowersUi
 
     /** Nobody. */
@@ -126,6 +135,9 @@ data class AddableBookUi(
 
 /** One-shot events of the reading-order editor. Positions count from 1. */
 sealed interface ReadingOrderEditorEvent {
+    /** The reader is done, by [ReadingOrderEditorViewModel.finish], and the name is saved: close the screen. */
+    data object Finished : ReadingOrderEditorEvent
+
     /** A book moved, by a menu, a drop or a step of a lift: say "The Final Empire, position 2 of 12". */
     data class Moved(
         val title: String,
