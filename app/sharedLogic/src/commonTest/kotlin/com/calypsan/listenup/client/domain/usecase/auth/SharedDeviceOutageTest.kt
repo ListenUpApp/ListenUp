@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.domain.usecase.auth
 
+import com.calypsan.listenup.api.dto.ServerInfo
 import com.calypsan.listenup.api.dto.auth.AccessToken
 import com.calypsan.listenup.api.dto.auth.AuthSession as ContractAuthSession
 import com.calypsan.listenup.api.dto.auth.DeviceInfo
@@ -25,7 +26,6 @@ import com.calypsan.listenup.core.CachingSecureStorage
 import com.calypsan.listenup.core.SecureStorage
 import com.calypsan.listenup.core.SecureStorageUnavailableException
 import dev.mokkery.answering.calls
-import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
@@ -33,9 +33,13 @@ import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 
 /** Whose books the local database holds, and from which server. */
@@ -99,15 +103,17 @@ private class Device(
     var library: Library? = null
     var userRow: String? = null
 
-    /** Starts the app. Its storage calls numbered in [outage] fail. */
+    /** Starts the app. Its storage calls numbered in [outage] fail, and it asks a server who it is with [askServer]. */
     fun launch(
         scope: CoroutineScope,
         outage: IntRange = IntRange.EMPTY,
-    ) = Process(scope, outage)
+        askServer: suspend () -> AppResult<ServerInfo> = { AppResult.Failure(TransportError.NetworkUnavailable()) },
+    ) = Process(scope, outage, askServer)
 
     inner class Process(
         scope: CoroutineScope,
         outage: IntRange,
+        askServer: suspend () -> AppResult<ServerInfo>,
     ) {
         val storage = OutageStorage(disk, android, outage)
         private val cached = CachingSecureStorage(storage)
@@ -121,7 +127,7 @@ private class Device(
                     serverConfig = settings,
                     instanceRepository =
                         mock<InstanceRepository> {
-                            everySuspend { getServerInfo(any()) } returns AppResult.Failure(TransportError.NetworkUnavailable())
+                            everySuspend { getServerInfo(any()) } calls { askServer() }
                         },
                     policyStream =
                         lazyOf(
@@ -176,7 +182,7 @@ private class Device(
         /** False when the storage refused. Anything else it throws fails the test. */
         suspend fun adopt(server: String): Boolean =
             try {
-                adoptServer(url = server, instanceId = "id of $server")
+                adoptServer(url = server, instanceId = idOf(server))
                 true
             } catch (_: SecureStorageUnavailableException) {
                 false
@@ -194,6 +200,14 @@ private class Device(
         suspend fun lapse() = session.clearSessionCredentials()
     }
 }
+
+/** An address beside another server's id would pass for a replaced server, which signs the listener out. */
+private fun Device.shouldNotPairWithAnotherId(server: String) {
+    if (disk["server_url"] != server) return
+    withClue("the id stored beside $server") { (disk["connected_server_id"] ?: idOf(server)) shouldBe idOf(server) }
+}
+
+private fun idOf(server: String) = "id of $server"
 
 /** With an address left, the next launch offers signing in to it. */
 private suspend fun Device.use(
@@ -304,6 +318,7 @@ class SharedDeviceOutageTest :
                                     for (next in [SERVER_A, serverB]) {
                                         val device = alicesDevice(android, backgroundScope, unrecorded)
                                         val _ = device.launch(backgroundScope, outage).adopt(serverB)
+                                        device.shouldNotPairWithAnotherId(serverB)
 
                                         device.use(between, backgroundScope)
                                         val later = device.launch(backgroundScope)
@@ -313,6 +328,27 @@ class SharedDeviceOutageTest :
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+
+                for (unrecorded in [null, "library_server_id"]) {
+                    val installed = if (unrecorded == null) "current install" else "older install"
+                    test("$platform, $installed: backing out while $serverB is being checked leaves no other server's id beside it") {
+                        runTest {
+                            val device = alicesDevice(android, backgroundScope, unrecorded)
+                            val asked = CompletableDeferred<Unit>()
+                            val process =
+                                device.launch(backgroundScope) {
+                                    asked.complete(Unit)
+                                    awaitCancellation()
+                                }
+                            val adoption = launch { process.adopt(serverB) }
+                            asked.await()
+                            adoption.cancelAndJoin()
+
+                            device.disk["server_url"] shouldBe serverB
+                            device.shouldNotPairWithAnotherId(serverB)
                         }
                     }
                 }

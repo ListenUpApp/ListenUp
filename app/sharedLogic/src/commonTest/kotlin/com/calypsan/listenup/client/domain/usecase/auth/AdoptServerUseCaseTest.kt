@@ -50,7 +50,7 @@ class AdoptServerUseCaseTest :
 
                 rig.adopt(url = "http://b.local:8080", instanceId = "server-b")
 
-                rig.events shouldBe ["sign-out", "forget-address", "url:http://b.local:8080", "id:server-b"]
+                rig.events shouldBe ["sign-out", "forget-address", "id:null", "url:http://b.local:8080", "id:server-b"]
             }
         }
 
@@ -63,7 +63,7 @@ class AdoptServerUseCaseTest :
 
                 rig.adopt(url = "http://b.local:8080", instanceId = "server-b")
 
-                rig.events shouldBe ["sign-out", "forget-address", "url:http://b.local:8080", "id:server-b"]
+                rig.events shouldBe ["sign-out", "forget-address", "id:null", "url:http://b.local:8080", "id:server-b"]
                 rig.libraryServerId shouldBe "server-b"
             }
         }

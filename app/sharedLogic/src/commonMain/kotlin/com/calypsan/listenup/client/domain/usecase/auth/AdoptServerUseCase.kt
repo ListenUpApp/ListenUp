@@ -47,6 +47,9 @@ class AdoptServerUseCase(
                 // Before the label: if the rest is cut short, nobody can sign in to the old server and fill a
                 // library labelled as the new one's.
                 serverConfig.forgetServerAddress()
+                // The old id beside the new address would pass for a replaced server, which signs the listener out.
+                // After the address: an older install has only this id to say where its library came from.
+                serverConfig.setConnectedServerId(null)
             }
             // Before the address: once the app can reach this server, what it syncs must already be labelled as its.
             serverConfig.setLibraryServerId(instanceId)
