@@ -266,6 +266,13 @@ class SeriesDetailMakeOrderTest :
             }
         }
 
+        test("a new order is offered by the series' name on a sub-series page only") {
+            runTest {
+                openPage("cosmere", ReadingOrders(), access = mayMake()).ready.newOrderSeriesName.shouldBeNull()
+                openPage("mistborn", ReadingOrders(), access = mayMake()).ready.newOrderSeriesName shouldBe "Mistborn"
+            }
+        }
+
         // ── New books ───────────────────────────────────────────────────────────
 
         test("the maker is told how many books came after the order's last change") {

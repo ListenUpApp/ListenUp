@@ -2736,6 +2736,9 @@ One beautiful library.</string>
     <string name="series_order_new_books_add_one">Add it</string>
     <string name="series_order_new_books_add_one_ios">Add It</string>
     <string name="series_order_new_books_one">1 new book in %1$s isn't in this order</string>
+    <string name="series_order_new_for">New order for %1$s</string>
+    <string name="series_order_new_for_menu_ios">New Reading Order for %1$s…</string>
+    <string name="series_order_new_for_web">New order for %1$s…</string>
     <string name="series_order_new_ios">New Reading Order</string>
     <string name="series_order_new_menu_ios">New Reading Order…</string>
     <string name="series_order_new_note">Books can come from %1$s and its sub-series. Everyone who can see %1$s can choose this order.</string>

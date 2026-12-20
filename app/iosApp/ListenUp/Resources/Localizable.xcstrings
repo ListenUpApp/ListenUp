@@ -30086,6 +30086,39 @@
         }
       }
     },
+    "series.order_new_for": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New order for %1$@"
+          }
+        }
+      }
+    },
+    "series.order_new_for_menu_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New Reading Order for %1$@…"
+          }
+        }
+      }
+    },
+    "series.order_new_for_web": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New order for %1$@…"
+          }
+        }
+      }
+    },
     "series.order_new_ios": {
       "extractionState": "manual",
       "localizations": {

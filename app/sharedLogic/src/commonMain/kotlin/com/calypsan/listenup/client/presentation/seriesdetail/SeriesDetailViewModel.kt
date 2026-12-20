@@ -531,6 +531,12 @@ sealed interface SeriesDetailUiState {
          */
         val offersOrders: Boolean get() = books.size > 1 || order.groups.isNotEmpty()
 
+        /**
+         * The series to name where a new order is offered, "New order for Mistborn", so that nobody takes it for one
+         * of the series above. Null at the top of the hierarchy, where the plain "New reading order" is enough.
+         */
+        val newOrderSeriesName: String? get() = seriesName.takeIf { ancestors.isNotEmpty() }
+
         /** Number of finished books, for the hero "X finished" stat. */
         val finishedCount: Int get() = finishedBookIds.size
 
