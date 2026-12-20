@@ -507,6 +507,23 @@ class HardcoverConnectionsTest :
             }
         }
 
+        test("disconnecting marks that listener's own reconnect notifications handled, and nobody else's") {
+            hardcoverTest {
+                seedConnection()
+                store.markBroken(USER, HardcoverBrokenReason.REVOKED)
+                minted.emitter.emit(
+                    NotificationEvent.HardcoverReconnect(HardcoverBrokenReason.REVOKED),
+                    NotificationAudience.Users([USER, OTHER_USER]),
+                )
+
+                linker.disconnect(USER)
+
+                minted.unreadFor(USER).shouldBeEmpty()
+                minted.forUser(USER).size shouldBe 1
+                minted.unreadFor(OTHER_USER).size shouldBe 1
+            }
+        }
+
         test("disconnect still deletes the row when Hardcover fails the revoke") {
             hardcoverTest {
                 seedConnection()

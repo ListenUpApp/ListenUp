@@ -146,7 +146,8 @@ class HardcoverLinker(
      * then the access token, deletes the row, and reports NotConnected. The revokes are best effort:
      * a failure or an outage on Hardcover's side never keeps someone connected against their wish.
      * The row is read, revoked and deleted under [withUserLock], so an in-flight refresh commits its
-     * rotated pair first and that pair is the one revoked. Idempotent.
+     * rotated pair first and that pair is the one revoked. Nothing is left to reconnect, so this listener's
+     * requests to reconnect are marked handled. Idempotent.
      *
      * Runs as the user's Hardcover conversation ([HardcoverUserGate.withUser], taken before the user lock,
      * the lanes' order), so a pull or push step in flight finishes first and finds no connection on its
@@ -160,6 +161,7 @@ class HardcoverLinker(
                 store.connectionFor(userId)?.credentials?.let { revokeBestEffort(it.accessToken, it.refreshToken) }
                 store.delete(userId)
                 stateFor(userId).value = HardcoverConnection.NotConnected()
+                notifications?.markTypeHandled(NotificationEvent.HardcoverReconnect(), atMs = nowMs(), userId = userId)
                 activity.forget(userId)
             }
         }
