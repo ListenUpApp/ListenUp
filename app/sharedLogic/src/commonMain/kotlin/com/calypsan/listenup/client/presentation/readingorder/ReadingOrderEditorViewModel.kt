@@ -18,6 +18,7 @@ import com.calypsan.listenup.client.presentation.shelf.reorderedBy
 import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.ReadingOrderId
 import com.calypsan.listenup.core.error.ErrorBus
+import com.calypsan.listenup.domain.readingorder.ReadingOrderArrangement
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
@@ -250,7 +251,8 @@ class ReadingOrderEditorViewModel internal constructor(
 
     /** Take a row out of the order. [ReadingOrderEditorEvent.Removed] follows, with its Undo. */
     fun removeEntry(entryId: String) {
-        val rows = open()?.let { inputs.value.shownRows(it) } ?: return
+        val contents = open() ?: return
+        val rows = inputs.value.shownRows(contents)
         val row = rows.firstOrNull { it.entryId == entryId } ?: return
         val token = RemovedBookToken()
         // On record at once, so that the next removal knows this book's place even before this one is saved.
@@ -258,8 +260,8 @@ class ReadingOrderEditorViewModel internal constructor(
             RemovedBook(
                 entry = row.asEntry(),
                 above =
-                    rows
-                        .map { it.asEntry() }
+                    contents
+                        .entriesAs(rows)
                         .withRemoved()
                         .takeWhile { it.id.value != entryId }
                         .reversed(),
@@ -298,11 +300,11 @@ class ReadingOrderEditorViewModel internal constructor(
     private fun List<ReadingOrderEntry>.withRemoved(): List<ReadingOrderEntry> =
         undoable.values.fold(this) { entries, removed ->
             if (removed.entry in entries) return@fold entries
-            val at = removed.placeIn(entries)
+            val at = entries.indexOf(removed.neighbourIn(entries)) + 1
             entries.take(at) + removed.entry + entries.drop(at)
         }
 
-    /** Puts [removed] back under the nearest book that was above it and is still here, or first when none is. */
+    /** Puts [removed] back behind the nearest entry that was above it and is still here, or first when none is. */
     private suspend fun restore(removed: RemovedBook): AppResult<Unit> {
         // Read now, not from [contents], which may not have caught up with the change saved just before this one.
         val stored =
@@ -311,10 +313,7 @@ class ReadingOrderEditorViewModel internal constructor(
                 .first()
                 .orders
                 .firstOrNull { it.id == id }
-        val current = contents.value
-        val visible = if (current is ReadingOrderContents.Open) current.series.places.keys else emptySet()
-        val entries = if (stored == null) [] else stored.entries.filter { it.bookId in visible }
-        val after = entries.getOrNull(removed.placeIn(entries) - 1)?.id
+        val after = stored?.let { removed.neighbourIn(it.entries) }?.id
         return readingOrderRepository.restoreBook(id, removed.entry.bookId, after)
     }
 
@@ -471,23 +470,28 @@ private data class Arrangement(
  * A book taken out.
  *
  * @property entry as it was. Put back, the book gets a new one.
- * @property above the entries that were above it, the nearest first. Those taken out before it and not yet put back
- *   are among them, so that neighbours return to their places whichever is put back first.
+ * @property above the entries that were above it, the nearest first, those the editor doesn't list included: a book
+ *   held for review stays where it was. So are those taken out before it and not yet put back, so that neighbours
+ *   return to their places whichever is put back first.
  */
 private data class RemovedBook(
     val entry: ReadingOrderEntry,
     val above: List<ReadingOrderEntry>,
 ) {
     /**
-     * The index it goes back in at among [entries]: under the nearest one that was above it, or first. One that has
-     * itself been put back since is known by its book, its entry being new.
+     * The one of [entries] it goes back behind: the nearest that was above it, or null when none is left. One that
+     * has itself been put back since is known by its book, its entry being new.
      */
-    fun placeIn(entries: List<ReadingOrderEntry>): Int =
+    fun neighbourIn(entries: List<ReadingOrderEntry>): ReadingOrderEntry? =
         above.firstNotNullOfOrNull { wanted ->
-            val byEntry = entries.indexOfFirst { it.id == wanted.id }
-            val at = if (byEntry >= 0) byEntry else entries.indexOfFirst { it.bookId == wanted.bookId }
-            if (at >= 0) at + 1 else null
-        } ?: 0
+            entries.firstOrNull { it.id == wanted.id } ?: entries.firstOrNull { it.bookId == wanted.bookId }
+        }
+}
+
+/** Every entry of the order in the sequence [rows] shows, those not among them beside what they follow. */
+private fun ReadingOrderContents.Open.entriesAs(rows: List<OrderedBookRow>): List<ReadingOrderEntry> {
+    val byId = order.entries.associateBy { it.id.value }
+    return ReadingOrderArrangement.arrange(byId.keys.toList(), rows.map { it.entryId }).map(byId::getValue)
 }
 
 private fun OrderedBookRow.asEntry() = ReadingOrderEntry(ReadingOrderEntryId(entryId), book.id)

@@ -418,7 +418,8 @@ private suspend fun waitUntil(predicate: suspend () -> Boolean) {
 
 private fun <T> AppResult<T>.value(): T = shouldBeInstanceOf<AppResult.Success<T>>().data
 
-private fun bookIn(
+/** Book [id] as the server stores it, in [series]. */
+internal fun bookIn(
     series: SeriesId,
     id: String,
 ) = BookSyncPayload(

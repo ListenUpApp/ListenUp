@@ -10,6 +10,7 @@ import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
 import com.calypsan.listenup.client.domain.model.ReadingOrders
 import com.calypsan.listenup.client.presentation.seriesdetail.BookPlaceUi
 import com.calypsan.listenup.client.presentation.seriesdetail.choice
+import com.calypsan.listenup.client.presentation.seriesdetail.library
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.SeriesId
@@ -24,6 +25,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -485,15 +487,7 @@ class ReadingOrderEditorViewModelTest :
                                 val editor = openEditor()
                                 val before = editor.listed
 
-                                editor.viewModel.events.test {
-                                    val tokens =
-                                        removals.associateWith { entryId ->
-                                            editor.viewModel.removeEntry(entryId)
-                                            awaitItem().shouldBeInstanceOf<ReadingOrderEditorEvent.Removed>().undo
-                                        }
-                                    undone.forEach { editor.viewModel.undoRemove(tokens.getValue(it)) }
-                                    advanceUntilIdle()
-                                }
+                                editor.removeAndUndo(removals, undone)
 
                                 editor.listed shouldContainExactly before
                             }
@@ -501,6 +495,35 @@ class ReadingOrderEditorViewModelTest :
                     }
                 }
             }
+
+        // The Final Empire is in the order and the editor doesn't list it. Its neighbours must not jump over it.
+        [
+            "held for review" to { scope: TestScope -> scope.openEditor(held = setOf("final-empire")) },
+            "no longer in the series" to { scope: TestScope -> scope.openEditor(cosmere = withoutFinalEmpire) },
+            "not on this device" to { scope: TestScope ->
+                scope
+                    .openEditor(cosmere = withoutFinalEmpire)
+                    .also { it.orders.notOnDevice = setOf(BookId("final-empire")) }
+            },
+        ].forEach { [why, open] ->
+            ["ultimate-2", "ultimate-3"].inEveryOrder().forEach { removals ->
+                test("a book $why stays where it was when ${removals.joinToString()} are removed and put back") {
+                    removals.inEveryOrder().forEach { undone ->
+                        withClue("undone as ${undone.joinToString()}") {
+                            runTest {
+                                val editor = open(this)
+                                editor.listed shouldContainExactly ["elantris", "secret-history", "alloy"]
+
+                                editor.removeAndUndo(removals, undone)
+
+                                editor.stored shouldContainExactly
+                                    ["elantris", "final-empire", "secret-history", "alloy"]
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
         test("a book whose row above another device took out follows the nearest one left") {
             runTest {
@@ -678,6 +701,23 @@ class ReadingOrderEditorViewModelTest :
             }
         }
     })
+
+private val withoutFinalEmpire = library.filterNot { it.id.value == "final-empire" }
+
+/** Takes out the entries [removals], then undoes each removal in the order [undone]. */
+@OptIn(ExperimentalCoroutinesApi::class)
+private suspend fun OpenEditor.removeAndUndo(
+    removals: List<String>,
+    undone: List<String>,
+) = viewModel.events.test {
+    val tokens =
+        removals.associateWith { entryId ->
+            viewModel.removeEntry(entryId)
+            awaitItem().shouldBeInstanceOf<ReadingOrderEditorEvent.Removed>().undo
+        }
+    undone.forEach { viewModel.undoRemove(tokens.getValue(it)) }
+    testScope.advanceUntilIdle()
+}
 
 /** Every order these can be taken in. */
 private fun List<String>.inEveryOrder(): List<List<String>> =

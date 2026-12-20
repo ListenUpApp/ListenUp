@@ -66,6 +66,7 @@ internal class HeldUpOrders(
 
 /** An open editor, over a repository that applies what it is told. */
 internal class OpenEditor(
+    val testScope: TestScope,
     val viewModel: ReadingOrderEditorViewModel,
     val orders: FakeReadingOrderRepository,
     val writes: HeldUpOrders,
@@ -128,6 +129,7 @@ internal fun TestScope.openEditor(
     backgroundScope.launch { viewModel.addBooks.collect { } }
     advanceUntilIdle()
     return OpenEditor(
+        testScope = this,
         viewModel = viewModel,
         orders = orders,
         writes = writes,
