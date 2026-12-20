@@ -1,11 +1,15 @@
 package com.calypsan.listenup.client.data.sync
 
+import com.calypsan.listenup.api.contractJson
+import com.calypsan.listenup.api.dto.ReadingOrderBookMutation
+import com.calypsan.listenup.api.dto.ReadingOrderMutation
 import com.calypsan.listenup.api.sync.SyncFrame
 import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.sync.Tag
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.sync.domains.OpKind
 import com.calypsan.listenup.client.data.sync.domains.OutboxChannel
+import com.calypsan.listenup.client.data.sync.domains.OutboxChannels
 import com.calypsan.listenup.client.test.db.closeAfterCancelling
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import io.kotest.core.spec.style.FunSpec
@@ -279,6 +283,62 @@ class PendingQueueDrainSchedulingTest :
                     // the DB. Closing the DB while a runDrain is mid-transaction
                     // crashes the native SQLite driver (SIGSEGV inside
                     // sqlite3Close).
+                    db.closeAfterCancelling(scope)
+                }
+            }
+        }
+
+        test("books waiting on a failing create don't make the engine retry it ahead of its backoff") {
+            runBlocking {
+                val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+                val db = createInMemoryTestDatabase()
+                try {
+                    val creates = AtomicInteger(0)
+                    val sender =
+                        PendingOperationSender { op ->
+                            if (op.domainName == OutboxChannels.ReadingOrders.name) {
+                                creates.incrementAndGet()
+                                AppResult.Failure(TransportError.Server5xx(statusCode = 503))
+                            } else {
+                                AppResult.Success(Unit)
+                            }
+                        }
+                    val queue = PendingOperationQueue(dao = db.pendingOperationV2Dao(), sender = sender)
+                    val state = SyncEngineState()
+                    val engine =
+                        buildEngine(db, queue, state, FakeSyncStreamClient(state), scope, retryBackoffMillis = 60_000L)
+                    // The tag op succeeds, so the wave makes progress; the books are all that is left beside the create.
+                    queue.enqueue(tagsChannel, "t1", OpKind.Upsert, "{}", "u1")
+                    queue.enqueue(
+                        OutboxChannels.ReadingOrders,
+                        "ro",
+                        OpKind.Create,
+                        contractJson.encodeToString(
+                            ReadingOrderMutation.serializer(),
+                            ReadingOrderMutation.Create("cosmere", "Mine"),
+                        ),
+                        "u1",
+                    )
+                    for (entryId in ["e1", "e2"]) {
+                        queue.enqueue(
+                            OutboxChannels.ReadingOrderBooks,
+                            entryId,
+                            OpKind.Create,
+                            contractJson.encodeToString(
+                                ReadingOrderBookMutation.serializer(),
+                                ReadingOrderBookMutation.Add(entryId, "ro", "b1"),
+                            ),
+                            "u1",
+                        )
+                    }
+
+                    engine.start(currentUserId = "u1")
+                    withTimeout(TIMEOUT_SECONDS.seconds) {
+                        while (creates.get() < 1) delay(POLL_DELAY_MILLIS)
+                    }
+
+                    assertStaysAt(expected = 1) { creates.get() }
+                } finally {
                     db.closeAfterCancelling(scope)
                 }
             }
