@@ -91,8 +91,12 @@ internal class ReadingOrderServiceImpl(
         orders.findAny(id.value)?.let { existing -> return replayOfCreate(existing, caller) }
         if (!seriesIsLive(seriesId.value)) return notFound("series=${seriesId.value}")
         val valid = ReadingOrderName.validate(name) ?: return AppResult.Failure(ReadingOrderError.InvalidName())
-        if (orders.liveIdForName(seriesId.value, valid) != null) {
-            return AppResult.Failure(ReadingOrderError.NameAlreadyExists())
+        val clash = orders.liveIdForName(seriesId.value, valid)
+        if (clash != null) {
+            // This order under its own name: an earlier attempt landed since the id was looked up.
+            val landed = if (clash == id.value) orders.findAny(clash) else null
+            return landed?.let { replayOfCreate(it, caller) }
+                ?: AppResult.Failure(ReadingOrderError.NameAlreadyExists())
         }
         val now = clock.now().toEpochMilliseconds()
         return orders

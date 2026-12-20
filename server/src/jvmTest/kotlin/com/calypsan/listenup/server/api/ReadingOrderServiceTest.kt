@@ -2,6 +2,11 @@
 
 package com.calypsan.listenup.server.api
 
+import com.calypsan.listenup.server.sync.SyncRegistry
+import com.calypsan.listenup.server.sync.ReadingOrderRepository
+import com.calypsan.listenup.server.db.sqldelight.ReadingOrdersQueries
+import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
+import com.calypsan.listenup.domain.readingorder.ReadingOrderName
 import com.calypsan.listenup.api.dto.auth.UserRole
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
 import com.calypsan.listenup.api.error.ReadingOrderError
@@ -173,4 +178,87 @@ class ReadingOrderServiceTest :
                 }
             }
         }
+
+        test("a create whose first attempt lands between the id check and the name check is a replay, not a clash") {
+            withSqlDatabase {
+                sql.seedTestLibraryAndFolder()
+                val shared = makeReadingOrderDeps(this)
+                runTest {
+                    val ids = shared.seedCosmere()
+                    val landing = LandsAfterFirstRead(sql) { landOrder(id = "ro", seriesId = ids.cosmere.value, createdBy = "simon") }
+                    val deps = shared.copy(orders = ReadingOrderRepository(landing, shared.hierarchy.bus, SyncRegistry()))
+
+                    deps
+                        .serviceAs("simon", UserRole.ADMIN)
+                        .createReadingOrder(ReadingOrderId("ro"), ids.cosmere, "URO")
+                        .shouldBeInstanceOf<AppResult.Success<Unit>>()
+
+                    shared.orders.findLive("ro")!!.revision shouldBe LANDED_REVISION
+                }
+            }
+        }
+
+        test("another order taking the name between the two checks is still a clash, and so is someone else's id") {
+            withSqlDatabase {
+                sql.seedTestLibraryAndFolder()
+                val shared = makeReadingOrderDeps(this)
+                runTest {
+                    val ids = shared.seedCosmere()
+
+                    suspend fun createWhile(
+                        series: SeriesId,
+                        landed: ListenUpDatabase.() -> Unit,
+                    ): AppResult<Unit> {
+                        val landing = LandsAfterFirstRead(sql, landed)
+                        return shared
+                            .copy(orders = ReadingOrderRepository(landing, shared.hierarchy.bus, SyncRegistry()))
+                            .serviceAs("simon", UserRole.ADMIN)
+                            .createReadingOrder(ReadingOrderId("ro"), series, "URO")
+                    }
+
+                    createWhile(ids.cosmere) { landOrder(id = "other", seriesId = ids.cosmere.value, createdBy = "simon") }
+                        .shouldFailWith<ReadingOrderError.NameAlreadyExists>()
+                    createWhile(ids.mistborn) { landOrder(id = "ro", seriesId = ids.mistborn.value, createdBy = "jess") }
+                        .shouldFailWith<ReadingOrderError.Forbidden>()
+                }
+            }
+        }
     })
+
+/** The revision [landOrder] stores, so a test can see that nothing wrote the row again. */
+private const val LANDED_REVISION = 900L
+
+/** Stores an order named "URO" directly, as another request that got there first would have. */
+private fun ListenUpDatabase.landOrder(
+    id: String,
+    seriesId: String,
+    createdBy: String,
+) {
+    val _ =
+        readingOrdersQueries.insert(
+            id = id,
+            series_id = seriesId,
+            name = "URO",
+            normalized_name = ReadingOrderName.normalize("URO"),
+            created_by = createdBy,
+            created_at = 1,
+            updated_at = 1,
+            revision = LANDED_REVISION,
+            deleted_at = null,
+            client_op_id = null,
+        )
+}
+
+/** [db], with [landed] happening just before the second time reading orders are read. */
+private class LandsAfterFirstRead(
+    private val db: ListenUpDatabase,
+    private val landed: ListenUpDatabase.() -> Unit,
+) : ListenUpDatabase by db {
+    private var reads = 0
+
+    override val readingOrdersQueries: ReadingOrdersQueries
+        get() {
+            if (++reads == 2) db.landed()
+            return db.readingOrdersQueries
+        }
+}
