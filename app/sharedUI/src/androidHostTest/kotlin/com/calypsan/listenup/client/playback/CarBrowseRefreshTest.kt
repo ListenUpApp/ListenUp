@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.Looper
+import android.os.Process
 import android.service.media.MediaBrowserService
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaBrowser
@@ -46,7 +47,9 @@ import dev.mokkery.everySuspend
 import dev.mokkery.mock
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.comparables.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -82,11 +85,12 @@ class CarBrowseRefreshTest {
 
     private val states = MutableStateFlow<AuthState>(AuthState.Initializing)
     private val inProgress = MutableStateFlow<List<ContinueListeningItem>>([])
+    private var decisions = 0
 
     private val auth =
         mock<AuthSession>().also { auth ->
             every { auth.authState } returns states
-            everySuspend { auth.initializeAuthState() } returns Unit
+            everySuspend { auth.initializeAuthState() } calls { decisions++ }
         }
     private val carSignIn = CarSignIn(SignInDecision(auth, scope), states, scope)
     private val callback = sessionCallback()
@@ -231,6 +235,24 @@ class CarBrowseRefreshTest {
         service.session.getSubscribedControllers(BrowseTree.bookId("b1")).shouldBeEmpty()
     }
 
+    @Test
+    fun `the app's own controller leaving does not stop the sign-in being tried for a car, and the car leaving does`() {
+        scope.launch { val _ = carSignIn.await() }
+        triesInAMinute() shouldBeGreaterThan 1
+
+        callback.onDisconnected(service.session, controllerOf(context.packageName, Process.myUid()))
+        triesInAMinute() shouldBeGreaterThan 1
+
+        callback.onDisconnected(service.session, controllerOf("com.google.android.projection.gearhead", uid = 1))
+        triesInAMinute() shouldBe 0
+    }
+
+    private fun triesInAMinute(): Int {
+        val before = decisions
+        shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.MINUTES)
+        return decisions - before
+    }
+
     private fun connectedCar(): Car {
         val component = ComponentName(context, BrowsedService::class.java)
         val binder = service.onBind(Intent(MediaBrowserService.SERVICE_INTERFACE))
@@ -242,6 +264,27 @@ class CarBrowseRefreshTest {
             car.isConnected shouldBe true
         }
     }
+
+    /** A Media3 (not legacy) controller of [packageName], as one that disconnects is reported. */
+    private fun controllerOf(
+        packageName: String,
+        uid: Int,
+    ): MediaSession.ControllerInfo =
+        MediaSession.ControllerInfo.createTestOnlyControllerInfo(
+            packageName,
+            // pid =
+            0,
+            uid,
+            // libraryVersion =
+            1_011_001_300,
+            // interfaceVersion =
+            1,
+            // trusted =
+            true,
+            Bundle.EMPTY,
+            // isPackageNameVerified =
+            true,
+        )
 
     private fun sessionCallback(): ListenUpSessionCallback {
         val home = InProgressHome(inProgress)

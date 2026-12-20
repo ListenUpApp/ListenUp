@@ -118,14 +118,16 @@ internal class ListenUpSessionCallback(
     }
 
     /**
-     * Ends a Media3 browser's visit. A legacy one, as every head unit is today, never gets here for leaving (Media3
-     * only times its transport controls out): its service binding says so instead, in [PlaybackService.onUnbind].
+     * Ends the visit of a car that browses as a Media3 controller. The app's own controller, which comes and goes with
+     * the app's screens, ends nothing. A legacy browser, as every head unit is today, never gets here for leaving
+     * (Media3 only times its transport controls out): its service binding says so, in [PlaybackService.onUnbind].
      */
     override fun onDisconnected(
         session: MediaSession,
         controller: MediaSession.ControllerInfo,
     ) {
-        if (controller.controllerVersion != MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION) carSignIn.leave()
+        val isLegacy = controller.controllerVersion == MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION
+        if (!isLegacy && session.classifyController(controller) == ControllerTrust.AUTO_OR_AUTOMOTIVE) carSignIn.leave()
     }
 
     /**
