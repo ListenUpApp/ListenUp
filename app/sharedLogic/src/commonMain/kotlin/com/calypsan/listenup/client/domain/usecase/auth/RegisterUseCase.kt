@@ -71,7 +71,14 @@ open class RegisterUseCase(
         return authRepository
             .register(request)
             .flatMap { outcome ->
-                storingSignIn(AuthError.EmailAlreadyExists()) { persistOutcome(trimmedEmail, outcome) }
+                val accountExists =
+                    when (outcome) {
+                        is RegisterResult.Authenticated -> AuthError.EmailAlreadyExists()
+
+                        // Signing in is refused until an administrator approves the account.
+                        is RegisterResult.PendingApproval -> AuthError.PendingApproval()
+                    }
+                storingSignIn(accountExists) { persistOutcome(trimmedEmail, outcome) }
             }
     }
 

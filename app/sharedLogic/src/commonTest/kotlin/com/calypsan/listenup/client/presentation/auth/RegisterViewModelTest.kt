@@ -134,6 +134,19 @@ class RegisterViewModelTest :
             }
         }
 
+        test("a registration waiting for approval that this device couldn't store says it is waiting") {
+            runTest(testDispatcher) {
+                val useCase = mock<RegisterUseCase>()
+                everySuspend { useCase(any(), any(), any(), any()) } returns AppResult.Failure(AuthError.PendingApproval())
+                val vm = RegisterViewModel(useCase)
+
+                vm.onRegisterSubmit("alice@example.com", "password123", "Alice", "Anderson")
+                testDispatcher.scheduler.advanceUntilIdle()
+
+                vm.state.value shouldBe RegisterUiState.Error("Your account is awaiting administrator approval.")
+            }
+        }
+
         test("ValidationError surfaces the use case's message verbatim") {
             runTest(testDispatcher) {
                 val useCase = mock<RegisterUseCase>()

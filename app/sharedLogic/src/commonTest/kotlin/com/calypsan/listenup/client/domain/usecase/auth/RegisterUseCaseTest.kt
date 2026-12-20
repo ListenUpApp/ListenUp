@@ -298,7 +298,7 @@ class RegisterUseCaseTest :
             }
         }
 
-        test("a pending registration that can't be stored points to signing in, since the account now exists") {
+        test("a pending registration that can't be stored says it awaits approval, since signing in wouldn't work yet") {
             runTest {
                 val fixture = createFixture()
                 everySuspend { fixture.authRepository.register(any()) } returns pendingResult()
@@ -309,7 +309,7 @@ class RegisterUseCaseTest :
                     .build()(email = "user@example.com", password = "password123", firstName = "John", lastName = "Doe")
                     .shouldBeInstanceOf<AppResult.Failure>()
                     .error
-                    .shouldBeInstanceOf<AuthError.EmailAlreadyExists>()
+                    .shouldBeInstanceOf<AuthError.PendingApproval>()
             }
         }
     })
