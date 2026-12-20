@@ -104,6 +104,7 @@ internal class OrderServer : CatchUp {
     /** The error each of these [calls] gets the first time it comes. Only those about an order's entries. */
     val entryFailures = mutableMapOf<String, AppError>()
     var renameFailure: AppError? = null
+    var deleteFailure: AppError? = null
     var follow: ReadingOrderFollowSyncPayload? = null
     private val entries = mutableMapOf<String, ReadingOrderBookSyncPayload>()
 
@@ -141,8 +142,8 @@ internal class OrderServer : CatchUp {
 
             is ReadingOrderMutation.Delete -> {
                 calls += "delete $id"
-                orders -= id
-                AppResult.Success(Unit)
+                if (deleteFailure == null) orders -= id
+                deleteFailure?.let { AppResult.Failure(it) } ?: AppResult.Success(Unit)
             }
         }
 
@@ -153,16 +154,16 @@ internal class OrderServer : CatchUp {
                 is ReadingOrderBookMutation.Remove -> "remove ${mutation.entryId}" to mutation.readingOrderId
                 is ReadingOrderBookMutation.Reorder -> "reorder ${mutation.readingOrderId}" to mutation.readingOrderId
             }
-        }
         calls += call
         entryFailures.remove(call)?.let { return AppResult.Failure(it) }
         if (mutation is ReadingOrderBookMutation.Add &&
             orderId in orders
         ) {
             entries[mutation.entryId] = serverEntry(mutation)
-
+        }
         return ifKnown(orderId)
     }
+
     private fun answerFollow(mutation: ReadingOrderFollowMutation): AppResult<Unit> =
         when (mutation) {
             is ReadingOrderFollowMutation.Choose -> {
@@ -210,7 +211,7 @@ internal class OrderServer : CatchUp {
                 }
 
                 OutboxChannels.ReadingOrderBooks.name -> {
-                    entries.values.toList()
+                    entries.values.filter { it.isServedBy(fetch) }
                 }
 
                 else -> {
@@ -237,6 +238,14 @@ internal class OrderServer : CatchUp {
     override suspend fun domains(): AppResult<List<String>> = AppResult.Success([])
 }
 
+private fun ReadingOrderBookSyncPayload.isServedBy(fetch: TargetedFetch): Boolean =
+    when (fetch) {
+        is TargetedFetch.ByIds -> id in fetch.ids
+        is TargetedFetch.ByBookIds -> bookId in fetch.bookIds
+        is TargetedFetch.ByCollectionIds -> false
+        is TargetedFetch.WholeDomain -> true
+    }
+
 /** The production queue and heal over real Room, against [OrderServer]. */
 internal class OrderRig(
     val db: ListenUpDatabase,
@@ -244,6 +253,9 @@ internal class OrderRig(
 ) {
     var now = 1_000L
     val server = OrderServer()
+
+    /** Runs while an op is on its way, before the server answers it. */
+    var whileSending: suspend (PendingOperation) -> Unit = {}
     val queue =
         PendingOperationQueue(
             dao = wrapDao(db.pendingOperationV2Dao()),
@@ -256,9 +268,6 @@ internal class OrderRig(
         )
     private val registry = ClientSyncDomainRegistry()
     val reconciler = DrainReconciler(queue, registry, server, Mutex())
-
-    /** Runs while an op is on its way, before the server answers it. */
-    var whileSending: suspend (PendingOperation) -> Unit = {}
 
     init {
         val _ = registerTestSyncDomains(db = db, registry = registry, inFlightOutbox = queue::hasQueuedOpFor)
@@ -307,15 +316,6 @@ internal class OrderRig(
     )
 
     @IgnorableReturnValue
-    suspend fun reorder(
-        orderId: String,
-        entryIds: List<String>,
-    ) = enqueue(
-        OutboxChannels.ReadingOrderBooks,
-        orderId,
-        OpKind.Update,
-        ReadingOrderBookMutation.Reorder(orderId, entryIds),
-    @IgnorableReturnValue
     suspend fun removeBook(
         entryId: String,
         orderId: String,
@@ -326,6 +326,15 @@ internal class OrderRig(
         ReadingOrderBookMutation.Remove(entryId, orderId),
     )
 
+    @IgnorableReturnValue
+    suspend fun reorder(
+        orderId: String,
+        entryIds: List<String>,
+    ) = enqueue(
+        OutboxChannels.ReadingOrderBooks,
+        orderId,
+        OpKind.Update,
+        ReadingOrderBookMutation.Reorder(orderId, entryIds),
     )
 
     @IgnorableReturnValue

@@ -876,11 +876,21 @@ internal class PendingOperationQueue(
                         mayHaveLanded = mayHaveLanded,
                     ),
                 )
-                if (deadLettered) requestHeal(entity.domainName, entity.entityId)
+                if (deadLettered) requestHealsOf(entity)
                 if (deadLettered && !mayHaveLanded) setAsideOpsWaitingOn(entity) else emptySet()
             }
         if (deadLettered) healSignal.update { it + 1 }
         return setAside
+    }
+
+    /**
+     * Owes a heal to the entity of the dead letter [op]. A delete also took off this device what belongs to the
+     * entity in the domains that wait for its create, so those are owed one too, under the entity's own id.
+     */
+    private suspend fun requestHealsOf(op: PendingOperationV2Entity) {
+        requestHeal(op.domainName, op.entityId)
+        if (op.opType != OpKind.Delete.wire) return
+        OutboxChannels.waitingOn(op.domainName).forEach { requestHeal(it.name, op.entityId) }
     }
 
     /**
@@ -891,6 +901,8 @@ internal class PendingOperationQueue(
      * nothing aside. Both the ops waiting from those channels and the entity's own later ops go, such as a rename queued
      * behind the create: each would come back refused, and the user would be told once per op about one refusal.
      * The entity's own must go for another reason too: a heal leaves an entity alone while it has an op queued.
+     *
+     * If the user dismissed the create while it was being sent, there is nothing left to retry, so they are deleted.
      */
     private suspend fun setAsideOpsWaitingOn(refused: PendingOperationV2Entity): Set<String> {
         val dependents = OutboxChannels.waitingOn(refused.domainName)
@@ -901,10 +913,9 @@ internal class PendingOperationQueue(
             dependents.flatMap { channel ->
                 dao
                     .queuedOpsIn(channel.name, refused.ownerUserId)
-     *
-     * If the user dismissed the create while it was being sent, there is nothing left to retry, so they are deleted.
                     .filter { channel.awaitedCreateId(it.payload) == refused.entityId }
             }
+        val isDismissed = dao.get(refused.clientOpId) == null
         return (ownLater + waiting).mapTo(mutableSetOf()) { op ->
             if (isDismissed) {
                 dao.delete(op.clientOpId)
@@ -919,7 +930,6 @@ internal class PendingOperationQueue(
     /**
      * Live count of ops still within retry budget. Engine forwards this to `SyncEngineState`.
      * `flatMapLatest` over [currentOwnerFlow] so a long-lived collector (the engine's
-        val isDismissed = dao.get(refused.clientOpId) == null
      * observer job survives user switches — see `SyncEngine.start`'s KDoc) re-scopes to the
      * new owner instead of staying pinned to whichever user was active when it first
      * subscribed.
