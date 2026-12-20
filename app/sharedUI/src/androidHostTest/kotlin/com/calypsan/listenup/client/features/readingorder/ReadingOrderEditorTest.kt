@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -28,6 +29,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -388,6 +390,73 @@ class ReadingOrderEditorTest {
         composeRule.waitForIdle()
 
         row("Title 35").assertIsDisplayed()
+    }
+
+    @Test
+    fun `after a removal focus goes to the book that took its place`() {
+        render(
+            actions =
+                log.actions.copy(
+                    onRemove = { id ->
+                        val left = EditorFixtures.rows.filterNot { it.entryId == id }
+                        state = EditorFixtures.ready(left.mapIndexed { index, row -> row.copy(number = index + 1) })
+                    },
+                ),
+        )
+
+        runAction("The Hero of Ages", "Remove from order")
+        composeRule.waitForIdle()
+
+        row("Warbreaker").assertIsFocused()
+    }
+
+    @Test
+    fun `after the last book goes focus goes to the books' heading`() {
+        render(
+            EditorFixtures.ready(EditorFixtures.rows.take(1)),
+            actions = log.actions.copy(onRemove = { state = EditorFixtures.ready([]) }),
+        )
+
+        runAction("Elantris", "Remove from order")
+        composeRule.waitForIdle()
+
+        composeRule.onNode(isHeading() and hasText("Books · 0")).assertIsFocused()
+    }
+
+    @Test
+    fun `after a move focus stays with the book moved`() {
+        render(actions = log.actions.copy(onMoveToTop = { id -> moveHeldRow(id, toIndex = 0) }))
+
+        runAction("The Hero of Ages", "Move to top")
+        composeRule.waitForIdle()
+
+        row("The Hero of Ages").assertIsFocused()
+    }
+
+    @Test
+    fun `a move that changed nothing isn't followed when the order changes later`() {
+        render(EditorFixtures.ready(EditorFixtures.manyRows(40)))
+
+        runAction("Title 1", "Move to bottom")
+        composeRule.mainClock.advanceTimeBy(2_000)
+        val rows = EditorFixtures.manyRows(40)
+        state = EditorFixtures.ready((rows.drop(1) + rows.first()).mapIndexed { index, row -> row.copy(number = index + 1) })
+        composeRule.waitForIdle()
+
+        row("Title 1").assertDoesNotExist()
+    }
+
+    @Test
+    fun `what was announced is taken away once spoken, so a screen reader can't land on it later`() {
+        render()
+
+        send(ReadingOrderEditorEvent.Moved("The Final Empire", 2, 12))
+        val announced = isLiveRegion() and hasContentDescription("The Final Empire, position 2 of 12")
+        composeRule.onNode(announced).assertExists()
+        composeRule.mainClock.advanceTimeBy(5_000)
+        composeRule.waitForIdle()
+
+        composeRule.onNode(announced).assertDoesNotExist()
     }
 
     @Test
@@ -755,7 +824,8 @@ class ReadingOrderEditorTest {
         return bus
     }
 
-    private fun showsAnError() = composeRule.waitUntil(timeoutMillis = 5_000) { snackbars.currentSnackbarData != null }
+    /** The error has reached the screen: shown, or held until what covers the snackbar closes. */
+    private fun errorArrives() = composeRule.waitForIdle()
 
     @Test
     fun `an error arriving over the list of books leaves the list open`() {
@@ -764,7 +834,7 @@ class ReadingOrderEditorTest {
         composeRule.onNodeWithText("Add books from Cosmere").assertExists()
 
         bus.emit(TransportError.NetworkUnavailable())
-        showsAnError()
+        errorArrives()
 
         composeRule.onNodeWithText("Add books from Cosmere").assertExists()
         log.calls shouldBe []
@@ -778,7 +848,7 @@ class ReadingOrderEditorTest {
             )
 
         bus.emit(TransportError.NetworkUnavailable())
-        showsAnError()
+        errorArrives()
 
         composeRule.onNodeWithText("Delete Ultimate Read Order?").assertExists()
         log.calls shouldBe []

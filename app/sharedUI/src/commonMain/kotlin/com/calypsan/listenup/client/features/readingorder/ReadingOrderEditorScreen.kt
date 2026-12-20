@@ -26,7 +26,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.calypsan.listenup.client.design.MinTouchTarget
 import com.calypsan.listenup.client.design.components.ListenUpLoadingIndicator
 import com.calypsan.listenup.client.design.components.ListenUpScaffold
@@ -248,38 +251,42 @@ private fun editorMessages(
     val booksAdded by rememberUpdatedState(onBooksAdded)
     val finished by rememberUpdatedState(onFinished)
     var announcement by remember { mutableStateOf("") }
-    LaunchedEffect(events, snackbars) {
-        // The newest takes the last one's place.
-        var showing: Job? = null
-        events.collect { event ->
-            when (event) {
-                is ReadingOrderEditorEvent.Removed -> {
-                    showing?.cancel()
-                    showing = launch { if (snackbars.offerUndo(event.title)) undoRemove(event.undo) }
-                }
-
-                is ReadingOrderEditorEvent.BooksAdded -> {
-                    booksAdded()
-                    // None when every chosen book got into the order some other way first: nothing to say.
-                    if (event.count > 0) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(events, snackbars, lifecycle) {
+        // Only while the screen is in view: what arrives meanwhile waits in the channel, and is said once it is back.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            // The newest takes the last one's place.
+            var showing: Job? = null
+            events.collect { event ->
+                when (event) {
+                    is ReadingOrderEditorEvent.Removed -> {
                         showing?.cancel()
-                        showing = launch { val _ = snackbars.showInstead(addedMessage(event.count)) }
+                        showing = launch { if (snackbars.offerUndo(event.title)) undoRemove(event.undo) }
                     }
-                }
 
-                // Said where the screen closes, which may be before this arrives.
-                is ReadingOrderEditorEvent.Deleted -> {}
+                    is ReadingOrderEditorEvent.BooksAdded -> {
+                        booksAdded()
+                        // None when every chosen book got into the order some other way first: nothing to say.
+                        if (event.count > 0) {
+                            showing?.cancel()
+                            showing = launch { val _ = snackbars.showInstead(addedMessage(event.count)) }
+                        }
+                    }
 
-                is ReadingOrderEditorEvent.Finished -> {
-                    finished()
-                }
+                    // Said where the screen closes, which may be before this arrives.
+                    is ReadingOrderEditorEvent.Deleted -> {}
 
-                is ReadingOrderEditorEvent.Moved,
-                is ReadingOrderEditorEvent.Lifted,
-                is ReadingOrderEditorEvent.Dropped,
-                is ReadingOrderEditorEvent.LiftCancelled,
-                -> {
-                    event.spoken()?.let { announcement = it }
+                    is ReadingOrderEditorEvent.Finished -> {
+                        finished()
+                    }
+
+                    is ReadingOrderEditorEvent.Moved,
+                    is ReadingOrderEditorEvent.Lifted,
+                    is ReadingOrderEditorEvent.Dropped,
+                    is ReadingOrderEditorEvent.LiftCancelled,
+                    -> {
+                        event.spoken()?.let { announcement = it }
+                    }
                 }
             }
         }
