@@ -1,8 +1,10 @@
 package com.calypsan.listenup.client.design.util
 
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.platform.LocalDensity
+import androidx.window.core.layout.WindowSizeClass
 
 /**
  * The font scale from which a layout trades decoration and pinned chrome for room to read: a decorative
@@ -16,3 +18,14 @@ internal const val LARGE_FONT_SCALE = 1.3f
 @Composable
 @ReadOnlyComposable
 internal fun isLargeFontScale(): Boolean = LocalDensity.current.fontScale >= LARGE_FONT_SCALE
+
+/**
+ * Whether a sheet's search field and buttons should scroll with its list. Held in place, they would leave the list no
+ * room at a large font, or on a phone lying on its side.
+ */
+@Composable
+internal fun isSheetTooShortForFixedParts(): Boolean =
+    isLargeFontScale() ||
+        !currentWindowAdaptiveInfoV2().windowSizeClass.isHeightAtLeastBreakpoint(
+            WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND,
+        )
