@@ -158,6 +158,33 @@ class CarBrowseRefreshTest {
         car.shown shouldBe library
     }
 
+    // Signing in refreshes the root before the books have synced, so its tabs were settled without Continue Listening.
+    @Test
+    fun `the root gains Continue Listening when a book is in progress and loses it when none is`() {
+        states.value = signedIn
+        idle()
+        val car = connectedCar()
+        car.open(BrowseTree.ROOT)
+        car.shown shouldBe mapOf(BrowseTree.ROOT to [BrowseTree.LIBRARY])
+
+        inProgress.value = [ContinueListeningItem.Loading("b1")]
+        idle()
+        car.shown shouldBe mapOf(BrowseTree.ROOT to [BrowseTree.LIBRARY])
+
+        inProgress.value = [ContinueListeningItem.Ready("b1", book("b1"))]
+        idle()
+        car.shown shouldBe mapOf(BrowseTree.ROOT to [BrowseTree.CONTINUE_LISTENING, BrowseTree.LIBRARY])
+
+        val answers = car.answers
+        inProgress.value = [ContinueListeningItem.Ready("b2", book("b2"))]
+        idle()
+        car.answers shouldBe answers
+
+        inProgress.value = []
+        idle()
+        car.shown shouldBe mapOf(BrowseTree.ROOT to [BrowseTree.LIBRARY])
+    }
+
     // A Media3 browser is sent nothing as it subscribes: being told the children changed is what makes it ask.
     @Test
     fun `a Media3 browser is told to ask for the children as it subscribes, signed in or not`() {

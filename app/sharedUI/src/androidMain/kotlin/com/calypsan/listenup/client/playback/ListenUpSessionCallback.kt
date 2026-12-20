@@ -19,6 +19,7 @@ import com.calypsan.listenup.client.automotive.CustomActions
 import com.calypsan.listenup.client.automotive.browseNeedsSignIn
 import com.calypsan.listenup.client.automotive.isLastPage
 import com.calypsan.listenup.client.automotive.paginate
+import com.calypsan.listenup.client.automotive.refreshNode
 import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.domain.repository.LoadedBookRepository
 import com.calypsan.listenup.client.localization.SystemStrings
@@ -30,6 +31,8 @@ import com.google.common.util.concurrent.ListenableFuture
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 
 /**
@@ -194,11 +197,30 @@ internal class ListenUpSessionCallback(
         if (!BrowseTree.isBrowsable(parentId)) {
             return Futures.immediateFuture(LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE))
         }
+        if (parentId == BrowseTree.ROOT) keepRootCurrent(session)
         if (browser.controllerVersion != MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION) {
             // As the default does: a legacy browser is sent the children as it subscribes, a Media3 one asks when told.
             session.notifyChildrenChanged(browser, parentId, Int.MAX_VALUE, params)
         }
         return Futures.immediateFuture(LibraryResult.ofVoid(params))
+    }
+
+    private var rootWatch: Job? = null
+
+    /**
+     * Refreshes the root's tabs whenever Continue Listening comes or goes, from the first browser that subscribes to
+     * them until the service ends. The refresh at sign-in runs before the listener's books have synced, and would
+     * otherwise leave a car without the tab for the whole drive.
+     */
+    private fun keepRootCurrent(session: MediaLibrarySession) {
+        if (rootWatch?.isActive == true) return
+        rootWatch =
+            serviceScope.launch {
+                browseTree
+                    .continueListeningShownChanges()
+                    .catch { logger.warn(it) { "Stopped following Continue Listening for the car's tabs" } }
+                    .collect { session.refreshNode(BrowseTree.ROOT) }
+            }
     }
 
     override fun onGetChildren(
