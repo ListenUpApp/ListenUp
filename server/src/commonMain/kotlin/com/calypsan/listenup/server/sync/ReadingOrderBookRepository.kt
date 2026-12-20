@@ -234,9 +234,13 @@ class ReadingOrderBookRepository(
      * Rearranges [orderId]'s live entries into [arrangement] (a function of the current entry ids, first to
      * last, returning their new sequence), and rewrites — with a fresh revision and event
      * each — only the rows whose position changes. One transaction, so a concurrent add can't interleave.
+     *
+     * [alongside] runs in that transaction after the rows are written, and only when the sequence really changed:
+     * the same entries in the same order may still be renumbered over a gap, which nobody can see.
      */
-    suspend fun rewritePositions(
+    internal suspend fun rewritePositions(
         orderId: String,
+        alongside: TransactionWithReturn<*>.(suppressed: Boolean, capture: FrameCapture?) -> Unit,
         arrangement: (List<String>) -> List<String>,
     ) {
         val suppressed = currentCoroutineContext()[FirehoseSuppressed.Key] != null
@@ -248,12 +252,15 @@ class ReadingOrderBookRepository(
                     .executeAsList()
                     .map { it.toPayload() }
             val byId = live.associateBy { it.id }
-            arrangement(live.map { it.id }).forEachIndexed { position, entryId ->
+            val current = live.map { it.id }
+            val rearranged = arrangement(current)
+            rearranged.forEachIndexed { position, entryId ->
                 val member = byId[entryId] ?: return@forEachIndexed
                 if (member.position == position) return@forEachIndexed
                 val [_, event] = upsertEventInOpenTransaction(member.copy(position = position), suppressed)
                 if (!suppressed) captureAfterCommit(capture, event)
             }
+            if (rearranged != current) alongside(suppressed, capture)
         }
     }
 

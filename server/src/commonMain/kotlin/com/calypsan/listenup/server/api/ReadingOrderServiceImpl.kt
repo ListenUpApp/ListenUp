@@ -56,6 +56,7 @@ internal class ReadingOrderServiceImpl(
 ) : ReadingOrderService {
     private val membership =
         ReadingOrderMembership(
+            orders = orders,
             members = members,
             seriesRepo = seriesRepo,
             sqlDb = sqlDb,

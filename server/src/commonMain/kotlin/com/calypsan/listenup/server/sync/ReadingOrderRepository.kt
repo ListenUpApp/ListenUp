@@ -149,6 +149,21 @@ class ReadingOrderRepository(
         val _ = softDeleteInOpenTransaction(id, suppressed)
     }
 
+    /**
+     * Records that order [id] changed although none of its own columns did, inside the caller's open transaction: a
+     * new revision and `updated_at`, and one event. A no-op when the order isn't live. It is read here rather than
+     * passed in, so a rename that landed since the caller looked isn't undone.
+     */
+    internal fun TransactionWithReturn<*>.touchOrder(
+        id: ReadingOrderId,
+        suppressed: Boolean,
+        capture: FrameCapture?,
+    ) {
+        val order = readPayload(id.value)?.takeIf { it.deletedAt == null } ?: return
+        val [_, event] = upsertEventInOpenTransaction(order, suppressed)
+        if (!suppressed) captureAfterCommit(capture, event)
+    }
+
     private fun Reading_orders.toSyncPayload(): ReadingOrderSyncPayload =
         ReadingOrderSyncPayload(
             id = id,

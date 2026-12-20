@@ -2,6 +2,12 @@
 
 package com.calypsan.listenup.server.api
 
+import kotlin.time.Instant
+import kotlin.time.Clock
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.longs.shouldBeGreaterThan
+import com.calypsan.listenup.server.sync.SyncRegistry
+import com.calypsan.listenup.server.sync.ReadingOrderRepository
 import com.calypsan.listenup.api.dto.auth.UserRole
 import com.calypsan.listenup.api.error.ReadingOrderError
 import com.calypsan.listenup.api.result.AppResult
@@ -366,6 +372,41 @@ class ReadingOrderMembershipTest :
             }
         }
 
+        test("a reorder moves the order itself too, published once and after its entries; one that moves nothing doesn't") {
+            withSqlDatabase {
+                sql.seedTestLibraryAndFolder()
+                val fixed = makeReadingOrderDeps(this)
+                val clock = SteppingClock()
+                val deps =
+                    fixed.copy(orders = ReadingOrderRepository(sql, fixed.hierarchy.bus, SyncRegistry(), clock))
+                runTest {
+                    val ids = deps.seedCosmere()
+                    val svc = deps.serviceAs("simon", UserRole.ADMIN)
+                    svc.createReadingOrder(RO, ids.cosmere, "URO")
+                    ["tfe", "woa", "elantris"].forEachIndexed { i, b -> svc.addBookToReadingOrder(RO, BookId(b), entry("e$i")) }
+                    val before = deps.orders.findLive("ro").shouldNotBeNull()
+                    val bus = deps.hierarchy.bus
+                    val published = bus.subscribe().replayCache.size
+
+                    svc.reorderReadingOrder(RO, ["e0", "e1"].map(::entry)).shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    deps.orders.findLive("ro") shouldBe before
+                    bus.subscribe().replayCache.size shouldBe published
+
+                    svc.reorderReadingOrder(RO, [entry("e1")]).shouldBeInstanceOf<AppResult.Success<Unit>>()
+
+                    val after = deps.orders.findLive("ro").shouldNotBeNull()
+                    after.updatedAt shouldBeGreaterThan before.updatedAt
+                    after.revision shouldBeGreaterThan deps.members.liveMembers("ro").maxOf { it.revision }
+                    after shouldBe before.copy(revision = after.revision, updatedAt = after.updatedAt)
+                    bus
+                        .subscribe()
+                        .replayCache
+                        .drop(published)
+                        .map { it.event.id } shouldContainExactly ["e1", "e0", "ro"]
+                }
+            }
+        }
+
         test("a reorder over 5000 ids is InvalidInput and changes nothing") {
             withSqlDatabase {
                 sql.seedTestLibraryAndFolder()
@@ -392,6 +433,13 @@ class ReadingOrderMembershipTest :
             tolerantOrder([], ["x"]) shouldContainExactly []
         }
     })
+
+/** A clock that is a second later each time it is asked. */
+private class SteppingClock : Clock {
+    private var seconds = 1_000L
+
+    override fun now(): Instant = Instant.fromEpochSeconds(seconds++)
+}
 
 /** Orders raced at once in the concurrency test; each takes [CONCURRENT_ADDS] adds of one book. */
 private const val CONCURRENT_ROUNDS = 20

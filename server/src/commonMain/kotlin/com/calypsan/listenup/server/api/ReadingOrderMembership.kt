@@ -5,12 +5,14 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.sync.ReadingOrderSyncPayload
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
+import com.calypsan.listenup.core.ReadingOrderId
 import com.calypsan.listenup.server.auth.UserPrincipal
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
 import com.calypsan.listenup.server.services.SeriesRepository
 import com.calypsan.listenup.server.sync.EntryAppend
 import com.calypsan.listenup.server.sync.ReadingOrderBookRepository
+import com.calypsan.listenup.server.sync.ReadingOrderRepository
 
 /** Most entry ids one reorder may name — a bound on the RPC frame. */
 internal const val MAX_ENTRIES_PER_READING_ORDER_REORDER = 5_000
@@ -21,6 +23,7 @@ internal const val MAX_ENTRIES_PER_READING_ORDER_REORDER = 5_000
  * the edit gate, so nothing here checks who may edit.
  */
 internal class ReadingOrderMembership(
+    private val orders: ReadingOrderRepository,
     private val members: ReadingOrderBookRepository,
     private val seriesRepo: SeriesRepository,
     private val sqlDb: ListenUpDatabase,
@@ -80,7 +83,11 @@ internal class ReadingOrderMembership(
         return AppResult.Success(Unit)
     }
 
-    /** Rearranges [order]'s entries by [tolerantOrder]; only rows whose position changes are rewritten. */
+    /**
+     * Rearranges [order]'s entries by [tolerantOrder]; only rows whose position changes are rewritten. When the
+     * sequence changes the order's own row moves with them: a client keeps no time of change for an entry, so that
+     * is how the maker's other devices learn when the order was last changed.
+     */
     suspend fun reorder(
         order: ReadingOrderSyncPayload,
         orderedEntryIds: List<ReadingOrderEntryId>,
@@ -91,7 +98,12 @@ internal class ReadingOrderMembership(
             )
         }
         val requested = orderedEntryIds.map { it.value }
-        members.rewritePositions(order.id) { current -> tolerantOrder(current, requested) }
+        members.rewritePositions(
+            orderId = order.id,
+            alongside = { suppressed, capture ->
+                with(orders) { touchOrder(ReadingOrderId(order.id), suppressed, capture) }
+            },
+        ) { current -> tolerantOrder(current, requested) }
         return AppResult.Success(Unit)
     }
 }
