@@ -74,6 +74,7 @@ class SettingsRepositoryTest :
                 everySuspend { storage.save("server_url", "https://api.example.com") } returns Unit
                 everySuspend { storage.read("active_url") } returns null
                 everySuspend { storage.read("server_url") } returns "https://api.example.com"
+                everySuspend { storage.readCredential("server_url") } returns "https://api.example.com"
                 everySuspend { authSession.isAuthenticated() } returns true
                 everySuspend { authSession.initializeAuthState() } returns Unit
                 val repository = createRepository(storage = storage, authSession = authSession)
@@ -93,6 +94,7 @@ class SettingsRepositoryTest :
                 everySuspend { storage.save("server_url", "https://api.example.com") } returns Unit
                 everySuspend { storage.read("active_url") } returns null
                 everySuspend { storage.read("server_url") } returns "https://api.example.com"
+                everySuspend { storage.readCredential("server_url") } returns "https://api.example.com"
                 everySuspend { authSession.isAuthenticated() } returns false
                 everySuspend { authSession.checkServerStatus() } returns DomainAuthState.NeedsLogin()
                 // checkServerStatus is suspend & returns AuthState; just stub it.
@@ -124,6 +126,7 @@ class SettingsRepositoryTest :
                 val storage = createMockStorage()
                 everySuspend { storage.read("active_url") } returns null
                 everySuspend { storage.read("server_url") } returns null
+                everySuspend { storage.readCredential("server_url") } returns null
                 everySuspend { storage.read("server_remote_url") } returns "example.com"
                 val repository = createRepository(storage = storage)
 
@@ -144,6 +147,7 @@ class SettingsRepositoryTest :
                 val storage = createMockStorage()
                 val authSession = createMockAuthSession()
                 everySuspend { storage.read("server_url") } returns "https://example.com"
+                everySuspend { storage.readCredential("server_url") } returns "https://example.com"
                 everySuspend { storage.read("active_url") } returns null
                 everySuspend { storage.read("server_remote_url") } returns null
                 everySuspend { storage.save(any(), any()) } returns Unit
@@ -186,6 +190,52 @@ class SettingsRepositoryTest :
             }
         }
 
+        test("an old address that can't be read stops a change of server, so no token follows to the new one") {
+            runTest {
+                val disk = InMemorySecureStorage().apply { save("server_url", "https://old.example.com") }
+                val repository = createRepository(storage = unreadable(disk))
+
+                shouldThrow<SecureStorageUnavailableException> {
+                    repository.setServerUrl(ServerUrl("https://new.example.com"))
+                }
+
+                disk.read("server_url") shouldBe "https://old.example.com"
+            }
+        }
+
+        test("Change Server forgets nothing when it can't read where the library came from") {
+            runTest {
+                val disk =
+                    InMemorySecureStorage().apply {
+                        save("server_url", "https://old.example.com")
+                        save("connected_server_id", "server-a")
+                    }
+                val authSession = mock<AuthSession>(MockMode.autoUnit)
+                val repository = createRepository(storage = unreadable(disk), authSession = authSession)
+
+                shouldThrow<SecureStorageUnavailableException> { repository.disconnectFromServer() }
+
+                disk.read("server_url") shouldBe "https://old.example.com"
+                disk.read("connected_server_id") shouldBe "server-a"
+                verifySuspend(VerifyMode.not) { authSession.clearAuthTokens() }
+            }
+        }
+
+        test("forgetting a server's address removes all three and publishes that there is none") {
+            runTest {
+                val disk = InMemorySecureStorage()
+                val keys = ["server_url", "active_url", "server_remote_url"]
+                for (key in keys) disk.save(key, "https://old.example.com")
+                val repository = createRepository(storage = disk)
+                repository.setActiveUrl(ServerUrl("https://old.example.com"))
+
+                repository.forgetServerAddress()
+
+                for (key in keys) disk.read(key) shouldBe null
+                repository.activeUrl.value shouldBe null
+            }
+        }
+
         test("server ids that can't be read right now are never taken for none") {
             runTest {
                 val storage =
@@ -204,6 +254,7 @@ class SettingsRepositoryTest :
                 val storage = createMockStorage()
                 val authSession = createMockAuthSession()
                 everySuspend { storage.read("server_url") } returns "http://example.com:8080"
+                everySuspend { storage.readCredential("server_url") } returns "http://example.com:8080"
                 everySuspend { storage.read("active_url") } returns null
                 everySuspend { storage.save(any(), any()) } returns Unit
                 everySuspend { storage.delete(any()) } returns Unit
@@ -226,6 +277,7 @@ class SettingsRepositoryTest :
                 val storage = createMockStorage()
                 val authSession = createMockAuthSession()
                 everySuspend { storage.read("server_url") } returns null
+                everySuspend { storage.readCredential("server_url") } returns null
                 everySuspend { storage.read("active_url") } returns null
                 everySuspend { storage.read("server_remote_url") } returns null
                 everySuspend { storage.save(any(), any()) } returns Unit
@@ -249,6 +301,7 @@ class SettingsRepositoryTest :
                 val storage = createMockStorage()
                 val authSession = createMockAuthSession()
                 everySuspend { storage.read("server_url") } returns "https://example.com"
+                everySuspend { storage.readCredential("server_url") } returns "https://example.com"
                 everySuspend { storage.read("active_url") } returns null
                 everySuspend { storage.read("server_remote_url") } returns null
                 everySuspend { storage.save(any(), any()) } returns Unit
@@ -275,8 +328,8 @@ class SettingsRepositoryTest :
             val storage = createMockStorage()
             val authSession = mock<AuthSession>(MockMode.autoUnit)
             everySuspend { storage.read(any()) } returns null
-            everySuspend { storage.read("library_server_id") } returns libraryServerId
-            everySuspend { storage.read("connected_server_id") } returns connectedServerId
+            everySuspend { storage.readCredential("library_server_id") } returns libraryServerId
+            everySuspend { storage.readCredential("connected_server_id") } returns connectedServerId
             everySuspend { storage.save(any(), any()) } returns Unit
             everySuspend { storage.delete(any()) } returns Unit
             everySuspend { authSession.initializeAuthState() } returns Unit
@@ -371,6 +424,7 @@ class SettingsRepositoryTest :
                 everySuspend { authSession.initializeAuthState() } returns Unit
                 everySuspend { storage.delete(any()) } returns Unit
                 everySuspend { storage.read(any()) } returns null
+                everySuspend { storage.readCredential(any()) } returns null
                 val repository = createRepository(storage = storage, authSession = authSession)
 
                 repository.disconnectFromServer()
@@ -549,6 +603,14 @@ class SettingsRepositoryTest :
             }
         }
     })
+
+/** [disk] during an outage on Android: a plain read folds it into "absent", a credential read reports it. */
+private fun unreadable(disk: SecureStorage): SecureStorage =
+    object : SecureStorage by disk {
+        override suspend fun read(key: String): String? = null
+
+        override suspend fun readCredential(key: String): String? = throw SecureStorageUnavailableException(key)
+    }
 
 /** Stateful in-memory [SecureStorage] so persistence round-trips are exercised, not mocked. */
 private class InMemorySecureStorage : SecureStorage {

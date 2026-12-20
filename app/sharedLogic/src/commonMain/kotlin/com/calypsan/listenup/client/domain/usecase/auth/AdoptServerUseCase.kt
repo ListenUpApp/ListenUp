@@ -42,7 +42,12 @@ class AdoptServerUseCase(
             // an install from before the origin was recorded has nothing else, and the two differ only when an
             // earlier adoption was cut short.
             val knownServers = listOfNotNull(serverConfig.getLibraryServerId(), serverConfig.getConnectedServerId())
-            if (knownServers.any { it != instanceId }) localSignOut()
+            if (knownServers.any { it != instanceId }) {
+                localSignOut()
+                // Before the label: if the rest is cut short, nobody can sign in to the old server and fill a
+                // library labelled as the new one's.
+                serverConfig.forgetServerAddress()
+            }
             // Before the address: once the app can reach this server, what it syncs must already be labelled as its.
             serverConfig.setLibraryServerId(instanceId)
         }

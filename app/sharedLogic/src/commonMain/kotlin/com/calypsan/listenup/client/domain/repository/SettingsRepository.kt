@@ -202,7 +202,15 @@ interface ServerConfig {
     /** Refresh only the stored local (LAN) URL and publish [activeUrl] — no auth side effects. Used by IP-follow. */
     suspend fun updateLocalUrl(url: ServerUrl)
 
-    /** Disconnect from current server (clears URL and auth data). */
+    /** Forgets every address of the current server and nothing else. Only deletes, so an unreadable store can't stop it. */
+    suspend fun forgetServerAddress()
+
+    /**
+     * Disconnect from current server (clears URL and auth data).
+     *
+     * @throws com.calypsan.listenup.core.SecureStorageUnavailableException when the server the local library came
+     *   from can't be read or recorded right now. Nothing has been forgotten then.
+     */
     suspend fun disconnectFromServer()
 
     /** Clear all settings including server URL (complete reset). */

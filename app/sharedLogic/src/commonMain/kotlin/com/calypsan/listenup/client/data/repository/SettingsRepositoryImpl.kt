@@ -161,10 +161,13 @@ internal class SettingsRepositoryImpl(
      *
      * This mirrors what [com.calypsan.listenup.client.data.connection.ReconnectionSupervisor] already
      * does when it observes a changed server instance id.
+     *
+     * An old address that can't be read is not "none": the change is refused, or the old server's tokens
+     * could follow to the new one.
      */
     override suspend fun setServerUrl(url: ServerUrl) {
         val startMark = TimeSource.Monotonic.markNow()
-        val previous = secureStorage.read(KEY_SERVER_URL)
+        val previous = secureStorage.readCredential(KEY_SERVER_URL)
         val hostChanged = previous != null && previous.hostOfUrl() != url.value.hostOfUrl()
         if (hostChanged) {
             logger.info { "setServerUrl: host changed; clearing credentials and stale URL pairing" }
@@ -269,6 +272,13 @@ internal class SettingsRepositoryImpl(
         publishActiveUrl()
     }
 
+    override suspend fun forgetServerAddress() {
+        secureStorage.delete(KEY_SERVER_URL)
+        secureStorage.delete(KEY_REMOTE_URL)
+        secureStorage.delete(KEY_ACTIVE_URL)
+        activeUrl.value = null
+    }
+
     override suspend fun hasServerConfigured(): Boolean = getServerUrl() != null
 
     /**
@@ -292,18 +302,16 @@ internal class SettingsRepositoryImpl(
         // The connection is forgotten below, but the library on the device still came from that
         // server. An install from before the origin was recorded has only the connection to say so
         // — keep it as the library's origin first, or the next server can't tell it is different.
-        if (secureStorage.read(KEY_LIBRARY_SERVER_ID) == null) {
-            secureStorage.read(KEY_CONNECTED_SERVER_ID)?.let { secureStorage.save(KEY_LIBRARY_SERVER_ID, it) }
+        // An id that can't be read is not "none", so that stops the disconnect before it forgets anything.
+        if (secureStorage.readCredential(KEY_LIBRARY_SERVER_ID) == null) {
+            secureStorage.readCredential(KEY_CONNECTED_SERVER_ID)?.let { secureStorage.save(KEY_LIBRARY_SERVER_ID, it) }
         }
         authSession.clearAuthTokens()
         authSession.clearPendingRegistration()
-        secureStorage.delete(KEY_SERVER_URL)
-        secureStorage.delete(KEY_REMOTE_URL)
-        secureStorage.delete(KEY_ACTIVE_URL)
+        forgetServerAddress()
         secureStorage.delete(KEY_CONNECTED_LIBRARY_ID)
         secureStorage.delete(KEY_CONNECTED_SERVER_ID)
         authSession.initializeAuthState()
-        publishActiveUrl()
     }
 
     // Library sync identity

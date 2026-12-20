@@ -25,6 +25,7 @@ class AdoptServerUseCaseTest :
             val events = mutableListOf<String>()
             var connectedId: String? = previousId
             var libraryServerId: String? = libraryFrom
+            var labelWhenForgotten: String? = null
             val config =
                 mock<ServerConfig> {
                     everySuspend { getConnectedServerId() } calls { connectedId }
@@ -33,6 +34,10 @@ class AdoptServerUseCaseTest :
                     everySuspend { setConnectedServerId(any()) } calls { [id: String?] ->
                         connectedId = id
                         events += "id:${id ?: "null"}"
+                    }
+                    everySuspend { forgetServerAddress() } calls {
+                        labelWhenForgotten = libraryServerId
+                        events += "forget-address"
                     }
                     everySuspend { setLibraryServerId(any()) } calls { [id: String] -> libraryServerId = id }
                 }
@@ -45,7 +50,7 @@ class AdoptServerUseCaseTest :
 
                 rig.adopt(url = "http://b.local:8080", instanceId = "server-b")
 
-                rig.events shouldBe ["sign-out", "url:http://b.local:8080", "id:server-b"]
+                rig.events shouldBe ["sign-out", "forget-address", "url:http://b.local:8080", "id:server-b"]
             }
         }
 
@@ -58,7 +63,7 @@ class AdoptServerUseCaseTest :
 
                 rig.adopt(url = "http://b.local:8080", instanceId = "server-b")
 
-                rig.events shouldBe ["sign-out", "url:http://b.local:8080", "id:server-b"]
+                rig.events shouldBe ["sign-out", "forget-address", "url:http://b.local:8080", "id:server-b"]
                 rig.libraryServerId shouldBe "server-b"
             }
         }
@@ -115,6 +120,16 @@ class AdoptServerUseCaseTest :
                 rig.adopt(url = "http://b.local:8080", instanceId = "server-b")
 
                 labelWhenAddressed shouldBe "server-b"
+            }
+        }
+
+        test("the old address is gone before the library is labelled as the new server's") {
+            runTest {
+                val rig = Rig(previousId = "server-a")
+
+                rig.adopt(url = "http://b.local:8080", instanceId = "server-b")
+
+                rig.labelWhenForgotten shouldBe "server-a"
             }
         }
 
