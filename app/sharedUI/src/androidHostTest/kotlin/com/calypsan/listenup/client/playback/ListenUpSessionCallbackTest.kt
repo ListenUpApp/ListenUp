@@ -13,15 +13,17 @@ import androidx.test.core.app.ApplicationProvider
 import com.calypsan.listenup.api.dto.auth.SessionId
 import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.client.automotive.BrowseTree
+import com.calypsan.listenup.client.automotive.CarSignIn
 import com.calypsan.listenup.client.automotive.BrowseTreeProvider
 import com.calypsan.listenup.client.automotive.CoverUri
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.data.auth.SignInDecision
 import com.calypsan.listenup.client.domain.model.AuthState
+import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.model.LoadedBook
 import com.calypsan.listenup.client.domain.model.Chapter
 import com.calypsan.listenup.client.domain.playback.PlaybackTimeline
-import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.ContributorRepository
 import com.calypsan.listenup.client.domain.repository.DownloadRepository
@@ -45,8 +47,12 @@ import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.comparables.shouldBeLessThan
 import io.kotest.matchers.shouldBe
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.measureTime
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -565,7 +571,7 @@ class ListenUpSessionCallbackTest {
     // there is no server for them to sign in to, and this was reachable on any fresh install.
     @Test
     fun `onGetLibraryRoot returns a root when signed out, so Auto can connect at all`() {
-        val callback = browseCallback(authState = AuthState.NeedsServerUrl)
+        val callback = browseCallback(DecisionRig(AuthState.NeedsServerUrl))
 
         val result =
             callback.onLibrarySession { session, browser ->
@@ -580,7 +586,7 @@ class ListenUpSessionCallbackTest {
     // children, and *there* gets the typed error carrying the sign-in action.
     @Test
     fun `onGetChildren still returns the signed-out error, so the car still prompts to sign in`() {
-        val callback = browseCallback(authState = AuthState.NeedsServerUrl)
+        val callback = browseCallback(DecisionRig(AuthState.NeedsServerUrl))
 
         val result =
             callback.onLibrarySession { session, browser ->
@@ -592,7 +598,7 @@ class ListenUpSessionCallbackTest {
 
     @Test
     fun `onGetItem returns the signed-out error instead of resolving a book`() {
-        val callback = browseCallback(authState = AuthState.NeedsLogin(openRegistration = false))
+        val callback = browseCallback(DecisionRig(AuthState.NeedsLogin(openRegistration = false)))
 
         val result =
             callback.onLibrarySession { session, browser ->
@@ -606,7 +612,7 @@ class ListenUpSessionCallbackTest {
     fun `onGetItem resolves normally once authenticated`() {
         // The counter-case that stops the gate from being trivially satisfiable: ROOT resolves
         // straight from the static tree, so a pass here is the gate standing down, not a stub.
-        val callback = browseCallback(authState = AuthState.Authenticated(UserId("u1"), SessionId("s1")))
+        val callback = browseCallback(DecisionRig(AuthState.Authenticated(UserId("u1"), SessionId("s1"))))
 
         val result =
             callback.onLibrarySession { session, browser ->
@@ -618,7 +624,7 @@ class ListenUpSessionCallbackTest {
 
     @Test
     fun `onSearch returns the signed-out error instead of accepting the query`() {
-        val callback = browseCallback(authState = AuthState.NeedsLogin(openRegistration = false))
+        val callback = browseCallback(DecisionRig(AuthState.NeedsLogin(openRegistration = false)))
 
         val result =
             callback.onLibrarySession { session, browser ->
@@ -630,7 +636,7 @@ class ListenUpSessionCallbackTest {
 
     @Test
     fun `onGetSearchResult returns the signed-out error instead of cached results`() {
-        val callback = browseCallback(authState = AuthState.PendingApproval(UserId("u1"), "u@example.com"))
+        val callback = browseCallback(DecisionRig(AuthState.PendingApproval(UserId("u1"), "u@example.com")))
 
         val result =
             callback.onLibrarySession { session, browser ->
@@ -642,7 +648,7 @@ class ListenUpSessionCallbackTest {
 
     @Test
     fun `onGetSearchResult answers an empty page once authenticated`() {
-        val callback = browseCallback(authState = AuthState.Authenticated(UserId("u1"), SessionId("s1")))
+        val callback = browseCallback(DecisionRig(AuthState.Authenticated(UserId("u1"), SessionId("s1"))))
 
         val result =
             callback.onLibrarySession { session, browser ->
@@ -653,27 +659,127 @@ class ListenUpSessionCallbackTest {
         result.value.shouldBeEmpty()
     }
 
+    // ── A car that starts ListenUp with no screen ever shown ──────────────────
+    //
+    // Android Auto binds PlaybackService in a fresh process: no Activity, so nothing has run
+    // `initializeAuthState`, and the sign-in sits at Initializing for as long as the phone app
+    // stays closed. Initializing must not flash a sign-in wall, so every gate stood down and a
+    // signed-out listener's car showed an empty library instead of the prompt to sign in. Each
+    // browse call now has the sign-in decided first, bounded, the way an assistant's call does.
+
+    @Test
+    fun `in a process no screen has run in, browsing decides the sign-in and walls a signed-out listener`() {
+        val rig = DecisionRig(AuthState.Initializing, decidesTo = AuthState.NeedsServerUrl)
+        val callback = browseCallback(rig)
+
+        val result =
+            callback.onLibrarySession { session, browser ->
+                callback.onGetChildren(session, browser, BrowseTree.ROOT, 0, 20, null)
+            }
+
+        result.resultCode shouldBe SessionError.ERROR_SESSION_AUTHENTICATION_EXPIRED
+        rig.decisions shouldBe 1
+    }
+
+    @Test
+    fun `in a process no screen has run in, resolving an item walls a signed-out listener`() {
+        val rig = DecisionRig(AuthState.Initializing, decidesTo = AuthState.NeedsLogin(false))
+        val callback = browseCallback(rig)
+
+        val result =
+            callback.onLibrarySession { session, browser ->
+                callback.onGetItem(session, browser, BrowseTree.ROOT)
+            }
+
+        result.resultCode shouldBe SessionError.ERROR_SESSION_AUTHENTICATION_EXPIRED
+    }
+
+    @Test
+    fun `in a process no screen has run in, a voice search walls a signed-out listener`() {
+        val rig = DecisionRig(AuthState.Initializing, decidesTo = AuthState.NeedsLogin(false))
+        val callback = browseCallback(rig)
+
+        val search =
+            callback.onLibrarySession { session, browser ->
+                callback.onSearch(session, browser, "the hobbit", null)
+            }
+        val results =
+            callback.onLibrarySession { session, browser ->
+                callback.onGetSearchResult(session, browser, "the hobbit", 0, 20, null)
+            }
+
+        search.resultCode shouldBe SessionError.ERROR_SESSION_AUTHENTICATION_EXPIRED
+        results.resultCode shouldBe SessionError.ERROR_SESSION_AUTHENTICATION_EXPIRED
+    }
+
+    @Test
+    fun `in a process no screen has run in, a signed-in listener's library is served once the sign-in is decided`() {
+        val rig =
+            DecisionRig(AuthState.Initializing, decidesTo = AuthState.Authenticated(UserId("u1"), SessionId("s1")))
+        val callback = browseCallback(rig)
+
+        val result =
+            callback.onLibrarySession { session, browser ->
+                callback.onGetItem(session, browser, BrowseTree.ROOT)
+            }
+
+        result.resultCode shouldBe LibraryResult.RESULT_SUCCESS
+        rig.decisions shouldBe 1
+    }
+
+    // The wait for the decision is bounded. The car is answered when it runs out, never left
+    // spinning, and with the library this device holds rather than a wall: an unreadable Keystore
+    // is not a signed-out listener. This decision never ends, so only the wait running out answers.
+    @Test
+    fun `a sign-in still undecided when the wait runs out serves the library, not a wall`() {
+        val rig = DecisionRig(AuthState.Initializing, decidesTo = AuthState.NeedsLogin(), never = true)
+        val callback = browseCallback(rig)
+
+        val result =
+            callback.onLibrarySession { session, browser ->
+                callback.onGetItem(session, browser, BrowseTree.ROOT)
+            }
+
+        result.resultCode shouldBe LibraryResult.RESULT_SUCCESS
+        rig.decisions shouldBe 1
+    }
+
+    // A car asks for its root, a tab and a folder in turn. Each waiting out the whole bound put the
+    // third past the ten seconds a car gives an app to show what was tapped.
+    @Test
+    fun `browses that follow one the wait ran out on are answered at once`() {
+        val rig = DecisionRig(AuthState.Initializing, decidesTo = null, never = true)
+        val callback = browseCallback(rig)
+        val browse = {
+            callback.onLibrarySession { session, browser ->
+                callback.onGetItem(session, browser, BrowseTree.ROOT)
+            }
+        }
+
+        browse().resultCode shouldBe LibraryResult.RESULT_SUCCESS
+        val answered = measureTime { repeat(10) { browse().resultCode shouldBe LibraryResult.RESULT_SUCCESS } }
+
+        answered shouldBeLessThan CAR_WAIT * 5
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     /**
-     * Builds the callback with [authState] as the only live dependency — every browse gate reads
-     * `authSession.authState` and nothing else before deciding.
+     * Builds the callback with the sign-in as its only live dependency — every browse gate waits on
+     * the [rig]'s and reads nothing else.
      *
      * [BrowseTreeProvider] is real (over unstubbed repository mocks) so the authenticated
      * counter-cases can resolve the *static* tree without a single repository call; anything that
      * reached past it would fail loudly rather than answer a default.
      */
-    private fun browseCallback(authState: AuthState): ListenUpSessionCallback {
-        val authSession = mock<AuthSession>()
-        every { authSession.authState } returns MutableStateFlow(authState)
-
-        return ListenUpSessionCallback(
+    private fun browseCallback(rig: DecisionRig): ListenUpSessionCallback =
+        ListenUpSessionCallback(
             context = context,
             playbackManager = mock<PlaybackManager>(),
             browseTreeProvider = unreachedBrowseTreeProvider(),
             voiceIntentResolver = unreachedVoiceIntentResolver(),
             homeRepository = mock<HomeRepository>(),
-            authSession = authSession,
+            carSignIn = rig.carSignIn,
             loadedBookRepository = FakeLoadedBookRepository(null),
             serviceScope = CoroutineScope(Dispatchers.Unconfined),
             transport = FakePlaybackTransport(null, 0L),
@@ -681,7 +787,6 @@ class ListenUpSessionCallbackTest {
             strings = SystemStringsHolder(),
             skipIntervals = stockIntervals(),
         )
-    }
 
     /**
      * Runs [block] against a real [MediaLibrarySession] and blocks on its future.
@@ -817,7 +922,7 @@ class ListenUpSessionCallbackTest {
             browseTreeProvider = unreachedBrowseTreeProvider(),
             voiceIntentResolver = unreachedVoiceIntentResolver(),
             homeRepository = mock<HomeRepository>(),
-            authSession = mock<AuthSession>(),
+            carSignIn = DecisionRig(AuthState.Initializing).carSignIn,
             loadedBookRepository = FakeLoadedBookRepository(null),
             serviceScope = CoroutineScope(Dispatchers.Unconfined),
             transport = FakePlaybackTransport(player, bookPositionMs),
@@ -854,7 +959,7 @@ class ListenUpSessionCallbackTest {
             browseTreeProvider = unreachedBrowseTreeProvider(),
             voiceIntentResolver = unreachedVoiceIntentResolver(),
             homeRepository = mock<HomeRepository>(),
-            authSession = mock<AuthSession>(),
+            carSignIn = DecisionRig(AuthState.Initializing).carSignIn,
             loadedBookRepository = FakeLoadedBookRepository(loadedBookId),
             serviceScope = CoroutineScope(Dispatchers.Unconfined),
             transport = FakePlaybackTransport(player, 0L),
@@ -934,6 +1039,37 @@ class ListenUpSessionCallbackTest {
             inboxRepository = mock<InboxRepository>(),
         )
 }
+
+/**
+ * The process's sign-in decision over an auth session that [startsAs], whose decision moves it to
+ * [decidesTo] (or leaves it where it is, when null), each decision counted in [decisions]; one that
+ * [never] ends outlasts every wait. The real [SignInDecision], so the gates are tested against the
+ * single-flight start and the bounded wait the service uses; a car's wait is [CAR_WAIT].
+ */
+private class DecisionRig(
+    startsAs: AuthState,
+    decidesTo: AuthState? = null,
+    never: Boolean = false,
+) {
+    private val states = MutableStateFlow(startsAs)
+    var decisions = 0
+        private set
+
+    private val auth =
+        mock<AuthSession>().also { auth ->
+            every { auth.authState } returns states
+            everySuspend { auth.initializeAuthState() } calls {
+                decisions++
+                if (never) awaitCancellation()
+                if (decidesTo != null) states.value = decidesTo
+            }
+        }
+
+    private val scope = CoroutineScope(Dispatchers.Unconfined)
+    val carSignIn = CarSignIn(SignInDecision(auth, scope), states, scope, within = CAR_WAIT)
+}
+
+private val CAR_WAIT = 200.milliseconds
 
 /** Records every grant so a test can assert exactly which package was granted which URI. */
 private class FakeUriPermissionGranter : UriPermissionGranter {

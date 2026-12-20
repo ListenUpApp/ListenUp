@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.di
 
+import com.calypsan.listenup.client.data.auth.SignInDecision
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.HomeRepository
@@ -17,7 +18,7 @@ import org.koin.test.verify.verify
 /**
  * Leaf verify for [assistantIntentsModule], and through its `includes` the [assistantCoreModule] it shares with Android.
  * The whitelist enumerates what the assistant reads but other modules own: the session, its starter and the
- * repositories (`playerModule`, `clientAuthModule`, `bookModule`, `libraryModule`, `searchModule`, `shelfModule`,
+ * repositories (`playerModule`, `clientAuthModule` with its sign-in decision, `bookModule`, `libraryModule`, `searchModule`, `shelfModule`,
  * `listeningModule`).
  */
 @OptIn(KoinExperimentalAPI::class)
@@ -29,6 +30,7 @@ class AssistantIntentsModuleVerifyTest :
                 extraTypes =
                     [
                         AuthSession::class,
+                        SignInDecision::class,
                         PlayerSession::class,
                         PlaybackStarter::class,
                         InboxRepository::class,

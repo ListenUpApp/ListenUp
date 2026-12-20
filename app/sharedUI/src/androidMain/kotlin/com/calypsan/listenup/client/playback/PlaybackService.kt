@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.playback
 
+import android.service.media.MediaBrowserService
+import com.calypsan.listenup.client.automotive.CarSignIn
 import android.app.PendingIntent
 import android.content.Intent
 import android.content.res.Configuration
@@ -11,13 +13,15 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
-import com.calypsan.listenup.client.automotive.BrowseTree
 import com.calypsan.listenup.client.automotive.BrowseTreeProvider
-import com.calypsan.listenup.client.automotive.browseSignInEdges
+import com.calypsan.listenup.client.automotive.refreshAfterFirstSync
+import com.calypsan.listenup.client.automotive.refreshAtWallChanges
+import com.calypsan.listenup.client.data.auth.SignInDecision
 import com.calypsan.listenup.client.di.activatePlaybackController
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.domain.repository.LoadedBookRepository
+import com.calypsan.listenup.client.domain.repository.SyncRepository
 import com.calypsan.listenup.client.localization.SystemStrings
 import com.calypsan.listenup.client.localization.SystemStringsHolder
 import com.calypsan.listenup.client.playback.cast.CastPreparer
@@ -104,6 +108,12 @@ class PlaybackService :
     private val sleepTimerManager: SleepTimerManager by inject()
     private val browseTreeProvider: BrowseTreeProvider by inject()
     private val authSession: AuthSession by inject()
+    private val syncRepository: SyncRepository by inject()
+
+    private val signInDecision: SignInDecision by inject()
+
+    /** The sign-in as a browsing car waits for it, until [onUnbind] says the car has gone. */
+    internal val carSignIn by lazy { CarSignIn(signInDecision, authSession.authState, serviceScope) }
     private val voiceIntentResolver: VoiceIntentResolver by inject()
     private val homeRepository: HomeRepository by inject()
     private val castPreparer: CastPreparer by inject()
@@ -202,7 +212,7 @@ class PlaybackService :
         initializeCast()
         initializeNotificationProvider()
         bookkeeper.observeGain()
-        observeSignInForBrowseRefresh()
+        keepBrowsingCarsCurrent()
 
         // Register callback for chapter changes to update notification
         playbackManager.onChapterChanged = { chapterInfo ->
@@ -312,7 +322,7 @@ class PlaybackService :
                     browseTreeProvider = browseTreeProvider,
                     voiceIntentResolver = voiceIntentResolver,
                     homeRepository = homeRepository,
-                    authSession = authSession,
+                    carSignIn = carSignIn,
                     loadedBookRepository = loadedBookRepository,
                     serviceScope = serviceScope,
                     transport = this,
@@ -338,7 +348,7 @@ class PlaybackService :
         // onGetLibraryRoot is exempt from replication by design (it is part of a legacy browser's
         // connection handshake), which is why the root must stay ungated and this must be set:
         // the two are complementary, not alternatives. The state self-clears on the next
-        // successful library result, which is exactly what observeSignInForBrowseRefresh's
+        // successful library result, which is exactly what refreshAtWallChanges's
         // notifyChildrenChanged provokes.
         builder.setLibraryErrorReplicationMode(
             MediaLibrarySession.LIBRARY_ERROR_REPLICATION_MODE_FATAL,
@@ -438,30 +448,11 @@ class PlaybackService :
         refreshSystemStrings()
     }
 
-    /**
-     * Re-query the Auto browse tree when the listener signs back in (#1245).
-     *
-     * A head unit that was handed the signed-out browse error caches it and has no reason of its
-     * own to ask again — so signing in on the phone left the car showing a sign-in wall over a
-     * library that was, by then, perfectly readable. `notifyChildrenChanged` is the signal that
-     * closes that loop, and every statically-known node gets it: refreshing only the root would
-     * leave a unit parked on By Series still staring at the stale error.
-     *
-     * The edge itself comes from [browseSignInEdges], which derives it from the same predicate the
-     * browse callbacks gate on, so the refresh cannot disagree with the wall it is clearing.
-     */
-    private fun observeSignInForBrowseRefresh() {
-        serviceScope.launch {
-            authSession.authState.browseSignInEdges().collect {
-                val session = mediaLibrarySession ?: return@collect
-                logger.info { "Signed back in — refreshing the Auto browse tree" }
-                BrowseTree.BROWSABLE_NODES.forEach { node ->
-                    // Int.MAX_VALUE is Media3's documented "child count unknown" — the head unit
-                    // re-queries onGetChildren for the real list, which is the whole point.
-                    session.notifyChildrenChanged(node, Int.MAX_VALUE, null)
-                }
-            }
-        }
+    /** Keeps a browsing car in step with the sign-in and the first sync: [refreshAtWallChanges], [refreshAfterFirstSync]. */
+    private fun keepBrowsingCarsCurrent() {
+        val session = mediaLibrarySession ?: return
+        serviceScope.launch { session.refreshAtWallChanges(authSession.authState) }
+        serviceScope.launch { session.refreshAfterFirstSync(syncRepository.firstCatchUpRunning) }
     }
 
     /**
@@ -536,6 +527,17 @@ class PlaybackService :
                 logger.debug { "Task removed while casting — leaving the session alone" }
             }
         }
+    }
+
+    /**
+     * The last client of one kind of binding has gone. For the media-browser kind that is the car (or whatever else was
+     * browsing): the only word of it there is, since the app's own controller keeps this service alive long after.
+     *
+     * @return true, or Android would not say so again when the next car, or this one come back, leaves.
+     */
+    override fun onUnbind(intent: Intent?): Boolean {
+        if (intent?.action == MediaBrowserService.SERVICE_INTERFACE) carSignIn.leave()
+        return true
     }
 
     override fun onDestroy() {

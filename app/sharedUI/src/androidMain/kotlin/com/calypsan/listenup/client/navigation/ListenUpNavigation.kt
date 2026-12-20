@@ -44,6 +44,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.calypsan.listenup.client.domain.repository.ServerConfig
+import com.calypsan.listenup.client.data.auth.SignInDecision
 import com.calypsan.listenup.client.data.repository.DeepLinkManager
 import com.calypsan.listenup.client.design.transitions.LocalHeroTransitionScope
 import com.calypsan.listenup.client.share.ShareTarget
@@ -117,14 +118,11 @@ private val DefaultNowPlayingFootprint = MiniBarHeight
 fun ListenUpNavigation(
     authSession: AuthSession = koinInject(),
     deepLinkManager: DeepLinkManager = koinInject(),
+    signInDecision: SignInDecision = koinInject(),
 ) {
-    // Initialize auth state on first composition
-    val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) {
-        scope.launch {
-            authSession.initializeAuthState()
-        }
-    }
+    // The process decides who is signed in at launch (ListenUp.onCreate); this joins that decision rather than
+    // making a second one over a sign-in that may just have landed.
+    DecideSignInWhileOnScreen(signInDecision)
 
     // Observe the pending share-link target (invite branch handled here, pre-auth, as before).
     val pendingTarget by deepLinkManager.pendingTarget.collectAsStateWithLifecycle()

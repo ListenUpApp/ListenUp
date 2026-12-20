@@ -29,6 +29,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         return true
     }
 
+    /// The phone was unlocked. A launch before the first unlock since a restart (CarPlay starts one) can't read the
+    /// stored sign-in, so it is tried again now, even behind the sign-in screen; once it is decided this does nothing.
+    func applicationProtectedDataDidBecomeAvailable(_ application: UIApplication) {
+        KoinHelper.shared.getSignInDecision().start()
+    }
+
     /// A background download session has events for this app; the system waits for `completionHandler`.
     func application(
         _ application: UIApplication,

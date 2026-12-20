@@ -802,7 +802,7 @@ class AuthGateTest :
         }
 
         test("a lapsed session keeps the shell rather than walling the user out") {
-            // Matches AuthNavigation.kt's Authenticated/SessionLapsed branch. The dedicated
+            // Matches ListenUpNavigation.kt's shell branch. The dedicated
             // re-auth affordance is deferred on every platform — see AuthState.SessionLapsed.
             val host = mountGate(FakeAuthGraph(AuthState.SessionLapsed(UserId("u1"))))
 
@@ -830,7 +830,7 @@ class AuthGateTest :
         test("entering sign-in re-reads whether registration is open") {
             // The flag is cached in AuthState from whenever it was last read. An admin who turns
             // registration on should not have to wait for a reader to reload the tab before the
-            // "Create account" link appears — AuthNavigation.kt:252 refreshes for the same reason.
+            // "Create account" link appears — OnboardingNavigation.kt's sign-in refreshes for the same reason.
             val graph = FakeAuthGraph(AuthState.NeedsLogin())
             mountGate(graph)
             awaitFrame()

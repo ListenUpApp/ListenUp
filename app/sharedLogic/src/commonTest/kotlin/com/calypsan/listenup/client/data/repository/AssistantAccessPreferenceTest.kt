@@ -7,6 +7,7 @@ import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
 import com.calypsan.listenup.client.test.fake.InMemorySecureStorage
 import com.calypsan.listenup.core.SecureStorage
+import com.calypsan.listenup.core.SecureStorageUnavailableException
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.flow.first
@@ -114,6 +115,46 @@ class AssistantAccessPreferenceTest :
                 repository(storage, auth).assistantAccessEnabled.test {
                     expectNoEvents()
                     auth.authState.value = signedIn("u1")
+                    awaitItem() shouldBe true
+                }
+            }
+        }
+
+        test("the sign-in screen an unreadable store fell back to never switches assistants off") {
+            runTest {
+                val auth = FakeAuthSession(authState = signedIn("u1"))
+                val storage = InMemorySecureStorage()
+                repository(storage, auth).setAssistantAccessEnabled(true)
+                auth.authState.value = AuthState.CheckingServer
+
+                repository(storage, auth).assistantAccessEnabled.test {
+                    auth.authState.value = AuthState.NeedsLogin(storedSignInUnreadable = true)
+                    expectNoEvents()
+                    auth.authState.value = signedIn("u1")
+                    awaitItem() shouldBe true
+                }
+            }
+        }
+
+        // Remembered as "nobody", the switch stayed off for the life of the process once storage was back.
+        test("a choice that can't be read right now is not an answer, and is read again by whoever asks next") {
+            runTest {
+                val disk = InMemorySecureStorage()
+                repository(disk).setAssistantAccessEnabled(true)
+                var readable = false
+                val storage =
+                    object : SecureStorage by disk {
+                        override suspend fun read(key: String): String? = if (readable) disk.read(key) else null
+
+                        override suspend fun readCredential(key: String): String? =
+                            if (readable) disk.read(key) else throw SecureStorageUnavailableException(key)
+                    }
+                val settings = repository(storage)
+
+                settings.assistantAccessEnabled.test {
+                    expectNoEvents()
+                    readable = true
+                    settings.assistantAccessEnabled.first() shouldBe true
                     awaitItem() shouldBe true
                 }
             }

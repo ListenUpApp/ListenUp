@@ -87,6 +87,7 @@ import com.calypsan.listenup.api.push.PushPlatform
 import com.calypsan.listenup.client.data.push.PushRegistrar
 import com.calypsan.listenup.client.data.push.PushTokenProvider
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.data.auth.SignInDecision
 import com.calypsan.listenup.client.data.remote.warmUpApiClient
 import com.calypsan.listenup.client.domain.repository.AdminRepository
 import com.calypsan.listenup.client.domain.repository.AuthSession
@@ -524,6 +525,11 @@ class ListenUp :
         // Log memory-related historical exit reasons so operators can diagnose OOM crashes
         // from logs alone, without requiring ADB or on-device tooling.
         logHistoricalMemoryExits()
+
+        // Decide who is signed in now, whatever started this process: a car, an assistant, a sync or a
+        // push can each start it with no screen, and every one of them needs the answer. The process's
+        // one decision, so a car's browse or an assistant's call that asks too joins it.
+        get<SignInDecision>().start()
 
         // Everything that needs a live session follows the session: background sync, push
         // registration and the recent-book shortcuts start at each sign-in and stop at each sign-out.

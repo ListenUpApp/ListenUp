@@ -131,6 +131,8 @@ private class StubAudioAuthSession : AuthSession {
 
     override suspend fun initializeAuthState() = Unit
 
+    override suspend fun fallBackToSignIn() = Unit
+
     override suspend fun checkServerStatus() = authState.value
 
     override suspend fun refreshOpenRegistration() = Unit

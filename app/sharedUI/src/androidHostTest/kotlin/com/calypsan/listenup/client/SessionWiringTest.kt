@@ -68,6 +68,34 @@ class SessionWiringTest :
             }
         }
 
+        // A Keystore outage sends a signed-in listener to the sign-in screen after a few seconds. Taken for a sign-out, it
+        // cancelled their background sync and cleared their shortcuts.
+        test("a sign-in screen shown because the stored sign-in can't be read is not a sign-out") {
+            runTest {
+                val rig = Rig(this, AuthState.Initializing)
+
+                rig.emit(AuthState.CheckingServer)
+                rig.emit(AuthState.NeedsLogin(storedSignInUnreadable = true))
+                rig.signedOut shouldBe 0
+
+                rig.emit(authenticated())
+                rig.signedIn shouldBe 1
+                rig.signedOut shouldBe 0
+                rig.stop()
+            }
+        }
+
+        test("a fallback sign-in screen that turns out to be a signed-out listener's is one") {
+            runTest {
+                val rig = Rig(this, AuthState.NeedsLogin(storedSignInUnreadable = true))
+
+                rig.emit(AuthState.NeedsLogin())
+
+                rig.signedOut shouldBe 1
+                rig.stop()
+            }
+        }
+
         test("the same authenticated state emitted twice wires up once") {
             runTest {
                 val states = MutableSharedFlow<AuthState>()

@@ -4,7 +4,7 @@ import com.calypsan.listenup.api.dto.auth.SessionId
 import com.calypsan.listenup.api.dto.auth.UserId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNot
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 
 /**
@@ -26,9 +26,17 @@ sealed interface AuthState {
     /** Server requires initial setup (create root user). */
     data object NeedsSetup : AuthState
 
-    /** Server is ready, user needs to log in. */
+    /**
+     * Server is ready, user needs to log in.
+     *
+     * [storedSignInUnreadable] is true when nobody signed out: this device holds a sign-in its storage can't read right
+     * now, and sign-in is shown only so a listener looking at the app has somewhere to go. It still counts as undecided
+     * (see [isDecided]), so it walls no car and undoes nothing a sign-out undoes, and it gives way to the stored
+     * sign-in as soon as that can be read.
+     */
     data class NeedsLogin(
         val openRegistration: Boolean = false,
+        val storedSignInUnreadable: Boolean = false,
     ) : AuthState
 
     /**
@@ -70,6 +78,18 @@ sealed interface AuthState {
 }
 
 /**
+ * Whether this is still waiting for the sign-in this device has stored: at launch, or on the sign-in screen shown while
+ * storage can't be read ([AuthState.NeedsLogin.storedSignInUnreadable]). Only then may a stored sign-in be applied
+ * without anyone asking for a change.
+ */
+val AuthState.awaitsStoredSignIn: Boolean
+    get() = this is AuthState.Initializing || (this is AuthState.NeedsLogin && storedSignInUnreadable)
+
+/** Whether it is known who, if anyone, is signed in. Anything that acts on a sign-out asks this first. */
+val AuthState.isDecided: Boolean
+    get() = !awaitsStoredSignIn && this !is AuthState.CheckingServer
+
+/**
  * Whether the authenticated shell hosts this state.
  *
  * The single definition of that set, read by the navigation router (which shell to compose) and by
@@ -85,9 +105,10 @@ sealed interface AuthState {
  * Written as an exhaustive `when` deliberately: a new [AuthState] variant must fail this build and
  * be classified explicitly, rather than defaulting to "not in the shell" wherever it is read.
  *
- * Note this is NOT the inverse of the Android Auto browse gate (`browseNeedsSignIn`): browse
- * deliberately serves the Room mirror during [AuthState.Initializing] / [AuthState.CheckingServer]
- * rather than flashing a sign-in prompt, whereas those states are emphatically not "in the shell".
+ * Note this is NOT the plain inverse of the Android Auto browse gate (`browseNeedsSignIn`): that
+ * gate walls a decided sign-in outside the shell, and serves the Room mirror while nothing is
+ * decided ([isDecided]) rather than flashing a sign-in prompt, whereas those states are
+ * emphatically not "in the shell".
  */
 val AuthState.isInShell: Boolean
     get() =
@@ -105,27 +126,28 @@ val AuthState.isInShell: Boolean
             -> false
         }
 
+/** Whose shell is up: the id while [isInShell] ([AuthState.Authenticated] or [AuthState.SessionLapsed]), else null. */
+internal val AuthState.listenerId: String?
+    get() =
+        when (this) {
+            is AuthState.Authenticated -> userId.value
+
+            is AuthState.SessionLapsed -> userId.value
+
+            is AuthState.Initializing,
+            is AuthState.NeedsServerUrl,
+            is AuthState.CheckingServer,
+            is AuthState.NeedsSetup,
+            is AuthState.NeedsLogin,
+            is AuthState.PendingApproval,
+            -> null
+        }
+
 /**
- * The signed-in listener's id, from the same [AuthState] the repositories and the outbox key their
- * writes by: the id while the shell is up ([AuthState.Authenticated] or [AuthState.SessionLapsed]),
- * null once signed out — and nothing at all while [AuthState.Initializing], so a consumer waits for
- * the answer rather than treating the listener as nobody for a frame (and, say, offering "Rate" to
- * someone who has rated).
+ * The signed-in listener's id, from the same [AuthState] the repositories and the outbox key their writes by: their
+ * [listenerId], null once signed out, and nothing at all while that is undecided ([isDecided]). "Nobody" is an answer
+ * consumers act on (offering "Rate" to someone who has rated, turning the assistant functions off), so one who can't
+ * be named yet, at launch or while storage can't be read, is waited for instead.
  */
 internal fun Flow<AuthState>.signedInUserId(): Flow<String?> =
-    filterNot { it is AuthState.Initializing }
-        .map { state ->
-            when (state) {
-                is AuthState.Authenticated -> state.userId.value
-
-                is AuthState.SessionLapsed -> state.userId.value
-
-                is AuthState.Initializing,
-                is AuthState.NeedsServerUrl,
-                is AuthState.CheckingServer,
-                is AuthState.NeedsSetup,
-                is AuthState.NeedsLogin,
-                is AuthState.PendingApproval,
-                -> null
-            }
-        }.distinctUntilChanged()
+    filter { it.isDecided }.map { it.listenerId }.distinctUntilChanged()

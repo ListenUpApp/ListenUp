@@ -6,6 +6,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.session.MediaConstants
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.ContinueListeningBook
+import com.calypsan.listenup.client.domain.model.ContinueListeningItem
 import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.ContributorRepository
 import com.calypsan.listenup.client.domain.repository.DownloadRepository
@@ -17,7 +18,11 @@ import com.calypsan.listenup.client.localization.SystemStringsHolder
 import com.calypsan.listenup.core.BookId
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.util.Locale
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 private val logger = KotlinLogging.logger {}
 
@@ -166,6 +171,18 @@ class BrowseTreeProvider(
         val result = homeRepository.getContinueListening(1)
         return result is AppResult.Success && result.data.isNotEmpty()
     }
+
+    /**
+     * Emits each time Continue Listening appears in the root's children or goes from them: the answer
+     * [hasBooksInProgress] gives, as it changes. A book still syncing in does not count, as there.
+     */
+    fun continueListeningShownChanges(): Flow<Unit> =
+        homeRepository
+            .observeContinueListening(Int.MAX_VALUE)
+            .map { items -> items.any { it is ContinueListeningItem.Ready } }
+            .distinctUntilChanged()
+            .drop(1)
+            .map { }
 
     // ========== Library Level ==========
 

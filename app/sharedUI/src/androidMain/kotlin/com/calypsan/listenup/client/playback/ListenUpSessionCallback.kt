@@ -11,13 +11,16 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import com.calypsan.listenup.client.automotive.AutoBrowseErrors
+import com.calypsan.listenup.client.automotive.BrowseTree
+import com.calypsan.listenup.client.automotive.CarSignIn
 import com.calypsan.listenup.client.automotive.BrowseTreeProvider
 import com.calypsan.listenup.client.automotive.CoverUri
 import com.calypsan.listenup.client.automotive.CustomActions
 import com.calypsan.listenup.client.automotive.browseNeedsSignIn
 import com.calypsan.listenup.client.automotive.isLastPage
 import com.calypsan.listenup.client.automotive.paginate
-import com.calypsan.listenup.client.domain.repository.AuthSession
+import com.calypsan.listenup.client.automotive.refreshAtWallChanges
+import com.calypsan.listenup.client.automotive.refreshNode
 import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.domain.repository.LoadedBookRepository
 import com.calypsan.listenup.client.localization.SystemStrings
@@ -29,6 +32,8 @@ import com.google.common.util.concurrent.ListenableFuture
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 
 /**
@@ -49,7 +54,7 @@ internal class ListenUpSessionCallback(
     browseTreeProvider: BrowseTreeProvider,
     voiceIntentResolver: VoiceIntentResolver,
     homeRepository: HomeRepository,
-    private val authSession: AuthSession,
+    private val carSignIn: CarSignIn,
     loadedBookRepository: LoadedBookRepository,
     private val serviceScope: CoroutineScope,
     transport: PlaybackTransport,
@@ -114,6 +119,19 @@ internal class ListenUpSessionCallback(
     }
 
     /**
+     * Ends the visit of a car that browses as a Media3 controller. The app's own controller, which comes and goes with
+     * the app's screens, ends nothing. A legacy browser, as every head unit is today, never gets here for leaving
+     * (Media3 only times its transport controls out): its service binding says so, in [PlaybackService.onUnbind].
+     */
+    override fun onDisconnected(
+        session: MediaSession,
+        controller: MediaSession.ControllerInfo,
+    ) {
+        val isLegacy = controller.controllerVersion == MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION
+        if (!isLegacy && session.classifyController(controller) == ControllerTrust.AUTO_OR_AUTOMOTIVE) carSignIn.leave()
+    }
+
+    /**
      * Grants [packageName] read access to every book cover.
      *
      * `CoverContentProvider` is not exported, so a controller can only reach it through an
@@ -165,6 +183,49 @@ internal class ListenUpSessionCallback(
         return Futures.immediateFuture(LibraryResult.ofItem(root, params))
     }
 
+    /**
+     * Accepts a subscription to any node the tree can serve, whatever the sign-in says.
+     *
+     * Media3's default asks [onGetItem] and keeps the subscription only if it answers with a browsable item. Behind
+     * the sign-in wall that is an error, so a car that connected signed out was subscribed to nothing: it could not be
+     * told when the wall came down, and kept it until the driver browsed again. The wall is [onGetChildren]'s answer;
+     * a subscription only says who to tell when that answer changes. An id the tree doesn't know is still refused.
+     */
+    override fun onSubscribe(
+        session: MediaLibrarySession,
+        browser: MediaSession.ControllerInfo,
+        parentId: String,
+        params: MediaLibraryService.LibraryParams?,
+    ): ListenableFuture<LibraryResult<Void>> {
+        if (!BrowseTree.isBrowsable(parentId)) {
+            return Futures.immediateFuture(LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE))
+        }
+        if (parentId == BrowseTree.ROOT) keepRootCurrent(session)
+        if (browser.controllerVersion != MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION) {
+            // As the default does: a legacy browser is sent the children as it subscribes, a Media3 one asks when told.
+            session.notifyChildrenChanged(browser, parentId, Int.MAX_VALUE, params)
+        }
+        return Futures.immediateFuture(LibraryResult.ofVoid(params))
+    }
+
+    private var rootWatch: Job? = null
+
+    /**
+     * Refreshes the root's tabs whenever Continue Listening comes or goes, from the first browser that subscribes to
+     * them until the service ends. The refresh at sign-in runs before the listener's books have synced, and would
+     * otherwise leave a car without the tab for the whole drive.
+     */
+    private fun keepRootCurrent(session: MediaLibrarySession) {
+        if (rootWatch?.isActive == true) return
+        rootWatch =
+            serviceScope.launch {
+                browseTree
+                    .continueListeningShownChanges()
+                    .catch { logger.warn(it) { "Stopped following Continue Listening for the car's tabs" } }
+                    .collect { session.refreshNode(BrowseTree.ROOT) }
+            }
+    }
+
     override fun onGetChildren(
         session: MediaLibrarySession,
         browser: MediaSession.ControllerInfo,
@@ -175,26 +236,9 @@ internal class ListenUpSessionCallback(
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
         logger.debug { "onGetChildren: parentId=$parentId, page=$page, pageSize=$pageSize" }
 
-        if (browseNeedsSignIn(authSession.authState.value)) {
-            return Futures.immediateFuture(
-                LibraryResult.ofError(AutoBrowseErrors.signedOutError(context, copy)),
-            )
-        }
-
-        return CallbackToFutureAdapter.getFuture { completer ->
-            serviceScope.launch {
-                try {
-                    val children = browseTree.getChildren(parentId)
-                    val pageItems = paginate(children, page, pageSize)
-                    completer.set(LibraryResult.ofItemList(ImmutableList.copyOf(pageItems), params))
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    logger.error(e) { "Failed to get children for $parentId" }
-                    completer.set(LibraryResult.ofError(LibraryResult.RESULT_ERROR_UNKNOWN))
-                }
-            }
-            "GetChildren:$parentId"
+        return answerBehindWall("GetChildren:$parentId") {
+            val pageItems = paginate(browseTree.getChildren(parentId), page, pageSize)
+            LibraryResult.ofItemList(ImmutableList.copyOf(pageItems), params)
         }
     }
 
@@ -209,30 +253,9 @@ internal class ListenUpSessionCallback(
         // another way into the library, and one that a head unit can reach from a cached mediaId
         // without walking the tree at all. Room is usually empty when genuinely signed out, so
         // this used to fail soft as "no such item" — an honest wall beats a silent dead end.
-        if (browseNeedsSignIn(authSession.authState.value)) {
-            logger.debug { "onGetItem: signed out — returning auth error" }
-            return Futures.immediateFuture(
-                LibraryResult.ofError(AutoBrowseErrors.signedOutError(context, copy)),
-            )
-        }
-
-        return CallbackToFutureAdapter.getFuture { completer ->
-            serviceScope.launch {
-                try {
-                    val item = browseTree.getItem(mediaId)
-                    if (item != null) {
-                        completer.set(LibraryResult.ofItem(item, null))
-                    } else {
-                        completer.set(LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE))
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    logger.error(e) { "Failed to get item $mediaId" }
-                    completer.set(LibraryResult.ofError(LibraryResult.RESULT_ERROR_UNKNOWN))
-                }
-            }
-            "GetItem:$mediaId"
+        return answerBehindWall("GetItem:$mediaId") {
+            browseTree.getItem(mediaId)?.let { item -> LibraryResult.ofItem(item, null) }
+                ?: LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)
         }
     }
 
@@ -279,35 +302,42 @@ internal class ListenUpSessionCallback(
         // Voice search is a third door into the library, so it carries the same gate (#1245).
         // Returning the typed error rather than zero results is what makes the refusal legible:
         // "no results for The Hobbit" reads as a missing book, not as a missing session.
-        if (browseNeedsSignIn(authSession.authState.value)) {
-            logger.debug { "onSearch: signed out — returning auth error" }
-            return Futures.immediateFuture(
-                LibraryResult.ofError(AutoBrowseErrors.signedOutError(context, copy)),
-            )
-        }
+        return CallbackToFutureAdapter.getFuture { completer ->
+            serviceScope.launch {
+                try {
+                    if (shouldWallBrowse()) {
+                        logger.debug { "onSearch: signed out — returning auth error" }
+                        completer.set(LibraryResult.ofError(AutoBrowseErrors.signedOutError(context, copy)))
+                        return@launch
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    logger.error(e) { "Could not decide the sign-in for search: $query" }
+                    completer.set(LibraryResult.ofError(LibraryResult.RESULT_ERROR_UNKNOWN))
+                    return@launch
+                }
+                // Accept the query now; its results come via onGetSearchResult once ready.
+                completer.set(LibraryResult.ofVoid())
+                try {
+                    val items = mediaResolver.search(query, params?.extras)
+                    logger.info { "Search found ${items.size} items for query: $query" }
 
-        // Perform search asynchronously
-        serviceScope.launch {
-            try {
-                val items = mediaResolver.search(query, params?.extras)
-                logger.info { "Search found ${items.size} items for query: $query" }
+                    // Cache results for onGetSearchResult
+                    searchResultsCache[query] = items
 
-                // Cache results for onGetSearchResult
-                searchResultsCache[query] = items
-
-                // Notify that search results are ready
-                session.notifySearchResultChanged(browser, query, items.size, params)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                logger.error(e) { "Search failed for query: $query" }
-                // Still notify with 0 results on error
-                session.notifySearchResultChanged(browser, query, 0, params)
+                    // Notify that search results are ready
+                    session.notifySearchResultChanged(browser, query, items.size, params)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    logger.error(e) { "Search failed for query: $query" }
+                    // Still notify with 0 results on error
+                    session.notifySearchResultChanged(browser, query, 0, params)
+                }
             }
+            "Search:$query"
         }
-
-        // Return immediately - results come via onGetSearchResult
-        return Futures.immediateFuture(LibraryResult.ofVoid())
     }
 
     /**
@@ -329,27 +359,68 @@ internal class ListenUpSessionCallback(
         // Gated alongside onSearch (#1245): the session can lapse between accepting a query and
         // the head unit collecting its results, and a stale cache entry must not outlive the
         // session that produced it.
-        if (browseNeedsSignIn(authSession.authState.value)) {
-            logger.debug { "onGetSearchResult: signed out — returning auth error" }
-            return Futures.immediateFuture(
-                LibraryResult.ofError(AutoBrowseErrors.signedOutError(context, copy)),
-            )
+        return answerBehindWall("GetSearchResult:$query") {
+            LibraryResult.ofItemList(ImmutableList.copyOf(takeSearchPage(query, page, pageSize)), params)
+        }
+    }
+
+    /**
+     * Answers with what [load] finds, or with the sign-in wall if the listener is signed out, before the load or by the
+     * time it ends.
+     *
+     * The second look is what keeps the wall up. Signing out clears the library first and the sign-in last, so a load
+     * can begin signed in and end behind the wall, and Media3 takes any success as the end of the error the car shows.
+     * [serviceScope] runs on the session's own thread, the main one, and nothing suspends between that look and the
+     * answer, which Media3 applies there and then. So an answer from the library always lands before the wall's refresh
+     * ([refreshAtWallChanges], which runs on the same thread), and the refresh has the last word.
+     */
+    private fun <T : Any> answerBehindWall(
+        tag: String,
+        load: suspend () -> LibraryResult<T>,
+    ): ListenableFuture<LibraryResult<T>> =
+        CallbackToFutureAdapter.getFuture { completer ->
+            serviceScope.launch {
+                try {
+                    val answer = if (shouldWallBrowse()) null else load()
+                    val isWalled = answer == null || shouldWallBrowse()
+                    completer.set(
+                        if (isWalled) LibraryResult.ofError(AutoBrowseErrors.signedOutError(context, copy)) else answer,
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    logger.error(e) { "Could not answer $tag" }
+                    completer.set(LibraryResult.ofError(LibraryResult.RESULT_ERROR_UNKNOWN))
+                }
+            }
+            tag
         }
 
+    /** One page of [query]'s cached results, dropping the cache entry once its last page is taken. */
+    private fun takeSearchPage(
+        query: String,
+        page: Int,
+        pageSize: Int,
+    ): List<MediaItem> {
         val items = searchResultsCache[query].orEmpty()
-        val pageItems = paginate(items, page, pageSize)
-
-        // Clean up cache after the last page is retrieved
-        val lastPage = isLastPage(items, page, pageSize)
-        if (lastPage) {
+        if (isLastPage(items, page, pageSize)) {
             searchResultsCache.remove(query)
             logger.debug { "Search cache cleared for query: $query" }
         }
-
-        return Futures.immediateFuture(
-            LibraryResult.ofItemList(ImmutableList.copyOf(pageItems), params),
-        )
+        return paginate(items, page, pageSize)
     }
+
+    /**
+     * Whether a browse call answers with the sign-in wall rather than the library.
+     *
+     * Waits for the process's sign-in decision first: a car can start this service before anything else has decided
+     * it, and an undecided sign-in never walls, so a signed-out listener's car used to show an empty library instead
+     * of the prompt to sign in. All of a car's browses share one short wait, so it is always answered in time; a
+     * sign-in still undecided when that runs out serves the library this device holds, and the wall goes up by itself
+     * if the sign-in then turns out to be signed out. The decided state is read through [browseNeedsSignIn], the
+     * predicate the wall's refresh is derived from, so the two never disagree.
+     */
+    private suspend fun shouldWallBrowse(): Boolean = browseNeedsSignIn(carSignIn.await())
 
     // ========== Playback Preparation ==========
 

@@ -16,15 +16,17 @@ private enum class SessionPhase { SignedIn, SignedOut, Undecided }
  *
  * [AuthState.SessionLapsed] is [SessionPhase.Undecided]: the shell stays up with local data intact,
  * so the listener has not signed out. [AuthState.Initializing] and [AuthState.CheckingServer] are
- * startup states that have not decided yet — never "signed out".
+ * startup states that have not decided yet — never "signed out" — and so is a sign-in screen shown
+ * only because the stored sign-in can't be read ([AuthState.NeedsLogin.storedSignInUnreadable]).
  */
 private fun AuthState.phase(): SessionPhase =
     when (this) {
         is AuthState.Authenticated -> SessionPhase.SignedIn
 
+        is AuthState.NeedsLogin -> if (storedSignInUnreadable) SessionPhase.Undecided else SessionPhase.SignedOut
+
         is AuthState.NeedsServerUrl,
         is AuthState.NeedsSetup,
-        is AuthState.NeedsLogin,
         is AuthState.PendingApproval,
         -> SessionPhase.SignedOut
 

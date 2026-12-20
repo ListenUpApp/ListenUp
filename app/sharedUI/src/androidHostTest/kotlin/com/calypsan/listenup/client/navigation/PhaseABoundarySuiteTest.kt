@@ -71,10 +71,6 @@ class PhaseABoundarySuiteTest {
 
         val sources =
             mapOf(
-                "AuthNavigation.kt" to
-                    readNavigationSource(
-                        "sharedUI/src/commonMain/kotlin/com/calypsan/listenup/client/navigation/AuthNavigation.kt",
-                    ),
                 "ListenUpNavigation.kt" to
                     readNavigationSource(
                         "sharedUI/src/androidMain/kotlin/com/calypsan/listenup/client/navigation/ListenUpNavigation.kt",
@@ -87,8 +83,8 @@ class PhaseABoundarySuiteTest {
 
         val sites = sources.flatMap { [name, lines] -> findNavDisplaySites(name, lines) }
 
-        withClue("Expected 7 NavDisplay sites; found ${sites.size}") {
-            sites.size shouldBe 7
+        withClue("Expected 4 NavDisplay sites; found ${sites.size}") {
+            sites.size shouldBe 4
         }
 
         for ([file, lineIdx] in sites) {

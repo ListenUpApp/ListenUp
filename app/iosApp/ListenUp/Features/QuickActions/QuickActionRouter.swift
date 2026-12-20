@@ -43,7 +43,7 @@ final class QuickActionRouter {
     static func disposition(pendingBookId: String?, authState: AuthStateKind) -> QuickActionDisposition {
         guard let pendingBookId else { return .wait }
         switch authState {
-        case .initializing, .checkingServer: return .wait
+        case .initializing, .checkingServer, .signInUnreadable: return .wait
         case .authenticated, .sessionLapsed: return .play(bookId: pendingBookId)
         case .needsServerUrl, .needsSetup, .needsLogin, .pendingApproval: return .drop
         }

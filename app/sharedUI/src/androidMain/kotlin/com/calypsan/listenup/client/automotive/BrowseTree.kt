@@ -46,6 +46,12 @@ object BrowseTree {
     val BROWSABLE_NODES =
         [ROOT, CONTINUE_LISTENING, LIBRARY, LIBRARY_DOWNLOADED, LIBRARY_SERIES, LIBRARY_AUTHORS]
 
+    /** Whether [mediaId] is a node with children: one of [BROWSABLE_NODES], a series or an author. */
+    fun isBrowsable(mediaId: String): Boolean =
+        mediaId in BROWSABLE_NODES ||
+            !extractSeriesId(mediaId).isNullOrEmpty() ||
+            !extractAuthorId(mediaId).isNullOrEmpty()
+
     /**
      * Extract book ID from a media ID.
      * @return Book ID or null if not a book media ID

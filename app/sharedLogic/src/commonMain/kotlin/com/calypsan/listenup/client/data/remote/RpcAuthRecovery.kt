@@ -99,7 +99,7 @@ internal class RpcAuthRecoveryImpl(
             authSession.clearSessionCredentials()
             AuthRecoveryOutcome.SessionInvalid
         } catch (e: SecureStorageUnavailableException) {
-            logger.warn(e) { "Couldn't lapse the dead session; the next 401 tries again" }
+            logger.warn(e) { "Couldn't delete all of the dead session's tokens; the next 401 tries again" }
             AuthRecoveryOutcome.Transient
         }
 }

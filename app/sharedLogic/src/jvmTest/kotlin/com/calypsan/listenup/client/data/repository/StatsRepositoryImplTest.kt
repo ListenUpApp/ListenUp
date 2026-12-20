@@ -637,6 +637,8 @@ private class FakeAuthSession(
 
     override suspend fun initializeAuthState() = Unit
 
+    override suspend fun fallBackToSignIn() = Unit
+
     override suspend fun checkServerStatus(): AuthState = authState.value
 
     override suspend fun refreshOpenRegistration() = Unit

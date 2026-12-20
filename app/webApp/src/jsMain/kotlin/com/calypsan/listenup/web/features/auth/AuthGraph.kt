@@ -2,6 +2,7 @@ package com.calypsan.listenup.web.features.auth
 
 import androidx.lifecycle.ViewModelStore
 import com.calypsan.listenup.web.nav.RouteSession
+import com.calypsan.listenup.client.data.auth.SignInDecision
 import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.usecase.auth.LogoutUseCase
@@ -36,7 +37,10 @@ interface AuthGraph {
     /** The navigation driver. Every screen choice in [AuthGate] derives from this. */
     val authState: StateFlow<AuthState>
 
-    /** Resolves the stored session and server status into a first real [authState] value. */
+    /**
+     * Starts resolving the stored session and server status into a first real [authState] value: the client's one
+     * sign-in decision, so it is decided once however many times this is called.
+     */
     suspend fun initialize()
 
     /** Re-reads whether the server allows open registration, so the "Create account" link is honest. */
@@ -142,7 +146,7 @@ fun graphAuth(koin: Koin): AuthGraph =
 
         override val authState: StateFlow<AuthState> get() = authSession.authState
 
-        override suspend fun initialize() = authSession.initializeAuthState()
+        override suspend fun initialize() = koin.get<SignInDecision>().decideOnScreen()
 
         override suspend fun refreshOpenRegistration() = authSession.refreshOpenRegistration()
 

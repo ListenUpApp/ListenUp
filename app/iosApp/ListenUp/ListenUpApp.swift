@@ -13,6 +13,10 @@ struct ListenUpApp: App {
     init() {
         // Koin must be initialised before any UI (or observer) accesses it.
         ExportedKotlinPackages.com.calypsan.listenup.client.di.startDependencyInjection()
+        // Decide who is signed in now. This runs for every launch, a CarPlay-only one with no window
+        // included, and the car, the assistant's App Intents and the app's screens all read the one
+        // decision it starts; asking again joins it rather than deciding a second time.
+        KoinHelper.shared.getSignInDecision().start()
         // Device-local preferences — haptics, auto-rewind, Wi-Fi-only downloads — sit behind a
         // suspend read, so they arrive as a boot step or not at all: the shared StateFlows start on
         // hard-coded defaults and nothing else ever replaces them. Started here rather than awaited
@@ -147,6 +151,11 @@ private struct RootView: View {
             .onChange(of: quickActions.pendingBookId) { _, _ in
                 quickActions.resolve(authState: auth.state, playback: PlaybackController())
             }
+            // With the app on screen, a sign-in no one could read in the background (a launch before the phone's
+            // first unlock) is settled rather than left blank, and goes on being tried until this task ends.
+            .task(id: scenePhase) {
+                if scenePhase == .active { try? await KoinHelper.shared.getSignInDecision().decideOnScreen() }
+            }
             .onChange(of: scenePhase) { _, newPhase in
                 if newPhase == .active {
                     frontRoot.became(windowID)
@@ -205,13 +214,10 @@ private struct RootView: View {
     /// A lapsed session keeps its list (the library is intact); a state still settling touches nothing.
     private func updateQuickActions(for state: AuthStateKind) {
         quickActions.resolve(authState: state, playback: PlaybackController())
-        switch state {
-        case .authenticated:
+        if state == .authenticated {
             recentShortcuts.startObservingCurrentBook(of: dependencies.playerObserver)
-        case .needsServerUrl, .needsSetup, .needsLogin, .pendingApproval:
+        } else if state.isSignedOut {
             recentShortcuts.clear()
-        case .initializing, .checkingServer, .sessionLapsed:
-            break
         }
     }
 
@@ -233,7 +239,7 @@ private struct RootView: View {
         // Auth screens sit in a navigation stack so their titles are the system's large titles.
         case .needsSetup:
             NavigationStack { SetupView() }
-        case .needsLogin:
+        case .needsLogin, .signInUnreadable:
             AuthFlowCoordinator(openRegistration: auth.openRegistration)
         case .pendingApproval:
             NavigationStack {

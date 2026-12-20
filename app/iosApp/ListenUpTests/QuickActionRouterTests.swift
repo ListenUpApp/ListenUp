@@ -24,6 +24,7 @@ struct QuickActionRouterTests {
         #expect(router.pendingBookId == "book-1")
         #expect(QuickActionRouter.disposition(pendingBookId: "book-1", authState: .initializing) == .wait)
         #expect(QuickActionRouter.disposition(pendingBookId: "book-1", authState: .checkingServer) == .wait)
+        #expect(QuickActionRouter.disposition(pendingBookId: "book-1", authState: .signInUnreadable) == .wait)
     }
 
     @Test func signedInPlaysTheBook() {

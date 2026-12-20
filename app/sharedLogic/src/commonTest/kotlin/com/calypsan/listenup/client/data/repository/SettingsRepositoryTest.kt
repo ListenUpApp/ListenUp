@@ -6,18 +6,25 @@ import com.calypsan.listenup.core.SecureStorage
 import com.calypsan.listenup.core.SecureStorageUnavailableException
 import com.calypsan.listenup.core.ServerUrl
 import com.calypsan.listenup.client.domain.repository.AuthSession
+import com.calypsan.listenup.client.test.fake.FakeAuthSession
+import com.calypsan.listenup.api.dto.auth.UserId
 import dev.mokkery.MockMode
+import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import com.calypsan.listenup.client.domain.model.AuthState as DomainAuthState
 
@@ -29,7 +36,11 @@ import com.calypsan.listenup.client.domain.model.AuthState as DomainAuthState
  */
 class SettingsRepositoryTest :
     FunSpec({
-        fun createMockStorage(): SecureStorage = mock<SecureStorage>()
+        // A mock ignores the interface's default, which reads a credential as it reads anything else.
+        fun createMockStorage(): SecureStorage =
+            mock<SecureStorage>().also { storage ->
+                everySuspend { storage.readCredential(any()) } calls { [key: String] -> storage.read(key) }
+            }
 
         fun createMockAuthSession(): AuthSession = mock<AuthSession>()
 
@@ -109,6 +120,28 @@ class SettingsRepositoryTest :
             }
         }
 
+        // An invite dismissed while its server was being asked: the address is saved, so anything still connected to the
+        // old server must hear of the new one, or the sign-in that follows goes to the server just left.
+        test("a new server is announced even when whoever chose it goes away mid-check") {
+            runTest {
+                val storage = createMockStorage()
+                val authSession = createMockAuthSession()
+                everySuspend { storage.save(any(), any()) } returns Unit
+                everySuspend { storage.read("active_url") } returns null
+                everySuspend { storage.read("server_url") } returns "https://new.example.com"
+                everySuspend { authSession.isAuthenticated() } returns false
+                everySuspend { authSession.checkServerStatus() } calls { awaitCancellation() }
+                val repository = createRepository(storage = storage, authSession = authSession)
+
+                val caller = launch { repository.setServerUrl(ServerUrl("https://new.example.com")) }
+                runCurrent()
+                repository.activeUrl.value shouldBe null
+                caller.cancelAndJoin()
+
+                repository.activeUrl.value shouldBe ServerUrl("https://new.example.com")
+            }
+        }
+
         // ========== A malformed stored remote URL reads as none ==========
 
         test("getRemoteUrl reads a stored value that is not an http(s) URL as null instead of throwing") {
@@ -179,7 +212,7 @@ class SettingsRepositoryTest :
                         ): Unit = throw SecureStorageUnavailableException(key)
                     }
                 val authSession = createMockAuthSession()
-                everySuspend { authSession.isAuthenticated() } returns false
+                everySuspend { authSession.clearAuthTokens() } returns Unit
                 val repository = createRepository(storage = storage, authSession = authSession)
 
                 shouldThrow<SecureStorageUnavailableException> {
@@ -296,7 +329,9 @@ class SettingsRepositoryTest :
             }
         }
 
-        test("setServerUrl on a host change while not authenticated drops the stale pairing but has no tokens to clear") {
+        // Asked first whether anyone is signed in, a token that can't be read right now answers "no", and went on to
+        // the new server with the first request after storage came back.
+        test("setServerUrl on a host change clears the credentials even when none can be seen") {
             runTest {
                 val storage = createMockStorage()
                 val authSession = createMockAuthSession()
@@ -313,11 +348,63 @@ class SettingsRepositoryTest :
 
                 repository.setServerUrl(ServerUrl("https://other.example.com"))
 
-                verifySuspend(VerifyMode.not) { authSession.clearAuthTokens() }
+                verifySuspend { authSession.clearAuthTokens() }
                 verifySuspend { storage.delete("connected_server_id") }
                 verifySuspend { storage.delete("active_url") }
                 verifySuspend { storage.delete("server_remote_url") }
                 verifySuspend { authSession.checkServerStatus() }
+            }
+        }
+
+        test("setServerUrl changes nothing while the address it replaces can't be read: it may be another server's") {
+            runTest {
+                val storage = OutOfReachStorage().apply { save("server_url", "https://old.example.com") }
+                storage.isOut = true
+                val repository = createRepository(storage = storage)
+
+                shouldThrow<SecureStorageUnavailableException> {
+                    repository.setServerUrl(ServerUrl("https://new.example.com"))
+                }
+
+                storage.isOut = false
+                storage.read("server_url") shouldBe "https://old.example.com"
+            }
+        }
+
+        test("Change Server forgets nothing while where the library came from can't be told") {
+            runTest {
+                val storage = OutOfReachStorage().apply { save("connected_server_id", "server-a") }
+                storage.isOut = true
+                val repository =
+                    createRepository(storage = storage, authSession = mock<AuthSession>(MockMode.autoUnit))
+
+                shouldThrow<SecureStorageUnavailableException> { repository.disconnectFromServer() }
+
+                storage.isOut = false
+                storage.read("connected_server_id") shouldBe "server-a"
+            }
+        }
+
+        test("preferences that can't be read at launch are read once the stored sign-in can be") {
+            runTest {
+                val storage = OutOfReachStorage()
+                storage.save("theme_mode", ThemeMode.DARK.toStorageString())
+                storage.save("server_url", "https://api.example.com")
+                storage.isOut = true
+                val auth = FakeAuthSession(authState = DomainAuthState.NeedsLogin(storedSignInUnreadable = true))
+                val repository = createRepository(storage = storage, authSession = auth)
+
+                val reading = launch { repository.initializeLocalPreferences() }
+                runCurrent()
+                repository.themeMode.value shouldBe ThemeMode.SYSTEM
+
+                storage.isOut = false
+                auth.authState.value = DomainAuthState.SessionLapsed(UserId("u1"))
+                runCurrent()
+
+                repository.themeMode.value shouldBe ThemeMode.DARK
+                repository.activeUrl.value shouldBe ServerUrl("https://api.example.com")
+                reading.isCompleted shouldBe true
             }
         }
 
@@ -603,6 +690,18 @@ class SettingsRepositoryTest :
             }
         }
     })
+
+/** Storage whose every stored value is out of reach while [isOut], which a plain read folds into null as Android's does. */
+private class OutOfReachStorage(
+    private val disk: InMemorySecureStorage = InMemorySecureStorage(),
+) : SecureStorage by disk {
+    var isOut = false
+
+    override suspend fun read(key: String): String? = if (isOut) null else disk.read(key)
+
+    override suspend fun readCredential(key: String): String? =
+        disk.read(key)?.also { if (isOut) throw SecureStorageUnavailableException(key) }
+}
 
 /** [disk] during an outage on Android: a plain read folds it into "absent", a credential read reports it. */
 private fun unreadable(disk: SecureStorage): SecureStorage =

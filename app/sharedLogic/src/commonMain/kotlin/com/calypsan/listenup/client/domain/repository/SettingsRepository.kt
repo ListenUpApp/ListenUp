@@ -4,6 +4,7 @@ import com.calypsan.listenup.api.dto.auth.AccessToken
 import com.calypsan.listenup.api.dto.auth.RefreshToken
 import com.calypsan.listenup.core.ServerUrl
 import com.calypsan.listenup.client.domain.model.AuthState
+import com.calypsan.listenup.client.domain.model.awaitsStoredSignIn
 import com.calypsan.listenup.client.domain.model.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -81,20 +82,41 @@ interface AuthSession {
      * persisted user id, landing in [AuthState.SessionLapsed]. Used when the same server rejected
      * our credentials (expiry / dead refresh token) — the cached library's provenance is intact,
      * so the user must never be walled. Falls back to [clearAuthTokens] when no user id is
-     * persisted. Contrast with [clearAuthTokens], the full wipe for deliberate sign-out,
-     * account deletion, and server-instance change.
+     * persisted; one that can't be read right now is kept, not taken for none. Contrast with
+     * [clearAuthTokens], the full wipe for deliberate sign-out, account deletion, and
+     * server-instance change.
+     *
+     * @throws com.calypsan.listenup.core.SecureStorageUnavailableException when a token can't be deleted right now. The
+     *   session has ended all the same; calling again finishes the deleting.
      */
     suspend fun clearSessionCredentials()
 
     /** Check if user has stored authentication tokens. */
     suspend fun isAuthenticated(): Boolean
 
-    /** Initialize authentication state on app startup. */
+    /**
+     * Decides [authState] from what this device has stored, asking the server only when nobody is signed in here.
+     *
+     * Leaves the state as it was when storage holds a sign-in it can't read right now: that is neither signed in nor
+     * signed out, and nothing stored is touched. At launch the state is then still [AuthState.Initializing].
+     *
+     * A state still waiting for the stored sign-in ([awaitsStoredSignIn]) gives way to whatever else lands while it is
+     * being read; any other state was decided before, so this is a deliberate change and what storage holds applies.
+     */
     suspend fun initializeAuthState()
+
+    /**
+     * Shows a listener looking at the app somewhere to go when the stored sign-in can't be read: asks the server as
+     * [checkServerStatus] does, and lands on an [AuthState.NeedsLogin] that remembers why. Does nothing once the state
+     * is past [AuthState.Initializing].
+     */
+    suspend fun fallBackToSignIn()
 
     /**
      * Check server status to determine if setup is required. The result is also published as the
      * current auth state, so a caller that only needs the state refreshed may drop it.
+     *
+     * Once begun the check outlives its caller, and only the newest one's answer counts.
      */
     @IgnorableReturnValue
     suspend fun checkServerStatus(): AuthState
@@ -144,6 +166,11 @@ interface ServerConfig {
      */
     val activeUrl: StateFlow<ServerUrl?>
 
+    /**
+     * Stores the server's address and re-derives the sign-in for it; a change of host clears the old one's credentials.
+     *
+     * @throws com.calypsan.listenup.core.SecureStorageUnavailableException when secure storage is out.
+     */
     suspend fun setServerUrl(url: ServerUrl)
 
     suspend fun getServerUrl(): ServerUrl?
@@ -428,7 +455,10 @@ interface LocalPreferences {
     /** Persist (or clear, when null) the dismissed (clientVersion, serverVersion) pair. */
     suspend fun setOutdatedDismissedFor(pair: Pair<String, String>?)
 
-    /** Initialize local preferences from storage. Call on app startup. */
+    /**
+     * Initialize local preferences from storage. Call on app startup. While secure storage is out this suspends, the
+     * defaults standing, until the sign-in is decided, and reads them then.
+     */
     suspend fun initializeLocalPreferences()
 }
 
