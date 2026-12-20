@@ -247,12 +247,18 @@ internal class OrderRig(
     val queue =
         PendingOperationQueue(
             dao = wrapDao(db.pendingOperationV2Dao()),
-            sender = { server.answer(it) },
+            sender = { op ->
+                whileSending(op)
+                server.answer(op)
+            },
             nowMillis = { now++ },
             transactionRunner = RoomTransactionRunner(db),
         )
     private val registry = ClientSyncDomainRegistry()
     val reconciler = DrainReconciler(queue, registry, server, Mutex())
+
+    /** Runs while an op is on its way, before the server answers it. */
+    var whileSending: suspend (PendingOperation) -> Unit = {}
 
     init {
         val _ = registerTestSyncDomains(db = db, registry = registry, inFlightOutbox = queue::hasQueuedOpFor)
@@ -309,12 +315,6 @@ internal class OrderRig(
         orderId,
         OpKind.Update,
         ReadingOrderBookMutation.Reorder(orderId, entryIds),
-    )
-
-    @IgnorableReturnValue
-    suspend fun follow(orderId: String) =
-        enqueue(
-            OutboxChannels.ReadingOrderFollows,
     @IgnorableReturnValue
     suspend fun removeBook(
         entryId: String,
@@ -326,6 +326,12 @@ internal class OrderRig(
         ReadingOrderBookMutation.Remove(entryId, orderId),
     )
 
+    )
+
+    @IgnorableReturnValue
+    suspend fun follow(orderId: String) =
+        enqueue(
+            OutboxChannels.ReadingOrderFollows,
             COSMERE_FOLLOW_ID,
             OpKind.Upsert,
             ReadingOrderFollowMutation.Choose("cosmere", ReadingOrderChoiceKind.ORDER, orderId),

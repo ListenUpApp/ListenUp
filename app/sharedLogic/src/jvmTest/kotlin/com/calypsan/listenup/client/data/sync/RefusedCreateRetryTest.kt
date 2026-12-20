@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.data.sync
 
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import com.calypsan.listenup.api.dto.ReadingOrderFollowMutation
 import com.calypsan.listenup.api.dto.ReadingOrderMutation
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoiceKind
@@ -135,6 +136,59 @@ class RefusedCreateRetryTest :
                 rig.queue.dismissOp(ops.first())
 
                 ops.forEach { rig.row(it).shouldBeNull() }
+            }
+        }
+
+        test("a create dismissed while its retry is being refused takes its books with it, and they are healed") {
+            withOrderRig { rig ->
+                repeat(2) { rig.server.refuseNextCreate() }
+                val ops = rig.makeFilledOrder("ro")
+                rig.wave()
+                rig.reconciler.healOwed()
+                rig.queue.pendingHeals().shouldBeEmpty()
+                rig.queue.retryOp(ops.first())
+                rig.whileSending = { rig.queue.dismissOp(it.clientOpId) }
+
+                rig.wave()
+
+                rig.server.calls shouldContainExactly ["create ro", "create ro"]
+                ops.forEach { rig.row(it).shouldBeNull() }
+                rig.queue.pendingHeals().map { it.entity } shouldContainExactlyInAnyOrder
+                    [
+                        SentEntityRef(OutboxChannels.ReadingOrders.name, "ro"),
+                        SentEntityRef(OutboxChannels.ReadingOrderBooks.name, "e1"),
+                        SentEntityRef(OutboxChannels.ReadingOrderBooks.name, "e2"),
+                        SentEntityRef(OutboxChannels.ReadingOrderFollows.name, COSMERE_FOLLOW_ID),
+                    ]
+            }
+        }
+
+        test("clean-up drops what was set aside with a create that is already gone") {
+            withOrderRig { rig ->
+                rig.server.refuseNextCreate()
+                val ops = rig.makeFilledOrder("ro")
+                rig.wave()
+                rig.db.pendingOperationV2Dao().delete(ops.first())
+                ops.drop(1).forEach { rig.row(it).shouldNotBeNull() }
+
+                rig.wave()
+
+                ops.forEach { rig.row(it).shouldBeNull() }
+            }
+        }
+
+        test("a rename refused for its name may still have landed before: only a create proves otherwise") {
+            withOrderRig { rig ->
+                rig.server.orders += "ro"
+                val rename =
+                    rig.enqueue(OutboxChannels.ReadingOrders, "ro", OpKind.Update, ReadingOrderMutation.Rename("Better name"))
+                rig.server.renameFailure = TransportError.OutcomeUnknown()
+                rig.wave()
+                rig.server.renameFailure = ReadingOrderError.NameAlreadyExists()
+                rig.wave()
+
+                rig.deadLetters().map { it.clientOpId } shouldContainExactly [rename]
+                rig.row(rename).shouldNotBeNull().mayHaveLanded shouldBe true
             }
         }
 

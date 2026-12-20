@@ -901,10 +901,16 @@ internal class PendingOperationQueue(
             dependents.flatMap { channel ->
                 dao
                     .queuedOpsIn(channel.name, refused.ownerUserId)
+     *
+     * If the user dismissed the create while it was being sent, there is nothing left to retry, so they are deleted.
                     .filter { channel.awaitedCreateId(it.payload) == refused.entityId }
             }
         return (ownLater + waiting).mapTo(mutableSetOf()) { op ->
-            dao.update(op.copy(failureCount = SET_ASIDE, lastError = refused.clientOpId))
+            if (isDismissed) {
+                dao.delete(op.clientOpId)
+            } else {
+                dao.update(op.copy(failureCount = SET_ASIDE, lastError = refused.clientOpId))
+            }
             requestHeal(op.domainName, op.entityId)
             op.clientOpId
         }
@@ -913,6 +919,7 @@ internal class PendingOperationQueue(
     /**
      * Live count of ops still within retry budget. Engine forwards this to `SyncEngineState`.
      * `flatMapLatest` over [currentOwnerFlow] so a long-lived collector (the engine's
+        val isDismissed = dao.get(refused.clientOpId) == null
      * observer job survives user switches — see `SyncEngine.start`'s KDoc) re-scopes to the
      * new owner instead of staying pinned to whichever user was active when it first
      * subscribed.

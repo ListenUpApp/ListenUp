@@ -383,7 +383,8 @@ internal interface PendingOperationV2Dao {
      * [PendingOperationV2Entity.enqueuedAt].
      *
      * An op [SET_ASIDE] goes with the create it was set aside with, and never by its own age: it was never sent, so
-     * that age is how long ago it was queued, which can be longer than the create has been a dead letter.
+     * that age is how long ago it was queued, which can be longer than the create has been a dead letter. One whose
+     * create is no longer there goes too, since nothing can bring it back.
      */
     @Query(
         """
@@ -394,6 +395,7 @@ internal interface PendingOperationV2Dao {
                   AND failureCount != $SET_ASIDE
                   AND COALESCE(lastAttemptAt, enqueuedAt) < :cutoffMillis
          )
+            OR (failureCount = $SET_ASIDE AND lastError NOT IN (SELECT clientOpId FROM pending_operation))
         """,
     )
     suspend fun gcDeadLetters(
