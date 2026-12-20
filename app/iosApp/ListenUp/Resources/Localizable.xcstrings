@@ -29498,7 +29498,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "1 person follows it. They'll go back to Series order for %1$@. Their books and listening progress stay as they are."
+            "value": "1 person follows it. They'll stop following it. Their books and listening progress stay as they are."
           }
         }
       }
@@ -29509,7 +29509,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "1 person follows “%1$@”. They'll go back to Series Order for %2$@. Books and progress aren't affected."
+            "value": "1 person follows “%1$@”. They'll stop following it. Books and progress aren't affected."
           }
         }
       }
@@ -29520,7 +29520,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only you follow it. You'll go back to Series order for %1$@. Your books and listening progress stay as they are."
+            "value": "Only you follow it. You'll stop following it. Your books and listening progress stay as they are."
           }
         }
       }
@@ -29531,7 +29531,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only you follow “%1$@”. You'll go back to Series Order for %2$@. Books and progress aren't affected."
+            "value": "Only you follow “%1$@”. You'll stop following it. Books and progress aren't affected."
           }
         }
       }
@@ -29542,7 +29542,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$d people follow it. They'll go back to Series order for %2$@. Their books and listening progress stay as they are."
+            "value": "%1$d people follow it. They'll stop following it. Their books and listening progress stay as they are."
           }
         }
       }
@@ -29553,7 +29553,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$d people follow “%2$@”. They'll go back to Series Order for %3$@. Books and progress aren't affected."
+            "value": "%1$d people follow “%2$@”. They'll stop following it. Books and progress aren't affected."
           }
         }
       }
@@ -29564,7 +29564,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$d people follow it, you included. They'll go back to Series order for %2$@. Their books and listening progress stay as they are."
+            "value": "%1$d people follow it, you included. You'll all stop following it. Your books and listening progress stay as they are."
           }
         }
       }
@@ -29575,7 +29575,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$d people follow “%2$@”, you included. They'll go back to Series Order for %3$@. Books and progress aren't affected."
+            "value": "%1$d people follow “%2$@”, you included. You'll all stop following it. Books and progress aren't affected."
           }
         }
       }
@@ -29586,7 +29586,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Anyone who follows it will go back to Series order for %1$@. Their books and listening progress stay as they are."
+            "value": "Anyone who follows it will stop following it. Their books and listening progress stay as they are."
           }
         }
       }
@@ -29597,7 +29597,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Anyone who follows “%1$@” will go back to Series Order for %2$@. Books and progress aren't affected."
+            "value": "Anyone who follows “%1$@” will stop following it. Books and progress aren't affected."
           }
         }
       }
