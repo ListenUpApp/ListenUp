@@ -42,8 +42,9 @@ class HardcoverCatalogRig(
             CoroutineScope(Dispatchers.Unconfined),
             HardcoverUserGate(),
         )
+    val minted = MintedNotifications(sql)
     val connection = HardcoverRatingConnection(connections, HardcoverTokenProvider(oauth, connections, linker))
-    val catalog = HardcoverCatalogToken(apiTokens, connection)
+    val catalog = HardcoverCatalogToken(apiTokens, connection, minted.emitter)
 
     /** Connects [userId] with role [role]; their access token is `at-<userId>`. */
     suspend fun connect(

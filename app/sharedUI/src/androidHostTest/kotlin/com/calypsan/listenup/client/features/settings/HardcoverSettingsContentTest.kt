@@ -185,8 +185,7 @@ class HardcoverSettingsContentTest {
         composeRule.onNodeWithText("Reconnect to keep sharing").assertIsDisplayed()
         composeRule
             .onNodeWithText(
-                "This server can't read its saved Hardcover sign-in, which usually means it was restored " +
-                    "from a backup. Reconnect to continue.",
+                "This server can't read its saved Hardcover sign-in any more. Reconnect to continue.",
             ).assertIsDisplayed()
         composeRule.onNodeWithText("Was connected as simon.").assertIsDisplayed()
         composeRule.onNodeWithText("Reconnect").performClick()

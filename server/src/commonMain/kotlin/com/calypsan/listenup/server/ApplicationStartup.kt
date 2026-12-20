@@ -10,6 +10,7 @@ import com.calypsan.listenup.api.result.onFailure
 import com.calypsan.listenup.server.api.LibraryAdminServiceImpl
 import com.calypsan.listenup.server.auth.PrincipalProvider
 import com.calypsan.listenup.server.auth.UserPrincipal
+import com.calypsan.listenup.server.hardcover.HardcoverKeyMigration
 import com.calypsan.listenup.server.hardcover.HardcoverLinker
 import com.calypsan.listenup.server.hardcover.HardcoverMatchBackfill
 import com.calypsan.listenup.server.hardcover.HardcoverPullWorker
@@ -45,6 +46,7 @@ import com.calypsan.listenup.server.util.runCatchingCancellable
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationStopped
 import kotlin.time.Clock
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharedFlow
@@ -97,29 +99,34 @@ internal fun Application.startBackgroundTasks(
     cleanupTask.start(scope)
     val metadataCacheCleanupTask by inject<MetadataCacheCleanupTask>()
     metadataCacheCleanupTask.start(scope)
-    val externalRatingsSweepTask by inject<ExternalRatingsSweepTask>()
-    externalRatingsSweepTask.start(scope)
-    // Catches a book up on its outside rating the moment a scan (full or incremental) commits it,
-    // rather than waiting for its turn in the sweep above — BookPersister emits ScanEvent.Completed
-    // for both, so this one subscription covers a freshly-scanned book even when nobody ever
-    // matches it.
-    scope.triggerExternalRatingsBackfillOnScanCompletion(
-        events = koinGet<SharedFlow<ScanEvent>>(),
-        backfill = koinGet<ExternalRatingsBackfill>(),
-    )
-    // A source that just became runnable — switched back on (which also lifts a pause), or Hardcover
-    // gaining a connected account — reaches every book it has never tried now, not at the next sweep.
-    scope.triggerExternalRatingsBackfillOn(
-        signals = merge(koinGet<RatingSourceSettings>().reenabled, koinGet<HardcoverLinker>().connections),
-        backfill = koinGet<ExternalRatingsBackfill>(),
-    )
-    // Hardcover push: one lane per user drains the outbox — started now for anyone with rows left from
-    // before a restart, and on every reconnect. Hardcover pull: every connected user's shelf is pulled
-    // now, then every 15 minutes, on a client's foreground and on "Sync now". The two take turns per
-    // user (HardcoverUserGate). A fresh connection also starts the slow background match pass over the
-    // books that user has started.
-    koinGet<HardcoverPushWorker>().start(scope)
-    koinGet<HardcoverPullWorker>().start(scope)
+    // Everything below that reads a saved Hardcover token starts after the key migration ([migrateHardcoverKeys],
+    // which Application.module runs before this). Each start is its own never-fatal step, so one that throws is
+    // logged and the rest still start.
+    startNeverFatal("external ratings sweep start failed") { val _ = koinGet<ExternalRatingsSweepTask>().start(scope) }
+    // Catches a book up on its outside rating the moment a scan (full or incremental) commits it, rather than
+    // waiting for its turn in the sweep above — BookPersister emits ScanEvent.Completed for both, so this one
+    // subscription covers a freshly-scanned book even when nobody ever matches it.
+    startNeverFatal("scan-completion ratings backfill start failed") {
+        scope.triggerExternalRatingsBackfillOnScanCompletion(
+            events = koinGet<SharedFlow<ScanEvent>>(),
+            backfill = koinGet<ExternalRatingsBackfill>(),
+        )
+    }
+    // A source that just became runnable — switched back on (which also lifts a pause), or Hardcover gaining a
+    // connected account — reaches every book it has never tried now, not at the next sweep.
+    startNeverFatal("re-enabled source ratings backfill start failed") {
+        scope.triggerExternalRatingsBackfillOn(
+            signals = merge(koinGet<RatingSourceSettings>().reenabled, koinGet<HardcoverLinker>().connections),
+            backfill = koinGet<ExternalRatingsBackfill>(),
+        )
+    }
+    // Hardcover push: one lane per user drains the outbox — started now for anyone with rows left from before a
+    // restart, and on every reconnect. Hardcover pull: every connected user's shelf is pulled now, then every 15
+    // minutes, on a client's foreground and on "Sync now". The two take turns per user (HardcoverUserGate).
+    startNeverFatal("hardcover push worker start failed") { val _ = koinGet<HardcoverPushWorker>().start(scope) }
+    startNeverFatal("hardcover pull worker start failed") { val _ = koinGet<HardcoverPullWorker>().start(scope) }
+    // A fresh connection starts the slow background match pass over the books that user has started. Its
+    // token was sealed under the dedicated key just now, so this needs no wait for the migration.
     val hardcoverMatchBackfill = koinGet<HardcoverMatchBackfill>()
     scope.launch { koinGet<HardcoverLinker>().connections.collect { val _ = hardcoverMatchBackfill.trigger(it) } }
     val orphanImageCleanupTask by inject<OrphanImageCleanupTask>()
@@ -251,6 +258,35 @@ private suspend fun runNeverFatal(
     task: suspend () -> Unit,
 ) {
     runCatchingCancellable { task() }.onFailure { e ->
+        logger.error(e) { "$description — server keeps running" }
+    }
+}
+
+/**
+ * Moves every saved Hardcover token onto the dedicated key ([HardcoverKeyMigration]). `Application.module` runs
+ * it before the routes are installed and before [startBackgroundTasks], so no request and no background reader
+ * ever meets a token still on the old key, which would read as unopenable: a client watching its connection
+ * would be shown it broken, a ratings fetch recorded as failed, and a push or pull lane stopped. A token
+ * neither key opens is recorded as broken here, which tells its owner. Never fatal: a failed migration is
+ * logged and the server starts anyway.
+ */
+internal suspend fun migrateHardcoverKeys(application: Application) {
+    runNeverFatal("hardcover key migration failed") { val _ = application.koinGet<HardcoverKeyMigration>().run() }
+}
+
+/**
+ * Runs [start], a synchronous startup step that launches background work, so that a throw never stops the
+ * steps after it: any non-cancellation exception is logged (prefixed with [description]) and swallowed.
+ */
+internal fun startNeverFatal(
+    description: String,
+    start: () -> Unit,
+) {
+    try {
+        start()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
         logger.error(e) { "$description — server keeps running" }
     }
 }

@@ -3,15 +3,19 @@ package com.calypsan.listenup.server.notifications
 import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.notifications.NotificationEvent
 import com.calypsan.listenup.api.notifications.toPushPayload
+import com.calypsan.listenup.api.push.PushPayload
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.sync.NotificationSyncPayload
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
+import com.calypsan.listenup.server.db.sqldelight.SelectUnreadLiveByType
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
 import com.calypsan.listenup.server.logging.loggerFor
 import com.calypsan.listenup.server.push.PushNotifier
 import com.calypsan.listenup.server.sync.NotificationRepository
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
 
 /** Who a notification is addressed to. Explicit, never inferred — call sites say it. */
@@ -35,6 +39,9 @@ sealed interface NotificationAudience {
  * user's per-type preference, mints inbox rows (which the sync substrate fans out to devices),
  * prunes retention, and hands push-eligible events to the [PushNotifier].
  *
+ * The inbox row is written before [emit] returns; the push is sent from [pushScope], the server's own
+ * application scope, so a slow or unreachable relay never holds up whoever is emitting.
+ *
  * Never throws (short of cancellation): a notification failure must not fail the business write
  * that triggered it — same contract as [PushNotifier]. Each audience member is isolated: one
  * user's failure never aborts the fan-out to the rest.
@@ -44,6 +51,7 @@ class NotificationEmitter(
     private val repo: NotificationRepository,
     private val prefs: NotificationPrefsRepository,
     private val notifier: PushNotifier,
+    private val pushScope: CoroutineScope,
 ) {
     private val log = loggerFor<NotificationEmitter>()
 
@@ -88,25 +96,44 @@ class NotificationEmitter(
         event: NotificationEvent,
         atMs: Long,
     ) {
+        markUnreadRead(event.wireType, atMs) { row -> decodeOrNull(row.payload) == event }
+    }
+
+    /**
+     * As [markHandled], for a problem that is fixed whatever its details were: marks every unread
+     * notification of [event]'s type read at [atMs], whatever it says. Only [userId]'s when one is given,
+     * since the problem was theirs alone; otherwise everyone's.
+     */
+    suspend fun markTypeHandled(
+        event: NotificationEvent,
+        atMs: Long,
+        userId: String? = null,
+    ) {
+        markUnreadRead(event.wireType, atMs) { row -> userId == null || row.user_id == userId }
+    }
+
+    private suspend fun markUnreadRead(
+        wireType: String,
+        atMs: Long,
+        isHandled: (SelectUnreadLiveByType) -> Boolean,
+    ) {
         try {
             val unread =
                 suspendTransaction(db) {
-                    db.notificationsQueries.selectUnreadLiveByType(event.wireType).executeAsList()
+                    db.notificationsQueries.selectUnreadLiveByType(wireType).executeAsList()
                 }
             unread
-                .filter { row -> decodeOrNull(row.payload) == event }
+                .filter(isHandled)
                 .forEach { row ->
                     val marked = repo.markRead(row.id, userId = row.user_id, readAtMs = atMs)
                     if (marked is AppResult.Failure) {
-                        log.warn {
-                            "notification mark-handled failed: type=${event.wireType} code=${marked.error.code}"
-                        }
+                        log.warn { "notification mark-handled failed: type=$wireType code=${marked.error.code}" }
                     }
                 }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            log.warn { "notification mark-handled failed: type=${event.wireType} ${e::class.simpleName.orEmpty()}" }
+            log.warn { "notification mark-handled failed: type=$wireType ${e::class.simpleName.orEmpty()}" }
         }
     }
 
@@ -148,7 +175,24 @@ class NotificationEmitter(
             }
         }
         if (event.descriptor.pushEligible && pref.push) {
-            event.toPushPayload()?.let { notifier.notify(userId, it) }
+            event.toPushPayload()?.let { launchPush(event.wireType, userId, it) }
+        }
+    }
+
+    /** Sends [payload] without waiting for it. [PushNotifier] must not throw; one that does is logged, never fatal. */
+    private fun launchPush(
+        wireType: String,
+        userId: String,
+        payload: PushPayload,
+    ) {
+        pushScope.launch {
+            try {
+                notifier.notify(userId, payload)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log.warn { "notification push failed: type=$wireType ${e::class.simpleName.orEmpty()}" }
+            }
         }
     }
 

@@ -8,10 +8,11 @@ import kotlin.io.encoding.Base64
 
 /**
  * Encrypts Hardcover OAuth tokens at rest with AES-256-GCM (authenticated: tampering is detected,
- * not decrypted to garbage). The key is derived from the server's JWT secret — operators manage no
- * new secret, the same posture as [com.calypsan.listenup.server.audio.AudioUrlSigner] — so a leaked
- * database or backup archive alone does not expose anyone's Hardcover account, and a restore onto a
- * server with a DIFFERENT secret fails closed ([decrypt] → null) rather than silently.
+ * not decrypted to garbage). The key is derived from the dedicated Hardcover token secret
+ * (`hardcover.tokenKey`, kept in `secrets.properties`, which backups leave out), so a leaked database
+ * or backup archive alone does not expose anyone's Hardcover account, and a restore onto a server
+ * with a DIFFERENT key fails closed ([decrypt] → null) rather than silently. Rotating the JWT secret
+ * leaves every saved token readable.
  *
  * The stored form is Base64 of GCM's own output (nonce ‖ ciphertext ‖ tag); a fresh random nonce per
  * [encrypt] means the same token never encrypts to the same string twice.
@@ -47,16 +48,28 @@ class HardcoverTokenCipher(
         private const val TAG_BYTES = 16
 
         /**
-         * The AES-256 key for [jwtSecret]: `HMAC-SHA256(jwtSecret, "listenup-hardcover-tokens-v1")`.
-         * The label keeps this key independent of every other key derived from the same secret.
+         * The AES-256 key for the dedicated Hardcover token secret ([tokenKey], `hardcover.tokenKey`):
+         * `HMAC-SHA256(tokenKey, "listenup-hardcover-tokens-v2")`. Independent of the JWT secret, so
+         * rotating that secret leaves every saved Hardcover token readable.
          */
-        fun deriveKey(jwtSecret: String): ByteArray =
+        fun deriveTokenKey(tokenKey: String): ByteArray = hmac(tokenKey, "listenup-hardcover-tokens-v2")
+
+        /**
+         * The v1 key, derived from the JWT secret: `HMAC-SHA256(jwtSecret, "listenup-hardcover-tokens-v1")`.
+         * Kept only to read tokens saved before the dedicated key existed (`HardcoverKeyMigration`).
+         */
+        fun deriveKey(jwtSecret: String): ByteArray = hmac(jwtSecret, "listenup-hardcover-tokens-v1")
+
+        private fun hmac(
+            secret: String,
+            label: String,
+        ): ByteArray =
             CryptographyProvider.Default
                 .get(HMAC)
                 .keyDecoder(SHA256)
-                .decodeFromByteArrayBlocking(HMAC.Key.Format.RAW, jwtSecret.encodeToByteArray())
+                .decodeFromByteArrayBlocking(HMAC.Key.Format.RAW, secret.encodeToByteArray())
                 .signatureGenerator()
-                .generateSignatureBlocking("listenup-hardcover-tokens-v1".encodeToByteArray())
+                .generateSignatureBlocking(label.encodeToByteArray())
     }
 }
 

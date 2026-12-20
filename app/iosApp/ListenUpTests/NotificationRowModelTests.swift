@@ -69,6 +69,45 @@ struct NotificationRowModelTests {
         #expect(row.target == .adminApprovals)
     }
 
+    @Test func hardcoverReconnectSelectsTheBodyForItsReasonAndRoutesToHardcoverSettings() {
+        let cases: [(HardcoverBrokenReason, String)] = [
+            (.cannotDecrypt, String(localized: "notifications.hardcover_reconnect_body_cannot_decrypt")),
+            (.revoked, String(localized: "notifications.hardcover_reconnect_body_revoked")),
+            (.missingScope, String(localized: "notifications.hardcover_reconnect_body_missing_scope")),
+            (.unknown, String(localized: "notifications.hardcover_reconnect_body_unknown"))
+        ]
+        for (reason, body) in cases {
+            let row = NotificationRowModel(from: notification(
+                event: NotificationEventHardcoverReconnect(reason: reason),
+                type: "hardcover_reconnect"
+            ))
+
+            #expect(row.title == String(localized: "notifications.hardcover_reconnect_title"))
+            #expect(row.body == body)
+            #expect(row.systemImage == "books.vertical")
+            #expect(row.target == .hardcoverSettings)
+        }
+    }
+
+    @Test func hardcoverTokenBodyFollowsWhetherTheServerCanStillReadIt() {
+        let unreadable = NotificationRowModel(from: notification(
+            event: NotificationEventHardcoverApiTokenUnusable(unreadable: true),
+            type: "hardcover_api_token_unusable"
+        ))
+        let rejected = NotificationRowModel(from: notification(
+            event: NotificationEventHardcoverApiTokenUnusable(unreadable: false),
+            type: "hardcover_api_token_unusable"
+        ))
+
+        #expect(unreadable.title == String(localized: "notifications.hardcover_token_title"))
+        #expect(unreadable.body == String(localized: "notifications.hardcover_token_body_unreadable"))
+        #expect(rejected.title == String(localized: "notifications.hardcover_token_title"))
+        #expect(rejected.body == String(localized: "notifications.hardcover_token_body_rejected"))
+        #expect(unreadable.systemImage == "books.vertical")
+        #expect(unreadable.target == .adminHardcoverToken)
+        #expect(rejected.target == .adminHardcoverToken)
+    }
+
     @Test func nilEventRendersGenericallyAndStaysPut() {
         let row = NotificationRowModel(from: notification(event: nil, type: "some_future_type"))
 

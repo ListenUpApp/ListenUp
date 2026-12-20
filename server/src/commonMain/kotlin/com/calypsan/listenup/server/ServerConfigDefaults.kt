@@ -1,5 +1,6 @@
 package com.calypsan.listenup.server
 
+import com.calypsan.listenup.server.auth.INSECURE_DEFAULT_HARDCOVER_TOKEN_KEY
 import com.calypsan.listenup.server.hardcover.HARDCOVER_API_BASE_URL
 import com.calypsan.listenup.server.hardcover.HARDCOVER_LISTENUP_CLIENT_ID
 
@@ -41,6 +42,11 @@ internal val SERVER_CONFIG_DEFAULTS: List<ServerConfigDefault> =
             "jwt.secret",
             "test-jwt-secret-change-in-production-at-least-32-bytes-please",
             "LISTENUP_JWT_SECRET",
+        ),
+        ServerConfigDefault(
+            "hardcover.tokenKey",
+            INSECURE_DEFAULT_HARDCOVER_TOKEN_KEY,
+            "LISTENUP_HARDCOVER_TOKEN_KEY",
         ),
         ServerConfigDefault("jwt.issuer", "listenup", null),
         ServerConfigDefault("jwt.audience", "listenup-client", null),

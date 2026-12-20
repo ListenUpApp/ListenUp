@@ -136,6 +136,8 @@ final class MainShellModel {
         case .book(let id): open(BookDestination(id: id), on: tab)
         case .profile(let userId): open(ProfileDestination(userId: userId), on: tab)
         case .adminApprovals: open(AdminDestination(focus: .pendingRegistrations), on: tab)
+        case .hardcoverSettings: open(HardcoverDestination(), on: tab)
+        case .adminHardcoverToken: open(AdminDestination(focus: .hardcoverToken), on: tab)
         case .none: break
         }
     }

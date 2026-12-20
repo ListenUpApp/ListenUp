@@ -3,6 +3,7 @@ package com.calypsan.listenup.server.hardcover
 import com.calypsan.listenup.api.dto.hardcover.HardcoverBrokenReason
 import com.calypsan.listenup.api.dto.hardcover.HardcoverConnection
 import com.calypsan.listenup.api.dto.hardcover.HardcoverSyncProblem
+import com.calypsan.listenup.api.notifications.NotificationEvent
 import com.calypsan.listenup.server.testing.MutableClock
 import com.calypsan.listenup.server.testing.SqlTestDatabases
 import com.calypsan.listenup.server.testing.seedTestUser
@@ -31,6 +32,7 @@ private class LivenessRig(
     val store =
         HardcoverConnectionStore(dbs.sql, HardcoverTokenCipher(HardcoverTokenCipher.deriveKey("secret")), clock, activity)
     private val oauth = HardcoverOAuthClient(HttpClient(), "id", "https://hc.test")
+    val minted = MintedNotifications(dbs.sql)
     val linker =
         HardcoverLinker(
             oauth,
@@ -40,6 +42,7 @@ private class LivenessRig(
             HardcoverUserGate(),
             clock,
             activity,
+            minted.emitter,
         )
 
     init {
@@ -136,6 +139,50 @@ class HardcoverConnectionLivenessTest :
                 activity.healthChanged(USER)
                 awaitState { it is HardcoverConnection.Broken }
                 linker.observe(USER).value.shouldBeInstanceOf<HardcoverConnection.Broken>()
+            }
+        }
+
+        test("a break tells the listener to reconnect once, and a second break says nothing") {
+            livenessTest {
+                connect()
+                linker.breakIfConnected(USER, HardcoverBrokenReason.REVOKED) shouldBe true
+                linker.breakIfConnected(USER, HardcoverBrokenReason.MISSING_SCOPE)
+                minted.forUser(USER) shouldBe [NotificationEvent.HardcoverReconnect(HardcoverBrokenReason.REVOKED)]
+            }
+        }
+
+        test("a second break publishes the reason the row kept, not the one it was asked to record") {
+            livenessTest {
+                connect()
+                linker.breakIfConnected(USER, HardcoverBrokenReason.REVOKED) shouldBe true
+                linker.breakIfConnected(USER, HardcoverBrokenReason.MISSING_SCOPE)
+                linker.observe(USER).value shouldBe HardcoverConnection.Broken(HardcoverBrokenReason.REVOKED, "reader")
+            }
+        }
+
+        test("reloading puts every held state back in step with the database, a broken connection included") {
+            livenessTest {
+                connect()
+                // Seeds the live state; the row then changes underneath it, as a restored database does.
+                linker.observe(USER).value.shouldBeInstanceOf<HardcoverConnection.Connected>()
+                store.markBroken(USER, HardcoverBrokenReason.CANNOT_DECRYPT) shouldBe true
+
+                linker.reloadStates()
+
+                linker.observe(USER).value shouldBe HardcoverConnection.Broken(HardcoverBrokenReason.CANNOT_DECRYPT, "reader")
+                store.delete(USER)
+                linker.reloadStates()
+                linker.observe(USER).value shouldBe HardcoverConnection.NotConnected()
+            }
+        }
+
+        test("a reconnect re-arms the notice, so a later break announces again") {
+            livenessTest {
+                connect()
+                linker.breakIfConnected(USER, HardcoverBrokenReason.REVOKED)
+                connect()
+                linker.breakIfConnected(USER, HardcoverBrokenReason.REVOKED)
+                minted.forUser(USER).size shouldBe 2
             }
         }
     })

@@ -173,6 +173,7 @@ internal fun withNotificationSyncEngineAgainstServer(block: suspend Notification
                 repo = serverNotificationRepo,
                 prefs = prefsRepo,
                 notifier = NoOpPushNotifier(),
+                pushScope = CoroutineScope(Dispatchers.Unconfined),
             )
         // Real in-process NotificationService, scoped to the harness's signed-in user exactly as
         // the RPC route scopes it per-request — the same shape as the tag harness's

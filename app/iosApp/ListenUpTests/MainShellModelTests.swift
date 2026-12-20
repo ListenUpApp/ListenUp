@@ -153,6 +153,18 @@ struct MainShellModelTests {
         #expect(encoded(shell.path(for: .home)) != encoded(NavigationPath([AdminDestination()])))
     }
 
+    @Test func aHardcoverReconnectTapOpensTheHardcoverSettings() {
+        let shell = MainShellModel()
+        shell.route(.hardcoverSettings, on: .home)
+        #expect(encoded(shell.path(for: .home)) == encoded(NavigationPath([HardcoverDestination()])))
+    }
+
+    @Test func anApiTokenTapOpensAdministrationOnTheHardcoverToken() {
+        let shell = MainShellModel()
+        shell.route(.adminHardcoverToken, on: .home)
+        #expect(encoded(shell.path(for: .home)) == encoded(NavigationPath([AdminDestination(focus: .hardcoverToken)])))
+    }
+
     @Test func findSelectsSearchAndRequestsFocus() {
         let shell = MainShellModel()
         shell.isPlayerPresented = true

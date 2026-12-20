@@ -12,9 +12,14 @@ import com.calypsan.listenup.api.push.PushPayload
 import com.calypsan.listenup.client.MainActivity
 import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.client.core.suspendRunCatching
+import com.calypsan.listenup.client.features.notifications.hardcoverReconnectBodyRes
 import com.calypsan.listenup.client.notifications.NotificationChannels
 import com.calypsan.listenup.client.shortcuts.ShortcutActions
 import listenup.composeapp.generated.resources.Res
+import listenup.composeapp.generated.resources.notifications_hardcover_reconnect_title
+import listenup.composeapp.generated.resources.notifications_hardcover_token_body_rejected
+import listenup.composeapp.generated.resources.notifications_hardcover_token_body_unreadable
+import listenup.composeapp.generated.resources.notifications_hardcover_token_title
 import listenup.composeapp.generated.resources.push_campfire_invite_body
 import listenup.composeapp.generated.resources.push_campfire_invite_title
 import listenup.composeapp.generated.resources.push_campfire_invite_title_unknown
@@ -109,6 +114,27 @@ class PushNotificationRenderer(
                         body =
                             name?.let { getString(Res.string.push_registration_request_body, it) }
                                 ?: getString(Res.string.push_registration_request_body_unknown),
+                    )
+                }
+
+                is PushPayload.HardcoverReconnect -> {
+                    NotificationContent(
+                        title = getString(Res.string.notifications_hardcover_reconnect_title),
+                        body = getString(hardcoverReconnectBodyRes(payload.reason)),
+                    )
+                }
+
+                is PushPayload.HardcoverApiTokenUnusable -> {
+                    NotificationContent(
+                        title = getString(Res.string.notifications_hardcover_token_title),
+                        body =
+                            getString(
+                                if (payload.unreadable) {
+                                    Res.string.notifications_hardcover_token_body_unreadable
+                                } else {
+                                    Res.string.notifications_hardcover_token_body_rejected
+                                },
+                            ),
                     )
                 }
 
@@ -240,6 +266,11 @@ class PushNotificationRenderer(
             // Keyed on the waiting user, matching the relay's collapse key and the id the action
             // buttons dismiss — a re-sent request replaces its notification instead of stacking.
             is PushPayload.RegistrationApproval -> registrationNotificationId(payload.userId)
+
+            // One stable id per type: a repeat replaces the earlier notification instead of stacking.
+            is PushPayload.HardcoverReconnect -> "hardcover_reconnect".hashCode()
+
+            is PushPayload.HardcoverApiTokenUnusable -> "hardcover_api_token_unusable".hashCode()
 
             is PushPayload.TestNotification,
             is PushPayload.RegistrationDecision,

@@ -38,6 +38,8 @@ struct NotificationPrefRowModel: Identifiable, Equatable {
         case "campfire_invite": String(localized: "notifications.type_campfire_invite")
         case "registration_decision": String(localized: "notifications.type_registration_decision")
         case "registration_approval": String(localized: "notifications.type_registration_approval")
+        case "hardcover_reconnect": String(localized: "notifications.type_hardcover_reconnect")
+        case "hardcover_api_token_unusable": String(localized: "notifications.type_hardcover_api_token_unusable")
         default: nil
         }
     }

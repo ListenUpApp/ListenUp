@@ -43,6 +43,14 @@ internal fun NotificationTarget.toShortcutAction(eventForContext: NotificationEv
                 ?.let { ShortcutAction.NavigateToPendingApprovals(it.userId) }
         }
 
+        is NotificationTarget.HardcoverSettings -> {
+            ShortcutAction.NavigateToHardcoverSettings
+        }
+
+        is NotificationTarget.AdminHardcoverToken -> {
+            ShortcutAction.NavigateToAdminHardcoverToken
+        }
+
         is NotificationTarget.None -> {
             null
         }

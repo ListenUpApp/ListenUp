@@ -74,6 +74,12 @@ sealed interface ShortcutAction {
     data class NavigateToUserProfile(
         val userId: String,
     ) : ShortcutAction
+
+    /** Opens the listener's Hardcover settings (from a broken connection's notification). */
+    data object NavigateToHardcoverSettings : ShortcutAction
+
+    /** Opens the admin's Hardcover API token setting (from a server-wide Hardcover notification). */
+    data object NavigateToAdminHardcoverToken : ShortcutAction
 }
 
 /**

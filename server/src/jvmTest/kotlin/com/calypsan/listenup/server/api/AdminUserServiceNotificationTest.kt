@@ -39,6 +39,8 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import kotlin.time.Instant
 
@@ -122,6 +124,7 @@ class AdminUserServiceNotificationTest :
                             repo = notificationFixture(),
                             prefs = NotificationPrefsRepository(sql),
                             notifier = NoOpPushNotifier(),
+                            pushScope = CoroutineScope(Dispatchers.Unconfined),
                         )
                     val svc =
                         makeAdminUserService(db, notifications = emitter)
@@ -173,6 +176,7 @@ class AdminUserServiceNotificationTest :
                                 repo = notificationFixture(),
                                 prefs = NotificationPrefsRepository(sql),
                                 notifier = NoOpPushNotifier(),
+                                pushScope = CoroutineScope(Dispatchers.Unconfined),
                             )
                         emitter.emit(NotificationEvent.RegistrationApproval(userId = "p1"), to = NotificationAudience.Admins)
                         emitter.emit(NotificationEvent.RegistrationApproval(userId = "p2"), to = NotificationAudience.Admins)

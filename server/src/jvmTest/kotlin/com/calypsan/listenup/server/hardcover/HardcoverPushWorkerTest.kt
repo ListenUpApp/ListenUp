@@ -5,6 +5,7 @@ import com.calypsan.listenup.api.dto.hardcover.HardcoverHistory
 import com.calypsan.listenup.api.dto.hardcover.HardcoverMatchMethod
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
+import com.calypsan.listenup.server.logging.ListenUpLoggerFactory
 import com.calypsan.listenup.server.metadata.spi.BookIdentity
 import com.calypsan.listenup.server.testing.MutableClock
 import com.calypsan.listenup.server.testing.seedTestBook
@@ -219,6 +220,20 @@ class HardcoverPushWorkerTest :
             }
         }
 
+        test("a short Retry-After on every try still backs off further each time") {
+            workerTest {
+                connect()
+                linkBook()
+                queueStart()
+                repeat(2) {
+                    hardcover.failNext(FakeReply(HttpStatusCode.TooManyRequests, headers = mapOf("Retry-After" to "1")))
+                }
+                worker.step(USER) shouldBe LaneStep.Sleep(T0 + 30.seconds.inWholeMilliseconds)
+                clock.instant = Instant.fromEpochMilliseconds(T0 + 30.seconds.inWholeMilliseconds)
+                worker.step(USER) shouldBe LaneStep.Sleep(T0 + 90.seconds.inWholeMilliseconds)
+            }
+        }
+
         test("503 without a hint backs off 30 seconds") {
             workerTest {
                 connect()
@@ -269,6 +284,31 @@ class HardcoverPushWorkerTest :
                 outbox.pendingFor(USER).single().attempts shouldBe PUSH_MAX_ATTEMPTS
                 outbox.nextWakeAt(USER) shouldBe T0 + 6.hours.inWholeMilliseconds
                 connections.pushHealth(USER)!!.pushError shouldBe "userBookFor 500"
+            }
+        }
+
+        test("the switch to every six hours is logged once, even when a throttled try steps over the cap") {
+            val logs = ListenUpLoggerFactory.installTestCapture()
+            try {
+                workerTest {
+                    connect()
+                    linkBook()
+                    queueStart()
+                    val row = outbox.pendingFor(USER).single()
+                    outbox.reschedule(row.id, attempts = PUSH_MAX_ATTEMPTS - 1, nextAttemptAt = T0, lastError = "earlier")
+                    hardcover.failNext(FakeReply(HttpStatusCode.TooManyRequests))
+                    repeat(2) { hardcover.failNext(FakeReply(HttpStatusCode.InternalServerError)) }
+
+                    repeat(3) { tries ->
+                        clock.instant = Instant.fromEpochMilliseconds(T0) + 7.hours * tries
+                        worker.step(USER)
+                    }
+
+                    outbox.pendingFor(USER).single().attempts shouldBe PUSH_MAX_ATTEMPTS + 2
+                    logs.events.count { it.message.startsWith("hardcover push now retrying every six hours") } shouldBe 1
+                }
+            } finally {
+                ListenUpLoggerFactory.removeTestCapture()
             }
         }
 

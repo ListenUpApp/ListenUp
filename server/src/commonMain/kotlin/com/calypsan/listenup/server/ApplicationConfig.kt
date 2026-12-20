@@ -1,6 +1,9 @@
 package com.calypsan.listenup.server
 
+import com.calypsan.listenup.server.auth.FileSecretStore
+import com.calypsan.listenup.server.auth.INSECURE_DEFAULT_HARDCOVER_TOKEN_KEY
 import com.calypsan.listenup.server.auth.RootResetToken
+import com.calypsan.listenup.server.auth.resolveSecret
 import com.calypsan.listenup.server.db.DataDirLock
 import com.calypsan.listenup.server.db.resolveListenupHome
 import com.calypsan.listenup.server.hardcover.HARDCOVER_API_BASE_URL
@@ -227,6 +230,22 @@ internal fun Application.resolveHardcoverClientId(): String? {
     val fromEnv = readEnv("LISTENUP_HARDCOVER_CLIENT_ID")
     return (fromConfig ?: fromEnv)?.run { trim().takeIf { it.isNotEmpty() } }
 }
+
+/**
+ * The dedicated Hardcover token key (`hardcover.tokenKey` / `LISTENUP_HARDCOVER_TOKEN_KEY`), generated and
+ * kept in `secrets.properties` under the same home as the database when neither is set.
+ */
+internal fun Application.resolveHardcoverTokenKey(): String =
+    resolveSecret(
+        rawEnv = readEnv("LISTENUP_HARDCOVER_TOKEN_KEY"),
+        configValue =
+            environment.config.propertyOrNull("hardcover.tokenKey")?.getString()
+                ?: INSECURE_DEFAULT_HARDCOVER_TOKEN_KEY,
+        committedDefault = INSECURE_DEFAULT_HARDCOVER_TOKEN_KEY,
+        store = FileSecretStore(resolveImageHome()),
+        storeKey = "hardcover.tokenKey",
+        envVarName = "LISTENUP_HARDCOVER_TOKEN_KEY",
+    )
 
 /**
  * The Hardcover API's base URL: `hardcover.apiBaseUrl`, else [HARDCOVER_API_BASE_URL]. Blank reads as

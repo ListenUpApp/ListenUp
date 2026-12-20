@@ -67,13 +67,23 @@ data class HardcoverPushHealth(
     val pushError: String?,
 )
 
+/** One connection's sealed tokens, as the key migration reads them. */
+data class SealedConnection(
+    val userId: String,
+    val hardcoverUsername: String,
+    val accessTokenEnc: String,
+    val refreshTokenEnc: String,
+    /** Why it is marked broken, or null when it isn't. */
+    val brokenReason: HardcoverBrokenReason?,
+)
+
 /**
  * The `hardcover_connections` table: one row per connected user, both tokens sealed by
  * [HardcoverTokenCipher] so the database or a backup alone never exposes a Hardcover account.
  *
- * A row whose tokens don't decrypt (restored onto a server with a different JWT secret) reads as
- * [StoredConnection.Broken] with [HardcoverBrokenReason.CANNOT_DECRYPT]. That is derived on every
- * read rather than written back, so restoring the original secret heals it with no migration.
+ * A row whose tokens don't decrypt (restored onto a server with a different Hardcover token key) is saved as
+ * [HardcoverBrokenReason.CANNOT_DECRYPT] when the key migration finds it. Reading one that carries no reason
+ * still reports [StoredConnection.Broken] with that reason, as a fallback.
  *
  * It also owns push and pull health, and forgets a user's book links, pending pushes, pulled reads and
  * Hardcover's Want to Read shelf books when the connection ends or changes account. The listener's share
@@ -201,12 +211,56 @@ class HardcoverConnectionStore(
     suspend fun healthyUserIds(): List<String> =
         suspendTransaction(sql) { queries.selectHealthyUserIds().executeAsList() }
 
-    /** Marks [userId]'s connection as needing a reconnect for [reason]. */
+    /**
+     * Marks [userId]'s connection as needing a reconnect for [reason]. The first reason sticks. True only
+     * when this call broke a connection that was healthy until now.
+     */
     suspend fun markBroken(
         userId: String,
         reason: HardcoverBrokenReason,
-    ) {
-        suspendTransaction(sql) { val _ = queries.markBroken(broken_reason = reason.name, user_id = userId) }
+    ): Boolean =
+        suspendTransaction<Boolean>(sql) {
+            val _ = queries.markBroken(broken_reason = reason.name, user_id = userId)
+            queries.changes().executeAsOne() > 0L
+        }
+
+    /** Every connection's sealed tokens, for the key migration. */
+    suspend fun sealedConnections(): List<SealedConnection> =
+        suspendTransaction(sql) {
+            queries.selectSealed(::sealedConnectionOf).executeAsList()
+        }
+
+    /** [userId]'s sealed tokens as they stand now, or null without a connection: the key migration's re-read. */
+    suspend fun sealedConnection(userId: String): SealedConnection? =
+        suspendTransaction(sql) {
+            queries.selectSealedByUser(userId, ::sealedConnectionOf).executeAsOneOrNull()
+        }
+
+    /**
+     * Re-encrypts [userId]'s token pair with this store's cipher, the key migration's write, only while the
+     * row still holds [replacing]'s sealed pair, the one the tokens were opened from. A connection marked
+     * [HardcoverBrokenReason.CANNOT_DECRYPT] is healthy again, since its tokens have just been opened; any other
+     * reason stays. False when a reconnect or a refresh saved a new pair since, which is left as it is.
+     */
+    suspend fun reseal(
+        userId: String,
+        accessToken: String,
+        refreshToken: String,
+        replacing: SealedConnection,
+    ): Boolean {
+        val access = cipher.encrypt(accessToken)
+        val refresh = cipher.encrypt(refreshToken)
+        return suspendTransaction<Boolean>(sql) {
+            val _ =
+                queries.resealTokens(
+                    access_token_enc = access,
+                    refresh_token_enc = refresh,
+                    user_id = userId,
+                    expected_access_token_enc = replacing.accessTokenEnc,
+                    expected_refresh_token_enc = replacing.refreshTokenEnc,
+                )
+            queries.changes().executeAsOne() > 0L
+        }
     }
 
     /**
@@ -309,6 +363,20 @@ class HardcoverConnectionStore(
             }
         }
     }
+
+    private fun sealedConnectionOf(
+        userId: String,
+        hardcoverUsername: String,
+        accessTokenEnc: String,
+        refreshTokenEnc: String,
+        brokenReason: String?,
+    ) = SealedConnection(
+        userId = userId,
+        hardcoverUsername = hardcoverUsername,
+        accessTokenEnc = accessTokenEnc,
+        refreshTokenEnc = refreshTokenEnc,
+        brokenReason = brokenReason?.let(::brokenReasonNamed),
+    )
 
     /** A stored reason this build doesn't know still means "reconnect" — never "healthy". */
     private fun brokenReasonNamed(name: String): HardcoverBrokenReason =

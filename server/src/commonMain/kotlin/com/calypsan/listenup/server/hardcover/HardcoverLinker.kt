@@ -6,7 +6,11 @@ import com.calypsan.listenup.api.dto.hardcover.HardcoverLinkFailure
 import com.calypsan.listenup.api.dto.hardcover.HardcoverLinkPrompt
 import com.calypsan.listenup.api.dto.hardcover.HardcoverSyncProblem
 import com.calypsan.listenup.api.error.HardcoverError
+import com.calypsan.listenup.api.notifications.NotificationEvent
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.server.logging.loggerFor
+import com.calypsan.listenup.server.notifications.NotificationAudience
+import com.calypsan.listenup.server.notifications.NotificationEmitter
 import com.calypsan.listenup.server.util.KeyedMutex
 import com.calypsan.listenup.server.util.runCatchingCancellable
 import kotlinx.atomicfu.locks.SynchronizedObject
@@ -27,6 +31,8 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
+
+private val logger = loggerFor<HardcoverLinker>()
 
 /** RFC 8628 §3.5: on `slow_down`, the interval grows by five seconds for this and every later poll. */
 private val SLOW_DOWN_STEP_MS = 5.seconds.inWholeMilliseconds
@@ -60,6 +66,7 @@ class HardcoverLinker(
     private val gate: HardcoverUserGate,
     private val clock: Clock = Clock.System,
     private val activity: HardcoverSyncActivity = HardcoverSyncActivity(),
+    private val notifications: NotificationEmitter? = null,
 ) {
     private val lock = SynchronizedObject()
     private val states = HashMap<String, MutableStateFlow<HardcoverConnection>>()
@@ -139,7 +146,8 @@ class HardcoverLinker(
      * then the access token, deletes the row, and reports NotConnected. The revokes are best effort:
      * a failure or an outage on Hardcover's side never keeps someone connected against their wish.
      * The row is read, revoked and deleted under [withUserLock], so an in-flight refresh commits its
-     * rotated pair first and that pair is the one revoked. Idempotent.
+     * rotated pair first and that pair is the one revoked. Nothing is left to reconnect, so this listener's
+     * requests to reconnect are marked handled. Idempotent.
      *
      * Runs as the user's Hardcover conversation ([HardcoverUserGate.withUser], taken before the user lock,
      * the lanes' order), so a pull or push step in flight finishes first and finds no connection on its
@@ -153,21 +161,42 @@ class HardcoverLinker(
                 store.connectionFor(userId)?.credentials?.let { revokeBestEffort(it.accessToken, it.refreshToken) }
                 store.delete(userId)
                 stateFor(userId).value = HardcoverConnection.NotConnected()
+                notifications?.markTypeHandled(NotificationEvent.HardcoverReconnect(), atMs = nowMs(), userId = userId)
                 activity.forget(userId)
             }
         }
     }
 
     /**
-     * Publishes that [userId]'s connection, as [hardcoverUsername], broke for [reason]. The token
-     * provider calls this after marking the row.
+     * Records that [userId]'s connection, as [hardcoverUsername], broke for [reason]: saves it, and, only
+     * when it was healthy until now, logs it. Then publishes the break to every open client: [reason] when
+     * this call saved it, else the reason already saved, since the first one sticks. A new break tells the
+     * listener to reconnect last, once their screens already show it. The caller holds [withUserLock]. The single
+     * place a break is written.
      */
-    suspend fun onBroken(
+    internal suspend fun recordBreak(
         userId: String,
         reason: HardcoverBrokenReason,
         hardcoverUsername: String,
     ) {
-        stateFor(userId).value = HardcoverConnection.Broken(reason, hardcoverUsername)
+        val state = stateFor(userId)
+        if (store.markBroken(userId, reason)) {
+            logger.warn { "hardcover connection broken: user=$userId reason=$reason" }
+            state.value = HardcoverConnection.Broken(reason, hardcoverUsername)
+            notifications?.emit(NotificationEvent.HardcoverReconnect(reason), NotificationAudience.User(userId))
+        } else {
+            state.value = decorate(userId, store.connectionState(userId))
+        }
+    }
+
+    /**
+     * Re-reads every held state from the database and publishes it, whatever it was: the database under
+     * them was replaced (a live restore), so none of them can be trusted. A sign-in still being polled
+     * keeps showing Linking; its own outcome replaces it when it settles.
+     */
+    suspend fun reloadStates() {
+        val held = synchronized(lock) { states.filterKeys { it !in pollJobs } }
+        held.forEach { [userId, state] -> state.value = decorate(userId, store.connectionState(userId)) }
     }
 
     /**
@@ -179,7 +208,7 @@ class HardcoverLinker(
         userId: String,
         reason: HardcoverBrokenReason,
     ): Boolean {
-        val username =
+        val broke =
             withUserLock(userId) {
                 val name =
                     when (val stored = store.connectionFor(userId)) {
@@ -187,10 +216,9 @@ class HardcoverLinker(
                         is StoredConnection.Broken -> stored.hardcoverUsername
                         null -> null
                     }
-                if (name != null) store.markBroken(userId, reason)
-                name
-            } ?: return false
-        onBroken(userId, reason, username)
+                name?.also { recordBreak(userId, reason, it) }
+            } != null
+        if (!broke) return false
         activity.forget(userId)
         return true
     }
@@ -222,6 +250,7 @@ class HardcoverLinker(
     /**
      * Learns who granted [tokens] and stores the connection. Without an owner there is nothing to
      * store, so the just-issued tokens are revoked rather than left live on Hardcover with no record.
+     * A stored connection answers any request to reconnect, so this listener's are marked handled.
      */
     private suspend fun connect(
         userId: String,
@@ -229,7 +258,10 @@ class HardcoverLinker(
     ): HardcoverConnection =
         when (val me = graphQl.me(tokens.accessToken)) {
             is MeResult.Found -> {
-                store.save(userId, me.me, tokens).also { connections.tryEmit(userId) }
+                val connected = store.save(userId, me.me, tokens)
+                notifications?.markTypeHandled(NotificationEvent.HardcoverReconnect(), atMs = nowMs(), userId = userId)
+                connections.tryEmit(userId)
+                connected
             }
 
             MeResult.Unauthorized, is MeResult.Unavailable -> {

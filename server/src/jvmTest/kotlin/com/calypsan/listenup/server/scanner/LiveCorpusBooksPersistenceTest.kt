@@ -87,6 +87,7 @@ class LiveCorpusBooksPersistenceTest :
                                 "database.jdbcUrl" to "jdbc:sqlite:${tmpDb.absolutePath}",
                                 "auth.refreshPepper" to "x".repeat(PEPPER_LENGTH),
                                 "jwt.secret" to "x".repeat(JWT_SECRET_LENGTH),
+                                "hardcover.tokenKey" to "h".repeat(48),
                                 "jwt.issuer" to "listenup",
                                 "jwt.audience" to "listenup-client",
                                 "registration.policy" to "OPEN",

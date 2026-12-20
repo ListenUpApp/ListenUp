@@ -96,9 +96,14 @@ class HardcoverPullWorker(
     fun start(scope: CoroutineScope): Job {
         lanes.bind(scope)
         return scope.launch {
-            connections.healthyUserIds().forEach(::pullNow)
+            pullAll()
             linker.connections.collect { pullNow(it) }
         }
+    }
+
+    /** Pulls every connected user now: at [start], and once a restore has replaced their connections. */
+    suspend fun pullAll() {
+        connections.healthyUserIds().forEach(::pullNow)
     }
 
     override suspend fun syncNow(userId: String): AppResult<Unit> {
@@ -192,12 +197,15 @@ class HardcoverPullWorker(
 
             is HardcoverCall.Throttled -> {
                 val wait =
-                    page.retryAfterMs
-                        ?: exponentialBackoff(
-                            bumpFailures(userId),
-                            PULL_THROTTLE_BACKOFF_BASE,
-                            PULL_INTERVAL,
-                        ).inWholeMilliseconds
+                    throttleWait(
+                        retryAfterMs = page.retryAfterMs,
+                        attempt = bumpFailures(userId),
+                        base = PULL_THROTTLE_BACKOFF_BASE,
+                        cap = PULL_INTERVAL,
+                    ).inWholeMilliseconds
+                log.warn {
+                    "hardcover pull throttled: user=$userId retryAfterMs=${page.retryAfterMs ?: "none"} waitMs=$wait"
+                }
                 gate.pause(userId, now + wait)
                 retryAt(userId, now + wait)
             }

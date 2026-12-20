@@ -756,8 +756,7 @@ private fun HardcoverBrokenReason.message(): String =
         }
 
         HardcoverBrokenReason.CANNOT_DECRYPT -> {
-            "This server can't read its saved Hardcover sign-in, which usually means it was restored " +
-                "from a backup. Reconnect to continue."
+            "This server can't read its saved Hardcover sign-in any more. Reconnect to continue."
         }
 
         HardcoverBrokenReason.MISSING_SCOPE -> {

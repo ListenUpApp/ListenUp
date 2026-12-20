@@ -571,6 +571,58 @@ class HardcoverPushExecutorTest :
             }
         }
 
+        test("FINISH right after a START sets Read even while Hardcover still shows the old Read status") {
+            executorTest(opensReadOnStatusChange = true) {
+                hardcover.seedShelf(HC_BOOK, HardcoverStatus.READ, "2017-01-02" to "2017-02-03", editionId = KINDLE_EDITION)
+                outbox.enqueueStart(USER, BOOK, T0, T0, isReread = false)
+                runHead() shouldBe PushOutcome.Done
+                shelf()!!.statusId shouldBe HardcoverStatus.READING
+
+                // The read the start opened is visible, but the shelf's status still reads as it did before.
+                val lagging = hardcover.snapshot().onEach { it.statusId = HardcoverStatus.READ }
+                advance(MINUTE)
+                hardcover.serveShelfFrom(lagging, queries = 1)
+                outbox.enqueueFinish(USER, BOOK, T0, finishedAt = T0 + MINUTE)
+                runHead() shouldBe PushOutcome.Done
+
+                shelf()!!.statusId shouldBe HardcoverStatus.READ
+                hardcover.operations.count { it == "update_user_book" } shouldBe 2
+            }
+        }
+
+        test("FINISH right after a retried START sets Read, though the read was recorded long before") {
+            executorTest {
+                outbox.enqueueStart(USER, BOOK, T0, T0, isReread = false)
+                runHead() shouldBe PushOutcome.Done
+
+                // The read is on record already, but the shelf says Read: this START only moves the status.
+                advance(PAST_LAG)
+                hardcover.moveTo(HC_BOOK, HardcoverStatus.READ)
+                val lagging = hardcover.snapshot()
+                outbox.enqueueStart(USER, BOOK, T0, T0, isReread = false)
+                runHead() shouldBe PushOutcome.Done
+                shelf()!!.statusId shouldBe HardcoverStatus.READING
+
+                advance(MINUTE)
+                hardcover.serveShelfFrom(lagging, queries = 1)
+                outbox.enqueueFinish(USER, BOOK, T0, finishedAt = T0 + PAST_LAG + MINUTE)
+                runHead() shouldBe PushOutcome.Done
+
+                shelf()!!.statusId shouldBe HardcoverStatus.READ
+            }
+        }
+
+        test("FINISH on a Read book whose link was only just matched, with no START, sets no status") {
+            executorTest(opensReadOnStatusChange = true) {
+                hardcover.seedShelf(HC_BOOK, HardcoverStatus.READ, "2017-01-02" to "2017-02-03")
+                outbox.enqueueFinish(USER, BOOK, T0, finishedAt = T0 + DAY)
+                runHead() shouldBe PushOutcome.Done
+
+                hardcover.operations.count { it == "update_user_book" } shouldBe 0
+                shelf()!!.statusId shouldBe HardcoverStatus.READ
+            }
+        }
+
         test("PROGRESS sends the share of the book as that share of the edition's audio, however long our copy is") {
             executorTest {
                 addEdition(HC_EDITION, audioSeconds = 20_000L)

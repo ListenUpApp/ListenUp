@@ -357,7 +357,7 @@ class HardcoverPageTest :
         test("each broken reason has its own words") {
             mapOf(
                 HardcoverBrokenReason.CANNOT_DECRYPT to
-                    "This server can't read its saved Hardcover sign-in, which usually means it was restored from a backup.",
+                    "This server can't read its saved Hardcover sign-in any more. Reconnect to continue.",
                 HardcoverBrokenReason.MISSING_SCOPE to "ListenUp is missing a permission it needs on Hardcover.",
             ).forEach { [reason, words] ->
                 val host = mount(broken(reason = reason))

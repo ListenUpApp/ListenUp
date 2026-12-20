@@ -127,6 +127,7 @@ internal fun Application.installDependencies(
     pushSenderToken: String?,
     hardcoverClientId: String?,
     hardcoverApiBaseUrl: String,
+    hardcoverTokenKey: String,
 ) {
     // KoinIsolated (not Koin): the DI graph is scoped to THIS Application instance instead of the
     // process-global Koin context. Production runs one Application, so behaviour is unchanged — but
@@ -158,8 +159,14 @@ internal fun Application.installDependencies(
         modules += storyWorldModule()
         modules += readingOrderModule()
         modules += pushModule()
-        modules += hardcoverModule(hardcoverClientId, hardcoverApiBaseUrl, applicationScope)
-        modules += notificationModule()
+        modules +=
+            hardcoverModule(
+                clientId = hardcoverClientId,
+                apiBaseUrl = hardcoverApiBaseUrl,
+                tokenKey = hardcoverTokenKey,
+                applicationScope = applicationScope,
+            )
+        modules += notificationModule(applicationScope)
         val httpPort =
             environment.config
                 .propertyOrNull("ktor.deployment.port")

@@ -1,22 +1,37 @@
--- hardcover_api_token: the admin's Hardcover API token, sealed. One row at most. See V84__hardcover_api_token.sql.
+-- hardcover_api_token: the admin's Hardcover API token, sealed. One row at most. See V84__hardcover_api_token.sql and
+-- V107__hardcover_api_token_unreadable.sql.
 CREATE TABLE hardcover_api_token (
     id          INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
     token_enc   TEXT    NOT NULL,
     hc_username TEXT    NOT NULL,
     set_at      INTEGER NOT NULL,
-    rejected_at INTEGER
+    rejected_at INTEGER,
+    unreadable_at INTEGER
 );
 
 selectToken:
 SELECT * FROM hardcover_api_token WHERE id = 1;
 
--- Saving always clears rejected_at: a new token starts trusted.
+-- Saving always clears rejected_at and unreadable_at: a new token starts trusted.
 saveToken:
-INSERT OR REPLACE INTO hardcover_api_token (id, token_enc, hc_username, set_at, rejected_at)
-VALUES (1, :token_enc, :hc_username, :set_at, NULL);
+INSERT OR REPLACE INTO hardcover_api_token (id, token_enc, hc_username, set_at, rejected_at, unreadable_at)
+VALUES (1, :token_enc, :hc_username, :set_at, NULL, NULL);
 
 markRejected:
 UPDATE hardcover_api_token SET rejected_at = :rejected_at WHERE id = 1 AND rejected_at IS NULL;
+
+-- Both match the sealed token the key migration read, so a token the admin saved since is never touched.
+markUnreadable:
+UPDATE hardcover_api_token SET unreadable_at = :unreadable_at
+WHERE id = 1 AND unreadable_at IS NULL AND token_enc = :expected_token_enc;
+
+-- The token was just opened, so it is no longer unreadable. A rejection stays.
+resealToken:
+UPDATE hardcover_api_token SET token_enc = :token_enc, unreadable_at = NULL WHERE id = 1 AND token_enc = :expected_token_enc;
+
+-- Rows affected by the most recent statement, so markUnreadable can say whether it was the call that marked it.
+changes:
+SELECT changes();
 
 deleteToken:
 DELETE FROM hardcover_api_token;

@@ -52,6 +52,7 @@ suspend fun Application.module() {
     val pushSenderToken = resolvePushSenderToken()
     val hardcoverClientId = resolveHardcoverClientId()
     val hardcoverApiBaseUrl = resolveHardcoverApiBaseUrl()
+    val hardcoverTokenKey = resolveHardcoverTokenKey()
 
     installDependencies(
         seedProfile = seedProfile,
@@ -64,10 +65,13 @@ suspend fun Application.module() {
         pushSenderToken = pushSenderToken,
         hardcoverClientId = hardcoverClientId,
         hardcoverApiBaseUrl = hardcoverApiBaseUrl,
+        hardcoverTokenKey = hardcoverTokenKey,
     )
 
     backfillPublicProfiles(this)
     backfillAdminUserRoster(this)
+    // Before any route exists and before anything that reads a Hardcover token starts.
+    migrateHardcoverKeys(this)
     launchSeeders(
         application = this,
         scope = applicationScope,

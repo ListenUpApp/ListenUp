@@ -49,6 +49,15 @@ internal fun NotificationsRoute(
                     router.navigate(Routes.Admin.pending)
                 }
 
+                is ShortcutAction.NavigateToHardcoverSettings -> {
+                    router.navigate(Routes.settingsHardcover)
+                }
+
+                // The API token lives in the Hardcover section of the admin server settings, below the fold.
+                is ShortcutAction.NavigateToAdminHardcoverToken -> {
+                    router.navigate(Routes.Admin.serverHardcover)
+                }
+
                 is ShortcutAction.NavigateToUserProfile -> {
                     router.navigate(Routes.profile(action.userId))
                 }

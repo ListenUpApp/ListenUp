@@ -22,6 +22,9 @@ enum AdminArrival: Equatable {
         switch focus {
         case .pendingRegistrations:
             return registrationPolicy == .approvalQueue ? .scroll(to: focus) : .stay
+        case .hardcoverToken:
+            // The section is drawn as soon as the settings are in, whatever the registration policy.
+            return .scroll(to: focus)
         }
     }
 }

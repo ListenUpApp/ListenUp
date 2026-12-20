@@ -5,6 +5,7 @@ import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.server.api.HardcoverServiceImpl
 import com.calypsan.listenup.server.auth.JwtConfiguration
 import com.calypsan.listenup.server.auth.PrincipalProvider
+import com.calypsan.listenup.server.backup.AfterRestore
 import com.calypsan.listenup.server.hardcover.HardcoverApiTokenStore
 import com.calypsan.listenup.server.hardcover.HardcoverBookIdentities
 import com.calypsan.listenup.server.hardcover.HardcoverBookLinkStore
@@ -18,6 +19,7 @@ import com.calypsan.listenup.server.hardcover.HardcoverGraphQlClient
 import com.calypsan.listenup.server.hardcover.HardcoverHistoryProgress
 import com.calypsan.listenup.server.hardcover.HardcoverHistorySender
 import com.calypsan.listenup.server.hardcover.HardcoverKeepOff
+import com.calypsan.listenup.server.hardcover.HardcoverKeyMigration
 import com.calypsan.listenup.server.hardcover.HardcoverLinker
 import com.calypsan.listenup.server.hardcover.HardcoverMatchBackfill
 import com.calypsan.listenup.server.hardcover.HardcoverMetadataSource
@@ -53,12 +55,16 @@ import io.ktor.client.plugins.HttpTimeout
 import kotlinx.coroutines.CoroutineScope
 import org.koin.core.module.Module
 import org.koin.core.qualifier.named
+import org.koin.dsl.bind
 import org.koin.dsl.module
 
 private const val HARDCOVER_REQUEST_TIMEOUT_MS = 15_000L
 private const val HARDCOVER_CONNECT_TIMEOUT_MS = 5_000L
 
 private val HARDCOVER_HTTP = named("hardcoverHttp")
+
+/** The cipher keyed from the JWT secret, which sealed tokens before the dedicated key existed. */
+internal val HARDCOVER_LEGACY_CIPHER = named("hardcoverLegacyCipher")
 
 /**
  * Koin module for the Hardcover connection: the token cipher, the two Hardcover clients over one
@@ -78,16 +84,24 @@ private val HARDCOVER_HTTP = named("hardcoverHttp")
  * [apiBaseUrl] is where both clients send requests (`hardcover.apiBaseUrl`, resolved by
  * `Application.resolveHardcoverApiBaseUrl`): Hardcover itself, unless a test points it at a fake.
  *
- * The cipher's key derives from the JWT secret, so a backup restored onto a server with a different
- * secret reads its connections as broken instead of handing out someone else's tokens.
+ * [tokenKey] is the dedicated `hardcover.tokenKey` secret (resolved by `Application.resolveHardcoverTokenKey`)
+ * the cipher's key derives from, independent of the JWT secret. A backup restored onto a server with a
+ * different key reads its connections as broken instead of handing out someone else's tokens. The
+ * JWT-derived cipher stays available as [HARDCOVER_LEGACY_CIPHER], only for reading tokens saved before
+ * the dedicated key existed, which [HardcoverKeyMigration] uses at start-up, and after every live restore (it
+ * is bound as an [AfterRestore]), to move them onto the new key.
  */
 fun hardcoverModule(
     clientId: String?,
     apiBaseUrl: String,
+    tokenKey: String,
     applicationScope: CoroutineScope,
 ): Module =
     module {
-        single { HardcoverTokenCipher(HardcoverTokenCipher.deriveKey(get<JwtConfiguration>().secret)) }
+        single { HardcoverTokenCipher(HardcoverTokenCipher.deriveTokenKey(tokenKey)) }
+        single(HARDCOVER_LEGACY_CIPHER) {
+            HardcoverTokenCipher(HardcoverTokenCipher.deriveKey(get<JwtConfiguration>().secret))
+        }
         single(HARDCOVER_HTTP) { hardcoverHttpClient() }
         single {
             HardcoverOAuthClient(
@@ -117,9 +131,11 @@ fun hardcoverModule(
                 gate = get(),
                 clock = get(),
                 activity = get(),
+                notifications = getOrNull(),
             )
         }
         single { HardcoverTokenProvider(oauth = get(), store = get(), linker = get(), clock = get()) }
+        hardcoverKeyMigration()
         single { HardcoverRateLimiter() }
         single { HardcoverUserGate() }
         single { HardcoverRatingConnection(store = get(), tokens = get()) }
@@ -192,12 +208,36 @@ fun hardcoverModule(
     }
 
 /**
+ * The move onto the dedicated token key, at start-up and (as an [AfterRestore]) after every live restore, when it
+ * also wakes the push and pull workers over the restored connections.
+ */
+private fun Module.hardcoverKeyMigration() {
+    single {
+        val push = get<HardcoverPushWorker>()
+        val pull = get<HardcoverPullWorker>()
+        HardcoverKeyMigration(
+            connections = get(),
+            apiTokens = get(),
+            legacy = get(HARDCOVER_LEGACY_CIPHER),
+            current = get(),
+            linker = get(),
+            notifications = getOrNull(),
+            clock = get(),
+            wakeSync = {
+                push.wakeAll()
+                pull.pullAll()
+            },
+        )
+    } bind AfterRestore::class
+}
+
+/**
  * Reading Hardcover's catalogue (#1542): the admin's sealed API token, the seam that picks it or a
  * borrowed connection ([HardcoverCatalogToken]), and the [HardcoverRatingSource] the metadata registry lists.
  */
 private fun Module.hardcoverCatalog(clientConfigured: Boolean) {
     single { HardcoverApiTokenStore(sql = get(), cipher = get(), clock = get()) }
-    single { HardcoverCatalogToken(apiTokens = get(), connections = get()) }
+    single { HardcoverCatalogToken(apiTokens = get(), connections = get(), notifications = getOrNull()) }
     single {
         HardcoverRatingSource(
             graphQl = get(),
@@ -213,6 +253,8 @@ private fun Module.hardcoverCatalog(clientConfigured: Boolean) {
             graphQl = get(),
             rateLimiter = get(),
             settings = get(),
+            notifications = getOrNull(),
+            clock = get(),
         )
     }
     single {

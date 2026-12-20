@@ -192,6 +192,18 @@ class HardcoverPullWorkerTest :
             }
         }
 
+        test("a short Retry-After on every try still backs off further each time") {
+            pullWorkerTest {
+                connect()
+                repeat(2) {
+                    hardcover.failNext(FakeReply(HttpStatusCode.TooManyRequests, headers = mapOf("Retry-After" to "1")))
+                }
+                worker.step(USER) shouldBe LaneStep.Sleep(T0 + 30_000L)
+                clock.instant = Instant.fromEpochMilliseconds(T0 + 30_000L)
+                worker.step(USER) shouldBe LaneStep.Sleep(T0 + 30_000L + 60_000L)
+            }
+        }
+
         test("a pull takes its turn behind the user's other Hardcover conversation, and honours push's pause") {
             pullWorkerTest {
                 connect()

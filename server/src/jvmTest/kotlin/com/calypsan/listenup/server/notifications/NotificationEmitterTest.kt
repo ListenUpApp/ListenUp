@@ -1,10 +1,14 @@
 package com.calypsan.listenup.server.notifications
 
 import com.calypsan.listenup.api.contractJson
+import com.calypsan.listenup.api.dto.hardcover.HardcoverBrokenReason
 import com.calypsan.listenup.api.notifications.NotificationEvent
 import com.calypsan.listenup.api.notifications.NotificationPreference
 import com.calypsan.listenup.api.push.PushPayload
 import com.calypsan.listenup.server.db.UserRoleColumn
+import com.calypsan.listenup.server.hardcover.HangingPushNotifier
+import com.calypsan.listenup.server.hardcover.MintedNotifications
+import com.calypsan.listenup.server.hardcover.inRealTime
 import com.calypsan.listenup.server.push.PushNotifier
 import com.calypsan.listenup.server.push.PushWatcher
 import com.calypsan.listenup.server.sync.notificationFixture
@@ -20,6 +24,8 @@ import io.kotest.matchers.shouldNotBe
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 
 /**
@@ -41,6 +47,7 @@ class NotificationEmitterTest :
                     repo = notificationFixture(clock = clock),
                     prefs = prefs,
                     notifier = notifier,
+                    pushScope = CoroutineScope(Dispatchers.Unconfined),
                 )
             return emitter to prefs
         }
@@ -205,6 +212,45 @@ class NotificationEmitterTest :
                         .selectLiveIdsForUserOldestFirst("adm-1", 1L)
                         .executeAsOneOrNull()
                         .shouldNotBeNull()
+                }
+            }
+        }
+
+        test("a relay that never answers holds nobody up: emit returns, and every row lands") {
+            withSqlDatabase {
+                val [emitter, _] = emitterFixture(HangingPushNotifier())
+                runTest {
+                    inRealTime {
+                        emitter.emit(
+                            NotificationEvent.RegistrationApproval(userId = "u-p"),
+                            NotificationAudience.Users(["adm-1", "adm-2"]),
+                        )
+                    }
+
+                    sql.notificationsQueries.countLiveForUser("adm-1").executeAsOne() shouldBe 1L
+                    sql.notificationsQueries.countLiveForUser("adm-2").executeAsOne() shouldBe 1L
+                }
+            }
+        }
+
+        test("markTypeHandled reads every notification of the type, whatever it says, only for the user given") {
+            withSqlDatabase {
+                val [emitter, _] = emitterFixture(RecordingPushNotifier())
+                val minted = MintedNotifications(sql)
+                runTest {
+                    val everyone = NotificationAudience.Users(["u-1", "u-2"])
+                    emitter.emit(NotificationEvent.HardcoverReconnect(HardcoverBrokenReason.REVOKED), everyone)
+                    emitter.emit(NotificationEvent.HardcoverReconnect(HardcoverBrokenReason.CANNOT_DECRYPT), everyone)
+                    emitter.emit(NotificationEvent.RegistrationApproval(userId = "u-p"), everyone)
+
+                    emitter.markTypeHandled(NotificationEvent.HardcoverReconnect(), atMs = 7L, userId = "u-1")
+
+                    minted.unreadFor("u-1") shouldBe [NotificationEvent.RegistrationApproval(userId = "u-p")]
+                    minted.unreadFor("u-2").size shouldBe 3
+
+                    emitter.markTypeHandled(NotificationEvent.HardcoverReconnect(), atMs = 8L)
+
+                    minted.unreadFor("u-2") shouldBe [NotificationEvent.RegistrationApproval(userId = "u-p")]
                 }
             }
         }

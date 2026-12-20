@@ -4,6 +4,7 @@ import com.calypsan.listenup.server.io.createTempFileIn
 import com.calypsan.listenup.server.io.restrictFileToOwner
 import dev.whyoleg.cryptography.random.CryptographyRandom
 import com.calypsan.listenup.server.logging.loggerFor
+import kotlinx.io.IOException
 import kotlinx.io.buffered
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
@@ -33,14 +34,21 @@ internal const val INSECURE_DEFAULT_JWT_SECRET =
 internal const val INSECURE_DEFAULT_REFRESH_PEPPER =
     "test-pepper-change-in-production-this-must-be-32-bytes-or-more"
 
+/** Committed test default for the Hardcover token key — the "unconfigured" sentinel. */
+internal const val INSECURE_DEFAULT_HARDCOVER_TOKEN_KEY =
+    "test-hardcover-token-key-change-in-production-at-least-32-bytes"
+
 private const val MIN_SECRET_BYTES = 32
 
 /**
  * Resolves one server secret. An explicit, non-blank [rawEnv] wins but must be
  * secure (not the [committedDefault], at least [MIN_SECRET_BYTES] bytes) or this
- * throws. Otherwise a [configValue] equal to [committedDefault] means
- * "unconfigured" and is generated/persisted via [store]; any other [configValue]
- * (e.g. a test-injected one) is passed through.
+ * throws. Otherwise a [configValue] equal to [committedDefault], or blank (an env
+ * var set but empty, which `application.conf`'s optional substitution turns into ""),
+ * means "unconfigured" and is generated/persisted via [store]; any other
+ * [configValue] (e.g. a test-injected one) must be at least [MIN_SECRET_BYTES]
+ * bytes too, and is passed through. A [store] that can't read or save its file stops the
+ * server with what to change: going on with an unsaved secret would lose it at the next start.
  */
 internal fun resolveSecret(
     rawEnv: String?,
@@ -52,14 +60,32 @@ internal fun resolveSecret(
 ): String {
     val explicit = rawEnv?.takeIf { it.isNotBlank() }
     if (explicit != null) {
-        require(explicit != committedDefault && explicit.encodeToByteArray().size >= MIN_SECRET_BYTES) {
+        require(explicit != committedDefault && explicit.isLongEnoughSecret()) {
             "$envVarName is set to an insecure value — use a 32+ byte random value, " +
                 "or unset it to have the server generate and persist one automatically."
         }
         return explicit
     }
-    return if (configValue == committedDefault) store.getOrGenerate(storeKey) else configValue
+    if (configValue.isBlank() || configValue == committedDefault) {
+        return try {
+            store.getOrGenerate(storeKey)
+        } catch (e: IOException) {
+            throw IllegalStateException(
+                "The server secret $storeKey could not be read from or saved to $SECRETS_FILENAME. Keep that file in " +
+                    "a data folder the server can write to: with Docker, mount the whole folder, not the file on its " +
+                    "own. Or set $envVarName to a random value of 32 bytes or more, and keep it the same from then on.",
+                e,
+            )
+        }
+    }
+    require(configValue.isLongEnoughSecret()) {
+        "$envVarName (or its config key $storeKey) is shorter than 32 bytes — use a 32+ byte random value, " +
+            "or unset it to have the server generate and persist one automatically."
+    }
+    return configValue
 }
+
+private fun String.isLongEnoughSecret(): Boolean = encodeToByteArray().size >= MIN_SECRET_BYTES
 
 private val logger = loggerFor<ServerSecrets>()
 

@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.features.notifications
 
+import com.calypsan.listenup.api.dto.hardcover.HardcoverBrokenReason
 import com.calypsan.listenup.api.notifications.NotificationEvent
 
 /** What one inbox row says: a headline and a sentence under it. */
@@ -61,6 +62,43 @@ fun notificationCopy(event: NotificationEvent?): NotificationCopy =
                 body = "Someone is waiting for approval to join your server.",
             )
         }
+
+        is NotificationEvent.HardcoverReconnect -> {
+            NotificationCopy(
+                title = "Hardcover stopped syncing",
+                body =
+                    when (event.reason) {
+                        HardcoverBrokenReason.CANNOT_DECRYPT -> {
+                            "ListenUp can't use your saved Hardcover sign-in any more. Reconnect to keep sharing."
+                        }
+
+                        HardcoverBrokenReason.REVOKED -> {
+                            "Hardcover no longer accepts ListenUp's access. Reconnect to keep sharing."
+                        }
+
+                        HardcoverBrokenReason.MISSING_SCOPE -> {
+                            "ListenUp needs another permission on Hardcover. Reconnect to grant it."
+                        }
+
+                        HardcoverBrokenReason.UNKNOWN -> {
+                            "Your Hardcover connection stopped working. Reconnect to keep sharing."
+                        }
+                    },
+            )
+        }
+
+        is NotificationEvent.HardcoverApiTokenUnusable -> {
+            NotificationCopy(
+                title = "Hardcover metadata lookups stopped",
+                body =
+                    if (event.unreadable) {
+                        "This server can't read its saved Hardcover API token any more. " +
+                            "Enter it again to keep metadata lookups working."
+                    } else {
+                        "Hardcover rejected the API token. Replace it to keep metadata lookups working."
+                    },
+            )
+        }
     }
 
 /**
@@ -81,5 +119,7 @@ fun notificationTypeName(type: String): String? =
         "campfire_invite" -> "Campfire invites"
         "registration_decision" -> "Registration decisions"
         "registration_approval" -> "Pending registrations"
+        "hardcover_reconnect" -> "Hardcover connection problems"
+        "hardcover_api_token_unusable" -> "Hardcover API token problems"
         else -> null
     }

@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import com.calypsan.listenup.api.dto.admin.HardcoverApiTokenStatus
 import com.calypsan.listenup.api.dto.admin.HardcoverSourceStatus
@@ -19,18 +20,24 @@ import com.calypsan.listenup.web.design.Icon
 import com.calypsan.listenup.web.design.PasswordField
 import com.calypsan.listenup.web.design.SwitchField
 import com.calypsan.listenup.web.design.WebIcon
+import com.calypsan.listenup.web.design.focusAsLanding
 import com.calypsan.listenup.web.design.focusLanding
+import kotlinx.browser.document
 import org.jetbrains.compose.web.dom.A
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.P
 import org.jetbrains.compose.web.dom.Span
 import org.jetbrains.compose.web.dom.Text
+import org.w3c.dom.HTMLElement
 
 /** Hardcover's API page, where an admin gets a token. */
 private const val HARDCOVER_API_PAGE = "https://hardcover.app/account/api"
 
 /** The token field's id: one field on the page, so a fixed id. */
 internal const val HARDCOVER_TOKEN_FIELD_ID = "hc-token"
+
+/** The section's anchor: what the API-token notification lands on. */
+internal const val HARDCOVER_SECTION_ID = "srv-hardcover"
 
 /**
  * Admin → Hardcover (#1542): the write-only API token, where to get one, and the "Hardcover metadata"
@@ -48,6 +55,8 @@ internal fun HardcoverSourceSection(
     onRemoveToken: () -> Unit,
     onMetadata: (Boolean) -> Unit,
     onClearTokenError: () -> Unit,
+    land: Boolean = false,
+    onLanded: () -> Unit = {},
 ) {
     var draft by remember { mutableStateOf("") }
     var replacing by remember { mutableStateOf(false) }
@@ -62,7 +71,17 @@ internal fun HardcoverSourceSection(
         }
     }
 
-    FormSection(title = "Hardcover") {
+    // The API-token notification's destination: the section is last on the page, so it is brought into view.
+    val currentOnLanded by rememberUpdatedState(onLanded)
+    LaunchedEffect(land) {
+        if (!land) return@LaunchedEffect
+        val section = document.getElementById(HARDCOVER_SECTION_ID) as? HTMLElement ?: return@LaunchedEffect
+        section.scrollIntoView()
+        (section.querySelector("h2") as? HTMLElement)?.let(::focusAsLanding)
+        currentOnLanded()
+    }
+
+    FormSection(title = "Hardcover", elementId = HARDCOVER_SECTION_ID) {
         P(attrs = { classes("srv-hint") }) {
             Text(
                 "An API token lets ListenUp read Hardcover's catalogue — moods, genres, series and ratings — " +
@@ -81,7 +100,7 @@ internal fun HardcoverSourceSection(
                 )
             } else {
                 TokenEntry(
-                    rejected = token is HardcoverApiTokenStatus.Rejected,
+                    rejected = token as? HardcoverApiTokenStatus.Rejected,
                     draft = draft,
                     tokenSave = tokenSave,
                     onDraft = {
@@ -176,18 +195,26 @@ private fun SavedToken(
  */
 @Composable
 private fun TokenEntry(
-    rejected: Boolean,
+    rejected: HardcoverApiTokenStatus.Rejected?,
     draft: String,
     tokenSave: HardcoverTokenSave,
     onDraft: (String) -> Unit,
     onSave: () -> Unit,
 ) {
     val busy = tokenSave == HardcoverTokenSave.Busy
-    if (rejected) {
+    if (rejected != null) {
         P(attrs = {
             classes("srv-hint")
             attr("role", "alert")
-        }) { Text("Hardcover rejected this token — replace it") }
+        }) {
+            Text(
+                if (rejected.unreadable) {
+                    "This server can't read its saved token any more — enter it again"
+                } else {
+                    "Hardcover rejected this token — replace it"
+                },
+            )
+        }
     }
     Div(attrs = {
         style { property("display", "contents") }

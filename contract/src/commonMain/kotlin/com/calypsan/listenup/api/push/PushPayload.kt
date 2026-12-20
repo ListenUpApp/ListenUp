@@ -1,5 +1,8 @@
 package com.calypsan.listenup.api.push
 
+import com.calypsan.listenup.api.dto.hardcover.HardcoverBrokenReason
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -85,6 +88,26 @@ sealed interface PushPayload {
         /** The pending registration's user id — the row to look up, and the one to decide on. */
         @SerialName("userId")
         val userId: String,
+    ) : PushPayload
+
+    /** Your Hardcover connection broke and needs a reconnect. Carries the reason only: no account detail. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @Serializable
+    @SerialName("hardcover_reconnect")
+    data class HardcoverReconnect(
+        /** Why it broke — picks the body copy. Always encoded, so a build that predates the default still finds the key. */
+        @SerialName("reason")
+        @EncodeDefault(EncodeDefault.Mode.ALWAYS)
+        val reason: HardcoverBrokenReason = HardcoverBrokenReason.UNKNOWN,
+    ) : PushPayload
+
+    /** The admin's Hardcover API token stopped working — addressed to admins. */
+    @Serializable
+    @SerialName("hardcover_api_token_unusable")
+    data class HardcoverApiTokenUnusable(
+        /** True when this server can no longer read the token; false when Hardcover rejected it. */
+        @SerialName("unreadable")
+        val unreadable: Boolean,
     ) : PushPayload
 
     // Reserved future discriminators (documented, NOT implemented):

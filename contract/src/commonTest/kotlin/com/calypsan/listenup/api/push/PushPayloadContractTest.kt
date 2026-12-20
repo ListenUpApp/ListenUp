@@ -1,5 +1,6 @@
 package com.calypsan.listenup.api.push
 
+import com.calypsan.listenup.api.dto.hardcover.HardcoverBrokenReason
 import com.calypsan.listenup.api.contractJson
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
@@ -68,6 +69,25 @@ class PushPayloadContractTest :
                 PushPayload.serializer(),
                 PushPayload.RegistrationApproval("u"),
             ) shouldContain "\"registration_approval\""
+        }
+
+        test("Hardcover payloads round-trip with their wire discriminators") {
+            val reconnect: PushPayload = PushPayload.HardcoverReconnect(HardcoverBrokenReason.CANNOT_DECRYPT)
+            val unusable: PushPayload = PushPayload.HardcoverApiTokenUnusable(unreadable = true)
+            listOf(reconnect, unusable).forEach { original ->
+                val json = contractJson.encodeToString(PushPayload.serializer(), original)
+                contractJson.decodeFromString(PushPayload.serializer(), json) shouldBe original
+            }
+            contractJson.encodeToString(PushPayload.serializer(), reconnect) shouldContain "\"hardcover_reconnect\""
+            contractJson.encodeToString(PushPayload.serializer(), unusable) shouldContain
+                "\"hardcover_api_token_unusable\""
+        }
+
+        test("a Hardcover reconnect with an unheard-of reason decodes as UNKNOWN") {
+            contractJson.decodeFromString(
+                PushPayload.serializer(),
+                """{"type":"hardcover_reconnect","reason":"FROM_THE_FUTURE"}""",
+            ) shouldBe PushPayload.HardcoverReconnect(HardcoverBrokenReason.UNKNOWN)
         }
 
         test("unknown discriminator fails decode (pins the client generic-branch contract)") {

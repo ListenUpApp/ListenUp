@@ -57,6 +57,9 @@ class HardcoverPushWorker(
 ) : HardcoverPushNudge {
     private val lock = SynchronizedObject()
     private val refreshedForRow = HashMap<String, Long>()
+
+    /** Rows already logged as retrying at [CAPPED_RETRY_INTERVAL], so each is logged once. */
+    private val slowedRows = HashSet<Long>()
     private val lanes = HardcoverLanes("push", clock) { step(it) }
 
     /** Starts a lane for every user with queued rows, and one for each user who reconnects. */
@@ -64,9 +67,14 @@ class HardcoverPushWorker(
     fun start(scope: CoroutineScope): Job {
         lanes.bind(scope)
         return scope.launch {
-            outbox.usersWithPending().forEach(::nudge)
+            wakeAll()
             linker.connections.collect { nudge(it) }
         }
+    }
+
+    /** Wakes the lane of every user with queued rows: at [start], and once a restore has replaced the outbox. */
+    suspend fun wakeAll() {
+        outbox.usersWithPending().forEach(::nudge)
     }
 
     /**
@@ -106,6 +114,7 @@ class HardcoverPushWorker(
         return when (val outcome = executor.execute(row, link, token)) {
             PushOutcome.Done -> {
                 outbox.complete(row.id)
+                synchronized(lock) { slowedRows.remove(row.id) }
                 if (row.payload is HardcoverPushPayload.History) history?.settle(userId)
                 connections.markSynced(userId, now())
                 forgetRefresh(userId)
@@ -180,8 +189,17 @@ class HardcoverPushWorker(
 
             is HardcoverCall.Throttled -> {
                 val wait =
-                    failure.retryAfterMs
-                        ?: exponentialBackoff(attempts, THROTTLE_BACKOFF_BASE, BACKOFF_CAP).inWholeMilliseconds
+                    throttleWait(
+                        retryAfterMs = failure.retryAfterMs,
+                        attempt = attempts,
+                        base = THROTTLE_BACKOFF_BASE,
+                        cap = BACKOFF_CAP,
+                    ).inWholeMilliseconds
+                log.warn {
+                    "hardcover push throttled: user=${row.userId} book=${row.bookId} " +
+                        "op=${row.payload::class.simpleName.orEmpty()} attempt=$attempts " +
+                        "retryAfterMs=${failure.retryAfterMs ?: "none"} waitMs=$wait"
+                }
                 outbox.reschedule(
                     id = row.id,
                     attempts = attempts,
@@ -204,6 +222,14 @@ class HardcoverPushWorker(
                             BACKOFF_CAP,
                         )
                     }
+                log.warn {
+                    "hardcover push failed: user=${row.userId} book=${row.bookId} " +
+                        "op=${row.payload::class.simpleName.orEmpty()} attempt=$attempts error=${failure.detail}"
+                }
+                // Not "on the capped try": throttled tries raise the same counter and can step over it.
+                if (capped && synchronized(lock) { slowedRows.add(row.id) }) {
+                    log.warn { "hardcover push now retrying every six hours: user=${row.userId} book=${row.bookId}" }
+                }
                 if (capped) connections.recordPushError(row.userId, failure.detail)
                 outbox.reschedule(
                     id = row.id,

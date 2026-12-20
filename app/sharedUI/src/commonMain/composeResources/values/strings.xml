@@ -91,6 +91,7 @@
     <string name="admin_hardcover_token_replace_label">Replace Hardcover API token</string>
     <string name="admin_hardcover_token_save">Save token</string>
     <string name="admin_hardcover_token_set">Set · belongs to @%1$s</string>
+    <string name="admin_hardcover_token_unreadable">This server can't read its saved token any more — enter it again</string>
     <string name="admin_held">Held</string>
     <string name="admin_held_a11y">Held for review, hidden from all members</string>
     <string name="admin_held_collections_release">Choosing collections releases this book from the inbox.</string>
@@ -1407,7 +1408,7 @@ One beautiful library.</string>
     <string name="hardcover_book_sync_removed">Stopped — you removed it on Hardcover</string>
     <string name="hardcover_book_sync_up_to_date">Up to date</string>
     <string name="hardcover_book_sync_waiting">Updating…</string>
-    <string name="hardcover_broken_cannot_decrypt">This server can't read its saved Hardcover sign-in, which usually means it was restored from a backup. Reconnect to continue.</string>
+    <string name="hardcover_broken_cannot_decrypt">This server can't read its saved Hardcover sign-in any more. Reconnect to continue.</string>
     <string name="hardcover_broken_missing_scope">ListenUp is missing a permission it needs on Hardcover. Reconnect to grant it.</string>
     <string name="hardcover_broken_revoked">Hardcover no longer accepts ListenUp's access — it may have been removed on Hardcover. Reconnect to continue.</string>
     <string name="hardcover_broken_title">Reconnect to keep sharing</string>
@@ -2267,6 +2268,14 @@ One beautiful library.</string>
     <string name="notifications_campfire_invite_title">Campfire invite</string>
     <string name="notifications_empty_subtitle">Notifications about your library and community will land here.</string>
     <string name="notifications_empty_title">You're all caught up</string>
+    <string name="notifications_hardcover_reconnect_body_cannot_decrypt">ListenUp can't use your saved Hardcover sign-in any more. Reconnect to keep sharing.</string>
+    <string name="notifications_hardcover_reconnect_body_missing_scope">ListenUp needs another permission on Hardcover. Reconnect to grant it.</string>
+    <string name="notifications_hardcover_reconnect_body_revoked">Hardcover no longer accepts ListenUp's access. Reconnect to keep sharing.</string>
+    <string name="notifications_hardcover_reconnect_body_unknown">Your Hardcover connection stopped working. Reconnect to keep sharing.</string>
+    <string name="notifications_hardcover_reconnect_title">Hardcover stopped syncing</string>
+    <string name="notifications_hardcover_token_body_rejected">Hardcover rejected the API token. Replace it to keep metadata lookups working.</string>
+    <string name="notifications_hardcover_token_body_unreadable">This server can't read its saved Hardcover API token any more. Enter it again to keep metadata lookups working.</string>
+    <string name="notifications_hardcover_token_title">Hardcover metadata lookups stopped</string>
     <string name="notifications_registration_approval_body">Someone is waiting for approval to join your server.</string>
     <string name="notifications_registration_approval_title">Registration waiting</string>
     <string name="notifications_registration_decision_approved_body">Your registration was approved. Welcome to ListenUp.</string>
@@ -2280,6 +2289,8 @@ One beautiful library.</string>
     <string name="notifications_settings_switch_a11y">%1$s notifications for %2$s</string>
     <string name="notifications_title">Notifications</string>
     <string name="notifications_type_campfire_invite">Campfire invites</string>
+    <string name="notifications_type_hardcover_api_token_unusable">Hardcover API token problems</string>
+    <string name="notifications_type_hardcover_reconnect">Hardcover connection problems</string>
     <string name="notifications_type_registration_approval">Pending registrations</string>
     <string name="notifications_type_registration_decision">Registration decisions</string>
     <string name="notifications_unknown_subtitle">Update ListenUp to see this notification.</string>

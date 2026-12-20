@@ -28,6 +28,17 @@ struct PushTapRouterTests {
         #expect(PushTapRouter.outcome(for: target) == .adminApprovals)
     }
 
+    /// Both Hardcover targets are data objects with no `.shared` accessor, so they come off their events.
+    @Test func hardcoverReconnectTargetRoutesToHardcoverSettings() {
+        let target = NotificationEventHardcoverReconnect(reason: .revoked).target
+        #expect(PushTapRouter.outcome(for: target) == .hardcoverSettings)
+    }
+
+    @Test func hardcoverTokenTargetRoutesToTheAdminToken() {
+        let target = NotificationEventHardcoverApiTokenUnusable(unreadable: true).target
+        #expect(PushTapRouter.outcome(for: target) == .adminHardcoverToken)
+    }
+
     @Test func campfireTargetStaysPut() {
         // #1065 — no campfire surface yet.
         #expect(PushTapRouter.outcome(for: NotificationTargetCampfire(campfireId: "c1")) == NotificationTapOutcome.none)
