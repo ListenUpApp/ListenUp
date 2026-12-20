@@ -91,13 +91,17 @@ internal class OfflineEditor(
     /**
      * Deletes [entityId] on this device through [applyLocally] and queues its delete in place of everything still
      * queued about it, in one transaction: see [PendingOperationQueue.enqueueDelete], which says what is withdrawn
-     * and when the server is not told at all. Waits for a drain in progress.
+     * and when the server is not told at all. Waits for a drain in progress, and fails without changing anything
+     * if somebody else, or nobody, is signed in by then.
+     *
+     * [applyLocally] answers whether the entity was still there to delete. A sign-out wipes the library before it
+     * clears the user, so a delete that waited can find it gone; it then changes nothing and queues nothing.
      */
     suspend fun <T : Any> delete(
         channel: OutboxChannel<T>,
         entityId: String,
         patch: T,
-        applyLocally: suspend OutboxBatch.() -> Unit,
+        applyLocally: suspend OutboxBatch.() -> Boolean,
     ): AppResult<Unit> {
         val ownerUserId = authSession.getUserId() ?: return noSignedInUser()
         return suspendRunCatching {
@@ -106,7 +110,10 @@ internal class OfflineEditor(
                 entityId = entityId,
                 payload = contractJson.encodeToString(channel.serializer, patch),
                 ownerUserId = ownerUserId,
-            ) { OutboxBatch(pendingQueue, ownerUserId).applyLocally() }
+            ) {
+                check(authSession.getUserId() == ownerUserId) { "The user who asked for the delete has signed out" }
+                OutboxBatch(pendingQueue, ownerUserId).applyLocally()
+            }
         }
     }
 

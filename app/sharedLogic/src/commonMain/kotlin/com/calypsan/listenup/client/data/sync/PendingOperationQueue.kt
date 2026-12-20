@@ -553,6 +553,8 @@ internal class PendingOperationQueue(
      *   app may have died between sending it and recording that. So deleting an entity the server never had must
      *   count as success on a channel that uses this.
      *
+     * Nothing is queued or withdrawn when [alongside] answers false: the entity has gone while this waited.
+     *
      * Runs under the drain lock, as [cancelUnsent] does, so no op it judges is being sent. It therefore waits for
      * a drain in progress, and must not be called from inside a transaction: a drain takes the two in this order.
      */
@@ -561,11 +563,11 @@ internal class PendingOperationQueue(
         entityId: String,
         payload: String,
         ownerUserId: String,
-        alongside: suspend () -> Unit,
+        alongside: suspend () -> Boolean,
     ) {
         drainMutex.withLock {
             transactionRunner.atomically {
-                alongside()
+                if (!alongside()) return@atomically
                 val own = everyOpIn(channel, ownerUserId).filter { it.entityId == entityId }
                 val waiting =
                     OutboxChannels.waitingOn(channel.name).flatMap { dependent ->

@@ -201,8 +201,9 @@ internal class ReadingOrderRepositoryImpl(
     private suspend fun deleteNow(id: ReadingOrderId): AppResult<Unit> {
         if (liveOrder(id) == null) return AppResult.Success(Unit)
         return offlineEditor.delete(OutboxChannels.ReadingOrders, id.value, ReadingOrderMutation.Delete) {
+            val order = liveOrder(id) ?: return@delete false
             val now = currentEpochMilliseconds()
-            liveOrder(id)?.let { orderDao.softDelete(id = it.id, deletedAt = now, revision = it.revision) }
+            orderDao.softDelete(id = order.id, deletedAt = now, revision = order.revision)
             entryDao.tombstoneAllOfOrder(id.value, now)
             followDao.liveForOrder(id.value).forEach { follow ->
                 followDao.clear(id = follow.id, now = now)
@@ -213,6 +214,7 @@ internal class ReadingOrderRepositoryImpl(
                     op = OpKind.Upsert,
                 )
             }
+            true
         }
     }
 

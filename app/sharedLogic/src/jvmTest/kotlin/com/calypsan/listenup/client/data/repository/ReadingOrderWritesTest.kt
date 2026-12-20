@@ -597,6 +597,33 @@ class ReadingOrderWritesTest :
             }
         }
 
+        for ([who, nextUser] in ["nobody is" to null, "somebody else is" to "jess"]) {
+            test("a delete still waiting for a drain does nothing once $who signed in") {
+                withOrders {
+                    db.readingOrderDao().upsert(order("ro"))
+                    repository.rename(RO, "Second").value()
+
+                    val result = deleteWhileSending { authSession.getUserIdResult = nextUser }
+
+                    result.shouldBeInstanceOf<AppResult.Failure>()
+                    orders().single().name shouldBe "Second"
+                    queuedLines().shouldBeEmpty()
+                }
+            }
+        }
+
+        test("a delete still waiting when a sign-out wipes the library queues nothing, though the user isn't cleared yet") {
+            withOrders {
+                db.readingOrderDao().upsert(order("ro"))
+                repository.rename(RO, "Second").value()
+
+                val result = deleteWhileSending { db.readingOrderDao().deleteAll() }
+
+                result.value()
+                queuedLines().shouldBeEmpty()
+            }
+        }
+
         test("a delete that can't be stored leaves the order and its queued ops as they were") {
             withOrders(wrapEntryDao = ::RefusingRemovals) {
                 val id = repository.create(COSMERE, "Mine").value()
@@ -651,7 +678,7 @@ private class OrdersRig(
             nowMillis = { 1_000 },
             transactionRunner = RoomTransactionRunner(db),
         )
-    private val authSession = FakeAuthSession(userId = userId)
+    val authSession = FakeAuthSession(userId = userId)
     val repository =
         ReadingOrderRepositoryImpl(
             orderDao = db.readingOrderDao(),
@@ -672,6 +699,29 @@ private class OrdersRig(
     suspend fun queued() = queue.observePendingOperations().first()
 
     suspend fun queuedLines() = queued().map { it.decoded().toString() }
+
+    /**
+     * Deletes the order while a drain is sending, so it has to wait, and does [meanwhile] once the delete knows who
+     * asked for it and before the drain ends.
+     */
+    suspend fun deleteWhileSending(meanwhile: suspend () -> Unit): AppResult<Unit> {
+        val sending = CompletableDeferred<Unit>()
+        val reply = CompletableDeferred<Unit>()
+        answer = {
+            sending.complete(Unit)
+            reply.await()
+            AppResult.Success(Unit)
+        }
+        val drain = scope.launch { val _ = queue.drain() }
+        sending.await()
+        val reads = authSession.userIdReads.value
+        val delete = scope.async { repository.delete(RO) }
+        authSession.userIdReads.first { it > reads }
+        meanwhile()
+        reply.complete(Unit)
+        drain.join()
+        return delete.await()
+    }
 
     suspend fun deadLetters() = queue.observeFailedOperations().first()
 
