@@ -603,6 +603,23 @@ class ReadingOrderOutboxWaitTest :
             }
         }
 
+        test("dismissing a queued book that others wait for wakes the outbox, so they go") {
+            withOrderRig { rig ->
+                rig.server.orders += "ro"
+                rig.server.entryFailures["add e1"] = TransportError.Server5xx(statusCode = 503)
+                val first = rig.addBook("e1", "ro")
+                rig.addBook("e2", "ro")
+                rig.queue.drain().heldBack shouldBe 1
+                val signal = rig.queue.observeEnqueueSignal().value
+
+                rig.queue.dismissOp(first)
+
+                rig.queue.observeEnqueueSignal().value shouldBe signal + 1
+                rig.queue.drain()
+                rig.server.calls shouldContainExactly ["add e1", "add e2"]
+            }
+        }
+
         test("an order made, filled and deleted offline drains clean") {
             withOrderRig { rig ->
                 rig.server.createFailures += CreateFailure(TransportError.NetworkUnavailable())

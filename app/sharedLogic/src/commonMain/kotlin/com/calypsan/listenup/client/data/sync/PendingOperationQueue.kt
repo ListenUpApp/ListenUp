@@ -1028,7 +1028,8 @@ internal class PendingOperationQueue(
      * dead-letter path. The heal is stored with the deletion, so a killed process still owes it.
      * Ops [SET_ASIDE] with it are dropped too; their heals have been owed since the refusal. So are those waiting on
      * a create that Retry had put back in the queue, which nothing else would keep from being sent without it. Those
-     * behind a create still in the dead letters stay: it may have landed.
+     * behind a create still in the dead letters stay: it may have landed. Dismissing an op still in the queue wakes
+     * the drain, because what it held back is now free to go.
      */
     suspend fun dismissOp(clientOpId: String) {
         val dismissed =
@@ -1042,7 +1043,9 @@ internal class PendingOperationQueue(
                     }
                 }
             }
-        if (dismissed != null) healSignal.update { it + 1 }
+        if (dismissed == null) return
+        healSignal.update { it + 1 }
+        if (dismissed.failureCount <= MAX_RETRYABLE_ATTEMPTS) signalEnqueued()
     }
 
     /**
