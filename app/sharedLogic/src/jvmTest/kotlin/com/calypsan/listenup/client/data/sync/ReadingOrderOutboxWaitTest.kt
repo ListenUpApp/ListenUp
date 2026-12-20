@@ -418,6 +418,95 @@ class ReadingOrderOutboxWaitTest :
             }
         }
 
+        for ([name, failure] in [
+            "meets a server error" to TransportError.Server5xx(statusCode = 503),
+            "can't reach the server" to TransportError.NetworkUnavailable(),
+        ]) {
+            test("books added behind one that $name wait for it, so they keep their order") {
+                withOrderRig { rig ->
+                    rig.server.orders += "ro"
+                    rig.server.entryFailures["add e1"] = failure
+                    for (id in ["e1", "e2", "e3"]) rig.addBook(id, "ro")
+
+                    rig.queue.drain().heldBack shouldBe 2
+                    rig.server.calls shouldContainExactly ["add e1"]
+
+                    rig.queue.drain()
+                    rig.server.calls shouldContainExactly ["add e1", "add e1", "add e2", "add e3"]
+                    rig.queued().shouldBeEmpty()
+                }
+            }
+        }
+
+        test("a book isn't added before an earlier rearrangement, which would carry it along") {
+            withOrderRig { rig ->
+                rig.server.orders += "ro"
+                rig.server.entryFailures["reorder ro"] = TransportError.Server5xx(statusCode = 503)
+                rig.reorder("ro", ["e2", "e1"])
+                rig.addBook("e3", "ro")
+
+                rig.queue.drain()
+                rig.server.calls shouldContainExactly ["reorder ro"]
+
+                rig.queue.drain()
+                rig.server.calls shouldContainExactly ["reorder ro", "reorder ro", "add e3"]
+            }
+        }
+
+        test("another user's removal from the same order doesn't hold a book back") {
+            withOrderRig { rig ->
+                rig.server.orders += "ro"
+                val removal =
+                    contractJson.encodeToString(
+                        ReadingOrderBookMutation.serializer(),
+                        ReadingOrderBookMutation.Remove("e0", "ro"),
+                    )
+                rig.db
+                    .pendingOperationV2Dao()
+                    .insert(
+                        strandedOp("stranded", OutboxChannels.ReadingOrderBooks.name, "e0", removal)
+                            .copy(opType = OpKind.Delete.wire),
+                    )
+                rig.addBook("e1", "ro")
+
+                rig.queue.drain()
+
+                rig.server.calls shouldContainExactly ["add e1"]
+            }
+        }
+
+        test("what came before is read twice in a wave, however many removals fail and books wait") {
+            var lookups = 0
+            withOrderRig(
+                wrapDao = { dao ->
+                    object : PendingOperationV2Dao by dao {
+                        override suspend fun queuedPayloadsBefore(
+                            domainName: String,
+                            opType: String,
+                            before: Long,
+                            ownerUserId: String?,
+                            maxAttempts: Int,
+                        ): List<String> {
+                            lookups++
+                            return dao.queuedPayloadsBefore(domainName, opType, before, ownerUserId, maxAttempts)
+                        }
+                    }
+                },
+            ) { rig ->
+                rig.server.orders += "ro"
+                for (id in 1..10) {
+                    rig.server.entryFailures["remove old$id"] = TransportError.Server5xx(statusCode = 503)
+                    rig.removeBook("old$id", "ro")
+                }
+                for (id in 1..10) rig.addBook("new$id", "ro")
+
+                rig.queue.drain().heldBack shouldBe 10
+
+                // Once as the first book's turn comes, and once when the wave is over.
+                lookups shouldBe 2
+            }
+        }
+
         test("a removal the server refuses holds nothing back") {
             withOrderRig { rig ->
                 rig.server.orders += "ro"

@@ -163,6 +163,58 @@ class RefusedCreateRetryTest :
             }
         }
 
+        test("a create dismissed after Retry, before it is sent again, takes what waits for it along") {
+            withOrderRig { rig ->
+                rig.server.refuseNextCreate()
+                val ops = rig.makeFilledOrder("ro")
+                rig.wave()
+                rig.reconciler.healOwed()
+                rig.queue.retryOp(ops.first())
+
+                rig.queue.dismissOp(ops.first())
+
+                ops.forEach { rig.row(it).shouldBeNull() }
+                rig.queue.pendingHeals().map { it.entity.entityId } shouldContainExactlyInAnyOrder
+                    ["ro", "e1", "e2", COSMERE_FOLLOW_ID]
+                rig.wave()
+                rig.server.calls shouldContainExactly ["create ro"]
+                rig.deadLetters().shouldBeEmpty()
+            }
+        }
+
+        test("a create dismissed while its retry meets a server error takes what waits for it along") {
+            withOrderRig { rig ->
+                rig.server.refuseNextCreate()
+                rig.server.createFailures += CreateFailure(TransportError.Server5xx(statusCode = 503))
+                val ops = rig.makeFilledOrder("ro")
+                rig.wave()
+                rig.queue.retryOp(ops.first())
+                rig.whileSending = { rig.queue.dismissOp(it.clientOpId) }
+
+                rig.wave()
+                rig.wave()
+
+                rig.server.calls shouldContainExactly ["create ro", "create ro"]
+                ops.forEach { rig.row(it).shouldBeNull() }
+                rig.deadLetters().shouldBeEmpty()
+            }
+        }
+
+        test("dismissing the notice about a create that landed after all leaves the books added since") {
+            withOrderRig { rig ->
+                rig.server.createFailures += CreateFailure(TransportError.ContractMismatch(detail = "unreadable reply"), landed = true)
+                rig.makeOrder("ro")
+                rig.wave()
+                val book = rig.addBook("e1", "ro")
+
+                rig.queue.dismissOp(rig.deadLetters().single().clientOpId)
+
+                rig.row(book).shouldNotBeNull()
+                rig.wave()
+                rig.server.calls shouldContainExactly ["create ro", "add e1"]
+            }
+        }
+
         test("clean-up drops what was set aside with a create that is already gone") {
             withOrderRig { rig ->
                 rig.server.refuseNextCreate()
