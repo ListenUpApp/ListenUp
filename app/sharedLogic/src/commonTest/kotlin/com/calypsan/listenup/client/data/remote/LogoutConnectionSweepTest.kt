@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.data.remote
 
+import com.calypsan.listenup.api.dto.auth.RefreshToken
 import com.calypsan.listenup.client.playback.EnginePlaybackStateProvider
 import com.calypsan.listenup.client.test.fake.FakeAssistantAccessPreference
 import com.calypsan.listenup.client.test.fake.FakePlayerEngine
@@ -58,7 +59,7 @@ class LogoutConnectionSweepTest :
 
                 val authSession =
                     mock<AuthSession> {
-                        everySuspend { isAuthenticated() } returns true
+                        everySuspend { getRefreshToken() } returns RefreshToken("refresh")
                         everySuspend { clearAuthTokens() } calls { storedToken = null }
                     }
                 val useCase =

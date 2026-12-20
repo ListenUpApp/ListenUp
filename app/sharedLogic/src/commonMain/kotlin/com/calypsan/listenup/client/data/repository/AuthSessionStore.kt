@@ -171,10 +171,18 @@ internal class AuthSessionStore(
     /** Full credential wipe under the [credentialMutex]. Bumps the auth epoch so an in-flight refresh can't resurrect. */
     private suspend fun clearAuthTokensLocked() {
         authEpoch++
-        secureStorage.delete(KEY_ACCESS_TOKEN)
-        secureStorage.delete(KEY_REFRESH_TOKEN)
-        secureStorage.delete(KEY_SESSION_ID)
-        secureStorage.delete(KEY_USER_ID)
+        // Each delete is tried before a refusal is reported, so one that fails can't keep the other tokens.
+        var refusal: Exception? = null
+        for (key in [KEY_ACCESS_TOKEN, KEY_REFRESH_TOKEN, KEY_SESSION_ID, KEY_USER_ID]) {
+            try {
+                secureStorage.delete(key)
+            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                refusal = refusal ?: e
+            }
+        }
+        refusal?.let { throw it }
 
         authState.value = DomainAuthState.NeedsLogin(openRegistration = getCachedOpenRegistration())
     }

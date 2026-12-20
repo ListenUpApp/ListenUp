@@ -384,6 +384,38 @@ class AuthSessionStoreTest :
             }
         }
 
+        test("a delete that is refused doesn't keep the other tokens, and the sign-out reports it") {
+            runTest {
+                for (refused in ["access_token", "refresh_token", "session_id", "user_id"]) {
+                    val disk = BlippingStorage(mutableMapOf())
+                    val storage =
+                        object : SecureStorage by disk {
+                            override suspend fun delete(key: String) {
+                                if (key == refused) throw SecureStorageUnavailableException(key)
+                                disk.delete(key)
+                            }
+                        }
+                    val store = createStore(storage = storage)
+
+                    shouldThrow<SecureStorageUnavailableException> { store.clearAuthTokens() }.key shouldBe refused
+
+                    disk.data.keys shouldBe setOf(refused)
+                }
+            }
+        }
+
+        test("of several refused deletes the first is reported") {
+            runTest {
+                val storage =
+                    object : SecureStorage by BlippingStorage(mutableMapOf()) {
+                        override suspend fun delete(key: String): Unit = throw SecureStorageUnavailableException(key)
+                    }
+
+                shouldThrow<SecureStorageUnavailableException> { createStore(storage = storage).clearAuthTokens() }
+                    .key shouldBe "access_token"
+            }
+        }
+
         test("clearPendingRegistration removes pending data and returns state to NeedsLogin") {
             runTest {
                 val storage = createMockStorage()

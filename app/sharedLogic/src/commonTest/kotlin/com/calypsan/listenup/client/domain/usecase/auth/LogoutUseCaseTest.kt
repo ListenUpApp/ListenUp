@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.domain.usecase.auth
 
+import com.calypsan.listenup.api.dto.auth.RefreshToken
 import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.remote.RpcCacheInvalidator
@@ -20,6 +21,7 @@ import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
 import dev.mokkery.everySuspend
 import dev.mokkery.mock
+import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verify.VerifyMode.Companion.order
 import dev.mokkery.verifySuspend
 import io.kotest.core.spec.style.FunSpec
@@ -55,7 +57,7 @@ private class LogoutFixture {
 
 private fun createFixture(): LogoutFixture {
     val fixture = LogoutFixture()
-    everySuspend { fixture.authSession.isAuthenticated() } returns true
+    everySuspend { fixture.authSession.getRefreshToken() } returns RefreshToken("refresh")
     everySuspend { fixture.authSession.clearAuthTokens() } returns Unit
     everySuspend { fixture.userRepository.clearUsers() } returns Unit
     everySuspend { fixture.authRepository.logout() } returns AppResult.Success(Unit)
@@ -102,11 +104,12 @@ class LogoutUseCaseTest :
         test("logout skips server call when not authenticated") {
             runTest {
                 val fixture = createFixture()
-                everySuspend { fixture.authSession.isAuthenticated() } returns false
+                everySuspend { fixture.authSession.getRefreshToken() } returns null
                 val useCase = fixture.build()
 
                 useCase()
 
+                verifySuspend(VerifyMode.not) { fixture.authRepository.logout() }
                 verifySuspend { fixture.authSession.clearAuthTokens() }
                 verifySuspend { fixture.userRepository.clearUsers() }
             }
@@ -115,8 +118,8 @@ class LogoutUseCaseTest :
         test("logout with an unreadable token still tries the server, then clears local state") {
             runTest {
                 val fixture = createFixture()
-                everySuspend { fixture.authSession.isAuthenticated() } throws
-                    SecureStorageUnavailableException("access_token")
+                everySuspend { fixture.authSession.getRefreshToken() } throws
+                    SecureStorageUnavailableException("refresh_token")
                 val useCase = fixture.build()
 
                 useCase()

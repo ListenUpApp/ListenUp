@@ -52,12 +52,16 @@ open class LogoutUseCase(
         logger.info { "Local logout completed" }
     }
 
-    /** A token that can't be read right now is still one the server should revoke, and no reason to stay signed in. */
+    /**
+     * A token that can't be read right now is still one the server should revoke, and no reason to stay signed in.
+     * It asks for the refresh token because that read reports an outage on every platform, where Android's
+     * [AuthSession.isAuthenticated] answers "no".
+     */
     private suspend fun mayBeSignedIn(): Boolean =
         try {
-            authSession.isAuthenticated()
+            authSession.getRefreshToken() != null
         } catch (e: SecureStorageUnavailableException) {
-            logger.warn(e) { "Signing out while the access token is unreadable" }
+            logger.warn(e) { "Signing out while the stored sign-in is unreadable" }
             true
         }
 
