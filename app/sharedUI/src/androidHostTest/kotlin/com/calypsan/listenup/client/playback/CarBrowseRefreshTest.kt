@@ -20,6 +20,7 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.automotive.BrowseTree
 import com.calypsan.listenup.client.automotive.BrowseTreeProvider
 import com.calypsan.listenup.client.automotive.CarSignIn
+import com.calypsan.listenup.client.automotive.refreshAfterFirstSync
 import com.calypsan.listenup.client.automotive.refreshAtWallChanges
 import com.calypsan.listenup.client.data.auth.SignInDecision
 import com.calypsan.listenup.client.domain.model.AuthState
@@ -92,6 +93,7 @@ class CarBrowseRefreshTest {
     private val states = MutableStateFlow<AuthState>(AuthState.Initializing)
     private val inProgress = MutableStateFlow<List<ContinueListeningItem>>([])
     private val authors = MutableStateFlow([Contributor(id = ContributorId("a1"), name = "An Author")])
+    private val firstSyncRunning = MutableStateFlow(false)
     private val home = InProgressHome(inProgress)
     private val books = mock<BookRepository>()
     private var decisions = 0
@@ -111,6 +113,7 @@ class CarBrowseRefreshTest {
                 .Builder(service, FakeExoPlayer(canAdvertiseSession = true), callback)
                 .build()
         scope.launch { service.session.refreshAtWallChanges(states) }
+        scope.launch { service.session.refreshAfterFirstSync(firstSyncRunning) }
     }
 
     @After
@@ -214,6 +217,48 @@ class CarBrowseRefreshTest {
         idle()
 
         found shouldBe [null]
+    }
+
+    // The refresh at sign-in finds no books yet, so the list a driver is looking at was left empty.
+    @Test
+    fun `a car parked on By Author at sign-in gets the authors once, when the first sync ends`() {
+        authors.value = []
+        states.value = signedOut
+        idle()
+        val car = connectedCar()
+        car.open(BrowseTree.LIBRARY_AUTHORS)
+        states.value = signedIn
+        idle()
+        car.shown shouldBe mapOf(BrowseTree.LIBRARY_AUTHORS to [])
+        val answers = car.answers
+
+        firstSyncRunning.value = true
+        idle()
+        listOf("a1", "a2").forEach { id ->
+            authors.value += Contributor(id = ContributorId(id), name = "Author $id")
+            idle()
+        }
+        car.answers shouldBe answers
+        firstSyncRunning.value = false
+        idle()
+
+        car.shown shouldBe
+            mapOf(BrowseTree.LIBRARY_AUTHORS to [BrowseTree.authorId("a1"), BrowseTree.authorId("a2")])
+        car.answers shouldBe answers + 1
+    }
+
+    @Test
+    fun `a car is not refreshed for a first sync that was over before anyone watched for its end`() {
+        states.value = signedIn
+        idle()
+        val car = connectedCar()
+        car.open(BrowseTree.LIBRARY_AUTHORS)
+        val answers = car.answers
+
+        scope.launch { service.session.refreshAfterFirstSync(MutableStateFlow(false)) }
+        idle()
+
+        car.answers shouldBe answers
     }
 
     // Signing in refreshes the root before the books have synced, so its tabs were settled without Continue Listening.

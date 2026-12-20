@@ -4,6 +4,9 @@ import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import com.calypsan.listenup.client.domain.model.AuthState
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNot
 
 private val logger = KotlinLogging.logger {}
 
@@ -24,9 +27,26 @@ private val logger = KotlinLogging.logger {}
 internal suspend fun MediaLibrarySession.refreshAtWallChanges(states: Flow<AuthState>) {
     states.browseWallChanges().collect {
         logger.info { "Sign-in wall changed — refreshing the Auto browse tree" }
-        BrowseTree.BROWSABLE_NODES.forEach { node -> refreshNode(node) }
+        refreshEveryNode()
     }
 }
+
+/**
+ * Has the cars browsing this session ask for its tree again once the library has arrived: each time [firstSyncRunning]
+ * ends, until the caller's scope is cancelled.
+ *
+ * The refresh at sign-in comes before any book has, so a car parked on By Author was left with an empty list for the
+ * whole drive. One refresh at the end, rather than one for every book that lands.
+ */
+internal suspend fun MediaLibrarySession.refreshAfterFirstSync(firstSyncRunning: Flow<Boolean>) {
+    // The first value is how things stand, not an end.
+    firstSyncRunning.distinctUntilChanged().drop(1).filterNot { it }.collect {
+        logger.info { "First sync ended — refreshing the Auto browse tree" }
+        refreshEveryNode()
+    }
+}
+
+private fun MediaLibrarySession.refreshEveryNode() = BrowseTree.BROWSABLE_NODES.forEach { node -> refreshNode(node) }
 
 /** Has every car subscribed to [node] ask for its children again. */
 internal fun MediaLibrarySession.refreshNode(node: String) {

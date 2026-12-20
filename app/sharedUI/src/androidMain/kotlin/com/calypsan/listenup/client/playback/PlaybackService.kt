@@ -14,12 +14,14 @@ import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import com.calypsan.listenup.client.automotive.BrowseTreeProvider
+import com.calypsan.listenup.client.automotive.refreshAfterFirstSync
 import com.calypsan.listenup.client.automotive.refreshAtWallChanges
 import com.calypsan.listenup.client.data.auth.SignInDecision
 import com.calypsan.listenup.client.di.activatePlaybackController
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.domain.repository.LoadedBookRepository
+import com.calypsan.listenup.client.domain.repository.SyncRepository
 import com.calypsan.listenup.client.localization.SystemStrings
 import com.calypsan.listenup.client.localization.SystemStringsHolder
 import com.calypsan.listenup.client.playback.cast.CastPreparer
@@ -106,6 +108,7 @@ class PlaybackService :
     private val sleepTimerManager: SleepTimerManager by inject()
     private val browseTreeProvider: BrowseTreeProvider by inject()
     private val authSession: AuthSession by inject()
+    private val syncRepository: SyncRepository by inject()
 
     private val signInDecision: SignInDecision by inject()
 
@@ -209,7 +212,7 @@ class PlaybackService :
         initializeCast()
         initializeNotificationProvider()
         bookkeeper.observeGain()
-        observeWallForBrowseRefresh()
+        keepBrowsingCarsCurrent()
 
         // Register callback for chapter changes to update notification
         playbackManager.onChapterChanged = { chapterInfo ->
@@ -445,10 +448,11 @@ class PlaybackService :
         refreshSystemStrings()
     }
 
-    /** Keeps what a browsing car shows in step with the sign-in: see [refreshAtWallChanges]. */
-    private fun observeWallForBrowseRefresh() {
+    /** Keeps a browsing car in step with the sign-in and the first sync: [refreshAtWallChanges], [refreshAfterFirstSync]. */
+    private fun keepBrowsingCarsCurrent() {
         val session = mediaLibrarySession ?: return
         serviceScope.launch { session.refreshAtWallChanges(authSession.authState) }
+        serviceScope.launch { session.refreshAfterFirstSync(syncRepository.firstCatchUpRunning) }
     }
 
     /**
