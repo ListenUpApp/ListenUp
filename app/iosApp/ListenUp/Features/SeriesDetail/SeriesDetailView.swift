@@ -9,9 +9,8 @@ import Shared
 /// 3. Full-width Continue CTA
 /// 4. Optional expandable description
 /// 5. On a series with sub-series (or for an editor): the "Sub-series" section of cards
-/// 6. "Books in Series" header + order toggle, or — on a parent series — the books grouped under
-///    each sub-series, then "Also in {series}"
-/// 7. The books, as rows of a system inset-grouped `List`
+/// 6. The books (`SeriesBooksSections`), as rows of a system inset-grouped `List`, in the order picked
+///    beside their heading
 ///
 /// A child series replaces the "SERIES" eyebrow with its breadcrumb ("Cosmere › Mistborn").
 ///
@@ -21,7 +20,6 @@ import Shared
 struct SeriesDetailView: View {
     let seriesId: String
 
-    @State private var reversed: Bool = false
     @Environment(\.presentShellSheet) private var presentShellSheet
     @State private var showAuthors: Bool = false
     /// Set when an edit-sheet merge soft-deletes the series we are showing; from then on this screen
@@ -133,6 +131,7 @@ struct SeriesDetailView: View {
         }
         .listStyle(.insetGrouped)
         .animation(reduceMotion ? nil : .default, value: observer.bookGroups)
+        .animation(reduceMotion ? nil : .default, value: observer.order)
     }
 
     private func iPadLayout(observer: SeriesDetailObserver, railWidth: CGFloat) -> some View {
@@ -162,6 +161,7 @@ struct SeriesDetailView: View {
             }
             .listStyle(.insetGrouped)
             .animation(reduceMotion ? nil : .default, value: observer.bookGroups)
+            .animation(reduceMotion ? nil : .default, value: observer.order)
             .contentMargins(.horizontal, 0, for: .scrollContent)
         }
         .padding(.horizontal, DetailColumns.margin)
@@ -248,7 +248,7 @@ struct SeriesDetailView: View {
             }
             .prominentAction()
             .disabled(observer.books.isEmpty)
-            // A grouped page says where the book sits: "Mistborn Era 1 · Book 3".
+            // Where the book sits: "Mistborn Era 1 · Book 3", "Ultimate Read Order · Book 8".
             if let subtitle = observer.continueSubtitle {
                 Text(subtitle)
                     .font(.footnote)
@@ -260,18 +260,13 @@ struct SeriesDetailView: View {
 
     // MARK: - List sections
 
-    /// Sub-series (on a parent, or for an editor who may add the first), then the books — grouped
-    /// under each sub-series on a parent page, one flat sortable list otherwise.
+    /// Sub-series (on a parent, or for an editor who may add the first), then the books.
     @ViewBuilder
     private func listSections(observer: SeriesDetailObserver) -> some View {
         if observer.isGrouped || observer.editAccess.offersEditing {
             subSeriesSection(observer: observer)
         }
-        if observer.isGrouped {
-            groupedBooksSections(observer: observer)
-        } else {
-            booksSection(observer: observer)
-        }
+        SeriesBooksSections(observer: observer)
     }
 
     private func subSeriesSection(observer: SeriesDetailObserver) -> some View {
@@ -287,110 +282,7 @@ struct SeriesDetailView: View {
                 .disabled(!observer.editAccess.canAddSubSeriesNow)
             }
         } header: {
-            sectionTitle(String(localized: "series.subseries"), count: observer.childSeries.count)
-        }
-    }
-
-    @ViewBuilder
-    private func groupedBooksSections(observer: SeriesDetailObserver) -> some View {
-        Section {
-            EmptyView()
-        } header: {
-            sectionTitle(String(localized: "series.books"), count: observer.bookCount)
-        }
-        ForEach(observer.bookGroups) { group in
-            Section {
-                if group.isCollapsed {
-                    // A folded group (a finished sub-series starts this way) expands in place.
-                    Button(SeriesHierarchyText.showAll(group.bookCount)) { observer.toggleGroup(group.seriesId) }
-                } else {
-                    ForEach(group.books, id: \.id) { book in
-                        bookRow(book, observer: observer)
-                    }
-                }
-            } header: {
-                SeriesGroupHeader(group: group) { observer.toggleGroup(group.seriesId) }
-            }
-        }
-    }
-
-    /// A section title — "Sub-series 4", "Books 23" — that the rotor lists as a heading.
-    private func sectionTitle(_ title: String, count: Int) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(title)
-                .font(.title2.bold())
-                .foregroundStyle(.primary)
-                .accessibilityAddTraits(.isHeader)
-            if count > 0 {
-                Text("(\(count))")
-                    .font(.title2)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .textCase(nil)
-    }
-
-    // MARK: - Books section
-
-    private func booksSection(observer: SeriesDetailObserver) -> some View {
-        let displayedBooks = reversed ? Array(observer.books.reversed()) : observer.books
-        return Section {
-            ForEach(displayedBooks, id: \.id) { book in
-                bookRow(book, observer: observer)
-            }
-        } header: {
-            booksHeader(observer: observer)
-                .textCase(nil)
-        }
-    }
-
-    /// One book: the row opens it, its button plays it. `book.sequence` is its number in the series
-    /// it is listed under.
-    private func bookRow(_ book: BookRow, observer: SeriesDetailObserver) -> some View {
-        NavigationLink(value: BookDestination(id: book.id)) {
-            SeriesBookRow(
-                book: book,
-                sequence: book.sequence,
-                progress: observer.progress(for: book.id),
-                isFinished: observer.isFinished(book.id),
-                isPlaying: observer.isPlaying(book.id),
-                onPlayTapped: { observer.playBook(book.id) }
-            )
-        }
-        .bookContextMenu(bookId: book.id, selection: nil) {
-            SeriesBookRow(
-                book: book,
-                sequence: book.sequence,
-                progress: observer.progress(for: book.id),
-                isFinished: observer.isFinished(book.id),
-                isPlaying: observer.isPlaying(book.id),
-                onPlayTapped: {}
-            )
-            .padding(.horizontal, Spacing.m)
-            .padding(.vertical, Spacing.s)
-        }
-    }
-
-    private func booksHeader(observer: SeriesDetailObserver) -> some View {
-        HStack {
-            Text(String(localized: "series.books_header"))
-                .font(.title2.bold())
-                .foregroundStyle(.primary)
-                .accessibilityAddTraits(.isHeader)
-            Text("(\(observer.bookCount))")
-                .font(.title2)
-                .foregroundStyle(.secondary)
-            Spacer()
-            Button(action: { reversed.toggle() }) {
-                Image(systemName: reversed ? "arrow.up" : "arrow.down")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.luTint)
-                    .minimumTapTarget(visualSize: 20)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(
-                String(localized: reversed ? "series.sort_ascending_a11y" : "series.sort_descending_a11y")
-            )
+            SeriesSectionTitle(title: String(localized: "series.subseries"), total: observer.childSeries.count)
         }
     }
 

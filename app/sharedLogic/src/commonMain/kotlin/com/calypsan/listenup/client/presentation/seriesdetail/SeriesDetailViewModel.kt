@@ -10,12 +10,15 @@ import com.calypsan.listenup.client.domain.model.BookContributor
 import com.calypsan.listenup.client.domain.model.BookListItem
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.model.Series
-import com.calypsan.listenup.client.domain.model.SeriesLineage
-import com.calypsan.listenup.client.domain.model.SeriesWithBooks
 import com.calypsan.listenup.client.domain.repository.ImageRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
+import com.calypsan.listenup.client.domain.repository.ReadingOrderRepository
 import com.calypsan.listenup.client.domain.repository.SeriesRepository
-import com.calypsan.listenup.client.domain.model.SeriesChild
+import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
+import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.domain.readingorder.ReadingOrderResolver
+import com.calypsan.listenup.client.domain.readingorder.asChoice
+import com.calypsan.listenup.core.SeriesId
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import com.calypsan.listenup.client.domain.repository.SeriesEditRepository
 import com.calypsan.listenup.client.domain.repository.PermissionsRepository
@@ -26,13 +29,22 @@ import com.calypsan.listenup.core.error.ErrorBus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import com.calypsan.listenup.client.presentation.WhileSubscribedForUi
@@ -46,19 +58,31 @@ import com.calypsan.listenup.client.presentation.WhileSubscribedForUi
  * swap the upstream when the id changes.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-class SeriesDetailViewModel(
+class SeriesDetailViewModel internal constructor(
     seriesRepository: SeriesRepository,
+    private val readingOrderRepository: ReadingOrderRepository,
     private val imageRepository: ImageRepository,
     playbackPositionRepository: PlaybackPositionRepository,
     permissionsRepository: PermissionsRepository,
     networkMonitor: NetworkMonitor,
     seriesEditRepository: SeriesEditRepository,
-    errorBus: ErrorBus,
+    private val errorBus: ErrorBus,
 ) : ViewModel() {
     private val seriesIdFlow = MutableStateFlow<String?>(null)
 
-    /** The reader's own expand/collapse choices on this page — series id to expanded. */
-    private val expandOverrides = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+    /** The groups the reader has folded or unfolded on this page. */
+    private val folds = MutableStateFlow(ReaderFolds())
+
+    /** What the page had stored before the last pick, until [undoChoice] puts it back. */
+    private var undoableChoice: UndoableChoice? = null
+
+    /** Which order each series shows. Rebuilt only when the hierarchy, an order or a choice changes. */
+    private val orderResolver: Flow<ReadingOrderResolver> =
+        combine(
+            seriesRepository.observeHierarchy(),
+            readingOrderRepository.observeReadingOrders(),
+            ::ReadingOrderResolver,
+        )
 
     /** Whether the reader may edit the series (Edit metadata), and whether the server can be reached to do it. */
     private val hierarchyAccess: Flow<Pair<Boolean, Boolean>> =
@@ -83,20 +107,13 @@ class SeriesDetailViewModel(
                     flowOf(SeriesDetailUiState.Idle)
                 } else {
                     combine(
-                        flow = seriesRepository.observeSeriesWithBooks(id),
-                        flow2 = seriesRepository.observeSeriesLineage(id),
-                        flow3 = playbackPositionRepository.observeAll(),
-                        flow4 = expandOverrides,
-                        flow5 = hierarchyAccess,
-                    ) { seriesWithBooks, lineage, positions, overrides, [canEdit, online] ->
-                        if (seriesWithBooks != null) {
-                            buildReadyState(
-                                seriesId = id,
-                                seriesWithBooks = seriesWithBooks,
-                                lineage = lineage,
-                                positions = positions,
-                                overrides = overrides,
-                            ).copy(canEditMetadata = canEdit, isOnline = online)
+                        flow = observePage(seriesRepository, id),
+                        flow2 = playbackPositionRepository.observeAll(),
+                        flow3 = folds,
+                        flow4 = hierarchyAccess,
+                    ) { page, positions, folds, [canEdit, online] ->
+                        if (page != null) {
+                            buildReadyState(page, positions, folds).copy(canEditMetadata = canEdit, isOnline = online)
                         } else {
                             SeriesDetailUiState.Error("Series not found")
                         }
@@ -108,10 +125,25 @@ class SeriesDetailViewModel(
                 initialValue = SeriesDetailUiState.Idle,
             )
 
+    /**
+     * The page of series [id], or null when there is no such series. It leaves playback out on purpose: a
+     * position arrives every few seconds, and none of them changes a book's place.
+     */
+    private fun observePage(
+        seriesRepository: SeriesRepository,
+        id: String,
+    ): Flow<SeriesPage?> =
+        combine(
+            seriesRepository.observeSeriesWithBooks(id),
+            seriesRepository.observeSeriesLineage(id),
+            orderResolver.map { it.ordersOn(SeriesId(id)) }.distinctUntilChanged(),
+        ) { seriesWithBooks, lineage, orders -> seriesWithBooks?.let { seriesPage(it, lineage, orders) } }
+
     /** Set the series to observe. Safe to call repeatedly with the same id. */
     fun loadSeries(seriesId: String) {
         if (seriesIdFlow.value != seriesId) {
-            expandOverrides.value = emptyMap()
+            folds.value = ReaderFolds()
+            undoableChoice = null
             coverFetchRequested = false
         }
         seriesIdFlow.value = seriesId
@@ -127,7 +159,89 @@ class SeriesDetailViewModel(
                 bookSections.firstOrNull { section -> section.seriesId == seriesId && section.isCollapsible }
             }
         val expandedNow = current?.isCollapsed == false
-        expandOverrides.update { it + (seriesId to !expandedNow) }
+        folds.update { it.copy(expandedSections = it.expandedSections + (seriesId to !expandedNow)) }
+    }
+
+    /** Fold or unfold the "not in this order" group of a user-made order. */
+    fun toggleNotInOrder() {
+        val ready = state.value as? SeriesDetailUiState.Ready ?: return
+        val list = ready.order.numberedList ?: return
+        folds.update { it.copy(isNotInOrderCollapsed = !list.isNotInOrderCollapsed) }
+    }
+
+    private val eventChannel = Channel<SeriesDetailEvent>(Channel.BUFFERED)
+
+    /**
+     * One-shot events: an order was followed, for a confirmation with Undo. One that nobody collected before a
+     * later pick, or another series, made its Undo worthless is dropped.
+     */
+    val events: Flow<SeriesDetailEvent> =
+        eventChannel.receiveAsFlow().filter { event ->
+            when (event) {
+                is SeriesDetailEvent.OrderFollowed -> event.undo === undoableChoice?.token
+            }
+        }
+
+    /** One order change at a time, so a quick second tap sees what the first one stored. */
+    private val orderChanges = Mutex()
+
+    /**
+     * Follow [choice] on this series, on every device. Picking what the series would inherit anyway clears its
+     * own choice, so it follows the series above again. Picking the order already showing does nothing.
+     */
+    fun chooseOrder(choice: SeriesOrderChoiceUi) {
+        val id = seriesIdFlow.value ?: return
+        val _ = viewModelScope.launch { orderChanges.withLock { follow(SeriesId(id), choice) } }
+    }
+
+    private suspend fun follow(
+        seriesId: SeriesId,
+        choice: SeriesOrderChoiceUi,
+    ) {
+        val orders = orderResolver.first()
+        val picked = choice.toChoice()
+        if (orders.shownOn(seriesId).asChoice() == picked) return
+        val previous = orders.ownChoice(seriesId)
+        when (val result = readingOrderRepository.choose(seriesId, orders.choiceToStore(seriesId, picked))) {
+            is AppResult.Failure -> {
+                errorBus.emit(result.error)
+            }
+
+            is AppResult.Success -> {
+                // The reader has moved on to another series: there is nothing left here to confirm or undo.
+                if (seriesIdFlow.value != seriesId.value) return
+                val undoable = UndoableChoice(seriesId, previous, OrderUndoToken())
+                undoableChoice = undoable
+                val _ =
+                    eventChannel.trySend(
+                        SeriesDetailEvent.OrderFollowed(
+                            choice = choice,
+                            orderName = orders.nameOf(picked),
+                            seriesId = seriesId.value,
+                            seriesName = orders.seriesName(seriesId),
+                            undo = undoable.token,
+                        ),
+                    )
+            }
+        }
+    }
+
+    /**
+     * Put back what the page had before the pick [token] came with, "no choice of its own" included. Does nothing
+     * once that pick is undone, is no longer the last one, or another series is open. One that could not be saved
+     * is reported, and the same [token] works again.
+     */
+    fun undoChoice(token: OrderUndoToken) {
+        val _ =
+            viewModelScope.launch {
+                orderChanges.withLock {
+                    val undoable = undoableChoice?.takeIf { it.token === token } ?: return@withLock
+                    when (val result = readingOrderRepository.choose(undoable.seriesId, undoable.previous)) {
+                        is AppResult.Success -> if (undoableChoice === undoable) undoableChoice = null
+                        is AppResult.Failure -> errorBus.emit(result.error)
+                    }
+                }
+            }
     }
 
     private val subSeries =
@@ -149,20 +263,18 @@ class SeriesDetailViewModel(
     }
 
     /**
-     * Builds the [SeriesDetailUiState.Ready] projection, folding live playback
+     * Builds the [SeriesDetailUiState.Ready] projection of [page], folding live playback
      * [positions] into per-book progress, the finished set, and the resume target.
      */
     private fun buildReadyState(
-        seriesId: String,
-        seriesWithBooks: SeriesWithBooks,
-        lineage: SeriesLineage,
+        page: SeriesPage,
         positions: Map<BookId, PlaybackPosition>,
-        overrides: Map<String, Boolean>,
+        folds: ReaderFolds,
     ): SeriesDetailUiState.Ready {
-        // A series with sub-series shows its whole subtree, already in series order; a flat
-        // series keeps its own books by sequence, exactly as before the hierarchy existed.
-        val books =
-            if (lineage.children.isEmpty()) seriesWithBooks.booksSortedBySequence() else lineage.subtreeBooks
+        val series = page.series
+        val seriesId = series.id.value
+        val lineage = page.lineage
+        val books = page.books
         val totalDuration = books.sumOf { it.duration }.milliseconds
 
         val finishedBookIds = mutableSetOf<BookId>()
@@ -176,30 +288,14 @@ class SeriesDetailViewModel(
             }
         }
 
-        // Resume the first in-progress book; otherwise start the first unfinished
-        // (unstarted) book; null when the whole series is finished.
-        val resumeTarget =
-            books.firstOrNull { bookProgress.containsKey(it.id) }?.id
-                ?: books.firstOrNull { it.id !in finishedBookIds }?.id
+        val nextBook = page.nextBook(inProgress = bookProgress.keys, finished = finishedBookIds)
 
-        val allSections =
-            seriesBookSections(
-                pageId = seriesId,
-                pageName = seriesWithBooks.series.name,
-                lineage = lineage,
-                flatBooks = books,
-                booksById = books.associateBy { it.id.value },
-                finishedBookIds = finishedBookIds,
-                // Every group open: the resume book is looked up across all of them, folded or not.
-                expandOverrides = lineage.allSeriesIds().associateWith { true },
-            )
-
-        requestMissingCoverOnce(seriesWithBooks.series, seriesId)
+        requestMissingCoverOnce(series, seriesId)
 
         return SeriesDetailUiState.Ready(
             seriesId = seriesId,
-            seriesName = seriesWithBooks.series.name,
-            seriesDescription = seriesWithBooks.series.description,
+            seriesName = series.name,
+            seriesDescription = series.description,
             // Every author across the whole series, deduped by id in first-appearance order, so a
             // multi-author series (Wheel of Time) or anthology surfaces all of them — not just the
             // first book's first author.
@@ -212,21 +308,18 @@ class SeriesDetailViewModel(
                     .firstOrNull()
                     ?.run { narrators.firstOrNull() }
                     ?.name,
-            coverPath = resolveCoverPath(seriesWithBooks.series, seriesId, books),
+            coverPath = resolveCoverPath(series, seriesId, books),
             featuredBookId = books.firstOrNull()?.run { id.value },
             totalDuration = totalDuration,
             books = books,
             bookProgress = bookProgress,
             finishedBookIds = finishedBookIds,
-            resumeTarget = resumeTarget,
+            resumeTarget = nextBook?.id,
             resumeBook =
-                resumeTarget?.let { target ->
-                    resumeBookUi(
-                        target = target,
-                        sections = allSections,
-                        hasStarted = bookProgress.isNotEmpty() || finishedBookIds.isNotEmpty(),
-                    )
+                nextBook?.let {
+                    page.resume(it, hasStarted = bookProgress.isNotEmpty() || finishedBookIds.isNotEmpty())
                 },
+            order = page.order.foldedBy(folds),
             ancestors = lineage.ancestors.map { SeriesCrumb(id = it.id.value, name = it.name) },
             childSeries =
                 lineage.children.map { child ->
@@ -246,33 +339,13 @@ class SeriesDetailViewModel(
             bookSections =
                 seriesBookSections(
                     pageId = seriesId,
-                    pageName = seriesWithBooks.series.name,
+                    pageName = series.name,
                     lineage = lineage,
                     flatBooks = books,
                     booksById = books.associateBy { it.id.value },
                     finishedBookIds = finishedBookIds,
-                    expandOverrides = overrides,
+                    expandOverrides = folds.expandedSections,
                 ),
-        )
-    }
-
-    /**
-     * The resume book with the series it is listed under on this page, for the Continue button.
-     * [hasStarted] is the whole page's: any book begun or finished anywhere in it.
-     */
-    private fun resumeBookUi(
-        target: BookId,
-        sections: List<SeriesBookSection>,
-        hasStarted: Boolean,
-    ): SeriesResumeUi? {
-        val section = sections.firstOrNull { section -> section.books.any { it.id == target } } ?: return null
-        val book = section.books.first { it.id == target }
-        return SeriesResumeUi(
-            bookId = target.value,
-            title = book.title,
-            seriesName = section.title,
-            sequence = book.series.firstOrNull { it.seriesId == section.seriesId }?.sequenceLabel,
-            hasStarted = hasStarted,
         )
     }
 
@@ -352,13 +425,21 @@ sealed interface SeriesDetailUiState {
         val bookSections: List<SeriesBookSection> = [],
         /** The book Continue resumes, with the series it is listed under; null when all are finished. */
         val resumeBook: SeriesResumeUi? = null,
+        /** The order switcher, and the books as the chosen order lists them. [books] stays in Series order. */
+        val order: SeriesOrderUi = SeriesOrderUi(),
         /** Whether the reader may edit the series and its hierarchy (Edit metadata; admins always may). */
         val canEditMetadata: Boolean = false,
         /** Whether the device has a network route; hierarchy changes need the server. */
         val isOnline: Boolean = true,
     ) : SeriesDetailUiState {
-        /** True when the page lists sub-series — its books are grouped, and Continue names the book. */
+        /** True when the page lists sub-series, and groups its books under them in Series order. */
         val isGrouped: Boolean get() = childSeries.isNotEmpty()
+
+        /**
+         * Whether the page shows the order switcher. A single book reads the same in either built-in order, so
+         * it needs an order someone made — which an empty series may have too.
+         */
+        val offersOrders: Boolean get() = books.size > 1 || order.groups.isNotEmpty()
 
         /** Number of finished books, for the hero "X finished" stat. */
         val finishedCount: Int get() = finishedBookIds.size
@@ -401,9 +482,10 @@ data class ChildSeriesUi(
 }
 
 /**
- * The book the Continue button resumes. On a page with sub-series the button names the book and
- * where it sits — "Continue The Hero of Ages", "Mistborn Era 1 · Book 3" — because "Continue Book 3"
- * would be ambiguous across four series.
+ * The book the Continue button resumes. On a page with sub-series, and on any page in a user-made order
+ * ([SeriesOrderList.Numbered]), the button names the book and where it sits — "Continue The Hero of Ages",
+ * "Mistborn Era 1 · Book 3" — because "Continue Book 3" would be ambiguous across four series, or beside that
+ * order's own numbers.
  *
  * [hasStarted] is the one word every platform's button takes its verb from, so they cannot drift:
  * false reads en.json's `series.start_title` ("Start The Final Empire"), true `series.continue_title`
@@ -411,6 +493,9 @@ data class ChildSeriesUi(
  *
  * @property sequence the book's number in [seriesName], formatted; null when unnumbered.
  * @property hasStarted true once any book on the page is begun or finished; false on an unstarted series.
+ * @property order the book's place in the user-made order the page shows; null in the built-in orders, and for a
+ *   book outside the order, which Continue turns to once the order is finished. When set, the line underneath reads
+ *   "Ultimate Read Order · Book 8" instead of the series.
  */
 data class SeriesResumeUi(
     val bookId: String,
@@ -418,14 +503,29 @@ data class SeriesResumeUi(
     val seriesName: String,
     val sequence: String?,
     val hasStarted: Boolean,
+    val order: ResumeOrderUi? = null,
 )
 
-/** Every series id below the page, for opening every group at once. */
-private fun SeriesLineage.allSeriesIds(): List<String> {
-    fun walk(children: List<SeriesChild>): List<String> =
-        children.flatMap { child ->
-            [child.series.id.value] +
-                walk(child.children)
-        }
-    return walk(children)
+/**
+ * The groups the reader has folded or unfolded by hand, which beats each group's default.
+ *
+ * @property expandedSections sub-series id to expanded.
+ * @property isNotInOrderCollapsed null until the reader touches the "not in this order" group.
+ */
+private data class ReaderFolds(
+    val expandedSections: Map<String, Boolean> = emptyMap(),
+    val isNotInOrderCollapsed: Boolean? = null,
+)
+
+private fun SeriesOrderUi.foldedBy(folds: ReaderFolds): SeriesOrderUi {
+    val isCollapsed = folds.isNotInOrderCollapsed ?: return this
+    val numbered = numberedList ?: return this
+    return copy(list = numbered.copy(isNotInOrderCollapsed = isCollapsed))
 }
+
+/** A pick on [seriesId] that [token] can undo: [previous] is what the page had stored, null when it inherited. */
+private data class UndoableChoice(
+    val seriesId: SeriesId,
+    val previous: ReadingOrderChoice?,
+    val token: OrderUndoToken,
+)

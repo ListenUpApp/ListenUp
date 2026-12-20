@@ -1,0 +1,174 @@
+package com.calypsan.listenup.client.presentation.seriesdetail
+
+import com.calypsan.listenup.client.domain.model.BookListItem
+
+/**
+ * The series page's order switcher, and the book list the chosen order produces. The defaults are a page
+ * nobody has made an order for, read in Series order.
+ *
+ * @property selected the order the page shows.
+ * @property inheritedFrom the series above whose choice this page follows; null when the choice is the page's
+ *   own, or nobody chose. It says who chose, not whose order it is: for that, see [SeriesOrderList.Numbered.fullOrderOn].
+ * @property groups the user-made orders on offer: the page's own, then those of each series above it, nearest
+ *   first. A series with none to offer has no group.
+ * @property list the books as [selected] lists them.
+ */
+data class SeriesOrderUi(
+    val selected: SeriesOrderChoiceUi = SeriesOrderChoiceUi.Series,
+    val inheritedFrom: SeriesCrumb? = null,
+    val groups: List<SeriesOrderGroupUi> = [],
+    val list: SeriesOrderList = SeriesOrderList.Sections,
+) {
+    /**
+     * The one user-made order a switcher with room for a single one shows beside the built-in two: the order
+     * showing, else the first on offer. Null when there are none.
+     */
+    val featured: SeriesOrderOptionUi?
+        get() {
+            val options = groups.flatMap { it.options }
+            return options.firstOrNull { it.isSelected } ?: options.firstOrNull()
+        }
+}
+
+/** An order the reader can pick on a series page. */
+sealed interface SeriesOrderChoiceUi {
+    /** Each sub-series in turn, then the series' own books. */
+    data object Series : SeriesOrderChoiceUi
+
+    /** By release date. */
+    data object Publication : SeriesOrderChoiceUi
+
+    /** The order someone made with id [orderId]. */
+    data class UserMade(
+        val orderId: String,
+    ) : SeriesOrderChoiceUi
+}
+
+/**
+ * The orders made for one series — "Made for Mistborn", or "From Cosmere" when it is not [isOwn].
+ *
+ * @property isOwn true for the page's own series, false for one above it.
+ */
+data class SeriesOrderGroupUi(
+    val seriesId: String,
+    val seriesName: String,
+    val isOwn: Boolean,
+    val options: List<SeriesOrderOptionUi>,
+)
+
+/**
+ * One user-made order on offer.
+ *
+ * @property makerName who made it; null until their profile has synced.
+ * @property booksHere how many of its books are on this page — equal to [total] on the page it was made for.
+ * @property total how many books the whole order has for this reader. One it holds twice counts once.
+ * @property isSelected whether the page shows it now.
+ */
+data class SeriesOrderOptionUi(
+    val orderId: String,
+    val name: String,
+    val makerName: String?,
+    val booksHere: Int,
+    val total: Int,
+    val isSelected: Boolean,
+)
+
+/** The series page's books, in the shape the chosen order lists them. */
+sealed interface SeriesOrderList {
+    /** Series order: the headings and books of [SeriesDetailUiState.Ready.bookSections]. */
+    data object Sections : SeriesOrderList
+
+    /** Publication order: every book on the page in one list, undated books last. */
+    data class ByPublication(
+        val rows: List<DatedBookRow>,
+    ) : SeriesOrderList
+
+    /**
+     * A user-made order.
+     *
+     * @property name the order's name.
+     * @property rows the page's books that are in the order, numbered by their place in the whole of it — so a
+     *   sub-series' page may count 2, 3, 4, 8.
+     * @property total how many books the whole order has for this reader. One it holds twice counts once.
+     * @property fullOrderOn the series the order was made for, when that is not this page: "From Cosmere", "See
+     *   the full order on Cosmere".
+     * @property notInOrder the page's other books, in Series order, for a last group. Never hidden, only folded.
+     * @property isNotInOrderCollapsed whether that group is folded. It starts open when the order has no books here.
+     */
+    data class Numbered(
+        val name: String,
+        val rows: List<OrderedBookRow>,
+        val total: Int,
+        val fullOrderOn: SeriesCrumb?,
+        val notInOrder: List<BookListItem>,
+        val isNotInOrderCollapsed: Boolean,
+    ) : SeriesOrderList {
+        /** How many of the order's [total] books are on this page. One with two [rows] counts once. */
+        val booksHere: Int get() = rows.distinctBy { it.book.id }.size
+    }
+}
+
+/** One row of Publication order. [year] is null for an undated book. */
+data class DatedBookRow(
+    val book: BookListItem,
+    val year: Int?,
+)
+
+/**
+ * One row of a user-made order.
+ *
+ * @property entryId the row's identity. Key lists by this, not by the book: an order may hold a book twice.
+ * @property number its place in the whole order.
+ * @property place where the book sits among the series, for the line under its title.
+ */
+data class OrderedBookRow(
+    val entryId: String,
+    val number: Int,
+    val book: BookListItem,
+    val place: BookPlaceUi,
+)
+
+/**
+ * Where a book sits among the series — "Mistborn Era 1 · Book 2", or "Also in Cosmere".
+ *
+ * @property isAlsoIn true when the book sits directly in a series that also has sub-series, whose own books the
+ *   page heads "Also in Cosmere".
+ * @property sequence the book's number in [seriesName], formatted; null when unnumbered.
+ */
+data class BookPlaceUi(
+    val seriesName: String,
+    val isAlsoIn: Boolean,
+    val sequence: String?,
+)
+
+/** The place in a user-made order that Continue resumes — "Ultimate Read Order · Book 8". */
+data class ResumeOrderUi(
+    val name: String,
+    val number: Int,
+)
+
+/** One-shot events of the series page. */
+sealed interface SeriesDetailEvent {
+    /**
+     * The reader picked [choice] for [seriesName], and it is saved: confirm it, and offer
+     * [SeriesDetailViewModel.undoChoice] with [undo]. It replaces any confirmation still showing.
+     *
+     * @property orderName the order's name when someone made it; null for the built-in ones.
+     * @property seriesId the series it was picked for, always the one open when the event arrives.
+     * @property undo takes back this pick, and no other.
+     */
+    data class OrderFollowed(
+        val choice: SeriesOrderChoiceUi,
+        val orderName: String?,
+        val seriesId: String,
+        val seriesName: String,
+        val undo: OrderUndoToken,
+    ) : SeriesDetailEvent
+}
+
+/**
+ * Names one pick of a reading order, for [SeriesDetailViewModel.undoChoice]. Opaque: hand back the one the
+ * confirmation came with. A later pick, or another series opening, makes it worthless, and one that came with no
+ * pick undoes nothing.
+ */
+class OrderUndoToken

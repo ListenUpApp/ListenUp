@@ -6,6 +6,7 @@ import com.calypsan.listenup.client.domain.model.BookContributor
 import com.calypsan.listenup.client.domain.model.BookListItem
 import com.calypsan.listenup.client.domain.model.BookSeries
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderChoiceUi
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesResumeUi
 import com.calypsan.listenup.client.presentation.seriesedit.AddSubSeriesEvent
 import com.calypsan.listenup.client.presentation.seriesedit.AddSubSeriesUiState
@@ -27,6 +28,8 @@ internal fun testSeriesDetailPage(
     onEdit: () -> Unit = {},
     onOpenSeries: (String) -> Unit = {},
     onToggleSection: (String) -> Unit = {},
+    onChooseOrder: (SeriesOrderChoiceUi) -> Unit = {},
+    onToggleNotInOrder: () -> Unit = {},
     addSubSeries: AddSubSeriesUiState = AddSubSeriesUiState.Closed(),
     onAddSubSeriesEvent: (AddSubSeriesEvent) -> Unit = {},
     onOpenContributor: (String) -> Unit = {},
@@ -39,6 +42,8 @@ internal fun testSeriesDetailPage(
         onEdit = onEdit,
         onOpenSeries = onOpenSeries,
         onToggleSection = onToggleSection,
+        onChooseOrder = onChooseOrder,
+        onToggleNotInOrder = onToggleNotInOrder,
         addSubSeries = addSubSeries,
         onAddSubSeriesEvent = onAddSubSeriesEvent,
         onOpenContributor = onOpenContributor,

@@ -29,8 +29,12 @@ final class SeriesDetailObserver {
     private(set) var childSeries: [ChildSeriesCard] = []
     /// The book list's groups, in reading order. A flat page has one, shown without a heading.
     private(set) var bookGroups: [SeriesBookGroup] = []
-    /// The book Continue resumes on a grouped page, with the series it is listed under.
+    /// The book Continue resumes, with the series it is listed under and its place in the order showing.
     private(set) var resume: SeriesResumeInfo?
+    /// The order switcher, and the books as the chosen order lists them. `books` stays in Series order.
+    private(set) var order = SeriesOrderPage()
+    /// The shared order `order` was built from. The ViewModel keeps the one instance through every playback position.
+    @ObservationIgnored private var sharedOrder: SeriesOrderUi?
     /// What the reader may change here: Edit series and Add sub-series follow Edit metadata.
     private(set) var editAccess: SeriesEditAccess = .none
     /// The "Add sub-series" sheet.
@@ -46,11 +50,19 @@ final class SeriesDetailObserver {
             : SeriesHierarchyText.books(bookCount)
     }
 
-    /// The line under a grouped page's Continue — "Mistborn Era 1 · Book 3". Nil on a flat page.
+    /// The line under Continue when it names the book: its place in the order showing ("Ultimate Read Order ·
+    /// Book 8"), else in its series ("Mistborn Era 1 · Book 3") — which is also where a book outside that order sits.
+    /// Nil on a flat page in a built-in order.
     var continueSubtitle: String? {
-        guard isGrouped, let resume else { return nil }
+        guard continueNamesTheBook, let resume else { return nil }
+        if let place = resume.order {
+            return SeriesHierarchyText.continueWhere(seriesName: place.name, sequence: String(place.number))
+        }
         return SeriesHierarchyText.continueWhere(seriesName: resume.seriesName, sequence: resume.sequence)
     }
+
+    /// "Continue Book 3" is ambiguous across several series, and in an order with numbers of its own.
+    private var continueNamesTheBook: Bool { isGrouped || (resume != nil && order.numbered != nil) }
 
     var bookCount: Int { books.count }
 
@@ -59,7 +71,7 @@ final class SeriesDetailObserver {
 
     /// Continue-CTA label, derived from resume + progress state.
     var continueButtonTitle: String {
-        if isGrouped { return Self.groupedContinueLabel(resume) }
+        if continueNamesTheBook { return Self.namedContinueLabel(resume) }
         return Self.continueLabel(
             hasBooks: !books.isEmpty,
             resumeTargetIsNil: resumeTarget == nil,
@@ -68,10 +80,9 @@ final class SeriesDetailObserver {
         )
     }
 
-    /// The CTA on a page with sub-series. It names the book — "Continue The Hero of Ages", or "Start
-    /// The Final Empire" on a series not yet begun — because a bare "Continue Book 3" is ambiguous
-    /// across four series; the line underneath says where. A finished page reads "Listen again".
-    static func groupedContinueLabel(_ resume: SeriesResumeInfo?) -> String {
+    /// The CTA that names its book — "Continue The Hero of Ages", or "Start The Final Empire" on a series not yet
+    /// begun. The line underneath says where. A finished page reads "Listen again".
+    static func namedContinueLabel(_ resume: SeriesResumeInfo?) -> String {
         guard let resume else { return String(localized: "series.listen_again") }
         return resume.hasStarted
             ? SeriesHierarchyText.continueTitle(bookTitle: resume.title)
@@ -110,14 +121,36 @@ final class SeriesDetailObserver {
 
     private let viewModel: SeriesDetailViewModel
     private let playerObserver: PlayerObserver
+    private let announce: @MainActor (String) -> Void
     private let bridge = FlowBridge()
 
-    init(viewModel: SeriesDetailViewModel, playerObserver: PlayerObserver) {
+    convenience init(
+        viewModel: SeriesDetailViewModel,
+        playerObserver: PlayerObserver,
+        announce: @escaping @MainActor (String) -> Void = VoiceOverAnnouncement.post
+    ) {
+        self.init(
+            viewModel: viewModel,
+            events: viewModel.events.asAsyncSequence(),
+            playerObserver: playerObserver,
+            announce: announce
+        )
+    }
+
+    /// Over `events` of the caller's own, so a test can send one the way the ViewModel does.
+    init<Events: AsyncSequence>(
+        viewModel: SeriesDetailViewModel,
+        events: Events,
+        playerObserver: PlayerObserver,
+        announce: @escaping @MainActor (String) -> Void
+    ) where Events.Element == any SeriesDetailEvent {
         self.viewModel = viewModel
+        self.announce = announce
         bridge.own(viewModel)
         self.playerObserver = playerObserver
         bridge.bind(viewModel.state) { [weak self] in self?.apply($0) }
         bridge.bind(viewModel.addSubSeries) { [weak self] in self?.applyAddSubSeries($0) }
+        bridge.bind(events) { [weak self] in self?.handle($0) }
     }
 
     // MARK: - Actions
@@ -142,6 +175,12 @@ final class SeriesDetailObserver {
     /// Fold or unfold a sub-series' group of books.
     func toggleGroup(_ seriesId: String) { viewModel.toggleSection(seriesId: seriesId) }
 
+    /// List the books in another order, on every device.
+    func chooseOrder(_ pick: SeriesOrderPick) { viewModel.chooseOrder(choice: pick.kotlinChoice) }
+
+    /// Fold or unfold the books outside the order showing.
+    func toggleNotInOrder() { viewModel.toggleNotInOrder() }
+
     /// Drive the "Add sub-series" sheet.
     func send(_ action: AddSubSeriesAction) { viewModel.onAddSubSeriesEvent(event: action.kotlinEvent) }
 
@@ -154,7 +193,21 @@ final class SeriesDetailObserver {
         if AddSubSeriesSheetModel.hasError(state) { send(.errorDismissed) }
     }
 
-    private func apply(_ state: SeriesDetailUiState) {
+    private func handle(_ event: any SeriesDetailEvent) {
+        switch event.sealedType() {
+        case .orderFollowed(let followedType):
+            let followed = followedType.value
+            announceFollowing(SeriesOrderPick(followed.choice), orderName: followed.orderName)
+        }
+    }
+
+    /// Says a pick took effect. Sight gets it from the button's new name and the list re-sorting in place, so there
+    /// is no toast and no Undo; picking the last order again takes it back.
+    private func announceFollowing(_ pick: SeriesOrderPick, orderName: String?) {
+        announce(SeriesOrderText.following(SeriesOrderText.name(of: pick, userMadeName: orderName)))
+    }
+
+    func apply(_ state: any SeriesDetailUiState) {
         switch state.sealedType() {
         case .idle, .loading:
             isLoading = true
@@ -178,6 +231,11 @@ final class SeriesDetailObserver {
             childSeries = r.childSeries.map(ChildSeriesCard.init)
             bookGroups = r.bookSections.map(SeriesBookGroup.init)
             resume = r.resumeBook.map(SeriesResumeInfo.init)
+            let newOrder = r.order
+            if newOrder !== sharedOrder {
+                sharedOrder = newOrder
+                order = SeriesOrderPage(r)
+            }
             editAccess = SeriesEditAccess(from: r)
             if let raw = r.resumeTarget {
                 resumeTarget = String(describing: raw)

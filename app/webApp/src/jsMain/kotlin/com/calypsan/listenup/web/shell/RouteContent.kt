@@ -182,6 +182,7 @@ internal fun RouteContent(
             openSeriesDetail = graph.openSeriesDetail,
             openSeriesEdit = graph.openSeriesEdit,
             playback = playback,
+            onActionToast = onActionToast,
         )
     } else if (isSeriesList) {
         // ⛔ Before the bare Library branch: `/library/series` is also an `active == LIBRARY_KEY`,

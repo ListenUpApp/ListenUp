@@ -1,0 +1,117 @@
+import SwiftUI
+
+/// The order the page's books are listed in, as a pop-up button: its label is the order showing, its menu every order
+/// on offer with a checkmark on that one (HIG, Pop-up buttons: "a flat list of mutually exclusive options"). Past a
+/// handful of user-made orders it ends with "All Reading Orders…", which opens them all in a searchable list.
+struct SeriesOrderMenu: View {
+    let order: SeriesOrderPage
+    /// Takes the whole width with its name wrapping in full, for when it can't share the heading's line.
+    var fillsWidth = false
+    let onChoose: (SeriesOrderPick) -> Void
+    let onShowAll: () -> Void
+
+    var body: some View {
+        Menu {
+            ForEach(order.menuGroups) { group in
+                Section(group.title) {
+                    ForEach(group.options) { option in
+                        // A toggle, not a `Picker` per section: one selection spans every section, and a picker whose
+                        // selection sits in another section has no valid tag. It draws and speaks the same checkmark.
+                        Toggle(isOn: isShowing(option)) {
+                            Text(option.name)
+                            if let detail = option.detail { Text(detail) }
+                        }
+                    }
+                }
+            }
+            if order.hasMoreThanMenu {
+                Button(String(localized: "series.order_all_ios"), action: onShowAll)
+            }
+        } label: {
+            label
+        }
+        .menuOrder(.fixed)
+        .buttonStyle(.plain)
+        .accessibilityLabel(String(localized: "series.order_switcher_label_ios"))
+        .accessibilityValue(order.accessibilityValue)
+    }
+
+    /// Whether `option` is the order showing; setting it, either way, picks it.
+    private func isShowing(_ option: SeriesOrderOption) -> Binding<Bool> {
+        Binding(get: { option.pick == order.selected }, set: { _ in onChoose(option.pick) })
+    }
+
+    private var label: some View {
+        HStack(spacing: Spacing.xs) {
+            Text(order.selectedName)
+                .lineLimit(fillsWidth ? nil : 1)
+                .multilineTextAlignment(.leading)
+            if fillsWidth { Spacer(minLength: 0) }
+            Image(systemName: "chevron.up.chevron.down")
+                .imageScale(.small)
+                .accessibilityHidden(true)
+        }
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(Color.luTintInk)
+        .padding(.horizontal, Spacing.s)
+        .padding(.vertical, Spacing.xs)
+        .frame(minHeight: TapTarget.minimum)
+        .background(Color.luFill, in: RoundedRectangle(cornerRadius: TapTarget.minimum / 2))
+        .contentShape(Rectangle())
+    }
+}
+
+/// Every order on offer, searchable, for a series with more than the menu lists. Choosing one closes it.
+struct SeriesOrderListSheet: View {
+    let order: SeriesOrderPage
+    let onChoose: (SeriesOrderPick) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+
+    var body: some View {
+        let matches = order.allGroups.matching(query)
+        NavigationStack {
+            List {
+                ForEach(matches) { group in
+                    Section(group.title) {
+                        ForEach(group.options) { option in
+                            SelectableOptionRow(
+                                title: option.name,
+                                subtitle: option.detail,
+                                isSelected: option.pick == order.selected,
+                                onSelect: {
+                                    dismiss()
+                                    onChoose(option.pick)
+                                }
+                            )
+                        }
+                    }
+                }
+                if order.userGroups.contains(where: \.isFromAbove), !matches.isEmpty {
+                    Section {} footer: { Text(SeriesOrderText.scopeNote(order.pageName)) }
+                }
+            }
+            .listStyle(.insetGrouped)
+            .overlay {
+                if matches.isEmpty {
+                    ContentUnavailableView(
+                        String(localized: "series.order_search_no_matches"), systemImage: "magnifyingglass"
+                    )
+                }
+            }
+            .searchable(
+                text: $query,
+                placement: .navigationBarDrawer(displayMode: .always),
+                prompt: Text(SeriesOrderText.search(order.allGroups.flatMap(\.options).count))
+            )
+            .navigationTitle(String(localized: "series.order_switcher_label_ios"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(String(localized: "common.done")) { dismiss() }
+                }
+            }
+        }
+    }
+}

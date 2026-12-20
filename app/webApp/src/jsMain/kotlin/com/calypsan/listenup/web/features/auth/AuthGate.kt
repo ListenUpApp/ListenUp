@@ -208,7 +208,7 @@ fun AuthGate(
                         // the change is real, it happened off-screen, and the number is the
                         // part the reader cannot check for themselves.
                         onToast = { message -> toasts.show(message, ToastTone.Notice) },
-                        onActionToast = { text, tone, action -> toasts.show(text, tone, action) },
+                        onActionToast = toasts::showAction,
                         onSignOut = { scope.launch { authGraph.signOut() } },
                     )
                 }

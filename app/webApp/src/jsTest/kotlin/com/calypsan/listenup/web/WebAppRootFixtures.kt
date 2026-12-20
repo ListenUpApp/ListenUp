@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web
 
+import com.calypsan.listenup.web.design.recordedToasts
 import com.calypsan.listenup.client.presentation.contributoredit.ContributorEditForm
 import com.calypsan.listenup.client.presentation.seriesedit.SeriesEditForm
 import com.calypsan.listenup.client.presentation.seriesedit.AddSubSeriesUiState
@@ -254,7 +255,7 @@ internal fun mountAt(
     openShelfEdit: OpenShelfEdit = fixedShelfEdit(),
     openMyShelves: OpenMyShelves = fixedMyShelves(),
     onToast: (String) -> Unit = {},
-    onActionToast: ShowActionToast = { _, _, _ -> },
+    onActionToast: ShowActionToast = recordedToasts(),
     onSignOut: () -> Unit = {},
     openPlayback: OpenPlayback = fixedPlayback(),
     compositionProbe: (String) -> Unit = {},
@@ -527,8 +528,12 @@ internal class RecordingSeriesDetail {
         requestedIds += id
         SeriesDetailSession(
             state = MutableStateFlow(readySeries(seriesId = id, seriesName = "Series $id")),
+            events = emptyFlow(),
             addSubSeries = MutableStateFlow(AddSubSeriesUiState.Closed()),
             onToggleSection = {},
+            onChooseOrder = {},
+            onUndoChoice = {},
+            onToggleNotInOrder = {},
             onAddSubSeriesEvent = {},
             close = {},
         )

@@ -37,6 +37,7 @@ class DestinationEntriesTest :
                         profileRefreshKey = 0,
                         onProfileRefreshed = {},
                         onNotificationAction = {},
+                        onPlayBook = {},
                     )
                 }
 

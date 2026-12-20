@@ -1,5 +1,7 @@
 package com.calypsan.listenup.web.features.nowplaying
 
+import com.calypsan.listenup.web.design.AdaptivePanel
+import com.calypsan.listenup.web.design.PanelPlacement
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,7 +70,7 @@ internal fun SleepTimerPicker(
     onKeepListening: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    PlayerPanel(
+    AdaptivePanel(
         open = open,
         title = PlayerSheetWords.SLEEP_TIMER,
         panelClass = "sleep-dlg",

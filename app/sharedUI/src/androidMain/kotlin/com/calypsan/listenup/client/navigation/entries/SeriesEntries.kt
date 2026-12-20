@@ -13,7 +13,10 @@ import com.calypsan.listenup.client.navigation.navigateFrom
 import com.calypsan.listenup.client.navigation.popFrom
 
 /** Series navigation entries. */
-internal fun EntryProviderScope<NavKey>.seriesEntries(backStack: NavBackStack<NavKey>) {
+internal fun EntryProviderScope<NavKey>.seriesEntries(
+    backStack: NavBackStack<NavKey>,
+    onPlayBook: (String) -> Unit,
+) {
     // A list pane: on a wide window the book it opens sits beside it, so it navigates from itself.
     entry<SeriesDetail>(metadata = ListDetailScene.listPane()) { args ->
         HeroEntry {
@@ -25,6 +28,7 @@ internal fun EntryProviderScope<NavKey>.seriesEntries(backStack: NavBackStack<Na
                 onBookClick = { bookId ->
                     backStack.navigateFrom(args, BookDetail(bookId))
                 },
+                onPlayBook = onPlayBook,
                 onEditClick = { seriesId ->
                     backStack.navigateFrom(args, SeriesEdit(seriesId))
                 },

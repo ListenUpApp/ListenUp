@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.data.local.db
 import androidx.room3.Dao
 import androidx.room3.Query
 import androidx.room3.Upsert
+import kotlinx.coroutines.flow.Flow
 
 /** Room DAO for the [ReadingOrderEntity] mirror (#962). */
 @Dao
@@ -10,6 +11,10 @@ internal interface ReadingOrderDao {
     /** Insert or replace an order. */
     @Upsert
     suspend fun upsert(order: ReadingOrderEntity)
+
+    /** Every live order in the library. By id, so an unchanged set reads back equal. */
+    @Query("SELECT * FROM reading_orders WHERE deletedAt IS NULL ORDER BY id")
+    fun observeLive(): Flow<List<ReadingOrderEntity>>
 
     /** Apply a tombstone: set [ReadingOrderEntity.deletedAt] and advance its revision. */
     @Query(
@@ -44,6 +49,13 @@ internal interface ReadingOrderBookDao {
     /** Insert or replace an entry, keyed by its entry id. */
     @Upsert
     suspend fun upsert(member: ReadingOrderBookEntity)
+
+    /** Every live entry of every order, each order's entries first to last. */
+    @Query(
+        "SELECT * FROM reading_order_books WHERE deletedAt IS NULL " +
+            "ORDER BY readingOrderId, position, syncId",
+    )
+    fun observeLive(): Flow<List<ReadingOrderBookEntity>>
 
     /** Tombstone by wire id — tombstones arrive with the pair blanked. */
     @Query("UPDATE reading_order_books SET deletedAt = :deletedAt, revision = :revision WHERE syncId = :syncId")
@@ -118,6 +130,20 @@ internal interface ReadingOrderFollowDao {
     @Upsert
     suspend fun upsert(follow: ReadingOrderFollowEntity)
 
+    /** Every live choice. A cleared one is left out: that series inherits. */
+    @Query("SELECT * FROM reading_order_follows WHERE deletedAt IS NULL")
+    fun observeLive(): Flow<List<ReadingOrderFollowEntity>>
+
+    /**
+     * The reader clears a choice on this device. Unlike [softDelete], the server's tombstone, it leaves the
+     * revision alone: the row has not been given a new one yet.
+     */
+    @Query("UPDATE reading_order_follows SET deletedAt = :now, updatedAt = :now WHERE id = :id")
+    suspend fun clear(
+        id: String,
+        now: Long,
+    )
+
     /** Apply a tombstone — the series inherits again. */
     @Query(
         "UPDATE reading_order_follows SET deletedAt = :deletedAt, revision = :revision, updatedAt = :deletedAt " +
@@ -129,13 +155,30 @@ internal interface ReadingOrderFollowDao {
         revision: Long,
     )
 
+    /** Note that the server's row for [id] has reached [revision], leaving the choice as it is. Never lowers it. */
+    @Query("UPDATE reading_order_follows SET revision = :revision WHERE id = :id AND revision < :revision")
+    suspend fun raiseRevision(
+        id: String,
+        revision: Long,
+    )
+
     /** The choice with [id] in any state, or null. */
     @Query("SELECT * FROM reading_order_follows WHERE id = :id LIMIT 1")
     suspend fun findById(id: String): ReadingOrderFollowEntity?
 
-    /** Live rows with revision <= [max], for digest computation. */
-    @Query("SELECT id AS id, revision FROM reading_order_follows WHERE deletedAt IS NULL AND revision <= :max")
+    /**
+     * Live rows with revision <= [max], for digest computation. A choice the server has not acknowledged
+     * (revision 0) is left out: its digest can't cover it.
+     */
+    @Query(
+        "SELECT id AS id, revision FROM reading_order_follows WHERE deletedAt IS NULL AND revision > 0 " +
+            "AND revision <= :max",
+    )
     suspend fun digestRows(max: Long): List<IdRevision>
+
+    /** Removes the choice [id] if the server never acknowledged it (revision 0). */
+    @Query("DELETE FROM reading_order_follows WHERE id = :id AND revision = 0")
+    suspend fun deleteUnacknowledged(id: String)
 
     /** The stored revision of [id], tombstones included; null when never seen. */
     @Query("SELECT revision FROM reading_order_follows WHERE id = :id LIMIT 1")

@@ -47,7 +47,11 @@ internal open class ComposedSyncDomainHandler<T : SyncPayload>(
         }
 
     override suspend fun discardUnacknowledged(outboxKey: String) {
-        domain.outboxKeying?.discardUnacknowledged?.invoke(outboxKey)
+        val discard = domain.outboxKeying?.discardUnacknowledged ?: return
+        // One transaction, so an edit queued since the heal began can't slip between the check and the discard.
+        transactionRunner.atomically {
+            if (!inFlightOutbox.isQueued(domainName, outboxKey)) discard(outboxKey)
+        }
     }
 
     init {
@@ -70,6 +74,7 @@ internal open class ComposedSyncDomainHandler<T : SyncPayload>(
                 }
 
                 is SyncEvent.Deleted -> {
+                    if (heldBackTombstone(event.id, event.revision)) return@applyEventAtomically
                     when (val deletes = domain.deletes) {
                         is DeleteSemantics.SoftDelete -> {
                             deletes.tombstoneById(event.id, event.occurredAt, event.revision)
@@ -95,7 +100,7 @@ internal open class ComposedSyncDomainHandler<T : SyncPayload>(
                 return@applyEventAtomically
             }
             if (isTombstone) {
-                domain.apply.tombstoneFromItem(item)
+                if (!heldBackTombstone(syncId(item), item.revision)) domain.apply.tombstoneFromItem(item)
             } else {
                 applyInbound(syncId(item), item)
             }
@@ -149,6 +154,21 @@ internal open class ComposedSyncDomainHandler<T : SyncPayload>(
             return
         }
         applyConflictGuarded(payload)
+    }
+
+    /**
+     * Holds back a tombstone for [id] while a local edit is in flight, in a domain that asked for it: see
+     * [OutboxKeying.holdBackTombstone]. False when the tombstone should apply.
+     */
+    private suspend fun heldBackTombstone(
+        id: String,
+        revision: Long,
+    ): Boolean {
+        val holdBack = domain.outboxKeying?.holdBackTombstone ?: return false
+        if (!inFlightOutbox.isQueued(domainName, id)) return false
+        logger.debug { "[$domainName] holding back the tombstone for $id at rev=$revision — local edit in flight" }
+        holdBack(id, revision)
+        return true
     }
 
     private suspend fun applyConflictGuarded(payload: T) {

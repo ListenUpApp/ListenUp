@@ -57,6 +57,8 @@ import com.calypsan.listenup.web.features.search.contributorHit
 import com.calypsan.listenup.web.features.search.searchResult
 import com.calypsan.listenup.web.features.search.testCommandPalette
 import com.calypsan.listenup.web.features.search.testSearchPage
+import com.calypsan.listenup.web.features.seriesdetail.CosmereOrders
+import com.calypsan.listenup.web.features.seriesdetail.SeriesOrderPicker
 import com.calypsan.listenup.web.features.seriesdetail.readySeries
 import com.calypsan.listenup.web.features.seriesdetail.seriesBook
 import com.calypsan.listenup.web.features.seriesdetail.testSeriesDetailPage
@@ -307,6 +309,11 @@ private fun libraryShapes4(): Map<String, @Composable () -> Unit> =
                     ),
             )
         },
+        // Series Detail in an order other than Series order: one made here, one made for a series above, by date.
+        shape("SeriesDetailPage in the page's own reading order") { testSeriesDetailPage(CosmereOrders.ultimate()) },
+        shape("SeriesDetailPage in a reading order from above") { testSeriesDetailPage(CosmereOrders.eraOne()) },
+        shape("SeriesDetailPage in publication order") { testSeriesDetailPage(CosmereOrders.publication()) },
+        shape("SeriesOrderPicker, with a search") { SeriesOrderPicker(CosmereOrders.manyOrders(), onPick = {}) },
         shape("#26: SeriesDetailPage( state = SeriesDetailUiState.Error(") {
             testSeriesDetailPage(
                 state = SeriesDetailUiState.Error("Series not found"),

@@ -2,10 +2,14 @@ package com.calypsan.listenup.web.features.seriesdetail
 
 import com.calypsan.listenup.web.nav.RouteSession
 import androidx.lifecycle.ViewModelStore
+import com.calypsan.listenup.client.presentation.seriesdetail.OrderUndoToken
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailEvent
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderChoiceUi
 import com.calypsan.listenup.client.presentation.seriesedit.AddSubSeriesEvent
 import com.calypsan.listenup.client.presentation.seriesedit.AddSubSeriesUiState
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailViewModel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import org.koin.core.Koin
 
@@ -18,10 +22,18 @@ import org.koin.core.Koin
  */
 class SeriesDetailSession(
     val state: StateFlow<SeriesDetailUiState>,
+    /** An order was followed: confirm it, with Undo. */
+    val events: Flow<SeriesDetailEvent>,
     /** The "Add sub-series" dialog the page's tile opens (editors only). */
     val addSubSeries: StateFlow<AddSubSeriesUiState>,
     /** Fold or unfold one sub-series' group of books. */
     val onToggleSection: (seriesId: String) -> Unit,
+    /** Follow a reading order on this series. */
+    val onChooseOrder: (SeriesOrderChoiceUi) -> Unit,
+    /** Take back the pick a confirmation came with. */
+    val onUndoChoice: (OrderUndoToken) -> Unit,
+    /** Fold or unfold "Not in this order". */
+    val onToggleNotInOrder: () -> Unit,
     /** Every event of the "Add sub-series" dialog. */
     val onAddSubSeriesEvent: (AddSubSeriesEvent) -> Unit,
     override val close: () -> Unit,
@@ -50,8 +62,12 @@ fun graphSeriesDetail(koin: Koin): OpenSeriesDetail =
         viewModel.loadSeries(seriesId)
         SeriesDetailSession(
             state = viewModel.state,
+            events = viewModel.events,
             addSubSeries = viewModel.addSubSeries,
             onToggleSection = viewModel::toggleSection,
+            onChooseOrder = viewModel::chooseOrder,
+            onUndoChoice = viewModel::undoChoice,
+            onToggleNotInOrder = viewModel::toggleNotInOrder,
             onAddSubSeriesEvent = viewModel::onAddSubSeriesEvent,
             close = store::clear,
         )

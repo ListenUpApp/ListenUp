@@ -21,6 +21,9 @@ import org.jetbrains.compose.web.dom.Text
  * reader only ("Needs a match, 3 books"); the drawn count is then hidden from it. A bare "3" read
  * after the heading says nothing about what was counted.
  *
+ * [toolbar] is the controls that act on the panel's content (a series' order button): at the header's trailing edge, with
+ * [trailing] then beside the heading, and on a line of its own across a phone.
+ *
  * [elementId] names the panel so a link or a landing can scroll to it (Book Detail's Readers, spec §2.10).
  */
 @Composable
@@ -30,6 +33,7 @@ fun Panel(
     trailing: (@Composable () -> Unit)? = null,
     spokenCount: String? = null,
     elementId: String? = null,
+    toolbar: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     Section(attrs = {
@@ -46,35 +50,7 @@ fun Panel(
         }
     }) {
         if (title != null) {
-            Header(attrs = {
-                style {
-                    property("display", "flex")
-                    property("align-items", "center")
-                    property("gap", "12px")
-                    property("padding", "0 16px")
-                    property("height", "46px")
-                    property("border-bottom", "1px solid var(--line-2)")
-                }
-            }) {
-                H2(attrs = {
-                    style {
-                        property("margin", "0")
-                        property("font-size", "0.875rem")
-                        property("font-weight", "700")
-                        property("letter-spacing", "-0.01em")
-                        property("color", "var(--ink)")
-                    }
-                }) {
-                    Text(title)
-                    spokenCount?.let { Span(attrs = { classes("sr-only") }) { Text(", $it") } }
-                }
-                Span(attrs = { style { property("flex", "1") } }) {}
-                if (spokenCount != null && trailing != null) {
-                    Span(attrs = { attr("aria-hidden", "true") }) { trailing() }
-                } else {
-                    trailing?.invoke()
-                }
-            }
+            PanelHeader(title, trailing, spokenCount, toolbar)
         }
         Div(attrs = {
             style { property("padding", if (flush) "0" else "18px") }
@@ -82,6 +58,50 @@ fun Panel(
             // Anything headed inside a titled panel sits under its H2.
             if (title != null) UnderHeading(level = PANEL_HEADING_LEVEL, content = content) else content()
         }
+    }
+}
+
+/** The panel's title row: its heading, what is drawn beside it, and any controls at the trailing edge. */
+@Composable
+private fun PanelHeader(
+    title: String,
+    trailing: (@Composable () -> Unit)?,
+    spokenCount: String?,
+    toolbar: (@Composable () -> Unit)?,
+) {
+    Header(attrs = {
+        if (toolbar != null) classes("pn-tools")
+        style {
+            property("display", "flex")
+            property("align-items", "center")
+            property("gap", "12px")
+            // With controls in it the header may wrap, so its height is the stylesheet's.
+            if (toolbar == null) {
+                property("padding", "0 16px")
+                property("height", "46px")
+            }
+            property("border-bottom", "1px solid var(--line-2)")
+        }
+    }) {
+        H2(attrs = {
+            style {
+                property("margin", "0")
+                property("font-size", "0.875rem")
+                property("font-weight", "700")
+                property("letter-spacing", "-0.01em")
+                property("color", "var(--ink)")
+            }
+        }) {
+            Text(title)
+            spokenCount?.let { Span(attrs = { classes("sr-only") }) { Text(", $it") } }
+        }
+        if (toolbar == null) Span(attrs = { style { property("flex", "1") } }) {}
+        if (spokenCount != null && trailing != null) {
+            Span(attrs = { attr("aria-hidden", "true") }) { trailing() }
+        } else {
+            trailing?.invoke()
+        }
+        toolbar?.let { Div(attrs = { classes("pn-tools-end") }) { it() } }
     }
 }
 

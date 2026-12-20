@@ -1,5 +1,7 @@
 package com.calypsan.listenup.web.features.nowplaying
 
+import com.calypsan.listenup.web.design.AdaptivePanel
+import com.calypsan.listenup.web.design.PanelPlacement
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import com.calypsan.listenup.client.presentation.player.PlayerContributor
@@ -12,7 +14,7 @@ import org.jetbrains.compose.web.dom.Ul
 
 /**
  * Go to author… for a book with several authors: each author a link to their page, with how many books they have in
- * that role. A [PlayerPanel] from More, as Volume boost is, so it hangs from More on wide and is a bottom sheet on a
+ * that role. An [AdaptivePanel] from More, as Volume boost is, so it hangs from More on wide and is a bottom sheet on a
  * phone, and Esc or Close hand focus back.
  */
 @Composable
@@ -23,7 +25,7 @@ internal fun AuthorChooser(
     placement: PanelPlacement,
     onDismiss: () -> Unit,
 ) {
-    PlayerPanel(
+    AdaptivePanel(
         open = open,
         title = NowPlayingWords.GO_TO_AUTHOR,
         panelClass = "author-dlg",

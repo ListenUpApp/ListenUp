@@ -32,18 +32,17 @@ import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.design.theme.HeroInk
 import com.calypsan.listenup.client.domain.model.BookListItem
 import listenup.composeapp.generated.resources.Res
-import listenup.composeapp.generated.resources.series_book_position
 import listenup.composeapp.generated.resources.series_duration_finished
 import listenup.composeapp.generated.resources.series_progress_duration
 import com.calypsan.listenup.domain.BookProgress
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.Role
 
-/** A book in the phone list: cover, "Book N", title, and progress or duration. */
+/** A book in the phone list: cover, an [overline] ("Book 3", or a year), title, and progress or duration. */
 @Composable
 internal fun SeriesBookRow(
     book: BookListItem,
-    positionLabel: String,
+    overline: String,
     finished: Boolean,
     progress: BookProgress.InProgress?,
     highlighted: Boolean,
@@ -111,7 +110,7 @@ internal fun SeriesBookRow(
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = stringResource(Res.string.series_book_position, positionLabel),
+                text = overline,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
                 color = if (highlighted) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary,
@@ -185,14 +184,14 @@ private fun BookRowAction(
 /**
  * Vertical cover card for a book in the wide series grid — the grid analogue of [SeriesBookRow].
  *
- * Cover (with a finished check or now-playing badge overlay), the "Book N" position label, the
+ * Cover (with a finished check or now-playing badge overlay), the [overline] ("Book 3", or a year), the
  * title, and a progress bar or duration. Designed to flow in a [GridCells.Adaptive] grid so the
  * series reads as a shelf at expanded widths rather than crushing the horizontal rows.
  */
 @Composable
 internal fun SeriesBookCard(
     book: BookListItem,
-    positionLabel: String,
+    overline: String,
     finished: Boolean,
     progress: BookProgress.InProgress?,
     highlighted: Boolean,
@@ -221,7 +220,7 @@ internal fun SeriesBookCard(
         Spacer(Modifier.height(10.dp))
 
         Text(
-            text = stringResource(Res.string.series_book_position, positionLabel),
+            text = overline,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold,
             color = if (highlighted) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary,
@@ -241,7 +240,7 @@ internal fun SeriesBookCard(
 
 /** Square cover for [SeriesBookCard] with a finished-check or now-playing badge overlay. */
 @Composable
-private fun SeriesBookCardCover(
+internal fun SeriesBookCardCover(
     book: BookListItem,
     finished: Boolean,
     highlighted: Boolean,

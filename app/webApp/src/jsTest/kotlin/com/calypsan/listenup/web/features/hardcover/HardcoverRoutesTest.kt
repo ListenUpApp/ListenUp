@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.features.hardcover
 
+import com.calypsan.listenup.web.design.recordedToasts
 import com.calypsan.listenup.api.dto.hardcover.HardcoverBookSync
 import com.calypsan.listenup.api.dto.hardcover.HardcoverHistory
 import com.calypsan.listenup.api.dto.hardcover.HardcoverShareMode
@@ -63,7 +64,7 @@ class HardcoverRoutesTest :
                             CONNECTED.copy(sync = HardcoverSyncStatus.Problem(HardcoverSyncProblem.SYNC_NOW_FAILED)),
                             onSyncNow = { syncs++ },
                         ),
-                    onActionToast = { text, tone, action -> toasts += ShownToast(text, tone, action) },
+                    onActionToast = recordedToasts { text, tone, action -> toasts += ShownToast(text, tone, action) },
                 )
 
             try {
@@ -85,7 +86,7 @@ class HardcoverRoutesTest :
                 mountAt(
                     "/settings/hardcover",
                     openHardcover = fixedHardcover(CONNECTED.copy(sync = HardcoverSyncStatus.Problem(HardcoverSyncProblem.PUSH_STALLED))),
-                    onActionToast = { text, _, _ -> toasts += text },
+                    onActionToast = recordedToasts { text, _, _ -> toasts += text },
                 )
 
             try {
@@ -169,7 +170,7 @@ class HardcoverRoutesTest :
                 mountAt(
                     "/book/42/hardcover",
                     openHardcoverMatch = fixedHardcoverMatch(HardcoverMatchUiState.BookMissing, events = events, onUndoLink = { undos++ }),
-                    onActionToast = { text, tone, action -> toasts += ShownToast(text, tone, action) },
+                    onActionToast = recordedToasts { text, tone, action -> toasts += ShownToast(text, tone, action) },
                 )
 
             try {

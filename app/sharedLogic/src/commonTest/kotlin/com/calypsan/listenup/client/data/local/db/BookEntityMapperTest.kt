@@ -285,6 +285,14 @@ class BookEntityMapperTest :
                 .coverPath shouldBe "/covers/book-1.jpg"
         }
 
+        test("toListItem carries the full release date, for lists ordered by publication") {
+            val row = bookWithContributors()
+            val dated = row.copy(book = row.book.copy(publishYear = 2006, releaseDate = "2006-07-17"))
+
+            dated.toListItem(mock<ImageStorage>()).releaseDate shouldBe "2006-07-17"
+            row.toListItem(mock<ImageStorage>()).releaseDate.shouldBeNull()
+        }
+
         test("toDetail derives coverPath from coverDownloadedAt — pure string construction, no stat") {
             // Stat-elimination regression guard: no `exists` stub — a strict Mokkery mock throws
             // on any unstubbed call, so if toDetail ever regresses to calling

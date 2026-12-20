@@ -34,6 +34,8 @@ data class BookDetail(
     val description: String? = null,
     override val series: List<BookSeries> = [],
     val publishYear: Int? = null,
+    /** The full release date, ISO `yyyy-mm-dd`; null when only [publishYear], or nothing, is known. */
+    val releaseDate: String? = null,
     val publisher: String? = null,
     val language: String? = null,
     val isbn: String? = null,
@@ -73,6 +75,7 @@ data class BookDetail(
             description = description,
             series = series,
             publishYear = publishYear,
+            releaseDate = releaseDate,
             publisher = publisher,
             language = language,
             isbn = isbn,

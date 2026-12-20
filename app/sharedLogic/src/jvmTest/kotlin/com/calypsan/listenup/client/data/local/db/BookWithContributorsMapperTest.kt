@@ -44,6 +44,7 @@ class BookWithContributorsMapperTest :
                 totalDuration = 72_000_000L,
                 description = "A fantasy epic.",
                 publishYear = 2010,
+                releaseDate = "2010-08-31",
                 publisher = "Tor Books",
                 language = "en",
                 isbn = "978-0-7653-2637-9",

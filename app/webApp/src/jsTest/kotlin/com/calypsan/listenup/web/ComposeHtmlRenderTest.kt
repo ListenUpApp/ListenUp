@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web
 
+import com.calypsan.listenup.web.design.recordedToasts
 import com.calypsan.listenup.web.features.admin.fixedInboxBadge
 import com.calypsan.listenup.web.features.discover.fixedActivityFeed
 import com.calypsan.listenup.web.features.admin.fixedRestrictedBooks
@@ -182,7 +183,7 @@ class ComposeHtmlRenderTest :
                                 coverThemes = NoCoverThemes,
                             ),
                         onToast = {},
-                        onActionToast = { _, _, _ -> },
+                        onActionToast = recordedToasts(),
                         onSignOut = {},
                     )
                 }
@@ -268,7 +269,7 @@ class ComposeHtmlRenderTest :
                                 coverThemes = NoCoverThemes,
                             ),
                         onToast = {},
-                        onActionToast = { _, _, _ -> },
+                        onActionToast = recordedToasts(),
                         onSignOut = {},
                     )
                 }

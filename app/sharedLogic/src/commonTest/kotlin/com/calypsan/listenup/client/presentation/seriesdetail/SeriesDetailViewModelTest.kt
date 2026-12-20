@@ -19,6 +19,7 @@ import com.calypsan.listenup.client.domain.model.SeriesHierarchy
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import com.calypsan.listenup.client.domain.repository.SeriesEditRepository
 import com.calypsan.listenup.client.test.fake.FakePermissionsRepository
+import com.calypsan.listenup.client.test.fake.FakeReadingOrderRepository
 import com.calypsan.listenup.api.dto.auth.Permission
 import com.calypsan.listenup.core.error.ErrorBus
 import com.calypsan.listenup.api.result.AppResult
@@ -71,6 +72,7 @@ class SeriesDetailViewModelTest :
             fun build(): SeriesDetailViewModel =
                 SeriesDetailViewModel(
                     seriesRepository = seriesRepository,
+                    readingOrderRepository = FakeReadingOrderRepository(),
                     imageRepository = imageRepository,
                     playbackPositionRepository = playbackPositionRepository,
                     permissionsRepository = permissions,

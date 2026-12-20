@@ -28,3 +28,9 @@ internal fun seriesPlaceLine(
     } else {
         "in ${path.joinToString(SERIES_PATH_SEPARATOR)} · ${seriesBookCount(bookCount)}"
     }
+
+/** "Mistborn Era 1 · Book 3": a book's place in a series, or in a reading order (en.json's `series.continue_where`). */
+internal fun bookOfSeries(
+    name: String,
+    position: String,
+): String = "$name · Book $position"

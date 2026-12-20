@@ -96,7 +96,12 @@ fun ListenUpButton(
                             modifier = Modifier.size(ButtonDefaults.IconSize),
                         )
                     }
-                    Text(text = text, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = text,
+                        style = MaterialTheme.typography.titleMedium,
+                        // A label long enough to wrap leaves the trailing icon its room.
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
                     if (trailingIcon != null) {
                         Icon(
                             imageVector = trailingIcon,

@@ -1,21 +1,17 @@
 package com.calypsan.listenup.web.features.seriesdetail
 
-import com.calypsan.listenup.domain.BookProgress
-import com.calypsan.listenup.web.design.RestrictedMarker
-import com.calypsan.listenup.web.design.ProgressLook
-import com.calypsan.listenup.web.design.ProgressBar
 import com.calypsan.listenup.web.design.ButtonSize
 import com.calypsan.listenup.web.design.ButtonKind
 import com.calypsan.listenup.web.design.Button
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.setValue
 import com.calypsan.listenup.client.domain.model.BookContributor
-import com.calypsan.listenup.client.domain.model.BookListItem
 import com.calypsan.listenup.web.design.AppLink
 import com.calypsan.listenup.web.nav.Routes
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderChoiceUi
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderList
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesResumeUi
 import com.calypsan.listenup.client.presentation.seriesedit.AddSubSeriesEvent
 import com.calypsan.listenup.client.presentation.seriesedit.AddSubSeriesUiState
 import com.calypsan.listenup.web.features.seriesedit.AddSubSeriesDialogs
@@ -28,8 +24,6 @@ import com.calypsan.listenup.web.design.Panel
 import com.calypsan.listenup.web.design.WebIcon
 import com.calypsan.listenup.web.design.coverUrl
 import com.calypsan.listenup.web.motion.staggerChildrenOnArrival
-import org.jetbrains.compose.web.css.width
-import org.jetbrains.compose.web.dom.Button
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.P
 import org.jetbrains.compose.web.dom.Span
@@ -66,6 +60,10 @@ fun SeriesDetailPage(
     onEdit: () -> Unit,
     onOpenSeries: (String) -> Unit,
     onToggleSection: (String) -> Unit,
+    onChooseOrder: (SeriesOrderChoiceUi) -> Unit,
+    onToggleNotInOrder: () -> Unit,
+    /** Each new value moves keyboard focus to the order button: where Undo leaves the reader. */
+    orderFocusRequest: Int = 0,
     addSubSeries: AddSubSeriesUiState = AddSubSeriesUiState.Closed(),
     onAddSubSeriesEvent: (AddSubSeriesEvent) -> Unit,
     onOpenContributor: (String) -> Unit,
@@ -90,9 +88,12 @@ fun SeriesDetailPage(
                         onEdit,
                         onOpenSeries,
                         onToggleSection,
+                        onChooseOrder,
+                        onToggleNotInOrder,
                         onAddSubSeriesEvent,
                         onOpenContributor,
                     ),
+                    orderFocusRequest,
                 )
                 AddSubSeriesDialogs(addSubSeries, onAddSubSeriesEvent)
             }
@@ -141,6 +142,8 @@ internal class SeriesPageActions(
     val onEdit: () -> Unit,
     val onOpenSeries: (String) -> Unit,
     val onToggleSection: (String) -> Unit,
+    val onChooseOrder: (SeriesOrderChoiceUi) -> Unit,
+    val onToggleNotInOrder: () -> Unit,
     val onAddSubSeriesEvent: (AddSubSeriesEvent) -> Unit,
     val onOpenContributor: (String) -> Unit,
 )
@@ -149,6 +152,7 @@ internal class SeriesPageActions(
 private fun ReadyContent(
     state: SeriesDetailUiState.Ready,
     actions: SeriesPageActions,
+    orderFocusRequest: Int,
 ) {
     Hero(state, actions)
 
@@ -162,27 +166,45 @@ private fun ReadyContent(
     // An editor gets the panel on a flat series too: its tile is how a hierarchy starts.
     if (state.childSeries.isNotEmpty() || state.canEditMetadata) SubSeriesPanel(state, actions)
 
+    val orderButton: @Composable () -> Unit = { SeriesOrderButton(state, actions.onChooseOrder, orderFocusRequest) }
     // en.json's series.books
-    Panel(title = "Books", trailing = { CountBadge(state.books.size) }) {
-        if (state.isGrouped) {
-            GroupedBooks(state, actions)
-        } else {
-            // A flat page is one section, shown exactly as before the hierarchy: no heading.
-            Div(attrs = {
-                classes("sd-books")
-                staggerChildrenOnArrival()
-            }) {
-                state.books.forEach { book ->
-                    key(book.id.value) {
-                        SeriesBookRow(
-                            book = book,
-                            seriesId = state.seriesId,
-                            progress = state.bookProgress[book.id],
-                            isFinished = book.id in state.finishedBookIds,
-                            onOpen = { actions.onOpenBook(book.id.value) },
-                        )
-                    }
-                }
+    Panel(
+        title = "Books",
+        trailing = { CountBadge(state.books.size) },
+        toolbar = orderButton.takeIf { state.offersOrders },
+    ) {
+        if (state.offersOrders) SeriesOrderSource(state, actions.onOpenSeries)
+        when (val list = state.order.list) {
+            SeriesOrderList.Sections -> SectionedBooks(state, actions)
+            is SeriesOrderList.ByPublication -> PublicationBooks(state, list, actions.onOpenBook)
+            is SeriesOrderList.Numbered -> OrderedBooks(state, list, actions)
+        }
+    }
+}
+
+/** Series order: each sub-series' group in turn, or a flat page's one section, which needs no heading. */
+@Composable
+private fun SectionedBooks(
+    state: SeriesDetailUiState.Ready,
+    actions: SeriesPageActions,
+) {
+    if (state.isGrouped) {
+        GroupedBooks(state, actions)
+        return
+    }
+    Div(attrs = {
+        classes("sd-books")
+        staggerChildrenOnArrival()
+    }) {
+        state.books.forEach { book ->
+            key(book.id.value) {
+                SeriesBookRow(
+                    book = book,
+                    seriesId = state.seriesId,
+                    progress = state.bookProgress[book.id],
+                    isFinished = book.id in state.finishedBookIds,
+                    onOpen = { actions.onOpenBook(book.id.value) },
+                )
             }
         }
     }
@@ -257,7 +279,9 @@ private fun Hero(
  * and `series.start_book`). On a parent page "Book 3" alone is ambiguous across four series, so the
  * button names the book — "Continue The Hero of Ages", or "Start The Final Empire" on a series not
  * yet begun (`series.continue_title` / `series.start_title`) — and says where it sits underneath
- * (`series.continue_where`). Start or Continue is the ViewModel's word on every page —
+ * (`series.continue_where`). So does any page in a reading order someone made, flat ones included, since "Book 3" would
+ * sit beside that order's own numbers: over "Ultimate Read Order · Book 8", or the book's place in its series once
+ * Continue has moved on to the books outside the order. Start or Continue is the ViewModel's word on every page —
  * [com.calypsan.listenup.client.presentation.seriesdetail.SeriesResumeUi.hasStarted] — so a series
  * with Book 1 finished continues Book 2, the same as Android and iOS.
  */
@@ -268,7 +292,7 @@ private fun ResumeAction(
 ) {
     val target = state.resumeTarget ?: return
     val verb = if (state.resumeBook?.hasStarted == true) "Continue" else "Start"
-    val named = state.resumeBook?.takeIf { state.isGrouped }
+    val named = state.resumeBook?.takeIf { state.isGrouped || state.order.list is SeriesOrderList.Numbered }
     val label =
         if (named != null) {
             "$verb ${named.title}"
@@ -284,9 +308,19 @@ private fun ResumeAction(
         }
         if (named != null) {
             Span(attrs = { classes("sd-resume-where") }) {
-                Text(named.sequence?.let { "${named.seriesName} · Book $it" } ?: named.seriesName)
+                Text(resumePlace(named))
             }
         }
+    }
+}
+
+/** Where the resumed book sits: its place in the order the page follows, else in its series. */
+private fun resumePlace(resume: SeriesResumeUi): String {
+    val order = resume.order
+    return if (order != null) {
+        bookOfSeries(order.name, order.number.toString())
+    } else {
+        resume.sequence?.let { bookOfSeries(resume.seriesName, it) } ?: resume.seriesName
     }
 }
 
@@ -304,87 +338,6 @@ private fun StatPill(
 @Composable
 internal fun CountBadge(count: Int) {
     Span(attrs = { classes("sd-count-badge") }) { Text(count.toString()) }
-}
-
-/**
- * One book in the series: its position, its cover, its title and author, and where the reader is
- * in it.
- *
- * The position comes from THIS series' membership — a book in two series has two positions, and
- * `first()` would show the wrong one on one of the two pages. [BookListItem.series] is searched by
- * [seriesId] rather than indexed by row, because the ViewModel sorts unnumbered books to the end
- * and their row number is not their sequence.
- */
-@Composable
-internal fun SeriesBookRow(
-    book: BookListItem,
-    seriesId: String,
-    progress: BookProgress.InProgress?,
-    isFinished: Boolean,
-    onOpen: () -> Unit,
-) {
-    Button(attrs = {
-        classes("sd-book")
-        attr("type", BUTTON_VALUE)
-        onClick { onOpen() }
-    }) {
-        // Absent, not "—": a series with no numbering at all should read as a list of books, not
-        // as a column of placeholders.
-        sequenceLabel(book, seriesId)?.let { label ->
-            Span(attrs = { classes("sd-seq") }) { Text(label) }
-        }
-
-        Div(attrs = { classes("sd-book-frame") }) {
-            // Decorative: the book's title is the row's own text beside it.
-            Cover(
-                title = book.title,
-                imageUrl = coverUrl(book.id.value, book.coverHash, ROW_COVER_RUNG),
-                size = ROW_COVER_SIZE,
-                radius = 0,
-                decorative = true,
-                overlay = { RestrictedMarker(book.id.value, compact = true) },
-            )
-            // `bookProgress` carries in-progress books ONLY — the ViewModel moves anything at or
-            // past its finished threshold into `finishedBookIds` instead — so an unstarted book
-            // draws no bar rather than a zero-width one that reads as data.
-            progress?.let {
-                ProgressBar(
-                    value = it.fraction,
-                    label = "Listening progress",
-                    look = ProgressLook.Overlay,
-                    percent = it.percent,
-                )
-            }
-        }
-
-        Div(attrs = { classes("sd-book-text") }) {
-            Div(attrs = { classes("sd-book-t") }) { Text(book.title) }
-            Div(attrs = { classes("sd-book-sub") }) { Text(subtitleFor(book)) }
-        }
-
-        if (isFinished) {
-            Span(attrs = { classes("sd-done") }) {
-                Icon(WebIcon.Check, size = DONE_ICON_SIZE)
-                Text("Finished")
-            }
-        }
-    }
-}
-
-/** This book's position in [seriesId], as a person would write it — `"#1"`, `"#1.5"`, or null. */
-private fun sequenceLabel(
-    book: BookListItem,
-    seriesId: String,
-): String? =
-    book.series
-        .firstOrNull { it.seriesId == seriesId }
-        ?.sequenceLabel
-        ?.let { "#$it" }
-
-/** "Brandon Sanderson · 45h 12m", dropping the author when the book names none. */
-private fun subtitleFor(book: BookListItem): String {
-    val authors = book.authors.joinToString(", ") { it.name }
-    return if (authors.isBlank()) book.formatDuration() else "$authors · ${book.formatDuration()}"
 }
 
 /**
@@ -413,20 +366,12 @@ private fun AuthorLine(
 }
 
 /** The hero is the largest cover this page shows, so it asks for its own rung. See `coverUrl`. */
-private const val BUTTON_VALUE = "button"
-
 private const val COVER_RUNG = 600
 
 private const val COVER_SIZE = 180
 
 private const val COVER_RADIUS = 18
 
-private const val ROW_COVER_RUNG = 150
-
 private const val PLAY_ICON_SIZE = 17
 
 private const val STAT_ICON_SIZE = 17
-
-private const val DONE_ICON_SIZE = 15
-
-private const val ROW_COVER_SIZE = 56

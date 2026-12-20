@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.data.sync
 
 import com.calypsan.listenup.api.error.AppError
+import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.sync.SyncPayload
 import com.calypsan.listenup.api.sync.Tombstoned
 import com.calypsan.listenup.client.data.local.db.TransactionRunner
@@ -316,8 +317,10 @@ internal class SyncCatchUpClient(
                     }
                 }
                 val next = page.nextCursor
-                if (next != null) since = next
                 if (!page.hasMore) break
+                // More pages promised but no cursor to reach them: asking again would fetch this page forever,
+                // holding catchUpMutex. A failure, not a stop: callers remove the rows the returned ids leave out.
+                since = next ?: throw TypedAppErrorException(endlessPaging(handler.domainName, since))
             }
             accessibleIds
         }
@@ -334,13 +337,19 @@ internal class SyncCatchUpClient(
         handler: SyncDomainHandler<T>,
         fetch: TargetedFetch,
     ): AppResult<Set<String>> =
+        when (fetch) {
+            is TargetedFetch.ByIds -> fetchMatching(handler, TargetedMatch.ID, fetch.ids)
+            is TargetedFetch.ByCollectionIds -> fetchMatching(handler, TargetedMatch.COLLECTION_ID, fetch.collectionIds)
+            is TargetedFetch.ByBookIds -> fetchMatching(handler, TargetedMatch.BOOK_ID, fetch.bookIds)
+            is TargetedFetch.WholeDomain -> catchUpTransient(handler)
+        }
+
+    private suspend fun <T : Any> fetchMatching(
+        handler: SyncDomainHandler<T>,
+        match: TargetedMatch,
+        values: List<String>,
+    ): AppResult<Set<String>> =
         pullCatching {
-            val [match, values] =
-                when (fetch) {
-                    is TargetedFetch.ByIds -> TargetedMatch.ID to fetch.ids
-                    is TargetedFetch.ByCollectionIds -> TargetedMatch.COLLECTION_ID to fetch.collectionIds
-                    is TargetedFetch.ByBookIds -> TargetedMatch.BOOK_ID to fetch.bookIds
-                }
             val returnedIds = mutableSetOf<String>()
             for (chunk in values.distinct().chunked(TARGETED_FETCH_LIMIT)) {
                 val page: DecodedPage<T> =
@@ -396,3 +405,9 @@ internal class SyncCatchUpClient(
     /** Server-side domain discovery — the live repository registry, over RPC. */
     override suspend fun domains(): AppResult<List<String>> = channel.call(idempotent = true) { it.listDomains() }
 }
+
+private fun endlessPaging(
+    domainName: String,
+    since: Long,
+): AppError =
+    TransportError.DataMalformed(detail = "pullDomain($domainName) returned hasMore with no nextCursor at since=$since")

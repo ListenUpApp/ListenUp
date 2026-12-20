@@ -28997,6 +28997,468 @@
         }
       }
     },
+    "series.order_all": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All reading orders"
+          }
+        }
+      }
+    },
+    "series.order_all_in_here": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All of its books are in %1$@."
+          }
+        }
+      }
+    },
+    "series.order_all_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All Reading Orders…"
+          }
+        }
+      }
+    },
+    "series.order_books_here": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d of %2$d books are here"
+          }
+        }
+      }
+    },
+    "series.order_books_here_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d of %2$d books here"
+          }
+        }
+      }
+    },
+    "series.order_books_here_one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 of %1$d books is here"
+          }
+        }
+      }
+    },
+    "series.order_books_on_page": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d of %2$d books"
+          }
+        }
+      }
+    },
+    "series.order_built_in": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Built in"
+          }
+        }
+      }
+    },
+    "series.order_built_in_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Built-In"
+          }
+        }
+      }
+    },
+    "series.order_by": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By %1$@"
+          }
+        }
+      }
+    },
+    "series.order_choose_another_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "choose another order"
+          }
+        }
+      }
+    },
+    "series.order_current": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Order: %1$@"
+          }
+        }
+      }
+    },
+    "series.order_empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No books in this order yet"
+          }
+        }
+      }
+    },
+    "series.order_followed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Following %1$@ for %2$@"
+          }
+        }
+      }
+    },
+    "series.order_followed_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Following %1$@"
+          }
+        }
+      }
+    },
+    "series.order_following": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Following"
+          }
+        }
+      }
+    },
+    "series.order_following_on": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Following on %1$@"
+          }
+        }
+      }
+    },
+    "series.order_from": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From %1$@"
+          }
+        }
+      }
+    },
+    "series.order_in_here": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d of its %2$d books are in %3$@. Numbers are their places in the full order."
+          }
+        }
+      }
+    },
+    "series.order_in_here_one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 of its %1$d books is in %2$@. The number is its place in the full order."
+          }
+        }
+      }
+    },
+    "series.order_made_for": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Made for %1$@"
+          }
+        }
+      }
+    },
+    "series.order_not_in": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not in this order"
+          }
+        }
+      }
+    },
+    "series.order_not_in_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not in This Order"
+          }
+        }
+      }
+    },
+    "series.order_publication": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publication order"
+          }
+        }
+      }
+    },
+    "series.order_publication_detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By release date"
+          }
+        }
+      }
+    },
+    "series.order_publication_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publication Order"
+          }
+        }
+      }
+    },
+    "series.order_publication_short": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publication"
+          }
+        }
+      }
+    },
+    "series.order_scope_note": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choosing an order here changes %1$@, not the series above it."
+          }
+        }
+      }
+    },
+    "series.order_search": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search %1$d orders"
+          }
+        }
+      }
+    },
+    "series.order_search_no_matches": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No orders match that search."
+          }
+        }
+      }
+    },
+    "series.order_see_full": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See the full order on %1$@"
+          }
+        }
+      }
+    },
+    "series.order_see_full_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See Full Order on %1$@"
+          }
+        }
+      }
+    },
+    "series.order_series": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Series order"
+          }
+        }
+      }
+    },
+    "series.order_series_detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each sub-series in turn, then %1$@'s own books"
+          }
+        }
+      }
+    },
+    "series.order_series_detail_flat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By book number"
+          }
+        }
+      }
+    },
+    "series.order_series_detail_no_own": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each sub-series in turn"
+          }
+        }
+      }
+    },
+    "series.order_series_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Series Order"
+          }
+        }
+      }
+    },
+    "series.order_sheet_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading orders"
+          }
+        }
+      }
+    },
+    "series.order_switcher_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading order"
+          }
+        }
+      }
+    },
+    "series.order_switcher_label_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading Order"
+          }
+        }
+      }
+    },
+    "series.order_undated": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No date"
+          }
+        }
+      }
+    },
+    "series.order_up_next": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up next"
+          }
+        }
+      }
+    },
     "series.part_of": {
       "extractionState": "manual",
       "localizations": {

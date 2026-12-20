@@ -13,6 +13,13 @@
 .sd-actions { flex-wrap: wrap; align-items: center; }
 .sd-resume-where { font-size: var(--fs-small); font-weight: 600; color: var(--ink-3); }
 
+/* On a phone the hero's words sit beside the cover only while there is room for them, and under it when text is large
+   or the screen small: squeezed, they ran off its edge. */
+@media (max-width: 639px) {
+  .sd-head { flex-wrap: wrap; }
+  .sd-tblock { flex: 1 1 9rem; }
+}
+
 /* Sub-series cards. A parent of further series wears two paper edges behind its card. */
 .sd-subs { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--sp-16); }
 .sd-sub {
@@ -144,3 +151,77 @@ dialog.dlg.sh-dlg { width: 520px; }
 .sd-sub:active { transform: scale(.985); }
 .sh-row:active { background: var(--surface-3); }
 .sh-row.is-off:active { background: none; }
+
+/* ── Reading orders ─────────────────────────────────────────────────────────
+   The Books panel's order button, the picker it opens, and the lists an order other than Series order makes. */
+
+/* A panel header with controls in it: they sit at the trailing edge, and drop to a full-width line of their own on
+   a phone rather than squeezing the heading. */
+.pn-tools { flex-wrap: wrap; min-height: 46px; padding: var(--sp-8) var(--sp-16); }
+.pn-tools-end { display: flex; min-width: 0; max-width: 100%; margin-left: auto; }
+@media (max-width: 639px) { .pn-tools-end { flex: 1 0 100%; } }
+
+/* One line of words, whatever the order is called; the picker shows the whole name. */
+.sd-ord-btn { min-width: 0; min-height: 44px; }
+.sd-ord-btn svg { flex: none; }
+.sd-ord-words { min-width: 0; max-width: 22rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sd-ord-k { color: var(--ink-2); }
+.sd-ord-n { font-weight: 700; }
+.sd-ord-from {
+  flex: none; padding: 2px var(--sp-8); border-radius: var(--r-pill); background: var(--surface-2);
+  border: 1px solid var(--line); font-size: var(--fs-caption); font-weight: 700; color: var(--ink-2);
+}
+/* Across a phone the button has the room, and at 200% text needs it: names wrap instead of truncating. */
+@media (max-width: 639px) {
+  .sd-ord-btn { width: 100%; flex-wrap: wrap; justify-content: flex-start; }
+  /* A basis in rem: as text grows, where the order is from drops under its name instead of squeezing it. */
+  .sd-ord-words { flex: 1 1 9rem; max-width: none; white-space: normal; overflow-wrap: break-word; text-align: left; }
+  .sd-ord-from { flex: 0 1 auto; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+}
+
+.sd-ord-src {
+  display: flex; flex-direction: column; align-items: flex-start; margin-bottom: var(--sp-12);
+  font-size: var(--fs-small); font-weight: 600; color: var(--ink-2);
+}
+.sd-ord-src p { margin: 0; line-height: 1.5; }
+.sd-ord-full {
+  display: inline-flex; align-items: center; min-height: 44px; border-radius: var(--r-xs);
+  color: var(--coral-text); font-weight: 700; text-underline-offset: 3px;
+}
+.sd-ord-full:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
+
+/* The picker. Its list scrolls on its own, so the title, the search and Close stay put. */
+.sd-ord-list { display: flex; flex-direction: column; gap: var(--sp-8); max-height: min(60vh, 30rem); overflow-y: auto; }
+.sd-ord-group { display: flex; flex-direction: column; gap: 2px; }
+.sd-ord-group + .sd-ord-group { padding-top: var(--sp-8); border-top: 1px solid var(--line); }
+.sd-ord-opt {
+  display: flex; align-items: center; gap: var(--sp-12); width: 100%; min-height: 52px; padding: 6px var(--sp-12);
+  border: none; border-radius: var(--r-sm); background: none; color: var(--ink); font: inherit; text-align: left;
+  cursor: pointer;
+}
+.sd-ord-opt[aria-selected=true] { background: var(--coral-soft); }
+@media (hover: hover) { .sd-ord-opt:not([aria-selected=true]):hover { background: var(--surface-2); } }
+.sd-ord-opt:focus { outline: none; }
+.sd-ord-opt:focus-visible { outline: 2px solid var(--coral); outline-offset: -2px; }
+.sd-ord-opt:active { background: var(--surface-3); }
+.sd-ord-check { flex: none; display: inline-flex; width: 18px; color: var(--ink); }
+.sd-ord-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sd-ord-name { font-size: var(--fs-ui); font-weight: 700; overflow-wrap: anywhere; }
+.sd-ord-detail { font-size: var(--fs-small); font-weight: 500; color: var(--ink-2); overflow-wrap: anywhere; }
+.sd-ord-note { margin: 0; font-size: var(--fs-small); line-height: 1.5; color: var(--ink-2); }
+.sd-orders [role=status] .sd-ord-note { padding-top: var(--sp-12); }
+
+/* An order's own list: a real ordered list, its places in a column before the covers. */
+.sd-ol { margin: 0; padding: 0; list-style: none; }
+.sd-num { flex: none; min-width: 2.25rem; font-size: var(--fs-h2); font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; color: var(--ink); }
+.sd-year { flex: none; min-width: 3.25rem; font-size: var(--fs-ui); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+/* Where Continue resumes. The row says so in words too. */
+.sd-book.is-next { background: var(--coral-soft); }
+.sd-ol .sd-book-t, .sd-ol .sd-book-sub { white-space: normal; overflow-wrap: anywhere; }
+.sd-outside { margin-top: var(--sp-16); }
+.sd-outside .sd-group-link { gap: var(--sp-8); }
+.sd-outside .sd-group-m { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 639px) {
+  .sd-ol .sd-book { flex-wrap: wrap; }
+  .sd-ol .sd-book-text { flex: 1 1 5rem; }
+}

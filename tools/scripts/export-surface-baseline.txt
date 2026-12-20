@@ -173,6 +173,7 @@ BookMetadata
 BookMultiSelectEvent
 BookMultiSelectEvent_SealedType
 BookMultiSelectViewModel
+BookPlaceUi
 BookPlayhead
 BookProgress
 BookProgress_SealedType
@@ -331,6 +332,7 @@ CurrentCover
 CurrentlyListeningUiSession
 CurrentlyListeningUiState
 CurrentlyListeningUiState_SealedType
+DatedBookRow
 DayBucket
 DeepLinkManager
 DeleteConfirmation
@@ -713,6 +715,8 @@ NotificationsUiState_SealedType
 NotificationsViewModel
 NudgeDirection
 ObserveNextInSeriesUseCase
+OrderUndoToken
+OrderedBookRow
 OrganizeAuthorForm
 OrganizePreset
 OrganizePreviewDto
@@ -896,6 +900,7 @@ RestoreFromFileViewModel
 RestoreResult
 RestoredPlayer
 RestrictedBooksViewModel
+ResumeOrderUi
 ResumePhraseDetector
 ReviewUiState
 ReviewUiState_SealedType
@@ -941,6 +946,8 @@ SeriesBookSection
 SeriesCandidate
 SeriesChild
 SeriesCrumb
+SeriesDetailEvent
+SeriesDetailEvent_SealedType
 SeriesDetailUiState
 SeriesDetailUiState_SealedType
 SeriesDetailViewModel
@@ -962,6 +969,13 @@ SeriesLineage
 SeriesNavigation
 SeriesNavigationDetector
 SeriesNavigation_SealedType
+SeriesOrderChoiceUi
+SeriesOrderChoiceUi_SealedType
+SeriesOrderGroupUi
+SeriesOrderList
+SeriesOrderList_SealedType
+SeriesOrderOptionUi
+SeriesOrderUi
 SeriesProgress
 SeriesRepository
 SeriesResumeUi

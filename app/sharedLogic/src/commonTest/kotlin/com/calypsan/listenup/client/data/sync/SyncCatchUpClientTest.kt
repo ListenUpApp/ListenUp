@@ -234,6 +234,48 @@ class SyncCatchUpClientTest :
             }
         }
 
+        test("catchUpTransient fails rather than looping, or passing part of a domain off as all of it, on that page") {
+            runTest {
+                var requestCount = 0
+                val service =
+                    object : FakeSyncStreamService() {
+                        override suspend fun pullDomain(
+                            domain: String,
+                            since: Long,
+                            limit: Int,
+                        ): AppResult<SyncPage> {
+                            requestCount++
+                            // Capped so that a regression ends instead of hanging the suite.
+                            check(requestCount <= 3) { "paging did not terminate: made $requestCount identical requests" }
+                            return AppResult.Success(
+                                syncPageOf(
+                                    domain = "tags",
+                                    serializer = Tag.serializer(),
+                                    items = [Tag("a", "alpha", "alpha", 1L, 100L)],
+                                    nextCursor = null,
+                                    hasMore = true,
+                                ),
+                            )
+                        }
+                    }
+                val catchUp =
+                    SyncCatchUpClient(
+                        channel = RpcChannel.forTest(service),
+                        store = SyncCursorStore(InMemorySyncCursorDao()),
+                        transactionRunner = passThroughTransactionRunner(),
+                    )
+
+                val result = catchUp.catchUpTransient(tagHandler(mutableListOf()))
+
+                // Its callers remove every local row it doesn't name.
+                result
+                    .shouldBeInstanceOf<AppResult.Failure>()
+                    .error
+                    .shouldBeInstanceOf<TransportError.DataMalformed>()
+                requestCount shouldBe 1
+            }
+        }
+
         test("tombstone item triggers handler.onCatchUpItem with isTombstone = true") {
             runTest {
                 val seenItems = mutableListOf<Pair<Tag, Boolean>>()

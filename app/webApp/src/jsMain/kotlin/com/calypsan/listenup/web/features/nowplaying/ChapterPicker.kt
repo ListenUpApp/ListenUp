@@ -1,5 +1,7 @@
 package com.calypsan.listenup.web.features.nowplaying
 
+import com.calypsan.listenup.web.design.AdaptivePanel
+import com.calypsan.listenup.web.design.PanelPlacement
 import com.calypsan.listenup.client.core.DurationFormatter
 import kotlin.time.Duration.Companion.milliseconds
 import org.w3c.dom.AUTO
@@ -29,7 +31,7 @@ import org.w3c.dom.HTMLElement
  * player to a surface it otherwise has no reason to know about. A name and somewhere to land is the
  * whole requirement. The rows, and which one is current, are the shared model's.
  *
- * The shell — a bottom sheet from the phone page, a popover from the bar — comes from [PlayerPanel],
+ * The shell — a bottom sheet from the phone page, a popover from the bar — comes from [AdaptivePanel],
  * shared with every other player panel.
  */
 @Composable
@@ -44,7 +46,7 @@ internal fun ChapterPicker(
     onPick: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    PlayerPanel(
+    AdaptivePanel(
         open = open,
         title = PlayerSheetWords.CHAPTERS,
         panelClass = "chap-dlg",

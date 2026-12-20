@@ -34,6 +34,7 @@ internal val seriesPresentationModule =
         factory {
             SeriesDetailViewModel(
                 seriesRepository = get<SeriesRepository>(),
+                readingOrderRepository = get(),
                 imageRepository = get(),
                 playbackPositionRepository = get(),
                 permissionsRepository = get(),

@@ -139,6 +139,8 @@
   position: fixed; left: 50%; transform: translateX(-50%); bottom: 24px; z-index: 60;
   display: flex; flex-direction: column; align-items: center; gap: var(--sp-8);
   pointer-events: none; max-width: min(560px, calc(100vw - 32px));
+  /* Its own width, not what is left of the half of the window right of centre. */
+  width: max-content;
 }
 .toastwrap .toast { pointer-events: auto; max-width: 100%; white-space: normal; }
 /* The dot is the only colour a toast carries, so it has to mean something: coral for a failure,

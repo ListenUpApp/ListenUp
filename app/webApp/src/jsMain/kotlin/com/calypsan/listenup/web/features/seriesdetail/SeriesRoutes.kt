@@ -3,8 +3,13 @@ package com.calypsan.listenup.web.features.seriesdetail
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.calypsan.listenup.client.presentation.seriesedit.SeriesEditNavAction
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.web.design.ShowActionToast
 import com.calypsan.listenup.web.features.nowplaying.PlaybackSession
 import com.calypsan.listenup.web.features.seriesedit.OpenSeriesEdit
 import com.calypsan.listenup.web.features.seriesedit.SeriesEditPage
@@ -28,6 +33,7 @@ internal fun SeriesRouteContent(
     openSeriesDetail: OpenSeriesDetail,
     openSeriesEdit: OpenSeriesEdit,
     playback: PlaybackSession,
+    onActionToast: ShowActionToast,
 ) {
     if (editingSeriesId != null) {
         SeriesEditRoute(router = router, openSeriesEdit = openSeriesEdit, seriesId = editingSeriesId)
@@ -35,6 +41,17 @@ internal fun SeriesRouteContent(
     }
 
     val session = seriesDetailSession(seriesId, openSeriesDetail)
+    // Bumped by Undo, so focus lands on the order it puts back rather than on the page, where the toast's
+    // vanished button would otherwise leave it.
+    var orderFocusRequest by remember(session) { mutableIntStateOf(0) }
+    OrderFollowedToast(
+        events = session.events,
+        onActionToast = onActionToast,
+        onUndo = { token ->
+            session.onUndoChoice(token)
+            orderFocusRequest++
+        },
+    )
     SeriesDetailPage(
         state = session.state.collectAsState().value,
         onEdit = { router.navigate(Routes.seriesEdit(seriesId)) },
@@ -45,6 +62,9 @@ internal fun SeriesRouteContent(
         onOpenSeries = { id -> router.navigate(Routes.series(id)) },
         onOpenContributor = { id -> router.navigate(Routes.Contributor.detail(id)) },
         onToggleSection = session.onToggleSection,
+        onChooseOrder = session.onChooseOrder,
+        onToggleNotInOrder = session.onToggleNotInOrder,
+        orderFocusRequest = orderFocusRequest,
         addSubSeries = session.addSubSeries.collectAsState().value,
         onAddSubSeriesEvent = session.onAddSubSeriesEvent,
     )

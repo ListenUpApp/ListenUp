@@ -23,6 +23,8 @@ import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderList
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesResumeUi
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.series_continue_book
 import listenup.composeapp.generated.resources.series_continue_title
@@ -36,12 +38,14 @@ import org.jetbrains.compose.resources.stringResource
  *
  * A flat series says "Continue Book 3" / "Start Book 1". A parent page names the book instead —
  * "Continue The Hero of Ages" over "Mistborn Era 1 · Book 3", or "Start The Final Empire" on a series
- * not yet begun — because "Book 3" is ambiguous when the books come from four series.
+ * not yet begun — because "Book 3" is ambiguous when the books come from four series, and beside the numbers of a
+ * user-made order. So any page in one names the book too, over its place in it: "Ultimate Read Order · Book 8", or
+ * its place in its series once Continue has moved on to the books outside the order.
  */
 @Composable
 internal fun ContinueButton(
     state: SeriesDetailUiState.Ready,
-    onBookClick: (String) -> Unit,
+    onPlayBook: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val haptics = LocalHaptics.current
@@ -50,7 +54,7 @@ internal fun ContinueButton(
     // The verb is the ViewModel's, shared with iOS and web: the series is under way once any book is
     // begun or finished, even when the next one has no progress of its own.
     val hasStarted = state.resumeBook?.hasStarted == true
-    val resume = state.resumeBook?.takeIf { state.isGrouped }
+    val resume = state.resumeBook?.takeIf { state.isGrouped || state.order.list is SeriesOrderList.Numbered }
 
     val title: String
     val where: String?
@@ -60,8 +64,7 @@ internal fun ContinueButton(
                 if (hasStarted) Res.string.series_continue_title else Res.string.series_start_title,
                 resume.title,
             )
-        where = resume.sequence?.let { stringResource(Res.string.series_continue_where, resume.seriesName, it) }
-            ?: resume.seriesName
+        where = resumePlace(resume)
     } else {
         val index = state.books.indexOfFirst { it.id == targetId }
         val positionLabel = target.seriesSequenceLabel ?: (index + 1).toString()
@@ -82,7 +85,7 @@ internal fun ContinueButton(
                 .background(MaterialTheme.colorScheme.primary)
                 .clickable {
                     haptics.press()
-                    onBookClick(targetId.value)
+                    onPlayBook(targetId.value)
                 }.padding(horizontal = Spacing.screenMargin, vertical = 8.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
@@ -105,5 +108,17 @@ internal fun ContinueButton(
                 )
             }
         }
+    }
+}
+
+/** Where the book sits: its place in the order being followed, else in its series. */
+@Composable
+private fun resumePlace(resume: SeriesResumeUi): String {
+    val order = resume.order
+    val sequence = resume.sequence
+    return when {
+        order != null -> stringResource(Res.string.series_continue_where, order.name, order.number.toString())
+        sequence != null -> stringResource(Res.string.series_continue_where, resume.seriesName, sequence)
+        else -> resume.seriesName
     }
 }

@@ -4,9 +4,11 @@ import com.calypsan.listenup.api.SeriesService
 import com.calypsan.listenup.api.sync.SeriesSyncPayload
 import com.calypsan.listenup.api.sync.SyncDomains
 import com.calypsan.listenup.client.data.remote.rpcChannel
+import com.calypsan.listenup.client.data.repository.ReadingOrderRepositoryImpl
 import com.calypsan.listenup.client.data.repository.SeriesEditRepositoryImpl
 import com.calypsan.listenup.client.data.repository.SeriesRepositoryImpl
 import com.calypsan.listenup.client.data.sync.SyncDomainHandler
+import com.calypsan.listenup.client.domain.repository.ReadingOrderRepository
 import com.calypsan.listenup.client.domain.repository.SeriesEditRepository
 import com.calypsan.listenup.client.domain.usecase.series.ObserveNextInSeriesUseCase
 import com.calypsan.listenup.client.domain.usecase.series.UpdateSeriesUseCase
@@ -24,6 +26,9 @@ import org.koin.dsl.module
  *  - [com.calypsan.listenup.client.data.local.db.SeriesDao] — `persistenceModule`
  *  - [com.calypsan.listenup.client.data.local.db.BookDao] — `persistenceModule`
  *  - [com.calypsan.listenup.client.data.local.db.SearchDao] — `persistenceModule`
+ *  - the three reading-order DAOs and [com.calypsan.listenup.client.data.local.db.PublicProfileDao] —
+ *    `persistenceModule`
+ *  - [com.calypsan.listenup.client.domain.repository.AuthSession] — `authModule`
  *  - the [com.calypsan.listenup.api.SearchService] `RpcChannel` — `searchModule`
  *  - [com.calypsan.listenup.client.domain.repository.NetworkMonitor] — platform device module
  *  - [com.calypsan.listenup.client.domain.repository.ImageStorage] — platform storage module
@@ -57,6 +62,18 @@ internal val seriesModule: Module =
                 channel = rpcChannel(),
                 seriesDao = get(),
                 offlineEditor = get(),
+            )
+        }
+
+        // ReadingOrderRepository — the orders made for a series, and which one the reader follows.
+        single<ReadingOrderRepository> {
+            ReadingOrderRepositoryImpl(
+                orderDao = get(),
+                entryDao = get(),
+                followDao = get(),
+                publicProfileDao = get(),
+                offlineEditor = get(),
+                authSession = get(),
             )
         }
 

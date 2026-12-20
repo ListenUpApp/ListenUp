@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.features.nowplaying
 
+import com.calypsan.listenup.web.design.panelPlacementFor
 import androidx.compose.runtime.Composable
 import org.w3c.dom.events.Event
 import androidx.compose.runtime.setValue
