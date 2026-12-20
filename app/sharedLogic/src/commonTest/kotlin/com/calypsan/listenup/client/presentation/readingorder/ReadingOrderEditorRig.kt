@@ -21,7 +21,11 @@ import com.calypsan.listenup.core.ReadingOrderId
 import com.calypsan.listenup.core.error.ErrorBus
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -44,6 +48,15 @@ internal class HeldUpOrders(
     /** The entry ids of every reorder asked for. */
     val reorders = mutableListOf<List<String>>()
 
+    /** Every name a rename was asked for, as given, at the moment it was asked. */
+    val renames = mutableListOf<String>()
+
+    /** While true, a new read of the orders never answers, as when the page is closing before the read returns. */
+    var readsHang = false
+
+    override fun observeReadingOrders(): Flow<ReadingOrders> =
+        flow { if (readsHang) awaitCancellation() else emitAll(orders.observeReadingOrders()) }
+
     override suspend fun reorder(
         id: ReadingOrderId,
         orderedEntryIds: List<ReadingOrderEntryId>,
@@ -57,6 +70,7 @@ internal class HeldUpOrders(
         id: ReadingOrderId,
         name: String,
     ): AppResult<Unit> {
+        renames += name
         beforeWriting()
         return orders.rename(id, name)
     }

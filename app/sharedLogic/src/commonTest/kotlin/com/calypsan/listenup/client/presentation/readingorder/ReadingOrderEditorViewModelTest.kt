@@ -213,6 +213,31 @@ class ReadingOrderEditorViewModelTest :
             }
         }
 
+        test("leaving starts the rename at once, without waiting to read the order") {
+            runTest {
+                val editor = openEditor()
+                // A closing browser tab goes before a read can return.
+                editor.writes.readsHang = true
+
+                editor.viewModel.commitNameOnLeaving("Reading with Vin")
+
+                editor.writes.renames shouldBe ["Reading with Vin"]
+            }
+        }
+
+        test("leaving an order that was deleted meanwhile says nothing") {
+            runTest {
+                val editor = openEditor()
+                editor.failWith(ReadingOrderError.NotFound())
+
+                editor.errorBus.errors.test {
+                    editor.viewModel.commitNameOnLeaving("Reading with Vin")
+                    advanceUntilIdle()
+                    expectNoEvents()
+                }
+            }
+        }
+
         test("a new name is saved on the way out, and the saved one is left alone") {
             runTest {
                 val editor = openEditor()

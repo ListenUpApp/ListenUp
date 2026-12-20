@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.presentation.readingorder
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.calypsan.listenup.api.error.AppError
+import com.calypsan.listenup.api.error.ReadingOrderError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.ReadingOrder
 import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
@@ -148,14 +149,23 @@ class ReadingOrderEditorViewModel internal constructor(
     /**
      * Save [name] as the screen closes, when there is no field left to show an error under: a name that is refused is
      * reported like any other failure. Does nothing when [name] is the one the screen was showing as saved, or the
-     * one [finish] closed it with.
+     * one [finish] closed it with. Unless a change made before it is still being saved, the save has started by the
+     * time this returns.
      */
     fun commitNameOnLeaving(name: String) {
         if (open() == null) return
         val shown = shownName()
+        // No read of the order first: a closing browser tab is gone before one returns. With no write ahead of it,
+        // the rename has started by the time this returns. The repository leaves a name that is already stored alone.
         write {
-            if (name.trim() == finishing) return@write
-            saveName(name, shown)?.let { errorBus.emit(it) }
+            val trimmed = name.trim()
+            if (trimmed == finishing || trimmed == shown) return@write
+            when (val result = readingOrderRepository.rename(id, name)) {
+                is AppResult.Success -> clearNameError()
+
+                // Deleted meanwhile: there is no name left to save.
+                is AppResult.Failure -> if (result.error !is ReadingOrderError.NotFound) errorBus.emit(result.error)
+            }
         }
     }
 
