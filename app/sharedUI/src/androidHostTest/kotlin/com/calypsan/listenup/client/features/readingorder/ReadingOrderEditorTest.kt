@@ -20,7 +20,6 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -29,7 +28,6 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -58,8 +56,6 @@ import com.calypsan.listenup.client.testing.assertNotClipped
 import com.calypsan.listenup.client.testing.assertTouchTargetAtLeast
 import com.calypsan.listenup.client.testing.isLiveRegion
 import com.calypsan.listenup.core.error.ErrorBus
-import io.kotest.matchers.collections.shouldBeEmpty
-import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.comparables.shouldBeGreaterThan
 import io.kotest.matchers.comparables.shouldBeLessThan
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -395,74 +391,6 @@ class ReadingOrderEditorTest {
     }
 
     @Test
-    fun `after a removal focus goes to the book that took its place`() {
-        render(
-            actions =
-                log.actions.copy(
-                    onRemove = { id ->
-                        val left = EditorFixtures.rows.filterNot { it.entryId == id }
-                        state = EditorFixtures.ready(left.mapIndexed { index, row -> row.copy(number = index + 1) })
-                    },
-                ),
-        )
-
-        runAction("The Hero of Ages", "Remove from order")
-        composeRule.waitForIdle()
-
-        row("Warbreaker").assertIsFocused()
-    }
-
-    @Test
-    fun `after the last book goes focus goes to the books' heading`() {
-        render(
-            EditorFixtures.ready(EditorFixtures.rows.take(1)),
-            actions = log.actions.copy(onRemove = { state = EditorFixtures.ready([]) }),
-        )
-
-        runAction("Elantris", "Remove from order")
-        composeRule.waitForIdle()
-
-        composeRule.onNode(isHeading() and hasText("Books · 0")).assertIsFocused()
-    }
-
-    @Test
-    fun `after a move focus stays with the book moved`() {
-        render(actions = log.actions.copy(onMoveToTop = { id -> moveHeldRow(id, toIndex = 0) }))
-
-        runAction("The Hero of Ages", "Move to top")
-        composeRule.waitForIdle()
-
-        row("The Hero of Ages").assertIsFocused()
-    }
-
-    @Test
-    fun `a move that changed nothing isn't followed when the order changes later`() {
-        render(EditorFixtures.ready(EditorFixtures.manyRows(40)))
-
-        runAction("Title 1", "Move to bottom")
-        composeRule.mainClock.advanceTimeBy(2_000)
-        val rows = EditorFixtures.manyRows(40)
-        state = EditorFixtures.ready((rows.drop(1) + rows.first()).mapIndexed { index, row -> row.copy(number = index + 1) })
-        composeRule.waitForIdle()
-
-        // Not scrolled down after it: the top of the editor is still in view.
-        nameField.assertIsDisplayed()
-    }
-
-    @Test
-    fun `what was announced is taken away once spoken, so a screen reader can't land on it later`() {
-        render()
-
-        send(ReadingOrderEditorEvent.Moved("The Final Empire", 2, 12))
-        val announced = isLiveRegion() and hasContentDescription("The Final Empire, position 2 of 12")
-        composeRule.onNode(announced).assertExists()
-        composeRule.mainClock.advanceTimeBy(5_000)
-        composeRule.waitForIdle()
-
-        composeRule.onNode(announced).assertDoesNotExist()
-    }
-
-    @Test
     fun `each move, lift and drop is announced where a screen reader can hear it`() {
         TalkBackOrder.enableAccessibility()
         render()
@@ -616,9 +544,7 @@ class ReadingOrderEditorTest {
         isOpen = false
         composeRule.waitForIdle()
 
-        // Saving the name on the way out may come after: only that the row went back matters here.
-        log.calls shouldContain "cancelLift"
-        log.calls.filter { it.startsWith("drop") }.shouldBeEmpty()
+        log.calls.last() shouldBe "cancelLift"
     }
 
     @Test
@@ -829,8 +755,7 @@ class ReadingOrderEditorTest {
         return bus
     }
 
-    /** The error has reached the screen: shown, or held until what covers the snackbar closes. */
-    private fun errorArrives() = composeRule.waitForIdle()
+    private fun showsAnError() = composeRule.waitUntil(timeoutMillis = 5_000) { snackbars.currentSnackbarData != null }
 
     @Test
     fun `an error arriving over the list of books leaves the list open`() {
@@ -839,7 +764,7 @@ class ReadingOrderEditorTest {
         composeRule.onNodeWithText("Add books from Cosmere").assertExists()
 
         bus.emit(TransportError.NetworkUnavailable())
-        errorArrives()
+        showsAnError()
 
         composeRule.onNodeWithText("Add books from Cosmere").assertExists()
         log.calls shouldBe []
@@ -853,7 +778,7 @@ class ReadingOrderEditorTest {
             )
 
         bus.emit(TransportError.NetworkUnavailable())
-        errorArrives()
+        showsAnError()
 
         composeRule.onNodeWithText("Delete Ultimate Read Order?").assertExists()
         log.calls shouldBe []

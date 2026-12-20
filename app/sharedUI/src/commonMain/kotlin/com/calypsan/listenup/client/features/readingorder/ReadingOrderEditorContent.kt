@@ -1,6 +1,5 @@
 package com.calypsan.listenup.client.features.readingorder
 
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,10 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,10 +65,6 @@ import com.calypsan.listenup.client.features.readingorder.components.OrderRowDra
 import com.calypsan.listenup.client.features.readingorder.components.rememberOrderRowDrag
 import com.calypsan.listenup.client.presentation.readingorder.ReadingOrderEditorUiState
 import com.calypsan.listenup.client.presentation.seriesdetail.OrderedBookRow
-import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.series_order_add_books
 import listenup.composeapp.generated.resources.series_order_books_heading
@@ -108,9 +100,6 @@ internal fun ReadingOrderEditorContent(
         currentWindowAdaptiveInfoV2().windowSizeClass.isWidthAtLeastBreakpoint(
             WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND,
         )
-    // One list for both layouts, so that turning the device keeps the reader's place in it.
-    val list = rememberLazyListState()
-    KeepPlaceAcrossLayouts(list = list, isWide = isWide)
     ListenUpScaffold(
         topBar = {
             ListenUpTopAppBar(
@@ -133,7 +122,6 @@ internal fun ReadingOrderEditorContent(
                     )
                     OrderBooks(
                         rows = state.rows,
-                        list = list,
                         actions = actions,
                         onAddBooks = onAddBooks,
                         modifier = Modifier.weight(1f - DETAILS_SHARE).fillMaxHeight(),
@@ -142,7 +130,6 @@ internal fun ReadingOrderEditorContent(
             } else {
                 OrderBooks(
                     rows = state.rows,
-                    list = list,
                     actions = actions,
                     onAddBooks = onAddBooks,
                     modifier = Modifier.fillMaxSize().padding(horizontal = Spacing.lg),
@@ -215,15 +202,14 @@ private data class AfterChange(
 @Composable
 private fun OrderBooks(
     rows: List<OrderedBookRow>,
-    list: LazyListState,
     actions: ReadingOrderEditorActions,
     onAddBooks: () -> Unit,
     modifier: Modifier = Modifier,
     above: (@Composable () -> Unit)? = null,
 ) {
     val haptics = LocalHaptics.current
+    val list = rememberLazyListState()
     val ids = rows.map { it.entryId }
-    val currentIds by rememberUpdatedState(ids)
     val focus = remember { EditorFocus() }
     var afterChange by remember { mutableStateOf<AfterChange?>(null) }
     val drag =
@@ -248,17 +234,11 @@ private fun OrderBooks(
                 ),
         )
 
-    LaunchedEffect(afterChange) {
-        val change = afterChange ?: return@LaunchedEffect
-        // An action that does anything changes the rows at once. One that did nothing leaves nothing to follow, and
-        // a later change from elsewhere mustn't be taken for it.
-        val changed =
-            withTimeoutOrNull(ACTION_SETTLES_WITHIN) { snapshotFlow { currentIds }.first { it != change.before } }
-        if (changed != null) {
-            val index = list.indexToShow(change.entryId, changed, headers = if (above != null) 2 else 1)
-            if (index != null) list.animateScrollToItem(index)
-            focus.moveTo(change.entryId)
-        }
+    LaunchedEffect(ids, afterChange) {
+        val change = afterChange?.takeIf { it.before != ids } ?: return@LaunchedEffect
+        val index = list.indexToShow(change.entryId, ids, headers = if (above != null) 2 else 1)
+        if (index != null) list.animateScrollToItem(index)
+        focus.moveTo(change.entryId)
         afterChange = null
     }
 
@@ -270,13 +250,13 @@ private fun OrderBooks(
     ) {
         if (above != null) item(key = DETAILS_KEY, contentType = DETAILS_KEY) { above() }
         item(key = HEADING_KEY, contentType = HEADING_KEY) {
-            BooksHeading(count = rows.size, headingFocus = focus.heading, onAddBooks = onAddBooks)
+            BooksHeading(count = rows.size, addFocus = focus.addButton, onAddBooks = onAddBooks)
         }
         if (rows.isEmpty()) {
             item(key = "empty", contentType = "empty") { NoBooks() }
         }
-        entryRows(rows = rows, drag = drag, focus = focus, pinnedId = afterChange?.entryId) { id, action ->
-            val index = ids.indexOf(id)
+        entryRows(rows = rows, drag = drag, focus = focus, pinnedId = afterChange?.entryId) { index, action ->
+            val id = ids[index]
             val goesTo =
                 if (action == OrderEntryAction.Remove) ids.getOrNull(index + 1) ?: ids.getOrNull(index - 1) else id
             afterChange = AfterChange(entryId = goesTo, before = ids)
@@ -296,7 +276,7 @@ private fun LazyListScope.entryRows(
     drag: OrderRowDrag,
     focus: EditorFocus,
     pinnedId: String?,
-    onAction: (entryId: String, OrderEntryAction) -> Unit,
+    onAction: (index: Int, OrderEntryAction) -> Unit,
 ) {
     itemsIndexed(items = rows, key = { _, row -> row.entryId }, contentType = { _, _ -> "entry" }) { index, row ->
         val isLifted = drag.liftedId == row.entryId
@@ -306,8 +286,8 @@ private fun LazyListScope.entryRows(
             index = index,
             count = rows.size,
             drag = drag,
-            focus = focus.rowOf(row.entryId),
-            onAction = { onAction(row.entryId, it) },
+            menuFocus = focus.menuOf(row.entryId),
+            onAction = { onAction(index, it) },
             modifier = settling(isLifted),
         )
     }
@@ -349,37 +329,16 @@ private suspend fun LazyListState.indexToShow(
     return if (isWhole) null else index + headers
 }
 
-/**
- * Where focus is sent after a change: to a row, or to the books' heading. Both take focus in touch mode too, unlike a
- * button, so that a screen reader's focus can go with it instead of falling back to the top of the screen.
- */
+/** Where keyboard focus can be sent after a change: any row's menu, or "Add books". */
 private class EditorFocus {
-    val heading = FocusRequester()
-    private val rows = mutableMapOf<String, FocusRequester>()
+    val addButton = FocusRequester()
+    private val menus = mutableMapOf<String, FocusRequester>()
 
-    fun rowOf(entryId: String): FocusRequester = rows.getOrPut(entryId) { FocusRequester() }
+    fun menuOf(entryId: String): FocusRequester = menus.getOrPut(entryId) { FocusRequester() }
 
-    /** To [entryId]'s row, or to the heading for null, when no row is left. */
+    /** To [entryId]'s menu, or to "Add books" for null. Does nothing in touch mode, where buttons take no focus. */
     fun moveTo(entryId: String?) {
-        val _ = (if (entryId == null) heading else rowOf(entryId)).requestFocus()
-    }
-}
-
-/**
- * Keeps the reader's place in [list] when the layout changes, as turning the device does: narrow, the order's details
- * are the list's first item, and wide they sit beside it, so every book's index moves by one.
- */
-@Composable
-private fun KeepPlaceAcrossLayouts(
-    list: LazyListState,
-    isWide: Boolean,
-) {
-    var laidOutWide by rememberSaveable { mutableStateOf(isWide) }
-    LaunchedEffect(isWide) {
-        if (laidOutWide == isWide) return@LaunchedEffect
-        laidOutWide = isWide
-        val index = list.firstVisibleItemIndex + if (isWide) -1 else 1
-        list.scrollToItem(index.coerceAtLeast(0), list.firstVisibleItemScrollOffset)
+        val _ = (if (entryId == null) addButton else menuOf(entryId)).requestFocus()
     }
 }
 
@@ -388,7 +347,7 @@ private fun KeepPlaceAcrossLayouts(
 @Composable
 private fun BooksHeading(
     count: Int,
-    headingFocus: FocusRequester,
+    addFocus: FocusRequester,
     onAddBooks: () -> Unit,
 ) {
     val haptics = LocalHaptics.current
@@ -401,13 +360,14 @@ private fun BooksHeading(
             text = stringResource(Res.string.series_order_books_heading, count),
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.focusRequester(headingFocus).focusable().semantics { heading() },
+            modifier = Modifier.semantics { heading() },
         )
         FilledTonalButton(
             onClick = {
                 haptics.press()
                 onAddBooks()
             },
+            modifier = Modifier.focusRequester(addFocus),
         ) {
             Icon(ListenUpIcons.AddFilled, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
             Spacer(Modifier.width(ButtonDefaults.IconSpacing))
@@ -430,31 +390,16 @@ private fun NoBooks() {
     }
 }
 
-/**
- * Speaks [text] whenever it changes. It has a size, if a tiny one, because a node without one isn't reported. Once
- * spoken it is taken away, so that a screen reader moving through the screen later doesn't land on old news.
- */
+/** Speaks [text] whenever it changes. It has a size, if a tiny one, because a node without one isn't reported. */
 @Composable
 private fun Announcement(text: String) {
-    var spoken by remember { mutableStateOf("") }
-    LaunchedEffect(text) {
-        spoken = text
-        delay(ANNOUNCEMENT_HOLD)
-        spoken = ""
-    }
     Box(
         Modifier.size(1.dp).semantics {
             liveRegion = LiveRegionMode.Polite
-            if (spoken.isNotEmpty()) contentDescription = spoken
+            contentDescription = text
         },
     )
 }
-
-/** Long enough for a screen reader to have taken up what was announced. */
-private val ANNOUNCEMENT_HOLD = 3.seconds
-
-/** A move, a removal: the rows show it within a frame when it does anything. */
-private val ACTION_SETTLES_WITHIN = 1.seconds
 
 /** How much of a wide window the order's name and series take; its books have the rest. */
 private const val DETAILS_SHARE = 0.4f

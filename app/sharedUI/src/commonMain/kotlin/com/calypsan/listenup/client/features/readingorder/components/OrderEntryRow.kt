@@ -1,7 +1,6 @@
 package com.calypsan.listenup.client.features.readingorder.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -89,7 +88,7 @@ internal fun entryActions(
  * a long press on the book itself; the menu and the screen reader's actions do the same without dragging.
  *
  * @param index the row's place among [count], from 0.
- * @param focus moves focus to the row, a screen reader's with it.
+ * @param menuFocus moves keyboard focus to the row's menu button.
  */
 @Composable
 internal fun OrderEntryRow(
@@ -97,7 +96,7 @@ internal fun OrderEntryRow(
     index: Int,
     count: Int,
     drag: OrderRowDrag,
-    focus: FocusRequester,
+    menuFocus: FocusRequester,
     onAction: (OrderEntryAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -123,8 +122,6 @@ internal fun OrderEntryRow(
                 .shadow(if (isLifted) LIFTED_ELEVATION else 0.dp, shape)
                 .clip(shape)
                 .background(if (isLifted) colors.primaryContainer else segmentColor)
-                .focusRequester(focus)
-                .focusable()
                 .semantics(mergeDescendants = true) { customActions = spokenActions }
                 .heightIn(min = ROW_HEIGHT),
         verticalAlignment = Alignment.CenterVertically,
@@ -154,7 +151,7 @@ internal fun OrderEntryRow(
         ) {
             EntryText(row = row, isLifted = isLifted)
         }
-        EntryMenu(title = row.book.title, actions = offered, onAction = onAction)
+        EntryMenu(title = row.book.title, actions = offered, focus = menuFocus, onAction = onAction)
     }
 }
 
@@ -195,6 +192,7 @@ private fun RowScope.EntryText(
 private fun EntryMenu(
     title: String,
     actions: List<OrderEntryAction>,
+    focus: FocusRequester,
     onAction: (OrderEntryAction) -> Unit,
 ) {
     val haptics = LocalHaptics.current
@@ -205,6 +203,7 @@ private fun EntryMenu(
                 haptics.press()
                 isOpen = true
             },
+            modifier = Modifier.focusRequester(focus),
         ) {
             Icon(ListenUpIcons.MoreVert, stringResource(Res.string.series_order_options_a11y, title))
         }
