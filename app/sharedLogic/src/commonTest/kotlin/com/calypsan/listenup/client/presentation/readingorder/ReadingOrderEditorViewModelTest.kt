@@ -975,6 +975,30 @@ class ReadingOrderEditorViewModelTest :
             }
         }
 
+        test("a delete dialog opened again waits for its own count, not the one asked for before") {
+            runTest {
+                val editor = openEditor()
+                val first = CompletableDeferred<Unit>()
+                editor.orders.beforeCounting = { first.await() }
+                editor.viewModel.openDelete()
+                runCurrent()
+                editor.viewModel.dismissDelete()
+
+                val second = CompletableDeferred<Unit>()
+                editor.orders.beforeCounting = { second.await() }
+                editor.viewModel.openDelete()
+                editor.orders.followers = 3
+                first.complete(Unit)
+                runCurrent()
+                editor.ready.deletion?.followers shouldBe OrderFollowersUi.Counting
+
+                editor.orders.followers = 4
+                second.complete(Unit)
+                runCurrent()
+                editor.ready.deletion?.followers shouldBe OrderFollowersUi.People(4, includesYou = false)
+            }
+        }
+
         test("following another order isn't following this one") {
             runTest {
                 val choices = mapOf(SeriesId("cosmere") to ReadingOrderChoice.PublicationOrder)

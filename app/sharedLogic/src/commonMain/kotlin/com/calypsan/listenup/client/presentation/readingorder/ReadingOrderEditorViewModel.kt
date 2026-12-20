@@ -21,6 +21,7 @@ import com.calypsan.listenup.core.ReadingOrderId
 import com.calypsan.listenup.core.error.ErrorBus
 import com.calypsan.listenup.domain.readingorder.ReadingOrderArrangement
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -103,6 +104,9 @@ class ReadingOrderEditorViewModel internal constructor(
 
     /** The name [finish] is saving, or has saved or reported. Null again when that name was refused. */
     private var finishing: String? = null
+
+    /** The question to the server how many people follow the order, for the delete dialog that is open. */
+    private var counting: Job? = null
 
     /** The removals that can still be undone. */
     private val undoable = mutableMapOf<RemovedBookToken, RemovedBook>()
@@ -442,7 +446,8 @@ class ReadingOrderEditorViewModel internal constructor(
     fun openDelete() {
         if (open() == null || inputs.value.deletion != null) return
         inputs.update { it.copy(deletion = Deletion()) }
-        val _ =
+        counting?.cancel()
+        counting =
             viewModelScope.launch {
                 val count = withTimeoutOrNull(FOLLOWER_COUNT_WAIT) { readingOrderRepository.followerCount(id) }
                 inputs.update { it.copy(deletion = it.deletion?.copy(followerCount = count, isCounting = false)) }
@@ -451,7 +456,9 @@ class ReadingOrderEditorViewModel internal constructor(
 
     /** Close the dialog without deleting. Does nothing once deleting has begun. */
     fun dismissDelete() {
-        inputs.update { if (it.deletion?.isDeleting == true) it else it.copy(deletion = null) }
+        if (inputs.value.deletion?.isDeleting == true) return
+        counting?.cancel()
+        inputs.update { it.copy(deletion = null) }
     }
 
     /**
