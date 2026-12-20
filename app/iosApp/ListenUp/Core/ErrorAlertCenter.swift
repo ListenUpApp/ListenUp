@@ -8,13 +8,19 @@ import SwiftUI
 /// failure happening again later is a new alert rather than the one already dismissed.
 struct ErrorAlert: Identifiable, Equatable, Sendable {
     let id: UUID
+    let title: String
     /// An `AppError.message`: user-facing-quality and period-terminated by contract, so it is shown
-    /// verbatim.
-    let message: String
+    /// verbatim. Nil when the title says it all.
+    let message: String?
 
-    init(id: UUID = UUID(), message: String) {
+    init(id: UUID = UUID(), title: String = String(localized: "common.something_went_wrong"), message: String?) {
         self.id = id
+        self.title = title
         self.message = message
+    }
+
+    func saysTheSame(as other: ErrorAlert) -> Bool {
+        title == other.title && message == other.message
     }
 }
 
@@ -33,9 +39,8 @@ struct ErrorAlert: Identifiable, Equatable, Sendable {
 /// `maxQueued` the oldest *waiting* alert is dropped, because the newest is what the user just did.
 ///
 /// **Why dismissing and showing the next are two steps.** Swapping the next alert in during the
-/// first one's dismissal would keep the presentation flag true throughout, and SwiftUI does not
-/// reliably re-present an alert whose flag never went false. So `dismissCurrent()` clears the slot,
-/// and the host calls `showNext()` once the first alert has gone.
+/// first one's dismissal would read as one alert changing its words. So `dismissCurrent()` clears the
+/// slot, and the host calls `showNext()` once the first alert has gone.
 @Observable
 final class ErrorAlertCenter {
     /// Past this, the oldest waiting alert is dropped. Four is already more than anyone reads.
@@ -52,9 +57,10 @@ final class ErrorAlertCenter {
     var hasWaiting: Bool { !queue.isEmpty }
 
     /// Show `message`, or queue it behind the alert already showing.
-    func post(_ message: String) {
-        if current?.message == message || queue.contains(where: { $0.message == message }) { return }
-        let alert = ErrorAlert(message: message)
+    func post(_ message: String) { post(ErrorAlert(message: message)) }
+
+    func post(_ alert: ErrorAlert) {
+        if current?.saysTheSame(as: alert) == true || queue.contains(where: alert.saysTheSame) { return }
         guard current == nil, queue.isEmpty else {
             queue.append(alert)
             if queue.count > Self.maxQueued { queue.removeFirst() }
@@ -80,32 +86,53 @@ private struct ErrorAlertHost: ViewModifier {
     /// With several windows, only the front one presents the shared alert.
     let isFrontWindow: Bool
 
+    @State private var alertWindow = ErrorAlertWindow()
+    @State private var scene: UIWindowScene?
+
     func body(content: Content) -> some View {
-        content.alert(
-            String(localized: "common.something_went_wrong"),
-            isPresented: Binding(
-                get: { isFrontWindow && center.current != nil },
-                set: { if !$0 { center.dismissCurrent() } }
-            ),
-            presenting: center.current
-        ) { _ in
-            // Informational: nothing to choose, so OK is the right title (HIG, Alerts).
-            Button(String(localized: "common.ok"), role: .cancel) {}
-        } message: { alert in
-            Text(alert.message)
-        }
-        .task(id: center.current == nil && center.hasWaiting) {
-            guard center.current == nil, center.hasWaiting else { return }
-            // Let the dismissed alert finish leaving before the next one arrives.
-            try? await Task.sleep(for: .milliseconds(400))
-            center.showNext()
+        content
+            .background(SceneReader { scene = $0 }.accessibilityHidden(true))
+            .onChange(of: isFrontWindow && scene != nil ? center.current : nil, initial: true) { _, alert in
+                alertWindow.show(alert, in: scene) { center.dismissCurrent() }
+            }
+            .task(id: center.current == nil && center.hasWaiting) {
+                guard center.current == nil, center.hasWaiting else { return }
+                // Let the dismissed alert finish leaving before the next one arrives.
+                try? await Task.sleep(for: .milliseconds(400))
+                center.showNext()
+            }
+    }
+}
+
+/// Reports the window scene it is in. It says nothing on leaving one: a full-screen cover takes the views beneath it
+/// out of their window, and the scene is still theirs.
+private struct SceneReader: UIViewRepresentable {
+    let onScene: (UIWindowScene) -> Void
+
+    func makeUIView(context: Context) -> SceneView {
+        let view = SceneView()
+        view.isUserInteractionEnabled = false
+        view.onScene = onScene
+        return view
+    }
+
+    func updateUIView(_ uiView: SceneView, context: Context) { uiView.onScene = onScene }
+
+    final class SceneView: UIView {
+        var onScene: ((UIWindowScene) -> Void)?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard let scene = window?.windowScene else { return }
+            // Later: this may run while SwiftUI is updating its views, which is no time to change their state.
+            Task { onScene?(scene) }
         }
     }
 }
 
 extension View {
-    /// Presents `center`'s errors as a system alert, in the front window only. Apply once per window,
-    /// on the authenticated shell.
+    /// Presents `center`'s errors as a system alert over whatever the window has open, in the front window only. Apply
+    /// once per window, on the authenticated shell.
     func errorAlertHost(_ center: ErrorAlertCenter, isFrontWindow: Bool) -> some View {
         modifier(ErrorAlertHost(center: center, isFrontWindow: isFrontWindow))
     }
