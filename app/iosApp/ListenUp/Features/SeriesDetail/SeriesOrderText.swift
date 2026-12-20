@@ -27,6 +27,9 @@ enum SeriesOrderText {
         return joined(makerName.map(by), count)
     }
 
+    /// "Edit “Ultimate Read Order”…"
+    static func edit(_ orderName: String) -> String { String(localized: .seriesOrderEditIos(orderName)) }
+
     /// "Search 11 orders"
     static func search(_ count: Int) -> String {
         String(format: String(localized: "series.order_search"), Int32(count))

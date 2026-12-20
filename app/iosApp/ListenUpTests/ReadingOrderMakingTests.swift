@@ -1,0 +1,78 @@
+import Foundation
+import ListenupContract
+import Shared
+import Testing
+@testable import ListenUp
+
+private typealias Fixture = ReadingOrderEditorFixture
+
+/// Making an order from the series page, and the note about new books.
+@Suite("Making a reading order")
+struct ReadingOrderMakingTests {
+    private typealias Page = SeriesOrderFixture
+
+    private func making(_ ready: SeriesDetailUiStateReady) -> SeriesOrderMaking { SeriesOrderMaking(ready) }
+
+    @Test func withoutThePermissionThereIsNothingToOffer() {
+        let ready = Page.ready(order: Page.following())
+        #expect(!making(ready).isOffered)
+        #expect(SeriesOrderPage(ready).editable == nil)
+    }
+
+    @Test func theOrderShowingIsTheOneToEdit() {
+        let page = SeriesOrderPage(Page.ready(order: Page.following(canEdit: true), canMakeOrders: true))
+        #expect(page.editable?.name == "Ultimate Read Order")
+        #expect(page.editable?.pick == Page.ultimatePick)
+    }
+
+    @Test func aRefusedNameStaysInTheSheet() {
+        let refused = NewOrderUi(nameError: Fixture.nameTaken, isCreating: false)
+        let form = making(Page.ready(canMakeOrders: true, newOrder: refused)).form
+        #expect(form == NewOrderForm(
+            nameError: "This series already has a reading order with that name.", isCreating: false
+        ))
+    }
+
+    @Test func theMakerHearsAboutNewBooks() {
+        let nudge = NewBooksNudgeUi(orderId: "ultimate", seriesName: "Cosmere", count: 2)
+        #expect(making(Page.ready(nudge: nudge)).newBooks
+            == NewBooksNote(
+                orderId: "ultimate", text: "2 new books in Cosmere aren't in this order", action: "Add Them"
+            ))
+    }
+
+    /// The editor is another sheet: it opens once the name sheet has left, whichever of the two is told first.
+    @Test func theEditorOpensOnceTheNameSheetHasGone() {
+        let open = Page.ready(canMakeOrders: true, newOrder: NewOrderUi(nameError: nil, isCreating: true))
+        let closed = Page.ready(canMakeOrders: true)
+
+        let madeFirst = Page.observer(open)
+        madeFirst.handle(OrderMade(orderId: "new", seriesId: "page"))
+        #expect(madeFirst.orderToEdit == nil)
+        madeFirst.apply(closed)
+        #expect(madeFirst.orderToEdit == nil)
+        madeFirst.newOrderSheetClosed()
+        #expect(madeFirst.orderToEdit == "new")
+        madeFirst.editorOpened()
+        #expect(madeFirst.orderToEdit == nil)
+
+        let goneFirst = Page.observer(open)
+        goneFirst.apply(closed)
+        goneFirst.newOrderSheetClosed()
+        #expect(goneFirst.orderToEdit == nil)
+        goneFirst.handle(OrderMade(orderId: "new", seriesId: "page"))
+        #expect(goneFirst.orderToEdit == "new")
+    }
+
+    @Test func theObserverListensForOrdersMade() async throws {
+        let observer = SeriesDetailObserver(
+            viewModel: Dependencies.shared.createSeriesDetailViewModel(),
+            events: ListedEvents(events: [any SeriesDetailEvent]()),
+            ordersMade: ListedEvents(events: [OrderMade(orderId: "new", seriesId: "page")]),
+            playerObserver: .detached(PlayerUiStateNothingLoaded.shared),
+            announce: { _ in }
+        )
+        for _ in 0..<200 where observer.orderToEdit == nil { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(observer.orderToEdit == "new")
+    }
+}

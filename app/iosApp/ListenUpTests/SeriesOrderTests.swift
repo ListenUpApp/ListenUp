@@ -222,6 +222,7 @@ struct SeriesOrderAnnouncementTests {
         let observer = SeriesDetailObserver(
             viewModel: Dependencies.shared.createSeriesDetailViewModel(),
             events: events,
+            ordersMade: ListedEvents(events: [OrderMade]()),
             playerObserver: .detached(PlayerUiStateNothingLoaded.shared),
             announce: { spoken.append($0) }
         )
