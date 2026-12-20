@@ -60,14 +60,15 @@ import com.calypsan.listenup.client.features.seriesedit.components.AddSubSeriesS
 import com.calypsan.listenup.client.presentation.seriesedit.AddSubSeriesEvent
 import com.calypsan.listenup.client.design.components.DetailUnavailable
 import com.calypsan.listenup.client.design.components.FloatingBackButton
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.viewModelScope
 import com.calypsan.listenup.client.design.components.SegmentGap
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.features.seriesdetail.components.NewReadingOrderDialog
 import com.calypsan.listenup.client.features.seriesdetail.components.SeriesOrderSheet
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderList
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.job
 
 /**
  * Series detail — a color-blocked hero with the expressive fanned cover deck, a "Continue"
@@ -96,21 +97,15 @@ fun SeriesDetailScreen(
 ) {
     LaunchedEffect(seriesId) { viewModel.loadSeries(seriesId) }
 
-    var isOpeningNewOrder by remember { mutableStateOf(false) }
-    SeriesOrderSnackbar(
+    SeriesOrderMessages(
         seriesId = seriesId,
         events = viewModel.events,
+        orderMade = viewModel.orderMade,
         onUndo = viewModel::undoChoice,
+        onOrderMade = onEditOrder,
         messageScope = messageScope,
-        outlivesPage = { isOpeningNewOrder },
+        undoLifetime = viewModel.viewModelScope.coroutineContext.job,
     )
-    val editOrder by rememberUpdatedState(onEditOrder)
-    LaunchedEffect(viewModel) {
-        viewModel.orderMade.collect { made ->
-            isOpeningNewOrder = true
-            editOrder(made.orderId)
-        }
-    }
 
     val state by viewModel.state.collectAsStateWithLifecycle()
     val addSubSeries by viewModel.addSubSeries.collectAsStateWithLifecycle()
