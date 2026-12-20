@@ -116,7 +116,8 @@ enum SeriesOrderFixture {
         name: String = "Cosmere", books: [BookListItem] = books, order: SeriesOrderUi = .builtIn(),
         childSeries: [ChildSeriesUi] = [], bookSections: [SeriesBookSection] = [], resume: SeriesResumeUi? = nil,
         progress: [BookId: BookProgressInProgress] = [:], finished: Set<BookId> = [],
-        canMakeOrders: Bool = false, newOrder: NewOrderUi? = nil, nudge: NewBooksNudgeUi? = nil
+        canMakeOrders: Bool = false, newOrder: NewOrderUi? = nil, nudge: NewBooksNudgeUi? = nil,
+        ancestors: [SeriesCrumb] = []
     ) -> SeriesDetailUiStateReady {
         SeriesDetailUiStateReady(
             seriesId: "page", seriesName: name, seriesDescription: nil, seriesAuthors: [], seriesNarrator: nil,
@@ -124,7 +125,8 @@ enum SeriesOrderFixture {
             totalDuration: ExportedKotlinPackages.kotlin.time.Duration.Companion.shared.ZERO,
             books: books, bookProgress: progress, finishedBookIds: finished,
             resumeTarget: resume.map { BookId(value: $0.bookId) },
-            ancestors: [], childSeries: childSeries, bookSections: bookSections, resumeBook: resume, order: order,
+            ancestors: ancestors, childSeries: childSeries, bookSections: bookSections, resumeBook: resume,
+            order: order,
             canMakeOrders: canMakeOrders, newOrder: newOrder, nudge: nudge, canEditMetadata: false, isOnline: true
         )
     }

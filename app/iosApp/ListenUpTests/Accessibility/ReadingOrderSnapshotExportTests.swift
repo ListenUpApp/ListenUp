@@ -102,8 +102,10 @@ struct ReadingOrderSnapshotExportTests {
         try await export("I-04-deleting", showing: ReadingOrderEditorContent(
             observer: Fixture.observer(Fixture.ready(deletion: Fixture.deletion(three, isDeleting: true)))
         ))
-        // The count arrives while the question is open.
-        let asking = Fixture.observer(Fixture.ready(deletion: Fixture.deletion(OrderFollowersUiUnknown.shared)))
+        // The count is on its way, then it comes.
+        let counting = Fixture.ready(deletion: Fixture.deletion(OrderFollowersUiCounting.shared))
+        try await export("I-04-counting", showing: ReadingOrderEditorContent(observer: Fixture.observer(counting)))
+        let asking = Fixture.observer(counting)
         try await export("I-04-delete-count-arrives", then: { _ in
             Task {
                 try? await Task.sleep(for: .milliseconds(200))
@@ -143,6 +145,13 @@ struct ReadingOrderSnapshotExportTests {
             "I-08-menu-no-orders", then: openMenu,
             showing: page(SeriesOrderFixture.ready(canMakeOrders: true))
         )
+        // Mistborn in Cosmere's order: a new order is Mistborn's, and the one showing is edited on Cosmere.
+        let sub = SeriesOrderFixture.ready(
+            name: "Mistborn", order: SeriesOrderFixture.inherited(), canMakeOrders: true,
+            ancestors: [SeriesOrderFixture.cosmere]
+        )
+        try await export("I-02-sub-series", showing: page(sub))
+        try await export("I-02-sub-series-menu", then: openMenu, showing: page(sub))
     }
 
     private func page(_ state: SeriesDetailUiStateReady) -> some View {
@@ -150,7 +159,7 @@ struct ReadingOrderSnapshotExportTests {
         return NavigationStack {
             List { SeriesBooksSections(observer: observer) }
                 .listStyle(.insetGrouped)
-                .navigationTitle("Cosmere")
+                .navigationTitle(state.seriesName)
                 .navigationBarTitleDisplayMode(.inline)
         }
     }

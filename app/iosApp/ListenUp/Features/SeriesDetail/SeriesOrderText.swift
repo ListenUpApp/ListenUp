@@ -27,6 +27,12 @@ enum SeriesOrderText {
         return joined(makerName.map(by), count)
     }
 
+    /// "New Reading Order…", or "New Reading Order for Mistborn…" on a sub-series.
+    static func makeNew(for seriesName: String?) -> String {
+        guard let seriesName else { return String(localized: "series.order_new_menu_ios") }
+        return String(localized: .seriesOrderNewForMenuIos(seriesName))
+    }
+
     /// "Edit “Ultimate Read Order”…"
     static func edit(_ orderName: String) -> String { String(localized: .seriesOrderEditIos(orderName)) }
 

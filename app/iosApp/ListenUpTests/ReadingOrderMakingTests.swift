@@ -25,6 +25,14 @@ struct ReadingOrderMakingTests {
         #expect(page.editable?.pick == Page.ultimatePick)
     }
 
+    /// On Mistborn's page a bare "New Reading Order…" could be taken for one of Cosmere's.
+    @Test func onASubSeriesTheNewOrderNamesItsSeries() {
+        let top = SeriesOrderPage(Page.ready(canMakeOrders: true))
+        #expect(SeriesOrderText.makeNew(for: top.newOrderSeriesName) == "New Reading Order…")
+        let sub = SeriesOrderPage(Page.ready(name: "Mistborn", canMakeOrders: true, ancestors: [Page.cosmere]))
+        #expect(SeriesOrderText.makeNew(for: sub.newOrderSeriesName) == "New Reading Order for Mistborn…")
+    }
+
     @Test func aRefusedNameStaysInTheSheet() {
         let refused = NewOrderUi(nameError: Fixture.nameTaken, isCreating: false)
         let form = making(Page.ready(canMakeOrders: true, newOrder: refused)).form

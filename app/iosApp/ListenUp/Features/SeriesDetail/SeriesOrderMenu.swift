@@ -39,7 +39,9 @@ struct SeriesOrderMenu: View {
             }
             Section {
                 if let makeNew = actions.makeNew {
-                    Button(String(localized: "series.order_new_menu_ios"), systemImage: "plus", action: makeNew)
+                    Button(
+                        SeriesOrderText.makeNew(for: order.newOrderSeriesName), systemImage: "plus", action: makeNew
+                    )
                 }
                 if let editable = order.editable, case .userMade(let orderId) = editable.pick {
                     Button(SeriesOrderText.edit(editable.name), systemImage: "pencil") { actions.edit(orderId) }
